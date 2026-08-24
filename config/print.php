@@ -38,4 +38,20 @@ return [
 
     'paper' => env('PRINT_PAPER_SIZE', 'a4'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Label Cage (sticker) — beda format fisik dari dokumen A4 di atas
+    |--------------------------------------------------------------------------
+    |
+    | Ukuran BELUM FINAL — urusan pengadaan label freezer-grade (prd.md
+    | §6.3), default masuk akal sampai disepakati. Tetap lewat config, bukan
+    | hardcode di Blade (AGENTS-developer-A.md §6).
+    |
+    */
+    'label' => [
+        'width_mm' => (float) env('PRINT_LABEL_WIDTH_MM', 100),
+        'height_mm' => (float) env('PRINT_LABEL_HEIGHT_MM', 60),
+        'margin_mm' => (float) env('PRINT_LABEL_MARGIN_MM', 3),
+    ],
+
 ];

@@ -1,0 +1,64 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
+use App\Filament\Resources\ProductResource\Pages\CreateProduct;
+use App\Models\Customer;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * Verifikasi bahwa ->relationship() Select di dalam Filament Resource
+ * CreateRecord page (ProductResource, InboundOrderResource) benar-benar
+ * jalan lewat form sungguhan -- bukan cuma diasumsikan benar karena
+ * ->relationship() dites di Penimbangan (custom Page tanpa record, ternyata
+ * crash, sudah diperbaiki). Resource pages beda konteks (ada record kosong
+ * yang di-bind CreateRecord), tapi tetap perlu dibuktikan, bukan diasumsikan.
+ */
+class ProductResourceCreateTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+    }
+
+    public function test_create_product_via_resource_form_works_with_relationship_select(): void
+    {
+        $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'kode' => 'SKU1',
+                'deskripsi' => 'Produk Uji',
+                'uom' => 'dus',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('products', ['kode' => 'SKU1', 'customer_id' => $customer->id]);
+    }
+
+    public function test_create_inbound_order_via_resource_form_works_with_relationship_select(): void
+    {
+        $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
+
+        Livewire::test(CreateInboundOrder::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'tanggal' => now()->toDateString(),
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseCount('inbound_orders', 1);
+    }
+}

@@ -1,8 +1,9 @@
 {{--
     Label Cage — sticker kecil, BUKAN turunan pdf.layout (A4). Ukuran
     sticker belum final (urusan pengadaan label freezer-grade, lihat
-    prd.md §6.3) — 100mm x 60mm dipakai sebagai default masuk akal,
-    gampang diubah begitu ukuran label fisik disepakati.
+    prd.md §6.3) — dibaca dari config('print.label.*'), BUKAN hardcode di
+    sini (AGENTS-developer-A.md §6), supaya cukup ubah .env kalau ukuran
+    label fisik disepakati beda.
 
     Isi wajib per prd.md §5.7: Code128 + Cage ID + SKU + tgl masuk.
 --}}
@@ -13,8 +14,8 @@
     <title>Label {{ $cage->cage_id }}</title>
     <style>
         @page {
-            size: 100mm 60mm;
-            margin: 3mm;
+            size: {{ config('print.label.width_mm') }}mm {{ config('print.label.height_mm') }}mm;
+            margin: {{ config('print.label.margin_mm') }}mm;
         }
 
         body {
@@ -28,7 +29,7 @@
         }
 
         .barcode img {
-            width: 90mm;
+            width: {{ config('print.label.width_mm') - (config('print.label.margin_mm') * 2) - 10 }}mm;
             height: auto;
         }
 
