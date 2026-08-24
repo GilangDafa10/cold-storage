@@ -1,0 +1,272 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\CageStatus;
+use App\Models\Cage;
+use App\Models\Location;
+use App\Services\LocationSuggestionService;
+use Filament\Pages\Page;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Computed;
+
+/**
+ * Layar Scan Putaway (screen 12, prd.md §5.3) — mobile, dipakai driver
+ * forklift. Alur: scan barcode cage -> sistem tampilkan lokasi disarankan
+ * -> scan/pilih barcode lokasi -> kalau beda dari saran, wajib isi alasan
+ * -> simpan -> status cage PENDING -> STORED.
+ *
+ * Pakai komponen shared <x-barcode-scan-input> dari Fase 0 (satu input
+ * dipakai bergantian untuk scan cage lalu scan lokasi, sesuai step -- lihat
+ * kontrak method scan() di komponen tsb).
+ */
+class ScanPutaway extends Page
+{
+    protected static ?string $navigationIcon = 'heroicon-o-qr-code';
+
+    protected static ?string $navigationGroup = 'Putaway';
+
+    protected static ?string $navigationLabel = 'Scan Putaway';
+
+    protected static ?string $title = 'Scan Putaway';
+
+    protected static string $view = 'filament.pages.scan-putaway';
+
+    /** cage | location | confirm-reason */
+    public string $step = 'cage';
+
+    public ?int $scannedCageId = null;
+
+    public ?int $suggestedLocationId = null;
+
+    public ?int $scannedLocationId = null;
+
+    public ?string $reason = null;
+
+    /** idle | success | error — prop untuk <x-barcode-scan-input> */
+    public string $status = 'idle';
+
+    public ?string $message = null;
+
+    public Collection $recentPutaways;
+
+    public function mount(): void
+    {
+        $this->recentPutaways = collect();
+    }
+
+    #[Computed]
+    public function pendingCages(): Collection
+    {
+        return Cage::where('status', CageStatus::PENDING)
+            ->with(['product', 'customer'])
+            ->orderBy('tgl_masuk')
+            ->limit(20)
+            ->get()
+            ->map(function (Cage $cage) {
+                $suggestion = app(LocationSuggestionService::class)->suggest($cage);
+
+                return [
+                    'cage' => $cage,
+                    'suggested' => $suggestion,
+                ];
+            });
+    }
+
+    #[Computed]
+    public function scannedCage(): ?Cage
+    {
+        return $this->scannedCageId ? Cage::with(['product', 'customer'])->find($this->scannedCageId) : null;
+    }
+
+    #[Computed]
+    public function suggestedLocation(): ?Location
+    {
+        return $this->suggestedLocationId ? Location::find($this->suggestedLocationId) : null;
+    }
+
+    #[Computed]
+    public function scannedLocation(): ?Location
+    {
+        return $this->scannedLocationId ? Location::find($this->scannedLocationId) : null;
+    }
+
+    /**
+     * Kontrak wajib untuk <x-barcode-scan-input> (lihat komponen shared di
+     * Fase 0) — method publik scan(string $value).
+     */
+    public function scan(string $value): void
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return;
+        }
+
+        match ($this->step) {
+            'cage' => $this->handleCageScan($value),
+            'location' => $this->handleLocationScan($value),
+            default => null, // step confirm-reason tidak pakai scan input
+        };
+    }
+
+    protected function handleCageScan(string $value): void
+    {
+        $cage = Cage::where('barcode', $value)->orWhere('cage_id', $value)->first();
+
+        if (! $cage) {
+            $this->feedback('error', 'Barcode cage tidak ditemukan.');
+
+            return;
+        }
+
+        if ($cage->status !== CageStatus::PENDING) {
+            $this->feedback('error', "Cage {$cage->cage_id} sudah diproses (status: {$cage->status->label()}), tidak bisa di-putaway lagi.");
+
+            return;
+        }
+
+        $suggestion = app(LocationSuggestionService::class)->suggest($cage);
+
+        $this->scannedCageId = $cage->id;
+        $this->suggestedLocationId = $suggestion?->id;
+        $this->step = 'location';
+
+        $suggestionText = $suggestion ? "Lokasi disarankan: {$suggestion->kode}." : 'Tidak ada lokasi kosong tersedia — hubungi admin.';
+        $this->feedback('success', "Cage {$cage->cage_id} ({$cage->product->kode}) ditemukan. {$suggestionText} Scan/pilih lokasi.");
+    }
+
+    protected function handleLocationScan(string $value): void
+    {
+        $location = Location::where('kode', $value)->first();
+
+        if (! $location) {
+            $this->feedback('error', 'Barcode lokasi tidak ditemukan.');
+
+            return;
+        }
+
+        if ($location->status !== 'aktif') {
+            $this->feedback('error', "Lokasi {$location->kode} nonaktif, tidak bisa dipakai.");
+
+            return;
+        }
+
+        $occupied = Cage::where('location_id', $location->id)->where('status', '!=', CageStatus::OUT)->count();
+
+        if ($occupied >= $location->kapasitas) {
+            $this->feedback('error', "Lokasi {$location->kode} sudah penuh ({$occupied}/{$location->kapasitas}).");
+
+            return;
+        }
+
+        $this->scannedLocationId = $location->id;
+
+        if ($this->suggestedLocationId && $location->id === $this->suggestedLocationId) {
+            $this->finalizePutaway(null);
+
+            return;
+        }
+
+        // Lokasi aktual beda dari saran — wajib isi alasan sebelum simpan
+        // (AGENTS-developer-A.md §4.5, prd.md §5.3 poin 3).
+        $this->step = 'confirm-reason';
+        $this->feedback('error', "Lokasi {$location->kode} berbeda dari saran ({$this->suggestedLocation?->kode}). Pilih alasan lalu simpan.");
+    }
+
+    public function confirmReason(): void
+    {
+        if (blank($this->reason)) {
+            $this->feedback('error', 'Alasan wajib diisi kalau lokasi beda dari saran.');
+
+            return;
+        }
+
+        $this->finalizePutaway($this->reason);
+    }
+
+    public function cancelReason(): void
+    {
+        // Batal pilih lokasi ini, kembali scan lokasi lain — cage yang
+        // sudah discan tetap dipertahankan supaya driver tidak perlu
+        // scan ulang cage-nya.
+        $this->scannedLocationId = null;
+        $this->reason = null;
+        $this->step = 'location';
+        $this->feedback('idle', null);
+    }
+
+    protected function finalizePutaway(?string $reason): void
+    {
+        $cageId = $this->scannedCageId;
+        $locationId = $this->scannedLocationId;
+
+        try {
+            $cage = DB::transaction(function () use ($cageId, $locationId) {
+                // Lock kedua row supaya aman dari race condition (dua driver
+                // scan cage/lokasi yang sama nyaris bersamaan) — idempotency
+                // sisi server, bukan cuma guard client di komponen scan.
+                $freshCage = Cage::where('id', $cageId)->lockForUpdate()->first();
+
+                if (! $freshCage || $freshCage->status !== CageStatus::PENDING) {
+                    throw new \RuntimeException('already-processed');
+                }
+
+                $freshLocation = Location::where('id', $locationId)->lockForUpdate()->first();
+                $occupied = Cage::where('location_id', $locationId)->where('status', '!=', CageStatus::OUT)->count();
+
+                if (! $freshLocation || $occupied >= $freshLocation->kapasitas) {
+                    throw new \RuntimeException('location-full');
+                }
+
+                $freshCage->update([
+                    'status' => CageStatus::STORED,
+                    'location_id' => $locationId,
+                ]);
+
+                return $freshCage;
+            });
+        } catch (\RuntimeException $e) {
+            $this->feedback('error', match ($e->getMessage()) {
+                'already-processed' => 'Cage ini sudah di-putaway (kemungkinan scan dobel) — tidak disimpan ulang.',
+                'location-full' => 'Lokasi sudah keburu penuh oleh proses lain, scan lokasi lain.',
+                default => 'Gagal menyimpan putaway, coba lagi.',
+            });
+            $this->resetFlow(keepMessage: true);
+
+            return;
+        }
+
+        $this->recentPutaways->prepend([
+            'cage' => $cage,
+            'location' => $cage->location,
+            'reason' => $reason,
+            'at' => now(),
+        ]);
+
+        $this->feedback('success', "Cage {$cage->cage_id} berhasil disimpan di lokasi {$cage->location->kode}.");
+        $this->resetFlow(keepMessage: true);
+    }
+
+    protected function feedback(string $status, ?string $message): void
+    {
+        $this->status = $status;
+        $this->message = $message;
+        $this->dispatch('scan-fed-back', status: $status);
+    }
+
+    protected function resetFlow(bool $keepMessage = false): void
+    {
+        $this->step = 'cage';
+        $this->scannedCageId = null;
+        $this->suggestedLocationId = null;
+        $this->scannedLocationId = null;
+        $this->reason = null;
+
+        if (! $keepMessage) {
+            $this->status = 'idle';
+            $this->message = null;
+        }
+    }
+}
