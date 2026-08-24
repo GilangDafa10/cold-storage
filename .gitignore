@@ -16,6 +16,10 @@
 /public/build
 /public/hot
 /public/storage
+# Self-referencing symlink so static assets resolve when the app is
+# reverse-proxied under a URL subpath (see deploy/scripts/deploy.sh); the
+# link name must match the subpath and is environment-specific.
+/public/cold-storage
 /storage/*.key
 /storage/pail
 /vendor

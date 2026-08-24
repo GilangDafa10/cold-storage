@@ -43,6 +43,13 @@ git merge --ff-only "origin/$BRANCH"
 log "Installing PHP dependencies"
 composer install --no-interaction --prefer-dist --optimize-autoloader
 
+# nginx passes the full /cold-storage/... URI through to this app (see
+# AppServiceProvider for why), so static assets under public/ only resolve if
+# this self-referencing symlink exists. It's environment-specific, not
+# git-tracked, so it has to be (re)created on every deploy.
+log "Ensuring public asset symlink for URL subpath exists"
+ln -sfn . public/cold-storage
+
 log "Running migrations"
 php artisan migrate --force
 
