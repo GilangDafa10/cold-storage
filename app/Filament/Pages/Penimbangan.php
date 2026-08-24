@@ -98,7 +98,12 @@ class Penimbangan extends Page implements HasForms
 
                 Select::make('pallet_type_id')
                     ->label('Jenis Palet')
-                    ->relationship('palletType', 'nama')
+                    // Bukan ->relationship() -- ini custom Page yang tidak
+                    // punya Eloquent record terikat ke form, relationship()
+                    // Filament butuh $record non-null untuk resolve relasi
+                    // (crash "isRelation() on null" kalau dipaksa di sini).
+                    ->options(fn () => \App\Models\PalletType::pluck('nama', 'id'))
+                    ->searchable()
                     ->required()
                     ->live()
                     ->helperText(function (Get $get) {
