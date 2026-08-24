@@ -1,0 +1,51 @@
+# CLAUDE.md — Entry Point untuk AI Coding Agent
+
+> File ini dibaca otomatis oleh Claude Code di awal sesi kerja di root proyek ini.
+> Proyek: **WMS Cold Storage** · Stack: Laravel 11 + Filament + PostgreSQL/MySQL
+
+---
+
+## 0. Langkah Pertama — WAJIB
+
+Sebelum menulis kode apa pun, baca dulu file-file berikut **sesuai urutan dan konteks siapa yang sedang kerja**:
+
+1. **`RULES.md`** — aturan kerja wajib untuk AI agent (scaffolding-first, standar response JSON, larangan). Berlaku untuk siapa pun, di modul mana pun.
+2. **`prd.md`** — spesifikasi produk lengkap: 18 layar, skema DB, alur bisnis, checklist penerimaan.
+3. **`system-flow.md`** — diagram alur sistem (inbound, putaway, outbound, invoicing, status lifecycle cage).
+4. **`pembagian-tugas.md`** — pembagian modul antar developer + peta dependency (§5) siapa nunggu siapa.
+5. **Lalu, pilih SATU sesuai siapa yang kamu bantu:**
+   - Kerja di sisi **Barang Masuk & Lokasi** (Master Data, Inbound, Penimbangan, Cetak Label, Scan Putaway) → baca **`AGENTS-developer-A.md`**
+   - Kerja di sisi **Barang Keluar & Uang** (Master Tarif/User, Outbound, FIFO, Scan Pick, Scan Gate-Out, Invoicing) → baca **`AGENTS-developer-B.md`**
+
+**Jangan campur konteks.** Kalau tidak jelas task ini punya siapa, cek tabel §1 di masing-masing `AGENTS-developer-*.md`, atau tanya dulu ke user sebelum mulai.
+
+---
+
+## 1. Peta Cepat — File Mana untuk Kebutuhan Apa
+
+| Kebutuhan | Baca file |
+|---|---|
+| Aturan generator (`artisan make:...`), standar response JSON, larangan umum | `RULES.md` |
+| Detail 18 layar, skema tabel lengkap, aturan bisnis, checklist penerimaan | `prd.md` |
+| Diagram alur proses (mermaid): inbound → putaway → outbound → invoicing | `system-flow.md` |
+| Siapa pegang modul apa, siapa nunggu siapa (dependency), timeline fase | `pembagian-tugas.md` |
+| Task spesifik modul Inbound/Putaway/Master Data (sisi A) | `AGENTS-developer-A.md` |
+| Task spesifik modul Outbound/FIFO/Invoicing (sisi B) | `AGENTS-developer-B.md` |
+
+---
+
+## 2. Aturan Lintas Modul yang Tidak Boleh Dilanggar Siapa Pun
+
+Ringkasan dari `RULES.md` §7 — detail lengkap tetap wajib dibaca dari sana:
+
+- Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan tambah status baru tanpa persetujuan.
+- Saat partial pick: `tgl_masuk`, Cage ID, dan barcode cage sisa **tidak boleh berubah**.
+- Periode billing 30 hari dihitung dari tanggal masuk cage, bukan bulan kalender, dan tidak diprorata.
+- FIFO dihitung per kombinasi `customer_id + product_id`, bukan global.
+- Kalau task menyentuh modul **milik developer lain** (lihat tabel di `AGENTS-developer-A.md` §2 atau `AGENTS-developer-B.md` §2), **stop dan konfirmasi ke user dulu** — jangan langsung dikerjakan, berisiko bentrok dengan kerja paralel.
+
+---
+
+## 3. Kalau Ragu
+
+Ikuti prinsip yang sama di semua file rule proyek ini: **berhenti dan tanya, jangan diasumsikan sendiri** — terutama untuk perubahan skema tabel `cages`/`stock_movements`, format barcode, atau apa pun yang dipakai bersama kedua sisi (lihat titik integrasi di `AGENTS-developer-A.md` §7 dan `pembagian-tugas.md` §6).
