@@ -13,7 +13,8 @@ Sebelum menulis kode apa pun, baca dulu file-file berikut **sesuai urutan dan ko
 2. **`prd.md`** — spesifikasi produk lengkap: 18 layar, skema DB, alur bisnis, checklist penerimaan.
 3. **`system-flow.md`** — diagram alur sistem (inbound, putaway, outbound, invoicing, status lifecycle cage).
 4. **`pembagian-tugas.md`** — pembagian modul antar developer + peta dependency (§5) siapa nunggu siapa.
-5. **Lalu, pilih SATU sesuai siapa yang kamu bantu:**
+5. **`PROGRESS.md`** — status pengerjaan terkini: apa yang sudah selesai & teruji, apa yang masih jalan, apa yang belum dimulai, dipisah per Developer A/B/Bersama. **Wajib dicek dulu** sebelum mulai task (supaya tidak mengerjakan ulang atau mengasumsikan sesuatu sudah ada padahal belum), dan **wajib di-update** (centang `[x]` + catatan singkat) begitu task selesai & sudah dites — dalam commit yang sama dengan kodenya.
+6. **Lalu, pilih SATU sesuai siapa yang kamu bantu:**
    - Kerja di sisi **Barang Masuk & Lokasi** (Master Data, Inbound, Penimbangan, Cetak Label, Scan Putaway) → baca **`AGENTS-developer-A.md`**
    - Kerja di sisi **Barang Keluar & Uang** (Master Tarif/User, Outbound, FIFO, Scan Pick, Scan Gate-Out, Invoicing) → baca **`AGENTS-developer-B.md`**
 
@@ -29,6 +30,7 @@ Sebelum menulis kode apa pun, baca dulu file-file berikut **sesuai urutan dan ko
 | Detail 18 layar, skema tabel lengkap, aturan bisnis, checklist penerimaan | `prd.md` |
 | Diagram alur proses (mermaid): inbound → putaway → outbound → invoicing | `system-flow.md` |
 | Siapa pegang modul apa, siapa nunggu siapa (dependency), timeline fase | `pembagian-tugas.md` |
+| **Apa yang sudah selesai/belum, per modul** — cek sebelum mulai, update setelah selesai | `PROGRESS.md` |
 | Task spesifik modul Inbound/Putaway/Master Data (sisi A) | `AGENTS-developer-A.md` |
 | Task spesifik modul Outbound/FIFO/Invoicing (sisi B) | `AGENTS-developer-B.md` |
 
