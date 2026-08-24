@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Exports\CageExporter;
+use App\Models\Cage;
+use App\Models\Customer;
+use App\Models\Location;
+use App\Models\Product;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Actions\Exports\Enums\ExportFormat;
+use Filament\Pages\Page;
+use Filament\Tables;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Laporan Aging Stock (bagian dari screen 17, prd.md §5.5) — umur simpan
+ * tiap cage (hari), dasar kontrol FIFO & referensi billing. Slice
+ * Developer A saja (stock, aging) — perhitungan invoice/periode 30 hari
+ * sungguhan tetap punya Developer B (prd.md §5.6), laporan ini cuma
+ * menampilkan umur mentah dalam hari, BUKAN status billing.
+ */
+class LaporanAgingStock extends Page implements HasTable
+{
+    use InteractsWithTable;
+
+    protected static ?string $navigationIcon = 'heroicon-o-clock';
+
+    protected static ?string $navigationGroup = 'Laporan';
+
+    protected static ?string $navigationLabel = 'Aging Stock';
+
+    protected static ?string $title = 'Laporan Aging Stock';
+
+    protected static string $view = 'filament.pages.laporan-aging-stock';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn () => LaporanStockByLocation::reportQuery())
+            ->columns([
+                Tables\Columns\TextColumn::make('cage_id')->label('Cage Number')->searchable()->fontFamily('mono'),
+                Tables\Columns\TextColumn::make('product.kode')->label('Product')->searchable(),
+                Tables\Columns\TextColumn::make('customer.nama')->label('Customer')->sortable(),
+                Tables\Columns\TextColumn::make('location.kode')->label('Location'),
+                Tables\Columns\TextColumn::make('tgl_masuk')->label('Tgl Masuk')->date()->sortable(),
+                Tables\Columns\TextColumn::make('aging_hari')
+                    ->label('Aging (Hari)')
+                    ->state(fn (Cage $record) => $record->tgl_masuk->startOfDay()->diffInDays(now()->startOfDay()))
+                    ->badge()
+                    ->color(fn ($state) => match (true) {
+                        $state >= 30 => 'danger',
+                        $state >= 20 => 'warning',
+                        default => 'success',
+                    }),
+                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Jml Dus')->numeric(),
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric(),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('customer_id')
+                    ->label('Customer')
+                    ->options(fn () => Customer::pluck('nama', 'id')),
+                Tables\Filters\SelectFilter::make('product_id')
+                    ->label('Produk')
+                    ->options(fn () => Product::pluck('kode', 'id')),
+                Tables\Filters\SelectFilter::make('location_id')
+                    ->label('Lokasi')
+                    ->options(fn () => Location::pluck('kode', 'id')),
+            ])
+            ->headerActions([
+                Tables\Actions\ExportAction::make()
+                    ->label('Export Excel')
+                    ->exporter(CageExporter::class)
+                    ->formats([ExportFormat::Xlsx]),
+                Tables\Actions\Action::make('exportPdf')
+                    ->label('Export PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->action(function () {
+                        $rows = $this->getFilteredTableQuery()->get();
+
+                        $pdf = Pdf::loadView('pdf.laporan-aging-stock', ['rows' => $rows])
+                            ->setPaper('a4', 'portrait');
+
+                        return response()->streamDownload(
+                            fn () => print ($pdf->output()),
+                            'laporan-aging-stock-'.now()->format('Ymd-His').'.pdf'
+                        );
+                    }),
+            ])
+            // Tgl masuk paling lama duluan = umur paling tua duluan, dasar
+            // kontrol FIFO (prd.md §5.5) — proxy ke kolom asli tgl_masuk
+            // karena aging_hari adalah nilai turunan, bukan kolom DB.
+            ->defaultSort('tgl_masuk', 'asc');
+    }
+}

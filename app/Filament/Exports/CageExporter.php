@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Filament\Exports;
+
+use App\Models\Cage;
+use Filament\Actions\Exports\ExportColumn;
+use Filament\Actions\Exports\Exporter;
+use Filament\Actions\Exports\Models\Export;
+
+class CageExporter extends Exporter
+{
+    protected static ?string $model = Cage::class;
+
+    /**
+     * Kolom mengikuti prd.md §5.5 tabel "Stock by Location" + kolom umur
+     * simpan (aging) untuk laporan Aging Stock — satu exporter dipakai
+     * bersama kedua laporan (kolom aging tetap muncul di export Stock by
+     * Location, redundan tapi tidak masalah, menghindari duplikasi class).
+     */
+    public static function getColumns(): array
+    {
+        return [
+            ExportColumn::make('product.kode')->label('Product'),
+            ExportColumn::make('product.deskripsi')->label('Description'),
+            ExportColumn::make('palletType.nama')->label('Pallet Denomination'),
+            ExportColumn::make('jumlah_dus_sisa')->label('QTY On Hand'),
+            ExportColumn::make('qty_available')
+                ->label('QTY Available')
+                ->state(fn (Cage $record) => $record->stock_status === 'Normal' ? $record->jumlah_dus_sisa : 0),
+            ExportColumn::make('cage_id')->label('Cage/Pallet Number'),
+            ExportColumn::make('location.kode')->label('Location'),
+            ExportColumn::make('product.uom')->label('UOM'),
+            ExportColumn::make('stock_status')->label('Stock Status'),
+            ExportColumn::make('lot_no')->label('Lot Number'),
+            ExportColumn::make('expiry_date')->label('Expiry Date'),
+            ExportColumn::make('inboundOrder.tanggal')->label('Document Date'),
+            ExportColumn::make('inboundOrder.asn_no')->label('ASN No'),
+            ExportColumn::make('net_kg')->label('Berat Bersih'),
+            ExportColumn::make('customer.nama')->label('Customer'),
+            ExportColumn::make('aging_hari')
+                ->label('Aging (Hari)')
+                ->state(fn (Cage $record) => $record->tgl_masuk->startOfDay()->diffInDays(now()->startOfDay())),
+        ];
+    }
+
+    public static function getCompletedNotificationBody(Export $export): string
+    {
+        $body = 'Export selesai, ' . number_format($export->successful_rows) . ' ' . str('baris')->plural($export->successful_rows) . ' berhasil diexport.';
+
+        if ($failedRowsCount = $export->getFailedRowsCount()) {
+            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('baris')->plural($failedRowsCount) . ' gagal diexport.';
+        }
+
+        return $body;
+    }
+}

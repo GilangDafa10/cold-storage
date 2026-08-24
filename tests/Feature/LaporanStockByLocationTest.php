@@ -1,0 +1,116 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\CageStatus;
+use App\Filament\Pages\LaporanStockByLocation;
+use App\Models\Cage;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class LaporanStockByLocationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function makeCage(array $overrides = []): Cage
+    {
+        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji']);
+        $product = $overrides['product'] ?? Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet '.rand(1000, 9999), 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'asn_no' => 'ASN-001']);
+        $location = array_key_exists('location', $overrides)
+            ? $overrides['location']
+            : Location::create(['kode' => 'LOC-'.rand(1000, 9999), 'chamber' => 'A']);
+
+        unset($overrides['customer'], $overrides['product'], $overrides['location']);
+
+        $defaults = [
+            'cage_id' => 'CG-'.rand(100000, 999999),
+            'barcode' => 'CG-'.rand(100000, 999999),
+            'inbound_id' => $order->id,
+            'product_id' => $product->id,
+            'customer_id' => $customer->id,
+            'jumlah_dus_awal' => 10,
+            'jumlah_dus_sisa' => 10,
+            'pallet_type_id' => $pallet->id,
+            'gross_kg' => 220,
+            'tare_kg' => 20,
+            'net_kg' => 200,
+            'lot_no' => 'LOT1',
+            'status' => CageStatus::STORED,
+            'stock_status' => 'Normal',
+            'tgl_masuk' => now()->subDays(5)->toDateString(),
+            'location_id' => $location?->id,
+        ];
+
+        return Cage::create(array_merge($defaults, $overrides));
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+    }
+
+    public function test_only_stored_partial_picked_cages_appear_not_pending_or_out(): void
+    {
+        $stored = $this->makeCage(['status' => CageStatus::STORED]);
+        $partial = $this->makeCage(['status' => CageStatus::PARTIAL]);
+        $picked = $this->makeCage(['status' => CageStatus::PICKED]);
+        $pending = $this->makeCage(['status' => CageStatus::PENDING, 'location_id' => null]);
+        $out = $this->makeCage(['status' => CageStatus::OUT]);
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->assertCanSeeTableRecords([$stored, $partial, $picked])
+            ->assertCanNotSeeTableRecords([$pending, $out]);
+    }
+
+    public function test_qty_available_is_zero_when_stock_status_not_normal(): void
+    {
+        $held = $this->makeCage(['stock_status' => 'Hold', 'jumlah_dus_sisa' => 7]);
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->assertTableColumnStateSet('qty_available', 0, $held);
+    }
+
+    public function test_customer_filter_narrows_results(): void
+    {
+        $customerA = Customer::create(['kode' => 'CA', 'nama' => 'Customer A']);
+        $customerB = Customer::create(['kode' => 'CB', 'nama' => 'Customer B']);
+
+        $cageA = $this->makeCage(['customer' => $customerA]);
+        $cageB = $this->makeCage(['customer' => $customerB]);
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->filterTable('customer_id', $customerA->id)
+            ->assertCanSeeTableRecords([$cageA])
+            ->assertCanNotSeeTableRecords([$cageB]);
+    }
+
+    public function test_export_pdf_action_returns_valid_pdf(): void
+    {
+        $this->makeCage();
+
+        $response = Livewire::test(LaporanStockByLocation::class)
+            ->callTableAction('exportPdf');
+
+        $response->assertSuccessful();
+    }
+
+    public function test_export_excel_action_runs_without_error(): void
+    {
+        $this->makeCage();
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->callTableAction('export', data: ['format' => 'xlsx'])
+            ->assertHasNoTableActionErrors();
+    }
+}
