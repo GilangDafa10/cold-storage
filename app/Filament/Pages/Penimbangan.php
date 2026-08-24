@@ -1,0 +1,261 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Models\Cage;
+use App\Models\InboundOrder;
+use App\Models\Product;
+use App\Models\StockMovement;
+use App\Services\CageIdGenerator;
+use App\Services\TareCalculatorService;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Layar Penimbangan & Buat Cage (screen 10, prd.md §5.2 poin 2-3).
+ * Custom page (bukan CRUD) karena logic-nya: auto-deduct tare, generate
+ * Cage ID + barcode otomatis, satu cage = satu SKU + satu lot dipaksa oleh
+ * bentuk form ini sendiri (satu product_id + satu lot_no per submit).
+ */
+class Penimbangan extends Page implements HasForms
+{
+    use InteractsWithForms;
+
+    protected static ?string $navigationIcon = 'heroicon-o-scale';
+
+    protected static ?string $navigationGroup = 'Inbound';
+
+    protected static ?string $navigationLabel = 'Penimbangan & Buat Cage';
+
+    protected static ?string $title = 'Penimbangan & Buat Cage';
+
+    protected static string $view = 'filament.pages.penimbangan';
+
+    public ?array $data = [];
+
+    /** Cage yang berhasil dibuat di sesi halaman ini — untuk link cetak label langsung. */
+    public Collection $recentCages;
+
+    public function mount(): void
+    {
+        $this->recentCages = collect();
+        $this->form->fill();
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form
+            ->schema([
+                Select::make('inbound_id')
+                    ->label('Inbound Order')
+                    ->options(fn () => InboundOrder::query()
+                        ->where('status', '!=', 'selesai')
+                        ->with('customer')
+                        ->get()
+                        ->mapWithKeys(fn (InboundOrder $order) => [
+                            $order->id => "{$order->no} — {$order->customer->nama}",
+                        ]))
+                    ->searchable()
+                    ->required()
+                    ->live()
+                    ->afterStateUpdated(fn (callable $set) => $set('product_id', null)),
+
+                Select::make('product_id')
+                    ->label('SKU / Produk')
+                    ->options(function (Get $get) {
+                        $order = InboundOrder::find($get('inbound_id'));
+
+                        if (! $order) {
+                            return [];
+                        }
+
+                        return Product::where('customer_id', $order->customer_id)
+                            ->get()
+                            ->mapWithKeys(fn (Product $p) => [$p->id => "{$p->kode} — {$p->deskripsi}"]);
+                    })
+                    ->searchable()
+                    ->required()
+                    ->disabled(fn (Get $get) => blank($get('inbound_id')))
+                    ->helperText('Terkunci ke SKU milik customer yang sama dengan Inbound Order — satu cage hanya boleh satu SKU.'),
+
+                TextInput::make('jumlah_dus')
+                    ->label('Jumlah Dus')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(1)
+                    ->required(),
+
+                Select::make('pallet_type_id')
+                    ->label('Jenis Palet')
+                    ->relationship('palletType', 'nama')
+                    ->required()
+                    ->live()
+                    ->helperText(function (Get $get) {
+                        $pt = \App\Models\PalletType::find($get('pallet_type_id'));
+
+                        return $pt ? "Tare: {$pt->tare_kg} kg" : null;
+                    }),
+
+                TextInput::make('gross_kg')
+                    ->label('Berat Kotor (kg)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->required()
+                    ->live(onBlur: true)
+                    ->suffix('kg'),
+
+                Placeholder::make('net_kg_preview')
+                    ->label('Berat Bersih (auto)')
+                    ->content(function (Get $get) {
+                        $pt = \App\Models\PalletType::find($get('pallet_type_id'));
+                        $gross = (float) ($get('gross_kg') ?? 0);
+
+                        if (! $pt || $gross <= 0) {
+                            return '—';
+                        }
+
+                        $net = app(TareCalculatorService::class)->netWeight($gross, (float) $pt->tare_kg);
+
+                        return "{$net} kg (= {$gross} − {$pt->tare_kg})";
+                    }),
+
+                TextInput::make('lot_no')
+                    ->label('Lot Number')
+                    ->required()
+                    ->maxLength(255),
+
+                DatePicker::make('expiry_date')
+                    ->label('Expiry Date'),
+
+                Select::make('stock_status')
+                    ->label('Status Stock')
+                    ->options([
+                        'Normal' => 'Normal',
+                        'Hold' => 'Hold',
+                        'Damaged' => 'Damaged',
+                    ])
+                    ->default('Normal')
+                    ->required(),
+            ])
+            ->statePath('data');
+    }
+
+    public function create(): void
+    {
+        $state = $this->form->getState();
+
+        $order = InboundOrder::findOrFail($state['inbound_id']);
+        $product = Product::findOrFail($state['product_id']);
+
+        // Defensif — form sudah filter opsi produk by customer, tapi cek
+        // ulang di server, jangan percaya state dari client begitu saja.
+        if ($product->customer_id !== $order->customer_id) {
+            Notification::make()
+                ->danger()
+                ->title('SKU tidak valid')
+                ->body('SKU yang dipilih bukan milik customer yang sama dengan Inbound Order ini.')
+                ->send();
+
+            return;
+        }
+
+        $palletType = \App\Models\PalletType::findOrFail($state['pallet_type_id']);
+        $netKg = app(TareCalculatorService::class)->netWeight((float) $state['gross_kg'], (float) $palletType->tare_kg);
+
+        $cage = null;
+        $attempts = 0;
+
+        // Retry-on-collision — lihat komentar di CageIdGenerator soal race
+        // condition, generate ID tidak pakai advisory lock supaya portable.
+        while ($attempts < 3 && ! $cage) {
+            $attempts++;
+            $cageId = app(CageIdGenerator::class)->generate();
+
+            try {
+                $cage = DB::transaction(function () use ($state, $order, $product, $palletType, $netKg, $cageId) {
+                    $newCage = Cage::create([
+                        'cage_id' => $cageId,
+                        'barcode' => $cageId,
+                        'inbound_id' => $order->id,
+                        'product_id' => $product->id,
+                        'customer_id' => $order->customer_id,
+                        'jumlah_dus_awal' => $state['jumlah_dus'],
+                        'jumlah_dus_sisa' => $state['jumlah_dus'],
+                        'pallet_type_id' => $palletType->id,
+                        'gross_kg' => $state['gross_kg'],
+                        'tare_kg' => $palletType->tare_kg,
+                        'net_kg' => $netKg,
+                        'lot_no' => $state['lot_no'],
+                        'expiry_date' => $state['expiry_date'],
+                        'status' => \App\CageStatus::PENDING,
+                        'stock_status' => $state['stock_status'],
+                        'tgl_masuk' => now()->toDateString(),
+                    ]);
+
+                    // Kontrak format baris stock_movements tipe IN harus
+                    // konsisten dengan tipe OUT milik Developer B (lihat
+                    // AGENTS-developer-A.md §5, §7 no. 3) — jangan ubah
+                    // sepihak field yang diisi di sini.
+                    StockMovement::create([
+                        'cage_id' => $newCage->id,
+                        'tipe' => 'IN',
+                        'dus' => $state['jumlah_dus'],
+                        'net_kg' => $netKg,
+                        'tanggal' => now()->toDateString(),
+                        'ref_type' => InboundOrder::class,
+                        'ref_id' => $order->id,
+                        'user_id' => auth()->id(),
+                    ]);
+
+                    if ($order->status === 'draft') {
+                        $order->update(['status' => 'proses']);
+                    }
+
+                    return $newCage;
+                });
+            } catch (QueryException $e) {
+                // Unique violation (Postgres 23505 / MySQL 1062) di cage_id —
+                // race condition, coba lagi dengan sequence baru.
+                if (! str_contains($e->getMessage(), 'cage_id') || $attempts >= 3) {
+                    throw $e;
+                }
+            }
+        }
+
+        if (! $cage) {
+            Notification::make()
+                ->danger()
+                ->title('Gagal generate Cage ID')
+                ->body('Terjadi tabrakan Cage ID berulang kali, coba lagi.')
+                ->send();
+
+            return;
+        }
+
+        $this->recentCages->prepend($cage);
+
+        Notification::make()
+            ->success()
+            ->title('Cage berhasil dibuat')
+            ->body("Cage ID: {$cage->cage_id} — siap cetak label & lanjut putaway.")
+            ->send();
+
+        // Reset field per-cage, pertahankan Inbound Order & Jenis Palet
+        // (biasanya konstan untuk satu batch container yang sama).
+        $this->form->fill([
+            'inbound_id' => $state['inbound_id'],
+            'pallet_type_id' => $state['pallet_type_id'],
+        ]);
+    }
+}
