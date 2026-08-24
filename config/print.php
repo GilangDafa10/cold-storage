@@ -1,0 +1,41 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Base PDF Template — Kop, Margin, Header
+    |--------------------------------------------------------------------------
+    |
+    | Dipakai bersama oleh Developer A (Label Cage, Tanda Terima) dan
+    | Developer B (Surat Jalan, Invoice) — lihat AGENTS-developer-A.md §7 &
+    | AGENTS-developer-B.md §7 titik integrasi no. 4. Jangan hardcode
+    | nilai-nilai ini langsung di file Blade cetak (prd.md §5.7).
+    |
+    | PENTING: ini bukan halaman setting sungguhan — belum ada layar admin
+    | untuk mengubah nilai ini dari UI (belum ada di 18 layar manapun secara
+    | eksplisit, mungkin masuk bagian pengaturan umum nanti). Untuk sekarang
+    | config file ini jadi satu-satunya sumber, supaya tidak ada yang
+    | hardcode string kop/margin di banyak file Blade berbeda. Kalau nanti
+    | dibuatkan layar setting, tinggal baca dari DB lalu fallback ke sini.
+    |
+    */
+
+    'company' => [
+        'name' => env('PRINT_COMPANY_NAME', 'Nama Perusahaan'),
+        'address' => env('PRINT_COMPANY_ADDRESS', 'Alamat perusahaan belum diisi'),
+        'phone' => env('PRINT_COMPANY_PHONE', ''),
+        'logo_path' => env('PRINT_COMPANY_LOGO', null), // path absolut, null = tanpa logo
+    ],
+
+    // dalam mm, dibaca oleh layout PDF dasar
+    'margin' => [
+        'top' => (int) env('PRINT_MARGIN_TOP', 15),
+        'right' => (int) env('PRINT_MARGIN_RIGHT', 10),
+        'bottom' => (int) env('PRINT_MARGIN_BOTTOM', 15),
+        'left' => (int) env('PRINT_MARGIN_LEFT', 10),
+    ],
+
+    'paper' => env('PRINT_PAPER_SIZE', 'a4'),
+
+];
