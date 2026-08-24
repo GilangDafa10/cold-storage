@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+APP_DIR="${APP_DIR:-/home/faisal/cold-storage}"
+BRANCH="${DEPLOY_BRANCH:-main}"
+HEALTH_PORT="${APP_PORT:-8020}"
+PM2_NAME="${PM2_NAME:-cold-storage}"
+
+log() { printf '[deploy] %s\n' "$*"; }
+fail() { log "ERROR: $*" >&2; exit 1; }
+
+[[ -d "$APP_DIR/.git" ]] || fail "APP_DIR is not a git checkout: $APP_DIR"
+command -v git >/dev/null || fail "git is required"
+command -v php >/dev/null || fail "php is required"
+command -v composer >/dev/null || fail "composer is required"
+command -v pm2 >/dev/null || fail "pm2 is required"
+[[ -f "$APP_DIR/.env" ]] || fail "environment file is missing: $APP_DIR/.env"
+
+cd "$APP_DIR"
+
+# The workflow uses /tmp for this helper. Remove only a stale untracked copy
+# left by an earlier deployment attempt before checking out the tracked script.
+if ! git ls-files --error-unmatch deploy/scripts/deploy.sh >/dev/null 2>&1; then
+  rm -f "$APP_DIR/deploy/scripts/deploy.sh"
+fi
+
+PREVIOUS_COMMIT="$(git rev-parse HEAD)"
+log "Fetching origin/$BRANCH"
+git fetch --prune origin "$BRANCH"
+
+rollback() {
+  status=$?
+  if (( status != 0 )); then
+    log "Deployment failed; restoring $PREVIOUS_COMMIT"
+    git checkout --detach "$PREVIOUS_COMMIT" || true
+  fi
+  exit "$status"
+}
+trap rollback EXIT
+
+git merge --ff-only "origin/$BRANCH"
+
+log "Installing PHP dependencies"
+composer install --no-interaction --prefer-dist --optimize-autoloader
+
+log "Running migrations"
+php artisan migrate --force
+
+log "Clearing cached config/routes/views"
+php artisan optimize:clear
+
+log "Restarting cold-storage (pm2)"
+pm2 restart "$PM2_NAME"
+sleep 2
+
+curl --fail --silent --show-error --max-time 15 -o /dev/null "http://127.0.0.1:$HEALTH_PORT/up"
+
+trap - EXIT
+log "Deployment succeeded at $(git rev-parse HEAD)"
