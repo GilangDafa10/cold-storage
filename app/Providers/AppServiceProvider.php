@@ -5,6 +5,7 @@ namespace App\Providers;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,6 +37,12 @@ class AppServiceProvider extends ServiceProvider
             config(['livewire.asset_url' => $basePath.(config('app.debug') ? '/livewire/livewire.js' : '/livewire/livewire.min.js')]);
 
             Livewire::setUpdateRoute(fn ($handle) => Route::post($basePath.'/livewire/update', $handle)->middleware('web'));
+
+            // setScriptRoute() only sticks if it runs after Livewire's own
+            // provider boot (order isn't guaranteed), so register the actual
+            // file-serving route directly instead of relying on it.
+            Route::get($basePath.'/livewire/livewire.js', [FrontendAssets::class, 'returnJavaScriptAsFile']);
+            Route::get($basePath.'/livewire/livewire.min.js', [FrontendAssets::class, 'returnJavaScriptAsFile']);
         }
     }
 }

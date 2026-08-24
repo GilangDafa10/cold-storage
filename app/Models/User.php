@@ -4,11 +4,13 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -45,5 +47,17 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Filament requires an explicit access decision in non-local
+     * environments (see prd.md §4 for the actual role list: Admin,
+     * Supervisor/Owner, Forklift Driver, Gate/Security). There's no `role`
+     * column yet, so every authenticated user is allowed into the panel for
+     * now — tighten this once role-based access is built.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return true;
     }
 }
