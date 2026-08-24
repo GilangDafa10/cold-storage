@@ -36,18 +36,18 @@ Acuan: `pembagian-tugas.md` §2
 
 ## Developer A — Barang Masuk & Lokasi
 
-Acuan: `AGENTS-developer-A.md`. **Belum ada satu pun yang dimulai.**
+Acuan: `AGENTS-developer-A.md`. Kerja paralel dengan Developer B di branch `dev-a` (belum di-merge ke `main`).
 
 | # | Layar | Status | Catatan |
 |---|---|---|---|
-| 3 | Master Customer | [ ] | |
-| 4 | Master Produk | [ ] | |
-| 5 | Master Jenis Palet | [ ] | |
-| 6 | Master Lokasi (+ import CSV) | [ ] | |
+| 3 | Master Customer | [x] | **(2026-08-24)** Model+migration+`CustomerResource` jalan, CRUD teruji (create/read/relasi/delete via tinker terhadap Neon). |
+| 4 | Master Produk | [x] | **(2026-08-24)** Model+migration+`ProductResource` jalan, relasi `belongsTo(Customer)` teruji, unique index `(customer_id, kode)`. |
+| 5 | Master Jenis Palet | [x] | **(2026-08-24)** Model+migration+`PalletTypeResource` jalan, `tare_kg` teruji — dipakai `LocationSuggestionService`/penimbangan nanti untuk auto-deduct. |
+| 6 | Master Lokasi (+ import CSV) | [~] | **(2026-08-24)** Model+migration+`LocationResource` jalan & teruji (default kapasitas=1, status=aktif, badge warna). `LocationImporter` (`make:filament-importer`, bukan `make:filament-import` — command lama tidak ada di Filament 3.3.54) sudah wired ke `ImportAction` di header tabel, upsert by `kode`. **Belum diuji end-to-end lewat UI upload CSV asli** — tandai partial sampai ada verifikasi manual. |
 | 9 | Inbound Order (list + form) | [ ] | |
-| 10 | Layar Penimbangan & Buat Cage | [ ] | Termasuk logic auto-deduct tare, generate Cage ID + barcode Code128 |
-| 11 | Cetak Label Cage | [ ] | |
-| 12 | Layar Scan Putaway (mobile) | [ ] | Butuh komponen scan barcode HID dari Fase 0 dulu |
+| 10 | Layar Penimbangan & Buat Cage | [ ] | Termasuk logic auto-deduct tare, generate Cage ID + barcode Code128 — **perlu kesepakatan format Cage ID/barcode dulu dengan Developer B (lihat Fase 0)** |
+| 11 | Cetak Label Cage | [ ] | Perlu base PDF template disepakati dulu dengan B |
+| 12 | Layar Scan Putaway (mobile) | [ ] | Butuh komponen scan barcode HID dari Fase 0 dulu (shared dengan B, belum dibuat siapa pun) |
 
 ---
 
