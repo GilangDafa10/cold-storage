@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Services\GateOutService;
+use Filament\Pages\Page;
+use Illuminate\Support\Collection;
+
+/**
+ * Layar Scan Gate-Out (screen 16, prd.md §5.4 poin 5) — mobile, dipakai
+ * admin/security di pintu keluar. Verifikasi TERAKHIR sebelum cage boleh
+ * naik truk: scan barcode -> cocok & status PICKED -> status jadi OUT,
+ * lokasi kosong, stock berkurang. Tidak perlu pilih Outbound Order dulu --
+ * security cukup scan cage apa pun yang lewat gate (App\Services\GateOutService
+ * yang menentukan sah/tidaknya dari status cage itu sendiri).
+ */
+class ScanGateOut extends Page
+{
+    protected static ?string $navigationIcon = 'heroicon-o-qr-code';
+
+    protected static ?string $navigationGroup = 'Outbound';
+
+    protected static ?string $navigationLabel = 'Scan Gate-Out';
+
+    protected static ?string $title = 'Scan Gate-Out';
+
+    protected static string $view = 'filament.pages.scan-gate-out';
+
+    /** idle | success | error — prop untuk <x-barcode-scan-input> */
+    public string $status = 'idle';
+
+    public ?string $message = null;
+
+    public Collection $recentGateOuts;
+
+    public function mount(): void
+    {
+        $this->recentGateOuts = collect();
+    }
+
+    /**
+     * Kontrak wajib untuk <x-barcode-scan-input>.
+     */
+    public function scan(string $value): void
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return;
+        }
+
+        try {
+            $pick = app(GateOutService::class)->execute($value, auth()->user());
+        } catch (\RuntimeException $e) {
+            $this->status = 'error';
+            $this->message = match ($e->getMessage()) {
+                'not-found' => 'Barcode cage tidak ditemukan.',
+                'already-out' => 'Cage ini sudah gate-out sebelumnya (kemungkinan scan dobel) — tidak diproses ulang.',
+                'not-ready' => 'Cage belum siap gate-out (belum dipick sepenuhnya, atau statusnya tidak sesuai).',
+                default => 'Gagal memproses gate-out, coba lagi.',
+            };
+            $this->dispatch('scan-fed-back', status: 'error');
+
+            return;
+        }
+
+        $cage = $pick->cage;
+
+        $this->recentGateOuts->prepend([
+            'cage' => $cage,
+            'pick' => $pick,
+            'at' => now(),
+        ]);
+
+        $this->status = 'success';
+        $this->message = "Cage {$cage->cage_id} berhasil gate-out. Boleh naik truk.";
+        $this->dispatch('scan-fed-back', status: 'success');
+    }
+}
