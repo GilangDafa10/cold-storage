@@ -26,6 +26,8 @@ Acuan: `pembagian-tugas.md` §2
   - **Barcode**: Code128, isi = Cage ID persis (sesuai prd.md §6). Wrapper generator sudah jadi: `App\Services\BarcodeService` (pakai `picqer/php-barcode-generator`, sudah di-`composer require`), method `toSvg()`/`toSvgDataUri()`/`toPng()`/`toPngDataUri()` — dites, jalan. **Pakai service ini, jangan generate barcode dari nol di modul lain** (Scan Pick/Gate-Out juga boleh reuse untuk menampilkan barcode cage kalau perlu).
   - **PDF dasar**: `resources/views/pdf/layout.blade.php` (extend, isi section `title` + `content`), margin/header/kop dibaca dari `config/print.php` (bukan hardcode — lihat komentar di file itu, ini config sementara sampai ada layar setting sungguhan). Package: `barryvdh/laravel-dompdf`, sudah di-`composer require` & dites render (`%PDF-1.7` valid). Dokumen spesifik (Label Cage/Tanda Terima punya A, Surat Jalan/Invoice punya B) tinggal `@extends('pdf.layout')`.
 
+- [x] **Bugfix infra testing (2026-08-26, Developer B):** `phpunit.xml` belum override `APP_URL` — otomatis warisan `/cold-storage` dari `.env` (dipakai `AppServiceProvider` untuk deployment subpath, lihat item konvensi kode di atas). Laravel sendiri pakai `url()` untuk build URI di helper testing (`$this->get('/')`, dan transitif di `Livewire::test()` untuk full-page component), jadi prefix itu ikut ke-inject ke SEMUA request test. Efeknya: **`php artisan test` fresh gagal total (23 dari 27 test merah)** — bukan bug di kode manapun, murni salah konfigurasi testing environment. Ditemukan & diverifikasi saat Developer B jalankan full suite sebelum mulai kerja (bukan cuma percaya centang di dokumen ini). Fix: `<env name="APP_URL" value="http://localhost"/>` ditambahkan ke `phpunit.xml`. Setelah fix: **27/27 test lolos (146 assertion)** — mengonfirmasi klaim testing Developer A di atas memang valid, bukan cuma ditulis. **Siapa pun yang bikin test baru**: kalau tiba-tiba dapat 404/null aneh di `Livewire::test()`/`$this->get()` yang harusnya jalan, cek dulu apakah `phpunit.xml` di working copy kamu sudah punya baris ini sebelum curiga ke tempat lain.
+
 ### Infrastruktur & Deployment (di luar 18 layar, tapi prasyarat kerja semua orang)
 
 - [x] Admin user pertama dibuat — **Catatan (2026-08-24):** `cold@getcore.id`, via `php artisan make:filament-user`. Ini **bukan** Master User (layar 8) — itu masih di bawah, punya Developer B.
@@ -82,17 +84,26 @@ Kenapa bug #1 & #2 lolos dari verifikasi awal: verifikasi sebelumnya andalkan ti
 
 ## Developer B — Barang Keluar & Uang
 
-Acuan: `AGENTS-developer-B.md`. **Belum ada satu pun yang dimulai** — bisa mulai dari Master Tarif & Master User dulu (tidak perlu nunggu Developer A, lihat `pembagian-tugas.md` §5.5).
+Acuan: `AGENTS-developer-B.md`. **Belum ada satu pun yang dimulai** (kode-nya) — tapi per pengecekan kesiapan (2026-08-26), **semua dependency dari Developer A sudah terpenuhi**, jadi seluruh layar di bawah **sudah bisa mulai dikerjakan**, bukan cuma Master Tarif/User yang independen:
+
+- Cage `STORED` **sudah ada** — `App\Models\Cage` + `App\CageStatus` enum + transisi `PENDING → STORED` lewat Scan Putaway sudah jalan & teruji (`ScanPutawayTest`, 7/7 lolos). → FIFO & Pick List **tidak lagi terblokir**.
+- Barcode cage (`Cage::$barcode`, Code128 via `App\Services\BarcodeService`) **sudah ada** dari Inbound A. → Scan Pick **tidak lagi terblokir**.
+- Struktur `cages` (`net_kg`, `location_id`, `tare_kg`, `status`, `tgl_masuk`) **persis sesuai kontrak** yang dibutuhkan Partial Pick & Invoicing — sudah diverifikasi field-by-field terhadap `AGENTS-developer-B.md` §5.
+- `stock_movements` (tipe IN sudah ditulis Developer A saat inbound) **sudah ada**, format kolom sesuai kontrak §7 — tinggal ditulis tipe OUT dari sisi B.
+- Komponen scan barcode HID shared (`<x-barcode-scan-input>`) **sudah ada & siap dipakai ulang** untuk Scan Pick/Gate-Out (kontrak: method `scan()` + event `scan-fed-back`, lihat catatan Fase 0 di atas).
+- `Customer`, `Product` model **sudah ada** — dipakai `rate_cards`/Outbound tanpa perlu bikin ulang.
+
+**Belum ada dari sisi B sendiri** (bukan blocker dari A, ini yang harus dibangun): `rate_cards`, `outbound_orders`, `outbound_lines`, `picks`, `billing_periods`, `invoices`, `invoice_lines`. Urutan kerja internal tetap harus FIFO → Pick List → Scan Pick → Scan Gate-Out → Partial Pick (AGENTS-developer-B.md §3), tapi Master Tarif/User/Outbound Order form bisa disisipkan kapan saja karena independen.
 
 | # | Layar | Status | Catatan |
 |---|---|---|---|
-| 7 | Master Tarif | [ ] | |
-| 8 | Master User | [ ] | Beda dari 1 admin user yang sudah ada — ini CRUD resource-nya |
-| 13 | Outbound Order (list + form) | [ ] | Form-nya bisa dibangun sebelum FIFO jalan (§5.5) |
-| 14 | Pick List + FIFO (dengan tombol override) | [ ] | Wajib nunggu ada cage `STORED` dari Developer A |
-| 15 | Layar Scan Pick (mobile) | [ ] | Butuh komponen scan barcode HID dari Fase 0, & barcode cage dari Inbound A |
-| 16 | Layar Scan Gate-Out (mobile) | [ ] | Wajib nunggu Scan Pick jalan (status `PICKED`) |
-| 18 | Invoicing (list, generate, cetak) | [ ] | Wajib nunggu cage `STORED` dengan `tgl_masuk` valid + `stock_movements` terisi |
+| 7 | Master Tarif | [ ] | Independen, siap dikerjakan sekarang |
+| 8 | Master User | [ ] | Beda dari 1 admin user yang sudah ada — ini CRUD resource-nya. Independen, siap dikerjakan sekarang |
+| 13 | Outbound Order (list + form) | [ ] | Form-nya siap dibangun sekarang (§5.5); logic FIFO menyusul |
+| 14 | Pick List + FIFO (dengan tombol override) | [ ] | ✅ Dependency terpenuhi — cage `STORED` sudah ada, siap dikerjakan |
+| 15 | Layar Scan Pick (mobile) | [ ] | ✅ Dependency terpenuhi — komponen HID & barcode cage sudah ada |
+| 16 | Layar Scan Gate-Out (mobile) | [ ] | Wajib nunggu Scan Pick jalan (status `PICKED`) — dependency internal B, bukan ke A |
+| 18 | Invoicing (list, generate, cetak) | [ ] | ✅ Dependency terpenuhi — cage `STORED` dengan `tgl_masuk` valid sudah ada; `stock_movements` OUT menyusul dari Scan Pick/Gate-Out B sendiri |
 
 ---
 

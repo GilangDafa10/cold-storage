@@ -19,6 +19,14 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- APP_URL in .env carries a /cold-storage path (see AppServiceProvider)
+             for the real reverse-proxied deployment. Laravel's own test helpers
+             build request URIs through url(), so that path silently gets
+             prepended to every relative path a test hits: $this->get('/')
+             actually requests /cold-storage, not /. Force a bare root for
+             tests; it's a routing/deployment concern, not something any
+             feature test should have to account for. -->
+        <env name="APP_URL" value="http://localhost"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
