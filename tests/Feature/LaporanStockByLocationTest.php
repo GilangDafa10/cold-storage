@@ -113,4 +113,47 @@ class LaporanStockByLocationTest extends TestCase
             ->callTableAction('export', data: ['format' => 'xlsx'])
             ->assertHasNoTableActionErrors();
     }
+
+    /**
+     * Regresi test-dev-a.md #12. Dua lapis masking yang bikin bug ini lolos
+     * dari semua test sebelumnya:
+     *  1. `assertHasNoTableActionErrors()` di test atas cuma memastikan
+     *     Livewire tidak lempar error saat men-*dispatch* job export --
+     *     Filament menjalankannya lewat `Bus::batch()`, yang menangkap
+     *     exception PER JOB dan tidak melemparnya balik ke pemanggil.
+     *  2. `phpunit.xml` set `QUEUE_CONNECTION=sync`, dan
+     *     `Filament\Actions\Exports\Jobs\ExportCompletion::handle()`
+     *     punya CABANG KODE BERBEDA tergantung itu: kalau sync, notifikasi
+     *     cuma di-flash (`->send()`, tidak pernah tersentuh tabel
+     *     `notifications`); kalau BUKAN sync (production pakai
+     *     `database`), baru lewat `->sendToDatabase()` yang butuh tabel itu.
+     *     Makanya harus dipaksa `queue.default=database` + jalankan
+     *     `queue:work` manual di sini supaya benar-benar menembus code path
+     *     yang sama seperti production.
+     */
+    public function test_export_excel_job_actually_completes_and_notifies_user(): void
+    {
+        config(['queue.default' => 'database']);
+
+        $this->makeCage();
+
+        $user = $this->app['auth']->user();
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->callTableAction('export', data: ['format' => 'xlsx']);
+
+        $this->artisan('queue:work', [
+            '--queue' => 'default',
+            '--stop-when-empty' => true,
+            '--tries' => 1,
+        ])->run();
+
+        $export = \DB::table('exports')->latest('id')->first();
+        $this->assertNotNull($export);
+        $this->assertNotNull($export->completed_at, 'Export job tidak selesai (completed_at null) -- kemungkinan job gagal diam-diam.');
+        $this->assertSame($export->total_rows, $export->successful_rows, 'Ada baris yang gagal diproses.');
+        $this->assertDatabaseCount('failed_jobs', 0);
+
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => $user->id]);
+    }
 }
