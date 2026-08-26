@@ -47,6 +47,7 @@
 | 15 | Inbound Order list: filter status, edit | [x] Berhasil | 2026-08-26 |
 | 16 | Kartu Stock / Movement Log: baris IN muncul benar setelah Penimbangan sungguhan | [x] Berhasil | 2026-08-26 |
 | 17 | Laporan Okupansi: angka berubah benar setelah lokasi baru + putaway sungguhan | [x] Berhasil | 2026-08-26 |
+| 18 | DRAFT Cetak Tanda Terima + Laporan Inbound: data cocok end-to-end | [x] Berhasil (draft, layout belum diverifikasi ke form fisik) | 2026-08-26 |
 
 ---
 
@@ -200,3 +201,17 @@ Lalu **Scan Putaway** sungguhan: scan cage → sistem sarankan `A-04-1` → scan
 **Cleanup**: Cage, StockMovement (1 baris IN), InboundOrder, Location, PalletType, Product, Customer dihapus via tinker. Dikonfirmasi via `Location::occupancySummary()` langsung: **kembali persis ke baseline `{"total":10,"kosong":4,"penuh":6,"sebagian":0,"persen":60}`** — bukti bersih total, tidak ada sisa yang mengganggu angka.
 
 **Kesimpulan**: Laporan Okupansi (termasuk widget Dashboard yang berbagi kalkulasi sama via `Location::occupancySummary()`) terbukti bereaksi benar terhadap 3 skenario nyata: lokasi baru ditambah (kosong), cage PENDING dibuat (belum berpengaruh), dan cage benar-benar di-putaway (baru berpengaruh) — persis sesuai definisi kanonik "terpakai" yang dipakai `ScanPutaway`.
+
+### 18. DRAFT Cetak Tanda Terima + Laporan Inbound — [x] Berhasil (tetap DRAFT)
+**Tanggal**: 2026-08-26
+**Ingat**: ini **bukan** verifikasi "layout sudah benar" — itu memang belum bisa dibuktikan sampai ada contoh fisik dari pemilik (lihat catatan blocking di `PROGRESS.md`). Test ini cuma memastikan **data yang ditampilkan cocok end-to-end** dan halamannya tidak crash, sesuai batasan yang sudah didokumentasikan sejak awal dibuat.
+
+**Cara**: Buat Customer "PT Tanda Terima Test", Produk "SKU-TTTEST" lewat browser. Buat Inbound Order dengan **semua kolom opsional diisi** (Supplier "Supplier Test TT", No. Container "CONT-TTTEST", No. ASN "ASN-TTTEST") supaya bisa lihat apakah field itu benar-benar muncul di laporan/PDF, bukan cuma field wajib. Submit form **Penimbangan** sungguhan: cage `CG-260826-0002`, 15 dus, Berat Kotor 170kg → **Berat Bersih auto benar: "150 kg (= 170 − 20.00)"**, Lot "LOT-TTTEST", Expiry 31/12/2026.
+
+**Hasil Laporan Inbound**: Order `IN-260826-0009` muncul dengan **semua kolom cocok** — Customer, Supplier, No. Container, No. ASN, Status "proses" (auto dari draft), Jml Cage 1, Total Dus 15, Total Berat Bersih 150 kg. Banner DRAFT kuning tampil jelas di atas tabel.
+
+**Hasil Cetak Tanda Terima**: klik tombol dari list Inbound Order → PDF terbuka (`inbound-orders/18/receipt`) — **semua data cocok**: No. Tanda Terima `TT-IN-260826-0009`, No. Inbound Order, Customer, Supplier, No. Container/Lot, No. ASN semua benar; tabel cage: Cage ID, SKU+Deskripsi, Lot Number, Expiry Date (31/12/2026), Jml Dus (15), Berat Kotor (170.00), Berat Bersih (150.00), Kondisi (Normal) — baris Total juga benar. **Banner DRAFT merah-kuning tampil jelas DI DALAM PDF** (bukan cuma di layar Filament), persis seperti didesain. 3 kolom tanda tangan (Diserahkan/Diperiksa/Diterima) muncul.
+
+**Cleanup**: Cage, StockMovement (1 baris IN), InboundOrder, Product, Customer dihapus via tinker. Dikonfirmasi bersih.
+
+**Kesimpulan**: Kedua draft bekerja teknis dengan benar (data mengalir end-to-end tanpa error, tidak ada kolom kosong/salah), dan status DRAFT-nya tetap terlihat jelas di semua tempat. **Masih menunggu review pemilik** sebelum bisa dianggap final — itu bukan hal yang bisa "dites" lebih lanjut oleh saya, cuma bisa dikonfirmasi oleh pemilik proyek.
