@@ -29,6 +29,15 @@ class PickList extends Page implements HasTable
 {
     use InteractsWithTable;
 
+    /**
+     * Layar back office (prd.md §4) — Forklift Driver/Gate Security
+     * dibatasi "HANYA" ke layar scan mereka, jadi tidak termasuk ini.
+     */
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-check';
 
     protected static ?string $navigationGroup = 'Outbound';

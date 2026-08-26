@@ -33,6 +33,15 @@ class ScanPutaway extends Page
 
     protected static string $view = 'filament.pages.scan-putaway';
 
+    /**
+     * prd.md §4: Forklift Driver "HANYA" Scan Putaway & Scan Pick — juga
+     * dibuka untuk Admin/Supervisor (lihat App\UserRole::canScanPutaway()).
+     */
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->role?->canScanPutaway() ?? false;
+    }
+
     /** cage | location | confirm-reason */
     public string $step = 'cage';
 

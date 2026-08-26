@@ -32,6 +32,15 @@ class Penimbangan extends Page implements HasForms
 {
     use InteractsWithForms;
 
+    /**
+     * Layar back office (prd.md §4) — Forklift Driver/Gate Security
+     * dibatasi "HANYA" ke layar scan mereka, jadi tidak termasuk ini.
+     */
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
     protected static ?string $navigationIcon = 'heroicon-o-scale';
 
     protected static ?string $navigationGroup = 'Inbound';
