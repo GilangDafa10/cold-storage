@@ -40,7 +40,7 @@
 | 8 | Import CSV Master Lokasi (upload file asli lewat browser) | [!] Blocked — keterbatasan tool | 2026-08-26 |
 | 9 | Lokasi penuh → putaway ditolak | [x] Berhasil | 2026-08-26 |
 | 10 | Saran lokasi mengelompok per customer+SKU (2 cage kombinasi sama) | [x] Berhasil | 2026-08-26 |
-| 11 | Idempotency: scan cage yang sama 2x setelah STORED | [ ] Belum | — |
+| 11 | Idempotency: scan cage yang sama 2x setelah STORED | [x] Berhasil | 2026-08-26 |
 | 12 | Export Excel Laporan (download & buka isinya) | [ ] Belum | — |
 | 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [ ] Belum | — |
 | 14 | Edit & Delete Master Data lewat browser | [ ] Belum | — |
@@ -111,7 +111,10 @@
 **Cara**: Lanjutan skenario #9 (customer/produk/cage yang sama). Cage 1 (CG-260826-0001) sudah STORED di FULLTEST-01 (chamber "FT"). Buat 2 lokasi kosong baru: AAATEST-01 (chamber "AAA", akan dipilih duluan kalau cuma urutan alfabet biasa) dan FT-02 (chamber "FT", sama dengan lokasi cage yang sudah STORED).
 **Hasil**: Tabel "Menunggu Putaway" untuk cage 2 (CG-260826-0002, SKU sama) menunjukkan **Lokasi Disarankan: FT-02** — BUKAN AAATEST-01. Membuktikan `LocationSuggestionService` benar memprioritaskan chamber yang sudah ada cage dari kombinasi customer+SKU yang sama, bukan sekadar urutan alfabet global.
 
-### 11. Idempotency: scan cage sama 2x setelah STORED — [ ] Belum dites
+### 11. Idempotency: scan cage sama 2x setelah STORED — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Scan ulang CG-260826-0001 (sudah STORED dari test #9) di layar Scan Putaway.
+**Hasil**: Ditolak dengan pesan jelas: "Cage CG-260826-0001 sudah diproses (status: Tersimpan), tidak bisa di-putaway lagi." Tidak diproses ulang, tidak ada perubahan data.
 
 ### 12. Export Excel Laporan — [ ] Belum dites
 
