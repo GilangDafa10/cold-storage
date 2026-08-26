@@ -45,6 +45,10 @@
 | 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [x] Berhasil (+ Export PDF diverifikasi jalan) | 2026-08-26 |
 | 14 | Edit & Delete Master Data lewat browser | [x] Edit berhasil, Delete bug **diperbaiki** (GuardedDelete) | 2026-08-26 |
 | 15 | Inbound Order list: filter status, edit | [x] Berhasil | 2026-08-26 |
+| 16 | Kartu Stock / Movement Log: baris IN muncul benar setelah Penimbangan sungguhan | [x] Berhasil | 2026-08-26 |
+| 17 | Laporan Okupansi: angka berubah benar setelah lokasi baru + putaway sungguhan | [x] Berhasil | 2026-08-26 |
+| 18 | DRAFT Cetak Tanda Terima + Laporan Inbound: data cocok end-to-end | [x] Berhasil (draft, layout belum diverifikasi ke form fisik) | 2026-08-26 |
+| 19 | activity_logs: tercatat benar dari Penimbangan & Scan Putaway sungguhan | [x] Berhasil | 2026-08-26 |
 
 ---
 
@@ -168,3 +172,54 @@ QUEUE_CONNECTION=database
 ### 15. Inbound Order list: filter & edit — [x] Berhasil
 **Tanggal**: 2026-08-26
 **Hasil**: List menampilkan IN-260826-0001 dengan **Jml Cage: 2** (dihitung otomatis, benar) dan **Status: proses** (otomatis berubah dari draft begitu cage pertama dibuat — sesuai desain `InboundOrder::booted()`/logic di Penimbangan). Filter status=Draft → "No Inbound Order" (0 hasil, benar, karena order ini sudah "proses"). Edit sebelumnya (test #14 pattern) juga sudah dikonfirmasi bekerja untuk Customer, diasumsikan sama untuk resource lain karena pola form identik.
+
+### 16. Kartu Stock / Movement Log — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Kenapa test ini dipilih**: dari semua fitur yang dibangun sesi ini (Okupansi, Dashboard widgets, Movement Log, draft Tanda Terima/Laporan Inbound), Movement Log yang paling perlu diverifikasi ulang — sebelumnya cuma dibuktikan lewat `fetch()`/`curl` (lihat catatan lapis di bawah §12), belum pernah benar-benar dites end-to-end lewat alur nyata: buat data → Penimbangan sungguhan → cek muncul di laporan.
+
+**Cara**: Buat lewat form create browser sungguhan (bukan tinker) — Customer "PT Movement Log Test" (kode MOVTEST), Produk "SKU-MOVTEST", Jenis Palet "Palet Movement Log Test" (tare 20kg), Lokasi MOVTEST-01, Inbound Order untuk customer tsb (auto `IN-260826-0009`). Lalu ke halaman **Penimbangan & Buat Cage** sungguhan: pilih Inbound Order → SKU → isi Jumlah Dus 10, Jenis Palet, Berat Kotor 120kg → **Berat Bersih (auto) muncul benar: "100 kg (= 120 − 20.00)"** → submit → Cage `CG-260826-0002` berhasil dibuat (ini yang menulis baris `stock_movements` tipe IN, bukan tinker).
+
+**Hasil**: Buka `/admin/laporan-movement-log` — sempat kena "Security error" tool browser lagi (artefak tool spesifik URL ini, sudah didokumentasikan sebelumnya, BUKAN bug aplikasi). Diverifikasi via `fetch(credentials:'include')` dari dalam tab yang sama: **status 200**, isi halaman mengandung `CG-260826-0002`, `PT Movement Log Test`, badge `Masuk`, dan `SKU-MOVTEST` — baris movement IN dari Penimbangan barusan **benar-benar muncul dengan data yang benar** di laporan.
+
+**Cleanup**: Cage, StockMovement (1 baris, tipe IN, dikonfirmasi), InboundOrder, Product, Customer, PalletType, Location dihapus via tinker. Dikonfirmasi bersih — semua query `where(kode/nama/no, '...')` kembali 0.
+
+**Kesimpulan**: Kartu Stock/Movement Log terbukti bekerja end-to-end lewat alur asli (bukan cuma tinker atau test otomatis) — baris IN dari Penimbangan tercatat & tampil benar di laporan.
+
+### 17. Laporan Okupansi — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Kenapa test ini**: Okupansi sebelumnya cuma diverifikasi lewat screenshot data demo statis (dibuat langsung via `DemoSeeder`, bukan dilihat BERUBAH akibat aksi user sungguhan). Test ini sengaja mengukur baseline, lakukan aksi nyata (lokasi baru + cage + putaway), lalu ukur lagi — supaya benar-benar membuktikan angka bereaksi ke perubahan real, bukan cuma kebetulan cocok dengan data yang sudah ada.
+
+**Baseline sebelum**: Total Lokasi Aktif 10, Kosong 4, Penuh 6, Okupansi Keseluruhan **60%**.
+
+**Cara**: Buat Customer "PT Okupansi Test", Produk "SKU-OKUTEST", Lokasi baru "OKUTEST-01" (kapasitas default 1) lewat form browser sungguhan. Cek Okupansi lagi — **Total Lokasi Aktif naik ke 11, Kosong naik ke 5, Okupansi turun ke 54.5%** (6/11) — benar, lokasi baru kosong belum terisi apa pun.
+
+Lalu buat Inbound Order + submit form **Penimbangan** sungguhan (cage `CG-260826-0002`, 10 dus, 105 kg — Berat Bersih auto "105 kg (= 120 − 15.00)" muncul benar). Cage ini masih PENDING (belum di-putaway) — cek Okupansi lagi, **angka tidak berubah dari 54.5%** (benar, cage PENDING belum menempati lokasi mana pun).
+
+Lalu **Scan Putaway** sungguhan: scan cage → sistem sarankan `A-04-1` → scan lokasi `OKUTEST-01` (beda dari saran) → pilih alasan "Lainnya" → simpan → "Cage CG-260826-0002 berhasil disimpan di lokasi OKUTEST-01."
+
+**Hasil setelah putaway**: Okupansi berubah lagi jadi **Total Lokasi Aktif 11, Kosong kembali ke 4, Penuh naik ke 7, Okupansi Keseluruhan 63.6%** (7/11 — dikonfirmasi lewat page text, summary tabel "All locations": Kapasitas 11, Terpakai 7, cocok). Baris `OKUTEST-01` sendiri (dicek di halaman 2 pagination) menunjukkan Kapasitas 1, Terpakai 1, Kosong 0, **100%** — persis benar.
+
+**Cleanup**: Cage, StockMovement (1 baris IN), InboundOrder, Location, PalletType, Product, Customer dihapus via tinker. Dikonfirmasi via `Location::occupancySummary()` langsung: **kembali persis ke baseline `{"total":10,"kosong":4,"penuh":6,"sebagian":0,"persen":60}`** — bukti bersih total, tidak ada sisa yang mengganggu angka.
+
+**Kesimpulan**: Laporan Okupansi (termasuk widget Dashboard yang berbagi kalkulasi sama via `Location::occupancySummary()`) terbukti bereaksi benar terhadap 3 skenario nyata: lokasi baru ditambah (kosong), cage PENDING dibuat (belum berpengaruh), dan cage benar-benar di-putaway (baru berpengaruh) — persis sesuai definisi kanonik "terpakai" yang dipakai `ScanPutaway`.
+
+### 18. DRAFT Cetak Tanda Terima + Laporan Inbound — [x] Berhasil (tetap DRAFT)
+**Tanggal**: 2026-08-26
+**Ingat**: ini **bukan** verifikasi "layout sudah benar" — itu memang belum bisa dibuktikan sampai ada contoh fisik dari pemilik (lihat catatan blocking di `PROGRESS.md`). Test ini cuma memastikan **data yang ditampilkan cocok end-to-end** dan halamannya tidak crash, sesuai batasan yang sudah didokumentasikan sejak awal dibuat.
+
+**Cara**: Buat Customer "PT Tanda Terima Test", Produk "SKU-TTTEST" lewat browser. Buat Inbound Order dengan **semua kolom opsional diisi** (Supplier "Supplier Test TT", No. Container "CONT-TTTEST", No. ASN "ASN-TTTEST") supaya bisa lihat apakah field itu benar-benar muncul di laporan/PDF, bukan cuma field wajib. Submit form **Penimbangan** sungguhan: cage `CG-260826-0002`, 15 dus, Berat Kotor 170kg → **Berat Bersih auto benar: "150 kg (= 170 − 20.00)"**, Lot "LOT-TTTEST", Expiry 31/12/2026.
+
+**Hasil Laporan Inbound**: Order `IN-260826-0009` muncul dengan **semua kolom cocok** — Customer, Supplier, No. Container, No. ASN, Status "proses" (auto dari draft), Jml Cage 1, Total Dus 15, Total Berat Bersih 150 kg. Banner DRAFT kuning tampil jelas di atas tabel.
+
+**Hasil Cetak Tanda Terima**: klik tombol dari list Inbound Order → PDF terbuka (`inbound-orders/18/receipt`) — **semua data cocok**: No. Tanda Terima `TT-IN-260826-0009`, No. Inbound Order, Customer, Supplier, No. Container/Lot, No. ASN semua benar; tabel cage: Cage ID, SKU+Deskripsi, Lot Number, Expiry Date (31/12/2026), Jml Dus (15), Berat Kotor (170.00), Berat Bersih (150.00), Kondisi (Normal) — baris Total juga benar. **Banner DRAFT merah-kuning tampil jelas DI DALAM PDF** (bukan cuma di layar Filament), persis seperti didesain. 3 kolom tanda tangan (Diserahkan/Diperiksa/Diterima) muncul.
+
+**Cleanup**: Cage, StockMovement (1 baris IN), InboundOrder, Product, Customer dihapus via tinker. Dikonfirmasi bersih.
+
+**Kesimpulan**: Kedua draft bekerja teknis dengan benar (data mengalir end-to-end tanpa error, tidak ada kolom kosong/salah), dan status DRAFT-nya tetap terlihat jelas di semua tempat. **Masih menunggu review pemilik** sebelum bisa dianggap final — itu bukan hal yang bisa "dites" lebih lanjut oleh saya, cuma bisa dikonfirmasi oleh pemilik proyek.
+
+### 19. activity_logs — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Buat Customer/Produk/Jenis Palet/Lokasi/Inbound Order lewat browser sungguhan (kode `ACTLOGTEST`). Submit form **Penimbangan** sungguhan → cage `CG-260826-0002` dibuat. Lalu **Scan Putaway** sungguhan: scan cage → scan lokasi yang sama dengan saran (match langsung, tanpa alasan) → tersimpan.
+**Hasil**: dicek lewat tinker (read-only) — **2 baris `activity_logs` tercatat**: `{"aksi":"inbound.buat_cage","tabel":"cages","record_id":<id cage>,"user_id":<id user login>}` dari Penimbangan, dan `{"aksi":"putaway.scan","tabel":"cages","record_id":<id cage sama>,"user_id":<id user login>}` dari Scan Putaway — `user_id` benar terisi otomatis dari sesi yang login (bukan null), `waktu` terisi timestamp yang masuk akal (bukan cuma `created_at` default Eloquent).
+**Cleanup**: Cage, StockMovement, ActivityLog (2 baris), InboundOrder, Location, PalletType, Product, Customer dihapus via tinker. Dikonfirmasi bersih.
+**Kesimpulan**: `activity_logs` benar-benar tertulis dari alur nyata (bukan cuma test otomatis), atomic dengan operasi utamanya (dibuktikan test `ActivityLogTest::test_rejected_putaway_does_not_write_activity_log` — putaway yang ditolak tidak meninggalkan baris log). Scope sisi Developer B (Scan Pick/Gate-Out/Invoicing) belum di-hook, sesuai keputusan yang diambil.

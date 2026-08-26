@@ -6,6 +6,7 @@ use App\Models\Cage;
 use App\Models\InboundOrder;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Services\ActivityLogger;
 use App\Services\CageIdGenerator;
 use App\Services\TareCalculatorService;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -235,6 +236,12 @@ class Penimbangan extends Page implements HasForms
                     if ($order->status === 'draft') {
                         $order->update(['status' => 'proses']);
                     }
+
+                    // prd.md §2/§3.1/§7: log aktivitas "siapa input apa,
+                    // kapan" — di dalam transaction yang sama supaya
+                    // atomic dengan pembuatan cage-nya (rollback bareng
+                    // kalau ada langkah lain gagal).
+                    ActivityLogger::record('inbound.buat_cage', 'cages', $newCage->id);
 
                     return $newCage;
                 });
