@@ -7,9 +7,9 @@
                         wire:change="selectOrder($event.target.value)"
                         class="fi-select-input block w-full border-none bg-transparent py-1.5 text-base text-gray-950 focus:ring-0 dark:text-white sm:text-sm"
                     >
-                        <option value="">— Pilih Outbound Order —</option>
+                        <option value="" class="text-gray-950">— Pilih Outbound Order —</option>
                         @foreach ($this->selectableOrders as $id => $label)
-                            <option value="{{ $id }}" @selected($outboundOrderId == $id)>{{ $label }}</option>
+                            <option value="{{ $id }}" class="text-gray-950" @selected($outboundOrderId == $id)>{{ $label }}</option>
                         @endforeach
                     </select>
                 </x-filament::input.wrapper>
