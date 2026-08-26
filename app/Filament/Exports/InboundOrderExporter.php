@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Filament\Exports;
+
+use App\Models\InboundOrder;
+use Filament\Actions\Exports\ExportColumn;
+use Filament\Actions\Exports\Exporter;
+use Filament\Actions\Exports\Models\Export;
+
+/**
+ * Laporan Inbound (screen 17, prd.md §5.5: "Inbound | Per periode / per
+ * order"). Lihat komentar App\Filament\Pages\LaporanInbound untuk kenapa
+ * ini DRAFT (prd.md tidak kasih daftar kolom pasti seperti Stock by
+ * Location, cuma frasa pendek itu).
+ */
+class InboundOrderExporter extends Exporter
+{
+    protected static ?string $model = InboundOrder::class;
+
+    public static function getColumns(): array
+    {
+        return [
+            ExportColumn::make('no')->label('No. Order'),
+            ExportColumn::make('customer.nama')->label('Customer'),
+            ExportColumn::make('supplier')->label('Supplier'),
+            ExportColumn::make('tanggal')->label('Tanggal'),
+            ExportColumn::make('container_no')->label('No. Container'),
+            ExportColumn::make('asn_no')->label('No. ASN'),
+            ExportColumn::make('status')->label('Status'),
+            ExportColumn::make('cages_count')->label('Jml Cage'),
+            ExportColumn::make('total_dus')->label('Total Dus'),
+            ExportColumn::make('total_berat')->label('Total Berat Bersih (kg)'),
+        ];
+    }
+
+    public static function getCompletedNotificationBody(Export $export): string
+    {
+        $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diexport.';
+
+        if ($failedRowsCount = $export->getFailedRowsCount()) {
+            $body .= ' '.number_format($failedRowsCount).' '.str('baris')->plural($failedRowsCount).' gagal diexport.';
+        }
+
+        return $body;
+    }
+}

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CageLabelController;
+use App\Http\Controllers\InboundReceiptController;
 use App\Http\Controllers\InvoicePrintController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,4 +30,9 @@ Route::prefix($basePath)->group(function () {
     // Cetak Invoice PDF (screen 18) — dipanggil dari App\Filament\Resources\InvoiceResource.
     Route::middleware('auth')->get('/invoices/{invoice}/print', [InvoicePrintController::class, 'show'])
         ->name('invoices.print');
+
+    // Cetak Tanda Terima (prd.md §5.2/§14) — DRAFT, lihat komentar di
+    // InboundReceiptController untuk kenapa (belum ada contoh fisik).
+    Route::middleware('auth')->get('/inbound-orders/{inboundOrder}/receipt', [InboundReceiptController::class, 'show'])
+        ->name('inbound-orders.receipt');
 });

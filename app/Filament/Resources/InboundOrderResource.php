@@ -127,6 +127,14 @@ class InboundOrderResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                // DRAFT — lihat komentar InboundReceiptController, layout
+                // belum diverifikasi ke form fisik asli.
+                Tables\Actions\Action::make('cetakTandaTerima')
+                    ->label('Cetak Tanda Terima')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
+                    ->openUrlInNewTab(),
                 GuardedDelete::action(),
             ])
             ->bulkActions([
