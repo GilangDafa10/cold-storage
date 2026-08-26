@@ -41,7 +41,7 @@
 | 9 | Lokasi penuh → putaway ditolak | [x] Berhasil | 2026-08-26 |
 | 10 | Saran lokasi mengelompok per customer+SKU (2 cage kombinasi sama) | [x] Berhasil | 2026-08-26 |
 | 11 | Idempotency: scan cage yang sama 2x setelah STORED | [x] Berhasil | 2026-08-26 |
-| 12 | Export Excel Laporan (download & buka isinya) | [ ] Belum | — |
+| 12 | Export Excel Laporan (download & buka isinya) | [!] **BUG PRODUKSI ditemukan** | 2026-08-26 |
 | 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [ ] Belum | — |
 | 14 | Edit & Delete Master Data lewat browser | [ ] Belum | — |
 | 15 | Inbound Order list: filter status, edit | [ ] Belum | — |
@@ -116,7 +116,21 @@
 **Cara**: Scan ulang CG-260826-0001 (sudah STORED dari test #9) di layar Scan Putaway.
 **Hasil**: Ditolak dengan pesan jelas: "Cage CG-260826-0001 sudah diproses (status: Tersimpan), tidak bisa di-putaway lagi." Tidak diproses ulang, tidak ada perubahan data.
 
-### 12. Export Excel Laporan — [ ] Belum dites
+### 12. Export Excel Laporan — [!] BUG PRODUKSI: queue job tidak pernah diproses
+**Tanggal**: 2026-08-26
+**Cara**: Klik "Export Excel" di Laporan Stock by Location.
+**Yang terlihat di UI**: notifikasi "Export started. Your export has begun and 1 row will be processed in the background. You will receive a notification with the download link when it is complete." — lalu **tidak pernah ada notifikasi lanjutan**.
+**Root cause (dicek via tinker, read-only)**:
+```
+Pending jobs table count: 1
+Failed jobs: 0
+Export #1: completed_at=NULL, total_rows=1, successful_rows=0
+QUEUE_CONNECTION=database
+```
+`QUEUE_CONNECTION=database` di production, tapi **tidak ada queue worker (`php artisan queue:work`) yang berjalan di server** — job export nyangkut permanen di tabel `jobs`, `completed_at` tidak pernah terisi. User yang klik Export Excel tidak akan PERNAH dapat link download-nya.
+**Kenapa lolos dari test otomatis sebelumnya**: `phpunit.xml` set `QUEUE_CONNECTION=sync` untuk environment testing — job jalan sinkron seketika, jadi `LaporanStockByLocationTest::test_export_excel_action_runs_without_error` lolos padahal cuma menguji "action tidak error", bukan "job benar-benar selesai diproses". Pola yang sama persis dengan bug asset `127.0.0.1:8099` sebelumnya — environment testing menutupi masalah infrastruktur yang cuma muncul di production.
+**Dampak**: Export Excel rusak total di production untuk SEMUA Filament resource yang pakai `ExportAction` (bukan cuma laporan saya — `LocationImporter` juga pakai job queue yang sama, kemungkinan besar juga kena masalah yang sama untuk Import CSV kalau baris datanya banyak/prosesnya di-queue, perlu dicek ulang).
+**Belum diperbaiki** — perlu keputusan: tambah proses `pm2` untuk queue worker (`php artisan queue:work`) di server, atau ubah `QUEUE_CONNECTION=sync` untuk proses yang tidak butuh async sungguhan. Ini di luar wewenang saya untuk langsung fix tanpa persetujuan (butuh akses server untuk setup pm2 process baru).
 
 ### 13. Filter Laporan — [ ] Belum dites
 
