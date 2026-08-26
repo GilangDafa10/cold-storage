@@ -35,6 +35,17 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 Pages\Dashboard::class,
             ])
+            // Filament's ExportAction/ImportAction (Laporan export Excel,
+            // import CSV Lokasi, dan export Filament lain di sisi B) kirim
+            // notifikasi selesai lewat sendToDatabase() begitu queue
+            // connection bukan 'sync' -- tanpa databaseNotifications() di
+            // sini, notifikasi itu TETAP TERSIMPAN di tabel `notifications`
+            // (lihat migrasi baru + GuardedDelete tidak terkait) tapi user
+            // tidak akan pernah melihatnya sama sekali, tidak ada bell icon
+            // di panel. Lapis ketiga dari bug test-dev-a.md #12 (queue
+            // worker tidak jalan -> tabel notifications hilang -> panel
+            // tidak render notifikasinya sama sekali).
+            ->databaseNotifications()
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 Widgets\AccountWidget::class,
