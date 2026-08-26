@@ -15,6 +15,10 @@ class InvoicePrintController extends Controller
 {
     public function show(Invoice $invoice): Response
     {
+        // Defense in depth, sama pola dengan CageLabelController — route
+        // ini cuma cek `auth` di routes/web.php.
+        abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
+
         $pdf = Pdf::loadView('pdf.invoice', [
             'invoice' => $invoice->load(['customer', 'lines']),
         ])->setPaper(config('print.paper'));

@@ -26,6 +26,15 @@ class ScanGateOut extends Page
 
     protected static string $view = 'filament.pages.scan-gate-out';
 
+    /**
+     * prd.md §4: Gate/Security "HANYA" Scan Gate-Out — juga dibuka untuk
+     * Admin/Supervisor (lihat App\UserRole::canScanGateOut()).
+     */
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->role?->canScanGateOut() ?? false;
+    }
+
     /** idle | success | error — prop untuk <x-barcode-scan-input> */
     public string $status = 'idle';
 
