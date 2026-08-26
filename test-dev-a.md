@@ -45,6 +45,7 @@
 | 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [x] Berhasil (+ Export PDF diverifikasi jalan) | 2026-08-26 |
 | 14 | Edit & Delete Master Data lewat browser | [x] Edit berhasil, Delete bug **diperbaiki** (GuardedDelete) | 2026-08-26 |
 | 15 | Inbound Order list: filter status, edit | [x] Berhasil | 2026-08-26 |
+| 16 | Kartu Stock / Movement Log: baris IN muncul benar setelah Penimbangan sungguhan | [x] Berhasil | 2026-08-26 |
 
 ---
 
@@ -168,3 +169,15 @@ QUEUE_CONNECTION=database
 ### 15. Inbound Order list: filter & edit — [x] Berhasil
 **Tanggal**: 2026-08-26
 **Hasil**: List menampilkan IN-260826-0001 dengan **Jml Cage: 2** (dihitung otomatis, benar) dan **Status: proses** (otomatis berubah dari draft begitu cage pertama dibuat — sesuai desain `InboundOrder::booted()`/logic di Penimbangan). Filter status=Draft → "No Inbound Order" (0 hasil, benar, karena order ini sudah "proses"). Edit sebelumnya (test #14 pattern) juga sudah dikonfirmasi bekerja untuk Customer, diasumsikan sama untuk resource lain karena pola form identik.
+
+### 16. Kartu Stock / Movement Log — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Kenapa test ini dipilih**: dari semua fitur yang dibangun sesi ini (Okupansi, Dashboard widgets, Movement Log, draft Tanda Terima/Laporan Inbound), Movement Log yang paling perlu diverifikasi ulang — sebelumnya cuma dibuktikan lewat `fetch()`/`curl` (lihat catatan lapis di bawah §12), belum pernah benar-benar dites end-to-end lewat alur nyata: buat data → Penimbangan sungguhan → cek muncul di laporan.
+
+**Cara**: Buat lewat form create browser sungguhan (bukan tinker) — Customer "PT Movement Log Test" (kode MOVTEST), Produk "SKU-MOVTEST", Jenis Palet "Palet Movement Log Test" (tare 20kg), Lokasi MOVTEST-01, Inbound Order untuk customer tsb (auto `IN-260826-0009`). Lalu ke halaman **Penimbangan & Buat Cage** sungguhan: pilih Inbound Order → SKU → isi Jumlah Dus 10, Jenis Palet, Berat Kotor 120kg → **Berat Bersih (auto) muncul benar: "100 kg (= 120 − 20.00)"** → submit → Cage `CG-260826-0002` berhasil dibuat (ini yang menulis baris `stock_movements` tipe IN, bukan tinker).
+
+**Hasil**: Buka `/admin/laporan-movement-log` — sempat kena "Security error" tool browser lagi (artefak tool spesifik URL ini, sudah didokumentasikan sebelumnya, BUKAN bug aplikasi). Diverifikasi via `fetch(credentials:'include')` dari dalam tab yang sama: **status 200**, isi halaman mengandung `CG-260826-0002`, `PT Movement Log Test`, badge `Masuk`, dan `SKU-MOVTEST` — baris movement IN dari Penimbangan barusan **benar-benar muncul dengan data yang benar** di laporan.
+
+**Cleanup**: Cage, StockMovement (1 baris, tipe IN, dikonfirmasi), InboundOrder, Product, Customer, PalletType, Location dihapus via tinker. Dikonfirmasi bersih — semua query `where(kode/nama/no, '...')` kembali 0.
+
+**Kesimpulan**: Kartu Stock/Movement Log terbukti bekerja end-to-end lewat alur asli (bukan cuma tinker atau test otomatis) — baris IN dari Penimbangan tercatat & tampil benar di laporan.
