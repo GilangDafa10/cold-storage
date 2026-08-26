@@ -141,6 +141,14 @@ class OutboundOrderResource extends Resource
                     ->label('Pick List')
                     ->icon('heroicon-o-clipboard-document-check')
                     ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
+                // DRAFT — lihat komentar OutboundDeliveryNoteController,
+                // layout belum diverifikasi ke form fisik asli (kertas ungu).
+                Tables\Actions\Action::make('cetakSuratJalan')
+                    ->label('Cetak Surat Jalan')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->url(fn (OutboundOrder $record) => route('outbound-orders.surat-jalan', $record))
+                    ->openUrlInNewTab(),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
             ])
