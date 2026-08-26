@@ -46,6 +46,7 @@
 | 14 | Edit & Delete Master Data lewat browser | [x] Edit berhasil, Delete bug **diperbaiki** (GuardedDelete) | 2026-08-26 |
 | 15 | Inbound Order list: filter status, edit | [x] Berhasil | 2026-08-26 |
 | 16 | Kartu Stock / Movement Log: baris IN muncul benar setelah Penimbangan sungguhan | [x] Berhasil | 2026-08-26 |
+| 17 | Laporan Okupansi: angka berubah benar setelah lokasi baru + putaway sungguhan | [x] Berhasil | 2026-08-26 |
 
 ---
 
@@ -181,3 +182,21 @@ QUEUE_CONNECTION=database
 **Cleanup**: Cage, StockMovement (1 baris, tipe IN, dikonfirmasi), InboundOrder, Product, Customer, PalletType, Location dihapus via tinker. Dikonfirmasi bersih — semua query `where(kode/nama/no, '...')` kembali 0.
 
 **Kesimpulan**: Kartu Stock/Movement Log terbukti bekerja end-to-end lewat alur asli (bukan cuma tinker atau test otomatis) — baris IN dari Penimbangan tercatat & tampil benar di laporan.
+
+### 17. Laporan Okupansi — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Kenapa test ini**: Okupansi sebelumnya cuma diverifikasi lewat screenshot data demo statis (dibuat langsung via `DemoSeeder`, bukan dilihat BERUBAH akibat aksi user sungguhan). Test ini sengaja mengukur baseline, lakukan aksi nyata (lokasi baru + cage + putaway), lalu ukur lagi — supaya benar-benar membuktikan angka bereaksi ke perubahan real, bukan cuma kebetulan cocok dengan data yang sudah ada.
+
+**Baseline sebelum**: Total Lokasi Aktif 10, Kosong 4, Penuh 6, Okupansi Keseluruhan **60%**.
+
+**Cara**: Buat Customer "PT Okupansi Test", Produk "SKU-OKUTEST", Lokasi baru "OKUTEST-01" (kapasitas default 1) lewat form browser sungguhan. Cek Okupansi lagi — **Total Lokasi Aktif naik ke 11, Kosong naik ke 5, Okupansi turun ke 54.5%** (6/11) — benar, lokasi baru kosong belum terisi apa pun.
+
+Lalu buat Inbound Order + submit form **Penimbangan** sungguhan (cage `CG-260826-0002`, 10 dus, 105 kg — Berat Bersih auto "105 kg (= 120 − 15.00)" muncul benar). Cage ini masih PENDING (belum di-putaway) — cek Okupansi lagi, **angka tidak berubah dari 54.5%** (benar, cage PENDING belum menempati lokasi mana pun).
+
+Lalu **Scan Putaway** sungguhan: scan cage → sistem sarankan `A-04-1` → scan lokasi `OKUTEST-01` (beda dari saran) → pilih alasan "Lainnya" → simpan → "Cage CG-260826-0002 berhasil disimpan di lokasi OKUTEST-01."
+
+**Hasil setelah putaway**: Okupansi berubah lagi jadi **Total Lokasi Aktif 11, Kosong kembali ke 4, Penuh naik ke 7, Okupansi Keseluruhan 63.6%** (7/11 — dikonfirmasi lewat page text, summary tabel "All locations": Kapasitas 11, Terpakai 7, cocok). Baris `OKUTEST-01` sendiri (dicek di halaman 2 pagination) menunjukkan Kapasitas 1, Terpakai 1, Kosong 0, **100%** — persis benar.
+
+**Cleanup**: Cage, StockMovement (1 baris IN), InboundOrder, Location, PalletType, Product, Customer dihapus via tinker. Dikonfirmasi via `Location::occupancySummary()` langsung: **kembali persis ke baseline `{"total":10,"kosong":4,"penuh":6,"sebagian":0,"persen":60}`** — bukti bersih total, tidak ada sisa yang mengganggu angka.
+
+**Kesimpulan**: Laporan Okupansi (termasuk widget Dashboard yang berbagi kalkulasi sama via `Location::occupancySummary()`) terbukti bereaksi benar terhadap 3 skenario nyata: lokasi baru ditambah (kosong), cage PENDING dibuat (belum berpengaruh), dan cage benar-benar di-putaway (baru berpengaruh) — persis sesuai definisi kanonik "terpakai" yang dipakai `ScanPutaway`.
