@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Filament\Exports;
+
+use App\Models\StockMovement;
+use Filament\Actions\Exports\ExportColumn;
+use Filament\Actions\Exports\Exporter;
+use Filament\Actions\Exports\Models\Export;
+
+/**
+ * Kartu Stock / Movement Log (screen 17, prd.md §5.5: "Riwayat tiap cage:
+ * masuk, pindah, keluar"). Lihat komentar di `App\Filament\Pages\LaporanMovementLog`
+ * untuk kenapa cuma "masuk"/"keluar" yang benar-benar ada datanya.
+ */
+class StockMovementExporter extends Exporter
+{
+    protected static ?string $model = StockMovement::class;
+
+    public static function getColumns(): array
+    {
+        return [
+            ExportColumn::make('tanggal')->label('Tanggal'),
+            ExportColumn::make('cage.cage_id')->label('Cage Number'),
+            ExportColumn::make('cage.customer.nama')->label('Customer'),
+            ExportColumn::make('cage.product.kode')->label('Produk'),
+            ExportColumn::make('tipe')
+                ->label('Tipe')
+                ->state(fn (StockMovement $record) => match ($record->tipe) {
+                    'IN' => 'Masuk',
+                    'OUT' => 'Keluar',
+                    default => $record->tipe,
+                }),
+            ExportColumn::make('dus')->label('Jumlah Dus'),
+            ExportColumn::make('net_kg')->label('Berat (kg)'),
+            ExportColumn::make('user.name')->label('User'),
+            ExportColumn::make('referensi')->label('Referensi')->state(fn (StockMovement $record) => $record->referenceLabel() ?? '-'),
+        ];
+    }
+
+    public static function getCompletedNotificationBody(Export $export): string
+    {
+        $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diexport.';
+
+        if ($failedRowsCount = $export->getFailedRowsCount()) {
+            $body .= ' '.number_format($failedRowsCount).' '.str('baris')->plural($failedRowsCount).' gagal diexport.';
+        }
+
+        return $body;
+    }
+}
