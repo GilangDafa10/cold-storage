@@ -19,7 +19,9 @@ class RateCardResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
-    protected static ?string $navigationLabel = 'Master Tarif';
+    protected static ?string $navigationGroup = 'Master Data';
+
+    protected static ?string $navigationLabel = 'Tarif';
 
     protected static ?string $modelLabel = 'Tarif';
 
