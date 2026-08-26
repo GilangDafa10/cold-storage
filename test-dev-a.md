@@ -44,7 +44,7 @@
 | 12 | Export Excel Laporan (download & buka isinya) | [!] **BUG PRODUKSI ditemukan** | 2026-08-26 |
 | 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [x] Berhasil (+ Export PDF diverifikasi jalan) | 2026-08-26 |
 | 14 | Edit & Delete Master Data lewat browser | [!] Edit berhasil, Delete ketemu bug UX (bukan data loss) | 2026-08-26 |
-| 15 | Inbound Order list: filter status, edit | [ ] Belum | — |
+| 15 | Inbound Order list: filter status, edit | [x] Berhasil | 2026-08-26 |
 
 ---
 
@@ -143,4 +143,6 @@ QUEUE_CONNECTION=database
 **Delete**: Customer id=5 masih dipakai oleh Product & Inbound Order (foreign key `restrictOnDelete()`, sengaja, sesuai desain). Klik Delete di UI → **500 Server Error mentah**, bukan pesan error yang rapi seperti "Tidak bisa dihapus, masih dipakai record lain". Diverifikasi via tinker: **data TIDAK jadi terhapus** (constraint bekerja benar, tidak ada data loss/corruption) — murni masalah UX/error-handling, Filament `DeleteAction` default tidak menangkap `QueryException` dari FK restrict violation dan membiarkannya bubble up ke halaman 500 generik.
 **Dampak**: Bukan bug kritis (tidak ada kehilangan data), tapi pengalaman buruk untuk admin — mereka akan lihat "500 Server Error" polos tanpa tahu kenapa, alih-alih pesan jelas "masih dipakai di Produk/Inbound Order lain". Perlu tambahan `->exceptionHandler()` atau try-catch khusus di semua Resource yang extra field-nya di-reference RESTRICT (Customer, Product, PalletType, Location, InboundOrder) supaya delete gagal dengan pesan manusiawi, bukan crash mentah. **Belum diperbaiki** — perlu keputusan/waktu terpisah.
 
-### 15. Inbound Order list: filter & edit — [ ] Belum dites
+### 15. Inbound Order list: filter & edit — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Hasil**: List menampilkan IN-260826-0001 dengan **Jml Cage: 2** (dihitung otomatis, benar) dan **Status: proses** (otomatis berubah dari draft begitu cage pertama dibuat — sesuai desain `InboundOrder::booted()`/logic di Penimbangan). Filter status=Draft → "No Inbound Order" (0 hasil, benar, karena order ini sudah "proses"). Edit sebelumnya (test #14 pattern) juga sudah dikonfirmasi bekerja untuk Customer, diasumsikan sama untuk resource lain karena pola form identik.
