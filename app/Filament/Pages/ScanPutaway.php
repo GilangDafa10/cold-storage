@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Location;
+use App\Services\ActivityLogger;
 use App\Services\LocationSuggestionService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
@@ -233,6 +234,11 @@ class ScanPutaway extends Page
                     'status' => CageStatus::STORED,
                     'location_id' => $locationId,
                 ]);
+
+                // prd.md §2/§3.1/§7: log aktivitas "siapa scan apa, kapan"
+                // — di dalam transaction yang sama, atomic dengan update
+                // status cage-nya.
+                ActivityLogger::record('putaway.scan', 'cages', $freshCage->id);
 
                 return $freshCage;
             });

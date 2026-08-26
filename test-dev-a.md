@@ -48,6 +48,7 @@
 | 16 | Kartu Stock / Movement Log: baris IN muncul benar setelah Penimbangan sungguhan | [x] Berhasil | 2026-08-26 |
 | 17 | Laporan Okupansi: angka berubah benar setelah lokasi baru + putaway sungguhan | [x] Berhasil | 2026-08-26 |
 | 18 | DRAFT Cetak Tanda Terima + Laporan Inbound: data cocok end-to-end | [x] Berhasil (draft, layout belum diverifikasi ke form fisik) | 2026-08-26 |
+| 19 | activity_logs: tercatat benar dari Penimbangan & Scan Putaway sungguhan | [x] Berhasil | 2026-08-26 |
 
 ---
 
@@ -215,3 +216,10 @@ Lalu **Scan Putaway** sungguhan: scan cage → sistem sarankan `A-04-1` → scan
 **Cleanup**: Cage, StockMovement (1 baris IN), InboundOrder, Product, Customer dihapus via tinker. Dikonfirmasi bersih.
 
 **Kesimpulan**: Kedua draft bekerja teknis dengan benar (data mengalir end-to-end tanpa error, tidak ada kolom kosong/salah), dan status DRAFT-nya tetap terlihat jelas di semua tempat. **Masih menunggu review pemilik** sebelum bisa dianggap final — itu bukan hal yang bisa "dites" lebih lanjut oleh saya, cuma bisa dikonfirmasi oleh pemilik proyek.
+
+### 19. activity_logs — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Buat Customer/Produk/Jenis Palet/Lokasi/Inbound Order lewat browser sungguhan (kode `ACTLOGTEST`). Submit form **Penimbangan** sungguhan → cage `CG-260826-0002` dibuat. Lalu **Scan Putaway** sungguhan: scan cage → scan lokasi yang sama dengan saran (match langsung, tanpa alasan) → tersimpan.
+**Hasil**: dicek lewat tinker (read-only) — **2 baris `activity_logs` tercatat**: `{"aksi":"inbound.buat_cage","tabel":"cages","record_id":<id cage>,"user_id":<id user login>}` dari Penimbangan, dan `{"aksi":"putaway.scan","tabel":"cages","record_id":<id cage sama>,"user_id":<id user login>}` dari Scan Putaway — `user_id` benar terisi otomatis dari sesi yang login (bukan null), `waktu` terisi timestamp yang masuk akal (bukan cuma `created_at` default Eloquent).
+**Cleanup**: Cage, StockMovement, ActivityLog (2 baris), InboundOrder, Location, PalletType, Product, Customer dihapus via tinker. Dikonfirmasi bersih.
+**Kesimpulan**: `activity_logs` benar-benar tertulis dari alur nyata (bukan cuma test otomatis), atomic dengan operasi utamanya (dibuktikan test `ActivityLogTest::test_rejected_putaway_does_not_write_activity_log` — putaway yang ditolak tidak meninggalkan baris log). Scope sisi Developer B (Scan Pick/Gate-Out/Invoicing) belum di-hook, sesuai keputusan yang diambil.

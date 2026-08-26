@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Log aktivitas (prd.md §2/§3.1/§7: "siapa input/scan apa, kapan"). Baris
+ * ditulis lewat App\Services\ActivityLogger::record(), jangan create()
+ * langsung di controller/page supaya format `aksi`/`tabel` tetap konsisten
+ * — lihat komentar di service itu.
+ */
+class ActivityLog extends Model
+{
+    /**
+     * Append-only — tidak pernah di-update setelah ditulis, dan kolom
+     * waktunya `waktu` (sesuai skema literal prd.md §7), bukan
+     * created_at/updated_at standar Eloquent.
+     */
+    public $timestamps = false;
+
+    protected $fillable = [
+        'user_id',
+        'aksi',
+        'tabel',
+        'record_id',
+        'waktu',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'waktu' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
