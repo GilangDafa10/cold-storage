@@ -41,9 +41,9 @@
 | 9 | Lokasi penuh → putaway ditolak | [x] Berhasil | 2026-08-26 |
 | 10 | Saran lokasi mengelompok per customer+SKU (2 cage kombinasi sama) | [x] Berhasil | 2026-08-26 |
 | 11 | Idempotency: scan cage yang sama 2x setelah STORED | [x] Berhasil | 2026-08-26 |
-| 12 | Export Excel Laporan (download & buka isinya) | [!] **BUG PRODUKSI ditemukan** | 2026-08-26 |
+| 12 | Export Excel Laporan (download & buka isinya) | [x] **BUG PRODUKSI ditemukan & diperbaiki** (perlu re-test setelah deploy) | 2026-08-26 |
 | 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [x] Berhasil (+ Export PDF diverifikasi jalan) | 2026-08-26 |
-| 14 | Edit & Delete Master Data lewat browser | [!] Edit berhasil, Delete ketemu bug UX (bukan data loss) | 2026-08-26 |
+| 14 | Edit & Delete Master Data lewat browser | [x] Edit berhasil, Delete bug **diperbaiki** (GuardedDelete) | 2026-08-26 |
 | 15 | Inbound Order list: filter status, edit | [x] Berhasil | 2026-08-26 |
 
 ---
@@ -130,7 +130,9 @@ QUEUE_CONNECTION=database
 `QUEUE_CONNECTION=database` di production, tapi **tidak ada queue worker (`php artisan queue:work`) yang berjalan di server** — job export nyangkut permanen di tabel `jobs`, `completed_at` tidak pernah terisi. User yang klik Export Excel tidak akan PERNAH dapat link download-nya.
 **Kenapa lolos dari test otomatis sebelumnya**: `phpunit.xml` set `QUEUE_CONNECTION=sync` untuk environment testing — job jalan sinkron seketika, jadi `LaporanStockByLocationTest::test_export_excel_action_runs_without_error` lolos padahal cuma menguji "action tidak error", bukan "job benar-benar selesai diproses". Pola yang sama persis dengan bug asset `127.0.0.1:8099` sebelumnya — environment testing menutupi masalah infrastruktur yang cuma muncul di production.
 **Dampak**: Export Excel rusak total di production untuk SEMUA Filament resource yang pakai `ExportAction` (bukan cuma laporan saya — `LocationImporter` juga pakai job queue yang sama, kemungkinan besar juga kena masalah yang sama untuk Import CSV kalau baris datanya banyak/prosesnya di-queue, perlu dicek ulang).
-**Belum diperbaiki** — perlu keputusan: tambah proses `pm2` untuk queue worker (`php artisan queue:work`) di server, atau ubah `QUEUE_CONNECTION=sync` untuk proses yang tidak butuh async sungguhan. Ini di luar wewenang saya untuk langsung fix tanpa persetujuan (butuh akses server untuk setup pm2 process baru).
+
+**Diperbaiki (2026-08-26)**: user memilih opsi "tambah pm2 queue worker" (lihat pertanyaan yang diajukan sebelum fix — opsi lain adalah `QUEUE_CONNECTION=sync` atau dibiarkan dulu). `deploy/scripts/deploy.sh` sekarang punya langkah baru setelah restart pm2 web: cek `pm2 describe cold-storage-queue`, kalau belum ada → `pm2 start php --interpreter none -- artisan queue:work --queue=default --sleep=3 --tries=3 --max-time=3600`, kalau sudah ada → `pm2 restart` (supaya code lama di memori tidak nyangkut setelah deploy baru) → `pm2 save`. `--max-time=3600` sengaja dipakai supaya worker restart sendiri tiap jam (pm2 auto-restart proses yang keluar) — mitigasi standar untuk memory leak jangka panjang `queue:work` tanpa Horizon.
+**Belum diverifikasi ulang di production** — perbaikan ini baru berupa perubahan `deploy.sh`, efeknya baru berlaku setelah PR ini di-merge ke `main` dan deploy jalan. **Harus di-retest manual lewat browser** (klik Export Excel lagi, tunggu notifikasi link download muncul) begitu sudah live, sebelum item ini benar-benar bisa dianggap tuntas.
 
 ### 13. Filter Laporan — [x] Berhasil
 **Tanggal**: 2026-08-26
@@ -141,7 +143,10 @@ QUEUE_CONNECTION=database
 **Tanggal**: 2026-08-26
 **Edit**: berhasil — ubah field Pic Customer id=5, reload halaman, perubahan persist. ✅
 **Delete**: Customer id=5 masih dipakai oleh Product & Inbound Order (foreign key `restrictOnDelete()`, sengaja, sesuai desain). Klik Delete di UI → **500 Server Error mentah**, bukan pesan error yang rapi seperti "Tidak bisa dihapus, masih dipakai record lain". Diverifikasi via tinker: **data TIDAK jadi terhapus** (constraint bekerja benar, tidak ada data loss/corruption) — murni masalah UX/error-handling, Filament `DeleteAction` default tidak menangkap `QueryException` dari FK restrict violation dan membiarkannya bubble up ke halaman 500 generik.
-**Dampak**: Bukan bug kritis (tidak ada kehilangan data), tapi pengalaman buruk untuk admin — mereka akan lihat "500 Server Error" polos tanpa tahu kenapa, alih-alih pesan jelas "masih dipakai di Produk/Inbound Order lain". Perlu tambahan `->exceptionHandler()` atau try-catch khusus di semua Resource yang extra field-nya di-reference RESTRICT (Customer, Product, PalletType, Location, InboundOrder) supaya delete gagal dengan pesan manusiawi, bukan crash mentah. **Belum diperbaiki** — perlu keputusan/waktu terpisah.
+**Dampak**: Bukan bug kritis (tidak ada kehilangan data), tapi pengalaman buruk untuk admin — mereka akan lihat "500 Server Error" polos tanpa tahu kenapa, alih-alih pesan jelas "masih dipakai di Produk/Inbound Order lain".
+
+**Diperbaiki (2026-08-26)**: `app/Filament/Support/GuardedDelete.php` — helper baru menggantikan `Tables\Actions\DeleteAction::make()`/`DeleteBulkAction::make()` bawaan di kelima Resource (Customer, Product, PalletType, Location, InboundOrder). Menangkap `QueryException` FK violation (SQLSTATE 23503 Postgres, fallback cocokkan pesan case-insensitive untuk MySQL/SQLite), lalu tampilkan notifikasi Filament yang jelas + `$action->halt()` alih-alih biarkan exception bubble up ke halaman 500. Ada test regresi baru: `tests/Feature/GuardedDeleteTest.php` (2 test — delete diblokir FK menghasilkan notifikasi bukan 500 dan data tetap ada; delete tanpa referensi lain tetap sukses seperti biasa). Full suite tetap 29/29 lolos setelah perubahan ini.
+**Belum diverifikasi ulang lewat browser sungguhan setelah deploy** — perbaikan ini baru dites lewat `Livewire::test()`, belum diklik ulang manual di `intern.getcore.id` seperti temuan aslinya. Disarankan re-test setelah live.
 
 ### 15. Inbound Order list: filter & edit — [x] Berhasil
 **Tanggal**: 2026-08-26

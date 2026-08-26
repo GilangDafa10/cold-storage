@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\LocationResource\Pages;
 use App\Filament\Resources\LocationResource\RelationManagers;
+use App\Filament\Support\GuardedDelete;
 use App\Models\Location;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -107,11 +108,11 @@ class LocationResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    GuardedDelete::bulkAction(),
                 ]),
             ]);
     }

@@ -5,6 +5,7 @@ APP_DIR="${APP_DIR:-/home/faisal/cold-storage}"
 BRANCH="${DEPLOY_BRANCH:-main}"
 HEALTH_PORT="${APP_PORT:-8020}"
 PM2_NAME="${PM2_NAME:-cold-storage}"
+QUEUE_PM2_NAME="${QUEUE_PM2_NAME:-${PM2_NAME}-queue}"
 
 log() { printf '[deploy] %s\n' "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
@@ -77,6 +78,22 @@ php artisan optimize:clear
 log "Restarting cold-storage (pm2)"
 pm2 restart "$PM2_NAME"
 sleep 2
+
+# QUEUE_CONNECTION=database (config/queue.php) means exports (and CSV import
+# row processing) are only ever *enqueued*, never processed, unless something
+# runs `queue:work` continuously. Nothing did -- jobs sat in the `jobs` table
+# forever and users clicking "Export Excel" never got their download link
+# (see test-dev-a.md #12). This worker must also restart on every deploy,
+# same as the web process, otherwise it keeps running stale in-memory job
+# classes instead of whatever this deploy just shipped.
+log "Ensuring queue worker (pm2: $QUEUE_PM2_NAME) is running"
+if pm2 describe "$QUEUE_PM2_NAME" >/dev/null 2>&1; then
+  pm2 restart "$QUEUE_PM2_NAME"
+else
+  pm2 start php --name "$QUEUE_PM2_NAME" --interpreter none --cwd "$APP_DIR" -- \
+    artisan queue:work --queue=default --sleep=3 --tries=3 --max-time=3600
+fi
+pm2 save
 
 curl --fail --silent --show-error --max-time 15 -o /dev/null "http://127.0.0.1:$HEALTH_PORT/up"
 

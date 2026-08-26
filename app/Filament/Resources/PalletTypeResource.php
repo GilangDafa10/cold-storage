@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\PalletTypeResource\Pages;
 use App\Filament\Resources\PalletTypeResource\RelationManagers;
+use App\Filament\Support\GuardedDelete;
 use App\Models\PalletType;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -68,11 +69,11 @@ class PalletTypeResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    GuardedDelete::bulkAction(),
                 ]),
             ]);
     }
