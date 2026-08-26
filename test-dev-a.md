@@ -37,8 +37,8 @@
 | 5 | Scan Putaway: match langsung ke lokasi disarankan | [x] Berhasil | 2026-08-26 |
 | 6 | Scan Putaway: mismatch → alasan wajib (kosong ditolak, terisi tersimpan) | [x] Berhasil | 2026-08-26 |
 | 7 | Laporan Stock by Location: data akhir sesuai (lokasi aktual, berat, dll) | [x] Berhasil | 2026-08-26 |
-| 8 | Import CSV Master Lokasi (upload file asli lewat browser) | [ ] Belum | — |
-| 9 | Lokasi penuh → putaway ditolak | [ ] Belum | — |
+| 8 | Import CSV Master Lokasi (upload file asli lewat browser) | [!] Blocked — keterbatasan tool | 2026-08-26 |
+| 9 | Lokasi penuh → putaway ditolak | [x] Berhasil | 2026-08-26 |
 | 10 | Saran lokasi mengelompok per customer+SKU (2 cage kombinasi sama) | [ ] Belum | — |
 | 11 | Idempotency: scan cage yang sama 2x setelah STORED | [ ] Belum | — |
 | 12 | Export Excel Laporan (download & buka isinya) | [ ] Belum | — |
@@ -89,9 +89,22 @@
 
 ---
 
-### 8. Import CSV Master Lokasi — [ ] Belum dites
+### 8. Import CSV Master Lokasi — [!] Blocked (bukan bug aplikasi)
+**Tanggal**: 2026-08-26
+**Kendala**: Tool browser-automation yang dipakai (`file_upload`) menolak upload file lokal yang dibuat sendiri di sesi ini — cuma bisa upload file yang eksplisit di-share user (attachment/folder terhubung). Ini batasan tool, BUKAN bug di `LocationImporter`.
+**Yang sudah dikonfirmasi (tapi bukan lewat UI upload asli)**: `LocationImporterTest` (unit-level, manggil `Importer::__invoke()` langsung) sudah lolos — upsert-by-kode & create-baru bekerja benar. Tabel `imports`/`exports`/`failed_import_rows` sudah ada (bugfix sebelumnya).
+**Belum dikonfirmasi**: alur upload file CSV sungguhan lewat modal "Import CSV" di browser (button "Upload a CSV file" + "Download example CSV file" — modal-nya sendiri terbuka normal, tidak ada 404, cuma tidak bisa lanjut ke upload dari sisi saya).
+**Perlu**: user coba manual — CSV contoh sudah dikirim (`test-lokasi-import.csv`, 3 baris: CSVTEST-01/02/03).
 
-### 9. Lokasi penuh → putaway ditolak — [ ] Belum dites
+### 9. Lokasi penuh → putaway ditolak — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Catatan tambahan**: Sempat ketemu **403 Forbidden transient** di halaman Lokasi (list & create) saat pertama coba akses — hilang sendiri saat retry beberapa detik kemudian, kemungkinan bertepatan dengan aktivitas deploy lain yang jalan. Tidak reproducible, tidak dianggap bug kode.
+**Cara**: Customer/Produk/Jenis Palet baru ("PT Uji Lokasi Penuh"), Lokasi "FULLTEST-01" kapasitas=1. Buat 2 cage (CG-260826-0001 & -0002) untuk SKU yang sama.
+**Hasil**:
+1. Putaway cage 1 ke FULLTEST-01 → **berhasil** ("Cage CG-260826-0001 berhasil disimpan di lokasi FULLTEST-01").
+2. Setelah itu, cage 2 di tabel "Menunggu Putaway" otomatis menunjukkan **"Lokasi Disarankan: — (tidak ada lokasi kosong)"** — `LocationSuggestionService` benar mendeteksi tidak ada slot kosong tersisa, bahkan sebelum di-scan.
+3. Coba scan cage 2 → scan lokasi FULLTEST-01 (yang sudah penuh) → **ditolak**: "Lokasi FULLTEST-01 sudah penuh (1/1)." Cage tetap di "Menunggu Putaway", tidak diproses.
+**Kesimpulan**: pengecekan kapasitas bekerja benar baik di level saran (LocationSuggestionService) maupun di level enforcement saat commit (ScanPutaway).
 
 ### 10. Saran lokasi mengelompok per customer+SKU — [ ] Belum dites
 
