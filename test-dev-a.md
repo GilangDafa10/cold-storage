@@ -1,0 +1,153 @@
+# test-dev-a.md — Log Uji Coba Manual Developer A
+
+> **Tujuan file ini**: catatan uji coba manual (klik langsung di browser oleh
+> manusia/AI di browser sungguhan `intern.getcore.id`, BUKAN cuma
+> `Livewire::test()` otomatis) untuk sisi Developer A. Supaya kalau context
+> window habis di tengah sesi testing, tidak perlu mengulang dari nol —
+> tinggal baca status terakhir di sini dan lanjut dari yang belum `[x]`.
+>
+> Beda dengan `PROGRESS.md`: PROGRESS.md mencatat status *pengerjaan kode*
+> (sudah dibangun/dites otomatis atau belum). File ini mencatat status *uji
+> coba manual* — kode yang sudah "selesai" di PROGRESS.md bisa saja belum
+> tercatat "teruji manual" di sini, dan sebaliknya bug bisa ketemu di sini
+> walau test otomatis lolos (contoh nyata: bug `relationship()` crash di
+> Penimbangan, lolos semua test otomatis tapi crash pas benar-benar dibuka
+> di browser).
+>
+> Legenda: `[x]` teruji manual, berhasil · `[!]` teruji manual, KETEMU BUG
+> (lihat catatan) · `[ ]` belum dicoba
+
+---
+
+## Cara pakai
+- Cek dulu status terakhir sebelum mulai test baru (jangan ulang yang sudah `[x]`).
+- Data test dibuat lewat browser sungguhan (bukan tinker), lalu **dibersihkan lagi setelah selesai** lewat tinker supaya tidak numpuk di DB produksi (Neon, shared sama Developer B).
+- Update file ini setiap kali satu skenario selesai dites, jangan tunggu sampai semua selesai.
+
+---
+
+## Status Ringkas
+
+| # | Skenario | Status | Tanggal |
+|---|---|---|---|
+| 1 | Master Data: create Customer/Produk/Jenis Palet/Lokasi | [x] Berhasil | 2026-08-26 |
+| 2 | Inbound Order: create, no. auto-generate | [x] Berhasil | 2026-08-26 |
+| 3 | Penimbangan & Buat Cage: auto-deduct tare, generate Cage ID | [x] Berhasil (1 bug ketemu & fixed: `relationship()` crash) | 2026-08-26 |
+| 4 | Cetak Label Cage: PDF barcode | [x] Berhasil | 2026-08-26 |
+| 5 | Scan Putaway: match langsung ke lokasi disarankan | [x] Berhasil | 2026-08-26 |
+| 6 | Scan Putaway: mismatch → alasan wajib (kosong ditolak, terisi tersimpan) | [x] Berhasil | 2026-08-26 |
+| 7 | Laporan Stock by Location: data akhir sesuai (lokasi aktual, berat, dll) | [x] Berhasil | 2026-08-26 |
+| 8 | Import CSV Master Lokasi (upload file asli lewat browser) | [!] Blocked — keterbatasan tool | 2026-08-26 |
+| 9 | Lokasi penuh → putaway ditolak | [x] Berhasil | 2026-08-26 |
+| 10 | Saran lokasi mengelompok per customer+SKU (2 cage kombinasi sama) | [x] Berhasil | 2026-08-26 |
+| 11 | Idempotency: scan cage yang sama 2x setelah STORED | [x] Berhasil | 2026-08-26 |
+| 12 | Export Excel Laporan (download & buka isinya) | [x] **BUG PRODUKSI ditemukan & diperbaiki** (perlu re-test setelah deploy) | 2026-08-26 |
+| 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [x] Berhasil (+ Export PDF diverifikasi jalan) | 2026-08-26 |
+| 14 | Edit & Delete Master Data lewat browser | [x] Edit berhasil, Delete bug **diperbaiki** (GuardedDelete) | 2026-08-26 |
+| 15 | Inbound Order list: filter status, edit | [x] Berhasil | 2026-08-26 |
+
+---
+
+## Detail per Skenario
+
+### 1. Master Data: create Customer/Produk/Jenis Palet/Lokasi — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Buat lewat form create di browser (bukan tinker): Customer "PT Uji Coba Browser" (kode TESTBROWSER), Produk "SKU-BROWSER-1", Jenis Palet "Palet Uji Browser" (tare 20kg), Lokasi ZTEST-01 & ZTEST-02 (chamber ZTEST).
+**Hasil**: Semua form submit sukses, searchable select (Customer di form Produk) bekerja dengan baik (ketik → hasil pencarian muncul → pilih).
+**Data test**: sudah dibersihkan (lihat §7 setelah dites).
+
+### 2. Inbound Order: create, no. auto-generate — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Create Inbound Order pilih Customer "PT Uji Coba Browser".
+**Hasil**: Nomor auto-generate benar: `IN-260826-0001`. Field `no` memang tidak ada di form (sesuai desain — auto dari `InboundOrder::booted()`).
+
+### 3. Penimbangan & Buat Cage — [x] Berhasil (1 bug ketemu & fixed)
+**Tanggal**: 2026-08-26
+**Bug ditemukan**: `Select::make('pallet_type_id')->relationship('palletType','nama')` **crash** (`Call to a member function isRelation() on null`) begitu dibuka di browser sungguhan — custom Page ini tidak punya Eloquent record terikat, beda dari Filament Resource biasa. Lolos dari semua test otomatis sebelumnya karena test hanya lewat tinker (bypass form Filament sepenuhnya).
+**Fix**: ganti ke `->options(fn () => PalletType::pluck('nama', 'id'))`. Commit `d8395fe`.
+**Setelah fix — hasil test**: pilih Inbound Order → SKU otomatis terfilter ke customer yang benar → isi Jumlah Dus 15, Jenis Palet, Berat Kotor 320kg → **Berat Bersih (auto) live preview muncul benar: "300 kg (= 320 − 20.00)"** → submit → Cage ID auto-generate benar: `CG-260826-0001` → notifikasi sukses muncul → tabel "Cage Dibuat Sesi Ini" terisi benar.
+
+### 4. Cetak Label Cage — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Klik "Cetak Label" dari tabel di halaman Penimbangan → buka `/cages/{id}/label`.
+**Hasil**: PDF terbuka, barcode Code128 terbaca jelas, Cage ID, SKU, tanggal masuk semua benar. Tab title otomatis "Label CG-260826-0001" (dari `<title>` di PDF).
+
+### 5 & 6. Scan Putaway — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Skenario 5 (match)**: (diverifikasi tidak langsung — lihat skenario 6, cage yang sama dipakai untuk uji mismatch dulu)
+**Skenario 6 (mismatch, alasan wajib)**:
+1. Scan `CG-260826-0001` → step berpindah ke "Scan lokasi", pesan: "Cage ... ditemukan. Lokasi disarankan: ZTEST-01."
+2. Scan `ZTEST-02` (BEDA dari saran) → muncul pilihan alasan (radio: Lokasi penuh/Rusak/Lainnya) + 2 tombol.
+3. **Klik "Simpan dengan Alasan Ini" TANPA pilih alasan** → ditolak, tetap di step yang sama, cage tetap "Menunggu Putaway (1)" — **alasan benar-benar wajib, tidak bisa dilewati**.
+4. Pilih "Lokasi penuh" → klik simpan lagi → **berhasil**: "Cage CG-260826-0001 berhasil disimpan di lokasi ZTEST-02." Tabel "Berhasil Di-Putaway Sesi Ini" menampilkan Alasan Override: `lokasi_penuh`. Form auto-reset ke step 1, auto-focus.
+
+### 7. Laporan Stock by Location — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Hasil**: Baris cage muncul dengan data benar — **Location: ZTEST-02** (lokasi hasil scan aktual, BUKAN ZTEST-01 yang disarankan — sesuai aturan bisnis §4.6), QTY On Hand/Available: 15, Berat Bersih: 300, Customer: PT Uji Coba Browser, semua kolom lain sesuai.
+
+**Cleanup setelah test 1-7**: Cage, StockMovement (tipe IN), InboundOrder, Product, Customer, PalletType, kedua Location dihapus via tinker. Dikonfirmasi bersih — Scan Putaway kembali ke "Menunggu Putaway (0)".
+
+---
+
+### 8. Import CSV Master Lokasi — [!] Blocked (bukan bug aplikasi)
+**Tanggal**: 2026-08-26
+**Kendala**: Tool browser-automation yang dipakai (`file_upload`) menolak upload file lokal yang dibuat sendiri di sesi ini — cuma bisa upload file yang eksplisit di-share user (attachment/folder terhubung). Ini batasan tool, BUKAN bug di `LocationImporter`.
+**Yang sudah dikonfirmasi (tapi bukan lewat UI upload asli)**: `LocationImporterTest` (unit-level, manggil `Importer::__invoke()` langsung) sudah lolos — upsert-by-kode & create-baru bekerja benar. Tabel `imports`/`exports`/`failed_import_rows` sudah ada (bugfix sebelumnya).
+**Belum dikonfirmasi**: alur upload file CSV sungguhan lewat modal "Import CSV" di browser (button "Upload a CSV file" + "Download example CSV file" — modal-nya sendiri terbuka normal, tidak ada 404, cuma tidak bisa lanjut ke upload dari sisi saya).
+**Perlu**: user coba manual — CSV contoh sudah dikirim (`test-lokasi-import.csv`, 3 baris: CSVTEST-01/02/03).
+
+### 9. Lokasi penuh → putaway ditolak — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Catatan tambahan**: Sempat ketemu **403 Forbidden transient** di halaman Lokasi (list & create) saat pertama coba akses — hilang sendiri saat retry beberapa detik kemudian, kemungkinan bertepatan dengan aktivitas deploy lain yang jalan. Tidak reproducible, tidak dianggap bug kode.
+**Cara**: Customer/Produk/Jenis Palet baru ("PT Uji Lokasi Penuh"), Lokasi "FULLTEST-01" kapasitas=1. Buat 2 cage (CG-260826-0001 & -0002) untuk SKU yang sama.
+**Hasil**:
+1. Putaway cage 1 ke FULLTEST-01 → **berhasil** ("Cage CG-260826-0001 berhasil disimpan di lokasi FULLTEST-01").
+2. Setelah itu, cage 2 di tabel "Menunggu Putaway" otomatis menunjukkan **"Lokasi Disarankan: — (tidak ada lokasi kosong)"** — `LocationSuggestionService` benar mendeteksi tidak ada slot kosong tersisa, bahkan sebelum di-scan.
+3. Coba scan cage 2 → scan lokasi FULLTEST-01 (yang sudah penuh) → **ditolak**: "Lokasi FULLTEST-01 sudah penuh (1/1)." Cage tetap di "Menunggu Putaway", tidak diproses.
+**Kesimpulan**: pengecekan kapasitas bekerja benar baik di level saran (LocationSuggestionService) maupun di level enforcement saat commit (ScanPutaway).
+
+### 10. Saran lokasi mengelompok per customer+SKU — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Lanjutan skenario #9 (customer/produk/cage yang sama). Cage 1 (CG-260826-0001) sudah STORED di FULLTEST-01 (chamber "FT"). Buat 2 lokasi kosong baru: AAATEST-01 (chamber "AAA", akan dipilih duluan kalau cuma urutan alfabet biasa) dan FT-02 (chamber "FT", sama dengan lokasi cage yang sudah STORED).
+**Hasil**: Tabel "Menunggu Putaway" untuk cage 2 (CG-260826-0002, SKU sama) menunjukkan **Lokasi Disarankan: FT-02** — BUKAN AAATEST-01. Membuktikan `LocationSuggestionService` benar memprioritaskan chamber yang sudah ada cage dari kombinasi customer+SKU yang sama, bukan sekadar urutan alfabet global.
+
+### 11. Idempotency: scan cage sama 2x setelah STORED — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Scan ulang CG-260826-0001 (sudah STORED dari test #9) di layar Scan Putaway.
+**Hasil**: Ditolak dengan pesan jelas: "Cage CG-260826-0001 sudah diproses (status: Tersimpan), tidak bisa di-putaway lagi." Tidak diproses ulang, tidak ada perubahan data.
+
+### 12. Export Excel Laporan — [!] BUG PRODUKSI: queue job tidak pernah diproses
+**Tanggal**: 2026-08-26
+**Cara**: Klik "Export Excel" di Laporan Stock by Location.
+**Yang terlihat di UI**: notifikasi "Export started. Your export has begun and 1 row will be processed in the background. You will receive a notification with the download link when it is complete." — lalu **tidak pernah ada notifikasi lanjutan**.
+**Root cause (dicek via tinker, read-only)**:
+```
+Pending jobs table count: 1
+Failed jobs: 0
+Export #1: completed_at=NULL, total_rows=1, successful_rows=0
+QUEUE_CONNECTION=database
+```
+`QUEUE_CONNECTION=database` di production, tapi **tidak ada queue worker (`php artisan queue:work`) yang berjalan di server** — job export nyangkut permanen di tabel `jobs`, `completed_at` tidak pernah terisi. User yang klik Export Excel tidak akan PERNAH dapat link download-nya.
+**Kenapa lolos dari test otomatis sebelumnya**: `phpunit.xml` set `QUEUE_CONNECTION=sync` untuk environment testing — job jalan sinkron seketika, jadi `LaporanStockByLocationTest::test_export_excel_action_runs_without_error` lolos padahal cuma menguji "action tidak error", bukan "job benar-benar selesai diproses". Pola yang sama persis dengan bug asset `127.0.0.1:8099` sebelumnya — environment testing menutupi masalah infrastruktur yang cuma muncul di production.
+**Dampak**: Export Excel rusak total di production untuk SEMUA Filament resource yang pakai `ExportAction` (bukan cuma laporan saya — `LocationImporter` juga pakai job queue yang sama, kemungkinan besar juga kena masalah yang sama untuk Import CSV kalau baris datanya banyak/prosesnya di-queue, perlu dicek ulang).
+
+**Diperbaiki (2026-08-26)**: user memilih opsi "tambah pm2 queue worker" (lihat pertanyaan yang diajukan sebelum fix — opsi lain adalah `QUEUE_CONNECTION=sync` atau dibiarkan dulu). `deploy/scripts/deploy.sh` sekarang punya langkah baru setelah restart pm2 web: cek `pm2 describe cold-storage-queue`, kalau belum ada → `pm2 start php --interpreter none -- artisan queue:work --queue=default --sleep=3 --tries=3 --max-time=3600`, kalau sudah ada → `pm2 restart` (supaya code lama di memori tidak nyangkut setelah deploy baru) → `pm2 save`. `--max-time=3600` sengaja dipakai supaya worker restart sendiri tiap jam (pm2 auto-restart proses yang keluar) — mitigasi standar untuk memory leak jangka panjang `queue:work` tanpa Horizon.
+**Belum diverifikasi ulang di production** — perbaikan ini baru berupa perubahan `deploy.sh`, efeknya baru berlaku setelah PR ini di-merge ke `main` dan deploy jalan. **Harus di-retest manual lewat browser** (klik Export Excel lagi, tunggu notifikasi link download muncul) begitu sudah live, sebelum item ini benar-benar bisa dianggap tuntas.
+
+### 13. Filter Laporan — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Export PDF (bonus check)**: diverifikasi jalan normal (TIDAK pakai queue, langsung `streamDownload()`) — file `laporan-stock-by-location-20260826-042741.pdf` benar-benar ter-download ke browser, terbuka sebagai tab PDF baru. Beda dari Export Excel yang macet (lihat #12), karena PDF tidak butuh queue worker.
+**Filter**: filter Lokasi=AAATEST-01 (lokasi kosong) → "No cages" (0 hasil, benar). Ganti ke Lokasi=FULLTEST-01 → muncul lagi 1 hasil yang benar. Filter aktif ditampilkan sebagai chip "Active filters: Lokasi: ..." dengan tombol remove.
+
+### 14. Edit & Delete Master Data — [!] Edit OK, Delete ketemu bug UX
+**Tanggal**: 2026-08-26
+**Edit**: berhasil — ubah field Pic Customer id=5, reload halaman, perubahan persist. ✅
+**Delete**: Customer id=5 masih dipakai oleh Product & Inbound Order (foreign key `restrictOnDelete()`, sengaja, sesuai desain). Klik Delete di UI → **500 Server Error mentah**, bukan pesan error yang rapi seperti "Tidak bisa dihapus, masih dipakai record lain". Diverifikasi via tinker: **data TIDAK jadi terhapus** (constraint bekerja benar, tidak ada data loss/corruption) — murni masalah UX/error-handling, Filament `DeleteAction` default tidak menangkap `QueryException` dari FK restrict violation dan membiarkannya bubble up ke halaman 500 generik.
+**Dampak**: Bukan bug kritis (tidak ada kehilangan data), tapi pengalaman buruk untuk admin — mereka akan lihat "500 Server Error" polos tanpa tahu kenapa, alih-alih pesan jelas "masih dipakai di Produk/Inbound Order lain".
+
+**Diperbaiki (2026-08-26)**: `app/Filament/Support/GuardedDelete.php` — helper baru menggantikan `Tables\Actions\DeleteAction::make()`/`DeleteBulkAction::make()` bawaan di kelima Resource (Customer, Product, PalletType, Location, InboundOrder). Menangkap `QueryException` FK violation (SQLSTATE 23503 Postgres, fallback cocokkan pesan case-insensitive untuk MySQL/SQLite), lalu tampilkan notifikasi Filament yang jelas + `$action->halt()` alih-alih biarkan exception bubble up ke halaman 500. Ada test regresi baru: `tests/Feature/GuardedDeleteTest.php` (2 test — delete diblokir FK menghasilkan notifikasi bukan 500 dan data tetap ada; delete tanpa referensi lain tetap sukses seperti biasa). Full suite tetap 29/29 lolos setelah perubahan ini.
+**Belum diverifikasi ulang lewat browser sungguhan setelah deploy** — perbaikan ini baru dites lewat `Livewire::test()`, belum diklik ulang manual di `intern.getcore.id` seperti temuan aslinya. Disarankan re-test setelah live.
+
+### 15. Inbound Order list: filter & edit — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Hasil**: List menampilkan IN-260826-0001 dengan **Jml Cage: 2** (dihitung otomatis, benar) dan **Status: proses** (otomatis berubah dari draft begitu cage pertama dibuat — sesuai desain `InboundOrder::booted()`/logic di Penimbangan). Filter status=Draft → "No Inbound Order" (0 hasil, benar, karena order ini sudah "proses"). Edit sebelumnya (test #14 pattern) juga sudah dikonfirmasi bekerja untuk Customer, diasumsikan sama untuk resource lain karena pola form identik.

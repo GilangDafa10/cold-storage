@@ -61,6 +61,17 @@ Acuan: `AGENTS-developer-A.md`. Kerja paralel dengan Developer B di branch `dev-
 
 ---
 
+## 🐛 Bugfix dari uji coba manual di browser (test-dev-a.md, 2026-08-26)
+
+Setelah recheck di atas, dilakukan satu putaran uji coba manual sungguhan lewat browser (`intern.getcore.id`, dicatat detail per skenario di `test-dev-a.md`) — bukan `Livewire::test()` lagi, tapi klik langsung seperti user asli. Ketemu 2 bug produksi baru, **keduanya sudah diperbaiki**:
+
+1. **Export Excel Laporan macet permanen** — `QUEUE_CONNECTION=database` di production, tapi tidak ada proses queue worker yang jalan sama sekali. Job export (dan potensial job import CSV baris banyak, sama-sama lewat `jobs` table) nyangkut selamanya di tabel `jobs`, user klik "Export Excel" tidak akan PERNAH dapat link download. Lolos dari test otomatis karena `phpunit.xml` set `QUEUE_CONNECTION=sync` untuk testing (job jalan sinkron seketika) — pola yang sama persis dengan bug asset Vite sebelumnya, environment testing menutupi masalah infra yang cuma muncul di production. **Fix**: `deploy/scripts/deploy.sh` sekarang start/restart proses pm2 kedua (`cold-storage-queue`, `php artisan queue:work --max-time=3600` — auto-restart berkala via pm2 supaya tidak ada memory leak jangka panjang khas `queue:work`) di setiap deploy, idempotent (pakai `pm2 describe` untuk cek ada/tidaknya sebelum `start` vs `restart`). **Perlu diverifikasi di production setelah deploy berikutnya** — export excel baru bisa dites ulang lewat browser begitu commit ini live.
+2. **Delete Master Data yang masih dipakai FK restrict → 500 error mentah** — constraint-nya sendiri benar (tidak ada data loss, sudah diverifikasi lewat tinker), tapi Filament `DeleteAction`/`DeleteBulkAction` default tidak menangkap `QueryException`-nya, jadi admin lihat halaman 500 generik alih-alih pesan yang jelas. **Fix**: `app/Filament/Support/GuardedDelete.php` (helper baru, dipakai di `CustomerResource`, `ProductResource`, `PalletTypeResource`, `LocationResource`, `InboundOrderResource` — kelima Master Data/Inbound resource Developer A) — bungkus delete dengan try/catch, tangkap `QueryException` khusus FK violation (SQLSTATE 23503 Postgres, fallback cocokkan pesan case-insensitive untuk MySQL/SQLite), tampilkan notifikasi Filament yang manusiawi + `$action->halt()` (bukan redirect seolah berhasil). Ada test regresi (`tests/Feature/GuardedDeleteTest.php`, 2 test: delete diblokir FK → notifikasi bukan 500 + data tetap ada; delete tanpa referensi lain tetap berhasil normal).
+
+Full test suite: **29/29 lolos** setelah kedua fix ini (`php artisan test`).
+
+---
+
 ## 🔍 Recheck Menyeluruh (2026-08-24) — Temuan & Perbaikan
 
 User eksplisit minta di-cek ulang apakah sisi Developer A benar-benar lengkap. Hasil cross-check kode aktual (bukan cuma baca ulang catatan di atas) terhadap `AGENTS-developer-A.md` §4/§6/§12 poin per poin, dengan menambah test yang benar-benar menembus lapisan Livewire/Filament (bukan cuma tinker/Eloquent langsung seperti sebelumnya). Ketemu 2 bug nyata + 1 gap dokumentasi:
