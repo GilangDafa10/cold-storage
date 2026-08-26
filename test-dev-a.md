@@ -39,7 +39,7 @@
 | 7 | Laporan Stock by Location: data akhir sesuai (lokasi aktual, berat, dll) | [x] Berhasil | 2026-08-26 |
 | 8 | Import CSV Master Lokasi (upload file asli lewat browser) | [!] Blocked — keterbatasan tool | 2026-08-26 |
 | 9 | Lokasi penuh → putaway ditolak | [x] Berhasil | 2026-08-26 |
-| 10 | Saran lokasi mengelompok per customer+SKU (2 cage kombinasi sama) | [ ] Belum | — |
+| 10 | Saran lokasi mengelompok per customer+SKU (2 cage kombinasi sama) | [x] Berhasil | 2026-08-26 |
 | 11 | Idempotency: scan cage yang sama 2x setelah STORED | [ ] Belum | — |
 | 12 | Export Excel Laporan (download & buka isinya) | [ ] Belum | — |
 | 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [ ] Belum | — |
@@ -106,7 +106,10 @@
 3. Coba scan cage 2 → scan lokasi FULLTEST-01 (yang sudah penuh) → **ditolak**: "Lokasi FULLTEST-01 sudah penuh (1/1)." Cage tetap di "Menunggu Putaway", tidak diproses.
 **Kesimpulan**: pengecekan kapasitas bekerja benar baik di level saran (LocationSuggestionService) maupun di level enforcement saat commit (ScanPutaway).
 
-### 10. Saran lokasi mengelompok per customer+SKU — [ ] Belum dites
+### 10. Saran lokasi mengelompok per customer+SKU — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Cara**: Lanjutan skenario #9 (customer/produk/cage yang sama). Cage 1 (CG-260826-0001) sudah STORED di FULLTEST-01 (chamber "FT"). Buat 2 lokasi kosong baru: AAATEST-01 (chamber "AAA", akan dipilih duluan kalau cuma urutan alfabet biasa) dan FT-02 (chamber "FT", sama dengan lokasi cage yang sudah STORED).
+**Hasil**: Tabel "Menunggu Putaway" untuk cage 2 (CG-260826-0002, SKU sama) menunjukkan **Lokasi Disarankan: FT-02** — BUKAN AAATEST-01. Membuktikan `LocationSuggestionService` benar memprioritaskan chamber yang sudah ada cage dari kombinasi customer+SKU yang sama, bukan sekadar urutan alfabet global.
 
 ### 11. Idempotency: scan cage sama 2x setelah STORED — [ ] Belum dites
 
