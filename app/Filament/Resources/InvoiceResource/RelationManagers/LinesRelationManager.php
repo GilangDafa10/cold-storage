@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Filament\Resources\InvoiceResource\RelationManagers;
+
+use App\Models\Invoice;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables;
+use Filament\Tables\Table;
+
+/**
+ * Baris tagihan invoice — sebagian besar dibuat otomatis oleh
+ * InvoiceGenerationService (sewa periode/kg-hari), tapi admin boleh tambah
+ * baris manual (handling, diskon — prd.md §5.6) di sini. Diskon dimasukkan
+ * sebagai baris dengan `jumlah` negatif (bukan field diskon terpisah, tidak
+ * ada di skema §7) supaya subtotal tetap sekadar SUM(jumlah).
+ */
+class LinesRelationManager extends RelationManager
+{
+    protected static string $relationship = 'lines';
+
+    protected static ?string $title = 'Baris Tagihan';
+
+    public function form(Form $form): Form
+    {
+        return $form
+            ->schema([
+                Forms\Components\TextInput::make('deskripsi')
+                    ->label('Deskripsi')
+                    ->required()
+                    ->maxLength(255),
+                Forms\Components\TextInput::make('qty')
+                    ->label('Qty')
+                    ->numeric()
+                    ->required()
+                    ->default(1),
+                Forms\Components\TextInput::make('satuan')
+                    ->label('Satuan')
+                    ->required()
+                    ->default('item'),
+                Forms\Components\TextInput::make('tarif')
+                    ->label('Tarif (Rp)')
+                    ->numeric()
+                    ->required(),
+                Forms\Components\TextInput::make('jumlah')
+                    ->label('Jumlah (Rp) — negatif untuk diskon')
+                    ->numeric()
+                    ->required(),
+            ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->recordTitleAttribute('deskripsi')
+            ->columns([
+                Tables\Columns\TextColumn::make('deskripsi')
+                    ->wrap(),
+                Tables\Columns\TextColumn::make('qty')
+                    ->label('Qty')
+                    ->numeric(),
+                Tables\Columns\TextColumn::make('satuan'),
+                Tables\Columns\TextColumn::make('tarif')
+                    ->money('IDR'),
+                Tables\Columns\TextColumn::make('jumlah')
+                    ->money('IDR')
+                    ->color(fn ($state) => $state < 0 ? 'danger' : null),
+            ])
+            ->headerActions([
+                Tables\Actions\CreateAction::make()
+                    ->label('Tambah Baris Manual')
+                    ->after(fn () => $this->recalculate()),
+            ])
+            ->actions([
+                Tables\Actions\EditAction::make()
+                    ->after(fn () => $this->recalculate()),
+                Tables\Actions\DeleteAction::make()
+                    ->after(fn () => $this->recalculate()),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->after(fn () => $this->recalculate()),
+                ]),
+            ]);
+    }
+
+    protected function recalculate(): void
+    {
+        /** @var Invoice $invoice */
+        $invoice = $this->getOwnerRecord();
+        $invoice->recalculateTotals();
+    }
+}

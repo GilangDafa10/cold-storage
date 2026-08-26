@@ -1,0 +1,314 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\CageStatus;
+use App\Models\Cage;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\OutboundLine;
+use App\Models\OutboundOrder;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\RateCard;
+use App\Models\User;
+use App\RateCardMethod;
+use App\Services\FifoService;
+use App\Services\GateOutService;
+use App\Services\InvoiceGenerationService;
+use App\Services\PartialPickService;
+use App\UserRole;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Data dummy untuk demo klien -- BUKAN data produksi asli. Aman dihapus
+ * kapan saja lewat `php artisan tinker` (truncate tabel bisnis, sisakan
+ * `users`) begitu demo selesai.
+ *
+ * Skenario sengaja mencakup seluruh siklus hidup cage (PENDING -> STORED ->
+ * PARTIAL/PICKED -> OUT) dan ketiga metode tagih, dan sengaja MENYISAKAN dua
+ * alur belum tuntas -- satu Cage PENDING (belum putaway) & satu Pick yang
+ * sudah digenerate tapi belum discan -- supaya bisa didemo LANGSUNG saat
+ * presentasi (Scan Putaway / Scan Pick / Scan Gate-Out / Generate Invoice),
+ * bukan cuma data mati yang dilihat dari tabel.
+ */
+class DemoSeeder extends Seeder
+{
+    public function run(): void
+    {
+        // Dibungkus satu transaksi -- kalau ada langkah gagal di tengah
+        // (mis. FIFO/PartialPickService melempar exception), semua rollback
+        // bersih, tidak menyisakan data demo setengah jadi di production.
+        DB::transaction(function () {
+            $actor = User::where('role', UserRole::SUPERVISOR->value)->first()
+                ?? User::first();
+
+            $this->seedDemoUsers();
+
+            $customers = $this->seedCustomers();
+            $products = $this->seedProducts($customers);
+            $palletTypes = $this->seedPalletTypes();
+            $locations = $this->seedLocations();
+            $this->seedRateCards($customers);
+
+            $cages = $this->seedCages($customers, $products, $palletTypes, $locations);
+            $this->seedOutboundFlow($customers, $products, $cages, $actor);
+            $this->seedInvoices($customers);
+        });
+
+        $this->command?->info('Demo data selesai dibuat. Lihat ringkasan skenario di komentar DemoSeeder.php.');
+    }
+
+    protected function seedDemoUsers(): void
+    {
+        // cold@getcore.id (Supervisor) sengaja tidak disentuh di sini.
+        User::firstOrCreate(
+            ['email' => 'admin@demo.local'],
+            ['name' => 'Rian (Admin)', 'password' => 'demo1234', 'role' => UserRole::ADMIN]
+        );
+
+        User::firstOrCreate(
+            ['email' => 'forklift@demo.local'],
+            ['name' => 'Dedi (Forklift Driver)', 'password' => 'demo1234', 'role' => UserRole::FORKLIFT_DRIVER]
+        );
+
+        User::firstOrCreate(
+            ['email' => 'gate@demo.local'],
+            ['name' => 'Joko (Gate Security)', 'password' => 'demo1234', 'role' => UserRole::GATE_SECURITY]
+        );
+    }
+
+    /** @return array<string, Customer> */
+    protected function seedCustomers(): array
+    {
+        return [
+            'srf' => Customer::firstOrCreate(['kode' => 'SRF'], [
+                'nama' => 'PT Sumber Rejeki Frozen', 'alamat' => 'Jl. Industri Raya No. 12, Cikarang',
+                'npwp' => '01.234.567.8-901.000', 'pic' => 'Budi Santoso', 'telp' => '021-8901234',
+            ]),
+            'bns' => Customer::firstOrCreate(['kode' => 'BNS'], [
+                'nama' => 'PT Beku Nusantara', 'alamat' => 'Jl. Pelabuhan No. 45, Tanjung Priok',
+                'npwp' => '02.345.678.9-012.000', 'pic' => 'Siti Aminah', 'telp' => '021-4567890',
+            ]),
+            'cgs' => Customer::firstOrCreate(['kode' => 'CGS'], [
+                'nama' => 'CV Cahaya Segar', 'alamat' => 'Jl. Peternakan No. 8, Bogor',
+                'npwp' => '03.456.789.0-123.000', 'pic' => 'Hendra Wijaya', 'telp' => '0251-7654321',
+            ]),
+        ];
+    }
+
+    /** @return array<string, Product> */
+    protected function seedProducts(array $c): array
+    {
+        return [
+            'ayam' => Product::firstOrCreate(['customer_id' => $c['srf']->id, 'kode' => 'AYM-01'], [
+                'deskripsi' => 'Ayam Fillet Beku', 'brand' => 'Segar Prima', 'tipe' => 'Fillet', 'berat_per_dus' => 10, 'uom' => 'dus',
+            ]),
+            'nugget' => Product::firstOrCreate(['customer_id' => $c['srf']->id, 'kode' => 'NGT-01'], [
+                'deskripsi' => 'Nugget Ayam Krispi', 'brand' => 'Segar Prima', 'tipe' => 'Olahan', 'berat_per_dus' => 5, 'uom' => 'dus',
+            ]),
+            'udang' => Product::firstOrCreate(['customer_id' => $c['bns']->id, 'kode' => 'UDG-01'], [
+                'deskripsi' => 'Udang Vaname Beku', 'brand' => 'Laut Jaya', 'tipe' => 'Whole', 'berat_per_dus' => 10, 'uom' => 'dus',
+            ]),
+            'cumi' => Product::firstOrCreate(['customer_id' => $c['bns']->id, 'kode' => 'CMI-01'], [
+                'deskripsi' => 'Cumi Beku', 'brand' => 'Laut Jaya', 'tipe' => 'Whole', 'berat_per_dus' => 8, 'uom' => 'dus',
+            ]),
+            'sosis' => Product::firstOrCreate(['customer_id' => $c['cgs']->id, 'kode' => 'SSP-01'], [
+                'deskripsi' => 'Sosis Sapi Premium', 'brand' => 'Cahaya', 'tipe' => 'Olahan', 'berat_per_dus' => 5, 'uom' => 'dus',
+            ]),
+            'keju' => Product::firstOrCreate(['customer_id' => $c['cgs']->id, 'kode' => 'KJU-01'], [
+                'deskripsi' => 'Keju Mozarella Blok', 'brand' => 'Cahaya', 'tipe' => 'Dairy', 'berat_per_dus' => 4, 'uom' => 'dus',
+            ]),
+        ];
+    }
+
+    /** @return array<string, PalletType> */
+    protected function seedPalletTypes(): array
+    {
+        return [
+            'kayu' => PalletType::firstOrCreate(['nama' => 'Pallet Kayu Standar'], ['tare_kg' => 20]),
+            'plastik' => PalletType::firstOrCreate(['nama' => 'Pallet Plastik Food Grade'], ['tare_kg' => 15]),
+        ];
+    }
+
+    /** @return array<string, Location> */
+    protected function seedLocations(): array
+    {
+        $locations = [];
+
+        foreach (['A', 'B'] as $chamber) {
+            for ($baris = 1; $baris <= 5; $baris++) {
+                $kode = sprintf('%s-%02d-1', $chamber, $baris);
+                $locations[$kode] = Location::firstOrCreate(['kode' => $kode], [
+                    'chamber' => $chamber, 'baris' => sprintf('%02d', $baris), 'level' => '1',
+                    'kapasitas' => 1, 'status' => 'aktif',
+                ]);
+            }
+        }
+
+        return $locations;
+    }
+
+    protected function seedRateCards(array $c): void
+    {
+        RateCard::firstOrCreate(
+            ['customer_id' => $c['srf']->id, 'product_id' => null, 'metode' => RateCardMethod::PER_KG_HARI->value],
+            ['tarif' => 150, 'minimum' => 0, 'biaya_handling' => 25000]
+        );
+
+        RateCard::firstOrCreate(
+            ['customer_id' => $c['bns']->id, 'product_id' => null, 'metode' => RateCardMethod::PER_PALET_PERIODE->value],
+            ['tarif' => 275000, 'minimum' => 0, 'biaya_handling' => 50000]
+        );
+
+        RateCard::firstOrCreate(
+            ['customer_id' => $c['cgs']->id, 'product_id' => null, 'metode' => RateCardMethod::PER_KG_PERIODE->value],
+            ['tarif' => 4500, 'minimum' => 100000, 'biaya_handling' => 30000]
+        );
+    }
+
+    /**
+     * @return array<string, Cage> kunci cocok dengan narasi di seedOutboundFlow()
+     */
+    protected function seedCages(array $c, array $p, array $pt, array $loc): array
+    {
+        $cages = [];
+
+        $cages['pending'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], null, [
+            'jumlah_dus_awal' => 25, 'status' => CageStatus::PENDING, 'tgl_masuk' => now(),
+        ]);
+
+        $cages['ayam_baru'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], $loc['A-01-1'], [
+            'jumlah_dus_awal' => 25, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(6),
+        ]);
+
+        $cages['nugget_hold'] = $this->makeCage($c['srf'], $p['nugget'], $pt['plastik'], $loc['A-02-1'], [
+            'jumlah_dus_awal' => 20, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(2), 'stock_status' => 'Hold',
+        ]);
+
+        $cages['ayam_lama'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], $loc['A-03-1'], [
+            'jumlah_dus_awal' => 18, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(15),
+        ]);
+
+        $cages['udang'] = $this->makeCage($c['bns'], $p['udang'], $pt['kayu'], $loc['B-01-1'], [
+            'jumlah_dus_awal' => 20, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(33),
+        ]);
+
+        $cages['cumi'] = $this->makeCage($c['bns'], $p['cumi'], $pt['plastik'], $loc['B-02-1'], [
+            'jumlah_dus_awal' => 30, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(12),
+        ]);
+
+        $cages['sosis'] = $this->makeCage($c['cgs'], $p['sosis'], $pt['plastik'], $loc['B-03-1'], [
+            'jumlah_dus_awal' => 15, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(40),
+        ]);
+
+        $cages['keju'] = $this->makeCage($c['cgs'], $p['keju'], $pt['plastik'], $loc['B-04-1'], [
+            'jumlah_dus_awal' => 15, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(50),
+        ]);
+
+        return $cages;
+    }
+
+    protected function makeCage(Customer $customer, Product $product, PalletType $palletType, ?Location $location, array $overrides): Cage
+    {
+        $tglMasuk = Carbon::parse($overrides['tgl_masuk']);
+        $datePart = $tglMasuk->format('ymd');
+        $sequence = str_pad((string) (Cage::where('cage_id', 'like', "CG-{$datePart}-%")->count() + 1), 4, '0', STR_PAD_LEFT);
+        $cageId = "CG-{$datePart}-{$sequence}";
+
+        $inbound = InboundOrder::create([
+            'customer_id' => $customer->id,
+            'supplier' => 'Supplier Utama',
+            'tanggal' => $tglMasuk,
+            'status' => 'proses',
+        ]);
+
+        $dusAwal = $overrides['jumlah_dus_awal'];
+        $netKg = round($dusAwal * (float) $product->berat_per_dus, 2);
+        $grossKg = round($netKg + (float) $palletType->tare_kg, 2);
+
+        return Cage::create(array_merge([
+            'cage_id' => $cageId,
+            'barcode' => $cageId,
+            'inbound_id' => $inbound->id,
+            'product_id' => $product->id,
+            'customer_id' => $customer->id,
+            'jumlah_dus_sisa' => $dusAwal,
+            'pallet_type_id' => $palletType->id,
+            'gross_kg' => $grossKg,
+            'tare_kg' => $palletType->tare_kg,
+            'net_kg' => $netKg,
+            'lot_no' => 'LOT-'.$tglMasuk->format('ymd'),
+            'stock_status' => 'Normal',
+            'location_id' => $location?->id,
+        ], $overrides));
+    }
+
+    protected function seedOutboundFlow(array $c, array $p, array $cages, User $actor): void
+    {
+        $fifo = app(FifoService::class);
+        $partialPick = app(PartialPickService::class);
+        $gateOut = app(GateOutService::class);
+
+        // Order 1 -- CGS Ayam Fillet: FIFO ambil cage TERLAMA (ayam_lama,
+        // 15 hari) duluan, langsung dipick habis -> status PICKED, TIDAK
+        // digate-out (sengaja disisakan buat demo live Scan Gate-Out).
+        $order1 = OutboundOrder::create([
+            'customer_id' => $c['srf']->id, 'tanggal' => now(),
+            'tujuan' => 'Bandung - Retail Chain Segar', 'no_kendaraan' => 'D 4567 EF', 'status' => 'proses',
+        ]);
+        $line1 = OutboundLine::create(['outbound_id' => $order1->id, 'product_id' => $p['ayam']->id, 'qty_diminta' => 18, 'uom' => 'dus']);
+        $fifo->generatePickList($order1);
+        $pick1 = $line1->picks()->first();
+        $partialPick->execute($pick1, 18, null, $actor);
+
+        // Order 2 -- SRF Ayam Fillet lagi: FIFO sekarang jatuh ke cage
+        // ayam_baru (6 hari). Pick SENGAJA TIDAK dieksekusi -- disisakan
+        // buat demo live Scan Pick (barcode cage ayam_baru).
+        $order2 = OutboundOrder::create([
+            'customer_id' => $c['srf']->id, 'tanggal' => now(),
+            'tujuan' => 'Surabaya - Modern Trade', 'no_kendaraan' => 'L 8899 GH', 'status' => 'proses',
+        ]);
+        $line2 = OutboundLine::create(['outbound_id' => $order2->id, 'product_id' => $p['ayam']->id, 'qty_diminta' => 10, 'uom' => 'dus']);
+        $fifo->generatePickList($order2);
+
+        // Order 3 -- BNS Cumi Beku: ambil 18 dari 30 dus -> sisa 12 harus
+        // ditimbang ulang -> status PARTIAL (lokasi & tgl_masuk tidak berubah).
+        $order3 = OutboundOrder::create([
+            'customer_id' => $c['bns']->id, 'tanggal' => now(),
+            'tujuan' => 'Jakarta - Pasar Modern Segar', 'no_kendaraan' => 'B 9012 XYZ', 'status' => 'proses',
+        ]);
+        $line3 = OutboundLine::create(['outbound_id' => $order3->id, 'product_id' => $p['cumi']->id, 'qty_diminta' => 18, 'uom' => 'dus']);
+        $fifo->generatePickList($order3);
+        $pick3 = $line3->picks()->first();
+        $partialPick->execute($pick3, 18, 116, $actor);
+
+        // Order 4 -- CGS Keju Mozarella: ambil semua 15 dus (habis total) ->
+        // PICKED -> langsung digate-out juga -> status akhir OUT. Menunjukkan
+        // siklus penuh selesai + riwayat untuk Laporan Outbound.
+        $order4 = OutboundOrder::create([
+            'customer_id' => $c['cgs']->id, 'tanggal' => now(),
+            'tujuan' => 'Semarang - Hotel & Restaurant', 'no_kendaraan' => 'H 2345 IJ', 'status' => 'selesai',
+        ]);
+        $line4 = OutboundLine::create(['outbound_id' => $order4->id, 'product_id' => $p['keju']->id, 'qty_diminta' => 15, 'uom' => 'dus']);
+        $fifo->generatePickList($order4);
+        $pick4 = $line4->picks()->first();
+        $partialPick->execute($pick4, 15, null, $actor);
+        $gateOut->execute($cages['keju']->barcode, $actor);
+        $cages['keju']->fresh()->update(['tgl_keluar' => now()]);
+    }
+
+    protected function seedInvoices(array $c): void
+    {
+        // BNS & CGS pakai metode berbasis periode -- generate sekarang biar
+        // ada contoh invoice jadi. SRF (per_kg_hari) SENGAJA tidak
+        // digenerate di sini -- order1 di atas baru saja membuat satu
+        // stock_movement OUT yang belum ditagih, jadi bisa didemo LIVE
+        // (klik "Generate Invoice" utk SRF di depan klien).
+        app(InvoiceGenerationService::class)->generateForCustomer($c['bns'], now());
+        app(InvoiceGenerationService::class)->generateForCustomer($c['cgs'], now());
+    }
+}

@@ -23,4 +23,9 @@ class Customer extends Model
     {
         return $this->hasMany(Product::class);
     }
+
+    public function rateCards(): HasMany
+    {
+        return $this->hasMany(RateCard::class);
+    }
 }

@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\InvoiceResource\Pages;
+use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
+use App\Models\Customer;
+use App\Models\Invoice;
+use App\Services\InvoiceGenerationService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+use Illuminate\Support\Carbon;
+
+class InvoiceResource extends Resource
+{
+    protected static ?string $model = Invoice::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-document-currency-dollar';
+
+    protected static ?string $navigationGroup = 'Invoicing';
+
+    protected static ?string $navigationLabel = 'Invoice';
+
+    protected static ?string $modelLabel = 'Invoice';
+
+    public static function form(Form $form): Form
+    {
+        return $form
+            ->schema([
+                Forms\Components\Placeholder::make('no')
+                    ->label('No. Invoice')
+                    ->content(fn (?Invoice $record) => $record?->no),
+                Forms\Components\Select::make('customer_id')
+                    ->label('Customer')
+                    ->relationship('customer', 'nama')
+                    ->disabled()
+                    ->dehydrated(),
+                Forms\Components\DatePicker::make('periode_awal')
+                    ->label('Periode Awal')
+                    ->required(),
+                Forms\Components\DatePicker::make('periode_akhir')
+                    ->label('Periode Akhir')
+                    ->required(),
+                Forms\Components\TextInput::make('ppn')
+                    ->label('PPN (Rp)')
+                    ->numeric()
+                    ->default(0)
+                    ->helperText('prd.md §12: PPN 11% belum diputuskan pemilik — isi manual kalau perlu.')
+                    ->live()
+                    ->afterStateUpdated(function (?Invoice $record, $state) {
+                        if ($record) {
+                            $record->update(['ppn' => $state]);
+                            $record->recalculateTotals();
+                        }
+                    }),
+                Forms\Components\Select::make('status')
+                    ->label('Status')
+                    ->options(['draft' => 'Draft', 'terbit' => 'Terbit', 'lunas' => 'Lunas'])
+                    ->required(),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\TextColumn::make('no')
+                    ->label('No. Invoice')
+                    ->weight('bold')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('customer.nama')
+                    ->label('Customer')
+                    ->sortable()
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('metode')
+                    ->badge(),
+                Tables\Columns\TextColumn::make('periode_awal')
+                    ->label('Periode')
+                    ->date()
+                    ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),
+                Tables\Columns\TextColumn::make('total')
+                    ->money('IDR')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->color(fn (string $state) => match ($state) {
+                        'draft' => 'gray',
+                        'terbit' => 'warning',
+                        'lunas' => 'success',
+                        default => 'gray',
+                    }),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('customer_id')
+                    ->label('Customer')
+                    ->options(fn () => Customer::pluck('nama', 'id')),
+                Tables\Filters\SelectFilter::make('status')
+                    ->options(['draft' => 'Draft', 'terbit' => 'Terbit', 'lunas' => 'Lunas']),
+                Tables\Filters\Filter::make('belum_lunas')
+                    ->label('Belum Lunas (Piutang)')
+                    ->query(fn ($query) => $query->where('status', '!=', 'lunas')),
+            ])
+            ->headerActions([
+                Tables\Actions\Action::make('generate')
+                    ->label('Generate Invoice Bulanan')
+                    ->icon('heroicon-o-bolt')
+                    ->form([
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Customer')
+                            ->options(fn () => Customer::pluck('nama', 'id'))
+                            ->required(),
+                        Forms\Components\DatePicker::make('as_of')
+                            ->label('Tanggal Acuan')
+                            ->default(now())
+                            ->required(),
+                    ])
+                    ->action(function (array $data): void {
+                        $customer = Customer::findOrFail($data['customer_id']);
+                        $invoices = app(InvoiceGenerationService::class)
+                            ->generateForCustomer($customer, Carbon::parse($data['as_of']));
+
+                        if ($invoices->isEmpty()) {
+                            Notification::make()
+                                ->title('Tidak ada yang perlu ditagih')
+                                ->body('Semua periode/movement customer ini sampai tanggal tersebut sudah ditagih sebelumnya.')
+                                ->warning()
+                                ->send();
+
+                            return;
+                        }
+
+                        Notification::make()
+                            ->title($invoices->count().' invoice berhasil dibuat')
+                            ->success()
+                            ->send();
+                    }),
+            ])
+            ->actions([
+                Tables\Actions\Action::make('cetak')
+                    ->label('Cetak PDF')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (Invoice $record) => route('invoices.print', $record))
+                    ->openUrlInNewTab(),
+                Tables\Actions\EditAction::make(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            LinesRelationManager::class,
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListInvoices::route('/'),
+            'edit' => Pages\EditInvoice::route('/{record}/edit'),
+        ];
+    }
+}

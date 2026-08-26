@@ -20,6 +20,11 @@ class CageLabelController extends Controller
 
     public function show(Cage $cage, BarcodeService $barcode): Response
     {
+        // prd.md §4: layar Inbound/Penimbangan (asal tombol ini) dibatasi
+        // ke Admin/Supervisor — route ini cuma cek `auth`, jadi role
+        // ditambah di sini sebagai lapis kedua (defense in depth).
+        abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
+
         // Ukuran diambil dari config('print.label.*') — satu sumber yang
         // sama dipakai juga oleh @page CSS di pdf.label-cage.blade.php,
         // supaya tidak ada dua angka hardcode yang bisa saling tidak sinkron

@@ -1,0 +1,80 @@
+<?php
+
+namespace App;
+
+/**
+ * Empat role per prd.md §4 — jangan tambah nilai baru tanpa persetujuan.
+ * Matriks akses persis mengikuti prd.md §4 & system-flow.md §8:
+ *
+ * | Role            | Akses                                             |
+ * |-----------------|----------------------------------------------------|
+ * | Supervisor      | Semua layar, termasuk Master Tarif/User & hapus data |
+ * | Admin           | Semua layar KECUALI Master User & Master Tarif      |
+ * | Forklift Driver | HANYA Scan Putaway & Scan Pick                      |
+ * | Gate/Security   | HANYA Scan Gate-Out                                 |
+ *
+ * Keputusan yang dibuat sadar karena prd.md tidak eksplisit menyebutnya:
+ * "hapus data" cuma disebut di baris Supervisor, jadi Admin TIDAK bisa
+ * hapus record di layar manapun (cuma create/update/view) — kalau ini
+ * salah baca, tinggal ubah `canDelete()` di sini, satu tempat saja.
+ */
+enum UserRole: string
+{
+    case ADMIN = 'admin';
+    case SUPERVISOR = 'supervisor';
+    case FORKLIFT_DRIVER = 'forklift_driver';
+    case GATE_SECURITY = 'gate_security';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::ADMIN => 'Admin',
+            self::SUPERVISOR => 'Supervisor / Owner',
+            self::FORKLIFT_DRIVER => 'Forklift Driver',
+            self::GATE_SECURITY => 'Gate / Security',
+        };
+    }
+
+    /**
+     * Layar "back office" biasa (Master Data selain User/Tarif, Inbound,
+     * Outbound, Invoicing, Laporan, Dashboard) — semua KECUALI dua role
+     * mobile-only yang dibatasi "HANYA" di prd.md §4.
+     */
+    public function canAccessBackOffice(): bool
+    {
+        return in_array($this, [self::ADMIN, self::SUPERVISOR], true);
+    }
+
+    /**
+     * Master User & Master Tarif — Admin eksplisit dikecualikan di prd.md
+     * §4 ("kecuali setting user & tarif"), cuma Supervisor.
+     */
+    public function canManageUsersAndRates(): bool
+    {
+        return $this === self::SUPERVISOR;
+    }
+
+    /**
+     * Hapus record di layar manapun — cuma Supervisor yang disebut prd.md
+     * ("termasuk ... hapus data"), lihat catatan keputusan di atas class.
+     */
+    public function canDelete(): bool
+    {
+        return $this === self::SUPERVISOR;
+    }
+
+    public function canScanPutaway(): bool
+    {
+        return in_array($this, [self::ADMIN, self::SUPERVISOR, self::FORKLIFT_DRIVER], true);
+    }
+
+    public function canScanPick(): bool
+    {
+        return in_array($this, [self::ADMIN, self::SUPERVISOR, self::FORKLIFT_DRIVER], true);
+    }
+
+    public function canScanGateOut(): bool
+    {
+        return in_array($this, [self::ADMIN, self::SUPERVISOR, self::GATE_SECURITY], true);
+    }
+}
