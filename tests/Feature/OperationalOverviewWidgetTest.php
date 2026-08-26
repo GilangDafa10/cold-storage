@@ -1,0 +1,111 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Widgets\OperationalOverviewWidget;
+use App\Models\Cage;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\OutboundOrder;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class OperationalOverviewWidgetTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function makeCage(array $overrides = []): Cage
+    {
+        $customer = Customer::create(['kode' => 'C'.rand(100000, 999999), 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet '.rand(100000, 999999), 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $location = Location::create(['kode' => 'LOC-'.rand(100000, 999999), 'chamber' => 'A']);
+
+        return Cage::create(array_merge([
+            'cage_id' => 'CG-'.rand(1000000, 9999999),
+            'barcode' => 'CG-'.rand(1000000, 9999999),
+            'inbound_id' => $order->id,
+            'product_id' => $product->id,
+            'customer_id' => $customer->id,
+            'lot_no' => 'LOT-'.rand(100000, 999999),
+            'jumlah_dus_awal' => 10,
+            'jumlah_dus_sisa' => 10,
+            'pallet_type_id' => $pallet->id,
+            'gross_kg' => 120,
+            'tare_kg' => 20,
+            'net_kg' => 100,
+            'location_id' => $location->id,
+            'status' => 'STORED',
+            'stock_status' => 'Normal',
+            'tgl_masuk' => now(),
+        ], $overrides));
+    }
+
+    public function test_stats_reflect_real_counts(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        // 1 cage tersimpan biasa, dihitung.
+        $this->makeCage();
+        // 1 cage OUT, TIDAK boleh dihitung sebagai "tersimpan".
+        $this->makeCage(['status' => 'OUT']);
+        // 1 cage mendekati expiry (3 hari lagi, dalam ambang 7 hari).
+        $this->makeCage(['expiry_date' => now()->addDays(3)]);
+        // 1 cage expiry jauh (30 hari), TIDAK boleh masuk hitungan mendekati expiry.
+        $this->makeCage(['expiry_date' => now()->addDays(30)]);
+
+        // makeCage() di atas sudah membuat 4 InboundOrder sendiri (semua tanggal=now()).
+        InboundOrder::create(['customer_id' => Customer::first()->id, 'tanggal' => now()->subDay()]);
+
+        OutboundOrder::create(['customer_id' => Customer::first()->id, 'tanggal' => now()]);
+
+        $component = Livewire::test(OperationalOverviewWidget::class)->assertSuccessful();
+
+        $stats = $component->instance()->computeStats();
+
+        // 3 cage berstatus bukan OUT (2 default STORED + 1 expiry-3-hari + 1 expiry-30-hari, minus 1 OUT)
+        $this->assertSame(3, $stats['cage_tersimpan']);
+        // Cuma yang expiry 3 hari lagi masuk ambang (7 hari); yang 30 hari tidak.
+        $this->assertSame(1, $stats['mendekati_expiry']);
+        $this->assertSame(4, $stats['inbound_hari_ini']);
+        $this->assertSame(1, $stats['outbound_hari_ini']);
+        $this->assertIsFloat($stats['okupansi_persen']);
+
+        $html = $component->html();
+        $this->assertStringContainsString('Total Cage Tersimpan', $html);
+        $this->assertStringContainsString('Stock Mendekati Expiry', $html);
+        $this->assertStringContainsString('Inbound Hari Ini', $html);
+        $this->assertStringContainsString('Outbound Hari Ini', $html);
+        $this->assertStringContainsString('Okupansi Keseluruhan', $html);
+    }
+
+    public function test_hidden_from_forklift_driver_and_gate_security(): void
+    {
+        $this->assertFalse(
+            $this->actingAsAndCheck(User::factory()->forkliftDriver()->create())
+        );
+
+        $this->assertFalse(
+            $this->actingAsAndCheck(User::factory()->gateSecurity()->create())
+        );
+    }
+
+    public function test_visible_to_admin_and_supervisor(): void
+    {
+        $this->assertTrue($this->actingAsAndCheck(User::factory()->admin()->create()));
+        $this->assertTrue($this->actingAsAndCheck(User::factory()->supervisor()->create()));
+    }
+
+    protected function actingAsAndCheck(User $user): bool
+    {
+        $this->actingAs($user);
+
+        return OperationalOverviewWidget::canView();
+    }
+}

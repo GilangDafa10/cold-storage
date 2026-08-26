@@ -62,25 +62,15 @@ class LaporanOkupansi extends Page implements HasTable
     }
 
     /**
-     * Ringkasan di atas tabel — cuma lokasi aktif yang dihitung (lihat
-     * catatan class di atas).
+     * Ringkasan di atas tabel — delegasi ke `Location::occupancySummary()`
+     * (satu sumber kebenaran, dipakai juga oleh Dashboard
+     * `OperationalOverviewWidget`), bukan hitungan terpisah di sini lagi.
      *
      * @return array{total: int, kosong: int, sebagian: int, penuh: int, persen: float}
      */
     public function getOccupancySummary(): array
     {
-        $locations = static::reportQuery()->where('status', 'aktif')->get();
-
-        $totalKapasitas = $locations->sum('kapasitas');
-        $totalTerpakai = $locations->sum('occupying_cages_count');
-
-        return [
-            'total' => $locations->count(),
-            'kosong' => $locations->where('occupying_cages_count', 0)->count(),
-            'penuh' => $locations->filter(fn (Location $l) => $l->occupying_cages_count >= $l->kapasitas)->count(),
-            'sebagian' => $locations->filter(fn (Location $l) => $l->occupying_cages_count > 0 && $l->occupying_cages_count < $l->kapasitas)->count(),
-            'persen' => $totalKapasitas > 0 ? round(($totalTerpakai / $totalKapasitas) * 100, 1) : 0.0,
-        ];
+        return Location::occupancySummary();
     }
 
     public function table(Table $table): Table
