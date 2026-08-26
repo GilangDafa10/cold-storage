@@ -28,4 +28,9 @@ class Customer extends Model
     {
         return $this->hasMany(RateCard::class);
     }
+
+    public function cages(): HasMany
+    {
+        return $this->hasMany(Cage::class);
+    }
 }
