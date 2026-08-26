@@ -63,7 +63,7 @@ Acuan: `AGENTS-developer-A.md`. Kerja paralel dengan Developer B di branch `dev-
 
 **Ditemukan sekalian (bug pre-existing, bukan diperbaiki di sini)**: middleware `auth` polos di `routes/web.php` (dipakai `cages.label`/`invoices.print`/rute baru ini) coba redirect ke route bernama `login` yang **tidak pernah didaftarkan** di app ini (cuma ada `filament.admin.auth.login`) — guest yang akses rute-rute itu dapat 500 mentah, bukan redirect bersih ke login. Bukan lubang keamanan (tetap tidak bisa akses kontennya), tapi UX jelek. Di luar scope kerjaan ini untuk diperbaiki (bukan cuma soal controller baru, mempengaruhi rute lain yang sudah live).
 
-Diuji: 8 test baru (`InboundReceiptControllerTest`, `LaporanInboundTest`, `InboundOrderResourceListTest`) — role gating cetak, agregasi jml cage/dus/berat per order benar, filter customer/tanggal, PDF & Excel export (termasuk job-benar-benar-selesai), list page tidak crash gara-gara action baru. Full suite 137/137.
+Diuji: 8 test baru (`InboundReceiptControllerTest`, `LaporanInboundTest`, `InboundOrderResourceListTest`) — role gating cetak, agregasi jml cage/dus/berat per order benar, filter customer/tanggal, PDF & Excel export (termasuk job-benar-benar-selesai), list page tidak crash gara-gara action baru. Full suite 137/137. **Diverifikasi live setelah deploy (PR #19)**: Laporan Inbound render bersih dengan banner DRAFT terlihat jelas + data cocok (8 order, total 168 dus/976 kg — sesuai data demo). Klik "Cetak Tanda Terima" → PDF beneran ter-generate, banner DRAFT sama-sama tampak jelas DI DALAM PDF-nya sendiri (bukan cuma di UI), data cage benar (CG-260826-0001, Ayam Fillet Beku, 25 dus, berat kotor/bersih cocok).
 
 ---
 
