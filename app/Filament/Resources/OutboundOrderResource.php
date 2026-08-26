@@ -1,0 +1,162 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Pages\PickList;
+use App\Filament\Resources\OutboundOrderResource\Pages;
+use App\Models\OutboundOrder;
+use App\Models\Product;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+
+class OutboundOrderResource extends Resource
+{
+    protected static ?string $model = OutboundOrder::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-truck';
+
+    protected static ?string $navigationGroup = 'Outbound';
+
+    protected static ?string $navigationLabel = 'Outbound Order';
+
+    protected static ?string $modelLabel = 'Outbound Order';
+
+    protected static ?string $pluralModelLabel = 'Outbound Order';
+
+    public static function form(Form $form): Form
+    {
+        return $form
+            ->schema([
+                // 'no' auto-generate di OutboundOrder::booted() (format
+                // OUT-YYMMDD-NNNN), sama pola dengan InboundOrder.
+                Forms\Components\Select::make('customer_id')
+                    ->label('Customer')
+                    ->relationship('customer', 'nama')
+                    ->searchable()
+                    ->preload()
+                    ->required()
+                    ->live(),
+                Forms\Components\DatePicker::make('tanggal')
+                    ->label('Tanggal')
+                    ->required()
+                    ->default(now()),
+                Forms\Components\TextInput::make('tujuan')
+                    ->label('Tujuan')
+                    ->maxLength(255),
+                Forms\Components\TextInput::make('no_kendaraan')
+                    ->label('No. Kendaraan')
+                    ->maxLength(255),
+                Forms\Components\Select::make('status')
+                    ->label('Status')
+                    ->options([
+                        'draft' => 'Draft',
+                        'proses' => 'Proses',
+                        'selesai' => 'Selesai',
+                    ])
+                    ->required()
+                    ->default('draft'),
+                Forms\Components\Repeater::make('lines')
+                    ->label('Baris SKU')
+                    ->relationship()
+                    ->schema([
+                        Forms\Components\Select::make('product_id')
+                            ->label('Produk')
+                            ->options(function (Forms\Get $get) {
+                                $customerId = $get('../../customer_id');
+
+                                return $customerId
+                                    ? Product::query()->where('customer_id', $customerId)->pluck('kode', 'id')
+                                    : [];
+                            })
+                            ->searchable()
+                            ->required(),
+                        Forms\Components\TextInput::make('qty_diminta')
+                            ->label('Jumlah')
+                            ->numeric()
+                            ->minValue(0.01)
+                            ->required(),
+                        Forms\Components\Select::make('uom')
+                            ->label('Satuan')
+                            ->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])
+                            ->default('dus')
+                            ->required(),
+                    ])
+                    ->columns(3)
+                    ->minItems(1)
+                    ->required()
+                    ->addActionLabel('Tambah Baris SKU'),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\TextColumn::make('no')
+                    ->label('No. Order')
+                    ->weight('bold')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('customer.nama')
+                    ->label('Customer')
+                    ->sortable()
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('tanggal')
+                    ->date()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('tujuan')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('no_kendaraan')
+                    ->label('No. Kendaraan')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('lines_count')
+                    ->label('Jml Baris')
+                    ->counts('lines')
+                    ->numeric(),
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'draft' => 'gray',
+                        'proses' => 'warning',
+                        'selesai' => 'success',
+                        default => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->options([
+                        'draft' => 'Draft',
+                        'proses' => 'Proses',
+                        'selesai' => 'Selesai',
+                    ]),
+            ])
+            ->actions([
+                Tables\Actions\Action::make('pickList')
+                    ->label('Pick List')
+                    ->icon('heroicon-o-clipboard-document-check')
+                    ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
+                Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListOutboundOrders::route('/'),
+            'create' => Pages\CreateOutboundOrder::route('/create'),
+            'edit' => Pages\EditOutboundOrder::route('/{record}/edit'),
+        ];
+    }
+}

@@ -1,0 +1,73 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\OutboundOrderResource\Pages\CreateOutboundOrder;
+use App\Models\Customer;
+use App\Models\OutboundOrder;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class OutboundOrderResourceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->create());
+    }
+
+    public function test_create_outbound_order_with_multiple_lines_via_repeater(): void
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $productA = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-A', 'deskripsi' => 'Produk A', 'uom' => 'dus']);
+        $productB = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-B', 'deskripsi' => 'Produk B', 'uom' => 'dus']);
+
+        Livewire::test(CreateOutboundOrder::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'tanggal' => now()->toDateString(),
+                'tujuan' => 'Jakarta',
+                'no_kendaraan' => 'B 1234 CD',
+                'lines' => [
+                    ['product_id' => $productA->id, 'qty_diminta' => 50, 'uom' => 'dus'],
+                    ['product_id' => $productB->id, 'qty_diminta' => 3.5, 'uom' => 'ton'],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $order = OutboundOrder::firstOrFail();
+        $this->assertSame(2, $order->lines()->count());
+        $this->assertTrue((bool) str($order->no)->startsWith('OUT-'.now()->format('ymd').'-'));
+        $this->assertDatabaseHas('outbound_lines', ['product_id' => $productA->id, 'qty_diminta' => 50, 'uom' => 'dus']);
+        $this->assertDatabaseHas('outbound_lines', ['product_id' => $productB->id, 'uom' => 'ton']);
+    }
+
+    public function test_order_number_increments_per_day(): void
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+
+        foreach (range(1, 2) as $i) {
+            Livewire::test(CreateOutboundOrder::class)
+                ->fillForm([
+                    'customer_id' => $customer->id,
+                    'tanggal' => now()->toDateString(),
+                    'lines' => [['product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']],
+                ])
+                ->call('create')
+                ->assertHasNoFormErrors();
+        }
+
+        $numbers = OutboundOrder::orderBy('id')->pluck('no')->all();
+        $this->assertCount(2, array_unique($numbers));
+        $this->assertStringEndsWith('-0001', $numbers[0]);
+        $this->assertStringEndsWith('-0002', $numbers[1]);
+    }
+}

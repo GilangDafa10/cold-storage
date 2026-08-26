@@ -19,6 +19,7 @@ class StockMovement extends Model
         'ref_type',
         'ref_id',
         'user_id',
+        'invoice_line_id',
     ];
 
     protected function casts(): array
@@ -37,5 +38,10 @@ class StockMovement extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function invoiceLine(): BelongsTo
+    {
+        return $this->belongsTo(InvoiceLine::class);
     }
 }
