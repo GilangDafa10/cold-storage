@@ -3,6 +3,7 @@
 use App\Http\Controllers\CageLabelController;
 use App\Http\Controllers\InboundReceiptController;
 use App\Http\Controllers\InvoicePrintController;
+use App\Http\Controllers\OutboundDeliveryNoteController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -35,4 +36,9 @@ Route::prefix($basePath)->group(function () {
     // InboundReceiptController untuk kenapa (belum ada contoh fisik).
     Route::middleware('auth')->get('/inbound-orders/{inboundOrder}/receipt', [InboundReceiptController::class, 'show'])
         ->name('inbound-orders.receipt');
+
+    // Cetak Surat Jalan (prd.md §5.4/§14) — DRAFT, lihat komentar di
+    // OutboundDeliveryNoteController untuk kenapa (belum ada contoh fisik).
+    Route::middleware('auth')->get('/outbound-orders/{outboundOrder}/surat-jalan', [OutboundDeliveryNoteController::class, 'show'])
+        ->name('outbound-orders.surat-jalan');
 });
