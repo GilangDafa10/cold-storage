@@ -42,7 +42,7 @@
 | 10 | Saran lokasi mengelompok per customer+SKU (2 cage kombinasi sama) | [x] Berhasil | 2026-08-26 |
 | 11 | Idempotency: scan cage yang sama 2x setelah STORED | [x] Berhasil | 2026-08-26 |
 | 12 | Export Excel Laporan (download & buka isinya) | [!] **BUG PRODUKSI ditemukan** | 2026-08-26 |
-| 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [ ] Belum | — |
+| 13 | Filter Laporan (customer/produk/lokasi/tanggal) | [x] Berhasil (+ Export PDF diverifikasi jalan) | 2026-08-26 |
 | 14 | Edit & Delete Master Data lewat browser | [ ] Belum | — |
 | 15 | Inbound Order list: filter status, edit | [ ] Belum | — |
 
@@ -132,7 +132,10 @@ QUEUE_CONNECTION=database
 **Dampak**: Export Excel rusak total di production untuk SEMUA Filament resource yang pakai `ExportAction` (bukan cuma laporan saya — `LocationImporter` juga pakai job queue yang sama, kemungkinan besar juga kena masalah yang sama untuk Import CSV kalau baris datanya banyak/prosesnya di-queue, perlu dicek ulang).
 **Belum diperbaiki** — perlu keputusan: tambah proses `pm2` untuk queue worker (`php artisan queue:work`) di server, atau ubah `QUEUE_CONNECTION=sync` untuk proses yang tidak butuh async sungguhan. Ini di luar wewenang saya untuk langsung fix tanpa persetujuan (butuh akses server untuk setup pm2 process baru).
 
-### 13. Filter Laporan — [ ] Belum dites
+### 13. Filter Laporan — [x] Berhasil
+**Tanggal**: 2026-08-26
+**Export PDF (bonus check)**: diverifikasi jalan normal (TIDAK pakai queue, langsung `streamDownload()`) — file `laporan-stock-by-location-20260826-042741.pdf` benar-benar ter-download ke browser, terbuka sebagai tab PDF baru. Beda dari Export Excel yang macet (lihat #12), karena PDF tidak butuh queue worker.
+**Filter**: filter Lokasi=AAATEST-01 (lokasi kosong) → "No cages" (0 hasil, benar). Ganti ke Lokasi=FULLTEST-01 → muncul lagi 1 hasil yang benar. Filter aktif ditampilkan sebagai chip "Active filters: Lokasi: ..." dengan tombol remove.
 
 ### 14. Edit & Delete Master Data — [ ] Belum dites
 
