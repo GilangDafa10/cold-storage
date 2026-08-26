@@ -1,0 +1,166 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Exports\StockMovementExporter;
+use App\Models\Cage;
+use App\Models\Customer;
+use App\Models\Product;
+use App\Models\StockMovement;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Actions\Exports\Enums\ExportFormat;
+use Filament\Forms\Components\DatePicker;
+use Filament\Pages\Page;
+use Filament\Tables;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Kartu Stock / Movement Log (screen 17, prd.md §5.5: "Riwayat tiap cage:
+ * masuk, pindah, keluar").
+ *
+ * **Keputusan diambil (2026-08-26) oleh pemilik proyek**: dokumen aturan
+ * proyek sendiri kontradiksi soal siapa pemegang layar ini —
+ * `AGENTS-developer-A.md` §2 bilang "jangan sentuh" tapi §3 di file yang
+ * sama bilang "dipegang A"; `AGENTS-developer-B.md` §2 juga mengklaim.
+ * User diminta memutuskan langsung (bukan diasumsikan sepihak, lihat
+ * PROGRESS.md), dan memilih Developer A yang membangun. Lihat catatan
+ * "Kontradiksi di dokumen" di PROGRESS.md untuk riwayat lengkap keputusan
+ * ini.
+ *
+ * Isi laporan murni dari `stock_movements` (`App\Models\StockMovement`),
+ * ditulis DUA sisi (`tipe=IN` oleh Penimbangan/Developer A, `tipe=OUT`
+ * oleh PartialPickService/Developer B) — halaman ini cuma membaca, tidak
+ * menyentuh proses apa pun yang menulis ke tabel itu.
+ *
+ * **"Masuk, pindah, keluar" di prd.md — tapi "pindah" tidak benar-benar
+ * ada datanya**: tidak ada fitur me-relokasi cage yang sudah STORED ke
+ * lokasi lain di aplikasi ini sama sekali (Scan Putaway cuma menaruh cage
+ * PENDING ke lokasi pertama kali), dan tidak ada baris `stock_movements`
+ * bertipe "pindah"/"MOVE" yang pernah ditulis di mana pun (`tipe` yang
+ * benar-benar ada cuma `IN` dan `OUT`, dicek langsung di kode kedua sisi).
+ * Jadi laporan ini menampilkan riwayat masuk & keluar apa adanya sesuai
+ * data yang benar-benar ada — bukan mengarang baris "pindah" yang tidak
+ * pernah terjadi di sistem.
+ */
+class LaporanMovementLog extends Page implements HasTable
+{
+    use InteractsWithTable;
+
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
+    protected static ?string $navigationIcon = 'heroicon-o-queue-list';
+
+    protected static ?string $navigationGroup = 'Laporan';
+
+    protected static ?string $navigationLabel = 'Movement Log';
+
+    protected static ?string $title = 'Kartu Stock / Movement Log';
+
+    protected static string $view = 'filament.pages.laporan-movement-log';
+
+    public static function reportQuery(): Builder
+    {
+        return StockMovement::query()->with(['cage.product', 'cage.customer', 'user']);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn () => static::reportQuery())
+            ->columns([
+                Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date()->sortable(),
+                Tables\Columns\TextColumn::make('cage.cage_id')->label('Cage Number')->fontFamily('mono')->searchable(),
+                Tables\Columns\TextColumn::make('cage.customer.nama')->label('Customer')->sortable(),
+                Tables\Columns\TextColumn::make('cage.product.kode')->label('Produk'),
+                Tables\Columns\TextColumn::make('tipe')
+                    ->label('Tipe')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state) => match ($state) {
+                        'IN' => 'Masuk',
+                        'OUT' => 'Keluar',
+                        default => $state,
+                    })
+                    ->color(fn (string $state) => match ($state) {
+                        'IN' => 'success',
+                        'OUT' => 'danger',
+                        default => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('dus')->label('Jumlah Dus')->numeric()
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat (kg)')->numeric()
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('user.name')->label('User')->placeholder('—'),
+                Tables\Columns\TextColumn::make('referensi')
+                    ->label('Referensi')
+                    ->state(fn (StockMovement $record) => $record->referenceLabel() ?? '-'),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('customer')
+                    ->label('Customer')
+                    ->options(fn () => Customer::pluck('nama', 'id'))
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, $customerId) => $query->whereHas(
+                            'cage',
+                            fn (Builder $query) => $query->where('customer_id', $customerId)
+                        )
+                    )),
+                Tables\Filters\SelectFilter::make('product')
+                    ->label('Produk')
+                    ->options(fn () => Product::pluck('kode', 'id'))
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, $productId) => $query->whereHas(
+                            'cage',
+                            fn (Builder $query) => $query->where('product_id', $productId)
+                        )
+                    )),
+                Tables\Filters\SelectFilter::make('cage_id')
+                    ->label('Cage')
+                    ->options(fn () => Cage::pluck('cage_id', 'id')),
+                Tables\Filters\SelectFilter::make('tipe')
+                    ->label('Tipe')
+                    ->options([
+                        'IN' => 'Masuk',
+                        'OUT' => 'Keluar',
+                    ]),
+                Tables\Filters\Filter::make('tanggal')
+                    ->form([
+                        DatePicker::make('dari')->label('Tanggal Dari'),
+                        DatePicker::make('sampai')->label('Tanggal Sampai'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->whereDate('tanggal', '>=', $date))
+                            ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->whereDate('tanggal', '<=', $date));
+                    }),
+            ])
+            ->headerActions([
+                Tables\Actions\ExportAction::make()
+                    ->label('Export Excel')
+                    ->exporter(StockMovementExporter::class)
+                    ->formats([ExportFormat::Xlsx]),
+                Tables\Actions\Action::make('exportPdf')
+                    ->label('Export PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->action(function () {
+                        $rows = $this->getFilteredTableQuery()->get();
+
+                        $pdf = Pdf::loadView('pdf.laporan-movement-log', ['rows' => $rows])
+                            ->setPaper('a4', 'landscape');
+
+                        return response()->streamDownload(
+                            fn () => print ($pdf->output()),
+                            'laporan-movement-log-'.now()->format('Ymd-His').'.pdf'
+                        );
+                    }),
+            ])
+            ->defaultSort('tanggal', 'desc');
+    }
+}
