@@ -14,6 +14,7 @@ command -v git >/dev/null || fail "git is required"
 command -v php >/dev/null || fail "php is required"
 command -v composer >/dev/null || fail "composer is required"
 command -v pm2 >/dev/null || fail "pm2 is required"
+command -v npm >/dev/null || fail "npm is required"
 [[ -f "$APP_DIR/.env" ]] || fail "environment file is missing: $APP_DIR/.env"
 
 cd "$APP_DIR"
@@ -42,6 +43,23 @@ git merge --ff-only "origin/$BRANCH"
 
 log "Installing PHP dependencies"
 composer install --no-interaction --prefer-dist --optimize-autoloader
+
+# public/hot is written by `npm run dev` (Vite's dev server) and read by
+# Laravel's @vite directive to decide where to point asset URLs. It is
+# gitignored (never tracked, purely a local runtime artifact) and Vite is
+# supposed to delete it when the dev server exits cleanly -- but if that
+# process ever got killed instead of stopped normally (server restart, OOM,
+# manual kill -9), the file is left behind. Laravel then unconditionally
+# routes EVERY asset request to that dead dev server address forever,
+# breaking all CSS/JS on the live site with no visible error except 503s in
+# the browser network tab. Production must never run in dev-server mode, so
+# remove it unconditionally before building.
+log "Removing any stray Vite hot-file from a previous dev-server run"
+rm -f public/hot
+
+log "Installing JS dependencies and building assets"
+npm ci
+npm run build
 
 # nginx passes the full /cold-storage/... URI through to this app (see
 # AppServiceProvider for why), so static assets under public/ only resolve if
