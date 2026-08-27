@@ -1,0 +1,105 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Cage;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Label Cage (screen 11, prd.md §5.7). Layout dirombak (2026-08-27) ke QR
+ * + info "Cage ke- N/Total" atas permintaan pemilik proyek — lihat
+ * App\Services\BarcodeService & PROGRESS.md untuk catatan deviasi dari
+ * prd.md §6 (Code128 -> QR). PDF binary tidak gampang di-assert isinya
+ * (dompdf embed font dsb), jadi fokus tes di sini: (a) endpoint tetap
+ * jalan & valid, (b) logika hitung posisi cage di App\Models\Cage yang
+ * dipakai controller benar-benar teruji sendiri, terpisah dari rendering.
+ */
+class CageLabelControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function makeCage(InboundOrder $order, Product $product, Customer $customer, PalletType $pallet, string $cageId): Cage
+    {
+        return Cage::create([
+            'cage_id' => $cageId,
+            'barcode' => $cageId,
+            'inbound_id' => $order->id,
+            'product_id' => $product->id,
+            'customer_id' => $customer->id,
+            'jumlah_dus_awal' => 10,
+            'jumlah_dus_sisa' => 10,
+            'pallet_type_id' => $pallet->id,
+            'gross_kg' => 120,
+            'tare_kg' => 20,
+            'net_kg' => 100,
+            'lot_no' => 'LOT-1',
+            'stock_status' => 'Normal',
+            'status' => 'PENDING',
+            'tgl_masuk' => now(),
+        ]);
+    }
+
+    public function test_label_endpoint_returns_valid_pdf(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji', 'alamat' => 'Jl. Uji No. 1']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cage = $this->makeCage($order, $product, $customer, $pallet, 'CG-1');
+
+        $response = $this->get(route('cages.label', $cage));
+
+        $response->assertOk();
+        $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+    }
+
+    public function test_label_endpoint_does_not_crash_when_customer_address_is_blank(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        // alamat sengaja null -> blade pakai @if, pastikan tidak crash.
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cage = $this->makeCage($order, $product, $customer, $pallet, 'CG-1');
+
+        $this->get(route('cages.label', $cage))->assertOk();
+    }
+
+    public function test_cage_position_among_inbound_siblings_is_computed_correctly(): void
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+
+        $cage1 = $this->makeCage($order, $product, $customer, $pallet, 'CG-1');
+        $cage2 = $this->makeCage($order, $product, $customer, $pallet, 'CG-2');
+        $cage3 = $this->makeCage($order, $product, $customer, $pallet, 'CG-3');
+
+        $this->assertSame([1, 3], $cage1->positionAmongInboundSiblings());
+        $this->assertSame([2, 3], $cage2->positionAmongInboundSiblings());
+        $this->assertSame([3, 3], $cage3->positionAmongInboundSiblings());
+    }
+
+    public function test_cage_position_is_one_of_one_when_it_has_no_siblings(): void
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+
+        $cage = $this->makeCage($order, $product, $customer, $pallet, 'CG-1');
+
+        $this->assertSame([1, 1], $cage->positionAmongInboundSiblings());
+    }
+}

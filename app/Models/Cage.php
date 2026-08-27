@@ -85,4 +85,26 @@ class Cage extends Model
     {
         return $this->hasMany(BillingPeriod::class);
     }
+
+    /**
+     * Posisi cage ini di antara "saudara"-nya yang lahir dari Inbound Order
+     * yang sama, urut berdasarkan id (= urutan dibuat) — dipakai Label Cage
+     * untuk info "Cage ke- N/Total" (2026-08-27, permintaan pemilik proyek).
+     * Bukan kolom baru di skema, murni dihitung on-the-fly dari relasi yang
+     * sudah ada. Cage tanpa inbound_id (semestinya tidak pernah terjadi di
+     * alur normal Penimbangan) dianggap posisi 1/1, bukan error.
+     *
+     * @return array{0: int, 1: int} [posisi (1-based), total]
+     */
+    public function positionAmongInboundSiblings(): array
+    {
+        if (! $this->inbound_id) {
+            return [1, 1];
+        }
+
+        $siblingIds = static::where('inbound_id', $this->inbound_id)->orderBy('id')->pluck('id');
+        $position = $siblingIds->search($this->id);
+
+        return [$position === false ? 1 : $position + 1, $siblingIds->count()];
+    }
 }

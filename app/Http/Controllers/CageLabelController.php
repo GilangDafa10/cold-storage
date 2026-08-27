@@ -32,9 +32,18 @@ class CageLabelController extends Controller
         $widthPoints = config('print.label.width_mm') * self::MM_TO_POINTS;
         $heightPoints = config('print.label.height_mm') * self::MM_TO_POINTS;
 
+        $cage->load(['product', 'customer', 'inboundOrder']);
+
+        [$cagePosition, $cageTotal] = $cage->positionAmongInboundSiblings();
+
         $pdf = Pdf::loadView('pdf.label-cage', [
-            'cage' => $cage->load('product'),
-            'barcodeDataUri' => $barcode->toSvgDataUri($cage->barcode),
+            'cage' => $cage,
+            // Deviasi sadar dari prd.md §6 (Code128) ke QR, atas permintaan
+            // eksplisit pemilik proyek — lihat catatan keputusan &
+            // implikasi hardware scanner di PROGRESS.md / BarcodeService.
+            'qrDataUri' => $barcode->toQrSvgDataUri($cage->barcode, 220),
+            'cagePosition' => $cagePosition,
+            'cageTotal' => $cageTotal,
         ])->setPaper([0, 0, $widthPoints, $heightPoints]);
 
         return $pdf->stream("label-{$cage->cage_id}.pdf");
