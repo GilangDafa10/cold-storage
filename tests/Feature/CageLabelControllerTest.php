@@ -61,6 +61,38 @@ class CageLabelControllerTest extends TestCase
         $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
     }
 
+    /**
+     * Regresi (2026-08-27): layout awal (nested <table> di dalam <td>)
+     * lolos "PDF valid" tapi ternyata dompdf diam-diam memecah kontennya
+     * ke HALAMAN KEDUA — separuh info (Cage ke-N/Total, Berat Bersih,
+     * Jumlah Dus, Tanggal Masuk) TIDAK AKAN PERNAH ke-print di sticker
+     * fisik (cuma page 1 yang dicetak). Ketauan lewat verifikasi visual
+     * sungguhan (render ke PNG, bukan cuma cek response valid), bukan
+     * dari test otomatis manapun sebelumnya — makanya ditambah di sini,
+     * supaya regresi yang sama tidak lolos lagi diam-diam.
+     */
+    public function test_label_pdf_is_exactly_one_page_not_split_across_pages(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji', 'alamat' => 'Jl. Uji No. 1, Kota Uji, Provinsi Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji Panjang Sekali Namanya', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cage = $this->makeCage($order, $product, $customer, $pallet, 'CG-1');
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.label-cage', [
+            'cage' => $cage->load(['product', 'customer']),
+            'qrDataUri' => (new \App\Services\BarcodeService)->toQrSvgDataUri($cage->barcode, 220),
+            'cagePosition' => 1,
+            'cageTotal' => 1,
+        ])->setPaper([0, 0, 100 * 2.8346, 60 * 2.8346]);
+
+        $pdf->output(); // force render, page count baru terisi setelahnya.
+
+        $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());
+    }
+
     public function test_label_endpoint_does_not_crash_when_customer_address_is_blank(): void
     {
         $this->actingAs(User::factory()->admin()->create());
