@@ -1,5 +1,5 @@
 {{--
-    Komponen scan barcode HID — SHARED, dipakai di 3 layar:
+    Komponen scan barcode/QR — SHARED, dipakai di 3 layar:
     Scan Putaway (Developer A), Scan Pick & Scan Gate-Out (Developer B).
     Lihat AGENTS-developer-A.md §7 & AGENTS-developer-B.md §7 titik
     integrasi no. 2 — JANGAN duplikasi implementasi sendiri per layar,
@@ -33,10 +33,27 @@
     'message' => null,
 ])
 
+@once
+    @push('scripts')
+        <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    @endpush
+@endonce
+
 <div
     x-data="{
         lastScanned: null,
         lastScannedAt: 0,
+        cameraOpen: false,
+        videoStream: null,
+        scanning: false,
+        scanError: null,
+        cameras: [],
+        selectedCameraId: null,
+        preferredFacing: 'environment',
+        galleryDecoding: false,
+        galleryError: null,
+        detectedValue: null,
+        detectedAt: 0,
         beep(ok) {
             try {
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -64,10 +81,191 @@
             this.lastScanned = v;
             this.lastScannedAt = now;
             $wire.scan(v);
-        }
+        },
+        async listCameras() {
+            try {
+                // Pastikan permission kamera sudah diberikan supaya label kamera tersedia.
+                await navigator.mediaDevices.getUserMedia({ video: true });
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                this.cameras = devices.filter(d => d.kind === 'videoinput').map((d, i) => ({
+                    id: d.deviceId,
+                    label: d.label || `Kamera ${i + 1}`,
+                    facing: (d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('belakang')) ? 'environment' : 'user'
+                }));
+            } catch (err) {
+                this.cameras = [];
+            }
+        },
+        async openCamera() {
+            this.scanError = null;
+            this.cameraOpen = true;
+            await this.listCameras();
+            await this.startStream();
+        },
+        async startStream() {
+            this.scanning = false;
+            if (this.videoStream) {
+                this.videoStream.getTracks().forEach(t => t.stop());
+                this.videoStream = null;
+            }
+
+            const constraints = { video: {} };
+            if (this.selectedCameraId) {
+                constraints.video = { deviceId: { exact: this.selectedCameraId } };
+            } else {
+                constraints.video = { facingMode: this.preferredFacing };
+            }
+
+            try {
+                this.videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+                this.$refs.videoEl.srcObject = this.videoStream;
+                this.$refs.videoEl.play();
+                this.tickCamera();
+            } catch (err) {
+                this.scanError = 'Tidak bisa mengakses kamera: ' + (err.message || err.name);
+                // Kalau gagal pakai kamera pilihan, coba fallback ke default.
+                if (this.selectedCameraId) {
+                    this.selectedCameraId = null;
+                    this.preferredFacing = 'environment';
+                    setTimeout(() => this.startStream(), 300);
+                }
+            }
+        },
+        closeCamera() {
+            this.cameraOpen = false;
+            this.scanning = false;
+            if (this.videoStream) {
+                this.videoStream.getTracks().forEach(t => t.stop());
+                this.videoStream = null;
+            }
+            this.$nextTick(() => this.$refs.scanInput.focus());
+        },
+        switchFacing() {
+            // Kalau ada deviceId yang dipilih, cari kamera berlawanan dari daftar.
+            if (this.selectedCameraId && this.cameras.length > 1) {
+                const current = this.cameras.find(c => c.id === this.selectedCameraId);
+                const nextFacing = current?.facing === 'environment' ? 'user' : 'environment';
+                const next = this.cameras.find(c => c.facing === nextFacing) || this.cameras.find(c => c.id !== this.selectedCameraId);
+                if (next) {
+                    this.selectedCameraId = next.id;
+                    this.preferredFacing = next.facing;
+                    this.startStream();
+                    return;
+                }
+            }
+            // Fallback pakai facingMode biasa.
+            this.selectedCameraId = null;
+            this.preferredFacing = this.preferredFacing === 'environment' ? 'user' : 'environment';
+            this.startStream();
+        },
+        selectCamera(id) {
+            this.selectedCameraId = id;
+            const cam = this.cameras.find(c => c.id === id);
+            this.preferredFacing = cam?.facing || 'environment';
+            this.startStream();
+        },
+        triggerGallery() {
+            this.galleryError = null;
+            this.$refs.galleryInput.click();
+        },
+        async handleGalleryImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            this.galleryDecoding = true;
+            this.galleryError = null;
+            this.scanError = null;
+
+            try {
+                const imageUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.src = imageUrl;
+
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = reject;
+                });
+
+                const canvas = this.$refs.galleryCanvas;
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, canvas.width, canvas.height, {
+                    inversionAttempts: 'attemptBoth',
+                });
+
+                URL.revokeObjectURL(imageUrl);
+
+                if (code && code.data) {
+                    const v = code.data.trim();
+                    if (v) {
+                        const now = Date.now();
+                        if (v !== this.lastScanned || (now - this.lastScannedAt) >= 1500) {
+                            this.lastScanned = v;
+                            this.lastScannedAt = now;
+                            this.beep(true);
+                            $wire.scan(v);
+                        }
+                    }
+                } else {
+                    this.galleryError = 'Tidak bisa membaca QR/barcode dari gambar ini. Coba foto lebih terang atau lebih dekat.';
+                }
+            } catch (err) {
+                this.galleryError = 'Gagal memproses gambar: ' + (err.message || err.name);
+            } finally {
+                this.galleryDecoding = false;
+                event.target.value = '';
+            }
+        },
+        tickCamera() {
+            if (!this.cameraOpen || !this.videoStream) return;
+
+            const video = this.$refs.videoEl;
+            const canvas = this.$refs.canvasEl;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, canvas.width, canvas.height, {
+                    inversionAttempts: 'attemptBoth',
+                });
+
+                if (code && code.data) {
+                    const v = code.data.trim();
+                    if (v) {
+                        const now = Date.now();
+                        if (v !== this.lastScanned || (now - this.lastScannedAt) >= 1500) {
+                            this.lastScanned = v;
+                            this.lastScannedAt = now;
+                            this.detectedValue = v;
+                            this.detectedAt = now;
+                            this.scanning = true;
+                            this.beep(true);
+                            $wire.scan(v);
+                            // Kamera tetap terbuka; jeda 1 detik sebelum lanjut scan
+                            // berikutnya supaya QR yang sama tidak terbaca berulang.
+                            setTimeout(() => {
+                                this.scanning = false;
+                                this.tickCamera();
+                            }, 1000);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            requestAnimationFrame(() => this.tickCamera());
+        },
     }"
     @scan-fed-back.window="
         beep($event.detail.status === 'success');
+        scanning = false;
         setTimeout(() => $refs.scanInput.focus(), $event.detail.status === 'error' ? 1200 : 300);
     "
 >
@@ -79,9 +277,24 @@
             'border-red-500 bg-red-50 dark:bg-red-900/30' => $status === 'error',
         ])
     >
-        <label class="block text-sm font-medium mb-2">{{ $label }}</label>
+        <div class="flex items-center justify-between mb-3">
+            <label class="block text-base font-semibold">{{ $label }}</label>
+            <button
+                type="button"
+                @click="cameraOpen ? closeCamera() : openCamera()"
+                class="inline-flex items-center gap-2 rounded-md bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span x-text="cameraOpen ? 'Tutup kamera' : 'Pakai kamera'"></span>
+            </button>
+        </div>
 
+        {{-- Input HID / fallback manual --}}
         <input
+            x-show="!cameraOpen"
             x-ref="scanInput"
             x-init="$refs.scanInput.focus()"
             @keydown.enter.prevent="submit($event.target)"
@@ -90,13 +303,115 @@
             inputmode="text"
             autocomplete="off"
             autocapitalize="off"
-            placeholder="Scan barcode, atau ketik manual lalu Enter"
+            placeholder="Scan barcode/QR, atau ketik manual lalu Enter"
             class="w-full text-lg font-mono px-4 py-3 rounded-md border-gray-300 focus:ring-2 focus:ring-primary-500 dark:bg-gray-900 dark:text-white"
         >
 
+        {{-- Opsi upload dari galeri --}}
+        <div x-show="!cameraOpen" class="mt-3 flex items-center gap-3">
+            <input
+                type="file"
+                x-ref="galleryInput"
+                @change="handleGalleryImage($event)"
+                accept="image/*"
+                class="hidden"
+            >
+            <canvas x-ref="galleryCanvas" class="hidden"></canvas>
+
+            <button
+                type="button"
+                @click="triggerGallery"
+                :disabled="galleryDecoding"
+                class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:opacity-60 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span x-text="galleryDecoding ? 'Membaca gambar...' : 'Pilih dari galeri'"></span>
+            </button>
+
+            <span class="text-xs text-gray-500 dark:text-gray-400">atau foto QR yang sudah tersimpan</span>
+        </div>
+
+        <p x-show="galleryError" x-cloak x-text="galleryError" class="mt-2 text-sm text-red-600 dark:text-red-400"></p>
+
+        {{-- Camera preview --}}
+        <div x-show="cameraOpen" x-cloak class="mt-3 space-y-3">
+            <div class="relative rounded-xl overflow-hidden bg-black w-full" style="aspect-ratio: 4/3; min-height: 280px;">
+                <video x-ref="videoEl" class="absolute inset-0 w-full h-full object-cover" playsinline muted></video>
+                <canvas x-ref="canvasEl" class="hidden"></canvas>
+
+                {{-- Panduan scan --}}
+                <div class="absolute inset-0 pointer-events-none">
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <div class="w-56 h-56 border-2 border-white/70 rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]"></div>
+                    </div>
+                    <div class="absolute top-3 left-0 right-0 text-center">
+                        <span class="inline-block bg-black/60 text-white text-xs font-medium px-3 py-1 rounded-full">
+                            Arahkan QR/barcode ke dalam kotak
+                        </span>
+                    </div>
+                </div>
+
+                {{-- Overlay scanning --}}
+                <div x-show="scanning" x-cloak class="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white">
+                    <svg class="animate-spin h-8 w-8 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                    </svg>
+                    <span class="text-sm font-medium">Memproses scan...</span>
+                </div>
+
+                {{-- Overlay QR terdeteksi --}}
+                <div
+                    x-show="detectedValue && (Date.now() - detectedAt) < 1000"
+                    x-cloak
+                    class="absolute inset-0 flex flex-col items-center justify-center bg-green-600/70 text-white"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span class="text-sm font-medium">QR terdeteksi</span>
+                    <span class="text-xs font-mono mt-1 px-2" x-text="detectedValue"></span>
+                </div>
+            </div>
+
+            {{-- Kontrol kamera --}}
+            <div class="flex flex-col sm:flex-row gap-3">
+                <template x-if="cameras.length > 1">
+                    <select
+                        @change="selectCamera($event.target.value)"
+                        class="fi-select-input block w-full rounded-lg border-gray-300 bg-white py-2.5 px-3 text-sm shadow-sm focus:ring-primary-500 dark:bg-gray-900 dark:text-white dark:border-gray-700"
+                    >
+                        <option value="" x-text="'Pilih kamera (' + (preferredFacing === \'environment\' ? 'belakang' : 'depan') + ')'" selected></option>
+                        <template x-for="cam in cameras" :key="cam.id">
+                            <option
+                                :value="cam.id"
+                                :selected="cam.id === selectedCameraId"
+                                x-text="cam.label + (cam.facing === 'environment' ? ' (belakang)' : ' (depan)')"
+                            ></option>
+                        </template>
+                    </select>
+                </template>
+
+                <button
+                    type="button"
+                    @click="switchFacing"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 shrink-0"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span x-text="preferredFacing === 'environment' ? 'Ganti kamera depan' : 'Ganti kamera belakang'"></span>
+                </button>
+            </div>
+        </div>
+
+        <p x-show="scanError" x-cloak x-text="scanError" class="mt-3 text-sm text-red-600 dark:text-red-400"></p>
+
         @if ($message)
             <p @class([
-                'mt-2 text-sm font-medium',
+                'mt-3 text-sm font-medium',
                 'text-green-700 dark:text-green-400' => $status === 'success',
                 'text-red-700 dark:text-red-400' => $status === 'error',
             ])>

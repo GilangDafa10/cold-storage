@@ -26,7 +26,7 @@
 
             @if ($step === 'cage')
                 <x-barcode-scan-input
-                    label="Scan barcode cage"
+                    label="Scan barcode/QR cage"
                     :status="$status"
                     :message="$message"
                 />

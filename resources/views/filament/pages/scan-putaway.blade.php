@@ -18,7 +18,7 @@
         {{-- Scan input, sembunyi saat step confirm-reason (butuh pilihan alasan, bukan scan) --}}
         @if ($step !== 'confirm-reason')
             <x-barcode-scan-input
-                :label="$step === 'cage' ? 'Scan barcode cage' : 'Scan / ketik barcode lokasi'"
+                :label="$step === 'cage' ? 'Scan barcode/QR cage' : 'Scan / ketik barcode/QR lokasi'"
                 :status="$status"
                 :message="$message"
             />

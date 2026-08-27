@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <div class="space-y-6">
         <x-barcode-scan-input
-            label="Scan barcode cage di pintu keluar"
+            label="Scan barcode/QR cage di pintu keluar"
             :status="$status"
             :message="$message"
         />
