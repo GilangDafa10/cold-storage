@@ -251,3 +251,17 @@ Lalu **Scan Putaway** sungguhan: scan cage → sistem sarankan `A-04-1` → scan
 **Cleanup**: ActivityLog (2 baris), StockMovement, Cage, InboundOrder (id=30), Product (id=29), Customer (id=27) dihapus via tinker dalam 1 transaction. Sweep pattern (`PUTAWAYTEST`, `PWTEST%`, `CG-260828%`) konfirmasi 0 sisa.
 
 **Kesimpulan**: perubahan shared component oleh Developer B (fitur kamera) **tidak merusak** alur Scan Putaway milik Developer A — flow teks/HID yang sudah ada & activity_logs yang di-hook belakangan tetap bekerja benar end-to-end. Fitur kamera sendiri **tidak dites** di sini (di luar scope Developer A, dan kamera tidak bisa diuji lewat tool browser otomatis di sesi ini — butuh perangkat kamera sungguhan).
+
+### 22. Halaman "Overview" baru per grup navigasi (Developer B) — [x] Berhasil untuk sisi A + Laporan
+**Tanggal**: 2026-08-28
+**Konteks**: commit `5878878 feat: overview on every group` (Developer B, sudah di-merge ke `main`) menambahkan halaman "Overview" (dashboard ringkasan angka + tautan cepat) di 6 grup navigasi: Inbound, Putaway, Master Data (sisi Developer A), Invoicing, Outbound (sisi Developer B), dan Laporan (bersama). Karena grup Inbound/Putaway/Master Data/Laporan menyentuh domain Developer A, saya verifikasi 4 halaman itu; `InvoicingOverview`/`OutboundOverview` sengaja **tidak disentuh** karena murni domain Developer B (sesuai batasan `CLAUDE.md` §2).
+
+**Cara**: sinkronkan dulu branch lokal `dev-a` dengan `origin/main` (`git merge origin/main`, sudah lebih dulu ada di production lewat PR sebelumnya) supaya baca source code-nya lokal. Baca ke-4 file `*Overview.php` + blade view-nya satu-satu untuk paham query apa yang dihitung. Lalu buka ke-4 halaman via browser sungguhan (bukan tinker) di `intern.getcore.id` yang sudah login: `/admin/inbound-overview`, `/admin/putaway-overview`, `/admin/master-data-overview`, `/admin/laporan-overview`. Cross-check tiap angka yang tampil lewat query tinker langsung ke DB produksi yang sama (read-only).
+
+**Hasil**: semua render bersih (dark mode rapi, ikon & tautan cepat berfungsi, tidak ada error/blank), dan **semua angka cocok persis** dengan query DB langsung:
+- Overview Inbound: Inbound Order Hari Ini 0, Cage Dibuat Hari Ini 0, Cage Menunggu Putaway 2, Total Berat Bersih Hari Ini 0.00 kg.
+- Overview Putaway: Cage Menunggu Putaway 2 (konsisten dgn halaman Inbound), Cage Sudah STORED 4, Okupansi 60%, Lokasi Kosong 4, Lokasi Penuh 6.
+- Overview Master Data: Customer 3, Produk 6, Jenis Palet 2, Lokasi 10 (= 4+6 dari halaman Putaway, konsisten), Tarif 3.
+- Overview Laporan: Total Cage Tersimpan 6 (benar — ini `STORED+PARTIAL+PICKED` via `LaporanStockByLocation::reportQuery()`, beda cakupan dari "Cage Sudah STORED" 4 di halaman Putaway yang cuma status STORED; tinker konfirmasi STORED=4, PARTIAL=1, PICKED=1 → 4+1+1=6, cocok), Okupansi 60% (konsisten), Stock Mendekati Expiry 0, Inbound Bulan Ini 5, Outbound Bulan Ini 4 — semua cocok dgn query tinker langsung.
+
+**Kesimpulan**: ke-4 halaman Overview yang menyentuh domain Developer A (Inbound, Putaway, Master Data) dan domain bersama (Laporan) terbukti benar — tidak ada query salah, tidak ada angka nyasar, konsisten silang antar halaman. Tidak ada perubahan kode dari saya (murni verifikasi, read-only). `InvoicingOverview`/`OutboundOverview` di luar scope, belum dites.
