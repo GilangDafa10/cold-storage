@@ -7,12 +7,17 @@
 
     Isi wajib per prd.md §5.7: barcode + Cage ID + SKU + tgl masuk.
 
-    Layout (2026-08-27) dirombak atas permintaan eksplisit pemilik proyek,
-    meniru struktur referensi label pengiriman (QR pojok kiri atas, badge
-    label hitam per field, angka besar untuk info "N dari total"). Field
-    yang ditampilkan tetap data cage yang sungguhan ada di skema kita —
-    tidak ada field yang dikarang (tidak ada "fleet"/"packed by" seperti
-    referensi, karena itu tidak relevan untuk cage inbound).
+    Layout (2026-08-27) meniru SANGAT DEKAT struktur referensi label
+    pengiriman yang dikirim pemilik (garis pembatas vertikal QR/info,
+    garis horizontal pemisah band atas/bawah, badge "PACKAGE"+angka besar
+    di kiri bawah, 3 baris ikon+label di kanan bawah). **Yang SENGAJA
+    TIDAK ditiru**: nama brand "AB FRESH" di pojok kanan atas pada
+    referensi itu branding perusahaan lain — diganti nama perusahaan kita
+    sendiri (config('print.company.name')). Data contoh di referensi
+    (nama customer, sopir, plat nomor) juga tidak disalin — field yang
+    ditampilkan tetap data cage sungguhan dari skema kita (tidak ada
+    "fleet"/"packed by" yang dikarang, diganti field yang relevan untuk
+    cage inbound: Berat Bersih, Jumlah Dus, Tanggal Masuk).
 
     **Deviasi sadar dari prd.md §6**: simbologi diganti dari Code128 ke QR
     atas permintaan eksplisit pemilik — lihat catatan di
@@ -20,6 +25,22 @@
     scanner (alat HID gudang wajib model 2D imager supaya tetap bisa baca
     label ini, bukan sekadar 1D linear scanner).
 --}}
+@php
+    /*
+     * Ikon dibuat sendiri sebagai SVG generik sederhana (pin lokasi,
+     * timbangan, kotak, kalender -- bentuk universal, BUKAN aset dari
+     * icon library manapun), di-render sebagai <img src="data:...">
+     * base64 -- SAMA seperti QR code di atas. Dicoba dulu inline <svg>
+     * langsung di HTML tapi TERBUKTI tidak konsisten dirender dompdf
+     * (ikon hilang total tanpa error) -- pola data-URI ini yang sudah
+     * terbukti reliable di label ini (QR code-nya sendiri).
+     */
+    $svgToDataUri = fn (string $svg) => 'data:image/svg+xml;base64,'.base64_encode($svg);
+    $iconPin = $svgToDataUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="#000"/></svg>');
+    $iconScale = $svgToDataUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#000" stroke-width="3"/><circle cx="12" cy="12" r="3" fill="#000"/></svg>');
+    $iconBox = $svgToDataUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zm0 3.5l9 4 9-4V17l-9 4-9-4v-6.5z" fill="#000"/></svg>');
+    $iconCalendar = $svgToDataUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zM5 9h14v9H5V9z" fill="#000"/></svg>');
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -42,23 +63,53 @@
         }
 
         /*
-         * Layout ini SENGAJA tidak pakai <table> sama sekali (baik untuk
-         * susunan kiri-kanan QR/header maupun band bawah) -- 2 percobaan
-         * sebelumnya (nested <table>, lalu table-layout:fixed) sama-sama
-         * terbukti rapuh di dompdf: yang pertama bikin konten kepecah ke
-         * halaman 2, yang kedua bikin lebar kolom QR berantakan. Div
-         * float kiri/kanan + width mm eksplisit + overflow:hidden jauh
-         * lebih predictable di dompdf untuk layout 2 kolom sederhana
-         * begini. Lihat CageLabelControllerTest untuk regresi yang
-         * membuktikan kenapa ini penting, bukan cuma preferensi gaya.
+         * Layout ini SENGAJA tidak pakai <table> sama sekali -- 2
+         * percobaan sebelumnya (nested <table>, lalu table-layout:fixed)
+         * sama-sama terbukti rapuh di dompdf: yang pertama bikin konten
+         * kepecah ke halaman 2, yang kedua bikin lebar kolom QR
+         * berantakan. Div float kiri/kanan + width mm eksplisit jauh
+         * lebih predictable. Lihat CageLabelControllerTest untuk regresi
+         * yang membuktikan kenapa ini penting, bukan cuma preferensi gaya.
          */
+        .top-section {
+            width: 100%;
+        }
+
         .qr-col {
             float: left;
+            width: 26mm;
+            text-align: center;
+            border-right: 1px solid #000;
+            padding-right: 3mm;
+        }
+
+        .qr-col img {
+            width: 20mm;
+            height: 20mm;
+        }
+
+        .cage-id {
+            font-size: 9px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            margin-top: 1px;
         }
 
         .header-col {
             float: left;
             padding-left: 3mm;
+            width: 58mm;
+            position: relative;
+        }
+
+        .brand {
+            position: absolute;
+            top: 0;
+            right: 0;
+            font-size: 8px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
 
         .badge {
@@ -73,165 +124,190 @@
             margin-bottom: 2px;
         }
 
-        .qr-col {
-            width: 26mm;
-            text-align: center;
-        }
-
-        .qr-col img {
-            width: 22mm;
-            height: 22mm;
-        }
-
-        .cage-id {
-            font-size: 10px;
-            font-weight: bold;
-            letter-spacing: 0.5px;
-            margin-top: 1px;
-        }
-
         /*
-         * white-space:nowrap + overflow:hidden dipakai di SEMUA baris teks
-         * bebas-panjang (nama customer, alamat, SKU+deskripsi produk) --
-         * BUKAN cuma Str::limit() di Blade. Str::limit() batasi jumlah
-         * KARAKTER, tapi lebar render sebenarnya tergantung font (bold
-         * lebih lebar dari normal) & ukuran huruf, jadi batas karakter yang
-         * "aman" untuk 1 baris itu tidak konsisten. Dompdf TIDAK clip
-         * overflow vertikal seperti browser -- dia PAGINATE ke halaman
-         * baru begitu ada teks yang wrap ke baris ekstra tak terduga.
-         * nowrap+hidden mengunci tinggi baris ini konstan apa pun isinya,
-         * itu yang benar-benar mencegah lolos ke halaman 2 (dibuktikan
-         * lewat regresi nyata, lihat CageLabelControllerTest::
-         * test_label_pdf_is_exactly_one_page_not_split_across_pages --
-         * versi cuma-Str::limit() TERNYATA masih tembus 2 halaman kalau
-         * teksnya wrap duluan sebelum kepotong).
+         * white-space:nowrap dipakai di SEMUA baris teks bebas-panjang
+         * (nama customer, alamat, SKU+deskripsi produk) DIBARENGI
+         * Str::limit() dengan batas karakter konservatif -- sticker fisik
+         * cuma 1 halaman, dan dompdf tidak clip overflow horizontal
+         * dengan andal (overflow:hidden terbukti tidak selalu dihormati),
+         * dan tidak clip overflow vertikal seperti browser (dia PAGINATE
+         * ke halaman baru begitu teks wrap ke baris ekstra tak terduga).
+         * Kombinasi nowrap (kunci tinggi baris) + Str::limit konservatif
+         * (kunci lebar via batas karakter, sudah divalidasi empiris pakai
+         * data >60 karakter) adalah yang benar-benar terbukti aman di
+         * dompdf -- lihat CageLabelControllerTest::
+         * test_label_pdf_is_exactly_one_page_not_split_across_pages.
+         * Jangan hapus salah satu dari keduanya.
          */
         .customer-name {
-            font-size: 12px;
+            font-size: 10px;
             font-weight: bold;
-            line-height: 1.15;
+            line-height: 1.1;
             white-space: nowrap;
             overflow: hidden;
-            width: 68mm;
         }
 
         .customer-address {
-            font-size: 8px;
+            font-size: 7px;
             color: #333;
             margin-top: 1px;
             white-space: nowrap;
             overflow: hidden;
-            width: 68mm;
+        }
+
+        .customer-address .pin {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            margin-right: 2px;
         }
 
         hr.sep {
             border: none;
-            border-top: 1px dotted #999;
-            margin: 2mm 0;
+            border-top: 1px solid #000;
+            margin: 1mm 0;
         }
 
         .produk {
-            font-size: 11px;
+            font-size: 9px;
             font-weight: bold;
             white-space: nowrap;
             overflow: hidden;
-            width: 68mm;
         }
 
         .lot {
-            font-size: 8px;
+            font-size: 7px;
             color: #333;
             margin-top: 1px;
         }
 
         .bottom-band {
             clear: left;
-            padding-top: 3mm;
+            width: 100%;
+        }
+
+        .bottom-band-inner {
+            border-top: 1px solid #000;
+            padding-top: 1mm;
+            margin-top: 1mm;
+        }
+
+        /* Kiri: badge "CAGE" + angka besar N/Total, meniru "PACKAGE 03/05". */
+        .cage-stat {
+            float: left;
+            width: 42mm;
+        }
+
+        .cage-stat .badge {
+            font-size: 7.5px;
+            padding: 1.5px 6px;
+        }
+
+        .cage-stat .big-number {
+            font-size: 22px;
+            font-weight: bold;
+            line-height: 1;
+            margin-top: 0.5mm;
+        }
+
+        /* Kanan: 3 baris ikon + label + value, meniru FLEET/PACKED BY/PACKED AT. */
+        .info-rows {
+            float: left;
+            width: 42mm;
+            border-left: 1px solid #000;
             padding-left: 3mm;
         }
 
-        /*
-         * Sengaja pakai div display:inline-block (BUKAN <table> bersarang
-         * di dalam <td>) untuk band bawah ini. Versi awal pakai nested
-         * table dan terbukti (2026-08-27, verifikasi visual sungguhan --
-         * lihat PROGRESS.md) bikin dompdf diam-diam memecah konten ke
-         * HALAMAN KEDUA yang tidak akan pernah ke-print di sticker fisik --
-         * lolos dari cek awal karena cuma dicek "PDF valid", bukan
-         * dicek jumlah halaman/isi tiap halaman. inline-block terbukti
-         * tidak memicu masalah paginasi yang sama.
-         */
-        .stat-block {
+        .info-row {
+            display: block;
+            margin-bottom: 0.8mm;
+        }
+
+        .info-row .icon {
             display: inline-block;
-            vertical-align: top;
-            width: 23mm;
+            width: 8px;
+            height: 8px;
+            vertical-align: middle;
         }
 
-        .stat-block .big-stat-value {
-            font-size: 18px;
+        .info-row .text {
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 2px;
+        }
+
+        .info-row .badge {
+            font-size: 5.5px;
+            padding: 1px 3px;
+        }
+
+        .info-row .value {
+            font-size: 8px;
             font-weight: bold;
-            line-height: 1;
-            margin-top: 1px;
-        }
-
-        .stat-block .value {
-            font-size: 10px;
-            font-weight: bold;
-            margin-top: 1px;
-        }
-
-        .stat-block .badge {
-            font-size: 6.5px;
+            margin-top: 0.3mm;
         }
     </style>
 </head>
 <body>
-    <div class="qr-col">
-        <img src="{{ $qrDataUri }}" alt="QR {{ $cage->cage_id }}">
-        <div class="cage-id">{{ $cage->cage_id }}</div>
-    </div>
-    <div class="header-col">
-        {{--
-            Semua teks bebas-panjang (nama customer, alamat, SKU +
-            deskripsi produk) WAJIB dibatasi Str::limit() DAN
-            nowrap+overflow:hidden+width -- sticker fisik cuma 1 halaman,
-            dan dompdf tidak clip overflow seperti browser, dia PAGINATE
-            ke halaman baru yang tidak akan pernah ke-print. Ketauan lewat
-            regresi nyata (2026-08-27, lihat CageLabelControllerTest::
-            test_label_pdf_is_exactly_one_page_not_split_across_pages) --
-            nama customer/produk panjang bikin 2 halaman lagi padahal
-            alamat sudah dibatasi Str::limit() doang (tanpa CSS clip,
-            batas KARAKTER tidak menjamin batas LEBAR render). Jangan
-            hapus salah satu dari keduanya.
-        --}}
-        <span class="badge">CUSTOMER</span>
-        <div class="customer-name">{{ \Illuminate\Support\Str::limit($cage->customer->nama, 28) }}</div>
-        @if ($cage->customer->alamat)
-            <div class="customer-address">{{ \Illuminate\Support\Str::limit($cage->customer->alamat, 45) }}</div>
-        @endif
+    {{--
+        Ikon digambar sendiri sebagai inline SVG sederhana (bentuk generik
+        universal — timbangan, kotak, kalender — BUKAN aset dari icon
+        library manapun), supaya konsisten dengan gaya referensi tanpa
+        menyalin aset visual siapa pun.
+    --}}
+    <div class="top-section">
+        <div class="qr-col">
+            <img src="{{ $qrDataUri }}" alt="QR {{ $cage->cage_id }}">
+            <div class="cage-id">{{ $cage->cage_id }}</div>
+        </div>
+        <div class="header-col">
+            <div class="brand">{{ \Illuminate\Support\Str::limit(config('print.company.name'), 20) }}</div>
 
-        <hr class="sep">
+            <span class="badge">CUSTOMER</span>
+            <div class="customer-name">{{ \Illuminate\Support\Str::limit($cage->customer->nama, 26) }}</div>
+            @if ($cage->customer->alamat)
+                <div class="customer-address">
+                    <img class="pin" src="{{ $iconPin }}" alt="">{{ \Illuminate\Support\Str::limit($cage->customer->alamat, 42) }}
+                </div>
+            @endif
 
-        <span class="badge">PRODUK</span>
-        <div class="produk">{{ \Illuminate\Support\Str::limit($cage->product->kode.' — '.$cage->product->deskripsi, 26) }}</div>
-        <div class="lot">Lot: {{ $cage->lot_no }}</div>
+            <hr class="sep">
+
+            <span class="badge">PRODUK</span>
+            <div class="produk">{{ \Illuminate\Support\Str::limit($cage->product->kode.' — '.$cage->product->deskripsi, 24) }}</div>
+            <div class="lot">Lot: {{ $cage->lot_no }}</div>
+        </div>
     </div>
 
     <div class="bottom-band">
-        <div class="stat-block">
-            <span class="badge">CAGE KE-</span>
-            <div class="big-stat-value">{{ $cagePosition }}/{{ $cageTotal }}</div>
-        </div>
-        <div class="stat-block">
-            <span class="badge">BERAT BERSIH</span>
-            <div class="value">{{ number_format((float) $cage->net_kg, 2) }} kg</div>
-        </div>
-        <div class="stat-block">
-            <span class="badge">JUMLAH DUS</span>
-            <div class="value">{{ $cage->jumlah_dus_awal }} dus</div>
-        </div>
-        <div class="stat-block">
-            <span class="badge">MASUK</span>
-            <div class="value">{{ $cage->tgl_masuk->translatedFormat('d M Y') }}</div>
+        <div class="bottom-band-inner">
+            <div class="cage-stat">
+                <span class="badge">CAGE</span>
+                <div class="big-number">{{ $cagePosition }} / {{ $cageTotal }}</div>
+            </div>
+            <div class="info-rows">
+                <div class="info-row">
+                    <img class="icon" src="{{ $iconScale }}" alt="">
+                    <span class="text">
+                        <span class="badge">BERAT BERSIH</span>
+                        <div class="value">{{ number_format((float) $cage->net_kg, 2) }} kg</div>
+                    </span>
+                </div>
+                <div class="info-row">
+                    <img class="icon" src="{{ $iconBox }}" alt="">
+                    <span class="text">
+                        <span class="badge">JUMLAH DUS</span>
+                        <div class="value">{{ $cage->jumlah_dus_awal }} dus</div>
+                    </span>
+                </div>
+                <div class="info-row">
+                    <img class="icon" src="{{ $iconCalendar }}" alt="">
+                    <span class="text">
+                        <span class="badge">MASUK</span>
+                        <div class="value">{{ $cage->tgl_masuk->translatedFormat('d M Y') }}</div>
+                    </span>
+                </div>
+            </div>
         </div>
     </div>
 </body>
