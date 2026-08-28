@@ -140,9 +140,11 @@
          * Jangan hapus salah satu dari keduanya.
          */
         .customer-name {
-            font-size: 12px;
-            font-weight: bold;
+            font-family: 'Anton', 'DejaVu Sans', sans-serif;
+            font-size: 15px;
+            font-weight: normal;
             line-height: 1.1;
+            letter-spacing: 0.3px;
             white-space: nowrap;
             overflow: hidden;
         }
@@ -205,8 +207,9 @@
         }
 
         .cage-stat .big-number {
-            font-size: 22px;
-            font-weight: bold;
+            font-family: 'Anton', 'DejaVu Sans', sans-serif;
+            font-size: 25px;
+            font-weight: normal;
             line-height: 1;
             margin-top: 0.5mm;
         }
@@ -221,7 +224,7 @@
 
         .info-row {
             display: block;
-            margin-bottom: 0.8mm;
+            margin-bottom: 0.4mm;
         }
 
         .info-row .icon {
@@ -239,13 +242,14 @@
 
         .info-row .badge {
             font-size: 5.5px;
-            padding: 1px 3px;
+            padding: 0.5px 3px;
+            margin-bottom: 1px;
         }
 
         .info-row .value {
-            font-size: 8px;
+            font-size: 7.5px;
             font-weight: bold;
-            margin-top: 0.3mm;
+            margin-top: 0.2mm;
         }
     </style>
 </head>

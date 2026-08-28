@@ -25,6 +25,23 @@ class CageLabelController extends Controller
         // ditambah di sini sebagai lapis kedua (defense in depth).
         abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
 
+        // dompdf CUMA bawa font bawaan (DejaVu Sans dkk) -- tidak bisa akses
+        // Google Fonts seperti browser biasa. Font "Anton" (bold condensed,
+        // dipakai nama customer & angka besar) didaftarkan manual di sini
+        // supaya hasil PDF beneran pakai font yang sama dengan mockup HTML
+        // yang sudah disetujui pemilik, bukan fallback DejaVu Sans yang
+        // terlihat beda jauh (ketauan sungguhan dari perbandingan pemilik
+        // antara hasil live vs mockup — bukan asumsi). registerFont()
+        // idempotent (dompdf skip kalau sudah pernah didaftarkan dengan
+        // hash file yang sama), aman dipanggil tiap request. Diambil dari
+        // instance Dompdf yang sudah di-resolve facade -- FontMetrics tidak
+        // bisa di-resolve langsung dari container (constructor-nya wajib
+        // Canvas yang baru ada setelah Dompdf sendiri dibuat).
+        Pdf::getDomPDF()->getFontMetrics()->registerFont(
+            ['family' => 'Anton', 'weight' => 'normal', 'style' => 'normal'],
+            resource_path('fonts/Anton-Regular.ttf'),
+        );
+
         // Ukuran diambil dari config('print.label.*') — satu sumber yang
         // sama dipakai juga oleh @page CSS di pdf.label-cage.blade.php,
         // supaya tidak ada dua angka hardcode yang bisa saling tidak sinkron

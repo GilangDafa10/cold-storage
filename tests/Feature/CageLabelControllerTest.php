@@ -81,6 +81,16 @@ class CageLabelControllerTest extends TestCase
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $cage = $this->makeCage($order, $product, $customer, $pallet, 'CG-1');
 
+        // Font "Anton" WAJIB didaftarkan di sini juga, persis seperti yang
+        // dilakukan CageLabelController -- kalau tidak, test ini menguji
+        // skenario yang TIDAK PERNAH terjadi di production (font fallback
+        // ke DejaVu Sans yang jauh lebih lebar), dan bisa lolos/gagal
+        // secara keliru dibanding perilaku sungguhan.
+        \Barryvdh\DomPDF\Facade\Pdf::getDomPDF()->getFontMetrics()->registerFont(
+            ['family' => 'Anton', 'weight' => 'normal', 'style' => 'normal'],
+            resource_path('fonts/Anton-Regular.ttf'),
+        );
+
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.label-cage', [
             'cage' => $cage->load(['product', 'customer']),
             'qrDataUri' => (new \App\Services\BarcodeService)->toQrSvgDataUri($cage->barcode, 220),
