@@ -50,6 +50,7 @@
 | 18 | DRAFT Cetak Tanda Terima + Laporan Inbound: data cocok end-to-end | [x] Berhasil (draft, layout belum diverifikasi ke form fisik) | 2026-08-26 |
 | 19 | activity_logs: tercatat benar dari Penimbangan & Scan Putaway sungguhan | [x] Berhasil | 2026-08-26 |
 | 20 | Label Cage baru (QR + font Anton + layout mockup): end-to-end dari Penimbangan sungguhan → Cetak Label | [x] Berhasil | 2026-08-28 |
+| 21 | Regresi Scan Putaway setelah fitur camera-scan Developer B masuk ke komponen shared | [x] Berhasil, tidak ada regresi | 2026-08-28 |
 
 ---
 
@@ -238,3 +239,15 @@ Lalu **Scan Putaway** sungguhan: scan cage → sistem sarankan `A-04-1` → scan
 **Cleanup**: Cage (id=32), StockMovement (1 baris IN), InboundOrder (id=29), Product (id=28), Customer (id=26) — data test yang baru dibuat — **plus** Cage/StockMovement/InboundOrder/Product/Customer/PalletType milik `DBGB4` yang nyasar di atas. Dikonfirmasi 0 sisa untuk semuanya + sweep pattern tidak menemukan orphan lain.
 
 **Kesimpulan**: Label Cage versi QR+Anton+layout baru **benar-benar bekerja end-to-end** dari alur asli (Master Data → Inbound Order → Penimbangan → tombol Cetak Label), bukan cuma dari render PDF manual lewat tinker yang dipakai selama proses tuning visual. Tetap 1 halaman untuk data sungguhan, semua field (termasuk field gabungan Produk+Lot yang baru) tampil benar.
+
+### 21. Regresi Scan Putaway setelah fitur camera-scan Developer B — [x] Berhasil, tidak ada regresi
+**Tanggal**: 2026-08-28
+**Konteks**: `resources/views/components/barcode-scan-input.blade.php` adalah komponen **shared** dipakai 3 layar (Scan Putaway milik Developer A, Scan Pick & Scan Gate-Out milik Developer B). Developer B menambahkan fitur "Pakai kamera" + "Pilih dari galeri" (decode QR pakai `jsQR` dari CDN) ke komponen ini, sudah live di `main` (`2c2bca7 feat: camera scan option`). Karena ini komponen shared, perubahan Developer B otomatis ikut ke layar Scan Putaway milik Developer A **tanpa saya sentuh sama sekali** — wajib dicek apakah alur scan teks/HID yang sudah ada (bukan kamera) masih jalan normal, bukan diasumsikan aman dari baca kode doang.
+
+**Cara**: baca dulu diff komponennya — method `submit(el)` (dipakai flow teks/HID yang sudah ada) ternyata tidak diubah sama sekali, cuma ditambah method-method baru untuk kamera (aditif, bukan pengganti) — tapi tetap divalidasi live, bukan cuma percaya dari baca kode. Buat Customer (`PUTAWAYTEST`/PT Putaway Regression Test, id=27), Produk (`PWTEST-01`, id=29), Inbound Order (`IN-260828-0001`, id=30) lewat browser sungguhan. Submit **Penimbangan** sungguhan (Jenis Palet "Pallet Plastik Food Grade", Tare 15kg, Berat Kotor 95kg → **Berat Bersih auto benar: 80.00 kg**) → cage `CG-260828-0001` (id beda dari #20 karena sequence harian reset ke `0001` lagi setelah cage lama di-cleanup, bukan bug). Buka **Scan Putaway** — UI baru ("Pakai kamera"/"Pilih dari galeri") muncul berdampingan dengan input teks yang lama, tidak menggantikannya. Scan cage via **ketik teks + Enter** (bukan kamera, alur lama) → cage ditemukan, lokasi disarankan `A-04-1` → scan lokasi via teks lagi (match langsung, tanpa alasan) → **"Cage CG-260828-0001 berhasil disimpan di lokasi A-04-1."**
+
+**Hasil**: dicek lewat tinker — cage status **STORED**, `location.kode = A-04-1` benar. `activity_logs` juga tetap tercatat benar (2 baris: `inbound.buat_cage` lalu `putaway.scan`, keduanya `user_id=1`) — fitur activity_logs milik Developer A yang di-hook di `ScanPutaway::finalizePutaway()` juga tidak terpengaruh perubahan komponen shared ini.
+
+**Cleanup**: ActivityLog (2 baris), StockMovement, Cage, InboundOrder (id=30), Product (id=29), Customer (id=27) dihapus via tinker dalam 1 transaction. Sweep pattern (`PUTAWAYTEST`, `PWTEST%`, `CG-260828%`) konfirmasi 0 sisa.
+
+**Kesimpulan**: perubahan shared component oleh Developer B (fitur kamera) **tidak merusak** alur Scan Putaway milik Developer A — flow teks/HID yang sudah ada & activity_logs yang di-hook belakangan tetap bekerja benar end-to-end. Fitur kamera sendiri **tidak dites** di sini (di luar scope Developer A, dan kamera tidak bisa diuji lewat tool browser otomatis di sesi ini — butuh perangkat kamera sungguhan).
