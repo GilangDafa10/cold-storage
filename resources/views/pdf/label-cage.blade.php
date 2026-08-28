@@ -60,6 +60,9 @@
             font-family: 'DejaVu Sans', sans-serif;
             font-size: 9px;
             margin: 0;
+            border: 1.5px solid #000;
+            border-radius: 4mm;
+            padding: 0.7mm;
         }
 
         /*
@@ -84,8 +87,8 @@
         }
 
         .qr-col img {
-            width: 20mm;
-            height: 20mm;
+            width: 17mm;
+            height: 17mm;
         }
 
         .cage-id {
@@ -110,6 +113,15 @@
             font-weight: bold;
             text-transform: uppercase;
             letter-spacing: 0.5px;
+        }
+
+        .brand .pin {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            vertical-align: middle;
+            margin-right: 2px;
+            margin-top: -2px;
         }
 
         .badge {
@@ -141,9 +153,9 @@
          */
         .customer-name {
             font-family: 'Anton', 'DejaVu Sans', sans-serif;
-            font-size: 15px;
+            font-size: 22px;
             font-weight: normal;
-            line-height: 1.1;
+            line-height: 1;
             letter-spacing: 0.3px;
             white-space: nowrap;
             overflow: hidden;
@@ -168,7 +180,7 @@
         hr.sep {
             border: none;
             border-top: 1px dotted #999;
-            margin: 1mm 0;
+            margin: 0.6mm 0;
         }
 
         .produk {
@@ -180,8 +192,8 @@
 
         .lot {
             font-size: 7px;
+            font-weight: normal;
             color: #333;
-            margin-top: 1px;
         }
 
         .bottom-band {
@@ -191,8 +203,8 @@
 
         .bottom-band-inner {
             border-top: 1px solid #000;
-            padding-top: 1mm;
-            margin-top: 1mm;
+            padding-top: 0.5mm;
+            margin-top: 0.5mm;
         }
 
         /* Kiri: badge "CAGE" + angka besar N/Total, meniru "PACKAGE 03/05". */
@@ -208,10 +220,20 @@
 
         .cage-stat .big-number {
             font-family: 'Anton', 'DejaVu Sans', sans-serif;
-            font-size: 25px;
+            font-size: 40px;
             font-weight: normal;
             line-height: 1;
             margin-top: 0.5mm;
+            margin-left: 4mm;
+        }
+
+        /*
+         * Slash SENGAJA lurus (bukan miring skew seperti percobaan awal) --
+         * permintaan eksplisit pemilik, skew-nya malah bikin "1/1" keliatan
+         * seperti kepotong 2 baris alih-alih satu angka utuh.
+         */
+        .cage-stat .big-number .slash {
+            display: inline-block;
         }
 
         /* Kanan: 3 baris ikon + label + value, meniru FLEET/PACKED BY/PACKED AT. */
@@ -224,20 +246,28 @@
 
         .info-row {
             display: block;
-            margin-bottom: 0.4mm;
+            border-bottom: 0.75px solid #000;
+            padding-bottom: 0.1mm;
+            margin-bottom: 0.1mm;
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+            margin-bottom: 0;
         }
 
         .info-row .icon {
             display: inline-block;
-            width: 8px;
-            height: 8px;
+            width: 12px;
+            height: 12px;
             vertical-align: middle;
         }
 
         .info-row .text {
             display: inline-block;
             vertical-align: middle;
-            margin-left: 2px;
+            margin-left: 3px;
         }
 
         .info-row .badge {
@@ -247,7 +277,7 @@
         }
 
         .info-row .value {
-            font-size: 7.5px;
+            font-size: 8px;
             font-weight: bold;
             margin-top: 0.2mm;
         }
@@ -266,10 +296,10 @@
             <div class="cage-id">{{ $cage->cage_id }}</div>
         </div>
         <div class="header-col">
-            <div class="brand">{{ \Illuminate\Support\Str::limit(config('print.company.name'), 20) }}</div>
+            <div class="brand"><img class="pin" src="{{ $iconPin }}" alt="">{{ \Illuminate\Support\Str::limit(config('print.company.name'), 20) }}</div>
 
             <span class="badge">CUSTOMER</span>
-            <div class="customer-name">{{ \Illuminate\Support\Str::limit($cage->customer->nama, 22) }}</div>
+            <div class="customer-name">{{ \Illuminate\Support\Str::limit($cage->customer->nama, 13) }}</div>
             @if ($cage->customer->alamat)
                 <div class="customer-address">
                     <img class="pin" src="{{ $iconPin }}" alt="">{{ \Illuminate\Support\Str::limit($cage->customer->alamat, 38) }}
@@ -279,8 +309,7 @@
             <hr class="sep">
 
             <span class="badge">PRODUK</span>
-            <div class="produk">{{ \Illuminate\Support\Str::limit($cage->product->kode.' — '.$cage->product->deskripsi, 24) }}</div>
-            <div class="lot">Lot: {{ $cage->lot_no }}</div>
+            <div class="produk">{{ \Illuminate\Support\Str::limit($cage->product->kode.' — '.$cage->product->deskripsi, 20) }} <span class="lot">· Lot: {{ \Illuminate\Support\Str::limit($cage->lot_no, 12) }}</span></div>
         </div>
     </div>
 
@@ -288,7 +317,7 @@
         <div class="bottom-band-inner">
             <div class="cage-stat">
                 <span class="badge">CAGE</span>
-                <div class="big-number">{{ $cagePosition }} / {{ $cageTotal }}</div>
+                <div class="big-number">{{ $cagePosition }} <span class="slash">/</span> {{ $cageTotal }}</div>
             </div>
             <div class="info-rows">
                 <div class="info-row">

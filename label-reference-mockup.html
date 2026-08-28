@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reference mockup — NOT production</title>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800&display=swap');
+
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        padding: 40px;
+        background: #eee;
+        font-family: 'Inter', sans-serif;
+    }
+
+    .card {
+        width: 1536px;
+        height: 1024px;
+        margin: 0 auto;
+        background: #fff;
+        border: 5px solid #000;
+        border-radius: 48px;
+        padding: 56px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .top {
+        display: flex;
+        flex: 1;
+    }
+
+    /* ---- QR block ---- */
+    .qr-block {
+        width: 360px;
+        border-right: 3px solid #000;
+        padding-right: 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .qr-block img {
+        width: 340px;
+        height: 340px;
+    }
+
+    .qr-block hr {
+        width: 100%;
+        border: none;
+        border-top: 3px solid #000;
+        margin: 18px 0 14px;
+    }
+
+    .qr-number {
+        font-family: 'Anton', sans-serif;
+        font-size: 56px;
+        letter-spacing: 1px;
+    }
+
+    /* ---- Info block (customer) ---- */
+    .info-block {
+        flex: 1;
+        padding-left: 40px;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+    }
+
+    .brand {
+        position: absolute;
+        top: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .brand svg { width: 40px; height: 40px; }
+    .brand span {
+        font-size: 32px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+    }
+
+    .badge {
+        display: inline-block;
+        background: #000;
+        color: #fff;
+        font-weight: 700;
+        font-size: 22px;
+        letter-spacing: 0.5px;
+        padding: 8px 20px;
+        border-radius: 8px;
+        margin-bottom: 14px;
+    }
+
+    .customer-name {
+        font-family: 'Anton', sans-serif;
+        font-size: 84px;
+        line-height: 1.05;
+        letter-spacing: 0.5px;
+    }
+
+    .dotted-sep {
+        border: none;
+        border-top: 2px dotted #999;
+        margin: 28px 0;
+    }
+
+    .address-row {
+        display: flex;
+        gap: 16px;
+    }
+
+    .address-row svg { width: 40px; height: 40px; flex-shrink: 0; margin-top: 4px; }
+
+    .address-text {
+        font-size: 36px;
+        line-height: 1.5;
+        color: #111;
+    }
+
+    /* ---- horizontal divider between top/bottom ---- */
+    .main-divider {
+        border: none;
+        border-top: 3px solid #000;
+        margin: 36px 0;
+    }
+
+    /* ---- bottom section ---- */
+    .bottom {
+        display: flex;
+        flex: 1;
+    }
+
+    .package-block {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+
+    .package-block .badge {
+        font-size: 26px;
+        padding: 10px 26px;
+        width: fit-content;
+        margin-bottom: 18px;
+    }
+
+    .big-number {
+        font-family: 'Anton', sans-serif;
+        font-size: 260px;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        gap: 24px;
+    }
+
+    .big-number .slash {
+        display: inline-block;
+        transform: skewX(-15deg);
+        font-size: 230px;
+    }
+
+    .info-rows-block {
+        width: 620px;
+        border-left: 3px solid #000;
+        padding-left: 40px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-around;
+    }
+
+    .info-row {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding-bottom: 18px;
+        margin-bottom: 18px;
+        border-bottom: 2px solid #000;
+    }
+
+    .info-row:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+        padding-bottom: 0;
+    }
+
+    .info-row svg { width: 56px; height: 56px; flex-shrink: 0; }
+
+    .info-row .badge {
+        font-size: 18px;
+        padding: 5px 14px;
+        margin-bottom: 6px;
+    }
+
+    .info-row .value {
+        font-size: 32px;
+        font-weight: 800;
+    }
+</style>
+</head>
+<body>
+
+<!--
+    REFERENCE-ONLY MOCKUP — bukan file production.
+    Dibuat murni untuk cocokkan struktur CSS/layout persis foto referensi
+    yang dikirim user (termasuk nama brand "AB FRESH" & data contoh
+    "ABC Restaurant Group" dkk) — SEMATA untuk verifikasi visual
+    pixel-matching, bukan untuk dipakai di sistem WMS Cold Storage
+    sungguhan. Label produksi (resources/views/pdf/label-cage.blade.php)
+    tetap pakai branding & data cage kita sendiri, bukan file ini.
+-->
+
+<div class="card">
+    <div class="top">
+        <div class="qr-block">
+            <img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIj8+CjxzdmcgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayIgdmVyc2lvbj0iMS4xIiB3aWR0aD0iNDAwcHgiIGhlaWdodD0iNDAwcHgiIHZpZXdCb3g9IjAgMCA0MDAgNDAwIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIxIi8+PHBhdGggZmlsbD0iIzAwMDAwMCIgZmlsbC1vcGFjaXR5PSIxIiBkPSJNMCwwTDEzMywwTDEzMywxOUwwLDE5Wk0xNTIsMEwxNzEsMEwxNzEsMTlMMTUyLDE5Wk0yNjYsMEwzOTksMEwzOTksMTlMMjY2LDE5Wk0wLDE5TDE5LDE5TDE5LDM4TDAsMzhaTTExNCwxOUwxMzMsMTlMMTMzLDM4TDExNCwzOFpNMTUyLDE5TDE3MSwxOUwxNzEsMzhMMTUyLDM4Wk0xOTAsMTlMMjI4LDE5TDIyOCwzOEwxOTAsMzhaTTI2NiwxOUwyODUsMTlMMjg1LDM4TDI2NiwzOFpNMzgwLDE5TDM5OSwxOUwzOTksMzhMMzgwLDM4Wk0wLDM4TDE5LDM4TDE5LDU3TDAsNTdaTTM4LDM4TDk1LDM4TDk1LDU3TDM4LDU3Wk0xMTQsMzhMMTMzLDM4TDEzMyw1N0wxMTQsNTdaTTE1MiwzOEwxOTAsMzhMMTkwLDU3TDE1Miw1N1pNMjI4LDM4TDI0NywzOEwyNDcsNTdMMjI4LDU3Wk0yNjYsMzhMMjg1LDM4TDI4NSw1N0wyNjYsNTdaTTMwNCwzOEwzNjEsMzhMMzYxLDU3TDMwNCw1N1pNMzgwLDM4TDM5OSwzOEwzOTksNTdMMzgwLDU3Wk0wLDU3TDE5LDU3TDE5LDc2TDAsNzZaTTM4LDU3TDk1LDU3TDk1LDc2TDM4LDc2Wk0xMTQsNTdMMTMzLDU3TDEzMyw3NkwxMTQsNzZaTTE3MSw1N0wyMDksNTdMMjA5LDc2TDE3MSw3NlpNMjY2LDU3TDI4NSw1N0wyODUsNzZMMjY2LDc2Wk0zMDQsNTdMMzYxLDU3TDM2MSw3NkwzMDQsNzZaTTM4MCw1N0wzOTksNTdMMzk5LDc2TDM4MCw3NlpNMCw3NkwxOSw3NkwxOSw5NUwwLDk1Wk0zOCw3Nkw5NSw3Nkw5NSw5NUwzOCw5NVpNMTE0LDc2TDEzMyw3NkwxMzMsOTVMMTE0LDk1Wk0xNTIsNzZMMTcxLDc2TDE3MSw5NUwxNTIsOTVaTTIyOCw3NkwyNDcsNzZMMjQ3LDk1TDIyOCw5NVpNMjY2LDc2TDI4NSw3NkwyODUsOTVMMjY2LDk1Wk0zMDQsNzZMMzYxLDc2TDM2MSw5NUwzMDQsOTVaTTM4MCw3NkwzOTksNzZMMzk5LDk1TDM4MCw5NVpNMCw5NUwxOSw5NUwxOSwxMTRMMCwxMTRaTTExNCw5NUwxMzMsOTVMMTMzLDExNEwxMTQsMTE0Wk0xNzEsOTVMMjQ3LDk1TDI0NywxMTRMMTcxLDExNFpNMjY2LDk1TDI4NSw5NUwyODUsMTE0TDI2NiwxMTRaTTM4MCw5NUwzOTksOTVMMzk5LDExNEwzODAsMTE0Wk0wLDExNEwxMzMsMTE0TDEzMywxMzNMMCwxMzNaTTE1MiwxMTRMMTcxLDExNEwxNzEsMTMzTDE1MiwxMzNaTTE5MCwxMTRMMjA5LDExNEwyMDksMTMzTDE5MCwxMzNaTTIyOCwxMTRMMjQ3LDExNEwyNDcsMTMzTDIyOCwxMzNaTTI2NiwxMTRMMzk5LDExNEwzOTksMTMzTDI2NiwxMzNaTTIwOSwxMzNMMjQ3LDEzM0wyNDcsMTUyTDIwOSwxNTJaTTAsMTUyTDE5LDE1MkwxOSwxNzFMMCwxNzFaTTU3LDE1MkwyMDksMTUyTDIwOSwxNzFMNTcsMTcxWk0yMjgsMTUyTDI2NiwxNTJMMjY2LDE3MUwyMjgsMTcxWk0zMDQsMTUyTDMyMywxNTJMMzIzLDE3MUwzMDQsMTcxWk0zNDIsMTUyTDM5OSwxNTJMMzk5LDE3MUwzNDIsMTcxWk0wLDE3MUwxOSwxNzFMMTksMTkwTDAsMTkwWk0zOCwxNzFMNTcsMTcxTDU3LDE5MEwzOCwxOTBaTTc2LDE3MUw5NSwxNzFMOTUsMTkwTDc2LDE5MFpNMjI4LDE3MUwyNDcsMTcxTDI0NywxOTBMMjI4LDE5MFpNMjY2LDE3MUwyODUsMTcxTDI4NSwxOTBMMjY2LDE5MFpNMzA0LDE3MUwzNjEsMTcxTDM2MSwxOTBMMzA0LDE5MFpNMzgwLDE3MUwzOTksMTcxTDM5OSwxOTBMMzgwLDE5MFpNMCwxOTBMNTcsMTkwTDU3LDIwOUwwLDIwOVpNMTE0LDE5MEwxMzMsMTkwTDEzMywyMDlMMTE0LDIwOVpNMTkwLDE5MEwyMDksMTkwTDIwOSwyMDlMMTkwLDIwOVpNMjQ3LDE5MEwyODUsMTkwTDI4NSwyMDlMMjQ3LDIwOVpNMzA0LDE5MEwzMjMsMTkwTDMyMywyMDlMMzA0LDIwOVpNMzQyLDE5MEwzODAsMTkwTDM4MCwyMDlMMzQyLDIwOVpNOTUsMjA5TDExNCwyMDlMMTE0LDIyOEw5NSwyMjhaTTEzMywyMDlMMTkwLDIwOUwxOTAsMjI4TDEzMywyMjhaTTIwOSwyMDlMMjI4LDIwOUwyMjgsMjI4TDIwOSwyMjhaTTMyMywyMDlMMzYxLDIwOUwzNjEsMjI4TDMyMywyMjhaTTAsMjI4TDE5LDIyOEwxOSwyNDdMMCwyNDdaTTU3LDIyOEw5NSwyMjhMOTUsMjQ3TDU3LDI0N1pNMTE0LDIyOEwxNTIsMjI4TDE1MiwyNDdMMTE0LDI0N1pNMTkwLDIyOEwyMDksMjI4TDIwOSwyNDdMMTkwLDI0N1pNMjY2LDIyOEwyODUsMjI4TDI4NSwyNDdMMjY2LDI0N1pNMzIzLDIyOEwzOTksMjI4TDM5OSwyNDdMMzIzLDI0N1pNMTUyLDI0N0wxOTAsMjQ3TDE5MCwyNjZMMTUyLDI2NlpNMjA5LDI0N0wyNDcsMjQ3TDI0NywyNjZMMjA5LDI2NlpNMjg1LDI0N0wzMDQsMjQ3TDMwNCwyNjZMMjg1LDI2NlpNMzIzLDI0N0wzNDIsMjQ3TDM0MiwyNjZMMzIzLDI2NlpNMzYxLDI0N0wzOTksMjQ3TDM5OSwyNjZMMzYxLDI2NlpNMCwyNjZMMTMzLDI2NkwxMzMsMjg1TDAsMjg1Wk0xNTIsMjY2TDE3MSwyNjZMMTcxLDI4NUwxNTIsMjg1Wk0yMjgsMjY2TDMyMywyNjZMMzIzLDI4NUwyMjgsMjg1Wk0zNjEsMjY2TDM4MCwyNjZMMzgwLDI4NUwzNjEsMjg1Wk0wLDI4NUwxOSwyODVMMTksMzA0TDAsMzA0Wk0xMTQsMjg1TDEzMywyODVMMTMzLDMwNEwxMTQsMzA0Wk0xNTIsMjg1TDE3MSwyODVMMTcxLDMwNEwxNTIsMzA0Wk0yMDksMjg1TDI2NiwyODVMMjY2LDMwNEwyMDksMzA0Wk0yODUsMjg1TDM0MiwyODVMMzQyLDMwNEwyODUsMzA0Wk0zNjEsMjg1TDM5OSwyODVMMzk5LDMwNEwzNjEsMzA0Wk0wLDMwNEwxOSwzMDRMMTksMzIzTDAsMzIzWk0zOCwzMDRMOTUsMzA0TDk1LDMyM0wzOCwzMjNaTTExNCwzMDRMMTMzLDMwNEwxMzMsMzIzTDExNCwzMjNaTTE1MiwzMDRMMTcxLDMwNEwxNzEsMzIzTDE1MiwzMjNaTTE5MCwzMDRMMjQ3LDMwNEwyNDcsMzIzTDE5MCwzMjNaTTI2NiwzMDRMMzA0LDMwNEwzMDQsMzIzTDI2NiwzMjNaTTMyMywzMDRMMzYxLDMwNEwzNjEsMzIzTDMyMywzMjNaTTM4MCwzMDRMMzk5LDMwNEwzOTksMzIzTDM4MCwzMjNaTTAsMzIzTDE5LDMyM0wxOSwzNDJMMCwzNDJaTTM4LDMyM0w5NSwzMjNMOTUsMzQyTDM4LDM0MlpNMTE0LDMyM0wxMzMsMzIzTDEzMywzNDJMMTE0LDM0MlpNMTUyLDMyM0wyNDcsMzIzTDI0NywzNDJMMTUyLDM0MlpNMzA0LDMyM0wzNjEsMzIzTDM2MSwzNDJMMzA0LDM0MlpNMCwzNDJMMTksMzQyTDE5LDM2MUwwLDM2MVpNMzgsMzQyTDk1LDM0Mkw5NSwzNjFMMzgsMzYxWk0xMTQsMzQyTDEzMywzNDJMMTMzLDM2MUwxMTQsMzYxWk0xOTAsMzQyTDIwOSwzNDJMMjA5LDM2MUwxOTAsMzYxWk0yNjYsMzQyTDI4NSwzNDJMMjg1LDM2MUwyNjYsMzYxWk0zNDIsMzQyTDM5OSwzNDJMMzk5LDM2MUwzNDIsMzYxWk0wLDM2MUwxOSwzNjFMMTksMzgwTDAsMzgwWk0xMTQsMzYxTDEzMywzNjFMMTMzLDM4MEwxMTQsMzgwWk0xNzEsMzYxTDIwOSwzNjFMMjA5LDM4MEwxNzEsMzgwWk0yNDcsMzYxTDI4NSwzNjFMMjg1LDM4MEwyNDcsMzgwWk0zMDQsMzYxTDMyMywzNjFMMzIzLDM4MEwzMDQsMzgwWk0zNDIsMzYxTDM2MSwzNjFMMzYxLDM4MEwzNDIsMzgwWk0zODAsMzYxTDM5OSwzNjFMMzk5LDM4MEwzODAsMzgwWk0wLDM4MEwxMzMsMzgwTDEzMywzOTlMMCwzOTlaTTE1MiwzODBMMTkwLDM4MEwxOTAsMzk5TDE1MiwzOTlaTTIwOSwzODBMMjI4LDM4MEwyMjgsMzk5TDIwOSwzOTlaTTMyMywzODBMMzgwLDM4MEwzODAsMzk5TDMyMywzOTlaIi8+PC9zdmc+Cg==" alt="QR">
+            <hr>
+            <div class="qr-number">0125</div>
+        </div>
+        <div class="info-block">
+            <div class="brand">
+                <svg viewBox="0 0 24 24"><path d="M12 2C7 2 3 6 3 11c0 6 9 11 9 11s9-5 9-11c0-5-4-9-9-9zm0 3c2 3 2 6 0 9-2-3-2-6 0-9z" fill="#000"/></svg>
+                <span>AB FRESH</span>
+            </div>
+
+            <span class="badge">CUSTOMER</span>
+            <div class="customer-name">ABC RESTAURANT GROUP<br>INTERNATIONAL INDONESIA</div>
+
+            <hr class="dotted-sep">
+
+            <div class="address-row">
+                <svg viewBox="0 0 24 24"><path d="M12 2C8 2 5 5 5 9c0 5 7 13 7 13s7-8 7-13c0-4-3-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="#000"/></svg>
+                <div class="address-text">
+                    Jl. Raya Boulevard Barat Blok AA No. 15,<br>
+                    Gading Serpong, Kel. Kelapa Dua,<br>
+                    Kec. Kelapa Dua, Kab. Tangerang, Banten 15810
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <hr class="main-divider">
+
+    <div class="bottom">
+        <div class="package-block">
+            <span class="badge">PACKAGE</span>
+            <div class="big-number">03 <span class="slash">/</span> 05</div>
+        </div>
+        <div class="info-rows-block">
+            <div class="info-row">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#000" stroke-width="3"/><circle cx="12" cy="12" r="3" fill="#000"/></svg>
+                <div>
+                    <div class="badge">BERAT BERSIH</div>
+                    <div class="value">250.00 kg</div>
+                </div>
+            </div>
+            <div class="info-row">
+                <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zm0 3.5l9 4 9-4V17l-9 4-9-4v-6.5z" fill="#000"/></svg>
+                <div>
+                    <div class="badge">JUMLAH DUS</div>
+                    <div class="value">25 dus</div>
+                </div>
+            </div>
+            <div class="info-row">
+                <svg viewBox="0 0 24 24"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zM5 9h14v9H5V9z" fill="#000"/></svg>
+                <div>
+                    <div class="badge">MASUK</div>
+                    <div class="value">26 Aug 2026</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
