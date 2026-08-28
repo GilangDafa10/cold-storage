@@ -140,7 +140,7 @@
          * Jangan hapus salah satu dari keduanya.
          */
         .customer-name {
-            font-size: 10px;
+            font-size: 12px;
             font-weight: bold;
             line-height: 1.1;
             white-space: nowrap;
@@ -148,7 +148,7 @@
         }
 
         .customer-address {
-            font-size: 7px;
+            font-size: 8px;
             color: #333;
             margin-top: 1px;
             white-space: nowrap;
@@ -157,14 +157,15 @@
 
         .customer-address .pin {
             display: inline-block;
-            width: 6px;
-            height: 6px;
+            width: 7px;
+            height: 7px;
             margin-right: 2px;
         }
 
+        /* Dotted (bukan solid) -- persis gaya referensi, dikonfirmasi ulang pemilik. */
         hr.sep {
             border: none;
-            border-top: 1px solid #000;
+            border-top: 1px dotted #999;
             margin: 1mm 0;
         }
 
@@ -264,10 +265,10 @@
             <div class="brand">{{ \Illuminate\Support\Str::limit(config('print.company.name'), 20) }}</div>
 
             <span class="badge">CUSTOMER</span>
-            <div class="customer-name">{{ \Illuminate\Support\Str::limit($cage->customer->nama, 26) }}</div>
+            <div class="customer-name">{{ \Illuminate\Support\Str::limit($cage->customer->nama, 22) }}</div>
             @if ($cage->customer->alamat)
                 <div class="customer-address">
-                    <img class="pin" src="{{ $iconPin }}" alt="">{{ \Illuminate\Support\Str::limit($cage->customer->alamat, 42) }}
+                    <img class="pin" src="{{ $iconPin }}" alt="">{{ \Illuminate\Support\Str::limit($cage->customer->alamat, 38) }}
                 </div>
             @endif
 
