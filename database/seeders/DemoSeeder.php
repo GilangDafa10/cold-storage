@@ -105,22 +105,22 @@ class DemoSeeder extends Seeder
     {
         return [
             'ayam' => Product::firstOrCreate(['customer_id' => $c['srf']->id, 'kode' => 'AYM-01'], [
-                'deskripsi' => 'Ayam Fillet Beku', 'brand' => 'Segar Prima', 'tipe' => 'Fillet', 'berat_per_dus' => 10, 'uom' => 'dus',
+                'deskripsi' => 'Ayam Fillet Beku', 'brand' => 'Segar Prima', 'tipe' => 'Fillet', 'berat_per_dus' => 10, 'uom' => 'dus', 'pallet_denomination' => 40,
             ]),
             'nugget' => Product::firstOrCreate(['customer_id' => $c['srf']->id, 'kode' => 'NGT-01'], [
-                'deskripsi' => 'Nugget Ayam Krispi', 'brand' => 'Segar Prima', 'tipe' => 'Olahan', 'berat_per_dus' => 5, 'uom' => 'dus',
+                'deskripsi' => 'Nugget Ayam Krispi', 'brand' => 'Segar Prima', 'tipe' => 'Olahan', 'berat_per_dus' => 5, 'uom' => 'dus', 'pallet_denomination' => 60,
             ]),
             'udang' => Product::firstOrCreate(['customer_id' => $c['bns']->id, 'kode' => 'UDG-01'], [
-                'deskripsi' => 'Udang Vaname Beku', 'brand' => 'Laut Jaya', 'tipe' => 'Whole', 'berat_per_dus' => 10, 'uom' => 'dus',
+                'deskripsi' => 'Udang Vaname Beku', 'brand' => 'Laut Jaya', 'tipe' => 'Whole', 'berat_per_dus' => 10, 'uom' => 'dus', 'pallet_denomination' => 40,
             ]),
             'cumi' => Product::firstOrCreate(['customer_id' => $c['bns']->id, 'kode' => 'CMI-01'], [
-                'deskripsi' => 'Cumi Beku', 'brand' => 'Laut Jaya', 'tipe' => 'Whole', 'berat_per_dus' => 8, 'uom' => 'dus',
+                'deskripsi' => 'Cumi Beku', 'brand' => 'Laut Jaya', 'tipe' => 'Whole', 'berat_per_dus' => 8, 'uom' => 'dus', 'pallet_denomination' => 50,
             ]),
             'sosis' => Product::firstOrCreate(['customer_id' => $c['cgs']->id, 'kode' => 'SSP-01'], [
-                'deskripsi' => 'Sosis Sapi Premium', 'brand' => 'Cahaya', 'tipe' => 'Olahan', 'berat_per_dus' => 5, 'uom' => 'dus',
+                'deskripsi' => 'Sosis Sapi Premium', 'brand' => 'Cahaya', 'tipe' => 'Olahan', 'berat_per_dus' => 5, 'uom' => 'dus', 'pallet_denomination' => 60,
             ]),
             'keju' => Product::firstOrCreate(['customer_id' => $c['cgs']->id, 'kode' => 'KJU-01'], [
-                'deskripsi' => 'Keju Mozarella Blok', 'brand' => 'Cahaya', 'tipe' => 'Dairy', 'berat_per_dus' => 4, 'uom' => 'dus',
+                'deskripsi' => 'Keju Mozarella Blok', 'brand' => 'Cahaya', 'tipe' => 'Dairy', 'berat_per_dus' => 4, 'uom' => 'dus', 'pallet_denomination' => 80,
             ]),
         ];
     }
@@ -144,7 +144,7 @@ class DemoSeeder extends Seeder
                 $kode = sprintf('%s-%02d-1', $chamber, $baris);
                 $locations[$kode] = Location::firstOrCreate(['kode' => $kode], [
                     'chamber' => $chamber, 'baris' => sprintf('%02d', $baris), 'level' => '1',
-                    'kapasitas' => 1, 'status' => 'aktif',
+                    'kapasitas' => 1, 'status' => 'normal',
                 ]);
             }
         }

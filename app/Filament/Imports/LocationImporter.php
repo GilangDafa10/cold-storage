@@ -28,8 +28,9 @@ class LocationImporter extends Importer
             ImportColumn::make('kapasitas')
                 ->numeric()
                 ->rules(['integer', 'min:1']),
+            // Review #1 D-6: nilai kolom di-rename aktif/nonaktif -> normal/blocked.
             ImportColumn::make('status')
-                ->rules(['in:aktif,nonaktif']),
+                ->rules(['in:normal,blocked']),
         ];
     }
 

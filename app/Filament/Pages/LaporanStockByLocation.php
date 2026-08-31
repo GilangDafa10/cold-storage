@@ -66,7 +66,7 @@ class LaporanStockByLocation extends Page implements HasTable
             ->columns([
                 Tables\Columns\TextColumn::make('product.kode')->label('Product')->searchable(),
                 Tables\Columns\TextColumn::make('product.deskripsi')->label('Description'),
-                Tables\Columns\TextColumn::make('palletType.nama')->label('Pallet Denomination'),
+                Tables\Columns\TextColumn::make('product.pallet_denomination')->label('Pallet Denomination')->placeholder('—'),
                 Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('QTY On Hand')->numeric()->sortable(),
                 Tables\Columns\TextColumn::make('qty_available')
                     ->label('QTY Available')

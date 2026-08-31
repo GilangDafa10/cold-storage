@@ -22,7 +22,7 @@ class CageExporter extends Exporter
         return [
             ExportColumn::make('product.kode')->label('Product'),
             ExportColumn::make('product.deskripsi')->label('Description'),
-            ExportColumn::make('palletType.nama')->label('Pallet Denomination'),
+            ExportColumn::make('product.pallet_denomination')->label('Pallet Denomination'),
             ExportColumn::make('jumlah_dus_sisa')->label('QTY On Hand'),
             ExportColumn::make('qty_available')
                 ->label('QTY Available')

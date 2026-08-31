@@ -69,12 +69,29 @@ class PenimbanganTest extends TestCase
         // Setiap cage nulis 1 baris stock_movements tipe IN (kontrak §5/§7).
         $this->assertEquals(20, StockMovement::where('tipe', 'IN')->count());
 
-        // Order otomatis pindah dari draft begitu cage pertama dibuat.
+        // Review #1 D-7: status order otomatis draft -> proses begitu cage
+        // pertama dibuat (semua cage baru masih PENDING, belum di-putaway).
         $this->assertEquals('proses', $order->fresh()->status);
 
         // Cetak label untuk salah satu cage -> PDF valid (screen 11).
         $response = $this->get(route('cages.label', $cages->first()));
         $response->assertOk();
         $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+    }
+
+    /**
+     * Review #1 D-7 (2026-08-31): status order dulu 100% dropdown manual,
+     * bisa nyangkut "proses" walau cage-nya sudah keluar semua. Sekarang
+     * App\Models\InboundOrder::syncStatusFromCages() yang menghitung ulang
+     * status berdasarkan status cage-cage-nya.
+     */
+    public function test_order_status_stays_draft_until_first_cage_created(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $customer = Customer::create(['kode' => 'CUST2', 'nama' => 'PT Uji 2']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'status' => 'draft']);
+
+        $this->assertEquals('draft', $order->fresh()->status, 'Belum ada cage sama sekali -- status tidak diapa-apakan.');
     }
 }

@@ -55,7 +55,7 @@ class LaporanOkupansiTest extends TestCase
 
     public function test_empty_location_shows_zero_occupied(): void
     {
-        Location::create(['kode' => 'EMPTY-01', 'chamber' => 'A', 'kapasitas' => 2, 'status' => 'aktif']);
+        Location::create(['kode' => 'EMPTY-01', 'chamber' => 'A', 'kapasitas' => 2, 'status' => 'normal']);
 
         Livewire::test(LaporanOkupansi::class)
             ->assertTableColumnStateSet('occupying_cages_count', 0, record: Location::where('kode', 'EMPTY-01')->first())
@@ -64,7 +64,7 @@ class LaporanOkupansiTest extends TestCase
 
     public function test_full_location_counts_as_full_not_partial(): void
     {
-        $location = Location::create(['kode' => 'FULL-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'aktif']);
+        $location = Location::create(['kode' => 'FULL-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);
         $this->makeCage($location);
 
         $summary = Livewire::test(LaporanOkupansi::class)->instance()->getOccupancySummary();
@@ -77,7 +77,7 @@ class LaporanOkupansiTest extends TestCase
 
     public function test_partially_occupied_location_counts_as_partial(): void
     {
-        $location = Location::create(['kode' => 'PART-01', 'chamber' => 'A', 'kapasitas' => 2, 'status' => 'aktif']);
+        $location = Location::create(['kode' => 'PART-01', 'chamber' => 'A', 'kapasitas' => 2, 'status' => 'normal']);
         $this->makeCage($location);
 
         $summary = Livewire::test(LaporanOkupansi::class)->instance()->getOccupancySummary();
@@ -93,7 +93,7 @@ class LaporanOkupansiTest extends TestCase
      */
     public function test_out_cage_does_not_count_as_occupying(): void
     {
-        $location = Location::create(['kode' => 'OUTLOC-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'aktif']);
+        $location = Location::create(['kode' => 'OUTLOC-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);
         $this->makeCage($location, CageStatus::OUT->value);
 
         $summary = Livewire::test(LaporanOkupansi::class)->instance()->getOccupancySummary();
@@ -103,13 +103,14 @@ class LaporanOkupansiTest extends TestCase
     }
 
     /**
-     * Lokasi nonaktif tetap tampil di tabel (transparansi data) tapi TIDAK
+     * Lokasi blocked tetap tampil di tabel (transparansi data) tapi TIDAK
      * ikut dihitung ke ringkasan keseluruhan -- lihat komentar di
-     * LaporanOkupansi::getOccupancySummary().
+     * LaporanOkupansi::getOccupancySummary(). (Review #1 D-6: nilai kolom
+     * di-rename aktif/nonaktif -> normal/blocked.)
      */
-    public function test_inactive_location_excluded_from_summary_but_visible_in_table(): void
+    public function test_blocked_location_excluded_from_summary_but_visible_in_table(): void
     {
-        $location = Location::create(['kode' => 'NONAKTIF-01', 'chamber' => 'Z', 'kapasitas' => 1, 'status' => 'nonaktif']);
+        $location = Location::create(['kode' => 'BLOCKED-01', 'chamber' => 'Z', 'kapasitas' => 1, 'status' => 'blocked']);
 
         $summary = Livewire::test(LaporanOkupansi::class)
             ->assertCanSeeTableRecords([$location])
@@ -121,8 +122,8 @@ class LaporanOkupansiTest extends TestCase
 
     public function test_chamber_and_status_filters_narrow_results(): void
     {
-        $chamberA = Location::create(['kode' => 'FA-01', 'chamber' => 'FA', 'kapasitas' => 1, 'status' => 'aktif']);
-        $chamberB = Location::create(['kode' => 'FB-01', 'chamber' => 'FB', 'kapasitas' => 1, 'status' => 'aktif']);
+        $chamberA = Location::create(['kode' => 'FA-01', 'chamber' => 'FA', 'kapasitas' => 1, 'status' => 'normal']);
+        $chamberB = Location::create(['kode' => 'FB-01', 'chamber' => 'FB', 'kapasitas' => 1, 'status' => 'normal']);
 
         Livewire::test(LaporanOkupansi::class)
             ->filterTable('chamber', 'FA')
@@ -132,7 +133,7 @@ class LaporanOkupansiTest extends TestCase
 
     public function test_export_pdf_action_returns_valid_pdf(): void
     {
-        Location::create(['kode' => 'PDF-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'aktif']);
+        Location::create(['kode' => 'PDF-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);
 
         $response = Livewire::test(LaporanOkupansi::class)->callTableAction('exportPdf');
 
@@ -149,7 +150,7 @@ class LaporanOkupansiTest extends TestCase
     {
         config(['queue.default' => 'database']);
 
-        Location::create(['kode' => 'XLS-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'aktif']);
+        Location::create(['kode' => 'XLS-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);
 
         Livewire::test(LaporanOkupansi::class)
             ->callTableAction('export', data: ['format' => 'xlsx'])

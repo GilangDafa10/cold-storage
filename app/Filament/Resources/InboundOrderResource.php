@@ -67,7 +67,17 @@ class InboundOrderResource extends Resource
                         'selesai' => 'Selesai',
                     ])
                     ->required()
-                    ->default('draft'),
+                    ->default('draft')
+                    // Review #1 D-7: begitu order punya cage, status
+                    // dihitung otomatis dari status cage-nya (lihat
+                    // App\Models\InboundOrder::syncStatusFromCages) —
+                    // tidak boleh diinjak manual lagi supaya bisa jadi
+                    // pegangan. Sebelum cage pertama dibuat, field ini
+                    // tetap manual (mis. tandai 'draft').
+                    ->disabled(fn (?InboundOrder $record) => $record && $record->cages()->exists())
+                    ->helperText(fn (?InboundOrder $record) => $record && $record->cages()->exists()
+                        ? 'Otomatis: mengikuti status cage-cage di order ini (proses selama masih ada cage PENDING, selesai begitu semua sudah di-putaway).'
+                        : null),
             ]);
     }
 
@@ -95,7 +105,7 @@ class InboundOrderResource extends Resource
                     ->label('No. ASN')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('cages_count')
-                    ->label('Jml Cage')
+                    ->label('Jumlah Cage')
                     ->counts('cages')
                     ->numeric()
                     ->sortable(),
@@ -128,11 +138,19 @@ class InboundOrderResource extends Resource
             ->actions([
                 Tables\Actions\EditAction::make(),
                 // DRAFT — lihat komentar InboundReceiptController, layout
-                // belum diverifikasi ke form fisik asli.
+                // belum diverifikasi ke form fisik asli. Review #1 T-4
+                // (2026-08-31): peringatan ini dulu ikut TERCETAK di dalam
+                // PDF-nya sendiri (sampai ke tangan customer) -- sekarang
+                // dipindah ke sini, requiresConfirmation() sebelum PDF-nya
+                // dibuka, supaya operator gudang yang lihat, bukan customer.
                 Tables\Actions\Action::make('cetakTandaTerima')
                     ->label('Cetak Tanda Terima')
                     ->icon('heroicon-o-printer')
                     ->color('gray')
+                    ->requiresConfirmation()
+                    ->modalHeading('⚠ Layout belum diverifikasi ke form fisik asli')
+                    ->modalDescription('Draft — belum dicocokkan ke form kertas kuning yang sesungguhnya dipakai gudang. Jangan dipakai untuk transaksi resmi sebelum direview.')
+                    ->modalSubmitActionLabel('Tetap Cetak')
                     ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
                     ->openUrlInNewTab(),
                 GuardedDelete::action(),

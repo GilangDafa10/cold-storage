@@ -24,10 +24,18 @@ use Illuminate\Database\Eloquent\Builder;
  * supaya angkanya konsisten dengan yang menentukan lokasi penuh/tidak saat
  * putaway sungguhan — bukan hitungan terpisah yang bisa mencong.
  *
- * Lokasi nonaktif tetap ditampilkan (transparansi data), tapi TIDAK
+ * Lokasi blocked tetap ditampilkan (transparansi data), tapi TIDAK
  * dihitung ke ringkasan okupansi keseluruhan di atas tabel — sama seperti
- * LocationSuggestionService yang cuma menyarankan lokasi status=aktif,
- * lokasi nonaktif bukan storage yang benar-benar bisa dipakai.
+ * LocationSuggestionService yang mengecualikan lokasi blocked dari saran,
+ * lokasi blocked bukan storage yang benar-benar bisa dipakai.
+ *
+ * Review #1 D-6 (2026-08-31): kolom status tabel ini narik nilai mentah
+ * kolom `status` (normal/blocked, sebelumnya aktif/nonaktif) — beda dari
+ * Master Lokasi (LocationResource) yang sekarang menampilkan status
+ * 3-state kosong/terisi/blocked hasil hitungan (lihat Location::occupancyStatus()).
+ * Di laporan ini okupansi kosong/terisi sudah punya kolom numerik sendiri
+ * (Kosong, Okupansi %), jadi kolom status di sini cukup tetap jadi
+ * penanda blocked/tidak, tidak didobel dengan badge 3-state yang sama.
  */
 class LaporanOkupansi extends Page implements HasTable
 {
@@ -84,8 +92,9 @@ class LaporanOkupansi extends Page implements HasTable
                 Tables\Columns\TextColumn::make('level')->label('Level'),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status Lokasi')
+                    ->formatStateUsing(fn (string $state) => $state === 'blocked' ? 'Blocked' : 'Normal')
                     ->badge()
-                    ->color(fn (string $state) => $state === 'aktif' ? 'success' : 'gray'),
+                    ->color(fn (string $state) => $state === 'blocked' ? 'danger' : 'success'),
                 Tables\Columns\TextColumn::make('kapasitas')->label('Kapasitas')->numeric()->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('occupying_cages_count')->label('Terpakai')->numeric()->sortable()
@@ -113,8 +122,8 @@ class LaporanOkupansi extends Page implements HasTable
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status Lokasi')
                     ->options([
-                        'aktif' => 'Aktif',
-                        'nonaktif' => 'Nonaktif',
+                        'normal' => 'Normal',
+                        'blocked' => 'Blocked',
                     ]),
             ])
             ->headerActions([

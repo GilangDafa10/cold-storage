@@ -28,7 +28,7 @@
                 <tr>
                     <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->product->kode }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->product->deskripsi }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->palletType->nama }}</td>
+                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->product->pallet_denomination ?? '-' }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px; text-align: right;">{{ $cage->jumlah_dus_sisa }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px; text-align: right;">{{ $cage->stock_status === 'Normal' ? $cage->jumlah_dus_sisa : 0 }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->cage_id }}</td>

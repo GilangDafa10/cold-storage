@@ -60,6 +60,13 @@ class ProductResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->default('dus'),
+                Forms\Components\TextInput::make('pallet_denomination')
+                    ->label('Pallet Denomination')
+                    ->helperText('Standar jumlah dus dalam satu palet (prd.md §8.1) — sumber kolom "Pallet Denomination" di Laporan Stock by Location & Aging Stock.')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(1)
+                    ->suffix('dus/palet'),
             ]);
     }
 
@@ -84,7 +91,14 @@ class ProductResource extends Resource
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('uom')
+                    ->label('UOM')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('pallet_denomination')
+                    ->label('Pallet Denomination')
+                    ->numeric()
+                    ->suffix(' dus/palet')
+                    ->placeholder('—')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

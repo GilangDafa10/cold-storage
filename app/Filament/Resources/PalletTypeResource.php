@@ -53,6 +53,7 @@ class PalletTypeResource extends Resource
                 Tables\Columns\TextColumn::make('nama')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tare_kg')
+                    ->label('Berat Tare (kg)')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')

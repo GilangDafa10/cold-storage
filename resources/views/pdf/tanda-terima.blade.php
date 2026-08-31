@@ -4,16 +4,14 @@
 
 @section('content')
     {{--
-        ⚠️ DRAFT — belum diverifikasi ke form fisik asli (kertas kuning,
-        prd.md §14). Banner ini SENGAJA muncul di setiap cetakan supaya
-        siapa pun yang pegang kertasnya tahu ini belum final — jangan
-        dihapus sampai layout sungguhan dikonfirmasi dan baris ini memang
-        diminta dihapus.
+        Review #1 T-4 (2026-08-31): banner DRAFT dulu ikut tercetak DI DALAM
+        PDF ini -- niatnya jujur soal status layout, tapi begitu tercetak di
+        kertas, banner itu ikut sampai ke tangan customer (kertas kuning
+        sungguhan). Peringatannya TIDAK dihapus, cuma dipindah: sekarang
+        muncul sebagai requiresConfirmation() sebelum tombol "Cetak Tanda
+        Terima" diklik (lihat App\Filament\Resources\InboundOrderResource)
+        -- yang dilihat operator gudang, bukan yang dibawa customer.
     --}}
-    <div style="border: 2px solid #b45309; background: #fef3c7; color: #92400e; padding: 8px; margin-bottom: 12px; font-size: 10px; font-weight: bold; text-align: center;">
-        ⚠ DRAFT — LAYOUT BELUM DIVERIFIKASI KE FORM FISIK ASLI. JANGAN DIPAKAI UNTUK TRANSAKSI RESMI SEBELUM DIREVIEW.
-    </div>
-
     <table style="width: 100%; font-size: 11px; margin-bottom: 12px;">
         <tr>
             <td style="width: 50%; vertical-align: top;">

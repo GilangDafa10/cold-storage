@@ -233,9 +233,12 @@ class Penimbangan extends Page implements HasForms
                         'user_id' => auth()->id(),
                     ]);
 
-                    if ($order->status === 'draft') {
-                        $order->update(['status' => 'proses']);
-                    }
+                    // Review #1 D-7: status order dihitung otomatis dari
+                    // status cage-cage-nya (App\Models\InboundOrder::syncStatusFromCages),
+                    // bukan cuma transisi draft->proses satu arah lagi --
+                    // ini juga yang membuka lagi order 'selesai' kalau
+                    // ternyata masih ditimbang cage susulan.
+                    $order->syncStatusFromCages();
 
                     // prd.md §2/§3.1/§7: log aktivitas "siapa input apa,
                     // kapan" — di dalam transaction yang sama supaya

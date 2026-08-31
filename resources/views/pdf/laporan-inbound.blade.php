@@ -3,10 +3,14 @@
 @section('title', 'Laporan Inbound')
 
 @section('content')
-    <div style="border: 2px solid #b45309; background: #fef3c7; color: #92400e; padding: 8px; margin-bottom: 12px; font-size: 10px; font-weight: bold; text-align: center;">
-        ⚠ DRAFT — bentuk laporan ini belum dikonfirmasi ke pemilik proyek (prd.md tidak beri daftar kolom pasti untuk Laporan Inbound).
-    </div>
-
+    {{--
+        Review #1 T-4/6.1 (2026-08-31): banner DRAFT dulu ikut tercetak di
+        sini juga (bug sejenis dengan Tanda Terima/Surat Jalan, ditemukan
+        sekalian saat memperbaiki itu). Peringatannya sudah ada di layar
+        (resources/views/filament/pages/laporan-inbound.blade.php) SEBELUM
+        user sampai ke tombol Export PDF -- tidak perlu diulang di dalam
+        dokumen yang ikut ke luar sistem.
+    --}}
     <table style="width: 100%; border-collapse: collapse; font-size: 9px;">
         <thead>
             <tr style="background: #eee;">
