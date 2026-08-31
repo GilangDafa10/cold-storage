@@ -61,12 +61,12 @@ class LocationImporterTest extends TestCase
 
     public function test_upsert_by_kode_does_not_duplicate_existing_location(): void
     {
-        $existing = Location::create(['kode' => 'A-01-1', 'chamber' => 'X', 'kapasitas' => 1, 'status' => 'aktif']);
+        $existing = Location::create(['kode' => 'A-01-1', 'chamber' => 'X', 'kapasitas' => 1, 'status' => 'normal']);
 
         $importer = $this->makeImporter();
         $importer([
             'kode' => 'A-01-1', 'chamber' => 'A', 'baris' => '01', 'level' => '1',
-            'kapasitas' => '2', 'status' => 'aktif',
+            'kapasitas' => '2', 'status' => 'normal',
         ]);
 
         $this->assertEquals(1, Location::count(), 'Tidak boleh bikin duplikat, harus update yang existing');
@@ -81,7 +81,7 @@ class LocationImporterTest extends TestCase
         $importer = $this->makeImporter();
         $importer([
             'kode' => 'B-02-3', 'chamber' => 'B', 'baris' => '02', 'level' => '3',
-            'kapasitas' => '1', 'status' => 'aktif',
+            'kapasitas' => '1', 'status' => 'normal',
         ]);
 
         $this->assertEquals(1, Location::count());

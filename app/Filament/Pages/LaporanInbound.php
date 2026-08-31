@@ -81,7 +81,7 @@ class LaporanInbound extends Page implements HasTable
                         'selesai' => 'success',
                         default => 'gray',
                     }),
-                Tables\Columns\TextColumn::make('cages_count')->label('Jml Cage')->numeric()
+                Tables\Columns\TextColumn::make('cages_count')->label('Jumlah Cage')->numeric()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('total_dus')->label('Total Dus')->numeric()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),

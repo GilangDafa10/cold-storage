@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\CageStatus;
 use App\Filament\Resources\LocationResource\Pages;
 use App\Filament\Resources\LocationResource\RelationManagers;
 use App\Filament\Support\GuardedDelete;
@@ -56,19 +57,23 @@ class LocationResource extends Resource
                     ->minValue(1)
                     ->default(1),
                 Forms\Components\Select::make('status')
-                    ->label('Status')
+                    ->label('Blocked?')
+                    ->helperText('"Kosong"/"Terisi" dihitung otomatis dari okupansi cage — bukan diisi manual di sini. Tandai "Blocked" cuma untuk lokasi rusak/maintenance yang sengaja dikecualikan dari saran putaway (prd.md §4.4).')
                     ->options([
-                        'aktif' => 'Aktif',
-                        'nonaktif' => 'Nonaktif',
+                        'normal' => 'Normal',
+                        'blocked' => 'Blocked',
                     ])
                     ->required()
-                    ->default('aktif'),
+                    ->default('normal'),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            // Review #1 D-6: butuh hitungan cage yang menempati untuk
+            // menentukan kosong/terisi — lihat Location::occupancyStatus().
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount('occupyingCages'))
             ->columns([
                 Tables\Columns\TextColumn::make('kode')
                     ->searchable(),
@@ -81,10 +86,20 @@ class LocationResource extends Resource
                 Tables\Columns\TextColumn::make('kapasitas')
                     ->numeric()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('status')
+                // Review #1 D-6: dulu nampilkan raw status "aktif" untuk
+                // SEMUA lokasi (termasuk yang sudah penuh) — sekarang
+                // 3-state kosong/terisi/blocked sesuai prd.md §4.4.
+                Tables\Columns\TextColumn::make('occupancy_status')
+                    ->label('Status')
+                    ->state(fn (Location $record) => $record->occupancyStatus())
+                    ->formatStateUsing(fn (string $state) => Location::occupancyStatusLabel($state))
                     ->badge()
-                    ->color(fn (string $state): string => $state === 'aktif' ? 'success' : 'gray')
-                    ->searchable(),
+                    ->color(fn (string $state): string => match ($state) {
+                        'kosong' => 'success',
+                        'terisi' => 'warning',
+                        'blocked' => 'danger',
+                        default => 'gray',
+                    }),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -95,11 +110,38 @@ class LocationResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                Tables\Filters\SelectFilter::make('status')
+                Tables\Filters\SelectFilter::make('occupancy_status')
+                    ->label('Status')
                     ->options([
-                        'aktif' => 'Aktif',
-                        'nonaktif' => 'Nonaktif',
-                    ]),
+                        'kosong' => 'Kosong',
+                        'terisi' => 'Terisi',
+                        'blocked' => 'Blocked',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+
+                        if (blank($value)) {
+                            return $query;
+                        }
+
+                        if ($value === 'blocked') {
+                            return $query->where('status', 'blocked');
+                        }
+
+                        // "kosong"/"terisi" dibandingkan terhadap kapasitas
+                        // lewat subquery correlated langsung di WHERE --
+                        // BUKAN referensi ke alias `occupying_cages_count`
+                        // dari withCount() di atas, karena Postgres/MySQL
+                        // sama-sama tidak izinkan alias SELECT dipakai di
+                        // WHERE (beda dari ORDER BY/GROUP BY).
+                        $comparator = $value === 'kosong' ? '<' : '>=';
+
+                        return $query->where('status', '!=', 'blocked')
+                            ->whereRaw(
+                                "(select count(*) from cages where cages.location_id = locations.id and cages.status != ?) {$comparator} locations.kapasitas",
+                                [CageStatus::OUT->value]
+                            );
+                    }),
             ])
             ->headerActions([
                 Tables\Actions\ImportAction::make()

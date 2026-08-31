@@ -47,6 +47,29 @@ class ProductResourceCreateTest extends TestCase
         $this->assertDatabaseHas('products', ['kode' => 'SKU1', 'customer_id' => $customer->id]);
     }
 
+    /**
+     * Review #1 D-1 (2026-08-31): kolom "Pallet Denomination" di Laporan
+     * Stock by Location salah ambil dari nama jenis palet, karena field
+     * standar dus/palet ini memang belum ada di master produk sama sekali.
+     */
+    public function test_pallet_denomination_field_is_saved_via_resource_form(): void
+    {
+        $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'kode' => 'SKU1',
+                'deskripsi' => 'Produk Uji',
+                'uom' => 'dus',
+                'pallet_denomination' => 40,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('products', ['kode' => 'SKU1', 'pallet_denomination' => 40]);
+    }
+
     public function test_create_inbound_order_via_resource_form_works_with_relationship_select(): void
     {
         $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);

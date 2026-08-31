@@ -54,7 +54,10 @@ class LocationSuggestionService
     protected function firstEmptyLocation(?callable $scope = null): ?Location
     {
         $query = Location::query()
-            ->where('status', 'aktif')
+            // Review #1 D-6: nilai kolom di-rename aktif/nonaktif ->
+            // normal/blocked — lokasi blocked (rusak/maintenance) tetap
+            // dikecualikan dari saran, sama seperti sebelumnya.
+            ->where('status', '!=', 'blocked')
             ->withCount(['cages' => fn (Builder $q) => $q->where('status', '!=', CageStatus::OUT)])
             ->orderBy('chamber')
             ->orderBy('baris')

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\CageStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -60,5 +61,34 @@ class InboundOrder extends Model
     public function cages(): HasMany
     {
         return $this->hasMany(Cage::class, 'inbound_id');
+    }
+
+    /**
+     * Review #1 D-7 (2026-08-31): status order dulu 100% dropdown manual --
+     * kedelapan order demo yang diperiksa reviewer masih "proses" walau
+     * cage-nya sudah keluar semua, karena tidak ada yang gerakkan tangan.
+     * Sekarang dihitung dari status cage-cage milik order ini:
+     *  - belum ada cage sama sekali -> tidak diapa-apakan (tetap draft
+     *    manual, titik mulai sebelum penimbangan pertama)
+     *  - masih ada cage berstatus PENDING (dibuat tapi belum di-putaway)
+     *    -> 'proses'
+     *  - semua cage sudah lewat PENDING (STORED/PARTIAL/PICKED/OUT) ->
+     *    'selesai'
+     * Dipanggil dari App\Filament\Pages\Penimbangan::create() (cage baru
+     * dibuat -- bisa membuka lagi order yang tadinya 'selesai' kalau
+     * ternyata ditimbang cage susulan) dan
+     * App\Filament\Pages\ScanPutaway::finalizePutaway() (cage di-putaway).
+     */
+    public function syncStatusFromCages(): void
+    {
+        if ($this->cages()->doesntExist()) {
+            return;
+        }
+
+        $newStatus = $this->cages()->where('status', CageStatus::PENDING)->exists() ? 'proses' : 'selesai';
+
+        if ($this->status !== $newStatus) {
+            $this->update(['status' => $newStatus]);
+        }
     }
 }

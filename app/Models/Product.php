@@ -18,12 +18,14 @@ class Product extends Model
         'tipe',
         'berat_per_dus',
         'uom',
+        'pallet_denomination',
     ];
 
     protected function casts(): array
     {
         return [
             'berat_per_dus' => 'decimal:2',
+            'pallet_denomination' => 'integer',
         ];
     }
 

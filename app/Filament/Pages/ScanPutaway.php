@@ -157,8 +157,10 @@ class ScanPutaway extends Page
             return;
         }
 
-        if ($location->status !== 'aktif') {
-            $this->feedback('error', "Lokasi {$location->kode} nonaktif, tidak bisa dipakai.");
+        // Review #1 D-6: nilai kolom di-rename aktif/nonaktif -> normal/blocked
+        // (lihat migration rename_location_status_values_to_normal_blocked).
+        if ($location->status === 'blocked') {
+            $this->feedback('error', "Lokasi {$location->kode} sedang blocked (rusak/maintenance), tidak bisa dipakai.");
 
             return;
         }
@@ -234,6 +236,12 @@ class ScanPutaway extends Page
                     'status' => CageStatus::STORED,
                     'location_id' => $locationId,
                 ]);
+
+                // Review #1 D-7: status Inbound Order induk dihitung ulang
+                // otomatis begitu cage ini lewat PENDING (lihat
+                // App\Models\InboundOrder::syncStatusFromCages) — di dalam
+                // transaction yang sama, atomic dengan update status cage.
+                $freshCage->inboundOrder?->syncStatusFromCages();
 
                 // prd.md §2/§3.1/§7: log aktivitas "siapa scan apa, kapan"
                 // — di dalam transaction yang sama, atomic dengan update

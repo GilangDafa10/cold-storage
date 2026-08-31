@@ -42,15 +42,16 @@ class Location extends Model
      * bersama oleh `LaporanOkupansi` (tabel per lokasi) dan
      * `OperationalOverviewWidget` (Dashboard, prd.md §5.5 baris
      * "Dashboard": okupansi (%)), supaya angka di kedua tempat itu tidak
-     * pernah beda sendiri-sendiri. Cuma lokasi aktif yang dihitung —
-     * lokasi nonaktif bukan storage yang benar-benar bisa dipakai, sama
-     * seperti `LocationSuggestionService` cuma menyarankan lokasi aktif.
+     * pernah beda sendiri-sendiri. Cuma lokasi normal (bukan blocked) yang
+     * dihitung — lokasi blocked bukan storage yang benar-benar bisa
+     * dipakai, sama seperti `LocationSuggestionService` yang mengecualikan
+     * lokasi blocked dari saran.
      *
      * @return array{total: int, kosong: int, sebagian: int, penuh: int, persen: float}
      */
     public static function occupancySummary(): array
     {
-        $locations = static::query()->where('status', 'aktif')->withCount(['occupyingCages'])->get();
+        $locations = static::query()->where('status', '!=', 'blocked')->withCount(['occupyingCages'])->get();
 
         $totalKapasitas = $locations->sum('kapasitas');
         $totalTerpakai = $locations->sum('occupying_cages_count');
@@ -69,5 +70,41 @@ class Location extends Model
         return [
             'kapasitas' => 'integer',
         ];
+    }
+
+    /**
+     * Review #1 D-6 (2026-08-31): Master Lokasi dulu cuma tampilkan status
+     * mentah "aktif"/"nonaktif" untuk SEMUA baris, tidak membedakan lokasi
+     * yang kosong dari yang sedang penuh — prd.md §4.4 minta tiga state:
+     * kosong / terisi / blocked. Dua yang pertama BUKAN field manual,
+     * mereka dihitung dari okupansi cage sungguhan supaya tidak pernah bisa
+     * mencong dari data asli (dibanding kalau disimpan manual dan lupa
+     * di-update). `blocked` (dari kolom `status`) tetap satu-satunya bit
+     * manual — dipakai untuk lokasi rusak/maintenance yang sengaja
+     * dikecualikan dari saran putaway, terlepas dari terisi atau tidak.
+     *
+     * Pakai `occupying_cages_count` kalau sudah di-eager-load (withCount),
+     * fallback query relasi langsung kalau belum — supaya method ini aman
+     * dipanggil di konteks mana pun tanpa mewajibkan caller eager-load dulu.
+     */
+    public function occupancyStatus(): string
+    {
+        if ($this->status === 'blocked') {
+            return 'blocked';
+        }
+
+        $occupied = $this->occupying_cages_count ?? $this->occupyingCages()->count();
+
+        return $occupied >= $this->kapasitas ? 'terisi' : 'kosong';
+    }
+
+    public static function occupancyStatusLabel(string $status): string
+    {
+        return match ($status) {
+            'kosong' => 'Kosong',
+            'terisi' => 'Terisi',
+            'blocked' => 'Blocked',
+            default => $status,
+        };
     }
 }

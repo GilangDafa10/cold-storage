@@ -44,10 +44,13 @@ class CustomerResource extends Resource
                 Forms\Components\Textarea::make('alamat')
                     ->columnSpanFull(),
                 Forms\Components\TextInput::make('npwp')
+                    ->label('NPWP')
                     ->maxLength(255),
                 Forms\Components\TextInput::make('pic')
+                    ->label('PIC')
                     ->maxLength(255),
                 Forms\Components\TextInput::make('telp')
+                    ->label('Telepon')
                     ->tel()
                     ->maxLength(255),
             ]);
@@ -62,10 +65,13 @@ class CustomerResource extends Resource
                 Tables\Columns\TextColumn::make('nama')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('npwp')
+                    ->label('NPWP')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('pic')
+                    ->label('PIC')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('telp')
+                    ->label('Telepon')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()

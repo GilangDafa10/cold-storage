@@ -146,4 +146,21 @@ class ScanPutawayTest extends TestCase
         $this->cage->refresh();
         $this->assertEquals(CageStatus::PENDING, $this->cage->status);
     }
+
+    /**
+     * Review #1 D-7 (2026-08-31): status Inbound Order otomatis jadi
+     * 'selesai' begitu semua cage-nya sudah di-putaway (tidak ada lagi yang
+     * PENDING) -- lihat App\Models\InboundOrder::syncStatusFromCages().
+     */
+    public function test_putaway_marks_inbound_order_as_selesai_once_all_cages_stored(): void
+    {
+        $order = $this->cage->inboundOrder;
+        $order->update(['status' => 'proses']);
+
+        Livewire::test(ScanPutaway::class)
+            ->call('scan', 'CG-TEST-0001')
+            ->call('scan', $this->suggested->kode);
+
+        $this->assertEquals('selesai', $order->fresh()->status);
+    }
 }

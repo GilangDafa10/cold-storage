@@ -73,6 +73,24 @@ class LaporanStockByLocationTest extends TestCase
             ->assertCanNotSeeTableRecords([$pending, $out]);
     }
 
+    /**
+     * Review #1 D-1 (2026-08-31): kolom ini dulu narik dari palletType.nama
+     * ("Pallet Kayu Standar") -- salah sumber, prd.md §8.1 minta angka
+     * standar dus/palet dari master produk.
+     */
+    public function test_pallet_denomination_column_reads_from_product_not_pallet_type(): void
+    {
+        $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
+        $product = Product::create([
+            'customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji',
+            'uom' => 'dus', 'pallet_denomination' => 48,
+        ]);
+        $cage = $this->makeCage(['product' => $product]);
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->assertTableColumnStateSet('product.pallet_denomination', 48, $cage);
+    }
+
     public function test_qty_available_is_zero_when_stock_status_not_normal(): void
     {
         $held = $this->makeCage(['stock_status' => 'Hold', 'jumlah_dus_sisa' => 7]);
