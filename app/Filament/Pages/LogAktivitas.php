@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Models\ActivityLog;
+use App\Models\User;
+use Filament\Forms\Components\DatePicker;
+use Filament\Pages\Page;
+use Filament\Tables;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Log Aktivitas (Review #1 T-9, 2026-08-31) — layar viewer untuk tabel
+ * `activity_logs` (prd.md §2/§3.1/§7: "siapa input/scan apa, kapan").
+ * Tabel & hook penulisannya sudah ada sejak Fase 0 (App\Services\ActivityLogger,
+ * dihubungkan ke write-path Developer A: Penimbangan & Scan Putaway), tapi
+ * belum pernah ada layar untuk MELIHATNYA sampai sekarang — /admin/activity-logs
+ * 404 sebelum ini.
+ *
+ * Catatan penting (sama seperti komentar ActivityLogger): write-path
+ * Developer B (Scan Pick, Scan Gate-Out, Invoicing) BELUM dihubungkan ke
+ * ActivityLogger — jadi layar ini sekarang cuma akan menampilkan aktivitas
+ * sisi A. Itu bukan bug layar ini (dia cuma baca apa yang ada), itu gap
+ * terpisah di titik tulis B yang di luar scope perbaikan ini.
+ */
+class LogAktivitas extends Page implements HasTable
+{
+    use InteractsWithTable;
+
+    /**
+     * Sensitivitas setara Pengaturan — log aktivitas termasuk siapa
+     * hapus/override apa, bukan info operasional harian biasa.
+     */
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->role?->canManageUsersAndRates() ?? false;
+    }
+
+    protected static ?string $navigationIcon = 'heroicon-o-clock';
+
+    protected static ?string $navigationGroup = 'Pengaturan';
+
+    protected static ?string $navigationLabel = 'Log Aktivitas';
+
+    protected static ?string $title = 'Log Aktivitas';
+
+    protected static string $view = 'filament.pages.log-aktivitas';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn () => ActivityLog::query()->with('user'))
+            ->columns([
+                Tables\Columns\TextColumn::make('waktu')
+                    ->label('Waktu')
+                    ->dateTime('d/m/Y H:i:s')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('user.name')
+                    ->label('User')
+                    ->placeholder('—')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('aksi')
+                    ->label('Aksi')
+                    ->badge()
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('tabel')
+                    ->label('Tabel')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('record_id')
+                    ->label('Record ID')
+                    ->numeric(),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('user_id')
+                    ->label('User')
+                    ->options(fn () => User::pluck('name', 'id')),
+                Tables\Filters\SelectFilter::make('aksi')
+                    ->options(fn () => ActivityLog::query()->distinct()->orderBy('aksi')->pluck('aksi', 'aksi')),
+                Tables\Filters\Filter::make('waktu')
+                    ->form([
+                        DatePicker::make('dari')->label('Dari'),
+                        DatePicker::make('sampai')->label('Sampai'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->whereDate('waktu', '>=', $date))
+                            ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->whereDate('waktu', '<=', $date));
+                    }),
+            ])
+            ->defaultSort('waktu', 'desc');
+    }
+}

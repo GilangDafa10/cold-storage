@@ -52,6 +52,14 @@ class StockMovement extends Model
      * (B) menulis string pendek literal (`'pick'`). Bukan bug, cuma dua
      * konvensi berbeda yang sudah ada & dites di masing-masing sisi
      * (tidak diubah di sini, cukup ditangani saat menampilkan).
+     *
+     * Review #1 D-4 (2026-08-31): sebelum ini label sudah "ramah" secara
+     * kata-kata ("Inbound Order #7") tapi angkanya MASIH `ref_id` mentah
+     * (primary key database), bukan nomor dokumen yang dipakai user di
+     * layar lain (IN-260826-0002 / OUT-260826-0001) -- setengah perbaikan.
+     * Sekarang resolve ke nomor dokumen sungguhan; fallback ke bentuk lama
+     * kalau baris rujukannya sudah terhapus (data historis tidak boleh
+     * hilang cuma karena lookup gagal).
      */
     public function referenceLabel(): ?string
     {
@@ -59,10 +67,18 @@ class StockMovement extends Model
             return null;
         }
 
-        return match (true) {
-            str_contains($this->ref_type, 'InboundOrder') => "Inbound Order #{$this->ref_id}",
-            $this->ref_type === 'pick' => "Pick #{$this->ref_id}",
-            default => "{$this->ref_type} #{$this->ref_id}",
-        };
+        if (str_contains($this->ref_type, 'InboundOrder')) {
+            $no = InboundOrder::find($this->ref_id)?->no;
+
+            return $no ?? "Inbound Order #{$this->ref_id}";
+        }
+
+        if ($this->ref_type === 'pick') {
+            $no = Pick::find($this->ref_id)?->outboundOrder?->no;
+
+            return $no ?? "Pick #{$this->ref_id}";
+        }
+
+        return "{$this->ref_type} #{$this->ref_id}";
     }
 }

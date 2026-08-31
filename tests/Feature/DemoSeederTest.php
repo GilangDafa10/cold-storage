@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Cage;
 use App\Models\InboundOrder;
+use App\Models\StockMovement;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,5 +37,34 @@ class DemoSeederTest extends TestCase
         $this->assertSame(0, InboundOrder::whereNull('container_no')->count(), 'Semua order demo harus punya No. Container');
         $this->assertSame(0, InboundOrder::whereNull('asn_no')->count(), 'Semua order demo harus punya No. ASN');
         $this->assertSame(0, Cage::whereNull('expiry_date')->count(), 'Semua cage demo harus punya Expiry Date');
+    }
+
+    /**
+     * Review #1 D-3 (2026-08-31): 7 dari 8 cage demo dibuat langsung lewat
+     * Cage::create() (melompati Penimbangan), jadi tidak pernah menulis
+     * stock_movements tipe IN yang menyertainya -- Movement Log tampil
+     * timpang (banyak cage, cuma 1 baris "Masuk"). Setiap cage sekarang
+     * harus punya persis 1 baris IN dengan dus/berat yang cocok.
+     */
+    public function test_every_seeded_cage_has_a_matching_in_movement(): void
+    {
+        User::factory()->supervisor()->create();
+
+        (new DemoSeeder())->run();
+
+        $cages = Cage::all();
+        $this->assertGreaterThan(0, $cages->count());
+
+        foreach ($cages as $cage) {
+            $inMovements = StockMovement::where('cage_id', $cage->id)->where('tipe', 'IN')->get();
+
+            $this->assertCount(1, $inMovements, "Cage {$cage->cage_id} harus punya tepat 1 baris movement IN");
+            // Bandingkan ke berat SAAT DIBUAT (dus_awal x berat_per_dus),
+            // BUKAN net_kg cage saat ini -- itu bisa berubah kalau cage-nya
+            // sempat kena partial/full pick di seedOutboundFlow() (perilaku
+            // benar: baris IN adalah catatan historis, bukan snapshot live).
+            $expectedNetKgSaatMasuk = round($cage->jumlah_dus_awal * (float) $cage->product->berat_per_dus, 2);
+            $this->assertEqualsWithDelta($expectedNetKgSaatMasuk, (float) $inMovements->first()->net_kg, 0.01);
+        }
     }
 }

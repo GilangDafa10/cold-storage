@@ -171,7 +171,9 @@ class InboundOrderResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            // Review #1 T-2 (2026-08-31): daftar cage milik order ini,
+            // sebelumnya tidak ada di sini sama sekali.
+            RelationManagers\CagesRelationManager::class,
         ];
     }
 

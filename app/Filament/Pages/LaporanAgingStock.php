@@ -99,6 +99,15 @@ class LaporanAgingStock extends Page implements HasTable
                         );
                     }),
             ])
+            // Review #1 T-2 (2026-08-31): link ke detail Cage, sama seperti
+            // LaporanStockByLocation.
+            ->actions([
+                Tables\Actions\Action::make('lihatDetail')
+                    ->label('Detail')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->url(fn (Cage $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record])),
+            ])
             // Tgl masuk paling lama duluan = umur paling tua duluan, dasar
             // kontrol FIFO (prd.md §5.5) — proxy ke kolom asli tgl_masuk
             // karena aging_hari adalah nilai turunan, bukan kolom DB.

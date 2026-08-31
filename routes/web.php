@@ -21,6 +21,28 @@ Route::get('/', function () {
 // spekulasi, sudah diverifikasi langsung 404 di https://intern.getcore.id.
 $basePath = rtrim((string) parse_url((string) config('app.url'), PHP_URL_PATH), '/');
 
+// Review #1 T-10 (2026-08-31): `cold-storage/admin/login` jalan, tapi
+// `cold-storage/login` dan bare `cold-storage` 404 -- panel Filament
+// didaftarkan di path 'cold-storage/admin' (AdminPanelProvider::path(),
+// literal hardcode, TIDAK diturunkan dari $basePath di atas -- itu konsep
+// beda, $basePath dari APP_URL cuma dipakai buat prefix rute web.php biasa
+// supaya cocok subpath yang diteruskan nginx production). Dua URL pendek
+// yang wajar diketik/dibookmark user itu tidak pernah otomatis kena.
+// Cuma tambah redirect -- SENGAJA TIDAK mengubah path panel itu sendiri
+// (blast radius terlalu besar, mengubah SEMUA URL admin yang sudah
+// dipakai/di-bookmark). Dites lewat literal 'cold-storage' (bukan lewat
+// $basePath) supaya jalan di local/test JUGA, bukan cuma production --
+// path panel tetap 'cold-storage/admin' di semua environment.
+Route::get('cold-storage', function () {
+    return redirect(auth()->check()
+        ? \Filament\Facades\Filament::getPanel('admin')->getUrl()
+        : route('filament.admin.auth.login'));
+});
+
+Route::get('cold-storage/login', function () {
+    return redirect()->route('filament.admin.auth.login');
+});
+
 Route::prefix($basePath)->group(function () {
     // Cetak Label Cage (screen 11) — dipanggil dari App\Filament\Pages\Penimbangan.
     // Butuh login (guard 'web', sama dengan panel Filament admin) supaya tidak

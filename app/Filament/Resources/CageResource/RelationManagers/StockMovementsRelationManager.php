@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Filament\Resources\CageResource\RelationManagers;
+
+use App\Models\StockMovement;
+use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables;
+use Filament\Tables\Table;
+
+/**
+ * Riwayat movement (masuk/keluar) cage ini — bagian dari T-2 "lihat
+ * riwayatnya" di halaman detail Cage. Read-only (tidak ada create/edit di
+ * sini, stock_movements cuma ditulis lewat Penimbangan/PartialPickService,
+ * lihat kontrak §5/§7).
+ */
+class StockMovementsRelationManager extends RelationManager
+{
+    protected static string $relationship = 'stockMovements';
+
+    protected static ?string $title = 'Riwayat Movement';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->recordTitleAttribute('id')
+            ->columns([
+                Tables\Columns\TextColumn::make('tanggal')
+                    ->label('Tanggal')
+                    ->date('d/m/Y')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('tipe')
+                    ->badge()
+                    ->color(fn (string $state) => $state === 'IN' ? 'success' : 'danger')
+                    ->formatStateUsing(fn (string $state) => $state === 'IN' ? 'Masuk' : 'Keluar'),
+                Tables\Columns\TextColumn::make('dus')
+                    ->label('Jml Dus')
+                    ->numeric(),
+                Tables\Columns\TextColumn::make('net_kg')
+                    ->label('Berat (kg)')
+                    ->numeric(),
+                Tables\Columns\TextColumn::make('referensi')
+                    ->label('Referensi')
+                    ->state(fn (StockMovement $record) => $record->referenceLabel() ?? '-'),
+                Tables\Columns\TextColumn::make('user.name')
+                    ->label('User')
+                    ->placeholder('—'),
+            ])
+            ->defaultSort('tanggal', 'desc')
+            ->headerActions([])
+            ->actions([])
+            ->bulkActions([]);
+    }
+}

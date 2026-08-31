@@ -10,7 +10,6 @@ use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -46,11 +45,16 @@ class AdminPanelProvider extends PanelProvider
             // worker tidak jalan -> tabel notifications hilang -> panel
             // tidak render notifikasinya sama sekali).
             ->databaseNotifications()
+            // Review #1 T-3 (2026-08-31): Dashboard dulu tampil widget
+            // bawaan Filament (kartu "Welcome" + kartu branding
+            // "filament v3.3.54" berlink Documentation/GitHub) -- branding
+            // framework yang sebaiknya tidak dilihat pemilik proyek.
+            // OperationalOverviewWidget & StockByCustomerWidget (isi
+            // sungguhan Dashboard: total cage, okupansi, inbound/outbound
+            // hari ini, expiry, berat per customer -- prd.md §5.5) sudah
+            // otomatis kepasang lewat discoverWidgets() di atas, tidak
+            // perlu didaftarkan manual lagi di sini.
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
-            ->widgets([
-                Widgets\AccountWidget::class,
-                Widgets\FilamentInfoWidget::class,
-            ])
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
