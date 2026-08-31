@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
@@ -68,6 +70,58 @@ class AppServiceProvider extends ServiceProvider
             // file-serving route directly instead of relying on it.
             Route::get($basePath.'/livewire/livewire.js', [FrontendAssets::class, 'returnJavaScriptAsFile']);
             Route::get($basePath.'/livewire/livewire.min.js', [FrontendAssets::class, 'returnJavaScriptAsFile']);
+        }
+
+        $this->applySettingsOverridesToPrintConfig();
+    }
+
+    /**
+     * Review #1 T-5 (2026-08-31): config/print.php sendiri sudah menandai
+     * "kalau nanti dibuatkan layar setting, tinggal baca dari DB lalu
+     * fallback ke sini" -- ini implementasinya. Override config('print.*')
+     * SEKALI di sini (bukan di tiap file yang baca config('print.*') satu-
+     * satu) supaya SEMUA PDF (Label Cage/Tanda Terima milik A, Surat
+     * Jalan/Invoice milik B) otomatis ikut terupdate tanpa menyentuh
+     * file masing-masing. Cuma override field yang sungguhan diisi admin
+     * (non-blank) -- field kosong tetap fallback ke .env/default lama.
+     *
+     * Dibungkus try/catch + Schema::hasTable() guard: kode ini jalan di
+     * SETIAP request/command (termasuk sebelum migration `settings` pernah
+     * dijalankan, mis. fresh install atau `php artisan migrate` itu
+     * sendiri) -- tidak boleh bikin seluruh aplikasi crash cuma karena
+     * tabel ini belum/tidak ada.
+     */
+    private function applySettingsOverridesToPrintConfig(): void
+    {
+        try {
+            if (! Schema::hasTable('settings')) {
+                return;
+            }
+
+            $setting = Setting::query()->first();
+
+            if (! $setting) {
+                return;
+            }
+
+            $overrides = array_filter([
+                'print.company.name' => $setting->company_name,
+                'print.company.address' => $setting->company_address,
+                'print.company.phone' => $setting->company_phone,
+                'print.company.logo_path' => $setting->company_logo_path,
+                'print.margin.top' => $setting->margin_top_mm,
+                'print.margin.right' => $setting->margin_right_mm,
+                'print.margin.bottom' => $setting->margin_bottom_mm,
+                'print.margin.left' => $setting->margin_left_mm,
+            ], fn ($value) => filled($value));
+
+            if ($overrides !== []) {
+                config($overrides);
+            }
+        } catch (\Throwable $e) {
+            // DB belum bisa diakses (mis. artisan command sebelum .env
+            // lengkap) -- diam-diam fallback ke config/print.php statis,
+            // bukan alasan seluruh aplikasi 500.
         }
     }
 

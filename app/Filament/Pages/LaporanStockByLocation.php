@@ -132,6 +132,15 @@ class LaporanStockByLocation extends Page implements HasTable
                         );
                     }),
             ])
+            // Review #1 T-2 (2026-08-31): "Klik cage → lihat detailnya" --
+            // dulu semua sel di laporan ini teks statis, tidak bisa diklik.
+            ->actions([
+                Tables\Actions\Action::make('lihatDetail')
+                    ->label('Detail')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->url(fn (Cage $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record])),
+            ])
             ->defaultSort('tgl_masuk');
     }
 }

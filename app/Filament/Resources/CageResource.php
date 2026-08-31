@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\CageStatus;
+use App\Filament\Resources\CageResource\Pages;
+use App\Filament\Resources\CageResource\RelationManagers\StockMovementsRelationManager;
+use App\Models\Cage;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use Filament\Forms\Form;
+use Filament\Infolists\Components\Section as InfolistSection;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Infolist;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+
+/**
+ * Review #1 T-2 (2026-08-31): "Belum ada halaman Cage — /admin/cages →
+ * 404" adalah akar dari sebagian besar keterputusan alur yang ditemukan
+ * review (Inbound → Putaway → Outbound → Invoice tidak saling terhubung).
+ * Cage adalah objek pusat sistem ini — lahir di Inbound, disimpan lewat
+ * Putaway, diambil lewat Outbound, jadi dasar Invoice — tapi sebelum ini
+ * cuma muncul sebagai baris di berbagai laporan yang tidak saling menunjuk.
+ *
+ * Sengaja READ-ONLY (list + view, TIDAK ada create/edit/delete) — cage
+ * cuma boleh lahir lewat Penimbangan dan berubah status lewat Scan
+ * Putaway/Pick/Gate-Out/PartialPickService (kontrak state machine di
+ * CLAUDE.md §2), bukan lewat form CRUD generik yang bisa menabrak state
+ * machine itu. Resource ini murni titik pusat untuk MELIHAT, bukan
+ * mengubah.
+ *
+ * Belum menyambungkan link dari layar Pick List/Invoice (Developer B) ke
+ * sini -- itu perlu koordinasi terpisah dengan B (CLAUDE.md §2), TIDAK
+ * dikerjakan sepihak di sini. Sudah disambungkan dari layar-layar A:
+ * Laporan Stock by Location, Laporan Aging Stock, Cetak Label Cage.
+ */
+class CageResource extends Resource
+{
+    protected static ?string $model = Cage::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-archive-box-arrow-down';
+
+    protected static ?string $navigationGroup = 'Inbound';
+
+    protected static ?string $navigationLabel = 'Daftar Cage';
+
+    protected static ?string $modelLabel = 'Cage';
+
+    protected static ?string $pluralModelLabel = 'Cage';
+
+    public static function form(Form $form): Form
+    {
+        // Sengaja kosong -- tidak ada create/edit page (lihat docblock class).
+        return $form->schema([]);
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist
+            ->schema([
+                InfolistSection::make('Identitas')
+                    ->schema([
+                        TextEntry::make('cage_id')->label('Cage ID')->fontFamily('mono'),
+                        TextEntry::make('status')
+                            ->badge()
+                            ->formatStateUsing(fn (CageStatus $state) => $state->label())
+                            ->color(fn (CageStatus $state) => match ($state) {
+                                CageStatus::PENDING => 'gray',
+                                CageStatus::STORED => 'success',
+                                CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
+                                CageStatus::OUT => 'danger',
+                            }),
+                        TextEntry::make('stock_status')->label('Status Stock'),
+                        TextEntry::make('customer.nama')->label('Customer'),
+                        TextEntry::make('product.kode')->label('SKU'),
+                        TextEntry::make('product.deskripsi')->label('Produk'),
+                        TextEntry::make('lot_no')->label('Lot Number'),
+                        TextEntry::make('expiry_date')->label('Expiry Date')->date('d/m/Y')->placeholder('—'),
+                        TextEntry::make('inboundOrder.no')->label('No. Inbound Order'),
+                        TextEntry::make('location.kode')->label('Lokasi Saat Ini')->placeholder('— (belum di-putaway / sudah keluar)'),
+                    ])->columns(3),
+
+                InfolistSection::make('Isi & Berat')
+                    ->schema([
+                        TextEntry::make('palletType.nama')->label('Jenis Palet'),
+                        TextEntry::make('jumlah_dus_awal')->label('Jumlah Dus Awal'),
+                        TextEntry::make('jumlah_dus_sisa')->label('Jumlah Dus Sisa'),
+                        TextEntry::make('gross_kg')->label('Berat Kotor (kg)')->numeric(2),
+                        TextEntry::make('tare_kg')->label('Tare (kg)')->numeric(2),
+                        TextEntry::make('net_kg')->label('Berat Bersih (kg)')->numeric(2),
+                        TextEntry::make('tgl_masuk')->label('Tanggal Masuk')->date('d/m/Y'),
+                        TextEntry::make('tgl_keluar')->label('Tanggal Keluar')->date('d/m/Y')->placeholder('— (masih di gudang)'),
+                    ])->columns(4),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\TextColumn::make('cage_id')
+                    ->label('Cage ID')
+                    ->searchable()
+                    ->fontFamily('mono'),
+                Tables\Columns\TextColumn::make('customer.nama')
+                    ->label('Customer')
+                    ->sortable()
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('product.kode')
+                    ->label('SKU')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('lot_no')
+                    ->label('Lot Number')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('location.kode')
+                    ->label('Lokasi')
+                    ->placeholder('—'),
+                Tables\Columns\TextColumn::make('jumlah_dus_sisa')
+                    ->label('Dus Sisa')
+                    ->numeric()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('net_kg')
+                    ->label('Berat Bersih (kg)')
+                    ->numeric()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('tgl_masuk')
+                    ->label('Tanggal Masuk')
+                    ->date('d/m/Y')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->formatStateUsing(fn (CageStatus $state) => $state->label())
+                    ->color(fn (CageStatus $state) => match ($state) {
+                        CageStatus::PENDING => 'gray',
+                        CageStatus::STORED => 'success',
+                        CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
+                        CageStatus::OUT => 'danger',
+                    }),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('customer_id')
+                    ->label('Customer')
+                    ->options(fn () => Customer::pluck('nama', 'id')),
+                Tables\Filters\SelectFilter::make('inbound_id')
+                    ->label('Inbound Order')
+                    ->options(fn () => InboundOrder::pluck('no', 'id')),
+                Tables\Filters\SelectFilter::make('status')
+                    ->options(fn () => collect(CageStatus::cases())->mapWithKeys(
+                        fn (CageStatus $s) => [$s->value => $s->label()]
+                    )),
+            ])
+            ->actions([
+                Tables\Actions\ViewAction::make(),
+                Tables\Actions\Action::make('cetakLabel')
+                    ->label('Cetak Label')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (Cage $record) => route('cages.label', $record))
+                    ->openUrlInNewTab(),
+            ])
+            ->defaultSort('tgl_masuk', 'desc');
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            StockMovementsRelationManager::class,
+        ];
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListCages::route('/'),
+            'view' => Pages\ViewCage::route('/{record}'),
+        ];
+    }
+}

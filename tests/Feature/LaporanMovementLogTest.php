@@ -63,7 +63,7 @@ class LaporanMovementLogTest extends TestCase
             'ref_id' => $order->id,
         ], $movementOverrides));
 
-        return [$cage, $movement, $customer, $product];
+        return [$cage, $movement, $customer, $product, $order];
     }
 
     public function test_shows_in_and_out_movements(): void
@@ -84,10 +84,28 @@ class LaporanMovementLogTest extends TestCase
             ->assertCanSeeTableRecords(StockMovement::all());
     }
 
-    public function test_reference_label_handles_both_ref_type_conventions(): void
+    /**
+     * Review #1 D-4 (2026-08-31): referenceLabel() dulu "ramah" secara kata
+     * ("Inbound Order #7") tapi angkanya masih ref_id mentah (PK database),
+     * bukan nomor dokumen (IN-.../OUT-...) yang dipakai user di layar lain.
+     */
+    public function test_reference_label_resolves_to_document_number_not_raw_id(): void
     {
-        [, $movementIn] = $this->makeCageWithMovement();
-        $this->assertSame("Inbound Order #{$movementIn->ref_id}", $movementIn->referenceLabel());
+        [$cage, $movementIn, , $product, $order] = $this->makeCageWithMovement();
+        $this->assertSame($order->no, $movementIn->referenceLabel());
+        $this->assertStringStartsWith('IN-', $movementIn->referenceLabel());
+
+        $outboundOrder = \App\Models\OutboundOrder::create([
+            'customer_id' => $order->customer_id, 'tanggal' => now(),
+            'tujuan' => 'Uji', 'no_kendaraan' => 'B 1 UJI', 'status' => 'proses',
+        ]);
+        $outboundLine = \App\Models\OutboundLine::create([
+            'outbound_id' => $outboundOrder->id, 'product_id' => $product->id, 'qty_diminta' => 1, 'uom' => 'dus',
+        ]);
+        $pick = \App\Models\Pick::create([
+            'outbound_id' => $outboundOrder->id, 'outbound_line_id' => $outboundLine->id, 'cage_id' => $cage->id,
+            'dus_rencana' => 1,
+        ]);
 
         $movementOut = StockMovement::create([
             'cage_id' => $movementIn->cage_id,
@@ -96,9 +114,24 @@ class LaporanMovementLogTest extends TestCase
             'net_kg' => 10,
             'tanggal' => now(),
             'ref_type' => 'pick',
-            'ref_id' => 42,
+            'ref_id' => $pick->id,
         ]);
-        $this->assertSame('Pick #42', $movementOut->referenceLabel());
+        $this->assertSame($outboundOrder->no, $movementOut->referenceLabel());
+        $this->assertStringStartsWith('OUT-', $movementOut->referenceLabel());
+    }
+
+    public function test_reference_label_falls_back_to_raw_id_when_referenced_row_is_gone(): void
+    {
+        $movementOut = StockMovement::create([
+            'cage_id' => $this->makeCageWithMovement()[0]->id,
+            'tipe' => 'OUT',
+            'dus' => 1,
+            'net_kg' => 10,
+            'tanggal' => now(),
+            'ref_type' => 'pick',
+            'ref_id' => 999999,
+        ]);
+        $this->assertSame('Pick #999999', $movementOut->referenceLabel());
     }
 
     public function test_customer_filter_narrows_results(): void

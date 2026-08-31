@@ -12,6 +12,7 @@ use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\RateCard;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\RateCardMethod;
 use App\Services\FifoService;
@@ -54,7 +55,7 @@ class DemoSeeder extends Seeder
             $locations = $this->seedLocations();
             $this->seedRateCards($customers);
 
-            $cages = $this->seedCages($customers, $products, $palletTypes, $locations);
+            $cages = $this->seedCages($customers, $products, $palletTypes, $locations, $actor);
             $this->seedOutboundFlow($customers, $products, $cages, $actor);
             $this->seedInvoices($customers);
         });
@@ -173,46 +174,46 @@ class DemoSeeder extends Seeder
     /**
      * @return array<string, Cage> kunci cocok dengan narasi di seedOutboundFlow()
      */
-    protected function seedCages(array $c, array $p, array $pt, array $loc): array
+    protected function seedCages(array $c, array $p, array $pt, array $loc, ?User $actor): array
     {
         $cages = [];
 
         $cages['pending'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], null, [
             'jumlah_dus_awal' => 25, 'status' => CageStatus::PENDING, 'tgl_masuk' => now(),
-        ]);
+        ], $actor);
 
         $cages['ayam_baru'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], $loc['A-01-1'], [
             'jumlah_dus_awal' => 25, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(6),
-        ]);
+        ], $actor);
 
         $cages['nugget_hold'] = $this->makeCage($c['srf'], $p['nugget'], $pt['plastik'], $loc['A-02-1'], [
             'jumlah_dus_awal' => 20, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(2), 'stock_status' => 'Hold',
-        ]);
+        ], $actor);
 
         $cages['ayam_lama'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], $loc['A-03-1'], [
             'jumlah_dus_awal' => 18, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(15),
-        ]);
+        ], $actor);
 
         $cages['udang'] = $this->makeCage($c['bns'], $p['udang'], $pt['kayu'], $loc['B-01-1'], [
             'jumlah_dus_awal' => 20, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(33),
-        ]);
+        ], $actor);
 
         $cages['cumi'] = $this->makeCage($c['bns'], $p['cumi'], $pt['plastik'], $loc['B-02-1'], [
             'jumlah_dus_awal' => 30, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(12),
-        ]);
+        ], $actor);
 
         $cages['sosis'] = $this->makeCage($c['cgs'], $p['sosis'], $pt['plastik'], $loc['B-03-1'], [
             'jumlah_dus_awal' => 15, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(40),
-        ]);
+        ], $actor);
 
         $cages['keju'] = $this->makeCage($c['cgs'], $p['keju'], $pt['plastik'], $loc['B-04-1'], [
             'jumlah_dus_awal' => 15, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(50),
-        ]);
+        ], $actor);
 
         return $cages;
     }
 
-    protected function makeCage(Customer $customer, Product $product, PalletType $palletType, ?Location $location, array $overrides): Cage
+    protected function makeCage(Customer $customer, Product $product, PalletType $palletType, ?Location $location, array $overrides, ?User $actor = null): Cage
     {
         $tglMasuk = Carbon::parse($overrides['tgl_masuk']);
         $datePart = $tglMasuk->format('ymd');
@@ -236,7 +237,7 @@ class DemoSeeder extends Seeder
         $netKg = round($dusAwal * (float) $product->berat_per_dus, 2);
         $grossKg = round($netKg + (float) $palletType->tare_kg, 2);
 
-        return Cage::create(array_merge([
+        $cage = Cage::create(array_merge([
             'cage_id' => $cageId,
             'barcode' => $cageId,
             'inbound_id' => $inbound->id,
@@ -256,6 +257,25 @@ class DemoSeeder extends Seeder
             'stock_status' => 'Normal',
             'location_id' => $location?->id,
         ], $overrides));
+
+        // Review #1 D-3 (2026-08-31): cage demo dulu dibuat langsung lewat
+        // Cage::create(), melompati App\Filament\Pages\Penimbangan yang
+        // sesungguhnya (kode produksinya SUDAH BENAR, selalu nulis baris
+        // ini -- lihat Penimbangan::create()) -- efeknya Movement Log demo
+        // cuma punya 1 baris "Masuk" walau ada 8 cage. Kontrak kolom
+        // disamakan persis dengan Penimbangan (AGENTS-developer-A.md §5/§7).
+        StockMovement::create([
+            'cage_id' => $cage->id,
+            'tipe' => 'IN',
+            'dus' => $cage->jumlah_dus_sisa,
+            'net_kg' => $cage->net_kg,
+            'tanggal' => $tglMasuk->toDateString(),
+            'ref_type' => InboundOrder::class,
+            'ref_id' => $inbound->id,
+            'user_id' => $actor?->id,
+        ]);
+
+        return $cage;
     }
 
     protected function seedOutboundFlow(array $c, array $p, array $cages, User $actor): void

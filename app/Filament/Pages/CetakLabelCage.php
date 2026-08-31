@@ -101,6 +101,13 @@ class CetakLabelCage extends Page implements HasTable
                     )),
             ])
             ->actions([
+                // Review #1 T-2 (2026-08-31): link ke halaman detail Cage
+                // baru (identitas, riwayat movement) -- lihat CageResource.
+                Tables\Actions\Action::make('lihatDetail')
+                    ->label('Lihat Detail')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->url(fn (Cage $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record])),
                 Tables\Actions\Action::make('cetakLabel')
                     ->label('Cetak Label')
                     ->icon('heroicon-o-printer')
