@@ -76,7 +76,7 @@ class CetakLabelCage extends Page implements HasTable
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tgl_masuk')
                     ->label('Tanggal Masuk')
-                    ->date()
+                    ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()

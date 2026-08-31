@@ -219,10 +219,16 @@ class DemoSeeder extends Seeder
         $sequence = str_pad((string) (Cage::where('cage_id', 'like', "CG-{$datePart}-%")->count() + 1), 4, '0', STR_PAD_LEFT);
         $cageId = "CG-{$datePart}-{$sequence}";
 
+        // Review #1 D-2 (2026-08-31): No. Container/ASN dulu kosong di sini
+        // -- fitur "Laporan Inbound"-nya sendiri sudah benar (kolomnya ada,
+        // narik dari sini), cuma data demo yang tidak mengisinya, sampai
+        // terlihat seperti kolom yang tidak berfungsi.
         $inbound = InboundOrder::create([
             'customer_id' => $customer->id,
             'supplier' => 'Supplier Utama',
             'tanggal' => $tglMasuk,
+            'container_no' => 'CNTR-'.$customer->kode.'-'.$datePart,
+            'asn_no' => 'ASN-'.$datePart.'-'.$sequence,
             'status' => 'proses',
         ]);
 
@@ -242,6 +248,11 @@ class DemoSeeder extends Seeder
             'tare_kg' => $palletType->tare_kg,
             'net_kg' => $netKg,
             'lot_no' => 'LOT-'.$tglMasuk->format('ymd'),
+            // Review #1 D-2: Expiry Date dulu kosong di sini juga -- default
+            // 12 bulan dari tgl_masuk (asumsi umur simpan beku generik,
+            // gampang di-override lewat $overrides per cage kalau perlu
+            // skenario "mendekati expiry" spesifik nanti).
+            'expiry_date' => $tglMasuk->copy()->addMonths(12),
             'stock_status' => 'Normal',
             'location_id' => $location?->id,
         ], $overrides));

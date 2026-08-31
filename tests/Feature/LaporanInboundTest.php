@@ -104,6 +104,24 @@ class LaporanInboundTest extends TestCase
             ->assertCanNotSeeTableRecords([$orderOld]);
     }
 
+    /**
+     * Review #1 3.1/3.3 (2026-08-31): kolom tanggal dulu tampil format
+     * default Filament ("Aug 26, 2026", beda dari Invoice/Laporan Outbound/
+     * PDF yang sudah pakai d/m/Y), dan kolom status tampil huruf kecil
+     * mentah ("proses") tanpa formatStateUsing().
+     */
+    public function test_tanggal_and_status_columns_are_formatted_not_raw(): void
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $order = $this->makeOrderWithCages($customer, 1, [
+            'tanggal' => '2026-08-26', 'status' => 'proses',
+        ]);
+
+        Livewire::test(LaporanInbound::class)
+            ->assertTableColumnFormattedStateSet('tanggal', '26/08/2026', $order)
+            ->assertTableColumnFormattedStateSet('status', 'Proses', $order);
+    }
+
     public function test_export_pdf_action_returns_valid_pdf(): void
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
