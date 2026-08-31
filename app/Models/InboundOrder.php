@@ -64,6 +64,23 @@ class InboundOrder extends Model
     }
 
     /**
+     * Review #1 3.3 (2026-08-31): kolom status di InboundOrderResource dan
+     * LaporanInbound dulu tampil huruf kecil mentah ("draft", "proses",
+     * "selesai") karena tidak ada formatStateUsing() — satu titik label di
+     * sini supaya dua tempat itu (dan siapa pun berikutnya) tidak duplikasi
+     * match() yang sama.
+     */
+    public static function statusLabel(string $status): string
+    {
+        return match ($status) {
+            'draft' => 'Draft',
+            'proses' => 'Proses',
+            'selesai' => 'Selesai',
+            default => ucfirst($status),
+        };
+    }
+
+    /**
      * Review #1 D-7 (2026-08-31): status order dulu 100% dropdown manual --
      * kedelapan order demo yang diperiksa reviewer masih "proses" walau
      * cage-nya sudah keluar semua, karena tidak ada yang gerakkan tangan.

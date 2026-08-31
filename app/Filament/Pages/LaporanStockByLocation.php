@@ -84,8 +84,8 @@ class LaporanStockByLocation extends Page implements HasTable
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('lot_no')->label('Lot Number'),
-                Tables\Columns\TextColumn::make('expiry_date')->label('Expiry Date')->date(),
-                Tables\Columns\TextColumn::make('inboundOrder.tanggal')->label('Document Date')->date(),
+                Tables\Columns\TextColumn::make('expiry_date')->label('Expiry Date')->date('d/m/Y'),
+                Tables\Columns\TextColumn::make('inboundOrder.tanggal')->label('Document Date')->date('d/m/Y'),
                 Tables\Columns\TextColumn::make('inboundOrder.asn_no')->label('ASN No'),
                 Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric()->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),

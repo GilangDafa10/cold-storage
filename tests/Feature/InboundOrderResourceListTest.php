@@ -30,4 +30,21 @@ class InboundOrderResourceListTest extends TestCase
 
         Livewire::test(ListInboundOrders::class)->assertSuccessful();
     }
+
+    /**
+     * Review #1 3.1/3.3 (2026-08-31): kolom tanggal dulu format default
+     * Filament ("Aug 26, 2026"), kolom status tampil huruf kecil mentah
+     * ("proses") tanpa label.
+     */
+    public function test_tanggal_and_status_columns_are_formatted_not_raw(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => '2026-08-26', 'status' => 'proses']);
+
+        Livewire::test(ListInboundOrders::class)
+            ->assertTableColumnFormattedStateSet('tanggal', '26/08/2026', $order)
+            ->assertTableColumnFormattedStateSet('status', 'Proses', $order);
+    }
 }

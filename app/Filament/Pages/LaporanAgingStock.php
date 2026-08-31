@@ -55,7 +55,7 @@ class LaporanAgingStock extends Page implements HasTable
                 Tables\Columns\TextColumn::make('product.kode')->label('Product')->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Customer')->sortable(),
                 Tables\Columns\TextColumn::make('location.kode')->label('Location'),
-                Tables\Columns\TextColumn::make('tgl_masuk')->label('Tgl Masuk')->date()->sortable(),
+                Tables\Columns\TextColumn::make('tgl_masuk')->label('Tgl Masuk')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('aging_hari')
                     ->label('Aging (Hari)')
                     ->state(fn (Cage $record) => $record->tgl_masuk->startOfDay()->diffInDays(now()->startOfDay()))

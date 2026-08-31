@@ -70,11 +70,14 @@ class LaporanInbound extends Page implements HasTable
                 Tables\Columns\TextColumn::make('no')->label('No. Order')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Customer')->sortable(),
                 Tables\Columns\TextColumn::make('supplier')->label('Supplier'),
-                Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date()->sortable(),
+                Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('container_no')->label('No. Container'),
                 Tables\Columns\TextColumn::make('asn_no')->label('No. ASN'),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
+                    // Review #1 3.3: dulu tampil mentah, sama seperti
+                    // InboundOrderResource — lihat InboundOrder::statusLabel().
+                    ->formatStateUsing(fn (string $state) => InboundOrder::statusLabel($state))
                     ->color(fn (string $state) => match ($state) {
                         'draft' => 'gray',
                         'proses' => 'warning',

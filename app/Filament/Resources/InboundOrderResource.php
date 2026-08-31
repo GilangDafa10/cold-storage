@@ -96,7 +96,10 @@ class InboundOrderResource extends Resource
                 Tables\Columns\TextColumn::make('supplier')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tanggal')
-                    ->date()
+                    // Review #1 3.1: samakan ke d/m/Y — format yang sudah
+                    // jadi konvensi mayoritas di Invoice/Laporan Outbound/
+                    // PDF cetak, bukan default Filament "Aug 26, 2026".
+                    ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('container_no')
                     ->label('No. Container')
@@ -111,6 +114,9 @@ class InboundOrderResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
+                    // Review #1 3.3: dulu tampil mentah "draft"/"proses"/
+                    // "selesai" (huruf kecil semua, tidak ada formatStateUsing).
+                    ->formatStateUsing(fn (string $state) => InboundOrder::statusLabel($state))
                     ->color(fn (string $state): string => match ($state) {
                         'draft' => 'gray',
                         'proses' => 'warning',

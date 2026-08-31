@@ -70,7 +70,8 @@
                                 <tr>
                                     <td class="px-4 py-2 font-mono">{{ $row['cage']->cage_id }}</td>
                                     <td class="px-4 py-2">{{ $row['cage']->product->kode }}</td>
-                                    <td class="px-4 py-2">{{ $row['cage']->tgl_masuk->translatedFormat('d M Y') }}</td>
+                                    {{-- Review #1 3.1: samakan ke d/m/Y, konvensi mayoritas di Invoice/Laporan Outbound/PDF cetak. --}}
+                                    <td class="px-4 py-2">{{ $row['cage']->tgl_masuk->format('d/m/Y') }}</td>
                                     <td class="px-4 py-2">{{ $row['suggested']?->kode ?? '— (tidak ada lokasi kosong)' }}</td>
                                 </tr>
                             @endforeach

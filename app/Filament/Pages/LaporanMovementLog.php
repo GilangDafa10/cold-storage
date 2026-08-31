@@ -74,7 +74,7 @@ class LaporanMovementLog extends Page implements HasTable
         return $table
             ->query(fn () => static::reportQuery())
             ->columns([
-                Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date()->sortable(),
+                Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('cage.cage_id')->label('Cage Number')->fontFamily('mono')->searchable(),
                 Tables\Columns\TextColumn::make('cage.customer.nama')->label('Customer')->sortable(),
                 Tables\Columns\TextColumn::make('cage.product.kode')->label('Produk'),
