@@ -38,6 +38,14 @@ class InvoiceResource extends Resource
                 Forms\Components\Placeholder::make('no')
                     ->label('No. Invoice')
                     ->content(fn (?Invoice $record) => $record?->no),
+                // Review #1 T-6 (2026-09-02): dulu tidak ditampilkan sama
+                // sekali di form -- read-only (bukan Select) karena metode
+                // dipatok saat generate dari rate_cards pelanggan, mengubahnya
+                // di sini akan membuat metode form tidak sinkron dengan cara
+                // baris-baris invoice_lines sudah dihitung.
+                Forms\Components\Placeholder::make('metode')
+                    ->label('Metode')
+                    ->content(fn (?Invoice $record) => $record ? RateCardMethod::from($record->metode)->label() : null),
                 Forms\Components\Select::make('customer_id')
                     ->label('Customer')
                     ->relationship('customer', 'nama')
@@ -49,6 +57,12 @@ class InvoiceResource extends Resource
                 Forms\Components\DatePicker::make('periode_akhir')
                     ->label('Periode Akhir')
                     ->required(),
+                // Review #1 T-6: Subtotal dulu tidak ditampilkan -- read-only
+                // (dihitung Invoice::recalculateTotals() dari SUM(invoice_lines.jumlah),
+                // bukan field yang diisi manual).
+                Forms\Components\Placeholder::make('subtotal')
+                    ->label('Subtotal')
+                    ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->subtotal, 0, ',', '.') : null),
                 Forms\Components\TextInput::make('ppn')
                     ->label('PPN (Rp)')
                     ->numeric()
@@ -61,6 +75,9 @@ class InvoiceResource extends Resource
                             $record->recalculateTotals();
                         }
                     }),
+                Forms\Components\Placeholder::make('total')
+                    ->label('Total')
+                    ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->total, 0, ',', '.') : null),
                 Forms\Components\Select::make('status')
                     ->label('Status')
                     ->options([

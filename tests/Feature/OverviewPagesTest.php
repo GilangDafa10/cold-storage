@@ -92,4 +92,42 @@ class OverviewPagesTest extends TestCase
             ->assertSee('Draft')
             ->assertSee('Piutang Belum Lunas');
     }
+
+    public function test_outstanding_receivables_only_counts_terbit_not_draft_or_lunas(): void
+    {
+        // Review #1 D-5: dulu whereIn(['draft', 'terbit']) -- invoice
+        // Draft belum ditagihkan ke customer jadi belum benar-benar
+        // piutang (prd.md §9.2). Lunas juga harus dikecualikan (sudah
+        // dibayar). Cuma Terbit yang dihitung.
+        $customerA = Customer::create(['kode' => 'CUSTA', 'nama' => 'PT Draft Saja']);
+        $customerB = Customer::create(['kode' => 'CUSTB', 'nama' => 'PT Sudah Terbit']);
+        $customerC = Customer::create(['kode' => 'CUSTC', 'nama' => 'PT Sudah Lunas']);
+
+        $makeInvoice = fn (Customer $customer, string $status, float $total) => Invoice::create([
+            'customer_id' => $customer->id,
+            'no' => 'INV-TEST-'.$customer->kode,
+            'status' => $status,
+            'metode' => 'per_palet_periode',
+            'periode_awal' => now()->toDateString(),
+            'periode_akhir' => now()->addMonth()->toDateString(),
+            'subtotal' => $total,
+            'ppn' => 0,
+            'total' => $total,
+        ]);
+
+        $makeInvoice($customerA, 'draft', 500000);
+        $makeInvoice($customerB, 'terbit', 300000);
+        $makeInvoice($customerC, 'lunas', 700000);
+
+        $component = Livewire::test(InvoicingOverview::class)->assertOk();
+
+        $component->assertSet('outstandingReceivables', 300000.0);
+        $this->assertSame([
+            ['customer' => 'PT Sudah Terbit', 'total' => 300000.0],
+        ], $component->get('outstandingByCustomer')->toArray());
+
+        $component->assertSee('PT Sudah Terbit')
+            ->assertDontSee('PT Draft Saja')
+            ->assertDontSee('PT Sudah Lunas');
+    }
 }

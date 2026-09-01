@@ -103,6 +103,30 @@ class PickListTest extends TestCase
         $this->assertSame('Cage FIFO rusak, dipindah manual', $pick->alasan_override);
     }
 
+    public function test_berat_column_shows_estimate_before_pick_and_actual_after(): void
+    {
+        // Review #1 T-7: prd.md §7.2 minta kolom berat di Pick List, dulu
+        // tidak ada sama sekali. Sebelum discan, berat aktual belum ada --
+        // ditampilkan estimasi (dus_rencana x berat_per_dus, ditandai "≈").
+        // Setelah discan (net_kg_keluar terisi lewat PartialPickService),
+        // berat AKTUAL yang ditampilkan, bukan estimasi lagi.
+        $this->product->update(['berat_per_dus' => 20]);
+
+        $component = Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->call('generate');
+
+        $pick = Pick::where('outbound_id', $this->order->id)->firstOrFail();
+        // OutboundLine minta 5 dus -> estimasi = 5 x 20 kg = 100 kg.
+        $this->assertSame(5, $pick->dus_rencana);
+        $component->assertSee('≈ 100.00 kg');
+
+        $pick->update(['net_kg_keluar' => 95.5]);
+
+        Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->assertSee('95.50 kg')
+            ->assertDontSee('≈ 100.00 kg');
+    }
+
     public function test_override_without_reason_is_rejected(): void
     {
         $otherCage = Cage::create([
