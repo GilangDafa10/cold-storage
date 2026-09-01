@@ -240,6 +240,8 @@ Acuan: `pembagian-tugas.md` §3 tabel "Bersama".
 
 ---
 
+**✅ Review #1 6.3 (2026-09-02) — data Faker dibersihkan dari production:** "Prof. Alize Block — medhurst.cassidy@example.org" (sisa data Faker, role supervisor, `id=5`) masih ada di tabel `users` production sampai poin ini — bukan bug kode (`DemoSeeder.php` tidak pernah membuatnya), murni baris nyasar dari sesi kerja sebelumnya. **Dihapus langsung oleh user** lewat Master Data → User di `intern.getcore.id` (bukan oleh AI agent — penghapusan data permanen di luar batas yang boleh dilakukan agent, sekalipun untuk data yang jelas sampah/demo). Dikonfirmasi hilang lewat 2 cara: query `User::where('email','like','%example.org%')` count 0, dan verifikasi visual di halaman User (5 baris → 4 baris).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
