@@ -20,7 +20,7 @@
                 <strong>Tanggal:</strong> {{ $order->tanggal->format('d/m/Y') }}
             </td>
             <td style="width: 50%; vertical-align: top;">
-                <strong>Customer:</strong> {{ $order->customer->nama }}<br>
+                <strong>Pelanggan:</strong> {{ $order->customer->nama }}<br>
                 <strong>Supplier:</strong> {{ $order->supplier ?? '-' }}<br>
                 <strong>No. Container/Lot:</strong> {{ $order->container_no ?? '-' }} &nbsp;
                 <strong>No. ASN:</strong> {{ $order->asn_no ?? '-' }}

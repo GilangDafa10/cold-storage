@@ -48,6 +48,11 @@ class Penimbangan extends Page implements HasForms
 
     protected static ?string $navigationLabel = 'Penimbangan & Buat Cage';
 
+    // Review #1 3.6 (2026-09-02): URL Inggris, teks layar Indonesia --
+    // slug lama ('penimbangan') di-redirect dari routes/web.php, tidak
+    // 404 begitu saja.
+    protected static ?string $slug = 'weighing';
+
     protected static ?string $title = 'Penimbangan & Buat Cage';
 
     protected static string $view = 'filament.pages.penimbangan';

@@ -42,9 +42,28 @@ class BarcodeScanInputComponentTest extends TestCase
         $this->assertStringContainsString('Arahkan QR/barcode ke dalam kotak', $html);
         $this->assertStringContainsString('Memproses scan...', $html);
         $this->assertStringContainsString('Pilih dari galeri', $html);
-        $this->assertStringContainsString('atau foto QR yang sudah tersimpan', $html);
         $this->assertStringContainsString('handleGalleryImage', $html);
         $this->assertStringContainsString('accept="image/*"', $html);
+    }
+
+    public function test_hid_input_is_primary_and_camera_is_demoted_to_fallback(): void
+    {
+        // Review #1 3.7 (2026-09-02): input HID/ketik manual jadi cara
+        // UTAMA (fokus otomatis, tampil sebagai elemen paling menonjol),
+        // kamera diturunkan jadi opsi kecil bertanda "(cadangan)" -- bukan
+        // tombol besar berwarna primer di paling atas seperti sebelumnya.
+        // Kata "QR" SENGAJA dipertahankan (bukan diganti "Barcode") karena
+        // label cage memang QR sejak T-8 (lihat komentar di blade-nya).
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        $this->assertStringContainsString('$refs.scanInput.focus()', $html);
+        $this->assertStringContainsString('Pakai kamera (cadangan)', $html);
+        $this->assertStringContainsString('Tutup kamera', $html);
+        $this->assertStringContainsString('Scan barcode/QR, atau ketik manual lalu Enter', $html);
+
+        // Tombol kamera tidak lagi pakai styling tombol utama berwarna
+        // (bg-primary-*) -- sekarang cuma teks kecil netral.
+        $this->assertStringNotContainsString('bg-primary-50 px-3 py-2', $html);
     }
 
     public function test_qr_value_is_accepted_by_scan_putaway(): void

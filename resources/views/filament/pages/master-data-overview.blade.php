@@ -7,7 +7,7 @@
                         <x-heroicon-o-users class="h-7 w-7" />
                     </div>
                     <div>
-                        <p class="text-sm text-gray-500 dark:text-gray-400">Customer</p>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">Pelanggan</p>
                         <p class="text-3xl font-bold">{{ $this->totalCustomers }}</p>
                     </div>
                 </div>

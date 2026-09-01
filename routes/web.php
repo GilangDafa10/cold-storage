@@ -61,6 +61,39 @@ Route::prefix($basePath)->group(function () {
 
     // Cetak Surat Jalan (prd.md §5.4/§14) — DRAFT, lihat komentar di
     // OutboundDeliveryNoteController untuk kenapa (belum ada contoh fisik).
-    Route::middleware('auth')->get('/outbound-orders/{outboundOrder}/surat-jalan', [OutboundDeliveryNoteController::class, 'show'])
-        ->name('outbound-orders.surat-jalan');
+    // Review #1 3.6 (2026-09-02): path & nama route diganti dari
+    // 'surat-jalan' (Indonesia) ke 'delivery-note' (Inggris) supaya
+    // konsisten dengan 'receipt' di atas -- URL Inggris, teks layar & isi
+    // dokumennya sendiri tetap Indonesia (cuma path yang berubah). URL
+    // lama tetap jalan lewat redirect di bawah, tidak langsung 404 buat
+    // siapa pun yang sudah simpan/cetak link lama.
+    Route::middleware('auth')->get('/outbound-orders/{outboundOrder}/delivery-note', [OutboundDeliveryNoteController::class, 'show'])
+        ->name('outbound-orders.delivery-note');
+
+    Route::get('/outbound-orders/{outboundOrder}/surat-jalan', fn ($outboundOrder) => redirect()->route('outbound-orders.delivery-note', $outboundOrder));
 });
+
+// Review #1 3.6: layar admin custom (Penimbangan, Laporan-laporan,
+// Pengaturan, Log Aktivitas, dst) dulu punya slug URL Indonesia --
+// diganti Inggris (lihat masing-masing $slug di app/Filament/Pages/*),
+// teks yang dilihat user (judul, menu) TETAP Indonesia, cuma URL-nya
+// yang berubah. Redirect dari slug lama supaya bookmark/link lama tetap
+// jalan, pola sama dengan T-10 di atas (literal 'cold-storage/admin',
+// bukan $basePath, supaya jalan di semua environment -- path panel
+// Filament memang hardcode sama di semua environment, lihat T-10).
+foreach ([
+    'penimbangan' => 'weighing',
+    'cetak-label-cage' => 'cage-labels',
+    'laporan-aging-stock' => 'aging-stock-report',
+    'laporan-inbound' => 'inbound-report',
+    'laporan-movement-log' => 'movement-log',
+    'laporan-okupansi' => 'occupancy-report',
+    'laporan-outbound' => 'outbound-report',
+    'laporan-stock-by-location' => 'stock-by-location-report',
+    'laporan-jatuh-tempo-periode' => 'billing-period-due',
+    'laporan-overview' => 'reports-overview',
+    'pengaturan' => 'settings',
+    'log-aktivitas' => 'activity-log',
+] as $oldSlug => $newSlug) {
+    Route::get("cold-storage/admin/{$oldSlug}", fn () => redirect("cold-storage/admin/{$newSlug}"));
+}

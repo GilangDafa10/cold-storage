@@ -60,6 +60,9 @@ class LaporanOkupansi extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Okupansi';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'occupancy-report';
+
     protected static ?string $title = 'Laporan Okupansi';
 
     protected static string $view = 'filament.pages.laporan-okupansi';

@@ -24,7 +24,7 @@ class PickExporter extends Exporter
     {
         return [
             ExportColumn::make('outboundOrder.no')->label('No. Outbound Order'),
-            ExportColumn::make('outboundOrder.customer.nama')->label('Customer'),
+            ExportColumn::make('outboundOrder.customer.nama')->label('Pelanggan'),
             ExportColumn::make('outboundOrder.tujuan')->label('Tujuan'),
             ExportColumn::make('outboundOrder.no_kendaraan')->label('No. Kendaraan'),
             ExportColumn::make('cage.cage_id')->label('Cage Number'),

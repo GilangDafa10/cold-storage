@@ -7,7 +7,7 @@
         <thead>
             <tr style="background: #eee;">
                 <th style="border: 1px solid #999; padding: 4px;">No. Outbound</th>
-                <th style="border: 1px solid #999; padding: 4px;">Customer</th>
+                <th style="border: 1px solid #999; padding: 4px;">Pelanggan</th>
                 <th style="border: 1px solid #999; padding: 4px;">Tujuan</th>
                 <th style="border: 1px solid #999; padding: 4px;">No. Kendaraan</th>
                 <th style="border: 1px solid #999; padding: 4px;">Cage</th>

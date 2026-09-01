@@ -277,22 +277,23 @@
             'border-red-500 bg-red-50 dark:bg-red-900/30' => $status === 'error',
         ])
     >
-        <div class="flex items-center justify-between mb-3">
-            <label class="block text-base font-semibold">{{ $label }}</label>
-            <button
-                type="button"
-                @click="cameraOpen ? closeCamera() : openCamera()"
-                class="inline-flex items-center gap-2 rounded-md bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-100 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
-            >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span x-text="cameraOpen ? 'Tutup kamera' : 'Pakai kamera'"></span>
-            </button>
-        </div>
+        {{--
+            Review #1 3.7 (2026-09-02): cara utama dibalik -- HID/keyboard
+            scan & ketik manual sekarang paling menonjol (fokus otomatis,
+            tampil duluan), kamera+galeri diturunkan jadi opsi cadangan
+            kecil di bawah (bukan tombol besar berwarna di paling atas).
+            Alasan: kamera paling sulit dipakai di dalam chamber −25°C oleh
+            driver bersarung tangan tebal (RULES.md/AGENTS-developer-A.md
+            §11.3), sementara scanner HID tinggal tembak & otomatis masuk
+            ke kolom yang sudah fokus. Kata "QR" SENGAJA tetap dipertahankan
+            (bukan diganti "Barcode" semata) -- label cage memang benar-benar
+            QR sejak T-8 (lihat PROGRESS.md, keputusan eksplisit pemilik
+            proyek 2026-08-27, sebelum review ini ditulis), jadi
+            menghilangkan kata QR justru bikin teks tidak akurat lagi.
+        --}}
+        <label class="block text-base font-semibold mb-3">{{ $label }}</label>
 
-        {{-- Input HID / fallback manual --}}
+        {{-- Input HID / fallback manual -- CARA UTAMA, fokus otomatis --}}
         <input
             x-show="!cameraOpen"
             x-ref="scanInput"
@@ -307,8 +308,21 @@
             class="w-full text-lg font-mono px-4 py-3 rounded-md border-gray-300 focus:ring-2 focus:ring-primary-500 dark:bg-gray-900 dark:text-white"
         >
 
-        {{-- Opsi upload dari galeri --}}
-        <div x-show="!cameraOpen" class="mt-3 flex items-center gap-3">
+        {{-- Kamera & galeri -- OPSI CADANGAN, sengaja kecil & netral warnanya
+             (bukan tombol utama) supaya tidak menyaingi input di atas. --}}
+        <div x-show="!cameraOpen" class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <button
+                type="button"
+                @click="openCamera()"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>Pakai kamera (cadangan)</span>
+            </button>
+
             <input
                 type="file"
                 x-ref="galleryInput"
@@ -322,15 +336,13 @@
                 type="button"
                 @click="triggerGallery"
                 :disabled="galleryDecoding"
-                class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200 disabled:opacity-60 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 disabled:opacity-60 dark:text-gray-400 dark:hover:text-gray-200"
             >
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <span x-text="galleryDecoding ? 'Membaca gambar...' : 'Pilih dari galeri'"></span>
             </button>
-
-            <span class="text-xs text-gray-500 dark:text-gray-400">atau foto QR yang sudah tersimpan</span>
         </div>
 
         <p x-show="galleryError" x-cloak x-text="galleryError" class="mt-2 text-sm text-red-600 dark:text-red-400"></p>
@@ -403,6 +415,17 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
                     <span x-text="preferredFacing === 'environment' ? 'Ganti kamera depan' : 'Ganti kamera belakang'"></span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="closeCamera()"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 shrink-0"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    <span>Tutup kamera</span>
                 </button>
             </div>
         </div>

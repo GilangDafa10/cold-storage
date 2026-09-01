@@ -46,6 +46,9 @@ class CetakLabelCage extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Cetak Label Cage';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'cage-labels';
+
     protected static ?string $title = 'Cetak Label Cage';
 
     protected static string $view = 'filament.pages.cetak-label-cage';
@@ -60,7 +63,7 @@ class CetakLabelCage extends Page implements HasTable
                     ->searchable()
                     ->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('customer.nama')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('product.kode')
@@ -90,7 +93,7 @@ class CetakLabelCage extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('inbound_id')
                     ->label('Inbound Order')

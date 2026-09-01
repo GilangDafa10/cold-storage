@@ -15,7 +15,7 @@
                             <tr>
                                 <th class="px-4 py-2 text-left font-medium">Cage ID</th>
                                 <th class="px-4 py-2 text-left font-medium">SKU</th>
-                                <th class="px-4 py-2 text-left font-medium">Customer</th>
+                                <th class="px-4 py-2 text-left font-medium">Pelanggan</th>
                                 <th class="px-4 py-2 text-left font-medium">Jam</th>
                             </tr>
                         </thead>

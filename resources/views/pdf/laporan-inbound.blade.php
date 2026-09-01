@@ -15,7 +15,7 @@
         <thead>
             <tr style="background: #eee;">
                 <th style="border: 1px solid #999; padding: 4px;">No. Order</th>
-                <th style="border: 1px solid #999; padding: 4px;">Customer</th>
+                <th style="border: 1px solid #999; padding: 4px;">Pelanggan</th>
                 <th style="border: 1px solid #999; padding: 4px;">Supplier</th>
                 <th style="border: 1px solid #999; padding: 4px;">Tanggal</th>
                 <th style="border: 1px solid #999; padding: 4px;">No. Container</th>

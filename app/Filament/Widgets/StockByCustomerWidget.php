@@ -33,12 +33,12 @@ class StockByCustomerWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Total Berat per Customer')
+            ->heading('Total Berat per Pelanggan')
             ->query(
                 Customer::query()->whereHas('cages', fn ($query) => $query->whereIn('status', $this->activeStatuses()))
             )
             ->columns([
-                Tables\Columns\TextColumn::make('nama')->label('Customer'),
+                Tables\Columns\TextColumn::make('nama')->label('Pelanggan'),
                 Tables\Columns\TextColumn::make('jml_cage')
                     ->label('Jml Cage')
                     ->state(fn (Customer $record) => $record->cages()->whereIn('status', $this->activeStatuses())->count()),

@@ -47,6 +47,9 @@ class LaporanStockByLocation extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Stock by Location';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'stock-by-location-report';
+
     protected static ?string $title = 'Laporan Stock by Location';
 
     protected static string $view = 'filament.pages.laporan-stock-by-location';
@@ -89,11 +92,11 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('inboundOrder.asn_no')->label('ASN No'),
                 Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric()->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('customer.nama')->label('Customer')->sortable(),
+                Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('product_id')
                     ->label('Produk')

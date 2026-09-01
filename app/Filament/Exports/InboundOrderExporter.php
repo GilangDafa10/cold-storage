@@ -21,7 +21,7 @@ class InboundOrderExporter extends Exporter
     {
         return [
             ExportColumn::make('no')->label('No. Order'),
-            ExportColumn::make('customer.nama')->label('Customer'),
+            ExportColumn::make('customer.nama')->label('Pelanggan'),
             ExportColumn::make('supplier')->label('Supplier'),
             ExportColumn::make('tanggal')->label('Tanggal'),
             ExportColumn::make('container_no')->label('No. Container'),

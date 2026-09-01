@@ -14,7 +14,7 @@
                     <thead class="bg-gray-50 dark:bg-gray-800">
                         <tr>
                             <th class="px-4 py-2 text-left font-medium">Cage ID</th>
-                            <th class="px-4 py-2 text-left font-medium">Customer</th>
+                            <th class="px-4 py-2 text-left font-medium">Pelanggan</th>
                             <th class="px-4 py-2 text-left font-medium">Produk</th>
                             <th class="px-4 py-2 text-left font-medium">Metode</th>
                             <th class="px-4 py-2 text-left font-medium">Periode Ke</th>

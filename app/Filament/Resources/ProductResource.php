@@ -33,7 +33,7 @@ class ProductResource extends Resource
         return $form
             ->schema([
                 Forms\Components\Select::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->relationship('customer', 'nama')
                     ->searchable()
                     ->preload()
@@ -75,7 +75,7 @@ class ProductResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('customer.nama')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('kode')

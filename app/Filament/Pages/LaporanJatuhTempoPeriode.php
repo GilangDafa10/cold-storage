@@ -36,6 +36,9 @@ class LaporanJatuhTempoPeriode extends Page
 
     protected static ?string $navigationLabel = 'Jatuh Tempo Periode';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'billing-period-due';
+
     protected static ?string $title = 'Cage Jatuh Tempo Periode Baru Bulan Ini';
 
     protected static string $view = 'filament.pages.laporan-jatuh-tempo-periode';

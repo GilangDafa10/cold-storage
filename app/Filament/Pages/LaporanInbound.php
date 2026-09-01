@@ -49,6 +49,9 @@ class LaporanInbound extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Inbound';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'inbound-report';
+
     protected static ?string $title = 'Laporan Inbound';
 
     protected static string $view = 'filament.pages.laporan-inbound';
@@ -68,7 +71,7 @@ class LaporanInbound extends Page implements HasTable
             ->query(fn () => static::reportQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('no')->label('No. Order')->weight('bold')->searchable()->sortable(),
-                Tables\Columns\TextColumn::make('customer.nama')->label('Customer')->sortable(),
+                Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
                 Tables\Columns\TextColumn::make('supplier')->label('Supplier'),
                 Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('container_no')->label('No. Container'),
@@ -93,7 +96,7 @@ class LaporanInbound extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id'))
                     ->query(fn (Builder $query, array $data) => $query->when(
                         $data['value'] ?? null,

@@ -36,7 +36,7 @@ class OutboundOrderResource extends Resource
                 // 'no' auto-generate di OutboundOrder::booted() (format
                 // OUT-YYMMDD-NNNN), sama pola dengan InboundOrder.
                 Forms\Components\Select::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->relationship('customer', 'nama')
                     ->searchable()
                     ->preload()
@@ -103,7 +103,7 @@ class OutboundOrderResource extends Resource
                     ->weight('bold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tanggal')
@@ -152,7 +152,7 @@ class OutboundOrderResource extends Resource
                     ->modalHeading('Cetak Surat Jalan — DRAFT')
                     ->modalDescription('Layout Surat Jalan ini belum diverifikasi ke form fisik asli (kertas ungu). Pastikan sudah cocok sebelum dipakai untuk transaksi resmi.')
                     ->modalSubmitActionLabel('Ya, Lanjutkan Cetak')
-                    ->url(fn (OutboundOrder $record) => route('outbound-orders.surat-jalan', $record))
+                    ->url(fn (OutboundOrder $record) => route('outbound-orders.delivery-note', $record))
                     ->openUrlInNewTab(),
                 Tables\Actions\EditAction::make(),
                 GuardedDelete::action(),

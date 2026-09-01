@@ -47,7 +47,7 @@ class InvoiceResource extends Resource
                     ->label('Metode')
                     ->content(fn (?Invoice $record) => $record ? RateCardMethod::from($record->metode)->label() : null),
                 Forms\Components\Select::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->relationship('customer', 'nama')
                     ->disabled()
                     ->dehydrated(),
@@ -98,7 +98,7 @@ class InvoiceResource extends Resource
                     ->weight('bold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('metode')
@@ -138,7 +138,7 @@ class InvoiceResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('status')
                     ->options([
@@ -156,7 +156,7 @@ class InvoiceResource extends Resource
                     ->icon('heroicon-o-bolt')
                     ->form([
                         Forms\Components\Select::make('customer_id')
-                            ->label('Customer')
+                            ->label('Pelanggan')
                             ->options(fn () => Customer::pluck('nama', 'id'))
                             ->required(),
                         Forms\Components\DatePicker::make('as_of')

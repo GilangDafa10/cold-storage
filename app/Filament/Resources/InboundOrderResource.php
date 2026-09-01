@@ -37,7 +37,7 @@ class InboundOrderResource extends Resource
                 // input manual. Muncul lagi otomatis di form Edit karena
                 // sudah terisi di record.
                 Forms\Components\Select::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->relationship('customer', 'nama')
                     ->searchable()
                     ->preload()
@@ -90,7 +90,7 @@ class InboundOrderResource extends Resource
                     ->weight('bold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('supplier')

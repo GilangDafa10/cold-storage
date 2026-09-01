@@ -73,7 +73,7 @@ class CageResource extends Resource
                                 CageStatus::OUT => 'danger',
                             }),
                         TextEntry::make('stock_status')->label('Status Stock'),
-                        TextEntry::make('customer.nama')->label('Customer'),
+                        TextEntry::make('customer.nama')->label('Pelanggan'),
                         TextEntry::make('product.kode')->label('SKU'),
                         TextEntry::make('product.deskripsi')->label('Produk'),
                         TextEntry::make('lot_no')->label('Lot Number'),
@@ -105,7 +105,7 @@ class CageResource extends Resource
                     ->searchable()
                     ->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('customer.nama')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('product.kode')
@@ -141,7 +141,7 @@ class CageResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('inbound_id')
                     ->label('Inbound Order')
