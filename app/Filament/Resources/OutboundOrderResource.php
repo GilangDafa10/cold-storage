@@ -107,7 +107,13 @@ class OutboundOrderResource extends Resource
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tanggal')
-                    ->date()
+                    // Review #1 3.1 (sisa, ditemukan 2026-09-02): masih
+                    // pakai default Filament "Aug 26, 2026" -- terlewat
+                    // saat fix 3.1 sebelumnya cuma menyentuh sisi A
+                    // (InboundOrderResource dkk). Samakan ke d/m/Y, format
+                    // yang sudah jadi konvensi mayoritas di Invoice/Laporan
+                    // Outbound/PDF cetak.
+                    ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tujuan')
                     ->searchable(),
