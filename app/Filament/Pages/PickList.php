@@ -113,7 +113,7 @@ class PickList extends Page implements HasTable
                     fn (Builder $q) => $q->where('outbound_id', $this->outboundOrderId),
                     fn (Builder $q) => $q->whereRaw('1 = 0'),
                 )
-                ->with(['cage.product', 'cage.location', 'outboundLine']))
+                ->with(['cage.product', 'cage.location', 'outboundLine.product']))
             ->columns([
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('SKU'),
@@ -130,6 +130,28 @@ class PickList extends Page implements HasTable
                 Tables\Columns\TextColumn::make('cage.jumlah_dus_sisa')
                     ->label('Sisa di Cage')
                     ->numeric(),
+                // Review #1 T-7 (2026-09-02): prd.md §7.2 minta "no. cage,
+                // lokasi, jumlah dus yang diambil, berat" -- kolom berat
+                // sebelumnya tidak ada sama sekali. Sebelum discan
+                // (net_kg_keluar belum terisi), berat aktual belum ada --
+                // ditampilkan estimasi dari dus_rencana x berat_per_dus
+                // produk (jelas ditandai "≈" bukan angka final). Setelah
+                // discan, berat AKTUAL (net_kg_keluar dari PartialPickService)
+                // yang ditampilkan, bukan estimasi lagi.
+                Tables\Columns\TextColumn::make('berat')
+                    ->label('Berat (kg)')
+                    ->state(function (Pick $record) {
+                        if ($record->net_kg_keluar !== null) {
+                            // Format polos (bukan format Rp) -- konsisten
+                            // dengan tampilan berat kg lain di aplikasi
+                            // (pdf.surat-jalan, View Cage), bukan gaya baru.
+                            return number_format((float) $record->net_kg_keluar, 2).' kg';
+                        }
+
+                        $estimasi = $record->dus_rencana * (float) $record->outboundLine->product->berat_per_dus;
+
+                        return '≈ '.number_format($estimasi, 2).' kg';
+                    }),
                 Tables\Columns\IconColumn::make('picked_at')
                     ->label('Sudah Discan')
                     ->boolean(),

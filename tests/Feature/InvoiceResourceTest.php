@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
 use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
 use App\Models\Cage;
@@ -95,6 +96,28 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->assertTableColumnFormattedStateSet('metode', 'Per Palet / Periode 30 Hari', $invoice)
             ->assertTableColumnFormattedStateSet('status', 'Draft', $invoice);
+    }
+
+    public function test_edit_form_shows_metode_subtotal_and_total(): void
+    {
+        // Review #1 T-6: form Edit Invoice dulu sama sekali tidak
+        // menampilkan Metode/Subtotal/Total -- baris tagihan Rp 825.000
+        // tidak bisa ditelusuri berasal dari mana. Semuanya read-only
+        // (Placeholder), dihitung dari data yang sudah ada, bukan field
+        // yang diisi manual.
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+
+        Livewire::test(EditInvoice::class, ['record' => $invoice->getRouteKey()])
+            ->assertOk()
+            ->assertSee('Per Palet / Periode 30 Hari')
+            ->assertSee('Rp '.number_format((float) $invoice->subtotal, 0, ',', '.'))
+            ->assertSee('Rp '.number_format((float) $invoice->total, 0, ',', '.'));
     }
 
     public function test_print_route_returns_pdf(): void
