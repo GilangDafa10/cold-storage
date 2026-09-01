@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\OutboundOrderResource\Pages\CreateOutboundOrder;
+use App\Filament\Resources\OutboundOrderResource\Pages\ListOutboundOrders;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\Product;
@@ -69,5 +70,23 @@ class OutboundOrderResourceTest extends TestCase
         $this->assertCount(2, array_unique($numbers));
         $this->assertStringEndsWith('-0001', $numbers[0]);
         $this->assertStringEndsWith('-0002', $numbers[1]);
+    }
+
+    public function test_table_shows_tanggal_in_dmy_format(): void
+    {
+        // Review #1 3.1 (sisa, ditemukan 2026-09-02): kolom tanggal di
+        // list Outbound Order masih default Filament ("Aug 26, 2026"),
+        // terlewat saat fix 3.1 sebelumnya cuma menyentuh sisi A.
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $order = OutboundOrder::create([
+            'customer_id' => $customer->id,
+            'tanggal' => '2026-08-26',
+            'status' => 'draft',
+        ]);
+        \App\Models\OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
+
+        Livewire::test(ListOutboundOrders::class)
+            ->assertTableColumnFormattedStateSet('tanggal', '26/08/2026', $order);
     }
 }
