@@ -60,6 +60,9 @@ class LaporanMovementLog extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Movement Log';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'movement-log';
+
     protected static ?string $title = 'Kartu Stock / Movement Log';
 
     protected static string $view = 'filament.pages.laporan-movement-log';
@@ -76,7 +79,7 @@ class LaporanMovementLog extends Page implements HasTable
             ->columns([
                 Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('cage.cage_id')->label('Cage Number')->fontFamily('mono')->searchable(),
-                Tables\Columns\TextColumn::make('cage.customer.nama')->label('Customer')->sortable(),
+                Tables\Columns\TextColumn::make('cage.customer.nama')->label('Pelanggan')->sortable(),
                 Tables\Columns\TextColumn::make('cage.product.kode')->label('Produk'),
                 Tables\Columns\TextColumn::make('tipe')
                     ->label('Tipe')
@@ -102,7 +105,7 @@ class LaporanMovementLog extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id'))
                     ->query(fn (Builder $query, array $data) => $query->when(
                         $data['value'] ?? null,

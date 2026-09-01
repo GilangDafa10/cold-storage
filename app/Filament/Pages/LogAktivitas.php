@@ -45,6 +45,9 @@ class LogAktivitas extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Log Aktivitas';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'activity-log';
+
     protected static ?string $title = 'Log Aktivitas';
 
     protected static string $view = 'filament.pages.log-aktivitas';

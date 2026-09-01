@@ -42,6 +42,9 @@ class LaporanOutbound extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Outbound';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'outbound-report';
+
     protected static ?string $title = 'Laporan Outbound';
 
     protected static string $view = 'filament.pages.laporan-outbound';
@@ -63,7 +66,7 @@ class LaporanOutbound extends Page implements HasTable
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('outboundOrder.customer.nama')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('outboundOrder.tujuan')
                     ->label('Tujuan'),
@@ -99,7 +102,7 @@ class LaporanOutbound extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_filter')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id'))
                     // Parameter closure WAJIB bernama $query (bukan $q) --
                     // Filament::evaluate() inject argumen closure filter

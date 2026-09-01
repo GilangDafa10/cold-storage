@@ -19,6 +19,9 @@ class LaporanOverview extends Page
 
     protected static ?int $navigationSort = -1;
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'reports-overview';
+
     protected static ?string $title = 'Overview Laporan';
 
     protected static string $view = 'filament.pages.laporan-overview';

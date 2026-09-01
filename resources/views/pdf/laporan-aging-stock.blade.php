@@ -8,7 +8,7 @@
             <tr style="background: #eee;">
                 <th style="border: 1px solid #999; padding: 4px;">Cage Number</th>
                 <th style="border: 1px solid #999; padding: 4px;">Product</th>
-                <th style="border: 1px solid #999; padding: 4px;">Customer</th>
+                <th style="border: 1px solid #999; padding: 4px;">Pelanggan</th>
                 <th style="border: 1px solid #999; padding: 4px;">Location</th>
                 <th style="border: 1px solid #999; padding: 4px;">Tgl Masuk</th>
                 <th style="border: 1px solid #999; padding: 4px;">Aging (Hari)</th>

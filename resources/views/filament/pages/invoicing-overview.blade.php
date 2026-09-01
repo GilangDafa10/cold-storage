@@ -79,14 +79,14 @@
              satu kartu angka gabungan. Hanya invoice status Terbit --
              sama dengan filter di InvoicingOverview::mount(). --}}
         <div class="rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
-            <p class="mb-3 font-medium">Piutang per Customer</p>
+            <p class="mb-3 font-medium">Piutang per Pelanggan</p>
             @if ($this->outstandingByCustomer->isEmpty())
                 <p class="text-sm text-gray-500 dark:text-gray-400">Tidak ada piutang belum lunas saat ini.</p>
             @else
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="border-b border-gray-200 dark:border-gray-700">
-                            <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Customer</th>
+                            <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Pelanggan</th>
                             <th class="py-2 text-right font-medium text-gray-500 dark:text-gray-400">Piutang</th>
                         </tr>
                     </thead>
@@ -110,7 +110,7 @@
                 </span>
                 <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
             </a>
-            <a href="{{ \filament()->getUrl() }}/laporan-jatuh-tempo-periode" class="flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
+            <a href="{{ \filament()->getUrl() }}/billing-period-due" class="flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
                 <span class="flex items-center gap-3 font-medium">
                     <x-heroicon-o-clock class="h-5 w-5 text-primary-600" />
                     Jatuh Tempo Periode

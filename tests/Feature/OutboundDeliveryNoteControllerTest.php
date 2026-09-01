@@ -70,7 +70,7 @@ class OutboundDeliveryNoteControllerTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
         $order = $this->makeOrderWithPick();
 
-        $response = $this->get(route('outbound-orders.surat-jalan', $order));
+        $response = $this->get(route('outbound-orders.delivery-note', $order));
 
         $response->assertOk();
         $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
@@ -81,7 +81,7 @@ class OutboundDeliveryNoteControllerTest extends TestCase
         $this->actingAs(User::factory()->gateSecurity()->create());
         $order = $this->makeOrderWithPick();
 
-        $response = $this->get(route('outbound-orders.surat-jalan', $order));
+        $response = $this->get(route('outbound-orders.delivery-note', $order));
 
         $response->assertForbidden();
     }

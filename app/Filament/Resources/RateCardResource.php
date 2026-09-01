@@ -32,7 +32,7 @@ class RateCardResource extends Resource
         return $form
             ->schema([
                 Forms\Components\Select::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::query()->pluck('nama', 'id'))
                     ->searchable()
                     ->required(),
@@ -65,7 +65,7 @@ class RateCardResource extends Resource
                         },
                     )
                     ->validationMessages([
-                        'unique' => 'Customer ini sudah punya tarif dengan metode & produk yang sama.',
+                        'unique' => 'Pelanggan ini sudah punya tarif dengan metode & produk yang sama.',
                     ]),
                 Forms\Components\TextInput::make('tarif')
                     ->label('Tarif (Rp)')
@@ -92,7 +92,7 @@ class RateCardResource extends Resource
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('customer.nama')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('product.kode')
@@ -116,7 +116,7 @@ class RateCardResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::query()->pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('metode')
                     ->options(collect(RateCardMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()])),

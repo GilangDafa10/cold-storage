@@ -33,7 +33,8 @@ class OverviewPagesTest extends TestCase
         Livewire::test(MasterDataOverview::class)
             ->assertOk()
             ->assertSet('totalCustomers', 1)
-            ->assertSee('Customer')
+            // Review #1 3.5: label "Customer" diterjemahkan ke "Pelanggan".
+            ->assertSee('Pelanggan')
             ->assertSee('Produk');
     }
 

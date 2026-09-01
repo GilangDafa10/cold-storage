@@ -45,6 +45,9 @@ class Pengaturan extends Page implements HasForms
 
     protected static ?string $navigationLabel = 'Identitas Perusahaan';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'settings';
+
     protected static ?string $title = 'Pengaturan';
 
     protected static string $view = 'filament.pages.pengaturan';

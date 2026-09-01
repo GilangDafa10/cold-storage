@@ -58,7 +58,7 @@
                 </span>
                 <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
             </a>
-            <a href="{{ \filament()->getUrl() }}/penimbangan" class="flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
+            <a href="{{ \filament()->getUrl() }}/weighing" class="flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
                 <span class="flex items-center gap-3 font-medium">
                     <x-heroicon-o-scale class="h-5 w-5 text-primary-600" />
                     Penimbangan & Buat Cage

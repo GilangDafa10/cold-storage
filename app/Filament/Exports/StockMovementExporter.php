@@ -21,7 +21,7 @@ class StockMovementExporter extends Exporter
         return [
             ExportColumn::make('tanggal')->label('Tanggal'),
             ExportColumn::make('cage.cage_id')->label('Cage Number'),
-            ExportColumn::make('cage.customer.nama')->label('Customer'),
+            ExportColumn::make('cage.customer.nama')->label('Pelanggan'),
             ExportColumn::make('cage.product.kode')->label('Produk'),
             ExportColumn::make('tipe')
                 ->label('Tipe')

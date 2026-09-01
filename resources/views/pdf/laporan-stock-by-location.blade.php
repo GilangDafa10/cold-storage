@@ -20,7 +20,7 @@
                 <th style="border: 1px solid #999; padding: 3px;">Doc. Date</th>
                 <th style="border: 1px solid #999; padding: 3px;">ASN No</th>
                 <th style="border: 1px solid #999; padding: 3px;">Berat Bersih</th>
-                <th style="border: 1px solid #999; padding: 3px;">Customer</th>
+                <th style="border: 1px solid #999; padding: 3px;">Pelanggan</th>
             </tr>
         </thead>
         <tbody>

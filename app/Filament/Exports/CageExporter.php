@@ -36,7 +36,7 @@ class CageExporter extends Exporter
             ExportColumn::make('inboundOrder.tanggal')->label('Document Date'),
             ExportColumn::make('inboundOrder.asn_no')->label('ASN No'),
             ExportColumn::make('net_kg')->label('Berat Bersih'),
-            ExportColumn::make('customer.nama')->label('Customer'),
+            ExportColumn::make('customer.nama')->label('Pelanggan'),
             ExportColumn::make('aging_hari')
                 ->label('Aging (Hari)')
                 ->state(fn (Cage $record) => $record->tgl_masuk->startOfDay()->diffInDays(now()->startOfDay())),

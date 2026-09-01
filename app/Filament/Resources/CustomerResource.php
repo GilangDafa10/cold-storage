@@ -22,11 +22,19 @@ class CustomerResource extends Resource
 
     protected static ?string $navigationGroup = 'Master Data';
 
-    protected static ?string $navigationLabel = 'Customer';
+    // Review #1 3.5 (2026-09-02): "Customer" tampil sendirian di antara
+    // layar lain yang sudah Indonesia (Produk, Lokasi, dst) -- prd.md
+    // sendiri memang literal menyebut "Master Customer" di daftar layar,
+    // tapi itu nama dokumen untuk developer, bukan mandat teks yang wajib
+    // dilihat user. Ikut prinsip reviewer: Indonesia untuk teks LAYAR,
+    // Inggris untuk URL/nama tabel (lihat 3.6) -- jadi cuma label
+    // tampilan yang diterjemahkan di sini, route/model/table (`customers`)
+    // TIDAK disentuh sama sekali.
+    protected static ?string $navigationLabel = 'Pelanggan';
 
-    protected static ?string $modelLabel = 'Customer';
+    protected static ?string $modelLabel = 'Pelanggan';
 
-    protected static ?string $pluralModelLabel = 'Customer';
+    protected static ?string $pluralModelLabel = 'Pelanggan';
 
     public static function form(Form $form): Form
     {

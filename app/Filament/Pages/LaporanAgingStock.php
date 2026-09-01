@@ -42,6 +42,9 @@ class LaporanAgingStock extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Aging Stock';
 
+    // Review #1 3.6: URL Inggris, teks layar Indonesia.
+    protected static ?string $slug = 'aging-stock-report';
+
     protected static ?string $title = 'Laporan Aging Stock';
 
     protected static string $view = 'filament.pages.laporan-aging-stock';
@@ -53,7 +56,7 @@ class LaporanAgingStock extends Page implements HasTable
             ->columns([
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage Number')->searchable()->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('product.kode')->label('Product')->searchable(),
-                Tables\Columns\TextColumn::make('customer.nama')->label('Customer')->sortable(),
+                Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
                 Tables\Columns\TextColumn::make('location.kode')->label('Location'),
                 Tables\Columns\TextColumn::make('tgl_masuk')->label('Tgl Masuk')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('aging_hari')
@@ -70,7 +73,7 @@ class LaporanAgingStock extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
-                    ->label('Customer')
+                    ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('product_id')
                     ->label('Produk')
