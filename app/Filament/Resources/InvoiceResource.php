@@ -6,6 +6,7 @@ use App\Filament\Resources\InvoiceResource\Pages;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\RateCardMethod;
 use App\Services\InvoiceGenerationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Forms;
@@ -84,6 +85,16 @@ class InvoiceResource extends Resource
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('metode')
+                    ->label('Metode')
+                    // Review #1 3.3 (sisa): dulu tampil mentah
+                    // ("per_palet_periode") -- Invoice::metode disimpan
+                    // string biasa (bukan cast ke enum, beda dari
+                    // RateCard::metode), jadi di-parse manual ke
+                    // RateCardMethod di sini supaya labelnya identik dengan
+                    // yang sudah rapi di halaman Tarif ("Per Palet / Periode
+                    // 30 Hari") -- satu sumber label (RateCardMethod::label()),
+                    // bukan duplikasi match() baru.
+                    ->formatStateUsing(fn (string $state) => RateCardMethod::from($state)->label())
                     ->badge(),
                 Tables\Columns\TextColumn::make('periode_awal')
                     ->label('Periode')
