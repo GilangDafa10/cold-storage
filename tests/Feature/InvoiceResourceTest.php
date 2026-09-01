@@ -74,6 +74,29 @@ class InvoiceResourceTest extends TestCase
         $this->assertSame('draft', Invoice::first()->status);
     }
 
+    public function test_table_shows_human_readable_metode_and_status_labels(): void
+    {
+        // Review #1 3.3: metode & status dulu tampil mentah
+        // ("per_palet_periode", "draft") -- assert label yang benar-benar
+        // dilihat user (formatted state), bukan cuma nilai kolom mentah.
+        // Status sudah diperbaiki di commit lain (0482378); metode baru
+        // diperbaiki di sini -- keduanya dites bareng supaya kolom Invoice
+        // ini punya regresi lengkap, bukan cuma yang barusan diubah.
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+        $this->assertSame('per_palet_periode', $invoice->metode);
+        $this->assertSame('draft', $invoice->status);
+
+        Livewire::test(ListInvoices::class)
+            ->assertTableColumnFormattedStateSet('metode', 'Per Palet / Periode 30 Hari', $invoice)
+            ->assertTableColumnFormattedStateSet('status', 'Draft', $invoice);
+    }
+
     public function test_print_route_returns_pdf(): void
     {
         Livewire::test(ListInvoices::class)
