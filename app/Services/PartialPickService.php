@@ -7,6 +7,7 @@ use App\Models\Cage;
 use App\Models\Pick;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
@@ -104,7 +105,7 @@ class PartialPickService
                 // paling penting di seluruh sistem (RULES.md §7 poin 2).
             ]);
 
-            StockMovement::create([
+            $movement = StockMovement::create([
                 'cage_id' => $cage->id,
                 'tipe' => 'OUT',
                 'dus' => $dusAktual,
@@ -114,6 +115,8 @@ class PartialPickService
                 'ref_id' => $freshPick->id,
                 'user_id' => $user->id,
             ]);
+
+            ActivityLogger::record('outbound.pick', 'stock_movements', $movement->id);
 
             return $freshPick->fresh();
         });

@@ -42,10 +42,12 @@ class LinesRelationManager extends RelationManager
                 Forms\Components\TextInput::make('tarif')
                     ->label('Tarif (Rp)')
                     ->numeric()
+                    ->prefix('Rp')
                     ->required(),
                 Forms\Components\TextInput::make('jumlah')
                     ->label('Jumlah (Rp) — negatif untuk diskon')
                     ->numeric()
+                    ->prefix('Rp')
                     ->required(),
             ]);
     }
@@ -62,9 +64,11 @@ class LinesRelationManager extends RelationManager
                     ->numeric(),
                 Tables\Columns\TextColumn::make('satuan'),
                 Tables\Columns\TextColumn::make('tarif')
-                    ->money('IDR'),
+                    ->label('Tarif')
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
                 Tables\Columns\TextColumn::make('jumlah')
-                    ->money('IDR')
+                    ->label('Jumlah')
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->color(fn ($state) => $state < 0 ? 'danger' : null),
             ])
             ->headerActions([

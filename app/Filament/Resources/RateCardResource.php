@@ -25,6 +25,8 @@ class RateCardResource extends Resource
 
     protected static ?string $modelLabel = 'Tarif';
 
+    protected static ?string $pluralModelLabel = 'Tarif';
+
     public static function form(Form $form): Form
     {
         return $form
@@ -103,14 +105,14 @@ class RateCardResource extends Resource
                     ->badge(),
                 Tables\Columns\TextColumn::make('tarif')
                     ->label('Tarif')
-                    ->money('IDR')
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('minimum')
                     ->label('Minimum')
-                    ->money('IDR'),
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
                 Tables\Columns\TextColumn::make('biaya_handling')
                     ->label('Handling')
-                    ->money('IDR'),
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')

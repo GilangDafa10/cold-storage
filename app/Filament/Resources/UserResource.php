@@ -24,6 +24,8 @@ class UserResource extends Resource
 
     protected static ?string $modelLabel = 'User';
 
+    protected static ?string $pluralModelLabel = 'User';
+
     public static function form(Form $form): Form
     {
         return $form

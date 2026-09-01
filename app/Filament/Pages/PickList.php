@@ -119,7 +119,9 @@ class PickList extends Page implements HasTable
                     ->label('SKU'),
                 Tables\Columns\TextColumn::make('cage.cage_id')
                     ->label('Cage')
-                    ->fontFamily('mono'),
+                    ->fontFamily('mono')
+                    ->url(fn (Pick $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record->cage]))
+                    ->openUrlInNewTab(),
                 Tables\Columns\TextColumn::make('cage.location.kode')
                     ->label('Lokasi'),
                 Tables\Columns\TextColumn::make('dus_rencana')

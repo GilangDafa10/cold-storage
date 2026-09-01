@@ -28,6 +28,8 @@ class InvoiceResource extends Resource
 
     protected static ?string $modelLabel = 'Invoice';
 
+    protected static ?string $pluralModelLabel = 'Invoice';
+
     public static function form(Form $form): Form
     {
         return $form
@@ -60,7 +62,11 @@ class InvoiceResource extends Resource
                     }),
                 Forms\Components\Select::make('status')
                     ->label('Status')
-                    ->options(['draft' => 'Draft', 'terbit' => 'Terbit', 'lunas' => 'Lunas'])
+                    ->options([
+                        'draft' => 'Draft',
+                        'terbit' => 'Terbit',
+                        'lunas' => 'Lunas',
+                    ])
                     ->required(),
             ]);
     }
@@ -84,10 +90,17 @@ class InvoiceResource extends Resource
                     ->date()
                     ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),
                 Tables\Columns\TextColumn::make('total')
-                    ->money('IDR')
+                    ->label('Total')
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
+                    ->formatStateUsing(fn (string $state) => match ($state) {
+                        'draft' => 'Draft',
+                        'terbit' => 'Terbit',
+                        'lunas' => 'Lunas',
+                        default => ucfirst($state),
+                    })
                     ->color(fn (string $state) => match ($state) {
                         'draft' => 'gray',
                         'terbit' => 'warning',
@@ -100,7 +113,11 @@ class InvoiceResource extends Resource
                     ->label('Customer')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('status')
-                    ->options(['draft' => 'Draft', 'terbit' => 'Terbit', 'lunas' => 'Lunas']),
+                    ->options([
+                        'draft' => 'Draft',
+                        'terbit' => 'Terbit',
+                        'lunas' => 'Lunas',
+                    ]),
                 Tables\Filters\Filter::make('belum_lunas')
                     ->label('Belum Lunas (Piutang)')
                     ->query(fn ($query) => $query->where('status', '!=', 'lunas')),

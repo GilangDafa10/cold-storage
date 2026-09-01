@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Pages\PickList;
 use App\Filament\Resources\OutboundOrderResource\Pages;
+use App\Filament\Support\GuardedDelete;
 use App\Models\OutboundOrder;
 use App\Models\Product;
 use Filament\Forms;
@@ -25,6 +26,8 @@ class OutboundOrderResource extends Resource
     protected static ?string $modelLabel = 'Outbound Order';
 
     protected static ?string $pluralModelLabel = 'Outbound Order';
+
+    protected static ?int $navigationSort = 1;
 
     public static function form(Form $form): Form
     {
@@ -141,20 +144,22 @@ class OutboundOrderResource extends Resource
                     ->label('Pick List')
                     ->icon('heroicon-o-clipboard-document-check')
                     ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
-                // DRAFT — lihat komentar OutboundDeliveryNoteController,
-                // layout belum diverifikasi ke form fisik asli (kertas ungu).
                 Tables\Actions\Action::make('cetakSuratJalan')
                     ->label('Cetak Surat Jalan')
                     ->icon('heroicon-o-printer')
                     ->color('gray')
+                    ->requiresConfirmation()
+                    ->modalHeading('Cetak Surat Jalan — DRAFT')
+                    ->modalDescription('Layout Surat Jalan ini belum diverifikasi ke form fisik asli (kertas ungu). Pastikan sudah cocok sebelum dipakai untuk transaksi resmi.')
+                    ->modalSubmitActionLabel('Ya, Lanjutkan Cetak')
                     ->url(fn (OutboundOrder $record) => route('outbound-orders.surat-jalan', $record))
                     ->openUrlInNewTab(),
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    GuardedDelete::bulkAction(),
                 ]),
             ]);
     }

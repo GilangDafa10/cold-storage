@@ -39,7 +39,14 @@ class OutboundDeliveryNoteController extends Controller
                 'customer',
                 'picks' => fn ($query) => $query->whereNotNull('picked_at')->with(['cage', 'outboundLine.product']),
             ]),
-        ])->setPaper('a4', 'portrait');
+        ])
+            ->setPaper(config('print.paper'), 'portrait')
+            ->setOptions([
+                'margin-top' => config('print.margin.top'),
+                'margin-right' => config('print.margin.right'),
+                'margin-bottom' => config('print.margin.bottom'),
+                'margin-left' => config('print.margin.left'),
+            ]);
 
         return $pdf->stream("surat-jalan-{$outboundOrder->no}.pdf");
     }

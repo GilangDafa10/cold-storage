@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\RateCard;
 use App\Models\StockMovement;
 use App\RateCardMethod;
+use App\Services\ActivityLogger;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -194,6 +195,8 @@ class InvoiceGenerationService
             }
 
             $invoice->recalculateTotals();
+
+            ActivityLogger::record('invoicing.generate', 'invoices', $invoice->id);
 
             return $invoice->fresh();
         });

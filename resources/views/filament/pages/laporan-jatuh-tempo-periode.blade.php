@@ -25,7 +25,11 @@
                     <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
                         @foreach ($this->dueCages as $row)
                             <tr>
-                                <td class="px-4 py-2 font-mono">{{ $row['cage']->cage_id }}</td>
+                                <td class="px-4 py-2 font-mono">
+                                    <a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $row['cage']]) }}" target="_blank" class="text-primary-600 hover:underline">
+                                        {{ $row['cage']->cage_id }}
+                                    </a>
+                                </td>
                                 <td class="px-4 py-2">{{ $row['cage']->customer->nama }}</td>
                                 <td class="px-4 py-2">{{ $row['cage']->product->kode }}</td>
                                 <td class="px-4 py-2">{{ $row['metode']->label() }}</td>

@@ -72,7 +72,9 @@ class LaporanOutbound extends Page implements HasTable
                 Tables\Columns\TextColumn::make('cage.cage_id')
                     ->label('Cage Number')
                     ->fontFamily('mono')
-                    ->searchable(),
+                    ->searchable()
+                    ->url(fn (Pick $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record->cage]))
+                    ->openUrlInNewTab(),
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('Produk'),
                 Tables\Columns\TextColumn::make('dus_aktual')

@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Pick;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -58,6 +59,8 @@ class GateOutService
                 'status' => CageStatus::OUT,
                 'location_id' => null,
             ]);
+
+            ActivityLogger::record('outbound.gate_out', 'picks', $pick->id);
 
             return $pick->fresh();
         });

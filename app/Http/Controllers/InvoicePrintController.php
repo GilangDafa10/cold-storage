@@ -21,7 +21,14 @@ class InvoicePrintController extends Controller
 
         $pdf = Pdf::loadView('pdf.invoice', [
             'invoice' => $invoice->load(['customer', 'lines']),
-        ])->setPaper(config('print.paper'));
+        ])
+            ->setPaper(config('print.paper'))
+            ->setOptions([
+                'margin-top' => config('print.margin.top'),
+                'margin-right' => config('print.margin.right'),
+                'margin-bottom' => config('print.margin.bottom'),
+                'margin-left' => config('print.margin.left'),
+            ]);
 
         return $pdf->stream("{$invoice->no}.pdf");
     }
