@@ -35,8 +35,8 @@
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $line->deskripsi }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($line->qty, 2) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $line->satuan }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($line->tarif, 2) }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($line->jumlah, 2) }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">Rp {{ number_format($line->tarif, 0, ',', '.') }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">Rp {{ number_format($line->jumlah, 0, ',', '.') }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -49,15 +49,15 @@
                 <table style="width: 100%; font-size: 11px;">
                     <tr>
                         <td>Subtotal</td>
-                        <td style="text-align: right;">{{ number_format($invoice->subtotal, 2) }}</td>
+                        <td style="text-align: right;">Rp {{ number_format($invoice->subtotal, 0, ',', '.') }}</td>
                     </tr>
                     <tr>
                         <td>PPN</td>
-                        <td style="text-align: right;">{{ number_format($invoice->ppn, 2) }}</td>
+                        <td style="text-align: right;">Rp {{ number_format($invoice->ppn, 0, ',', '.') }}</td>
                     </tr>
                     <tr style="font-weight: bold; border-top: 1px solid #333;">
                         <td>Total</td>
-                        <td style="text-align: right;">{{ number_format($invoice->total, 2) }}</td>
+                        <td style="text-align: right;">Rp {{ number_format($invoice->total, 0, ',', '.') }}</td>
                     </tr>
                 </table>
             </td>

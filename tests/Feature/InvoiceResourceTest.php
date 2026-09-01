@@ -136,6 +136,33 @@ class InvoiceResourceTest extends TestCase
         $this->assertStringStartsWith('%PDF', $response->getContent());
     }
 
+    public function test_print_pdf_shows_rp_prefixed_amounts_not_raw_english_format(): void
+    {
+        // Review #1 3.2 (sisa, ditemukan 2026-09-02): PDF invoice yang
+        // benar-benar dicetak & diterima customer masih tampil tanpa "Rp"
+        // sama sekali dan format Inggris ("825,000.00") -- padahal tabel
+        // admin di layar sudah benar "Rp 825.000" sejak fix 3.2
+        // sebelumnya. Dites lewat render Blade langsung (bukan parse byte
+        // PDF biner) supaya bisa assertSee String HTML mentahnya.
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail()->load(['customer', 'lines']);
+        $html = view('pdf.invoice', ['invoice' => $invoice])->render();
+
+        $this->assertStringContainsString('Rp '.number_format((float) $invoice->total, 0, ',', '.'), $html);
+        $this->assertStringContainsString('Rp '.number_format((float) $invoice->subtotal, 0, ',', '.'), $html);
+        foreach ($invoice->lines as $line) {
+            $this->assertStringContainsString('Rp '.number_format((float) $line->jumlah, 0, ',', '.'), $html);
+        }
+        // Format Inggris lama (koma ribuan + titik desimal 2 angka) tidak
+        // boleh muncul lagi sama sekali.
+        $this->assertDoesNotMatchRegularExpression('/\d,\d{3}\.\d{2}/', $html);
+    }
+
     public function test_adding_manual_line_recalculates_total(): void
     {
         Livewire::test(ListInvoices::class)

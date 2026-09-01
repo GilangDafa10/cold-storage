@@ -126,6 +126,20 @@ class OutboundOrderResource extends Resource
                     ->numeric(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
+                    // Review #1 3.3 (sisa, ditemukan 2026-09-02): dulu
+                    // tampil mentah "draft"/"proses"/"selesai" -- warna
+                    // badge sudah benar (match() di bawah), cuma teksnya
+                    // yang belum dilewatkan formatStateUsing(). Pola sama
+                    // persis InboundOrder::statusLabel() (sisi A) tapi
+                    // tidak reuse method itu -- OutboundOrder pakai
+                    // string status literal yang sama tapi model beda,
+                    // bukan tipe yang sama.
+                    ->formatStateUsing(fn (string $state) => match ($state) {
+                        'draft' => 'Draft',
+                        'proses' => 'Proses',
+                        'selesai' => 'Selesai',
+                        default => ucfirst($state),
+                    })
                     ->color(fn (string $state): string => match ($state) {
                         'draft' => 'gray',
                         'proses' => 'warning',

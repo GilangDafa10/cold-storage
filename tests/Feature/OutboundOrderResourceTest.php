@@ -89,4 +89,22 @@ class OutboundOrderResourceTest extends TestCase
         Livewire::test(ListOutboundOrders::class)
             ->assertTableColumnFormattedStateSet('tanggal', '26/08/2026', $order);
     }
+
+    public function test_table_shows_status_as_human_readable_label(): void
+    {
+        // Review #1 3.3 (sisa, ditemukan 2026-09-02): kolom status di list
+        // Outbound Order masih tampil mentah "draft"/"proses"/"selesai" --
+        // warna badge sudah benar, cuma teksnya belum diformat.
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $order = OutboundOrder::create([
+            'customer_id' => $customer->id,
+            'tanggal' => '2026-08-26',
+            'status' => 'proses',
+        ]);
+        \App\Models\OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
+
+        Livewire::test(ListOutboundOrders::class)
+            ->assertTableColumnFormattedStateSet('status', 'Proses', $order);
+    }
 }
