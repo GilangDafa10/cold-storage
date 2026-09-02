@@ -61,6 +61,14 @@ class AdminPanelProvider extends PanelProvider
             // semua Page/Resource sekaligus -- gutter px-4 md:px-6 lg:px-8
             // bawaan tetap ada (bukan mepet ke tepi browser).
             ->maxContentWidth(MaxWidth::Full)
+            // User minta sidebar dikecilin sedikit -- default Filament
+            // 20rem (320px), dikecilin ke 16rem (256px). Pakai
+            // ->sidebarWidth() bawaan Filament (bukan CSS override di
+            // render hook di bawah) karena ini satu-satunya cara resmi
+            // yang juga otomatis update variabel --sidebar-width yang
+            // dipakai perhitungan JS sidebar collapse/expand -- override
+            // CSS manual berisiko out-of-sync dengan itu.
+            ->sidebarWidth('16rem')
             // UI redesign lanjutan (2026-09-02): user minta background
             // sidebar dibedakan dari background halaman utama -- secara
             // default Filament v3 SENGAJA membuat sidebar `lg:bg-transparent`

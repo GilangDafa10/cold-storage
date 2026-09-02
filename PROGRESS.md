@@ -390,6 +390,15 @@ File yang berubah: `AdminPanelProvider.php` + 6 Resource class (cuma tambah 2 pr
 
 **Test**: 3 file test widget baru (`AttentionWidgetTest`, `RecentActivityWidgetTest`, `RevenueChartWidgetTest`), 5 file test lama diperluas (`InboundOverviewStatsWidgetTest`, `OutboundOverviewStatsWidgetTest`, `OperationalOverviewWidgetTest`, `AdminDashboardWidgetsTest` -- widget baru Dashboard ditambah ke assertion array, `OverviewPagesTest` -- 4 test baru untuk insight per halaman + 1 assertion lama diperbaiki karena scope-nya memang berubah [`PT Draft Saja` sekarang MEMANG muncul di tabel "Top Pelanggan" yang cakupannya semua status, `assertDontSee` page-wide yang lama jadi salah kalau dipertahankan]). Full suite: **259 test** (243 lama + 16 baru) tetap hijau.
 
+---
+
+**✅ UI redesign lanjutan — judul "Home", sidebar dikecilin, Scan Putaway dipercantik (2026-09-02):**
+- **Judul Dashboard "Dasbor" → "Home"**: "Dasbor" itu terjemahan BAWAAN Filament sendiri untuk locale 'id' (`vendor/filament/filament/resources/lang/id/pages/dashboard.php`), bukan teks yang pernah kita tulis manual. `App\Filament\Pages\Dashboard::$title` di-set eksplisit ke `'Home'` -- otomatis dipakai baik untuk page heading maupun nav label sidebar (keduanya fallback ke `$title` di `Filament\Pages\Dashboard::getNavigationLabel()`/`getTitle()`), tidak perlu sentuh file terjemahan vendor.
+- **Sidebar dikecilin**: `->sidebarWidth('16rem')` di `AdminPanelProvider.php` (default Filament 20rem/320px → 16rem/256px). Pakai method resmi panel Filament (bukan override CSS manual di render hook) karena ini juga otomatis sinkron dengan variabel `--sidebar-width` yang dipakai perhitungan JS collapse/expand sidebar -- override CSS manual berisiko out-of-sync.
+- **Scan Putaway dipercantik**: murni visual, TIDAK ada logic yang disentuh (dikonfirmasi: semua 8 test `ScanPutawayTest` -- scan cage → scan lokasi → alasan override → simpan -- tetap hijau tanpa perubahan). Kartu "Sedang Diproses" pindah dari abu-abu polos ke aksen primary oranye, input scan & kedua tabel (Menunggu Putaway, Berhasil Di-Putaway Sesi Ini) dibungkus card style yang sama dipakai di semua halaman Overview (`rounded-xl bg-white shadow-sm ring-1`), pemilihan alasan override diganti dari radio HTML polos jadi kartu radio yang bisa diklik (touch-friendly, penting karena dipakai driver forklift di HP), ditambah subheading.
+
+Diuji: full suite tetap 259 test hijau (perubahan CSS/blade/1 properti judul, tidak ada logic baru).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

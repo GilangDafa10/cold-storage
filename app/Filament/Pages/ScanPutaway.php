@@ -43,6 +43,11 @@ class ScanPutaway extends Page
         return auth()->user()?->role?->canScanPutaway() ?? false;
     }
 
+    public function getSubheading(): string
+    {
+        return 'Scan cage, lalu scan lokasi tujuan penyimpanan.';
+    }
+
     /** cage | location | confirm-reason */
     public string $step = 'cage';
 

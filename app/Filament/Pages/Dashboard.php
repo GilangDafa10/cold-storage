@@ -12,6 +12,15 @@ use Filament\Widgets\WidgetConfiguration;
 
 class Dashboard extends BaseDashboard
 {
+    // User minta judul "Dasbor" (terjemahan bawaan Filament untuk locale
+    // 'id', lihat vendor/filament/filament/resources/lang/id/pages/dashboard.php
+    // -- BUKAN teks yang kita tulis sendiri) diganti jadi "Home". Nav
+    // label & page heading keduanya fallback ke $title kalau di-set
+    // (lihat Filament\Pages\Dashboard::getNavigationLabel()/getTitle()),
+    // jadi cukup override properti ini, tidak perlu sentuh file
+    // terjemahan vendor.
+    protected static ?string $title = 'Home';
+
     public function getSubheading(): string
     {
         return 'Ringkasan operasional cold storage hari ini.';
