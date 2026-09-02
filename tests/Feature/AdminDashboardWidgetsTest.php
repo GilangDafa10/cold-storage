@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\Dashboard;
+use App\Filament\Widgets\InboundOverviewStatsWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
 use App\Filament\Widgets\StockByCustomerWidget;
+use App\Models\User;
 use Filament\Facades\Filament;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -19,6 +23,8 @@ use Tests\TestCase;
  */
 class AdminDashboardWidgetsTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_default_filament_branding_widgets_are_not_registered(): void
     {
         $widgets = Filament::getPanel('admin')->getWidgets();
@@ -33,5 +39,29 @@ class AdminDashboardWidgetsTest extends TestCase
 
         $this->assertContains(OperationalOverviewWidget::class, $widgets);
         $this->assertContains(StockByCustomerWidget::class, $widgets);
+    }
+
+    /**
+     * UI redesign Fase 2/3 (2026-09-02) -- bug nyata ketemu setelah
+     * deploy (dicek langsung di intern.getcore.id, bukan asumsi): widget
+     * baru Fase 3 (InboundOverviewStatsWidget dkk, untuk halaman Overview
+     * lain) ikut nongol di Dashboard juga. Root cause: test di atas
+     * ("registered on dashboard") cuma ngecek REGISTRASI PANEL-WIDE
+     * (`Filament::getPanel()->getWidgets()`), BUKAN widget list Dashboard
+     * PAGE-nya sendiri -- dua hal beda. `Filament\Pages\Dashboard::getWidgets()`
+     * bawaan balikin SEMUA widget panel-wide, jadi begitu widget baru
+     * ditambah (untuk Inbound/Outbound/dst, bukan Dashboard), otomatis
+     * ikut ke Dashboard juga tanpa disadari. `App\Filament\Pages\Dashboard::getWidgets()`
+     * di-override eksplisit untuk mencegah ini -- test ini yang
+     * memverifikasi override-nya, beda dari test panel-wide di atas.
+     */
+    public function test_dashboard_page_widgets_do_not_leak_other_overview_widgets(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $widgets = (new Dashboard())->getWidgets();
+
+        $this->assertSame([OperationalOverviewWidget::class, StockByCustomerWidget::class], $widgets);
+        $this->assertNotContains(InboundOverviewStatsWidget::class, $widgets);
     }
 }
