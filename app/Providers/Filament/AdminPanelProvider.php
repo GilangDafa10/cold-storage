@@ -6,6 +6,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Enums\ThemeMode;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -26,9 +27,27 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('cold-storage/admin')
             ->login()
+            // UI redesign (2026-09-02): permintaan user -- palet warna
+            // terinspirasi dari logo "AB FRESH" (referensi visual saja,
+            // BUKAN branding yang dipakai/ditampilkan di aplikasi -- lihat
+            // catatan T-8 soal label cage: nama/logo AB FRESH sengaja tidak
+            // pernah dicopy ke produk, cuma jadi inspirasi layout/warna).
+            // Oranye segar dari sisi jeruk logo (primary), hijau daun dari
+            // sisi leaf (success). 'warning' sengaja TETAP Amber (primary
+            // sudah pindah dari Amber, supaya kedua warna tetap beda &
+            // tidak tabrakan makna). 'gray' dipindah ke Stone -- nuansa
+            // krem hangat, mendekati sidebar reference (Waroeng Command
+            // Center) tanpa perlu custom Tailwind theme/build.
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::hex('#F2994A'),
+                'success' => Color::hex('#5B9A3B'),
+                'warning' => Color::Amber,
+                'danger' => Color::Red,
+                'info' => Color::Blue,
+                'gray' => Color::Stone,
             ])
+            ->font('Plus Jakarta Sans')
+            ->defaultThemeMode(ThemeMode::Light)
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([

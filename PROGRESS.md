@@ -276,6 +276,21 @@ Acuan: `pembagian-tugas.md` §3 tabel "Bersama".
 
 **Masih belum bisa diuji** (butuh hal di luar akses sesi ini, bukan diabaikan): akurasi tare di perangkat timbangan fisik sungguhan (logic-nya sendiri sudah dites eksplisit lewat `PenimbanganTest`), dan rendering di perangkat Android fisik (butuh device sungguhan, browser automation ini bukan Android asli). #4 (sinyal jaringan) dan #5 (durabilitas label fisik) tetap N/A — eksplisit di luar tanggung jawab developer per review.
 
+---
+
+**✅ UI redesign — palet warna & font (2026-09-02):** Permintaan user — panel Filament direstyle terinspirasi warna logo "AB FRESH" (referensi visual saja, BUKAN nama/logo itu sendiri — lihat catatan T-8 soal label cage, sengaja tidak pernah dicopy ke produk) + layout referensi "Waroeng Command Center" (sidebar + kartu, sudah jadi struktur default Filament). Semua lewat konfigurasi panel bawaan Filament (`->colors()`, `->font()`, `->defaultThemeMode()`), **tanpa custom Tailwind/Vite theme build** — dicek dulu di source Filament (`HasFont` trait, `Color::hex()`) supaya tidak perlu setup `->viteTheme()` yang lebih berisiko:
+- `primary`: `Color::hex('#F2994A')` — oranye segar (sisi jeruk logo), gantikan Amber default.
+- `success`: `Color::hex('#5B9A3B')` — hijau daun (sisi leaf logo).
+- `warning`: tetap `Color::Amber` (sengaja dipertahankan supaya beda jelas dari primary yang sudah pindah dari Amber).
+- `danger`/`info`: default Filament (Red/Blue) — tidak diubah, tidak ada alasan spek untuk itu.
+- `gray`: `Color::Stone` — nuansa krem hangat, mendekati kesan sidebar reference tanpa custom CSS.
+- Font: `Plus Jakarta Sans` via `->font()` (Bunny Font Provider bawaan, auto-inject `<link>`, tidak perlu bundling manual).
+- `->defaultThemeMode(ThemeMode::Light)` ditambahkan eksplisit (reference pakai light theme; Filament tetap sediakan toggle dark mode, user bisa switch manual kalau mau).
+
+File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` — cuma bagian konfigurasi panel, tidak menyentuh resource/model/logic apa pun. Diuji: full test suite (225 test) tetap hijau — perubahan ini murni visual, tidak ada test yang bergantung pada warna/font. Diverifikasi lokal via `curl` ke halaman login: `<link>` font Bunny (`plus-jakarta-sans`) & CSS variable `--primary-*`/`--gray-*` baru terkonfirmasi ter-inject dengan benar sebelum push.
+
+**Belum/tidak dikerjakan di scope ini** (di luar permintaan user — cuma warna+font+light mode default): kartu widget Dashboard tidak di-restyle ulang secara struktural (layout Filament bawaan sudah mirip reference: sidebar + top bar + kartu), tidak ada logo/branding "AB FRESH" apa pun yang ditambahkan ke aplikasi (sengaja, sesuai batasan yang sama seperti T-8).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
