@@ -297,7 +297,7 @@ File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` — cuma bagi
 
 **Fix**: `->renderHook(PanelsRenderHook::HEAD_END, ...)` di `AdminPanelProvider.php` — inject `<style>` inline (bukan custom Tailwind/Vite theme, sama prinsip zero-build seperti colors/font) yang override `.fi-sidebar` jadi warna solid: krem hangat `#F6EFE0` (light) / `#1F1A15` (dark), + border tipis pemisah (`border-inline-end`). Ditempatkan di `HEAD_END` supaya urutan cascade-nya setelah stylesheet Filament bawaan (menang tanpa perlu `!important` di semua rule, dicek langsung lewat `curl` bahwa `<style>` ini muncul setelah `<link>` CSS Filament di HTML).
 
-File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` saja. Diuji: full test suite (225 test) tetap hijau (perubahan CSS murni), plus verifikasi lokal via `curl` bahwa `<style>` override ini muncul di HTML setelah stylesheet Filament bawaan. **Verifikasi live di `intern.getcore.id` menyusul setelah deploy** (lihat update di bawah kalau sudah dicek).
+File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` saja. Diuji: full test suite (225 test) tetap hijau (perubahan CSS murni), plus verifikasi lokal via `curl` bahwa `<style>` override ini muncul di HTML setelah stylesheet Filament bawaan. **Diverifikasi live setelah deploy (PR #43)** lewat browser sungguhan di `intern.getcore.id` (`localStorage theme` di-set eksplisit ke `light` supaya tidak ketutup temuan #1 di atas): sidebar krem `#F6EFE0` + border pemisah kelihatan jelas beda dari background halaman utama (putih/off-white), nav aktif "Dasbor" oranye, font Plus Jakarta Sans terlihat di heading/nav.
 
 ## Referensi Cepat
 
