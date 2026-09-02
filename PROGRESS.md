@@ -356,6 +356,40 @@ File yang berubah: `AdminPanelProvider.php` + 6 Resource class (cuma tambah 2 pr
 
 **Efek samping (perbaikan tambahan, bukan bug baru)**: quick-link "Pick List + FIFO" di `outbound-overview.blade.php` ikut diganti jadi "Pick List" saat file itu ditulis ulang -- overlap dengan PR #47 (FIFO label removal) yang masih terbuka terpisah, PR #47 kemungkinan perlu direbase/sebagian isinya jadi redundan setelah PR ini merge (2 file lain di PR #47 -- `PickList.php`, `pick-list.blade.php` -- tidak overlap, tetap valid).
 
+---
+
+**✅ Insight batch — informasi baru di Dashboard & tiap Overview (2026-09-02):** User bilang Overview/Dashboard "kurang banget" informasinya setelah Fase 2-4 -- diminta brainstorm dulu (TANPA coding), lalu diminta implementasikan semua yang diajukan. Semua item di bawah pakai data yang SUDAH ADA di skema (tidak ada migrasi/kolom baru) -- 2 ide awal (rata-rata lead time inbound→stored, rate override lokasi putaway) DIBATALKAN pas riset karena TIDAK ADA kolom yang menyimpan histori-nya (`updated_at` cage tidak reliable buat lead time karena bisa ke-overwrite event lain; alasan override putaway di `ScanPutaway.php` cuma hidup di memori Livewire session, tidak pernah disimpan ke DB) -- dropped, bukan dipaksakan dengan data yang menyesatkan.
+
+**Dashboard** — 2 widget baru + delta di widget lama:
+- `AttentionWidget` ("Perlu Perhatian"): 3 list (cage Hold/Damaged, cage mendekati expiry, invoice Terbit terlama) -- sebelumnya cuma ANGKA gabungan atau tidak ada sama sekali.
+- `RecentActivityWidget`: cuplikan 5 baris terakhir dari `activity_logs` -- **keterbatasan yang sudah ada sebelumnya, bukan bug baru**: `ActivityLogger` baru terhubung ke write-path sisi A (Penimbangan/Putaway), jadi cuplikan ini HANYA aktivitas inbound/putaway untuk sekarang -- ditulis eksplisit di heading widget, bukan didiamkan.
+- `OperationalOverviewWidget`: Inbound/Outbound Hari Ini dapat `->description()` "+N dari kemarin"/"-N dari kemarin" -- `computeStats()` (dipakai test lama) TIDAK diubah bentuknya, cuma ditambah 2 key baru.
+
+**Inbound Overview**:
+- `InboundOverviewStatsWidget` +1 Stat "Data Kurang Lengkap" -- order AKTIF (belum selesai) yang container_no/asn_no-nya kosong.
+- Insight baru "Top Supplier Bulan Ini" -- kolom `supplier` di InboundOrder sudah ada sejak awal proyek, TIDAK PERNAH ditampilkan di layar manapun sampai sekarang.
+
+**Putaway Overview**:
+- Insight baru "Okupansi per Chamber" -- breakdown per chamber (bukan cuma gabungan seluruh gudang seperti `OccupancyChartWidget`), progress bar per chamber dengan warna berjenjang (hijau/amber/merah).
+- Insight baru "Cage Hold/Damaged di Gudang" -- beda sudut pandang dari `AttentionWidget` (Dashboard gabung semua status aktif, ini spesifik yang SUDAH tersimpan/STORED).
+
+**Outbound Overview** — `OutboundOverviewStatsWidget` +3 Stat, semuanya dari kolom yang sudah ada tapi belum pernah diagregasi:
+- "Override Rate FIFO" -- % pick yang `alasan_override`-nya terisi (cage FIFO diganti manual).
+- "Akurasi Pick" -- % pick yang sudah discan dengan `dus_aktual` PERSIS SAMA dengan `dus_rencana`.
+- "Rata-rata Pick → Gate-Out" -- durasi rata-rata dari pick sampai gate-out, buat pick yang punya kedua timestamp.
+
+**Invoicing Overview** — gap paling besar sebelumnya: TIDAK ADA satu pun tempat yang menunjukkan "uang dari waktu ke waktu", semua snapshot titik waktu:
+- `RevenueChartWidget` (bar chart) -- total invoice per bulan, 6 bulan terakhir, dikelompokkan by `created_at` (konsisten dengan definisi "Invoice Bulan Ini" yang sudah ada, bukan definisi ketiga yang beda sendiri).
+- Insight baru "Aging Piutang" -- bucket 0-30/31-60/61-90/90+ hari. **TIDAK ADA kolom `due_date` di skema `invoices`** -- bucket dihitung dari umur `periode_akhir` (akhir periode billing), proxy paling masuk akal yang tersedia, ditulis eksplisit di UI (bukan disamarkan sebagai tanggal jatuh tempo sungguhan).
+- Insight baru "Top Pelanggan Tahun Ini (Semua Status)" -- beda cakupan dari "Piutang per Pelanggan" yang sudah ada (Terbit-only) -- ini SEMUA status, gambaran "siapa pelanggan paling besar nilainya" bukan cuma yang masih nunggak.
+
+**Master Data Overview**:
+- Insight baru "Pelanggan Tanpa Master Tarif" -- `Customer::whereDoesntHave('rateCards')`, satu-satunya insight "aktif" yang masuk akal untuk halaman ini (sisanya memang murni hitungan statis, sengaja tidak dipaksakan chart/insight lain).
+
+**Laporan Overview**: sengaja tidak disentuh (pure link-hub, sudah didiskusikan sebelumnya, user tidak keberatan).
+
+**Test**: 3 file test widget baru (`AttentionWidgetTest`, `RecentActivityWidgetTest`, `RevenueChartWidgetTest`), 5 file test lama diperluas (`InboundOverviewStatsWidgetTest`, `OutboundOverviewStatsWidgetTest`, `OperationalOverviewWidgetTest`, `AdminDashboardWidgetsTest` -- widget baru Dashboard ditambah ke assertion array, `OverviewPagesTest` -- 4 test baru untuk insight per halaman + 1 assertion lama diperbaiki karena scope-nya memang berubah [`PT Draft Saja` sekarang MEMANG muncul di tabel "Top Pelanggan" yang cakupannya semua status, `assertDontSee` page-wide yang lama jadi salah kalau dipertahankan]). Full suite: **259 test** (243 lama + 16 baru) tetap hijau.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\CageStatus;
+use App\Models\Cage;
+use App\Models\Invoice;
+use Filament\Widgets\Widget;
+use Illuminate\Support\Collection;
+
+/**
+ * Insight batch (2026-09-02) — "Perlu Perhatian" di Dashboard. User lapor
+ * Overview/Dashboard "kurang banget" informasinya -- angka-angka yang
+ * sudah ada semuanya snapshot netral (jumlah), tidak ada satu tempat pun
+ * yang bilang "ini yang perlu ditindaklanjuti sekarang". Widget ini
+ * mengumpulkan 3 hal yang sudah ADA datanya tapi belum pernah
+ * ditampilkan sebagai LIST (cuma count, atau tidak sama sekali):
+ * - Cage stock_status Hold/Damaged -- sebelumnya TIDAK ADA di layar
+ *   manapun kecuali kolom mentah di Daftar Cage.
+ * - Cage mendekati expiry -- sebelumnya cuma ANGKA (OperationalOverviewWidget),
+ *   di sini jadi daftar cage-nya biar tau yang mana.
+ * - Invoice Terbit (belum lunas) terlama -- melengkapi tabel "Piutang per
+ *   Pelanggan" di InvoicingOverview (yang grouped per customer) dengan
+ *   sudut pandang lain: invoice INDIVIDUAL mana yang paling lama nunggak.
+ */
+class AttentionWidget extends Widget
+{
+    protected static string $view = 'filament.widgets.attention-widget';
+
+    protected int|string|array $columnSpan = 'full';
+
+    protected static ?int $sort = -1;
+
+    public static function canView(): bool
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
+    /**
+     * Sama dengan OperationalOverviewWidget::EXPIRY_WARNING_DAYS -- 7
+     * hari, satu keputusan yang sama dipakai konsisten, bukan angka
+     * kedua yang bisa mencong beda.
+     */
+    protected const EXPIRY_WARNING_DAYS = 7;
+
+    /** @var Collection<int, Cage> */
+    public Collection $holdDamagedCages;
+
+    /** @var Collection<int, Cage> */
+    public Collection $nearExpiryCages;
+
+    /** @var Collection<int, Invoice> */
+    public Collection $oldestUnpaidInvoices;
+
+    public function mount(): void
+    {
+        // Status "aktif" (masih di gudang) -- sama definisi dengan
+        // LaporanStockByLocation::reportQuery()/OperationalOverviewWidget,
+        // OUT dikecualikan (sudah keluar, bukan urusan gudang lagi).
+        $activeStatuses = [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED];
+
+        $this->holdDamagedCages = Cage::query()
+            ->whereIn('status', $activeStatuses)
+            ->whereIn('stock_status', ['Hold', 'Damaged'])
+            ->with(['customer', 'product'])
+            ->orderBy('tgl_masuk')
+            ->limit(5)
+            ->get();
+
+        $this->nearExpiryCages = Cage::query()
+            ->whereIn('status', $activeStatuses)
+            ->whereNotNull('expiry_date')
+            ->whereBetween('expiry_date', [today(), today()->addDays(static::EXPIRY_WARNING_DAYS)])
+            ->with(['customer', 'product'])
+            ->orderBy('expiry_date')
+            ->limit(5)
+            ->get();
+
+        // Review #1 D-5: cuma status Terbit yang "piutang sungguhan"
+        // (Draft belum ditagihkan, Lunas sudah dibayar) -- definisi sama
+        // persis dengan InvoicingOverview/InvoicingOverviewStatsWidget.
+        // Diurutkan by periode_akhir (bukan created_at) -- proxy "umur
+        // piutang" yang tersedia; TIDAK ADA kolom due_date di skema
+        // invoices, jadi ini bukan tanggal jatuh tempo sungguhan, cuma
+        // akhir periode billing-nya (paling masuk akal yang ada).
+        $this->oldestUnpaidInvoices = Invoice::query()
+            ->where('status', 'terbit')
+            ->with('customer')
+            ->orderBy('periode_akhir')
+            ->limit(5)
+            ->get();
+    }
+}

@@ -88,4 +88,48 @@ class OutboundOverviewStatsWidgetTest extends TestCase
 
         $this->assertFalse(OutboundOverviewStatsWidget::canView());
     }
+
+    public function test_computes_override_rate_pick_accuracy_and_average_gateout_duration(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $cage = $this->makeCage(['customer' => $customer]);
+        $order = OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 10, 'uom' => 'dus']);
+
+        // 4 pick di sini, ditambah 3 lagi di bawah (2 discan + 1 gate-out)
+        // = 7 pick total, 1 di-override -- override rate 1/7.
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'alasan_override' => 'Cage FIFO rusak']);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 3]);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 2]);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1]);
+
+        // 2 pick sudah discan: 1 tepat (dus_aktual = dus_rencana), 1 tidak -- akurasi 50%.
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'dus_aktual' => 5]);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'dus_aktual' => 4]);
+
+        // 1 pick lengkap picked_at -> gateout_at, 30 menit -- rata-rata harus 30.
+        Pick::create([
+            'outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5,
+            'picked_at' => now()->subMinutes(30), 'gateout_at' => now(),
+        ]);
+
+        $stats = Livewire::test(OutboundOverviewStatsWidget::class)->instance()->computeStats();
+
+        $this->assertSame(14.3, $stats['override_rate_persen']); // 1 dari 7 total pick (4 + 2 discan + 1 gate-out)
+        $this->assertSame(50.0, $stats['akurasi_pick_persen']); // 1 dari 2 yang sudah discan
+        $this->assertSame(30.0, $stats['avg_pick_ke_gateout_menit']);
+    }
+
+    public function test_pick_accuracy_and_gateout_duration_are_null_when_no_data_yet(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $stats = Livewire::test(OutboundOverviewStatsWidget::class)->instance()->computeStats();
+
+        $this->assertSame(0.0, $stats['override_rate_persen']);
+        $this->assertNull($stats['akurasi_pick_persen']);
+        $this->assertNull($stats['avg_pick_ke_gateout_menit']);
+    }
 }

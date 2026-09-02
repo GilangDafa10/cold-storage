@@ -41,7 +41,7 @@ class InboundOverviewStatsWidget extends StatsOverviewWidget
      * scraping HTML hasil render Livewire -- pola sama dengan
      * OperationalOverviewWidget::computeStats().
      *
-     * @return array{inbound_order_hari_ini: int, inbound_order_trend: array<int, int>, cage_dibuat_hari_ini: int, cage_dibuat_trend: array<int, int>, cage_menunggu_putaway: int, berat_bersih_hari_ini: float}
+     * @return array{inbound_order_hari_ini: int, inbound_order_trend: array<int, int>, cage_dibuat_hari_ini: int, cage_dibuat_trend: array<int, int>, cage_menunggu_putaway: int, berat_bersih_hari_ini: float, data_kurang_lengkap: int}
      */
     public function computeStats(): array
     {
@@ -54,6 +54,15 @@ class InboundOverviewStatsWidget extends StatsOverviewWidget
             'cage_dibuat_trend' => $this->dailyCountTrend(Cage::query(), 'tgl_masuk'),
             'cage_menunggu_putaway' => Cage::where('status', CageStatus::PENDING)->count(),
             'berat_bersih_hari_ini' => (float) Cage::whereDate('tgl_masuk', $today)->sum('net_kg'),
+            // Insight batch (2026-09-02): order yang masih AKTIF (belum
+            // selesai) tapi belum ada container_no ATAU asn_no -- paperwork
+            // kurang lengkap. Order yang sudah selesai TIDAK dihitung --
+            // kalau sudah kelar prosesnya, kelengkapan datanya bukan lagi
+            // hal yang perlu ditindaklanjuti hari ini.
+            'data_kurang_lengkap' => InboundOrder::query()
+                ->where('status', '!=', 'selesai')
+                ->where(fn ($q) => $q->whereNull('container_no')->orWhereNull('asn_no'))
+                ->count(),
         ];
     }
 
@@ -71,6 +80,9 @@ class InboundOverviewStatsWidget extends StatsOverviewWidget
             Stat::make('Cage Menunggu Putaway', $stats['cage_menunggu_putaway'])
                 ->color('warning'),
             Stat::make('Berat Bersih Hari Ini', number_format($stats['berat_bersih_hari_ini'], 2).' kg'),
+            Stat::make('Data Kurang Lengkap', $stats['data_kurang_lengkap'])
+                ->description('Container/ASN belum diisi')
+                ->color($stats['data_kurang_lengkap'] > 0 ? 'warning' : 'success'),
         ];
     }
 }

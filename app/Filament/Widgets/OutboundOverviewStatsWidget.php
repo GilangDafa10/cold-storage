@@ -25,11 +25,32 @@ class OutboundOverviewStatsWidget extends StatsOverviewWidget
     }
 
     /**
-     * @return array{outbound_order_hari_ini: int, outbound_order_trend: array<int, int>, picks_pending: int, picks_completed: int, picks_completed_trend: array<int, int>, berat_keluar_hari_ini: float}
+     * @return array{outbound_order_hari_ini: int, outbound_order_trend: array<int, int>, picks_pending: int, picks_completed: int, picks_completed_trend: array<int, int>, berat_keluar_hari_ini: float, override_rate_persen: float, akurasi_pick_persen: ?float, avg_pick_ke_gateout_menit: ?float}
      */
     public function computeStats(): array
     {
         $today = now()->toDateString();
+
+        $totalPicks = Pick::count();
+        $overriddenPicks = Pick::whereNotNull('alasan_override')->count();
+
+        // Akurasi pick: dari pick yang SUDAH discan (dus_aktual terisi),
+        // berapa persen dus_aktual PERSIS SAMA dengan dus_rencana. Pick
+        // yang belum discan tidak dihitung (belum ada apa-apa buat
+        // dibandingkan).
+        $scannedPicks = Pick::whereNotNull('dus_aktual');
+        $scannedCount = $scannedPicks->count();
+        $exactMatchCount = (clone $scannedPicks)->whereColumn('dus_aktual', 'dus_rencana')->count();
+
+        // Rata-rata durasi pick -> gate-out: cuma pick yang PUNYA
+        // keduanya (picked_at & gateout_at) -- diambil mentah lalu
+        // dihitung di PHP (bukan SQL date-diff mentah) supaya portable
+        // SQLite/Postgres, sama prinsip dengan HasDailyTrend.
+        $completedDurations = Pick::query()
+            ->whereNotNull('picked_at')
+            ->whereNotNull('gateout_at')
+            ->get(['picked_at', 'gateout_at'])
+            ->map(fn (Pick $pick) => $pick->picked_at->diffInMinutes($pick->gateout_at));
 
         return [
             'outbound_order_hari_ini' => OutboundOrder::whereDate('tanggal', $today)->count(),
@@ -38,6 +59,12 @@ class OutboundOverviewStatsWidget extends StatsOverviewWidget
             'picks_completed' => Pick::whereNotNull('picked_at')->count(),
             'picks_completed_trend' => $this->dailyCountTrend(Pick::query()->whereNotNull('picked_at'), 'picked_at'),
             'berat_keluar_hari_ini' => (float) Pick::whereDate('picked_at', $today)->sum('net_kg_keluar'),
+            // Insight batch (2026-09-02): 3 metrik baru, semuanya dari
+            // kolom yang SUDAH ada & sudah terisi sejak fitur override/
+            // gate-out dibuat, cuma belum pernah diagregasi jadi angka.
+            'override_rate_persen' => $totalPicks > 0 ? round(($overriddenPicks / $totalPicks) * 100, 1) : 0.0,
+            'akurasi_pick_persen' => $scannedCount > 0 ? round(($exactMatchCount / $scannedCount) * 100, 1) : null,
+            'avg_pick_ke_gateout_menit' => $completedDurations->isNotEmpty() ? round($completedDurations->avg(), 0) : null,
         ];
     }
 
@@ -55,6 +82,13 @@ class OutboundOverviewStatsWidget extends StatsOverviewWidget
                 ->chart($stats['picks_completed_trend'])
                 ->color('success'),
             Stat::make('Berat Keluar Hari Ini', number_format($stats['berat_keluar_hari_ini'], 2).' kg'),
+            Stat::make('Override Rate FIFO', $stats['override_rate_persen'].'%')
+                ->description('Pick yang cage-nya diganti manual')
+                ->color($stats['override_rate_persen'] > 20 ? 'warning' : 'gray'),
+            Stat::make('Akurasi Pick', $stats['akurasi_pick_persen'] !== null ? $stats['akurasi_pick_persen'].'%' : '—')
+                ->description('Dus aktual = dus rencana')
+                ->color($stats['akurasi_pick_persen'] !== null && $stats['akurasi_pick_persen'] < 90 ? 'warning' : 'gray'),
+            Stat::make('Rata-rata Pick → Gate-Out', $stats['avg_pick_ke_gateout_menit'] !== null ? $stats['avg_pick_ke_gateout_menit'].' menit' : '—'),
         ];
     }
 }

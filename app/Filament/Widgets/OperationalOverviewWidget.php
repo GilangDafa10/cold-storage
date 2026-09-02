@@ -52,7 +52,7 @@ class OperationalOverviewWidget extends StatsOverviewWidget
      * `Stat` untuk dirender) supaya bisa dites langsung tanpa harus
      * scraping HTML hasil render Livewire.
      *
-     * @return array{cage_tersimpan: int, okupansi_persen: float, inbound_hari_ini: int, outbound_hari_ini: int, mendekati_expiry: int}
+     * @return array{cage_tersimpan: int, okupansi_persen: float, inbound_hari_ini: int, outbound_hari_ini: int, mendekati_expiry: int, inbound_kemarin: int, outbound_kemarin: int}
      */
     public function computeStats(): array
     {
@@ -65,7 +65,30 @@ class OperationalOverviewWidget extends StatsOverviewWidget
                 ->whereNotNull('expiry_date')
                 ->whereBetween('expiry_date', [today(), today()->addDays(static::EXPIRY_WARNING_DAYS)])
                 ->count(),
+            // Insight batch (2026-09-02): pembanding "vs kemarin" -- angka
+            // hari-ini sendirian tidak ada konteks (12 itu bagus atau
+            // jelek?). Sengaja dibandingkan ke KEMARIN (bukan rata-rata
+            // minggu lalu dkk) -- perbandingan paling sederhana yang tidak
+            // butuh asumsi musiman tambahan.
+            'inbound_kemarin' => InboundOrder::whereDate('tanggal', today()->subDay())->count(),
+            'outbound_kemarin' => OutboundOrder::whereDate('tanggal', today()->subDay())->count(),
         ];
+    }
+
+    /**
+     * "+3 dari kemarin" / "-2 dari kemarin" / "sama dengan kemarin" --
+     * dipisah dari getStats() supaya gampang dites tanpa parsing teks
+     * Stat yang sudah jadi.
+     */
+    protected function deltaDescription(int $today, int $yesterday): string
+    {
+        $delta = $today - $yesterday;
+
+        return match (true) {
+            $delta > 0 => "+{$delta} dari kemarin",
+            $delta < 0 => "{$delta} dari kemarin",
+            default => 'sama dengan kemarin',
+        };
     }
 
     protected function getStats(): array
@@ -86,9 +109,11 @@ class OperationalOverviewWidget extends StatsOverviewWidget
             Stat::make('Okupansi Keseluruhan', $stats['okupansi_persen'].'%'),
             Stat::make('Inbound Hari Ini', $stats['inbound_hari_ini'])
                 ->chart($this->dailyCountTrend(InboundOrder::query(), 'tanggal'))
+                ->description($this->deltaDescription($stats['inbound_hari_ini'], $stats['inbound_kemarin']))
                 ->color('primary'),
             Stat::make('Outbound Hari Ini', $stats['outbound_hari_ini'])
                 ->chart($this->dailyCountTrend(OutboundOrder::query(), 'tanggal'))
+                ->description($this->deltaDescription($stats['outbound_hari_ini'], $stats['outbound_kemarin']))
                 ->color('success'),
             Stat::make('Stock Mendekati Expiry', $stats['mendekati_expiry'])
                 ->description('Dalam '.static::EXPIRY_WARNING_DAYS.' hari')
