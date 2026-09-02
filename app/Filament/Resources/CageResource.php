@@ -50,6 +50,22 @@ class CageResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Cage';
 
+    // UI redesign — global search topbar (2026-09-02): default Filament
+    // $recordTitleAttribute null di semua Resource kita (belum pernah
+    // di-set), jadi getGloballySearchableAttributes() bawaan selalu balik
+    // [] -- canGloballySearch() false untuk SEMUA resource, itu sebabnya
+    // search bar topbar tidak pernah muncul sama sekali (bukan butuh
+    // ->globalSearch() eksplisit di panel, itu sudah true by default,
+    // cuma tidak ada satu pun resource yang "boleh dicari"). Cage
+    // dicocokkan ke Cage ID (juga isi barcode QR label), barcode, & lot
+    // number -- 3 hal yang paling sering diketik manual saat cari cage.
+    protected static ?string $recordTitleAttribute = 'cage_id';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['cage_id', 'barcode', 'lot_no'];
+    }
+
     public static function form(Form $form): Form
     {
         // Sengaja kosong -- tidak ada create/edit page (lihat docblock class).

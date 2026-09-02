@@ -28,6 +28,15 @@ class InboundOrderResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Inbound Order';
 
+    // UI redesign — global search topbar (2026-09-02): lihat catatan
+    // panjang di CageResource soal kenapa ini perlu di-set eksplisit.
+    protected static ?string $recordTitleAttribute = 'no';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['no', 'container_no', 'asn_no'];
+    }
+
     public static function form(Form $form): Form
     {
         return $form

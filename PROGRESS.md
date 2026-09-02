@@ -303,9 +303,25 @@ File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` — cuma bagi
 
 **Fix**: `->maxContentWidth(MaxWidth::Full)` di `AdminPanelProvider.php` — berlaku ke semua Page/Resource sekaligus lewat satu baris config panel (bukan per-halaman), gutter kecil bawaan (`px-4 md:px-6 lg:px-8`) tetap dipertahankan supaya konten tidak mepet ke tepi browser. **Sengaja TIDAK menyentuh** halaman Login/auth (`getSimplePageMaxContentWidth()`, terpisah dari `maxContentWidth()`) — form login memang seharusnya tetap sempit di tengah, dicek via `curl` bahwa halaman login tetap `max-w-sm`/`max-w-lg` seperti semula, hanya halaman dalam panel (dashboard, form, tabel) yang melebar. Dikonfirmasi lewat `php artisan tinker`: `filament()->getMaxContentWidth()` → `MaxWidth::Full`.
 
-File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` saja. Diuji: full test suite (225 test) tetap hijau. **Belum di-merge ke main / belum di-deploy** — atas permintaan user, PR dibuat dulu untuk direview sebelum merge (beda dari alur biasa sesi ini yang langsung merge setelah tes hijau).
+File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` saja. Diuji: full test suite (225 test) tetap hijau. **PR dibuat dulu untuk direview sebelum merge** (atas permintaan user, beda dari alur biasa sesi ini yang langsung merge setelah tes hijau) — **user sendiri yang merge PR #45** setelah review, sudah live di `intern.getcore.id`.
 
-File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` saja. Diuji: full test suite (225 test) tetap hijau (perubahan CSS murni), plus verifikasi lokal via `curl` bahwa `<style>` override ini muncul di HTML setelah stylesheet Filament bawaan. **Diverifikasi live setelah deploy (PR #43)** lewat browser sungguhan di `intern.getcore.id` (`localStorage theme` di-set eksplisit ke `light` supaya tidak ketutup temuan #1 di atas): sidebar krem `#F6EFE0` + border pemisah kelihatan jelas beda dari background halaman utama (putih/off-white), nav aktif "Dasbor" oranye, font Plus Jakarta Sans terlihat di heading/nav.
+---
+
+**✅ UI redesign — Fase 1: topbar & global search (2026-09-02):** User kirim referensi visual (screenshot dashboard "NexaFlow") — sidebar struktur SUDAH disukai (tidak diubah), tapi minta topbar diganti (bukan wordmark polos + bell + avatar seperti sekarang) + grafik/insight di tiap halaman Overview + animasi. Diminta presentasi rencana dulu sebelum coding (dijawab lewat pesan terpisah, phasing: topbar → header per-halaman → chart per Overview → animasi) — ini Fase 1 dari rencana itu, fase-fase lain menyusul terpisah, TIDAK di-merge otomatis (instruksi eksplisit user: "jangan langsung merge juga").
+
+**Search bar** (elemen baru paling signifikan, bukan cuma restyle): Filament SEBENARNYA sudah punya global search bar bawaan (livewire `GlobalSearch`, dirender otomatis kalau `filament()->isGlobalSearchEnabled()` true) — tapi tidak pernah muncul sama sekali di app ini, karena butuh MINIMAL SATU Resource "boleh dicari" (`canGloballySearch()`), yang bergantung ke `$recordTitleAttribute` per Resource -- default-nya `null` di SEMUA Resource kita (belum pernah di-set dari awal proyek), jadi `getGloballySearchableAttributes()` bawaan selalu balik `[]`. Ditambahkan `$recordTitleAttribute` + `getGloballySearchableAttributes()` eksplisit ke 6 Resource yang paling sering dicari manual:
+- `CageResource`: cage_id, barcode, lot_no
+- `CustomerResource`: nama, kode
+- `ProductResource`: kode, deskripsi
+- `InboundOrderResource`: no, container_no, asn_no
+- `OutboundOrderResource`: no, tujuan, no_kendaraan
+- `InvoiceResource`: no
+
+Role-gating tetap otomatis berlaku (`canGloballySearch()` sudah lewat `canAccess()` yang sama dipakai menu/halaman) — TIDAK butuh guard tambahan, tapi tetap dites eksplisit (Forklift Driver cari nama Customer → tidak muncul di hasil, sama seperti Customer tidak muncul di sidebar dia).
+
+**Topbar visual**: `->renderHook(HEAD_END, ...)` ditambah aturan `.fi-topbar > nav` — border-bottom + shadow lembut warna hangat (konsisten dengan border sidebar dari fix sebelumnya), supaya topbar kelihatan sebagai elemen terpisah dari konten, bukan menyatu rata seperti sebelumnya. Restrukturisasi topbar yang lebih besar (gaya "floating card" penuh seperti referensi NexaFlow, avatar stack, dst.) sengaja BELUM dikerjakan di fase ini — ditunda sampai user lihat hasil fase 1 & kasih komentar, sesuai alur yang diminta.
+
+File yang berubah: `AdminPanelProvider.php` + 6 Resource class (cuma tambah 2 properti/method masing-masing, tidak menyentuh form/table/logic lain) + test baru `tests/Feature/GlobalSearchTest.php` (5 test: search enabled, cari Cage by cage_id/lot/barcode, cari Customer by partial nama, cari Invoice by no, role gating Forklift Driver). Diuji: full test suite 230 test (225 lama + 5 baru) tetap hijau. **PR dibuat, sengaja BELUM di-merge** — menunggu review user dulu (instruksi eksplisit, sama pola dengan PR #45).
 
 ## Referensi Cepat
 
