@@ -28,6 +28,15 @@ class ProductResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Produk';
 
+    // UI redesign — global search topbar (2026-09-02): lihat catatan
+    // panjang di CageResource soal kenapa ini perlu di-set eksplisit.
+    protected static ?string $recordTitleAttribute = 'kode';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['kode', 'deskripsi'];
+    }
+
     public static function form(Form $form): Form
     {
         return $form

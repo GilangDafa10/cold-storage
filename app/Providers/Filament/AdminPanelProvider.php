@@ -87,6 +87,23 @@ class AdminPanelProvider extends PanelProvider
                             background-color: #1F1A15;
                             border-inline-end: 1px solid rgba(255, 255, 255, 0.06);
                         }
+
+                        /* UI redesign — topbar (2026-09-02): bar default
+                           Filament (ring-1 ring-gray-950/5 shadow-sm)
+                           kelihatan flat/menempel rata dengan konten di
+                           bawahnya -- kasih depth (shadow lembut) & garis
+                           pemisah hangat, konsisten dengan border sidebar
+                           di atas, supaya kelihatan sebagai elemen
+                           terpisah, bukan menyatu ke halaman. */
+                        .fi-topbar > nav {
+                            border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+                            box-shadow: 0 4px 16px -8px rgba(28, 25, 23, 0.12);
+                        }
+
+                        html.dark .fi-topbar > nav {
+                            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                            box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.4);
+                        }
                     </style>
                     HTML,
             )
