@@ -52,4 +52,13 @@ class LaporanOverview extends Page
             ->whereBetween('expiry_date', [today(), today()->addDays(7)])
             ->count();
     }
+
+    // UI redesign Fase 2 (2026-09-02): halaman ini murni hub tautan ke
+    // 6 laporan (sengaja TIDAK dikasih chart baru di Fase 3 -- tiap
+    // laporan yang ditautkan sudah datanya lengkap masing-masing,
+    // duplikasi chart di sini cuma akan mengulang, bukan insight baru).
+    public function getSubheading(): string
+    {
+        return 'Ringkasan lintas laporan & tautan cepat ke tiap laporan.';
+    }
 }

@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <div class="space-y-6">
         <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <a href="{{ \filament()->getUrl() }}/customers" class="block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
+            <a href="{{ \filament()->getUrl() }}/customers" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
                 <div class="flex items-center gap-4">
                     <div class="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/30">
                         <x-heroicon-o-users class="h-7 w-7" />
@@ -13,7 +13,7 @@
                 </div>
             </a>
 
-            <a href="{{ \filament()->getUrl() }}/products" class="block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
+            <a href="{{ \filament()->getUrl() }}/products" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
                 <div class="flex items-center gap-4">
                     <div class="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/30">
                         <x-heroicon-o-cube class="h-7 w-7" />
@@ -25,7 +25,7 @@
                 </div>
             </a>
 
-            <a href="{{ \filament()->getUrl() }}/pallet-types" class="block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
+            <a href="{{ \filament()->getUrl() }}/pallet-types" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
                 <div class="flex items-center gap-4">
                     <div class="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/30">
                         <x-heroicon-o-square-3-stack-3d class="h-7 w-7" />
@@ -37,7 +37,7 @@
                 </div>
             </a>
 
-            <a href="{{ \filament()->getUrl() }}/locations" class="block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
+            <a href="{{ \filament()->getUrl() }}/locations" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
                 <div class="flex items-center gap-4">
                     <div class="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/30">
                         <x-heroicon-o-map-pin class="h-7 w-7" />
@@ -49,7 +49,7 @@
                 </div>
             </a>
 
-            <a href="{{ \filament()->getUrl() }}/rate-cards" class="block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
+            <a href="{{ \filament()->getUrl() }}/rate-cards" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 hover:ring-primary-500 transition dark:bg-gray-800 dark:ring-gray-700">
                 <div class="flex items-center gap-4">
                     <div class="rounded-lg bg-primary-50 p-3 text-primary-600 dark:bg-primary-900/30">
                         <x-heroicon-o-currency-dollar class="h-7 w-7" />

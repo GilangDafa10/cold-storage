@@ -7,7 +7,6 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Enums\ThemeMode;
-use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -88,6 +87,28 @@ class AdminPanelProvider extends PanelProvider
                             border-inline-end: 1px solid rgba(255, 255, 255, 0.06);
                         }
 
+                        /* UI redesign lanjutan (2026-09-02): user lapor
+                           box logo "WMS Cold Storage" di atas sidebar
+                           kelihatan beda warna dari sidebar-nya sendiri --
+                           .fi-sidebar-header itu elemen TERPISAH dari
+                           .fi-sidebar (lihat vendor/filament/filament/
+                           resources/views/components/sidebar/index.blade.php),
+                           dengan bg-white eksplisit sendiri + ring/shadow
+                           pemisah, tidak otomatis ikut warna override
+                           sidebar di atas. Disamakan ke krem yang sama +
+                           border bawah (ganti ring) supaya menyatu, bukan
+                           kotak terpisah. */
+                        .fi-sidebar-header {
+                            background-color: #F6EFE0;
+                            box-shadow: none;
+                            border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+                        }
+
+                        html.dark .fi-sidebar-header {
+                            background-color: #1F1A15;
+                            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                        }
+
                         /* UI redesign — topbar (2026-09-02): bar default
                            Filament (ring-1 ring-gray-950/5 shadow-sm)
                            kelihatan flat/menempel rata dengan konten di
@@ -104,14 +125,57 @@ class AdminPanelProvider extends PanelProvider
                             border-bottom: 1px solid rgba(255, 255, 255, 0.06);
                             box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.4);
                         }
+
+                        /* UI redesign — Fase 4: animasi (2026-09-02).
+                           Fade+slide-in halus untuk kartu stat/chart/
+                           quick-link saat halaman dimuat -- CSS murni,
+                           tanpa Alpine/JS tambahan. Chart.js (stat
+                           sparkline & doughnut widget) sudah animasi
+                           masuk otomatis dari bawaannya sendiri, tidak
+                           perlu disentuh di sini. `:nth-child` dipakai
+                           untuk stagger ringan (kartu berikutnya nyusul
+                           dikit lebih lambat) -- dibatasi 6 supaya tidak
+                           perlu daftar tak terbatas, kartu ke-7+ pakai
+                           delay yang sama dengan ke-6 (masih terlihat
+                           natural, bukan menumpuk course sekaligus). */
+                        @keyframes wms-fade-in-up {
+                            from { opacity: 0; transform: translateY(8px); }
+                            to { opacity: 1; transform: translateY(0); }
+                        }
+
+                        .fi-wi-stats-overview-stat,
+                        .fi-wi-chart,
+                        .wms-animate-in {
+                            animation: wms-fade-in-up 0.4s ease-out both;
+                        }
+
+                        .fi-wi-stats-overview-stat:nth-child(1), .wms-animate-in:nth-child(1) { animation-delay: 0ms; }
+                        .fi-wi-stats-overview-stat:nth-child(2), .wms-animate-in:nth-child(2) { animation-delay: 60ms; }
+                        .fi-wi-stats-overview-stat:nth-child(3), .wms-animate-in:nth-child(3) { animation-delay: 120ms; }
+                        .fi-wi-stats-overview-stat:nth-child(4), .wms-animate-in:nth-child(4) { animation-delay: 180ms; }
+                        .fi-wi-stats-overview-stat:nth-child(5), .wms-animate-in:nth-child(5) { animation-delay: 240ms; }
+                        .fi-wi-stats-overview-stat:nth-child(n+6), .wms-animate-in:nth-child(n+6) { animation-delay: 300ms; }
+
+                        @media (prefers-reduced-motion: reduce) {
+                            .fi-wi-stats-overview-stat,
+                            .fi-wi-chart,
+                            .wms-animate-in {
+                                animation: none;
+                            }
+                        }
                     </style>
                     HTML,
             )
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
+            // UI redesign Fase 2 (2026-09-02): `->pages([Pages\Dashboard::class])`
+            // eksplisit (Dashboard bawaan Filament, dari vendor) DIHAPUS
+            // -- diganti `App\Filament\Pages\Dashboard` (cuma nambah
+            // getSubheading(), lihat file-nya) yang otomatis kepasang
+            // lewat discoverPages() di bawah (sama seperti semua Page
+            // custom lain di folder ini, TIDAK didaftar manual satu-satu).
+            // SENGAJA TIDAK keduanya sekaligus -- dua class beda dengan
+            // routePath '/' yang sama akan tabrakan.
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
-            ->pages([
-                Pages\Dashboard::class,
-            ])
             // Filament's ExportAction/ImportAction (Laporan export Excel,
             // import CSV Lokasi, dan export Filament lain di sisi B) kirim
             // notifikasi selesai lewat sendToDatabase() begitu queue

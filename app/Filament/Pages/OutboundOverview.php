@@ -2,9 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\OutboundOrderResource;
+use App\Filament\Widgets\OutboundOverviewStatsWidget;
 use App\Models\OutboundOrder;
-use App\Models\Pick;
+use Filament\Actions\Action;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 
 class OutboundOverview extends Page
 {
@@ -25,21 +28,43 @@ class OutboundOverview extends Page
         return auth()->user()?->role?->canAccessBackOffice() ?? false;
     }
 
-    public int $outboundOrdersToday;
-
-    public int $picksPending;
-
-    public int $picksCompleted;
-
-    public float $totalNetKgOutToday;
+    // UI redesign Fase 3 (2026-09-02): 4 kartu angka pindah ke
+    // OutboundOverviewStatsWidget -- lihat catatan sama di
+    // InboundOverview.php.
+    /** @var Collection<int, OutboundOrder> */
+    public Collection $openOrders;
 
     public function mount(): void
     {
-        $today = now()->toDateString();
+        // UI redesign Fase 3: insight "Outbound Order Masih Berjalan" --
+        // draft/proses (belum selesai), diurutkan yang paling lama
+        // duluan (order yang "nyangkut" paling lama paling perlu
+        // perhatian).
+        $this->openOrders = OutboundOrder::query()
+            ->whereIn('status', ['draft', 'proses'])
+            ->with('customer')
+            ->orderBy('tanggal')
+            ->limit(5)
+            ->get();
+    }
 
-        $this->outboundOrdersToday = OutboundOrder::whereDate('tanggal', $today)->count();
-        $this->picksPending = Pick::whereNull('picked_at')->count();
-        $this->picksCompleted = Pick::whereNotNull('picked_at')->count();
-        $this->totalNetKgOutToday = (float) Pick::whereDate('picked_at', $today)->sum('net_kg_keluar');
+    protected function getHeaderWidgets(): array
+    {
+        return [OutboundOverviewStatsWidget::class];
+    }
+
+    public function getSubheading(): string
+    {
+        return 'Ringkasan pick & outbound hari ini.';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('outboundOrder')
+                ->label('Outbound Order')
+                ->icon('heroicon-o-truck')
+                ->url(fn () => OutboundOrderResource::getUrl('create')),
+        ];
     }
 }
