@@ -297,6 +297,14 @@ File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` — cuma bagi
 
 **Fix**: `->renderHook(PanelsRenderHook::HEAD_END, ...)` di `AdminPanelProvider.php` — inject `<style>` inline (bukan custom Tailwind/Vite theme, sama prinsip zero-build seperti colors/font) yang override `.fi-sidebar` jadi warna solid: krem hangat `#F6EFE0` (light) / `#1F1A15` (dark), + border tipis pemisah (`border-inline-end`). Ditempatkan di `HEAD_END` supaya urutan cascade-nya setelah stylesheet Filament bawaan (menang tanpa perlu `!important` di semua rule, dicek langsung lewat `curl` bahwa `<style>` ini muncul setelah `<link>` CSS Filament di HTML).
 
+---
+
+**✅ UI redesign lanjutan — ruang kosong kanan-kiri di layar lebar (2026-09-02):** User lapor (screenshot layar "Penimbangan & Buat Cage") banyak ruang kosong di kanan-kiri form pada monitor lebar. **Root cause bukan padding form itu sendiri** (`Penimbangan.php`/blade-nya tidak override apa pun) — Filament v3 SECARA DEFAULT membatasi lebar konten SETIAP halaman (Page maupun Resource) ke `max-w-7xl` (1280px, lihat `vendor/filament/filament/resources/views/components/layout/index.blade.php`) terlepas dari lebar browser, jadi di monitor >1280px selalu ada margin kosong simetris kiri-kanan — ini panel-wide, bukan spesifik ke satu halaman.
+
+**Fix**: `->maxContentWidth(MaxWidth::Full)` di `AdminPanelProvider.php` — berlaku ke semua Page/Resource sekaligus lewat satu baris config panel (bukan per-halaman), gutter kecil bawaan (`px-4 md:px-6 lg:px-8`) tetap dipertahankan supaya konten tidak mepet ke tepi browser. **Sengaja TIDAK menyentuh** halaman Login/auth (`getSimplePageMaxContentWidth()`, terpisah dari `maxContentWidth()`) — form login memang seharusnya tetap sempit di tengah, dicek via `curl` bahwa halaman login tetap `max-w-sm`/`max-w-lg` seperti semula, hanya halaman dalam panel (dashboard, form, tabel) yang melebar. Dikonfirmasi lewat `php artisan tinker`: `filament()->getMaxContentWidth()` → `MaxWidth::Full`.
+
+File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` saja. Diuji: full test suite (225 test) tetap hijau. **Belum di-merge ke main / belum di-deploy** — atas permintaan user, PR dibuat dulu untuk direview sebelum merge (beda dari alur biasa sesi ini yang langsung merge setelah tes hijau).
+
 File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` saja. Diuji: full test suite (225 test) tetap hijau (perubahan CSS murni), plus verifikasi lokal via `curl` bahwa `<style>` override ini muncul di HTML setelah stylesheet Filament bawaan. **Diverifikasi live setelah deploy (PR #43)** lewat browser sungguhan di `intern.getcore.id` (`localStorage theme` di-set eksplisit ke `light` supaya tidak ketutup temuan #1 di atas): sidebar krem `#F6EFE0` + border pemisah kelihatan jelas beda dari background halaman utama (putih/off-white), nav aktif "Dasbor" oranye, font Plus Jakarta Sans terlihat di heading/nav.
 
 ## Referensi Cepat

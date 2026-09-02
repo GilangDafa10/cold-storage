@@ -11,6 +11,7 @@ use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Support\Enums\MaxWidth;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -49,6 +50,18 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->font('Plus Jakarta Sans')
             ->defaultThemeMode(ThemeMode::Light)
+            // UI redesign lanjutan (2026-09-02): user lapor banyak ruang
+            // kosong di kanan-kiri form/tabel di layar lebar -- Filament
+            // SECARA DEFAULT membatasi lebar konten tiap halaman ke
+            // max-w-7xl (1280px, lihat vendor/filament/filament/resources/
+            // views/components/layout/index.blade.php) terlepas dari lebar
+            // browser, jadi di monitor >1280px selalu ada margin kosong
+            // simetris kiri-kanan -- BUKAN masalah padding form per halaman
+            // (Penimbangan & halaman lain tidak override apa pun sendiri).
+            // ->maxContentWidth(Full) berlaku panel-wide, konsisten di
+            // semua Page/Resource sekaligus -- gutter px-4 md:px-6 lg:px-8
+            // bawaan tetap ada (bukan mepet ke tepi browser).
+            ->maxContentWidth(MaxWidth::Full)
             // UI redesign lanjutan (2026-09-02): user minta background
             // sidebar dibedakan dari background halaman utama -- secara
             // default Filament v3 SENGAJA membuat sidebar `lg:bg-transparent`
