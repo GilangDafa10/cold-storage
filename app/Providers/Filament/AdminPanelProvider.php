@@ -11,6 +11,7 @@ use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -48,6 +49,34 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->font('Plus Jakarta Sans')
             ->defaultThemeMode(ThemeMode::Light)
+            // UI redesign lanjutan (2026-09-02): user minta background
+            // sidebar dibedakan dari background halaman utama -- secara
+            // default Filament v3 SENGAJA membuat sidebar `lg:bg-transparent`
+            // di layar desktop (menyatu dengan `body` yang bg-gray-50/
+            // Stone-50), jadi warna 'gray' custom di atas saja tidak cukup
+            // untuk memisahkan keduanya secara visual. `->colors()` tidak
+            // punya key terpisah untuk "sidebar background", jadi override
+            // lewat inline <style> di HEAD_END (masih tanpa custom Tailwind/
+            // Vite build, sama seperti pendekatan colors/font di atas) --
+            // dipasang di HEAD_END supaya urutan cascade-nya SETELAH
+            // stylesheet Filament bawaan, jadi override-nya konsisten menang
+            // tanpa perlu !important di semua rule.
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn (): string => <<<'HTML'
+                    <style>
+                        .fi-sidebar {
+                            background-color: #F6EFE0;
+                            border-inline-end: 1px solid rgba(28, 25, 23, 0.08);
+                        }
+
+                        html.dark .fi-sidebar {
+                            background-color: #1F1A15;
+                            border-inline-end: 1px solid rgba(255, 255, 255, 0.06);
+                        }
+                    </style>
+                    HTML,
+            )
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([

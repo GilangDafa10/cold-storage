@@ -291,6 +291,14 @@ File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` — cuma bagi
 
 **Belum/tidak dikerjakan di scope ini** (di luar permintaan user — cuma warna+font+light mode default): kartu widget Dashboard tidak di-restyle ulang secara struktural (layout Filament bawaan sudah mirip reference: sidebar + top bar + kartu), tidak ada logo/branding "AB FRESH" apa pun yang ditambahkan ke aplikasi (sengaja, sesuai batasan yang sama seperti T-8).
 
+**✅ UI redesign lanjutan — background sidebar dibedakan dari halaman utama (2026-09-02):** Setelah fix warna/font di atas, user sempat lapor "warnanya kok ga berubah" — root cause **bukan gagal deploy**, tapi 2 hal terpisah yang ditemukan lewat verifikasi live di browser sungguhan:
+1. Browser sesi ini sudah punya `localStorage theme=system` tersimpan dari sesi kerja sebelumnya, jadi `->defaultThemeMode(Light)` (yang cuma berlaku di kunjungan pertama sebelum ada apa pun di localStorage) tidak pernah kepakai — panel ke-render dark mode, di mana oranye baru & Amber lama nyaris tidak beda kelihatan. Bukan bug, murni artefak browser test session ini (dikonfirmasi: `localStorage.getItem('theme')` = `"system"`). User baru/browser bersih otomatis dapat light mode default tanpa perlu apa pun.
+2. **Bug nyata yang ditemukan**: Filament v3 secara default membuat `.fi-sidebar` jadi `lg:bg-transparent` di layar desktop (sengaja "menyatu" dengan `body` yang `bg-gray-50`/Stone-50) — jadi sidebar & background halaman utama SELALU sama warnanya di desktop, `->colors()` custom sekalipun (tidak ada key `->colors()` terpisah untuk sidebar). Ini yang bikin sidebar & page kelihatan "gak ada bedanya" walau warna primary/gray sudah benar berubah.
+
+**Fix**: `->renderHook(PanelsRenderHook::HEAD_END, ...)` di `AdminPanelProvider.php` — inject `<style>` inline (bukan custom Tailwind/Vite theme, sama prinsip zero-build seperti colors/font) yang override `.fi-sidebar` jadi warna solid: krem hangat `#F6EFE0` (light) / `#1F1A15` (dark), + border tipis pemisah (`border-inline-end`). Ditempatkan di `HEAD_END` supaya urutan cascade-nya setelah stylesheet Filament bawaan (menang tanpa perlu `!important` di semua rule, dicek langsung lewat `curl` bahwa `<style>` ini muncul setelah `<link>` CSS Filament di HTML).
+
+File yang berubah: `app/Providers/Filament/AdminPanelProvider.php` saja. Diuji: full test suite (225 test) tetap hijau (perubahan CSS murni), plus verifikasi lokal via `curl` bahwa `<style>` override ini muncul di HTML setelah stylesheet Filament bawaan. **Verifikasi live di `intern.getcore.id` menyusul setelah deploy** (lihat update di bawah kalau sudah dicek).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
