@@ -16,7 +16,18 @@ class InboundOverview extends Page
 
     protected static ?string $navigationLabel = 'Overview';
 
-    protected static ?int $navigationSort = -1;
+    // User minta "Overview" jadi item PALING ATAS di tiap sub-menu grup
+    // (2026-09-02). -1 (nilai sebelumnya) TERNYATA tidak cukup -- itu
+    // JUGA nilai default Filament untuk item MANA PUN yang tidak
+    // eksplisit set navigationSort sama sekali (lihat
+    // NavigationItem::getSort() -> `?? -1`), jadi "Overview" (eksplisit
+    // -1) cuma SERI dengan semua item lain di grup yang sama (Cetak
+    // Label Cage, Penimbangan, dst -- semuanya tidak pernah di-set,
+    // otomatis ikut -1 juga), dan kalah di tie-break (urutan discovery/
+    // alfabetis). -2 (jelas lebih kecil dari default -1 mana pun) yang
+    // benar-benar menang. Sama pola di 5 *Overview lain (Outbound/
+    // Putaway/Invoicing/MasterData/Laporan).
+    protected static ?int $navigationSort = -2;
 
     protected static ?string $title = 'Overview Inbound';
 

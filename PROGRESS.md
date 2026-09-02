@@ -407,6 +407,14 @@ Diuji: full suite tetap 259 test hijau (perubahan CSS/blade/1 properti judul, ti
 
 Diuji: test baru `AdminPanelThemeTest` (`filament()->hasDarkMode()` === false) + verifikasi lokal via `curl` bahwa script `localStorage.setItem('theme', 'light')` muncul tanpa syarat di halaman login. Full suite: 260 test (259 lama + 1 baru) tetap hijau.
 
+---
+
+**✅ "Overview" dipindah jadi item paling atas di tiap sub-menu sidebar (2026-09-02):** User minta "Overview" selalu jadi item pertama di grup navigasinya masing-masing (Inbound → Overview di atas, Outbound → Overview di atas, dst). **Root cause bukan salah urutan file/kode** -- `navigationSort = -1` yang sudah di-set di keenam *Overview page (Inbound/Outbound/Putaway/Invoicing/MasterData/Laporan) sejak Fase 2 TERNYATA tidak cukup: `-1` itu JUGA nilai DEFAULT Filament untuk item MANA PUN yang tidak eksplisit set `navigationSort` sama sekali (`NavigationItem::getSort()` di vendor Filament balikin `?? -1`) -- jadi "Overview" cuma SERI dengan semua item lain di grup yang sama (Cetak Label Cage, Penimbangan, dst, semuanya tidak pernah di-set `navigationSort`), dan kalah di tie-break (urutan discovery/alfabetis file).
+
+**Fix**: `navigationSort` di keenam *Overview page dinaikkan dari `-1` ke `-2` -- angka yang jelas lebih kecil dari default `-1` mana pun, jadi selalu menang. Dikonfirmasi lewat `php artisan tinker` (baca `filament()->getNavigation()` langsung, bukan asumsi) untuk keenam grup sebelum & sesudah fix.
+
+Diuji: test regresi baru `NavigationOverviewOrderTest` -- assert item pertama di keenam grup adalah "Overview", supaya tidak kebobol lagi kalau ada halaman baru ditambah nanti dengan `navigationSort` default (yang diam-diam juga `-1`). Full suite: **261 test** (260 lama + 1 baru) tetap hijau.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
