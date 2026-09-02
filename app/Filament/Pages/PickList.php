@@ -42,9 +42,9 @@ class PickList extends Page implements HasTable
 
     protected static ?string $navigationGroup = 'Outbound';
 
-    protected static ?string $navigationLabel = 'Pick List + FIFO';
+    protected static ?string $navigationLabel = 'Pick List';
 
-    protected static ?string $title = 'Pick List + FIFO';
+    protected static ?string $title = 'Pick List';
 
     protected static string $view = 'filament.pages.pick-list';
 
