@@ -88,6 +88,28 @@ class AdminPanelProvider extends PanelProvider
                             border-inline-end: 1px solid rgba(255, 255, 255, 0.06);
                         }
 
+                        /* UI redesign lanjutan (2026-09-02): user lapor
+                           box logo "WMS Cold Storage" di atas sidebar
+                           kelihatan beda warna dari sidebar-nya sendiri --
+                           .fi-sidebar-header itu elemen TERPISAH dari
+                           .fi-sidebar (lihat vendor/filament/filament/
+                           resources/views/components/sidebar/index.blade.php),
+                           dengan bg-white eksplisit sendiri + ring/shadow
+                           pemisah, tidak otomatis ikut warna override
+                           sidebar di atas. Disamakan ke krem yang sama +
+                           border bawah (ganti ring) supaya menyatu, bukan
+                           kotak terpisah. */
+                        .fi-sidebar-header {
+                            background-color: #F6EFE0;
+                            box-shadow: none;
+                            border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+                        }
+
+                        html.dark .fi-sidebar-header {
+                            background-color: #1F1A15;
+                            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                        }
+
                         /* UI redesign — topbar (2026-09-02): bar default
                            Filament (ring-1 ring-gray-950/5 shadow-sm)
                            kelihatan flat/menempel rata dengan konten di
