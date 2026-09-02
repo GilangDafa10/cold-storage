@@ -2,10 +2,11 @@
 
 namespace App\Filament\Pages;
 
-use App\CageStatus;
-use App\Models\Cage;
+use App\Filament\Widgets\InboundOverviewStatsWidget;
 use App\Models\InboundOrder;
+use Filament\Actions\Action;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 
 class InboundOverview extends Page
 {
@@ -26,21 +27,46 @@ class InboundOverview extends Page
         return auth()->user()?->role?->canAccessBackOffice() ?? false;
     }
 
-    public int $inboundOrdersToday;
-
-    public int $cagesCreatedToday;
-
-    public int $cagesPendingPutaway;
-
-    public float $totalNetKgToday;
+    // UI redesign Fase 3 (2026-09-02): 4 kartu angka (Inbound Order Hari
+    // Ini, Cage Dibuat Hari Ini, Cage Menunggu Putaway, Berat Bersih Hari
+    // Ini) pindah ke InboundOverviewStatsWidget (StatsOverviewWidget resmi
+    // Filament, dapat sparkline chart + animasi masuk gratis) -- lihat
+    // getHeaderWidgets() di bawah. Properti publik lama untuk kartu-kartu
+    // itu sudah tidak dipakai, dihapus dari sini & dari blade.
+    /** @var Collection<int, InboundOrder> */
+    public Collection $unfinishedOrders;
 
     public function mount(): void
     {
-        $today = now()->toDateString();
+        // UI redesign Fase 3: insight "Inbound Order Belum Selesai" --
+        // status dihitung otomatis dari status cage-nya
+        // (InboundOrder::syncStatusFromCages(), lihat D-7), jadi ini
+        // benar-benar order yang masih ada cage PENDING, bukan asumsi.
+        $this->unfinishedOrders = InboundOrder::query()
+            ->where('status', '!=', 'selesai')
+            ->with('customer')
+            ->orderByDesc('tanggal')
+            ->limit(5)
+            ->get();
+    }
 
-        $this->inboundOrdersToday = InboundOrder::whereDate('tanggal', $today)->count();
-        $this->cagesCreatedToday = Cage::whereDate('tgl_masuk', $today)->count();
-        $this->cagesPendingPutaway = Cage::where('status', CageStatus::PENDING)->count();
-        $this->totalNetKgToday = (float) Cage::whereDate('tgl_masuk', $today)->sum('net_kg');
+    protected function getHeaderWidgets(): array
+    {
+        return [InboundOverviewStatsWidget::class];
+    }
+
+    public function getSubheading(): string
+    {
+        return 'Ringkasan aktivitas inbound & putaway hari ini.';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('timbang')
+                ->label('Timbang & Buat Cage')
+                ->icon('heroicon-o-scale')
+                ->url(fn () => Penimbangan::getUrl()),
+        ];
     }
 }

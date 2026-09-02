@@ -3,9 +3,11 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
+use App\Filament\Widgets\OccupancyChartWidget;
+use App\Filament\Widgets\PutawayOverviewStatsWidget;
 use App\Models\Cage;
-use App\Models\Location;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 
 class PutawayOverview extends Page
 {
@@ -26,24 +28,33 @@ class PutawayOverview extends Page
         return auth()->user()?->role?->canAccessBackOffice() ?? false;
     }
 
-    public int $cagesPendingPutaway;
-
-    public int $cagesStored;
-
-    public int $emptyLocations;
-
-    public int $fullLocations;
-
-    public float $occupancyPercentage;
+    // UI redesign Fase 3 (2026-09-02): 5 kartu angka pindah ke
+    // PutawayOverviewStatsWidget, breakdown okupansi ke
+    // OccupancyChartWidget (doughnut) -- lihat catatan di kedua widget
+    // itu.
+    /** @var Collection<int, Cage> */
+    public Collection $oldestPendingCages;
 
     public function mount(): void
     {
-        $summary = Location::occupancySummary();
+        // UI redesign Fase 3: insight "Cage Menunggu Putaway Terlama" --
+        // cage PENDING yang paling lama nunggu paling perlu diprioritaskan
+        // (bukan sekadar hitungan, tapi identitas cage-nya).
+        $this->oldestPendingCages = Cage::query()
+            ->where('status', CageStatus::PENDING)
+            ->with(['customer', 'product'])
+            ->orderBy('tgl_masuk')
+            ->limit(5)
+            ->get();
+    }
 
-        $this->cagesPendingPutaway = Cage::where('status', CageStatus::PENDING)->count();
-        $this->cagesStored = Cage::where('status', CageStatus::STORED)->count();
-        $this->emptyLocations = $summary['kosong'];
-        $this->fullLocations = $summary['penuh'];
-        $this->occupancyPercentage = $summary['persen'];
+    protected function getHeaderWidgets(): array
+    {
+        return [PutawayOverviewStatsWidget::class, OccupancyChartWidget::class];
+    }
+
+    public function getSubheading(): string
+    {
+        return 'Ringkasan penyimpanan & okupansi gudang.';
     }
 }

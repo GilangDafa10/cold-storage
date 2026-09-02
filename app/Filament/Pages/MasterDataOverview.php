@@ -52,4 +52,13 @@ class MasterDataOverview extends Page
         $this->totalLocations = Location::count();
         $this->totalRateCards = RateCard::count();
     }
+
+    // UI redesign Fase 2 (2026-09-02): halaman ini murni hub tautan +
+    // hitungan (sengaja TIDAK dikasih chart di Fase 3 -- angka master
+    // data statis, bukan aktivitas yang punya tren harian, chart di sini
+    // cuma akan jadi dekorasi tanpa insight nyata).
+    public function getSubheading(): string
+    {
+        return 'Ringkasan jumlah master data & tautan cepat ke tiap resource.';
+    }
 }

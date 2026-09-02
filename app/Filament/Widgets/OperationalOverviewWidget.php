@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\CageStatus;
 use App\Filament\Pages\LaporanStockByLocation;
+use App\Filament\Widgets\Concerns\HasDailyTrend;
 use App\Models\Cage;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -24,6 +25,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class OperationalOverviewWidget extends StatsOverviewWidget
 {
+    use HasDailyTrend;
+
     protected static ?int $sort = -2;
 
     /**
@@ -70,10 +73,23 @@ class OperationalOverviewWidget extends StatsOverviewWidget
         $stats = $this->computeStats();
 
         return [
+            // UI redesign Fase 3 (2026-09-02): "Total Cage Tersimpan",
+            // "Okupansi Keseluruhan", "Stock Mendekati Expiry" SENGAJA
+            // tidak dikasih sparkline -- itu snapshot status SEKARANG,
+            // bukan tren yang nyambung hari ke hari (okupansi/expiry
+            // tidak ada histori harian tersimpan, cage tersimpan naik-
+            // turun tergantung putaway/pick, bukan tren linier). Hanya
+            // Inbound & Outbound Hari Ini yang dikasih chart -- itu
+            // benar-benar hitungan per hari (7 hari terakhir), histori
+            // nyata dari `tanggal` di masing-masing tabel order.
             Stat::make('Total Cage Tersimpan', $stats['cage_tersimpan']),
             Stat::make('Okupansi Keseluruhan', $stats['okupansi_persen'].'%'),
-            Stat::make('Inbound Hari Ini', $stats['inbound_hari_ini']),
-            Stat::make('Outbound Hari Ini', $stats['outbound_hari_ini']),
+            Stat::make('Inbound Hari Ini', $stats['inbound_hari_ini'])
+                ->chart($this->dailyCountTrend(InboundOrder::query(), 'tanggal'))
+                ->color('primary'),
+            Stat::make('Outbound Hari Ini', $stats['outbound_hari_ini'])
+                ->chart($this->dailyCountTrend(OutboundOrder::query(), 'tanggal'))
+                ->color('success'),
             Stat::make('Stock Mendekati Expiry', $stats['mendekati_expiry'])
                 ->description('Dalam '.static::EXPIRY_WARNING_DAYS.' hari')
                 ->color($stats['mendekati_expiry'] > 0 ? 'warning' : 'success'),

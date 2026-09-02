@@ -8,6 +8,12 @@ use App\Filament\Pages\LaporanOverview;
 use App\Filament\Pages\MasterDataOverview;
 use App\Filament\Pages\OutboundOverview;
 use App\Filament\Pages\PutawayOverview;
+use App\Filament\Widgets\InboundOverviewStatsWidget;
+use App\Filament\Widgets\InvoiceStatusChartWidget;
+use App\Filament\Widgets\InvoicingOverviewStatsWidget;
+use App\Filament\Widgets\OccupancyChartWidget;
+use App\Filament\Widgets\OutboundOverviewStatsWidget;
+use App\Filament\Widgets\PutawayOverviewStatsWidget;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Location;
@@ -16,6 +22,26 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
+/**
+ * UI redesign Fase 3 (2026-09-02): kartu angka di tiap Overview pindah
+ * dari markup blade tulis tangan ke StatsOverviewWidget/ChartWidget
+ * resmi Filament (lihat masing-masing widget class di
+ * app/Filament/Widgets/) -- dites lewat 2 cara terpisah, BUKAN lewat
+ * assertSee() di HTML halaman induk:
+ *
+ * 1. `getVisibleHeaderWidgets()` -- widget yang benar terdaftar & lolos
+ *    role gating (canView()). TIDAK bisa dites lewat assertSee() pada
+ *    Livewire::test(Page::class) karena Filament header widget LAZY by
+ *    default (`x-intersect`, cuma render begitu masuk viewport) -- di
+ *    request sungguhan itu langsung kepicu (elemen kelihatan begitu
+ *    halaman dimuat), tapi Livewire::test() headless tidak pernah
+ *    men-trigger IntersectionObserver, jadi HTML-nya cuma skeleton
+ *    "animate-pulse", BUKAN bug beneran (dicek langsung dengan dump
+ *    HTML sungguhan sebelum nulis test ini).
+ * 2. Angka & logic di dalam widget dites LANGSUNG di masing-masing
+ *    *WidgetTest.php (Livewire::test(Widget::class) tanpa lewat parent
+ *    page tidak kena masalah lazy-load di atas).
+ */
 class OverviewPagesTest extends TestCase
 {
     use RefreshDatabase;
@@ -35,33 +61,52 @@ class OverviewPagesTest extends TestCase
             ->assertSet('totalCustomers', 1)
             // Review #1 3.5: label "Customer" diterjemahkan ke "Pelanggan".
             ->assertSee('Pelanggan')
-            ->assertSee('Produk');
+            ->assertSee('Produk')
+            // UI redesign Fase 2: subheading baru.
+            ->assertSee('Ringkasan jumlah master data');
     }
 
-    public function test_inbound_overview_renders_and_counts_today_data(): void
+    public function test_inbound_overview_renders_widget_and_unfinished_orders(): void
     {
-        Livewire::test(InboundOverview::class)
-            ->assertOk()
-            ->assertSee('Inbound Order Hari Ini')
-            ->assertSee('Cage Dibuat Hari Ini');
+        $component = Livewire::test(InboundOverview::class)->assertOk();
+
+        $this->assertSame(
+            [InboundOverviewStatsWidget::class],
+            array_values($component->instance()->getVisibleHeaderWidgets())
+        );
+
+        // UI redesign Fase 2/3: subheading & tombol aksi baru, insight
+        // list "Inbound Order Belum Selesai" (bukan kartu angka -- itu
+        // sudah dites terpisah di InboundOverviewStatsWidgetTest).
+        $component->assertSee('Ringkasan aktivitas inbound')
+            ->assertSee('Timbang & Buat Cage');
     }
 
-    public function test_putaway_overview_renders_and_shows_occupancy(): void
+    public function test_putaway_overview_renders_widgets_and_oldest_pending_cage_insight(): void
     {
         Location::create(['kode' => 'A-01-1', 'chamber' => 'A', 'baris' => '01', 'level' => '1', 'kapasitas' => 10]);
 
-        Livewire::test(PutawayOverview::class)
-            ->assertOk()
-            ->assertSee('Cage Menunggu Putaway')
-            ->assertSee('Okupansi');
+        $component = Livewire::test(PutawayOverview::class)->assertOk();
+
+        $this->assertSame(
+            [PutawayOverviewStatsWidget::class, OccupancyChartWidget::class],
+            array_values($component->instance()->getVisibleHeaderWidgets())
+        );
+
+        $component->assertSee('Ringkasan penyimpanan');
     }
 
-    public function test_outbound_overview_renders_and_counts_picks(): void
+    public function test_outbound_overview_renders_widget_and_open_orders_insight(): void
     {
-        Livewire::test(OutboundOverview::class)
-            ->assertOk()
-            ->assertSee('Outbound Order Hari Ini')
-            ->assertSee('Pick Menunggu');
+        $component = Livewire::test(OutboundOverview::class)->assertOk();
+
+        $this->assertSame(
+            [OutboundOverviewStatsWidget::class],
+            array_values($component->instance()->getVisibleHeaderWidgets())
+        );
+
+        $component->assertSee('Ringkasan pick & outbound')
+            ->assertSee('Outbound Order');
     }
 
     public function test_laporan_overview_renders_and_shows_stock_summary(): void
@@ -69,10 +114,11 @@ class OverviewPagesTest extends TestCase
         Livewire::test(LaporanOverview::class)
             ->assertOk()
             ->assertSee('Total Cage Tersimpan')
-            ->assertSee('Okupansi');
+            ->assertSee('Okupansi')
+            ->assertSee('Ringkasan lintas laporan');
     }
 
-    public function test_invoicing_overview_renders_and_counts_invoices(): void
+    public function test_invoicing_overview_renders_widgets_and_outstanding_table(): void
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         Invoice::create([
@@ -87,11 +133,15 @@ class OverviewPagesTest extends TestCase
             'total' => 100000,
         ]);
 
-        Livewire::test(InvoicingOverview::class)
-            ->assertOk()
-            ->assertSet('draftInvoices', 1)
-            ->assertSee('Draft')
-            ->assertSee('Piutang Belum Lunas');
+        $component = Livewire::test(InvoicingOverview::class)->assertOk();
+
+        $this->assertSame(
+            [InvoicingOverviewStatsWidget::class, InvoiceStatusChartWidget::class],
+            array_values($component->instance()->getVisibleHeaderWidgets())
+        );
+
+        $component->assertSee('Ringkasan invoicing')
+            ->assertSee('Buat Invoice');
     }
 
     public function test_outstanding_receivables_only_counts_terbit_not_draft_or_lunas(): void
@@ -120,9 +170,11 @@ class OverviewPagesTest extends TestCase
         $makeInvoice($customerB, 'terbit', 300000);
         $makeInvoice($customerC, 'lunas', 700000);
 
+        // "Piutang per Pelanggan" TETAP di halaman ini sendiri (bukan
+        // widget lazy-loaded), jadi masih valid dites lewat assertSee()
+        // langsung -- beda dengan kartu angka yang sudah pindah widget.
         $component = Livewire::test(InvoicingOverview::class)->assertOk();
 
-        $component->assertSet('outstandingReceivables', 300000.0);
         $this->assertSame([
             ['customer' => 'PT Sudah Terbit', 'total' => 300000.0],
         ], $component->get('outstandingByCustomer')->toArray());
@@ -130,5 +182,10 @@ class OverviewPagesTest extends TestCase
         $component->assertSee('PT Sudah Terbit')
             ->assertDontSee('PT Draft Saja')
             ->assertDontSee('PT Sudah Lunas');
+
+        // Angka "outstanding" (dulu properti `outstandingReceivables` di
+        // halaman ini) sekarang dihitung di InvoicingOverviewStatsWidget
+        // -- dites independen di InvoicingOverviewStatsWidgetTest, bukan
+        // diulang di sini.
     }
 }

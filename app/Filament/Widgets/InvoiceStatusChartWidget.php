@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\Models\Invoice;
+use Filament\Widgets\ChartWidget;
+
+/**
+ * UI redesign Fase 3 (2026-09-02): breakdown status invoice (Draft/
+ * Terbit/Lunas) lebih pas divisualisasikan sebagai doughnut (proporsi
+ * dari keseluruhan) daripada sparkline per stat card -- lihat komentar
+ * di InvoicingOverviewStatsWidget kenapa sparkline harian TIDAK dipasang
+ * di sana.
+ *
+ * Extend `ChartWidget` langsung (bukan `DoughnutChartWidget` yang sudah
+ * @deprecated di Filament v3, cuma alias getType() => 'doughnut').
+ */
+class InvoiceStatusChartWidget extends ChartWidget
+{
+    protected static ?string $heading = 'Status Invoice';
+
+    protected static ?string $maxHeight = '240px';
+
+    public static function canView(): bool
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
+    protected function getType(): string
+    {
+        return 'doughnut';
+    }
+
+    /**
+     * @return array{draft: int, terbit: int, lunas: int}
+     */
+    public function computeCounts(): array
+    {
+        return [
+            'draft' => Invoice::where('status', 'draft')->count(),
+            'terbit' => Invoice::where('status', 'terbit')->count(),
+            'lunas' => Invoice::where('status', 'lunas')->count(),
+        ];
+    }
+
+    protected function getData(): array
+    {
+        $counts = $this->computeCounts();
+
+        return [
+            'datasets' => [
+                [
+                    'data' => [$counts['draft'], $counts['terbit'], $counts['lunas']],
+                    // Amber/oranye/hijau -- konsisten dengan warna badge
+                    // status yang sama di InvoiceResource (draft=gray,
+                    // terbit=warning/amber, lunas=success/green), plus
+                    // primary oranye buat draft di sini biar 3 warna beda
+                    // jelas dalam satu doughnut (badge gray terlalu mirip
+                    // background chart kalau dipakai di sini).
+                    'backgroundColor' => ['#A8A29E', '#F59E0B', '#5B9A3B'],
+                ],
+            ],
+            'labels' => ['Draft', 'Terbit', 'Lunas'],
+        ];
+    }
+}

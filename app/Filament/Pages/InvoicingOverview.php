@@ -2,8 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\InvoiceResource;
+use App\Filament\Widgets\InvoiceStatusChartWidget;
+use App\Filament\Widgets\InvoicingOverviewStatsWidget;
 use App\Models\Invoice;
-use App\Models\RateCard;
+use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 
@@ -26,28 +29,16 @@ class InvoicingOverview extends Page
         return auth()->user()?->role?->canAccessBackOffice() ?? false;
     }
 
-    public int $invoicesThisMonth;
-
-    public int $draftInvoices;
-
-    public int $issuedInvoices;
-
-    public int $paidInvoices;
-
-    public float $outstandingReceivables;
-
+    // UI redesign Fase 3 (2026-09-02): 6 kartu angka pindah ke
+    // InvoicingOverviewStatsWidget, breakdown status ke
+    // InvoiceStatusChartWidget (doughnut) -- lihat catatan di kedua
+    // widget itu. "Piutang per Pelanggan" TETAP di sini (bukan widget)
+    // karena isinya baris dinamis per customer, bukan angka tunggal.
     /** @var Collection<int, array{customer: string, total: float}> */
     public Collection $outstandingByCustomer;
 
-    public int $totalRateCards;
-
     public function mount(): void
     {
-        $this->invoicesThisMonth = Invoice::whereMonth('created_at', now()->month)->whereYear('created_at', now()->year)->count();
-        $this->draftInvoices = Invoice::where('status', 'draft')->count();
-        $this->issuedInvoices = Invoice::where('status', 'terbit')->count();
-        $this->paidInvoices = Invoice::where('status', 'lunas')->count();
-
         // Review #1 D-5 (2026-09-02): invoice Draft belum ditagihkan ke
         // customer, jadi belum benar-benar "piutang" -- prd.md §9.2 minta
         // "laporan piutang sederhana (invoice belum lunas per customer)",
@@ -64,8 +55,35 @@ class InvoicingOverview extends Page
             ])
             ->sortByDesc('total')
             ->values();
+    }
 
-        $this->outstandingReceivables = (float) $this->outstandingByCustomer->sum('total');
-        $this->totalRateCards = RateCard::count();
+    protected function getHeaderWidgets(): array
+    {
+        // Kolom default Page (2) sudah pas: InvoicingOverviewStatsWidget
+        // punya columnSpan 'full' bawaan StatsOverviewWidget (ambil satu
+        // baris sendiri), InvoiceStatusChartWidget default columnSpan 1
+        // (nyusul di baris berikutnya, setengah lebar -- doughnut chart
+        // lebih pas tidak full-bleed).
+        return [InvoicingOverviewStatsWidget::class, InvoiceStatusChartWidget::class];
+    }
+
+    public function getSubheading(): string
+    {
+        return 'Ringkasan invoicing & piutang pelanggan.';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        // InvoiceResource sengaja TIDAK punya halaman 'create' -- invoice
+        // dibuat lewat action "Generate Invoice Bulanan" (modal) di
+        // header tabel Daftar Invoice (InvoiceResource::table()), bukan
+        // form create terpisah. Tombol ini nunjuk ke situ, bukan ke
+        // getUrl('create') yang memang tidak pernah ada.
+        return [
+            Action::make('invoice')
+                ->label('Buat Invoice')
+                ->icon('heroicon-o-document-plus')
+                ->url(fn () => InvoiceResource::getUrl('index')),
+        ];
     }
 }
