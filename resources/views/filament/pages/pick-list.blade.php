@@ -17,7 +17,7 @@
 
             @if ($this->outboundOrder)
                 <x-filament::button wire:click="generate" icon="heroicon-o-bolt">
-                    Generate Pick List (FIFO)
+                    Generate Pick List
                 </x-filament::button>
             @endif
         </div>
