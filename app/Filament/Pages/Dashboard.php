@@ -2,7 +2,9 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\AttentionWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
+use App\Filament\Widgets\RecentActivityWidget;
 use App\Filament\Widgets\StockByCustomerWidget;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Widgets\Widget;
@@ -36,6 +38,12 @@ class Dashboard extends BaseDashboard
         return [
             OperationalOverviewWidget::class,
             StockByCustomerWidget::class,
+            // Insight batch (2026-09-02): dua widget baru -- "Perlu
+            // Perhatian" (cage Hold/Damaged, mendekati expiry, invoice
+            // terlama belum lunas) & cuplikan aktivitas terbaru. Lihat
+            // docblock masing-masing widget untuk detail & batasan data.
+            AttentionWidget::class,
+            RecentActivityWidget::class,
         ];
     }
 }

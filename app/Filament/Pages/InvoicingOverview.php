@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Widgets\InvoiceStatusChartWidget;
 use App\Filament\Widgets\InvoicingOverviewStatsWidget;
+use App\Filament\Widgets\RevenueChartWidget;
 use App\Models\Invoice;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -37,6 +38,29 @@ class InvoicingOverview extends Page
     /** @var Collection<int, array{customer: string, total: float}> */
     public Collection $outstandingByCustomer;
 
+    /**
+     * Insight batch (2026-09-02) -- aging piutang, bukan cuma total
+     * gabungan. TIDAK ADA kolom due_date di skema `invoices` -- bucket
+     * ini dihitung dari umur `periode_akhir` (akhir periode billing),
+     * proxy yang paling masuk akal yang tersedia, BUKAN tanggal jatuh
+     * tempo sungguhan (sama definisi dengan AttentionWidget di Dashboard,
+     * satu keputusan yang sama dipakai konsisten).
+     *
+     * @var array{'0-30': float, '31-60': float, '61-90': float, '90+': float}
+     */
+    public array $agingBuckets;
+
+    /**
+     * Insight batch (2026-09-02) -- top customer by NILAI invoice
+     * (SEMUA status, tahun berjalan), beda sudut pandang dari
+     * "Piutang per Pelanggan" di atas (yang cuma status Terbit/belum
+     * lunas) -- ini gambaran "siapa pelanggan paling besar nilainya",
+     * bukan cuma yang masih nunggak.
+     *
+     * @var Collection<int, array{customer: string, total: float}>
+     */
+    public Collection $topCustomersByValueThisYear;
+
     public function mount(): void
     {
         // Review #1 D-5 (2026-09-02): invoice Draft belum ditagihkan ke
@@ -44,8 +68,37 @@ class InvoicingOverview extends Page
         // "laporan piutang sederhana (invoice belum lunas per customer)",
         // dan yang sudah lewat dari draft (siap/sudah ditagih) hanya
         // status Terbit. Lunas juga dikecualikan (sudah dibayar).
-        $this->outstandingByCustomer = Invoice::query()
+        $terbitInvoices = Invoice::query()
             ->where('status', 'terbit')
+            ->with('customer')
+            ->get();
+
+        $this->outstandingByCustomer = $terbitInvoices
+            ->groupBy('customer_id')
+            ->map(fn ($invoices) => [
+                'customer' => $invoices->first()->customer->nama,
+                'total' => (float) $invoices->sum('total'),
+            ])
+            ->sortByDesc('total')
+            ->values();
+
+        $this->agingBuckets = ['0-30' => 0.0, '31-60' => 0.0, '61-90' => 0.0, '90+' => 0.0];
+
+        foreach ($terbitInvoices as $invoice) {
+            $umurHari = $invoice->periode_akhir->diffInDays(now());
+
+            $bucket = match (true) {
+                $umurHari <= 30 => '0-30',
+                $umurHari <= 60 => '31-60',
+                $umurHari <= 90 => '61-90',
+                default => '90+',
+            };
+
+            $this->agingBuckets[$bucket] += (float) $invoice->total;
+        }
+
+        $this->topCustomersByValueThisYear = Invoice::query()
+            ->whereYear('created_at', now()->year)
             ->with('customer')
             ->get()
             ->groupBy('customer_id')
@@ -54,17 +107,18 @@ class InvoicingOverview extends Page
                 'total' => (float) $invoices->sum('total'),
             ])
             ->sortByDesc('total')
-            ->values();
+            ->values()
+            ->take(5);
     }
 
     protected function getHeaderWidgets(): array
     {
         // Kolom default Page (2) sudah pas: InvoicingOverviewStatsWidget
         // punya columnSpan 'full' bawaan StatsOverviewWidget (ambil satu
-        // baris sendiri), InvoiceStatusChartWidget default columnSpan 1
-        // (nyusul di baris berikutnya, setengah lebar -- doughnut chart
-        // lebih pas tidak full-bleed).
-        return [InvoicingOverviewStatsWidget::class, InvoiceStatusChartWidget::class];
+        // baris sendiri), InvoiceStatusChartWidget & RevenueChartWidget
+        // default columnSpan 1 (nyusul berdampingan setengah lebar --
+        // doughnut & bar chart lebih pas tidak full-bleed).
+        return [InvoicingOverviewStatsWidget::class, InvoiceStatusChartWidget::class, RevenueChartWidget::class];
     }
 
     public function getSubheading(): string

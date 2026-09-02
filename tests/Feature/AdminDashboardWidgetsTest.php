@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Widgets\AttentionWidget;
 use App\Filament\Widgets\InboundOverviewStatsWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
+use App\Filament\Widgets\RecentActivityWidget;
 use App\Filament\Widgets\StockByCustomerWidget;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -61,7 +63,15 @@ class AdminDashboardWidgetsTest extends TestCase
 
         $widgets = (new Dashboard())->getWidgets();
 
-        $this->assertSame([OperationalOverviewWidget::class, StockByCustomerWidget::class], $widgets);
+        // Insight batch (2026-09-02): AttentionWidget & RecentActivityWidget
+        // ditambah SENGAJA ke Dashboard di sini -- beda dari
+        // InboundOverviewStatsWidget dkk yang memang untuk halaman lain.
+        $this->assertSame([
+            OperationalOverviewWidget::class,
+            StockByCustomerWidget::class,
+            AttentionWidget::class,
+            RecentActivityWidget::class,
+        ], $widgets);
         $this->assertNotContains(InboundOverviewStatsWidget::class, $widgets);
     }
 }

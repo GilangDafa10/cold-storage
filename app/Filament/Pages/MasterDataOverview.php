@@ -8,6 +8,7 @@ use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\RateCard;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 
 /**
  * Overview halaman pertama untuk grup menu Master Data.
@@ -44,6 +45,17 @@ class MasterDataOverview extends Page
 
     public int $totalRateCards;
 
+    /**
+     * Insight batch (2026-09-02) -- customer yang ADA tapi tidak punya
+     * satu pun RateCard, jadi tidak bisa ditagih dengan benar sampai
+     * di-lengkapi. Ini gap konfigurasi konkret, beda dari sekadar
+     * hitungan statis -- satu-satunya insight "aktif" yang masuk akal
+     * untuk halaman Master Data (sisanya memang murni definisi statis).
+     *
+     * @var Collection<int, Customer>
+     */
+    public Collection $customersWithoutRateCard;
+
     public function mount(): void
     {
         $this->totalCustomers = Customer::count();
@@ -51,6 +63,12 @@ class MasterDataOverview extends Page
         $this->totalPalletTypes = PalletType::count();
         $this->totalLocations = Location::count();
         $this->totalRateCards = RateCard::count();
+
+        $this->customersWithoutRateCard = Customer::query()
+            ->whereDoesntHave('rateCards')
+            ->orderBy('nama')
+            ->limit(10)
+            ->get();
     }
 
     // UI redesign Fase 2 (2026-09-02): halaman ini murni hub tautan +

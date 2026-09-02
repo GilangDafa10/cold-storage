@@ -61,5 +61,31 @@
                 </div>
             </a>
         </div>
+
+        {{-- Insight batch (2026-09-02): customer yang ADA tapi belum
+             punya RateCard sama sekali -- tidak bisa ditagih dengan
+             benar sampai dilengkapi. --}}
+        @if ($customersWithoutRateCard->isNotEmpty())
+            <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+                <p class="mb-3 font-medium">Pelanggan Tanpa Master Tarif</p>
+                <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">Pelanggan ini belum bisa ditagih dengan benar sampai Master Tarif diisi.</p>
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b border-gray-200 dark:border-gray-700">
+                            <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Kode</th>
+                            <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Nama</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        @foreach ($customersWithoutRateCard as $customer)
+                            <tr>
+                                <td class="py-2">{{ $customer->kode }}</td>
+                                <td class="py-2">{{ $customer->nama }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
     </div>
 </x-filament-panels::page>

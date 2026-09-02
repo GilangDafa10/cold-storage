@@ -36,6 +36,15 @@ class InboundOverview extends Page
     /** @var Collection<int, InboundOrder> */
     public Collection $unfinishedOrders;
 
+    /**
+     * Insight batch (2026-09-02) -- "Top Supplier Bulan Ini". Kolom
+     * `supplier` di InboundOrder sudah ditangkap sejak awal proyek tapi
+     * TIDAK PERNAH ditampilkan di layar/laporan manapun sampai sekarang.
+     *
+     * @var Collection<int, array{supplier: string, jumlah_order: int}>
+     */
+    public Collection $topSuppliersThisMonth;
+
     public function mount(): void
     {
         // UI redesign Fase 3: insight "Inbound Order Belum Selesai" --
@@ -48,6 +57,21 @@ class InboundOverview extends Page
             ->orderByDesc('tanggal')
             ->limit(5)
             ->get();
+
+        $this->topSuppliersThisMonth = InboundOrder::query()
+            ->whereMonth('tanggal', now()->month)
+            ->whereYear('tanggal', now()->year)
+            ->whereNotNull('supplier')
+            ->where('supplier', '!=', '')
+            ->get()
+            ->groupBy('supplier')
+            ->map(fn (Collection $orders, string $supplier) => [
+                'supplier' => $supplier,
+                'jumlah_order' => $orders->count(),
+            ])
+            ->sortByDesc('jumlah_order')
+            ->values()
+            ->take(5);
     }
 
     protected function getHeaderWidgets(): array

@@ -90,4 +90,25 @@ class InboundOverviewStatsWidgetTest extends TestCase
 
         $this->assertFalse(InboundOverviewStatsWidget::canView());
     }
+
+    public function test_data_kurang_lengkap_counts_only_active_orders_missing_container_or_asn(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+
+        // Aktif (belum selesai), container_no kosong -- dihitung.
+        InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'status' => 'proses', 'asn_no' => 'ASN-1']);
+        // Aktif, asn_no kosong -- dihitung.
+        InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'status' => 'draft', 'container_no' => 'CONT-1']);
+        // Aktif tapi lengkap -- TIDAK dihitung.
+        InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'status' => 'proses', 'container_no' => 'CONT-2', 'asn_no' => 'ASN-2']);
+        // Sudah selesai & tidak lengkap -- TIDAK dihitung (sudah kelar,
+        // tidak perlu ditindaklanjuti lagi).
+        InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'status' => 'selesai']);
+
+        $stats = Livewire::test(InboundOverviewStatsWidget::class)->instance()->computeStats();
+
+        $this->assertSame(2, $stats['data_kurang_lengkap']);
+    }
 }

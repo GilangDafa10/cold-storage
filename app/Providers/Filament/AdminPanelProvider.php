@@ -163,6 +163,18 @@ class AdminPanelProvider extends PanelProvider
                                 animation: none;
                             }
                         }
+
+                        /* UI redesign lanjutan (2026-09-02): user minta
+                           judul GRUP menu sidebar (Inbound, Invoicing,
+                           Laporan, dst) tebal -- BUKAN sub-menu di
+                           bawahnya (Overview, Daftar Cage, dst). Dua
+                           class beda di markup Filament: label grup =
+                           .fi-sidebar-group-label (font-medium bawaan),
+                           label item/sub-menu = .fi-sidebar-item-label
+                           (TIDAK disentuh sama sekali di sini). */
+                        .fi-sidebar-group-label {
+                            font-weight: 700;
+                        }
                     </style>
                     HTML,
             )

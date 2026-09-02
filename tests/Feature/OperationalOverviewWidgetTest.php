@@ -108,4 +108,33 @@ class OperationalOverviewWidgetTest extends TestCase
 
         return OperationalOverviewWidget::canView();
     }
+
+    public function test_inbound_and_outbound_deltas_compare_against_yesterday(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+
+        // Hari ini: 3 inbound order (vs 1 kemarin -- naik).
+        InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()->subDay()]);
+
+        // Hari ini: 0 outbound order (vs 2 kemarin -- turun).
+        OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()->subDay()]);
+        OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()->subDay()]);
+
+        $component = Livewire::test(OperationalOverviewWidget::class)->assertSuccessful();
+        $stats = $component->instance()->computeStats();
+
+        $this->assertSame(3, $stats['inbound_hari_ini']);
+        $this->assertSame(1, $stats['inbound_kemarin']);
+        $this->assertSame(0, $stats['outbound_hari_ini']);
+        $this->assertSame(2, $stats['outbound_kemarin']);
+
+        $html = $component->html();
+        $this->assertStringContainsString('+2 dari kemarin', $html);
+        $this->assertStringContainsString('-2 dari kemarin', $html);
+    }
 }
