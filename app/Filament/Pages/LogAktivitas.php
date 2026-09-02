@@ -15,16 +15,14 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * Log Aktivitas (Review #1 T-9, 2026-08-31) — layar viewer untuk tabel
  * `activity_logs` (prd.md §2/§3.1/§7: "siapa input/scan apa, kapan").
- * Tabel & hook penulisannya sudah ada sejak Fase 0 (App\Services\ActivityLogger,
- * dihubungkan ke write-path Developer A: Penimbangan & Scan Putaway), tapi
- * belum pernah ada layar untuk MELIHATNYA sampai sekarang — /admin/activity-logs
- * 404 sebelum ini.
+ * Tabel & hook penulisannya sudah ada sejak Fase 0 (App\Services\ActivityLogger),
+ * tapi belum pernah ada layar untuk MELIHATNYA sampai sekarang —
+ * /admin/activity-logs 404 sebelum ini.
  *
- * Catatan penting (sama seperti komentar ActivityLogger): write-path
- * Developer B (Scan Pick, Scan Gate-Out, Invoicing) BELUM dihubungkan ke
- * ActivityLogger — jadi layar ini sekarang cuma akan menampilkan aktivitas
- * sisi A. Itu bukan bug layar ini (dia cuma baca apa yang ada), itu gap
- * terpisah di titik tulis B yang di luar scope perbaikan ini.
+ * Koreksi (2026-09-02, sweep menyeluruh): catatan lama di sini bilang
+ * write-path Developer B belum terhubung -- sudah TIDAK BENAR, dicek
+ * langsung (lihat docblock App\Services\ActivityLogger yang sudah
+ * diperbaiki) -- kedua sisi (A & B) sudah menulis ke sini.
  */
 class LogAktivitas extends Page implements HasTable
 {

@@ -4,7 +4,7 @@
             <x-filament::input.wrapper>
                 <select
                     wire:change="selectOrder($event.target.value)"
-                    class="fi-select-input block w-full border-none bg-transparent py-1.5 text-base text-gray-950 focus:ring-0 dark:text-white sm:text-sm"
+                    class="fi-select-input block w-full border-none bg-transparent py-1.5 text-base text-gray-950 focus:ring-0 sm:text-sm"
                 >
                     <option value="" class="text-gray-950">— Pilih Outbound Order —</option>
                     @foreach ($this->selectableOrders as $id => $label)
@@ -17,8 +17,8 @@
         @if ($outboundOrderId)
             {{-- Info cage yang sedang diproses --}}
             @if ($this->scannedPick)
-                <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-800">
-                    <div class="text-sm text-gray-500 dark:text-gray-400">Sedang diproses</div>
+                <div class="rounded-lg border border-gray-200 p-4 bg-gray-50">
+                    <div class="text-sm text-gray-500">Sedang diproses</div>
                     <div class="font-mono text-lg font-bold">{{ $this->scannedPick->cage->cage_id }}</div>
                     <div class="text-sm">{{ $this->scannedPick->cage->product->kode }} — rencana {{ $this->scannedPick->dus_rencana }} dus, sisa di cage {{ $this->scannedPick->cage->jumlah_dus_sisa }} dus</div>
                 </div>
@@ -31,14 +31,14 @@
                     :message="$message"
                 />
             @elseif ($step === 'confirm-dus')
-                <div class="rounded-lg border-2 border-primary-500 bg-primary-50 dark:bg-primary-900/30 p-4 space-y-3">
+                <div class="rounded-lg border-2 border-primary-500 wms-bg-primary-tint p-4 space-y-3">
                     <label class="block text-sm font-medium">Jumlah dus aktual diambil</label>
                     <input
                         type="number"
                         wire:model="dusAktual"
                         min="1"
                         max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}"
-                        class="fi-input block w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-lg font-mono"
+                        class="fi-input block w-full rounded-lg border-gray-300 text-lg font-mono"
                     >
                     <x-filament::button wire:click="confirmDus">
                         Konfirmasi Jumlah
@@ -48,7 +48,10 @@
                     @endif
                 </div>
             @elseif ($step === 'reweigh')
-                <div class="rounded-lg border-2 border-warning-500 bg-warning-50 dark:bg-warning-900/30 p-4 space-y-3">
+                {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh): border-warning-500
+                     & bg-warning-50 tidak ada di compiled CSS Filament (lihat catatan
+                     panjang di AdminPanelProvider::renderHook()) -- diganti inline style. --}}
+                <div class="rounded-lg border-2 p-4 space-y-3" style="border-color: rgb(var(--warning-500)); background-color: rgb(var(--warning-50));">
                     <p class="text-sm font-medium">
                         Partial pick — cage sisa ({{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus) wajib ditimbang ulang.
                     </p>
@@ -57,7 +60,7 @@
                         type="number"
                         step="0.01"
                         wire:model="grossBaru"
-                        class="fi-input block w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-lg font-mono"
+                        class="fi-input block w-full rounded-lg border-gray-300 text-lg font-mono"
                     >
                     <div class="flex gap-2">
                         <x-filament::button wire:click="confirmReweigh" color="warning">
@@ -79,9 +82,9 @@
                 @if ($this->pendingPicks->isEmpty())
                     <p class="text-sm text-gray-500">Semua baris pick list sudah discan.</p>
                 @else
-                    <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                    <div class="overflow-x-auto rounded-lg border border-gray-200">
                         <table class="w-full text-sm">
-                            <thead class="bg-gray-50 dark:bg-gray-800">
+                            <thead class="bg-gray-50">
                                 <tr>
                                     <th class="px-4 py-2 text-left font-medium">Cage ID</th>
                                     <th class="px-4 py-2 text-left font-medium">SKU</th>
@@ -89,7 +92,7 @@
                                     <th class="px-4 py-2 text-left font-medium">Dus Rencana</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                            <tbody class="divide-y divide-gray-200">
                                 @foreach ($this->pendingPicks as $p)
                                     <tr>
                                         <td class="px-4 py-2 font-mono">{{ $p->cage->cage_id }}</td>
@@ -108,9 +111,9 @@
             @if ($recentPicks->isNotEmpty())
                 <div>
                     <h3 class="text-base font-semibold mb-3">Berhasil Dipick Sesi Ini</h3>
-                    <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                    <div class="overflow-x-auto rounded-lg border border-gray-200">
                         <table class="w-full text-sm">
-                            <thead class="bg-gray-50 dark:bg-gray-800">
+                            <thead class="bg-gray-50">
                                 <tr>
                                     <th class="px-4 py-2 text-left font-medium">Cage ID</th>
                                     <th class="px-4 py-2 text-left font-medium">Dus Aktual</th>
@@ -118,7 +121,7 @@
                                     <th class="px-4 py-2 text-left font-medium">Jam</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                            <tbody class="divide-y divide-gray-200">
                                 @foreach ($recentPicks as $row)
                                     <tr>
                                         <td class="px-4 py-2 font-mono">{{ $row['cage']->cage_id }}</td>

@@ -85,7 +85,15 @@ class InvoicingOverview extends Page
         $this->agingBuckets = ['0-30' => 0.0, '31-60' => 0.0, '61-90' => 0.0, '90+' => 0.0];
 
         foreach ($terbitInvoices as $invoice) {
-            $umurHari = $invoice->periode_akhir->diffInDays(now());
+            // Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh):
+            // diffInDays(now()) menghasilkan angka desimal (periode_akhir
+            // kolom DATE jam 00:00:00, now() jam SEKARANG) -- BUKAN cuma
+            // kosmetik di sini, bisa salah bucket persis di angka
+            // perbatasan (invoice umur "30 hari pas" bisa kehitung 30.4
+            // hari tergantung jam berapa cron/request jalan, kebobol
+            // masuk bucket 31-60 padahal harusnya masih 0-30). today()
+            // sudah midnight, hasil hitungan selalu bilangan bulat.
+            $umurHari = $invoice->periode_akhir->diffInDays(today());
 
             $bucket = match (true) {
                 $umurHari <= 30 => '0-30',

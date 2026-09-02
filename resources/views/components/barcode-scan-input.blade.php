@@ -272,9 +272,9 @@
     <div
         @class([
             'rounded-lg border-2 p-4 transition-colors duration-150',
-            'border-gray-300 bg-white dark:bg-gray-800 dark:border-gray-600' => $status === 'idle',
-            'border-green-500 bg-green-50 dark:bg-green-900/30' => $status === 'success',
-            'border-red-500 bg-red-50 dark:bg-red-900/30' => $status === 'error',
+            'border-gray-300 bg-white' => $status === 'idle',
+            'border-green-500 bg-green-50' => $status === 'success',
+            'border-red-500 bg-red-50' => $status === 'error',
         ])
     >
         {{--
@@ -305,7 +305,7 @@
             autocomplete="off"
             autocapitalize="off"
             placeholder="Scan barcode/QR, atau ketik manual lalu Enter"
-            class="w-full text-lg font-mono px-4 py-3 rounded-md border-gray-300 focus:ring-2 focus:ring-primary-500 dark:bg-gray-900 dark:text-white"
+            class="w-full text-lg font-mono px-4 py-3 rounded-md border-gray-300 wms-focus-ring-primary"
         >
 
         {{-- Kamera & galeri -- OPSI CADANGAN, sengaja kecil & netral warnanya
@@ -314,7 +314,7 @@
             <button
                 type="button"
                 @click="openCamera()"
-                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700:text-gray-200"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -336,7 +336,7 @@
                 type="button"
                 @click="triggerGallery"
                 :disabled="galleryDecoding"
-                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 disabled:opacity-60 dark:text-gray-400 dark:hover:text-gray-200"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 disabled:opacity-60:text-gray-200"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -345,7 +345,7 @@
             </button>
         </div>
 
-        <p x-show="galleryError" x-cloak x-text="galleryError" class="mt-2 text-sm text-red-600 dark:text-red-400"></p>
+        <p x-show="galleryError" x-cloak x-text="galleryError" class="mt-2 text-sm text-red-600"></p>
 
         {{-- Camera preview --}}
         <div x-show="cameraOpen" x-cloak class="mt-3 space-y-3">
@@ -393,7 +393,7 @@
                 <template x-if="cameras.length > 1">
                     <select
                         @change="selectCamera($event.target.value)"
-                        class="fi-select-input block w-full rounded-lg border-gray-300 bg-white py-2.5 px-3 text-sm shadow-sm focus:ring-primary-500 dark:bg-gray-900 dark:text-white dark:border-gray-700"
+                        class="fi-select-input block w-full rounded-lg border-gray-300 bg-white py-2.5 px-3 text-sm shadow-sm wms-focus-ring-primary"
                     >
                         <option value="" x-text="'Pilih kamera (' + (preferredFacing === \'environment\' ? 'belakang' : 'depan') + ')'" selected></option>
                         <template x-for="cam in cameras" :key="cam.id">
@@ -409,7 +409,7 @@
                 <button
                     type="button"
                     @click="switchFacing"
-                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 shrink-0"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200:bg-gray-700 shrink-0"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -420,7 +420,7 @@
                 <button
                     type="button"
                     @click="closeCamera()"
-                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 shrink-0"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200:bg-gray-700 shrink-0"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -430,13 +430,13 @@
             </div>
         </div>
 
-        <p x-show="scanError" x-cloak x-text="scanError" class="mt-3 text-sm text-red-600 dark:text-red-400"></p>
+        <p x-show="scanError" x-cloak x-text="scanError" class="mt-3 text-sm text-red-600"></p>
 
         @if ($message)
             <p @class([
                 'mt-3 text-sm font-medium',
-                'text-green-700 dark:text-green-400' => $status === 'success',
-                'text-red-700 dark:text-red-400' => $status === 'error',
+                'text-green-700' => $status === 'success',
+                'text-red-700' => $status === 'error',
             ])>
                 {{ $message }}
             </p>

@@ -12,9 +12,9 @@
     @if ($recentCages->isNotEmpty())
         <div class="mt-8">
             <h3 class="text-base font-semibold mb-3">Cage Dibuat Sesi Ini</h3>
-            <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+            <div class="overflow-x-auto rounded-lg border border-gray-200">
                 <table class="w-full text-sm">
-                    <thead class="bg-gray-50 dark:bg-gray-800">
+                    <thead class="bg-gray-50">
                         <tr>
                             <th class="px-4 py-2 text-left font-medium">Cage ID</th>
                             <th class="px-4 py-2 text-left font-medium">SKU</th>
@@ -24,7 +24,7 @@
                             <th class="px-4 py-2 text-right font-medium">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody class="divide-y divide-gray-200">
                         @foreach ($recentCages as $cage)
                             <tr>
                                 <td class="px-4 py-2 font-mono">{{ $cage->cage_id }}</td>

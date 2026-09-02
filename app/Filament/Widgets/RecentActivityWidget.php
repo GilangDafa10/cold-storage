@@ -14,13 +14,17 @@ use Filament\Widgets\TableWidget;
  * (perlu klik masuk dulu) -- Dashboard sekarang kasih cuplikan 5 baris
  * terbaru langsung.
  *
- * **Keterbatasan yang SUDAH ada sebelum widget ini** (bukan bug baru):
- * `ActivityLogger` baru terhubung ke write-path Developer A (Penimbangan,
- * Scan Putaway) -- Scan Pick/Gate-Out/Invoicing (Developer B) belum
- * ditulis ke sini (lihat docblock ActivityLogger & LogAktivitas). Jadi
- * cuplikan ini akan HANYA berisi aktivitas inbound/putaway untuk
- * sekarang, bukan bug widget ini -- makanya heading-nya eksplisit bilang
- * cakupannya, bukan diam-diam menyembunyikan gap-nya.
+ * Koreksi (2026-09-02, sweep menyeluruh): docblock sebelumnya di sini
+ * bilang cakupan cuma "Inbound & Putaway" (mengikuti catatan lama
+ * ActivityLogger/LogAktivitas soal write-path Developer B belum
+ * terhubung) -- TERNYATA sudah TIDAK BENAR, dicek langsung
+ * (`grep ActivityLogger::record` di seluruh app/), `PartialPickService`
+ * ('outbound.pick'), `GateOutService` ('outbound.gate_out'), dan
+ * `InvoiceGenerationService` ('invoicing.generate') SEMUANYA sudah
+ * memanggil ActivityLogger -- entah kapan ditambahkan setelah catatan
+ * lama itu ditulis, tanpa catatannya ikut diperbarui. Heading widget ini
+ * (yang tadinya eksplisit bilang "(Inbound & Putaway)") diperbaiki jadi
+ * tidak menyebut cakupan yang sudah salah.
  */
 class RecentActivityWidget extends TableWidget
 {
@@ -36,7 +40,7 @@ class RecentActivityWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Aktivitas Terbaru (Inbound & Putaway)')
+            ->heading('Aktivitas Terbaru')
             ->query(ActivityLog::query()->with('user'))
             ->columns([
                 Tables\Columns\TextColumn::make('waktu')

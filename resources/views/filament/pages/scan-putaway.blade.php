@@ -2,16 +2,37 @@
     <div class="space-y-6">
         {{-- Info cage yang sedang diproses --}}
         @if ($this->scannedCage)
-            <div class="wms-animate-in rounded-xl bg-primary-50 p-4 ring-1 ring-primary-200 dark:bg-primary-900/20 dark:ring-primary-800">
-                <div class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-primary-700 dark:text-primary-400">
+            {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh):
+                 warna di sini SEBELUMNYA pakai class Tailwind literal
+                 (bg-primary-50, ring-primary-200, text-primary-700, dst)
+                 yang TERNYATA tidak pernah render -- project ini TIDAK
+                 punya build Tailwind sendiri yang men-scan blade file kita
+                 (`->colors()` Filament cuma inject CSS variable, BUKAN
+                 men-generate utility class baru ke CSS bundle bawaan
+                 Filament yang di-compile dari SOURCE FILAMENT SENDIRI,
+                 bukan dari blade kita). Class Tailwind literal yang
+                 kebetulan SAMA dengan yang dipakai Filament sendiri di
+                 komponennya (mis. bg-white, ring-gray-200, rounded-xl)
+                 tetap kepakai (ikut nebeng ada di bundle-nya), tapi
+                 kombinasi warna semantik + shade yang jarang dipakai
+                 Filament sendiri (primary/success/warning/danger + angka)
+                 SILENT NO-OP -- HTML-nya ada, CSS-nya tidak, jadi kelihatan
+                 seperti warna default/hitam biasa. Diganti ke inline style
+                 pakai CSS variable yang Filament SUNGGUHAN selalu inject
+                 (`--primary-500` dkk, lihat App\Providers\Filament\AdminPanelProvider::colors()),
+                 dijamin selalu render apa pun isi compiled CSS bundle-nya.
+                 `dark:` variant sekalian dihapus di seluruh file ini --
+                 sudah tidak relevan sejak ->darkMode(false). --}}
+            <div class="wms-animate-in rounded-xl p-4 ring-1" style="background-color: rgb(var(--primary-50)); --tw-ring-color: rgb(var(--primary-200));">
+                <div class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide" style="color: rgb(var(--primary-700));">
                     <x-heroicon-o-archive-box class="h-4 w-4" />
                     Sedang Diproses
                 </div>
                 <div class="mt-1 font-mono text-lg font-bold">{{ $this->scannedCage->cage_id }}</div>
-                <div class="text-sm text-gray-600 dark:text-gray-400">{{ $this->scannedCage->product->kode }} — {{ $this->scannedCage->product->deskripsi }} ({{ $this->scannedCage->jumlah_dus_awal }} dus)</div>
+                <div class="text-sm text-gray-600">{{ $this->scannedCage->product->kode }} — {{ $this->scannedCage->product->deskripsi }} ({{ $this->scannedCage->jumlah_dus_awal }} dus)</div>
                 @if ($this->suggestedLocation)
                     <div class="mt-2 flex items-center gap-1.5 text-sm">
-                        <x-heroicon-o-map-pin class="h-4 w-4 text-primary-600" />
+                        <x-heroicon-o-map-pin class="h-4 w-4" style="color: rgb(var(--primary-600));" />
                         Lokasi disarankan: <span class="font-semibold">{{ $this->suggestedLocation->kode }}</span>
                     </div>
                 @endif
@@ -20,7 +41,7 @@
 
         {{-- Scan input, sembunyi saat step confirm-reason (butuh pilihan alasan, bukan scan) --}}
         @if ($step !== 'confirm-reason')
-            <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+            <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
                 <x-barcode-scan-input
                     :label="$step === 'cage' ? 'Scan barcode/QR cage' : 'Scan / ketik barcode/QR lokasi'"
                     :status="$status"
@@ -28,19 +49,23 @@
                 />
             </div>
         @else
-            <div class="wms-animate-in rounded-xl border-2 border-warning-400 bg-warning-50 p-4 dark:bg-warning-900/20">
+            <div class="wms-animate-in rounded-xl border-2 p-4" style="border-color: rgb(var(--warning-400)); background-color: rgb(var(--warning-50));">
                 <div class="mb-3 flex items-start gap-2">
-                    <x-heroicon-o-exclamation-triangle class="mt-0.5 h-5 w-5 shrink-0 text-warning-600" />
+                    <x-heroicon-o-exclamation-triangle class="mt-0.5 h-5 w-5 shrink-0" style="color: rgb(var(--warning-600));" />
                     <p class="text-sm font-medium">
                         Lokasi <span class="font-mono">{{ $this->scannedLocation?->kode }}</span> berbeda dari saran
                         <span class="font-mono">{{ $this->suggestedLocation?->kode ?? '—' }}</span>. Pilih alasan:
                     </p>
                 </div>
 
+                {{-- Highlight opsi terpilih pakai CSS murni (:has selector,
+                     tidak butuh JS/Alpine tambahan) -- didaftarkan sekali
+                     di AdminPanelProvider::renderHook() sebagai
+                     `.wms-reason-option`, dipakai di sini. --}}
                 <div class="space-y-2">
                     @foreach (['lokasi_penuh' => 'Lokasi penuh', 'rusak' => 'Rusak', 'lainnya' => 'Lainnya'] as $value => $label)
-                        <label class="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 transition hover:border-warning-400 has-[:checked]:border-warning-500 has-[:checked]:bg-warning-100 dark:border-gray-700 dark:bg-gray-800 dark:has-[:checked]:bg-warning-900/40">
-                            <input type="radio" wire:model="reason" value="{{ $value }}" class="text-warning-600 focus:ring-warning-500">
+                        <label class="wms-reason-option flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 transition">
+                            <input type="radio" wire:model="reason" value="{{ $value }}" style="accent-color: rgb(var(--warning-600));">
                             <span class="text-sm font-medium">{{ $label }}</span>
                         </label>
                     @endforeach
@@ -58,25 +83,25 @@
         @endif
 
         {{-- Daftar cage menunggu putaway + saran lokasi (prd.md §5.3 poin 1) --}}
-        <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+        <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
             <p class="mb-3 flex items-center gap-2 font-medium">
-                <x-heroicon-o-clock class="h-5 w-5 text-warning-500" />
+                <x-heroicon-o-clock class="h-5 w-5" style="color: rgb(var(--warning-500));" />
                 Menunggu Putaway ({{ $this->pendingCages->count() }})
             </p>
             @if ($this->pendingCages->isEmpty())
-                <p class="text-sm text-gray-500 dark:text-gray-400">Tidak ada cage yang menunggu putaway.</p>
+                <p class="text-sm text-gray-500">Tidak ada cage yang menunggu putaway.</p>
             @else
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead>
-                            <tr class="border-b border-gray-200 dark:border-gray-700">
-                                <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Cage ID</th>
-                                <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">SKU</th>
-                                <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Tgl Masuk</th>
-                                <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Lokasi Disarankan</th>
+                            <tr class="border-b border-gray-200">
+                                <th class="py-2 text-left font-medium text-gray-500">Cage ID</th>
+                                <th class="py-2 text-left font-medium text-gray-500">SKU</th>
+                                <th class="py-2 text-left font-medium text-gray-500">Tgl Masuk</th>
+                                <th class="py-2 text-left font-medium text-gray-500">Lokasi Disarankan</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        <tbody class="divide-y divide-gray-200">
                             @foreach ($this->pendingCages as $row)
                                 <tr>
                                     <td class="py-2 font-mono">{{ $row['cage']->cage_id }}</td>
@@ -94,22 +119,22 @@
 
         {{-- Riwayat putaway sesi ini --}}
         @if ($recentPutaways->isNotEmpty())
-            <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+            <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
                 <p class="mb-3 flex items-center gap-2 font-medium">
-                    <x-heroicon-o-check-circle class="h-5 w-5 text-success-500" />
+                    <x-heroicon-o-check-circle class="h-5 w-5" style="color: rgb(var(--success-500));" />
                     Berhasil Di-Putaway Sesi Ini
                 </p>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead>
-                            <tr class="border-b border-gray-200 dark:border-gray-700">
-                                <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Cage ID</th>
-                                <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Lokasi</th>
-                                <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Alasan Override</th>
-                                <th class="py-2 text-left font-medium text-gray-500 dark:text-gray-400">Jam</th>
+                            <tr class="border-b border-gray-200">
+                                <th class="py-2 text-left font-medium text-gray-500">Cage ID</th>
+                                <th class="py-2 text-left font-medium text-gray-500">Lokasi</th>
+                                <th class="py-2 text-left font-medium text-gray-500">Alasan Override</th>
+                                <th class="py-2 text-left font-medium text-gray-500">Jam</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        <tbody class="divide-y divide-gray-200">
                             @foreach ($recentPutaways as $row)
                                 <tr>
                                     <td class="py-2 font-mono">{{ $row['cage']->cage_id }}</td>
