@@ -48,6 +48,28 @@ class AdminPanelProvider extends PanelProvider
                 'gray' => Color::Stone,
             ])
             ->font('Plus Jakarta Sans')
+            // User minta settingan default dibuat cerah (termasuk login
+            // page) -- `->defaultThemeMode(Light)` di bawah TERNYATA
+            // tidak cukup: itu cuma "default kalau localStorage kosong",
+            // begitu ada apa pun tersimpan di `localStorage.theme`
+            // (browser mana pun yang pernah di-toggle ke dark/system
+            // sebelumnya -- persis kejadian sebelumnya sesi ini, lihat
+            // catatan sidebar/topbar di bawah) itu MENANG, termasuk di
+            // halaman login (satu layout dasar yang sama,
+            // vendor/filament/filament/resources/views/components/layout/base.blade.php).
+            // `->darkMode(false)` MEMATIKAN dark mode sepenuhnya (bukan
+            // cuma ganti default) -- base.blade.php punya cabang khusus
+            // begitu `hasDarkMode()` false: SELALU
+            // `localStorage.setItem('theme', 'light')` di setiap load,
+            // apa pun yang tersimpan sebelumnya, ATAU preferensi OS
+            // (prefers-color-scheme) -- dan tombol toggle-nya sendiri
+            // ikut hilang dari user menu (lihat kondisi
+            // `hasDarkMode() && !hasDarkModeForced()` di
+            // vendor/filament/filament/resources/views/components/user-menu.blade.php).
+            // `->defaultThemeMode(Light)` TETAP dipertahankan di bawah
+            // sebagai fallback yang benar kalau suatu saat dark mode
+            // diaktifkan lagi.
+            ->darkMode(false)
             ->defaultThemeMode(ThemeMode::Light)
             // UI redesign lanjutan (2026-09-02): user lapor banyak ruang
             // kosong di kanan-kiri form/tabel di layar lebar -- Filament
@@ -85,6 +107,13 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::HEAD_END,
                 fn (): string => <<<'HTML'
                     <style>
+                        /* Catatan: begitu ->darkMode(false) di atas, class
+                           `html.dark` tidak akan pernah lagi ditambahkan
+                           Filament ke elemen manapun -- semua rule
+                           `html.dark ...` di bawah jadi DORMANT (tidak
+                           pernah nyala), bukan dihapus supaya gampang
+                           dihidupkan lagi kalau suatu saat dark mode
+                           diaktifkan ulang. */
                         .fi-sidebar {
                             background-color: #F6EFE0;
                             border-inline-end: 1px solid rgba(28, 25, 23, 0.08);
