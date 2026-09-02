@@ -399,6 +399,14 @@ File yang berubah: `AdminPanelProvider.php` + 6 Resource class (cuma tambah 2 pr
 
 Diuji: full suite tetap 259 test hijau (perubahan CSS/blade/1 properti judul, tidak ada logic baru).
 
+---
+
+**✅ Dark mode dimatikan sepenuhnya — settingan default dipaksa cerah, termasuk login page (2026-09-02):** User minta settingan default dibuat cerah + login page disesuaikan. `->defaultThemeMode(ThemeMode::Light)` (sudah ada sejak awal redesign) TERNYATA tidak cukup -- itu cuma "default kalau `localStorage.theme` masih kosong", begitu ada apa pun tersimpan di situ (browser mana pun yang PERNAH ditoggle ke dark/system sebelumnya -- persis pola bug yang sama ditemukan sesi ini di catatan sidebar background sebelumnya) nilai itu yang menang, DI SEMUA HALAMAN termasuk login (satu base layout yang sama, `vendor/filament/filament/resources/views/components/layout/base.blade.php`).
+
+**Fix**: `->darkMode(false)` di `AdminPanelProvider.php` -- method resmi Filament yang benar-benar MEMATIKAN dark mode (bukan cuma ganti default): `base.blade.php` punya cabang khusus begitu `hasDarkMode()` false, SELALU `localStorage.setItem('theme', 'light')` di SETIAP load, menang atas localStorage lama & preferensi OS sekalipun. Tombol toggle di user menu juga otomatis hilang (Filament sendiri yang menyembunyikannya lewat kondisi `hasDarkMode() && !hasDarkModeForced()`). `->defaultThemeMode(Light)` TETAP dipertahankan sebagai fallback yang benar kalau suatu saat dark mode diaktifkan lagi. Rule CSS `html.dark ...` di render hook (sidebar/topbar dark variant dari fix-fix sebelumnya) TIDAK dihapus -- dikasih catatan jadi DORMANT (tidak akan pernah nyala lagi selama dark mode mati), bukan dihapus, supaya gampang dihidupkan lagi kalau perlu.
+
+Diuji: test baru `AdminPanelThemeTest` (`filament()->hasDarkMode()` === false) + verifikasi lokal via `curl` bahwa script `localStorage.setItem('theme', 'light')` muncul tanpa syarat di halaman login. Full suite: 260 test (259 lama + 1 baru) tetap hijau.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
