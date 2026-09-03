@@ -33,12 +33,30 @@
         .wms-login-brand {
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
             flex: 0 0 44%;
             padding: 3rem 3.5rem;
             background-color: #1F1A15;
             background-image: radial-gradient(circle at 15% 10%, rgba(242, 153, 74, 0.16), transparent 45%);
             color: #F6EFE0;
+        }
+
+        /*
+            User lapor (2026-09-03): di layar desktop (min-height 100vh
+            jauh lebih tinggi dari konten), blok logo-sampai-tags dulu
+            nempel MENTOK ATAS (sisa `justify-content: space-between` di
+            atas cuma dorong footer ke bawah, blok konten sendiri tidak
+            ikut diapa-apakan) -- kelihatan janggal, banyak ruang kosong
+            nganggur di tengah. Trik margin-auto standar flexbox: kasih
+            margin atas+bawah auto ke blok konten (elemen INI, bukan
+            .wms-login-brand-nya) supaya dia yang numpang di tengah
+            RUANG DI ATAS FOOTER (bukan ketengahan mentah satu layar
+            penuh, footer tetap mentok bawah seperti sebelumnya) --
+            `justify-content: space-between` di parent jadi tidak
+            perlu lagi, auto-margin ini yang gantiin perannya.
+        */
+        .wms-login-brand__content {
+            margin-top: auto;
+            margin-bottom: auto;
         }
 
         .wms-login-brand__logo {
@@ -176,7 +194,7 @@
     </style>
 
     <div class="wms-login-brand">
-        <div>
+        <div class="wms-login-brand__content">
             <div class="wms-login-brand__logo">
                 <span class="wms-login-brand__logo-mark" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
