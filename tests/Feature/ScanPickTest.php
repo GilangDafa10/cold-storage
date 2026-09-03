@@ -65,7 +65,9 @@ class ScanPickTest extends TestCase
 
     public function test_scan_wrong_barcode_shows_error_and_blocks(): void
     {
-        Livewire::test(ScanPick::class, ['outboundOrderId' => $this->order->id])
+        // TIDAK pre-select outboundOrderId -- redesign 2026-09-03, scan
+        // adalah entry point pertama, tidak ada lagi dropdown pilih order.
+        Livewire::test(ScanPick::class)
             ->call('scan', 'BARCODE-TIDAK-ADA')
             ->assertSet('status', 'error')
             ->assertSet('step', 'cage');
@@ -73,13 +75,16 @@ class ScanPickTest extends TestCase
         $this->assertNull(Pick::first()->picked_at);
     }
 
-    public function test_scan_matching_cage_then_full_dus_completes_without_reweigh(): void
+    public function test_scan_matching_cage_auto_resolves_order_without_preselecting(): void
     {
         // Order minta 12, cage punya 20 -- driver ambil semua 20 (bukan
-        // cuma 12 rencana) supaya tidak perlu bolak-balik.
-        Livewire::test(ScanPick::class, ['outboundOrderId' => $this->order->id])
+        // cuma 12 rencana) supaya tidak perlu bolak-balik. `outboundOrderId`
+        // SENGAJA tidak di-mount -- ini inti redesign: scan cage duluan,
+        // sistem yang mencocokkan ke order yang benar sendiri.
+        Livewire::test(ScanPick::class)
             ->call('scan', 'CG-TEST-1')
             ->assertSet('step', 'confirm-dus')
+            ->assertSet('outboundOrderId', $this->order->id)
             ->set('dusAktual', 20)
             ->call('confirmDus')
             ->assertSet('status', 'success');
@@ -140,13 +145,51 @@ class ScanPickTest extends TestCase
             ->assertSet('step', 'confirm-dus');
     }
 
-    public function test_scanning_cage_not_in_this_orders_pick_list_is_rejected(): void
+    public function test_scan_falls_back_to_global_search_when_active_order_has_no_match(): void
     {
+        // `outboundOrderId` sudah "aktif" dari sesi sebelumnya (mis. abis
+        // scan cage lain punya order berbeda), tapi cage yang discan
+        // sekarang bukan bagian dari order itu -- HARUS tetap ketemu lewat
+        // pencarian global, bukan ditolak begitu saja seperti desain lama
+        // (yang mengunci ke satu order lewat dropdown). Ini pola utama
+        // redesign: tidak ada order yang "mengunci" scan berikutnya.
         $otherOrder = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'status' => 'proses']);
 
         Livewire::test(ScanPick::class, ['outboundOrderId' => $otherOrder->id])
             ->call('scan', 'CG-TEST-1')
-            ->assertSet('status', 'error')
-            ->assertSet('step', 'cage');
+            ->assertSet('status', 'success')
+            ->assertSet('step', 'confirm-dus')
+            ->assertSet('outboundOrderId', $this->order->id);
+    }
+
+    public function test_scan_matching_multiple_pending_orders_requires_disambiguation(): void
+    {
+        // FifoService saat ini tidak mengecualikan cage yang sudah
+        // "dijanjikan" ke pick list order lain yang belum discan -- jadi
+        // cage yang sama bisa nyangkut di dua order sekaligus. Redesign
+        // TIDAK auto-pilih salah satu (risiko salah FIFO/billing) dan
+        // TIDAK balik ke dropdown daftar-semua-order -- cuma nomor order
+        // dari yang benar-benar match yang ditampilkan.
+        $secondOrder = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'no' => 'OUT-SECOND', 'status' => 'proses']);
+        $secondLine = OutboundLine::create(['outbound_id' => $secondOrder->id, 'product_id' => $this->cage->product_id, 'qty_diminta' => 5, 'uom' => 'dus']);
+        $secondPick = Pick::create(['outbound_id' => $secondOrder->id, 'outbound_line_id' => $secondLine->id, 'cage_id' => $this->cage->id, 'dus_rencana' => 5]);
+
+        $component = Livewire::test(ScanPick::class)
+            ->call('scan', 'CG-TEST-1')
+            ->assertSet('step', 'disambiguate')
+            ->assertSet('status', 'idle');
+
+        $orderNumbers = collect($component->get('ambiguousPicks'))->pluck('order_no')->all();
+        $this->assertContains($this->order->no, $orderNumbers);
+        $this->assertContains('OUT-SECOND', $orderNumbers);
+
+        // Pilih kandidat order kedua -- resolve ke pick yang benar, bukan
+        // yang pertama ditemukan (Pick::first() dsb).
+        $component
+            ->call('chooseAmbiguousPick', $secondPick->id)
+            ->assertSet('step', 'confirm-dus')
+            ->assertSet('status', 'success')
+            ->assertSet('outboundOrderId', $secondOrder->id)
+            ->assertSet('scannedPickId', $secondPick->id);
     }
 }

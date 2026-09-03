@@ -12,8 +12,9 @@ use Livewire\Attributes\Url;
 
 /**
  * Layar Scan Pick (screen 15, prd.md §5.4.1) — mobile, dipakai driver
- * forklift. Alur: pilih Outbound Order -> scan barcode cage -> sistem
- * cocokkan ke pick list -> tampilkan jumlah rencana -> driver input jumlah
+ * forklift. Alur: scan barcode cage -> sistem cari sendiri pick list mana
+ * yang cocok (TIDAK minta pilih Outbound Order dulu, lihat catatan
+ * redesign di bawah) -> tampilkan jumlah rencana -> driver input jumlah
  * dus aktual -> kalau kurang dari sisa cage (partial), wajib timbang ulang
  * -> simpan. Logic status/invarian ada di App\Services\PartialPickService,
  * dites terpisah (PartialPickServiceTest) -- halaman ini murni UI + scan
@@ -22,6 +23,32 @@ use Livewire\Attributes\Url;
  *
  * Pakai <x-barcode-scan-input> shared (Fase 0), sama kontrak dengan
  * ScanPutaway: method scan(string $value) + event scan-fed-back.
+ *
+ * Redesign (2026-09-03) — user lapor lewat screenshot layar ini: langkah
+ * pertama SEBELUMNYA adalah dropdown "Pilih Outbound Order" yang nampilin
+ * SEMUA order berstatus proses + NAMA CUSTOMER-nya (selectableOrders() versi
+ * lama, `"{no} — {customer->nama}"`). canAccess() di bawah membuka layar
+ * ini untuk Forklift Driver, bukan cuma back office -- artinya siapa pun
+ * yang megang device scan ini bisa lihat seluruh order book lintas customer
+ * cuma dengan buka dropdown itu, sebelum scan apa pun. Itu juga beda
+ * sendiri dari pola scan-dulu yang dipakai ScanPutaway & ScanGateOut
+ * (lihat docblock ScanGateOut: "Tidak perlu pilih Outbound Order dulu").
+ *
+ * Sekarang: scan() jadi satu-satunya entry point. Kalau `outboundOrderId`
+ * sudah "aktif" dari scan sebelumnya di sesi ini, cek dulu ke pick list
+ * order itu (cepat, konsisten dengan pendingPicks() yang lagi ditampilkan).
+ * Kalau tidak cocok (atau belum ada order aktif sama sekali), cari ke
+ * SEMUA Outbound Order yang masih proses -- driver tidak pernah browsing
+ * daftar order/customer, cuma pernah lihat SATU order yang benar-benar
+ * cocok dengan cage yang barusan mereka scan sendiri.
+ *
+ * Satu cage YANG SAMA secara teori bisa nyangkut di pick list lebih dari
+ * satu order sekaligus yang belum discan -- FifoService::availableCagesFifoOrder()
+ * saat ini tidak mengecualikan cage yang sudah "dijanjikan" ke picks order
+ * lain yang belum discan. Auto-pilih salah satu berisiko salah order/FIFO/
+ * billing, jadi kalau ini kejadian (jarang), step 'disambiguate' menampilkan
+ * cuma NOMOR ORDER dari yang benar-benar match cage tsb (bukan seluruh
+ * daftar, bukan nama customer) untuk driver pilih salah satu.
  */
 class ScanPick extends Page
 {
@@ -47,7 +74,7 @@ class ScanPick extends Page
     #[Url]
     public ?int $outboundOrderId = null;
 
-    /** cage | confirm-dus | reweigh */
+    /** cage | confirm-dus | reweigh | disambiguate */
     public string $step = 'cage';
 
     public ?int $scannedPickId = null;
@@ -55,6 +82,16 @@ class ScanPick extends Page
     public ?int $dusAktual = null;
 
     public ?float $grossBaru = null;
+
+    /**
+     * Kandidat pick kalau cage yang discan cocok ke lebih dari satu order
+     * sekaligus (lihat docblock kelas) -- list of ['pick_id' => int,
+     * 'order_no' => string]. SENGAJA tidak simpan/ambil nama customer sama
+     * sekali di sini.
+     *
+     * @var array<int, array{pick_id: int, order_no: string}>
+     */
+    public array $ambiguousPicks = [];
 
     /** idle | success | error — prop untuk <x-barcode-scan-input> */
     public string $status = 'idle';
@@ -72,23 +109,6 @@ class ScanPick extends Page
     public function outboundOrder(): ?OutboundOrder
     {
         return $this->outboundOrderId ? OutboundOrder::with('customer')->find($this->outboundOrderId) : null;
-    }
-
-    #[Computed]
-    public function selectableOrders(): array
-    {
-        return OutboundOrder::where('status', 'proses')
-            ->orderByDesc('id')
-            ->get()
-            ->mapWithKeys(fn (OutboundOrder $o) => [$o->id => "{$o->no} — {$o->customer->nama}"])
-            ->all();
-    }
-
-    public function selectOrder(?int $orderId): void
-    {
-        $this->outboundOrderId = $orderId;
-        $this->resetFlow();
-        unset($this->pendingPicks);
     }
 
     #[Computed]
@@ -122,26 +142,90 @@ class ScanPick extends Page
             return;
         }
 
-        if (! $this->outboundOrderId) {
-            $this->feedback('error', 'Pilih Outbound Order dulu sebelum scan.');
+        $this->ambiguousPicks = [];
+
+        if ($this->outboundOrderId) {
+            $pick = $this->pendingPicks->first(
+                fn (Pick $p) => $p->cage->barcode === $value || $p->cage->cage_id === $value
+            );
+
+            if ($pick) {
+                $this->resolvePick($pick);
+
+                return;
+            }
+        }
+
+        $matches = Pick::query()
+            ->whereNull('picked_at')
+            ->whereHas('cage', fn ($q) => $q->where('barcode', $value)->orWhere('cage_id', $value))
+            ->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
+            ->with(['cage.product', 'cage.location', 'outboundOrder'])
+            ->get();
+
+        if ($matches->isEmpty()) {
+            $this->feedback('error', 'Barcode cage tidak cocok dengan pick list order manapun yang sedang proses.');
 
             return;
         }
 
-        $pick = $this->pendingPicks->first(
-            fn (Pick $p) => $p->cage->barcode === $value || $p->cage->cage_id === $value
-        );
+        if ($matches->count() > 1) {
+            $this->ambiguousPicks = $matches
+                ->map(fn (Pick $p) => ['pick_id' => $p->id, 'order_no' => $p->outboundOrder->no])
+                ->all();
+            $this->step = 'disambiguate';
+            $this->feedback('idle', null);
+
+            return;
+        }
+
+        $this->resolvePick($matches->first());
+    }
+
+    /**
+     * Driver pilih salah satu kandidat order dari step 'disambiguate'.
+     */
+    public function chooseAmbiguousPick(int $pickId): void
+    {
+        $isCandidate = collect($this->ambiguousPicks)->contains('pick_id', $pickId);
+
+        if (! $isCandidate) {
+            return;
+        }
+
+        // Ambil ulang dari DB (bukan dari $matches lama) -- guard ringan
+        // terhadap race condition (cage keburu discan driver lain di
+        // tempat lain sebelum dipilih di sini). Guard SESUNGGUHNYA tetap
+        // di PartialPickService lewat lockForUpdate.
+        $pick = Pick::whereNull('picked_at')
+            ->with(['cage.product', 'cage.location', 'outboundOrder'])
+            ->find($pickId);
+
+        $this->ambiguousPicks = [];
 
         if (! $pick) {
-            $this->feedback('error', 'Barcode cage tidak cocok dengan pick list.');
+            $this->step = 'cage';
+            $this->feedback('error', 'Cage ini sudah keburu discan di tempat lain untuk order tersebut.');
 
             return;
         }
+
+        $this->resolvePick($pick);
+    }
+
+    protected function resolvePick(Pick $pick): void
+    {
+        if ($this->outboundOrderId !== $pick->outbound_id) {
+            $this->outboundOrderId = $pick->outbound_id;
+            unset($this->pendingPicks);
+        }
+
+        $orderNo = $pick->outboundOrder->no ?? $this->outboundOrder?->no;
 
         $this->scannedPickId = $pick->id;
         $this->dusAktual = $pick->dus_rencana;
         $this->step = 'confirm-dus';
-        $this->feedback('success', "Cage {$pick->cage->cage_id} cocok. Rencana ambil {$pick->dus_rencana} dus (sisa di cage: {$pick->cage->jumlah_dus_sisa} dus).");
+        $this->feedback('success', "Cage {$pick->cage->cage_id} cocok ({$orderNo}). Rencana ambil {$pick->dus_rencana} dus (sisa di cage: {$pick->cage->jumlah_dus_sisa} dus).");
     }
 
     public function confirmDus(): void
@@ -230,6 +314,7 @@ class ScanPick extends Page
         $this->scannedPickId = null;
         $this->dusAktual = null;
         $this->grossBaru = null;
+        $this->ambiguousPicks = [];
 
         if (! $keepMessage) {
             $this->status = 'idle';

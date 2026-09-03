@@ -122,7 +122,6 @@ class BarcodeScanInputComponentTest extends TestCase
         $pick = Pick::create(['outbound_id' => $outbound->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10]);
 
         Livewire::test(ScanPick::class)
-            ->call('selectOrder', $outbound->id)
             ->call('scan', 'CG-TEST-0001')
             ->assertSet('step', 'confirm-dus')
             ->call('confirmDus')
