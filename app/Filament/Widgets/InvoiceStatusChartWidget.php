@@ -19,7 +19,10 @@ class InvoiceStatusChartWidget extends ChartWidget
 {
     protected static ?string $heading = 'Status Invoice';
 
-    protected static ?string $maxHeight = '240px';
+    // Disamakan dengan RevenueChartWidget (260px) -- keduanya dipasang
+    // berdampingan di InvoicingOverview::getWidgets(), beda maxHeight
+    // bikin dua kartu chart yang harusnya sejajar jadi beda tinggi.
+    protected static ?string $maxHeight = '260px';
 
     public static function canView(): bool
     {
