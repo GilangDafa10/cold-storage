@@ -27,7 +27,15 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('cold-storage/admin')
-            ->login()
+            // UI redesign (2026-09-03): halaman login default Filament
+            // (kartu putih terpusat) diganti custom split-screen sesuai
+            // referensi desain yang dikasih user -- lihat
+            // App\Filament\Pages\Auth\Login untuk alasan kenapa ini
+            // butuh subclass (bukan cuma override view), dan
+            // resources/views/filament/pages/auth/login.blade.php untuk
+            // markup + palet warnanya (sama persis dengan ->colors() di
+            // bawah, bukan warna baru).
+            ->login(\App\Filament\Pages\Auth\Login::class)
             // UI redesign (2026-09-02): permintaan user -- palet warna
             // terinspirasi dari logo "AB FRESH" (referensi visual saja,
             // BUKAN branding yang dipakai/ditampilkan di aplikasi -- lihat
