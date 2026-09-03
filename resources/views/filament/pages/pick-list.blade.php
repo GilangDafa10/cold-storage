@@ -2,17 +2,7 @@
     <div class="space-y-6">
         <div class="flex flex-wrap items-end gap-4">
             <div class="w-full sm:w-96">
-                <x-filament::input.wrapper>
-                    <select
-                        wire:change="selectOrder($event.target.value)"
-                        class="fi-select-input block w-full border-none bg-transparent py-1.5 text-base text-gray-950 focus:ring-0 sm:text-sm"
-                    >
-                        <option value="" class="text-gray-950">— Pilih Outbound Order —</option>
-                        @foreach ($this->selectableOrders as $id => $label)
-                            <option value="{{ $id }}" class="text-gray-950" @selected($outboundOrderId == $id)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </x-filament::input.wrapper>
+                {{ $this->form }}
             </div>
 
             @if ($this->outboundOrder)

@@ -8,6 +8,9 @@ use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Services\FifoService;
 use Filament\Forms;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Tables;
@@ -24,9 +27,24 @@ use Livewire\Attributes\Url;
  * per baris SKU. Admin boleh override SATU baris (ganti cage lain) tapi
  * wajib isi alasan (prd.md §5.4 poin 3) -- lihat action `override` di
  * bawah, kolom `alasan_override` di tabel `picks`.
+ *
+ * Tidy-up (2026-09-03, user lapor lewat screenshot): pemilih order
+ * SEBELUMNYA `<select>` HTML polos (bukan komponen Filament resmi) --
+ * daftar semua order langsung ditumpuk mentah tanpa pencarian, jadi
+ * berat dipakai begitu Outbound Order sudah banyak. BEDA dari Scan Pick
+ * (App\Filament\Pages\ScanPick, redesign terpisah hari yang sama) --
+ * di sana masalahnya kebocoran data customer ke Forklift Driver via
+ * dropdown yang TIDAK PERLU ADA SAMA SEKALI (scan cage cukup). Di sini
+ * halaman ini MEMANG back-office-only (canAccess() di bawah) dan
+ * tugasnya sendiri adalah "cari & pilih satu Outbound Order" -- jadi
+ * dropdown/pemilih order itu sendiri TETAP DIPERLUKAN, cuma diganti ke
+ * `Forms\Components\Select` resmi (searchable, styling konsisten
+ * dengan Select lain di app, mis. action `override` di bawah) --
+ * bukan dihapus seperti Scan Pick.
  */
-class PickList extends Page implements HasTable
+class PickList extends Page implements HasForms, HasTable
 {
+    use InteractsWithForms;
     use InteractsWithTable;
 
     /**
@@ -51,20 +69,57 @@ class PickList extends Page implements HasTable
     #[Url]
     public ?int $outboundOrderId = null;
 
+    /** @var array<string, mixed> */
+    public ?array $data = [];
+
+    public function mount(): void
+    {
+        $this->form->fill(['outbound_order_id' => $this->outboundOrderId]);
+    }
+
     #[Computed]
     public function outboundOrder(): ?OutboundOrder
     {
         return $this->outboundOrderId ? OutboundOrder::with('customer')->find($this->outboundOrderId) : null;
     }
 
-    #[Computed]
-    public function selectableOrders(): array
+    public function form(Form $form): Form
     {
-        return OutboundOrder::whereIn('status', ['draft', 'proses'])
+        return $form
+            ->schema([
+                Forms\Components\Select::make('outbound_order_id')
+                    ->label('Outbound Order')
+                    ->placeholder('— Pilih Outbound Order —')
+                    ->searchable()
+                    ->getSearchResultsUsing(fn (string $search) => $this->searchableOrders($search))
+                    ->getOptionLabelUsing(fn ($value) => $this->orderLabel(OutboundOrder::with('customer')->find($value)))
+                    ->live()
+                    ->afterStateUpdated(fn (?string $state) => $this->selectOrder($state !== null ? (int) $state : null)),
+            ])
+            ->statePath('data');
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function searchableOrders(string $search): array
+    {
+        return OutboundOrder::query()
+            ->whereIn('status', ['draft', 'proses'])
+            ->where(fn (Builder $q) => $q
+                ->where('no', 'like', "%{$search}%")
+                ->orWhereHas('customer', fn (Builder $q2) => $q2->where('nama', 'like', "%{$search}%")))
+            ->with('customer')
             ->orderByDesc('id')
+            ->limit(50)
             ->get()
-            ->mapWithKeys(fn (OutboundOrder $o) => [$o->id => "{$o->no} — {$o->customer->nama}"])
+            ->mapWithKeys(fn (OutboundOrder $o) => [$o->id => $this->orderLabel($o)])
             ->all();
+    }
+
+    protected function orderLabel(?OutboundOrder $order): ?string
+    {
+        return $order ? "{$order->no} — {$order->customer->nama}" : null;
     }
 
     public function selectOrder(?int $orderId): void
