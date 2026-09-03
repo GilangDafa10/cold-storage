@@ -90,7 +90,17 @@ class AdminPanelProvider extends PanelProvider
             // diperbesar jauh lebih dari ini (mis. dipakai polos sebagai
             // hero besar) -- lihat pemakaian di login.blade.php, logo
             // SENGAJA tetap kecil di sana juga, bukan diperbesar paksa.
-            ->brandName('WMS Cold Storage')
+            //
+            // Nama brand (2026-09-03, user minta eksplisit): "PT. Ocean
+            // Mega Persada" -- nama perusahaan sungguhan (dikonfirmasi
+            // user, cocok juga dengan teks di PDF handover "PT OCEAN MEGA
+            // PERSADA"), BUKAN lagi "WMS Cold Storage" (nama sistem
+            // generik yang dipakai sebelum rebrand). Sama seperti pola
+            // "Ocean AI Management System" (nama SISTEM) vs "PT Ocean
+            // Mega Persada" (nama PERUSAHAAN) di referensi -- keduanya
+            // beda, tapi user secara eksplisit minta yang tampil di
+            // sidebar adalah nama perusahaan, bukan nama sistem.
+            ->brandName('PT. Ocean Mega Persada')
             // `->brandLogo()` di Filament cuma bisa salah satu: <img> ATAU
             // teks nama (lihat vendor/filament/filament/resources/views/
             // components/logo.blade.php) -- tidak bisa dua-duanya
@@ -104,11 +114,17 @@ class AdminPanelProvider extends PanelProvider
             // renderHook .fi-sidebar-header di bawah) -- halaman login
             // custom (resources/views/filament/pages/auth/login.blade.php)
             // punya markup logo+teks sendiri, sama sekali TIDAK lewat
-            // brandLogo() ini.
+            // brandLogo() ini. Teksnya SENGAJA baca filament()->getBrandName()
+            // langsung (bukan string literal kedua) -- supaya tidak ada
+            // dua sumber kebenaran nama brand yang bisa beda sendiri kalau
+            // suatu saat brandName() di atas diganti lagi tapi ini
+            // kelupaan diupdate (persis kejadian yang baru saja terjadi:
+            // string ini sempat ketinggalan "WMS Cold Storage" padahal
+            // brandName() sudah diganti).
             ->brandLogo(fn () => new HtmlString(
                 '<span style="display:inline-flex;align-items:center;gap:0.625rem;">'
                 .'<img src="'.e(asset('images/logo-ocean-mega-persada.png')).'" alt="Logo" style="width:1.875rem;height:1.875rem;border-radius:9999px;flex-shrink:0;" />'
-                .'<span style="font-weight:700;font-size:0.9375rem;letter-spacing:-0.01em;color:#F1F5F9;">WMS Cold Storage</span>'
+                .'<span style="font-weight:700;font-size:0.8125rem;letter-spacing:-0.01em;color:#F1F5F9;line-height:1.2;">'.e(filament()->getBrandName()).'</span>'
                 .'</span>'
             ))
             ->brandLogoHeight('1.875rem')
