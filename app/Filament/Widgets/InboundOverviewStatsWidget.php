@@ -71,16 +71,23 @@ class InboundOverviewStatsWidget extends StatsOverviewWidget
         $stats = $this->computeStats();
 
         return [
+            // Icon (2026-09-03, "halaman lain dibuat eye catching juga")
+            // -- lihat catatan sama di OutboundOverviewStatsWidget.
             Stat::make('Inbound Order Hari Ini', $stats['inbound_order_hari_ini'])
+                ->icon('heroicon-o-document-plus')
                 ->chart($stats['inbound_order_trend'])
                 ->color('primary'),
             Stat::make('Cage Dibuat Hari Ini', $stats['cage_dibuat_hari_ini'])
+                ->icon('heroicon-o-archive-box-arrow-down')
                 ->chart($stats['cage_dibuat_trend'])
                 ->color('success'),
             Stat::make('Cage Menunggu Putaway', $stats['cage_menunggu_putaway'])
+                ->icon('heroicon-o-clock')
                 ->color('warning'),
-            Stat::make('Berat Bersih Hari Ini', number_format($stats['berat_bersih_hari_ini'], 2).' kg'),
+            Stat::make('Berat Bersih Hari Ini', number_format($stats['berat_bersih_hari_ini'], 2).' kg')
+                ->icon('heroicon-o-scale'),
             Stat::make('Data Kurang Lengkap', $stats['data_kurang_lengkap'])
+                ->icon('heroicon-o-document-magnifying-glass')
                 ->description('Container/ASN belum diisi')
                 ->color($stats['data_kurang_lengkap'] > 0 ? 'warning' : 'success'),
         ];

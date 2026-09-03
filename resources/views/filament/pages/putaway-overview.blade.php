@@ -102,20 +102,16 @@
         </div>
 
         <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <a href="{{ \filament()->getUrl() }}/scan-putaway" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-qr-code class="h-5 w-5 text-primary-600" />
-                    Scan Putaway
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
-            <a href="{{ \filament()->getUrl() }}/occupancy-report" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-chart-pie class="h-5 w-5 text-primary-600" />
-                    Laporan Okupansi
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/scan-putaway'"
+                icon="heroicon-o-qr-code"
+                label="Scan Putaway"
+            />
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/occupancy-report'"
+                icon="heroicon-o-chart-pie"
+                label="Laporan Okupansi"
+            />
         </div>
     </div>
 </x-filament-panels::page>

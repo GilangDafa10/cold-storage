@@ -61,20 +61,16 @@
         </div>
 
         <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <a href="{{ \filament()->getUrl() }}/inbound-orders" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-clipboard-document-list class="h-5 w-5 text-primary-600" />
-                    Daftar Inbound Order
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
-            <a href="{{ \filament()->getUrl() }}/weighing" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-scale class="h-5 w-5 text-primary-600" />
-                    Penimbangan & Buat Cage
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/inbound-orders'"
+                icon="heroicon-o-clipboard-document-list"
+                label="Daftar Inbound Order"
+            />
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/weighing'"
+                icon="heroicon-o-scale"
+                label="Penimbangan & Buat Cage"
+            />
         </div>
     </div>
 </x-filament-panels::page>

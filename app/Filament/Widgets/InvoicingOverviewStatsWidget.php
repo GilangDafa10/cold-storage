@@ -47,16 +47,26 @@ class InvoicingOverviewStatsWidget extends StatsOverviewWidget
         $stats = $this->computeStats();
 
         return [
-            Stat::make('Invoice Bulan Ini', $stats['invoices_this_month']),
+            // Icon (2026-09-03, "halaman lain dibuat eye catching juga")
+            // -- lihat catatan sama di OutboundOverviewStatsWidget.
+            Stat::make('Invoice Bulan Ini', $stats['invoices_this_month'])
+                ->icon('heroicon-o-document-text')
+                ->color('primary'),
             Stat::make('Draft', $stats['draft'])
+                ->icon('heroicon-o-document')
                 ->color('gray'),
             Stat::make('Terbit', $stats['terbit'])
+                ->icon('heroicon-o-paper-airplane')
                 ->color('warning'),
             Stat::make('Lunas', $stats['lunas'])
+                ->icon('heroicon-o-document-check')
                 ->color('success'),
             Stat::make('Piutang Belum Lunas', 'Rp '.number_format($stats['outstanding'], 0, ',', '.'))
+                ->icon('heroicon-o-document-currency-dollar')
                 ->color($stats['outstanding'] > 0 ? 'warning' : 'success'),
-            Stat::make('Tarif Aktif', $stats['total_rate_cards']),
+            Stat::make('Tarif Aktif', $stats['total_rate_cards'])
+                ->icon('heroicon-o-tag')
+                ->color('primary'),
         ];
     }
 }

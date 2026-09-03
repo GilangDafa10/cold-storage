@@ -44,34 +44,26 @@
         @endif
 
         <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <a href="{{ \filament()->getUrl() }}/outbound-orders" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-clipboard-document-list class="h-5 w-5 text-primary-600" />
-                    Daftar Outbound Order
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
-            <a href="{{ \filament()->getUrl() }}/pick-list" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-list-bullet class="h-5 w-5 text-primary-600" />
-                    Pick List
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
-            <a href="{{ \filament()->getUrl() }}/scan-pick" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-qr-code class="h-5 w-5 text-primary-600" />
-                    Scan Pick
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
-            <a href="{{ \filament()->getUrl() }}/scan-gate-out" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-truck class="h-5 w-5 text-primary-600" />
-                    Scan Gate-Out
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/outbound-orders'"
+                icon="heroicon-o-clipboard-document-list"
+                label="Daftar Outbound Order"
+            />
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/pick-list'"
+                icon="heroicon-o-list-bullet"
+                label="Pick List"
+            />
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/scan-pick'"
+                icon="heroicon-o-qr-code"
+                label="Scan Pick"
+            />
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/scan-gate-out'"
+                icon="heroicon-o-truck"
+                label="Scan Gate-Out"
+            />
         </div>
     </div>
 </x-filament-panels::page>
