@@ -7,50 +7,71 @@
     >
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div>
-                <p class="mb-2 text-sm font-medium text-gray-700">
+                <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-700">
+                    <x-filament::icon icon="heroicon-o-shield-exclamation" class="h-4 w-4" style="color: rgb(var(--danger-500));" />
                     Cage Hold / Damaged ({{ $holdDamagedCages->count() }})
                 </p>
                 @forelse ($holdDamagedCages as $cage)
-                    <div class="flex items-center justify-between border-b border-gray-100 py-1.5 text-sm">
-                        <span>
+                    <a
+                        href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage]) }}"
+                        class="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-gray-50"
+                    >
+                        <span class="truncate">
                             <span class="font-mono">{{ $cage->cage_id }}</span>
                             — {{ $cage->customer->nama }}
                         </span>
-                        <span class="text-danger-600">{{ $cage->stock_status }}</span>
-                    </div>
+                        <span class="shrink-0 text-danger-600">{{ $cage->stock_status }}</span>
+                    </a>
                 @empty
-                    <p class="text-sm text-gray-500">Tidak ada.</p>
+                    <div class="flex flex-col items-center gap-1 py-4 text-center">
+                        <x-filament::icon icon="heroicon-o-check-circle" class="h-6 w-6" style="color: rgb(var(--success-500));" />
+                        <p class="text-sm text-gray-500">Semua cage aman.</p>
+                    </div>
                 @endforelse
             </div>
 
             <div>
-                <p class="mb-2 text-sm font-medium text-gray-700">
+                <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-700">
+                    <x-filament::icon icon="heroicon-o-clock" class="h-4 w-4" style="color: rgb(var(--warning-500));" />
                     Mendekati Expiry ({{ $nearExpiryCages->count() }})
                 </p>
                 @forelse ($nearExpiryCages as $cage)
-                    <div class="flex items-center justify-between border-b border-gray-100 py-1.5 text-sm">
-                        <span>
+                    <a
+                        href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage]) }}"
+                        class="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-gray-50"
+                    >
+                        <span class="truncate">
                             <span class="font-mono">{{ $cage->cage_id }}</span>
                             — {{ $cage->customer->nama }}
                         </span>
-                        <span style="color: rgb(var(--warning-600));">{{ $cage->expiry_date->format('d/m/Y') }}</span>
-                    </div>
+                        <span class="shrink-0" style="color: rgb(var(--warning-600));">{{ $cage->expiry_date->format('d/m/Y') }}</span>
+                    </a>
                 @empty
-                    <p class="text-sm text-gray-500">Tidak ada.</p>
+                    <div class="flex flex-col items-center gap-1 py-4 text-center">
+                        <x-filament::icon icon="heroicon-o-check-circle" class="h-6 w-6" style="color: rgb(var(--success-500));" />
+                        <p class="text-sm text-gray-500">Tidak ada yang mendekati expiry.</p>
+                    </div>
                 @endforelse
             </div>
 
             <div>
-                <p class="mb-2 text-sm font-medium text-gray-700">
+                <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-700">
+                    <x-filament::icon icon="heroicon-o-banknotes" class="h-4 w-4" style="color: rgb(var(--gray-400));" />
                     Invoice Belum Lunas Terlama ({{ $oldestUnpaidInvoices->count() }})
                 </p>
                 @forelse ($oldestUnpaidInvoices as $invoice)
-                    <div class="flex items-center justify-between border-b border-gray-100 py-1.5 text-sm">
-                        <span>{{ $invoice->no }} — {{ $invoice->customer->nama }}</span>
-                        <span>Rp {{ number_format($invoice->total, 0, ',', '.') }}</span>
-                    </div>
+                    <a
+                        href="{{ \App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $invoice]) }}"
+                        class="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-gray-50"
+                    >
+                        <span class="truncate">{{ $invoice->no }} — {{ $invoice->customer->nama }}</span>
+                        <span class="shrink-0">Rp {{ number_format($invoice->total, 0, ',', '.') }}</span>
+                    </a>
                 @empty
-                    <p class="text-sm text-gray-500">Tidak ada.</p>
+                    <div class="flex flex-col items-center gap-1 py-4 text-center">
+                        <x-filament::icon icon="heroicon-o-check-circle" class="h-6 w-6" style="color: rgb(var(--success-500));" />
+                        <p class="text-sm text-gray-500">Tidak ada piutang menunggak.</p>
+                    </div>
                 @endforelse
             </div>
         </div>

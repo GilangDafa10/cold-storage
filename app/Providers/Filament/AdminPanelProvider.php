@@ -435,6 +435,36 @@ class AdminPanelProvider extends PanelProvider
                             }
                         }
 
+                        /* Stat card hover elevation (2026-09-03, "home
+                           dibagusin lagi" -- lihat resources/views/vendor/
+                           filament-widgets/stats-overview-widget/stat.blade.php
+                           untuk badge ikon berwarna & garis aksen). Class
+                           Tailwind yang tadinya mau dipakai (`shadow-md`,
+                           `transition-shadow`, `hover:shadow-md`) TERNYATA
+                           tidak ada di compiled CSS Filament (dicek dulu,
+                           bukan diasumsikan aman -- pola yang sama dengan
+                           bug invisible-color yang sudah didokumentasikan
+                           panjang lebar di file ini) -- dibuat CSS polos
+                           sendiri sebagai gantinya. */
+                        .wms-stat {
+                            transition: box-shadow 150ms ease, transform 150ms ease;
+                        }
+
+                        .wms-stat:hover {
+                            box-shadow: 0 8px 20px -6px rgba(7, 28, 49, 0.16);
+                            transform: translateY(-1px);
+                        }
+
+                        @media (prefers-reduced-motion: reduce) {
+                            .wms-stat {
+                                transition: none;
+                            }
+
+                            .wms-stat:hover {
+                                transform: none;
+                            }
+                        }
+
                         /* UI redesign — Fase 4: animasi (2026-09-02).
                            Fade+slide-in halus untuk kartu stat/chart/
                            quick-link saat halaman dimuat -- CSS murni,

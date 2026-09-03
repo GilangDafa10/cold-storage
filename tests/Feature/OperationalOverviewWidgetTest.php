@@ -137,4 +137,47 @@ class OperationalOverviewWidgetTest extends TestCase
         $this->assertStringContainsString('+2 dari kemarin', $html);
         $this->assertStringContainsString('-2 dari kemarin', $html);
     }
+
+    /**
+     * "Home dibagusin lagi" (2026-09-03) -- setiap Stat sekarang dikasih
+     * ->icon() + badge kotak berwarna + garis aksen atas (lihat
+     * resources/views/vendor/filament-widgets/stats-overview-widget/
+     * stat.blade.php). Regression test untuk bug nyata yang ketemu saat
+     * verifikasi manual: shade yang di-request lewat
+     * get_color_css_variables() sempat TIDAK COCOK dengan shade yang
+     * dipakai di background-color (--c-500 dipakai tapi cuma [400, 600]
+     * yang di-request) -- var() ke custom property yang tidak pernah
+     * ke-define itu SILENT (browser jatuh ke nilai awal, bukan error
+     * yang kelihatan), jadi garis aksennya transparent tanpa ada tanda
+     * apa pun sampai HTML-nya benar-benar dibaca satu-satu. Assert di
+     * bawah memastikan variable yang di-DEKLARASIKAN dan yang DIPAKAI
+     * benar-benar shade yang sama, bukan cuma "ada style attribute-nya".
+     */
+    public function test_stat_cards_have_icon_badges_and_matching_accent_color_variables(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $html = Livewire::test(OperationalOverviewWidget::class)->html();
+
+        // 5 stat, semuanya sekarang punya icon (badge kotak berwarna).
+        $this->assertSame(5, substr_count($html, 'wms-stat-icon-badge'));
+        $this->assertSame(5, substr_count($html, 'wms-stat-accent'));
+
+        // Garis aksen "Total Cage Tersimpan" (->color('primary')) --
+        // variable yang DIDEKLARASIKAN (--c-500:var(--primary-500))
+        // harus benar-benar dipakai di background-color yang sama
+        // (rgb(var(--c-500))), bukan shade lain yang tidak pernah
+        // dideklarasikan.
+        $this->assertMatchesRegularExpression(
+            '/--c-500:var\(--primary-500\);\s*background-color:\s*rgb\(var\(--c-500\)\);/',
+            $html,
+        );
+
+        // Badge ikon (bg-100 + icon-600) -- sama-sama harus konsisten
+        // antara yang dideklarasikan & yang dipakai.
+        $this->assertMatchesRegularExpression(
+            '/--c-100:var\(--primary-100\);--c-600:var\(--primary-600\);\s*background-color:\s*rgb\(var\(--c-100\)\);/',
+            $html,
+        );
+    }
 }
