@@ -80,27 +80,21 @@
         @endif
 
         <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <a href="{{ \filament()->getUrl() }}/invoices" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-clipboard-document-list class="h-5 w-5 text-primary-600" />
-                    Daftar Invoice
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
-            <a href="{{ \filament()->getUrl() }}/billing-period-due" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-clock class="h-5 w-5 text-primary-600" />
-                    Jatuh Tempo Periode
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
-            <a href="{{ \filament()->getUrl() }}/rate-cards" class="wms-animate-in flex items-center justify-between rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <span class="flex items-center gap-3 font-medium">
-                    <x-heroicon-o-currency-dollar class="h-5 w-5 text-primary-600" />
-                    Master Tarif
-                </span>
-                <x-heroicon-o-chevron-right class="h-5 w-5 text-gray-400" />
-            </a>
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/invoices'"
+                icon="heroicon-o-clipboard-document-list"
+                label="Daftar Invoice"
+            />
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/billing-period-due'"
+                icon="heroicon-o-clock"
+                label="Jatuh Tempo Periode"
+            />
+            <x-wms-quick-link-card
+                :href="\filament()->getUrl().'/rate-cards'"
+                icon="heroicon-o-currency-dollar"
+                label="Master Tarif"
+            />
         </div>
     </div>
 </x-filament-panels::page>

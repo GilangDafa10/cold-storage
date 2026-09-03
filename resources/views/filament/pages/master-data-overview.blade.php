@@ -1,65 +1,41 @@
 <x-filament-panels::page>
     <div class="space-y-6">
         <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <a href="{{ \filament()->getUrl() }}/customers" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <div class="flex items-center gap-4">
-                    <div class="rounded-lg wms-bg-primary-tint p-3 text-primary-600">
-                        <x-heroicon-o-users class="h-7 w-7" />
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Pelanggan</p>
-                        <p class="text-3xl font-bold">{{ $this->totalCustomers }}</p>
-                    </div>
-                </div>
-            </a>
-
-            <a href="{{ \filament()->getUrl() }}/products" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <div class="flex items-center gap-4">
-                    <div class="rounded-lg wms-bg-primary-tint p-3 text-primary-600">
-                        <x-heroicon-o-cube class="h-7 w-7" />
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Produk</p>
-                        <p class="text-3xl font-bold">{{ $this->totalProducts }}</p>
-                    </div>
-                </div>
-            </a>
-
-            <a href="{{ \filament()->getUrl() }}/pallet-types" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <div class="flex items-center gap-4">
-                    <div class="rounded-lg wms-bg-primary-tint p-3 text-primary-600">
-                        <x-heroicon-o-square-3-stack-3d class="h-7 w-7" />
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Jenis Palet</p>
-                        <p class="text-3xl font-bold">{{ $this->totalPalletTypes }}</p>
-                    </div>
-                </div>
-            </a>
-
-            <a href="{{ \filament()->getUrl() }}/locations" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <div class="flex items-center gap-4">
-                    <div class="rounded-lg wms-bg-primary-tint p-3 text-primary-600">
-                        <x-heroicon-o-map-pin class="h-7 w-7" />
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Lokasi</p>
-                        <p class="text-3xl font-bold">{{ $this->totalLocations }}</p>
-                    </div>
-                </div>
-            </a>
-
-            <a href="{{ \filament()->getUrl() }}/rate-cards" class="wms-animate-in block rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 wms-hover-ring-primary transition">
-                <div class="flex items-center gap-4">
-                    <div class="rounded-lg wms-bg-primary-tint p-3 text-primary-600">
-                        <x-heroicon-o-currency-dollar class="h-7 w-7" />
-                    </div>
-                    <div>
-                        <p class="text-sm text-gray-500">Tarif</p>
-                        <p class="text-3xl font-bold">{{ $this->totalRateCards }}</p>
-                    </div>
-                </div>
-            </a>
+            <x-wms-mini-stat-card
+                href="{{ \filament()->getUrl() }}/customers"
+                icon="heroicon-o-users"
+                label="Pelanggan"
+                :value="$this->totalCustomers"
+                color="primary"
+            />
+            <x-wms-mini-stat-card
+                href="{{ \filament()->getUrl() }}/products"
+                icon="heroicon-o-cube"
+                label="Produk"
+                :value="$this->totalProducts"
+                color="primary"
+            />
+            <x-wms-mini-stat-card
+                href="{{ \filament()->getUrl() }}/pallet-types"
+                icon="heroicon-o-square-3-stack-3d"
+                label="Jenis Palet"
+                :value="$this->totalPalletTypes"
+                color="primary"
+            />
+            <x-wms-mini-stat-card
+                href="{{ \filament()->getUrl() }}/locations"
+                icon="heroicon-o-map-pin"
+                label="Lokasi"
+                :value="$this->totalLocations"
+                color="primary"
+            />
+            <x-wms-mini-stat-card
+                href="{{ \filament()->getUrl() }}/rate-cards"
+                icon="heroicon-o-currency-dollar"
+                label="Tarif"
+                :value="$this->totalRateCards"
+                color="primary"
+            />
         </div>
 
         {{-- Insight batch (2026-09-02): customer yang ADA tapi belum

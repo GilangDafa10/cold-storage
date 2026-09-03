@@ -44,13 +44,22 @@ class PutawayOverviewStatsWidget extends StatsOverviewWidget
         $stats = $this->computeStats();
 
         return [
+            // Icon (2026-09-03, "halaman lain dibuat eye catching juga")
+            // -- lihat catatan sama di OutboundOverviewStatsWidget.
             Stat::make('Cage Menunggu Putaway', $stats['cages_pending_putaway'])
+                ->icon('heroicon-o-clock')
                 ->color('warning'),
             Stat::make('Cage Sudah STORED', $stats['cages_stored'])
+                ->icon('heroicon-o-check-circle')
                 ->color('success'),
-            Stat::make('Lokasi Kosong', $stats['empty_locations']),
-            Stat::make('Lokasi Penuh', $stats['full_locations']),
+            Stat::make('Lokasi Kosong', $stats['empty_locations'])
+                ->icon('heroicon-o-inbox')
+                ->color('gray'),
+            Stat::make('Lokasi Penuh', $stats['full_locations'])
+                ->icon('heroicon-o-archive-box-x-mark')
+                ->color('gray'),
             Stat::make('Okupansi Keseluruhan', $stats['occupancy_percentage'].'%')
+                ->icon('heroicon-o-chart-pie')
                 ->color('primary'),
         ];
     }

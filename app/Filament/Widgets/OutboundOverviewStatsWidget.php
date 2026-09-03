@@ -73,22 +73,34 @@ class OutboundOverviewStatsWidget extends StatsOverviewWidget
         $stats = $this->computeStats();
 
         return [
+            // Icon (2026-09-03, "halaman lain dibuat eye catching juga")
+            // -- badge ikon berwarna otomatis ikut Stat::color() lewat
+            // override resources/views/vendor/filament-widgets/
+            // stats-overview-widget/stat.blade.php (sudah dipasang untuk
+            // Dashboard, di sini tinggal nambah ->icon() konsisten).
             Stat::make('Outbound Order Hari Ini', $stats['outbound_order_hari_ini'])
+                ->icon('heroicon-o-truck')
                 ->chart($stats['outbound_order_trend'])
                 ->color('primary'),
             Stat::make('Pick Menunggu', $stats['picks_pending'])
+                ->icon('heroicon-o-clipboard-document-list')
                 ->color('warning'),
             Stat::make('Pick Selesai', $stats['picks_completed'])
+                ->icon('heroicon-o-check-circle')
                 ->chart($stats['picks_completed_trend'])
                 ->color('success'),
-            Stat::make('Berat Keluar Hari Ini', number_format($stats['berat_keluar_hari_ini'], 2).' kg'),
+            Stat::make('Berat Keluar Hari Ini', number_format($stats['berat_keluar_hari_ini'], 2).' kg')
+                ->icon('heroicon-o-scale'),
             Stat::make('Override Rate FIFO', $stats['override_rate_persen'].'%')
+                ->icon('heroicon-o-arrow-path')
                 ->description('Pick yang cage-nya diganti manual')
                 ->color($stats['override_rate_persen'] > 20 ? 'warning' : 'gray'),
             Stat::make('Akurasi Pick', $stats['akurasi_pick_persen'] !== null ? $stats['akurasi_pick_persen'].'%' : '—')
+                ->icon('heroicon-o-adjustments-horizontal')
                 ->description('Dus aktual = dus rencana')
                 ->color($stats['akurasi_pick_persen'] !== null && $stats['akurasi_pick_persen'] < 90 ? 'warning' : 'gray'),
-            Stat::make('Rata-rata Pick → Gate-Out', $stats['avg_pick_ke_gateout_menit'] !== null ? $stats['avg_pick_ke_gateout_menit'].' menit' : '—'),
+            Stat::make('Rata-rata Pick → Gate-Out', $stats['avg_pick_ke_gateout_menit'] !== null ? $stats['avg_pick_ke_gateout_menit'].' menit' : '—')
+                ->icon('heroicon-o-clock'),
         ];
     }
 }
