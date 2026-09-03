@@ -19,6 +19,22 @@
     tanpa itu, kontras teks tidak konsisten tergantung bagian foto mana
     yang kebetulan ada di belakangnya.
 
+    Video loop (2026-09-03, revisi lanjutan): user kasih
+    public/video/login-background.mp4 (dicek dulu lewat ffmpeg sebelum
+    dipasang -- 5 detik, 736x414, H.264, ~857KB, jadi ringan buat
+    autoplay loop, bukan diasumsikan aman ukurannya). Foto
+    login-background.jpg TETAP DIPERTAHANKAN sebagai `background-image`
+    di .wms-login (bukan dihapus) -- dipakai video sebagai `poster`
+    (tampil sebelum video selesai load) DAN sebagai fallback otomatis
+    kalau video di-nonaktifkan lewat `prefers-reduced-motion: reduce`
+    (video-nya di-`display:none` di media query itu, foto di belakangnya
+    otomatis kelihatan lagi -- tidak perlu logic tambahan). Overlay
+    gradient gelap dipindah jadi elemen TERPISAH (`.wms-login-overlay`,
+    posisinya di ATAS video/foto tapi di BAWAH teks/kartu) -- sebelumnya
+    nempel jadi satu `background-image` bareng foto, kalau tetap begitu
+    overlay-nya cuma nutupin foto, tidak ikut nutupin video yang
+    dipasang di atasnya.
+
     Palet warna (overlay, kartu, tombol) TETAP sama dengan
     ->colors() di App\Providers\Filament\AdminPanelProvider (primary
     #0A5CA8, navy #071C31) -- foto cuma MENGGANTIKAN background solid
@@ -47,19 +63,52 @@
             padding: 3rem clamp(1.5rem, 6vw, 6rem);
             font-family: var(--font-family);
             background-color: #071C31;
-            background-image:
-                linear-gradient(180deg, rgba(7, 28, 49, 0.58) 0%, rgba(7, 28, 49, 0.8) 100%),
-                url('{{ asset('images/login-background.jpg') }}');
+            background-image: url('{{ asset('images/login-background.jpg') }}');
             background-size: cover;
             background-position: center;
             background-repeat: no-repeat;
+            overflow: hidden;
+        }
+
+        /* Video loop -- di atas foto (background milik parent, SELALU
+           di bawah children apa pun tanpa perlu z-index eksplisit),
+           object-fit:cover meniru background-size:cover. */
+        .wms-login-video {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* prefers-reduced-motion (2026-09-03): video di-nonaktifkan,
+           foto statis (background-image milik .wms-login di atas)
+           otomatis kelihatan lagi -- tidak perlu fallback logic
+           tambahan. */
+        @media (prefers-reduced-motion: reduce) {
+            .wms-login-video {
+                display: none;
+            }
+        }
+
+        /* Overlay gelap -- elemen TERPISAH (lihat docblock atas kenapa),
+           menutupi video/foto, di bawah teks & kartu. */
+        .wms-login-overlay {
+            position: absolute;
+            inset: 0;
+            background-image: linear-gradient(180deg, rgba(7, 28, 49, 0.58) 0%, rgba(7, 28, 49, 0.8) 100%);
         }
 
         /* Blok brand -- logo, headline, tagline -- mengambang langsung
-           di atas foto (bukan panel solid lagi), rata kiri, ketengahan
-           vertikal lewat align-items:center di .wms-login. */
+           di atas foto/video (bukan panel solid lagi), rata kiri,
+           ketengahan vertikal lewat align-items:center di .wms-login.
+           z-index:1 supaya di atas .wms-login-overlay (juga absolute,
+           urutan DOM overlay lebih dulu jadi cukup aman tanpa z-index
+           sebenarnya, tapi eksplisit lebih jelas & tahan perubahan
+           urutan markup ke depan). */
         .wms-login-brand {
             position: absolute;
+            z-index: 1;
             inset-block: 0;
             inset-inline-start: clamp(1.5rem, 6vw, 6rem);
             display: flex;
@@ -133,6 +182,7 @@
 
         .wms-login-brand__footer {
             position: absolute;
+            z-index: 1;
             inset-inline-start: clamp(1.5rem, 6vw, 6rem);
             inset-block-end: 2rem;
             font-size: 0.8125rem;
@@ -147,6 +197,14 @@
             z-index: 1;
             width: 100%;
             max-width: 26rem;
+            /* User lapor (2026-09-03) kartu kemepetan ke tepi kanan --
+               digeser kiri dikit lewat margin tambahan DI LUAR padding
+               .wms-login yang sudah ada (bukan ganti justify-content,
+               supaya kartu tetap "mengambang" dekat kanan seperti
+               referensi, cuma tidak semepet itu). clamp supaya tidak
+               berlebihan di layar sempit (mobile sudah justify-content:
+               center sendiri di media query bawah, tidak kepakai). */
+            margin-inline-end: clamp(0rem, 6vw, 6rem);
             padding: 2.5rem;
             border-radius: 1rem;
             background-color: #FFFFFF;
@@ -183,6 +241,19 @@
             }
         }
     </style>
+
+    <video
+        class="wms-login-video"
+        autoplay
+        loop
+        muted
+        playsinline
+        poster="{{ asset('images/login-background.jpg') }}"
+    >
+        <source src="{{ asset('video/login-background.mp4') }}" type="video/mp4">
+    </video>
+
+    <div class="wms-login-overlay"></div>
 
     <div class="wms-login-brand">
         <div class="wms-login-brand__logo">
