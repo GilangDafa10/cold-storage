@@ -147,6 +147,14 @@
             z-index: 1;
             width: 100%;
             max-width: 26rem;
+            /* User lapor (2026-09-03) kartu kemepetan ke tepi kanan --
+               digeser kiri dikit lewat margin tambahan DI LUAR padding
+               .wms-login yang sudah ada (bukan ganti justify-content,
+               supaya kartu tetap "mengambang" dekat kanan seperti
+               referensi, cuma tidak semepet itu). clamp supaya tidak
+               berlebihan di layar sempit (mobile sudah justify-content:
+               center sendiri di media query bawah, tidak kepakai). */
+            margin-inline-end: clamp(0rem, 6vw, 6rem);
             padding: 2.5rem;
             border-radius: 1rem;
             background-color: #FFFFFF;
