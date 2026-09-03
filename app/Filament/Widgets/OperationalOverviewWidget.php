@@ -105,17 +105,34 @@ class OperationalOverviewWidget extends StatsOverviewWidget
             // Inbound & Outbound Hari Ini yang dikasih chart -- itu
             // benar-benar hitungan per hari (7 hari terakhir), histori
             // nyata dari `tanggal` di masing-masing tabel order.
-            Stat::make('Total Cage Tersimpan', $stats['cage_tersimpan']),
-            Stat::make('Okupansi Keseluruhan', $stats['okupansi_persen'].'%'),
+            //
+            // Icon + ->color() (2026-09-03, "home dibagusin lagi"):
+            // sebelumnya "Total Cage Tersimpan"/"Okupansi Keseluruhan"
+            // tidak punya icon maupun warna sama sekali (default abu-abu
+            // polos) -- ditambah 'primary' (bukan warna semantik/ambang
+            // batas baru yang dikarang, cuma aksen visual netral) supaya
+            // konsisten dengan kartu lain yang sudah berwarna. Icon lewat
+            // override resources/views/vendor/filament-widgets/
+            // stats-overview-widget/stat.blade.php (badge kotak
+            // berwarna, ikut ->color() di sini otomatis).
+            Stat::make('Total Cage Tersimpan', $stats['cage_tersimpan'])
+                ->icon('heroicon-o-archive-box')
+                ->color('primary'),
+            Stat::make('Okupansi Keseluruhan', $stats['okupansi_persen'].'%')
+                ->icon('heroicon-o-chart-pie')
+                ->color('primary'),
             Stat::make('Inbound Hari Ini', $stats['inbound_hari_ini'])
+                ->icon('heroicon-o-arrow-down-tray')
                 ->chart($this->dailyCountTrend(InboundOrder::query(), 'tanggal'))
                 ->description($this->deltaDescription($stats['inbound_hari_ini'], $stats['inbound_kemarin']))
                 ->color('primary'),
             Stat::make('Outbound Hari Ini', $stats['outbound_hari_ini'])
+                ->icon('heroicon-o-arrow-up-tray')
                 ->chart($this->dailyCountTrend(OutboundOrder::query(), 'tanggal'))
                 ->description($this->deltaDescription($stats['outbound_hari_ini'], $stats['outbound_kemarin']))
                 ->color('success'),
             Stat::make('Stock Mendekati Expiry', $stats['mendekati_expiry'])
+                ->icon('heroicon-o-exclamation-triangle')
                 ->description('Dalam '.static::EXPIRY_WARNING_DAYS.' hari')
                 ->color($stats['mendekati_expiry'] > 0 ? 'warning' : 'success'),
         ];

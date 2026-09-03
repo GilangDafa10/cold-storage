@@ -118,4 +118,54 @@ class AttentionWidgetTest extends TestCase
 
         $this->assertFalse(AttentionWidget::canView());
     }
+
+    /**
+     * "Home dibagusin lagi" (2026-09-03) -- baris cage/invoice yang
+     * sebelumnya teks polos tidak bisa diklik, sekarang link ke halaman
+     * detail sungguhan (CageResource view / InvoiceResource edit -- lihat
+     * resources/views/filament/widgets/attention-widget.blade.php).
+     * Assert URL-nya benar-benar mengarah ke record yang tepat, bukan
+     * cuma "ada tag <a>".
+     */
+    public function test_rows_link_to_the_correct_cage_and_invoice_detail_pages(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $hold = $this->makeCage(['stock_status' => 'Hold']);
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $invoice = Invoice::create([
+            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
+            'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
+        ]);
+
+        $html = Livewire::test(AttentionWidget::class)->html();
+
+        $this->assertStringContainsString(
+            \App\Filament\Resources\CageResource::getUrl('view', ['record' => $hold]),
+            $html,
+        );
+        $this->assertStringContainsString(
+            \App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $invoice]),
+            $html,
+        );
+    }
+
+    /**
+     * Empty state sekarang punya pesan positif + ikon check ("Semua
+     * cage aman", dst) menggantikan "Tidak ada." polos -- pastikan
+     * benar-benar muncul begitu ketiga daftar kosong, bukan cuma
+     * div kosong.
+     */
+    public function test_empty_state_shows_reassuring_message(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $html = Livewire::test(AttentionWidget::class)->html();
+
+        $this->assertStringContainsString('Semua cage aman.', $html);
+        $this->assertStringContainsString('Tidak ada yang mendekati expiry.', $html);
+        $this->assertStringContainsString('Tidak ada piutang menunggak.', $html);
+    }
 }
