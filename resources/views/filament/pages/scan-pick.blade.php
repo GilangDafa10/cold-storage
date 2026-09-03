@@ -1,82 +1,99 @@
 <x-filament-panels::page>
     <div class="space-y-6">
-        <div class="w-full sm:w-96">
-            <x-filament::input.wrapper>
-                <select
-                    wire:change="selectOrder($event.target.value)"
-                    class="fi-select-input block w-full border-none bg-transparent py-1.5 text-base text-gray-950 focus:ring-0 sm:text-sm"
-                >
-                    <option value="" class="text-gray-950">— Pilih Outbound Order —</option>
-                    @foreach ($this->selectableOrders as $id => $label)
-                        <option value="{{ $id }}" class="text-gray-950" @selected($outboundOrderId == $id)>{{ $label }}</option>
+        {{--
+            Redesign (2026-09-03) -- dropdown "Pilih Outbound Order" (yang
+            nampilin nomor order + NAMA CUSTOMER semua order aktif ke siapa
+            pun buka layar ini, termasuk Forklift Driver) dihapus. Scan
+            barcode cage sekarang jadi langkah pertama & satu-satunya --
+            lihat App\Filament\Pages\ScanPick untuk alasan lengkap & cara
+            sistem mencari pick list yang cocok sendiri.
+        --}}
+        @if ($this->scannedPick)
+            {{-- Info cage yang sedang diproses --}}
+            <div class="rounded-lg border border-gray-200 p-4 bg-gray-50">
+                <div class="text-sm text-gray-500">Sedang diproses</div>
+                <div class="font-mono text-lg font-bold">{{ $this->scannedPick->cage->cage_id }}</div>
+                <div class="text-sm">{{ $this->scannedPick->cage->product->kode }} — rencana {{ $this->scannedPick->dus_rencana }} dus, sisa di cage {{ $this->scannedPick->cage->jumlah_dus_sisa }} dus</div>
+            </div>
+        @endif
+
+        @if ($step === 'cage')
+            <x-barcode-scan-input
+                label="Scan barcode/QR cage"
+                :status="$status"
+                :message="$message"
+            />
+        @elseif ($step === 'disambiguate')
+            {{--
+                Kasus langka: cage yang discan cocok ke lebih dari satu
+                order yang belum discan sekaligus (lihat docblock
+                App\Filament\Pages\ScanPick) -- cuma NOMOR ORDER yang
+                ditampilkan, TIDAK ADA nama customer sama sekali di sini.
+            --}}
+            <div class="rounded-lg border-2 border-primary-500 wms-bg-primary-tint p-4 space-y-3">
+                <p class="text-sm font-medium">
+                    Cage ini ada di lebih dari satu pick list order yang masih aktif — pilih order yang sesuai dengan tugas Anda:
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    @foreach ($ambiguousPicks as $candidate)
+                        <x-filament::button
+                            wire:click="chooseAmbiguousPick({{ $candidate['pick_id'] }})"
+                            color="gray"
+                            outlined
+                        >
+                            {{ $candidate['order_no'] }}
+                        </x-filament::button>
                     @endforeach
-                </select>
-            </x-filament::input.wrapper>
-        </div>
+                </div>
+            </div>
+        @elseif ($step === 'confirm-dus')
+            <div class="rounded-lg border-2 border-primary-500 wms-bg-primary-tint p-4 space-y-3">
+                <label class="block text-sm font-medium">Jumlah dus aktual diambil</label>
+                <input
+                    type="number"
+                    wire:model="dusAktual"
+                    min="1"
+                    max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}"
+                    class="fi-input block w-full rounded-lg border-gray-300 text-lg font-mono"
+                >
+                <x-filament::button wire:click="confirmDus">
+                    Konfirmasi Jumlah
+                </x-filament::button>
+                @if ($message)
+                    <p class="text-sm text-danger-600">{{ $message }}</p>
+                @endif
+            </div>
+        @elseif ($step === 'reweigh')
+            {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh): border-warning-500
+                 & bg-warning-50 tidak ada di compiled CSS Filament (lihat catatan
+                 panjang di AdminPanelProvider::renderHook()) -- diganti inline style. --}}
+            <div class="rounded-lg border-2 p-4 space-y-3" style="border-color: rgb(var(--warning-500)); background-color: rgb(var(--warning-50));">
+                <p class="text-sm font-medium">
+                    Partial pick — cage sisa ({{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus) wajib ditimbang ulang.
+                </p>
+                <label class="block text-sm font-medium">Berat kotor (gross) sisa cage — kg</label>
+                <input
+                    type="number"
+                    step="0.01"
+                    wire:model="grossBaru"
+                    class="fi-input block w-full rounded-lg border-gray-300 text-lg font-mono"
+                >
+                <div class="flex gap-2">
+                    <x-filament::button wire:click="confirmReweigh" color="warning">
+                        Simpan Hasil Timbang Ulang
+                    </x-filament::button>
+                    <x-filament::button wire:click="cancelReweigh" color="gray" outlined>
+                        Batal
+                    </x-filament::button>
+                </div>
+                @if ($message)
+                    <p class="text-sm text-danger-600">{{ $message }}</p>
+                @endif
+            </div>
+        @endif
 
         @if ($outboundOrderId)
-            {{-- Info cage yang sedang diproses --}}
-            @if ($this->scannedPick)
-                <div class="rounded-lg border border-gray-200 p-4 bg-gray-50">
-                    <div class="text-sm text-gray-500">Sedang diproses</div>
-                    <div class="font-mono text-lg font-bold">{{ $this->scannedPick->cage->cage_id }}</div>
-                    <div class="text-sm">{{ $this->scannedPick->cage->product->kode }} — rencana {{ $this->scannedPick->dus_rencana }} dus, sisa di cage {{ $this->scannedPick->cage->jumlah_dus_sisa }} dus</div>
-                </div>
-            @endif
-
-            @if ($step === 'cage')
-                <x-barcode-scan-input
-                    label="Scan barcode/QR cage"
-                    :status="$status"
-                    :message="$message"
-                />
-            @elseif ($step === 'confirm-dus')
-                <div class="rounded-lg border-2 border-primary-500 wms-bg-primary-tint p-4 space-y-3">
-                    <label class="block text-sm font-medium">Jumlah dus aktual diambil</label>
-                    <input
-                        type="number"
-                        wire:model="dusAktual"
-                        min="1"
-                        max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}"
-                        class="fi-input block w-full rounded-lg border-gray-300 text-lg font-mono"
-                    >
-                    <x-filament::button wire:click="confirmDus">
-                        Konfirmasi Jumlah
-                    </x-filament::button>
-                    @if ($message)
-                        <p class="text-sm text-danger-600">{{ $message }}</p>
-                    @endif
-                </div>
-            @elseif ($step === 'reweigh')
-                {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh): border-warning-500
-                     & bg-warning-50 tidak ada di compiled CSS Filament (lihat catatan
-                     panjang di AdminPanelProvider::renderHook()) -- diganti inline style. --}}
-                <div class="rounded-lg border-2 p-4 space-y-3" style="border-color: rgb(var(--warning-500)); background-color: rgb(var(--warning-50));">
-                    <p class="text-sm font-medium">
-                        Partial pick — cage sisa ({{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus) wajib ditimbang ulang.
-                    </p>
-                    <label class="block text-sm font-medium">Berat kotor (gross) sisa cage — kg</label>
-                    <input
-                        type="number"
-                        step="0.01"
-                        wire:model="grossBaru"
-                        class="fi-input block w-full rounded-lg border-gray-300 text-lg font-mono"
-                    >
-                    <div class="flex gap-2">
-                        <x-filament::button wire:click="confirmReweigh" color="warning">
-                            Simpan Hasil Timbang Ulang
-                        </x-filament::button>
-                        <x-filament::button wire:click="cancelReweigh" color="gray" outlined>
-                            Batal
-                        </x-filament::button>
-                    </div>
-                    @if ($message)
-                        <p class="text-sm text-danger-600">{{ $message }}</p>
-                    @endif
-                </div>
-            @endif
-
-            {{-- Sisa pick list yang belum discan --}}
+            {{-- Sisa pick list yang belum discan, order yang barusan cocok --}}
             <div>
                 <h3 class="text-base font-semibold mb-3">Belum Discan ({{ $this->pendingPicks->count() }})</h3>
                 @if ($this->pendingPicks->isEmpty())
@@ -106,37 +123,37 @@
                     </div>
                 @endif
             </div>
-
-            {{-- Riwayat pick sesi ini --}}
-            @if ($recentPicks->isNotEmpty())
-                <div>
-                    <h3 class="text-base font-semibold mb-3">Berhasil Dipick Sesi Ini</h3>
-                    <div class="overflow-x-auto rounded-lg border border-gray-200">
-                        <table class="w-full text-sm">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-4 py-2 text-left font-medium">Cage ID</th>
-                                    <th class="px-4 py-2 text-left font-medium">Dus Aktual</th>
-                                    <th class="px-4 py-2 text-left font-medium">Net Kg Keluar</th>
-                                    <th class="px-4 py-2 text-left font-medium">Jam</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-200">
-                                @foreach ($recentPicks as $row)
-                                    <tr>
-                                        <td class="px-4 py-2 font-mono">{{ $row['cage']->cage_id }}</td>
-                                        <td class="px-4 py-2">{{ $row['pick']->dus_aktual }}</td>
-                                        <td class="px-4 py-2">{{ $row['pick']->net_kg_keluar }}</td>
-                                        <td class="px-4 py-2">{{ $row['at']->format('H:i:s') }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            @endif
         @else
-            <p class="text-sm text-gray-500">Pilih Outbound Order dulu untuk mulai scan pick.</p>
+            <p class="text-sm text-gray-500">Scan barcode/QR cage untuk mulai — sistem otomatis mencocokkan ke pick list order yang sesuai.</p>
+        @endif
+
+        {{-- Riwayat pick sesi ini --}}
+        @if ($recentPicks->isNotEmpty())
+            <div>
+                <h3 class="text-base font-semibold mb-3">Berhasil Dipick Sesi Ini</h3>
+                <div class="overflow-x-auto rounded-lg border border-gray-200">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left font-medium">Cage ID</th>
+                                <th class="px-4 py-2 text-left font-medium">Dus Aktual</th>
+                                <th class="px-4 py-2 text-left font-medium">Net Kg Keluar</th>
+                                <th class="px-4 py-2 text-left font-medium">Jam</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            @foreach ($recentPicks as $row)
+                                <tr>
+                                    <td class="px-4 py-2 font-mono">{{ $row['cage']->cage_id }}</td>
+                                    <td class="px-4 py-2">{{ $row['pick']->dus_aktual }}</td>
+                                    <td class="px-4 py-2">{{ $row['pick']->net_kg_keluar }}</td>
+                                    <td class="px-4 py-2">{{ $row['at']->format('H:i:s') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         @endif
     </div>
 </x-filament-panels::page>
