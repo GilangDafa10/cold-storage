@@ -256,6 +256,19 @@ class AdminPanelProvider extends PanelProvider
                             color: rgba(226, 232, 240, 0.65) !important;
                         }
 
+                        /* User lapor (2026-09-03) jarak antara header logo
+                           & item nav pertama ("Home") kejauhan -- bawaan
+                           Filament `.fi-sidebar-nav` pakai `py-8` (2rem
+                           atas+bawah, lihat vendor/filament/filament/
+                           resources/views/components/sidebar/index.blade.php)
+                           terlepas dari tinggi header di atasnya. Cuma
+                           padding ATAS yang dikecilkan (bawah tetap 2rem --
+                           itu jarak nyaman sebelum scroll area berakhir,
+                           bukan yang dikomplain). */
+                        .fi-sidebar-nav {
+                            padding-top: 1rem;
+                        }
+
                         /* UI redesign lanjutan (2026-09-02, warna diupdate
                            2026-09-03 rebrand): user lapor box logo "WMS
                            Cold Storage" di atas sidebar kelihatan beda
