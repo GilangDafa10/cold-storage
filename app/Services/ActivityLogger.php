@@ -10,13 +10,15 @@ use App\Models\ActivityLog;
  * supaya `user_id` selalu terisi otomatis dari sesi yang login dan format
  * `aksi` konsisten (lihat konvensi penamaan di bawah).
  *
- * **Scope sesi ini**: cuma di-hook ke write-path Developer A (Penimbangan,
- * Scan Putaway) — lihat PROGRESS.md untuk keputusan ini. Write-path
- * Developer B (Scan Pick, Scan Gate-Out, Invoicing) BELUM dihubungkan ke
- * sini, itu perlu ditambahkan Developer B sendiri (atau developer manapun,
- * dengan koordinasi) supaya log aktivitas benar-benar lengkap lintas
- * kedua sisi — cukup panggil `ActivityLogger::record(...)` di titik yang
- * relevan, tidak perlu mengubah service ini.
+ * **Titik yang sudah terhubung** (dicek langsung via `grep ActivityLogger::record`
+ * di seluruh `app/`, 2026-09-02 — bukan asumsi): `Penimbangan::create()`
+ * ('inbound.buat_cage'), `ScanPutaway::finalizePutaway()` ('putaway.scan'),
+ * `PartialPickService` ('outbound.pick'), `GateOutService` ('outbound.gate_out'),
+ * `InvoiceGenerationService` ('invoicing.generate'). Kedua sisi (A & B)
+ * SUDAH terhubung — catatan lama di komentar ini yang bilang sisi B
+ * "belum dihubungkan" sudah tidak akurat, diperbaiki di sini supaya
+ * tidak dikutip lagi jadi stale claim di tempat lain (sempat kejadian —
+ * lihat RecentActivityWidget).
  *
  * **Konvensi penamaan `aksi`**: `{modul}.{kata_kerja}`, huruf kecil,
  * dipisah titik — mis. `inbound.buat_cage`, `putaway.scan`. Konsisten

@@ -280,6 +280,32 @@ class OverviewPagesTest extends TestCase
         $this->assertSame($damagedCage->id, $holdDamaged->first()->id);
 
         $component->assertSee('Okupansi per Chamber')->assertSee('Cage Hold / Damaged di Gudang');
+
+        // Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh): bar
+        // okupansi per chamber SEBELUMNYA tidak kelihatan sama sekali --
+        // class Tailwind (bg-danger-500 dkk) yang dipakai tidak ada di
+        // compiled CSS Filament (tidak ada build Tailwind sendiri di
+        // project ini yang men-scan blade kita). Assert di sini bukan
+        // cuma "kartunya ada", tapi bar-nya BENERAN punya warna (inline
+        // style, bukan class yang silent no-op) -- supaya kalau
+        // seseorang nanti tanpa sadar ganti balik ke class Tailwind
+        // biasa, test ini gagal duluan sebelum ketauan manual di browser.
+        $html = $component->html();
+        $this->assertStringContainsString('background-color: rgb(var(--success-500))', $html);
+        $this->assertStringNotContainsString('bg-danger-500', $html);
+        $this->assertStringNotContainsString('bg-success-500', $html);
+        $this->assertStringNotContainsString('bg-warning-500', $html);
+
+        // Bug ditemukan & diperbaiki (2026-09-02): "Umur" dulu nampilin
+        // desimal mentah (mis. "7.431418949213 hari") karena
+        // diffInDays(now()) -- pastikan hasilnya sekarang bilangan bulat.
+        // Regex disempitkan ke pola "<angka> hari" spesifik (bukan cek
+        // seluruh HTML halaman buat "angka desimal manapun") -- HTML
+        // Livewire penuh angka desimal lain yang tidak terkait sama
+        // sekali (checksum, data chart, dst), assertion global bakal
+        // false-positive di situ.
+        $this->assertMatchesRegularExpression('/\d+ hari/', $html);
+        $this->assertDoesNotMatchRegularExpression('/\d+\.\d+ hari/', $html);
     }
 
     public function test_invoicing_overview_computes_aging_buckets_from_periode_akhir(): void

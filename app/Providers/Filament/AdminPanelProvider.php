@@ -27,7 +27,15 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('cold-storage/admin')
-            ->login()
+            // UI redesign (2026-09-03): halaman login default Filament
+            // (kartu putih terpusat) diganti custom split-screen sesuai
+            // referensi desain yang dikasih user -- lihat
+            // App\Filament\Pages\Auth\Login untuk alasan kenapa ini
+            // butuh subclass (bukan cuma override view), dan
+            // resources/views/filament/pages/auth/login.blade.php untuk
+            // markup + palet warnanya (sama persis dengan ->colors() di
+            // bawah, bukan warna baru).
+            ->login(\App\Filament\Pages\Auth\Login::class)
             // UI redesign (2026-09-02): permintaan user -- palet warna
             // terinspirasi dari logo "AB FRESH" (referensi visual saja,
             // BUKAN branding yang dipakai/ditampilkan di aplikasi -- lihat
@@ -211,6 +219,82 @@ class AdminPanelProvider extends PanelProvider
                            (TIDAK disentuh sama sekali di sini). */
                         .fi-sidebar-group-label {
                             font-weight: 700;
+                        }
+
+                        /* Bug ditemukan & diperbaiki (2026-09-02, sweep
+                           menyeluruh seluruh aplikasi): panel ini TIDAK
+                           punya build Tailwind sendiri yang men-scan file
+                           blade kita -- CSS yang dimuat (vendor/filament/filament/dist/theme.css)
+                           di-compile dari SOURCE FILAMENT SENDIRI saat
+                           mereka build package-nya. Class Tailwind literal
+                           yang kita tulis di blade kita (mis. bg-danger-500,
+                           text-warning-600, h-2) TIDAK otomatis dapat CSS
+                           kecuali KEBETULAN persis sama dengan class yang
+                           Filament sendiri pakai di komponennya -- kalau
+                           tidak, HTML-nya tetap ada tapi TIDAK ADA gaya
+                           sama sekali (silent no-op, bukan error). Beberapa
+                           halaman (scan-putaway, putaway-overview,
+                           laporan-okupansi, laporan-inbound) kena ini --
+                           dipindah ke inline style pakai CSS variable warna
+                           yang Filament SUNGGUHAN selalu inject
+                           (--primary-500 dkk, lihat ->colors() di atas),
+                           bukan utility class yang bergantung compiled CSS
+                           bundle. `.wms-reason-option` di bawah untuk kasus
+                           yang butuh state `:checked` (radio alasan
+                           override di scan-putaway) -- CSS native
+                           `:has()`, tidak butuh Alpine/JS tambahan. */
+                        .wms-reason-option:has(:checked) {
+                            border-color: rgb(var(--warning-500));
+                            background-color: rgb(var(--warning-100));
+                        }
+
+                        /* Bug ditemukan & diperbaiki (2026-09-02, sweep
+                           menyeluruh): SEMUA 6 halaman Overview pakai
+                           class `hover:ring-primary-500` di kartu quick-
+                           link -- class itu JUGA tidak ada di compiled
+                           CSS (sama akar masalah dengan catatan di atas),
+                           jadi efek hover ring oranye di kartu-kartu itu
+                           TIDAK PERNAH nyala sejak awal dibuat. Base
+                           `.ring-1` Filament SUDAH mereferensi variable
+                           `--tw-ring-color` bawaan Tailwind (dicek
+                           langsung di compiled CSS-nya) -- cukup override
+                           variable itu saja saat hover, tidak perlu
+                           utility class baru buat box-shadow-nya sendiri.
+                           Class di blade diganti `wms-hover-ring-primary`
+                           (nama polos, bukan sintaks Tailwind `hover:`,
+                           supaya jelas ini rule CSS kita sendiri). */
+                        .wms-hover-ring-primary:hover {
+                            --tw-ring-color: rgb(var(--primary-500));
+                        }
+
+                        /* Bug ditemukan & diperbaiki (2026-09-02, sweep
+                           menyeluruh): `focus:ring-primary-500` di
+                           barcode-scan-input.blade.php (input HID/manual
+                           utama scan cage/lokasi, DIPAKAI DI SEMUA halaman
+                           Scan -- Putaway/Pick/Gate-Out) juga tidak ada di
+                           compiled CSS -- ring fokus oranye tidak pernah
+                           nyala. Beda dari `.wms-hover-ring-primary` di
+                           atas (yang numpang di --tw-ring-color milik
+                           `.ring-1` Filament yang sudah ada), di sini
+                           dibuat mandiri (box-shadow sendiri, tidak
+                           bergantung utility ring lain ada atau tidak --
+                           salah satu titik pakai, select kamera, bahkan
+                           TIDAK PUNYA utility ring/width apa pun sebagai
+                           dasar). */
+                        .wms-focus-ring-primary:focus {
+                            outline: none;
+                            box-shadow: 0 0 0 2px rgb(var(--primary-500));
+                        }
+
+                        /* Bug ditemukan & diperbaiki (2026-09-02, sweep
+                           menyeluruh): `bg-primary-50` (tint krem-oranye
+                           muda buat kotak ikon) dipakai di 3 file
+                           (master-data-overview, scan-pick, scan-putaway)
+                           -- class itu juga tidak ada di compiled CSS,
+                           sama akar masalah. Satu class dipakai bareng
+                           daripada inline style berulang di tiap file. */
+                        .wms-bg-primary-tint {
+                            background-color: rgb(var(--primary-50));
                         }
                     </style>
                     HTML,

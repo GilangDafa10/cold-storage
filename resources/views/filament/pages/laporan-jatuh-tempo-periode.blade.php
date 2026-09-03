@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     <div class="space-y-4">
-        <p class="text-sm text-gray-500 dark:text-gray-400">
+        <p class="text-sm text-gray-500">
             Cage dengan tarif per periode (per palet/periode atau per kg/periode) yang periode 30 harinya
             memasuki periode baru di bulan {{ now()->translatedFormat('F Y') }} dan belum ditagih —
             cek ini sebelum klik "Generate Invoice Bulanan".
@@ -9,9 +9,9 @@
         @if ($this->dueCages->isEmpty())
             <p class="text-sm text-gray-500">Tidak ada cage yang jatuh tempo periode baru bulan ini.</p>
         @else
-            <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+            <div class="overflow-x-auto rounded-lg border border-gray-200">
                 <table class="w-full text-sm">
-                    <thead class="bg-gray-50 dark:bg-gray-800">
+                    <thead class="bg-gray-50">
                         <tr>
                             <th class="px-4 py-2 text-left font-medium">Cage ID</th>
                             <th class="px-4 py-2 text-left font-medium">Pelanggan</th>
@@ -22,7 +22,7 @@
                             <th class="px-4 py-2 text-left font-medium">Tgl Selesai</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                    <tbody class="divide-y divide-gray-200">
                         @foreach ($this->dueCages as $row)
                             <tr>
                                 <td class="px-4 py-2 font-mono">
