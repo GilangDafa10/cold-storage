@@ -269,6 +269,20 @@ class AdminPanelProvider extends PanelProvider
                             padding-top: 1rem;
                         }
 
+                        /* Breadcrumb "Dashboard > Halaman Ini" (2026-09-03,
+                           lihat resources/views/vendor/filament-panels/
+                           components/header/index.blade.php untuk kenapa
+                           breadcrumb ini di-generate manual) -- crumb
+                           TERAKHIR (halaman saat ini, bukan link) ditebalkan
+                           & diwarnai primary supaya beda dari "Dashboard"
+                           di depannya, konsisten dengan referensi
+                           (screenshot "Dashboard > Users & Roles" -- crumb
+                           terakhir lebih menonjol). */
+                        .fi-breadcrumbs-item:last-child .fi-breadcrumbs-item-label {
+                            color: rgb(var(--primary-600));
+                            font-weight: 600;
+                        }
+
                         /* UI redesign lanjutan (2026-09-02, warna diupdate
                            2026-09-03 rebrand): user lapor box logo "WMS
                            Cold Storage" di atas sidebar kelihatan beda
@@ -309,6 +323,100 @@ class AdminPanelProvider extends PanelProvider
                         html.dark .fi-topbar > nav {
                             border-bottom: 1px solid rgba(255, 255, 255, 0.06);
                             box-shadow: 0 4px 16px -8px rgba(0, 0, 0, 0.4);
+                        }
+
+                        /* Topbar -- judul halaman + jam berjalan (2026-09-03,
+                           lihat resources/views/vendor/filament-panels/
+                           components/topbar/index.blade.php untuk markup-nya).
+                           Dua blok teks polos (bukan komponen Filament),
+                           jadi warnanya HARUS di-set eksplisit di sini --
+                           tidak ada default bawaan yang bisa ditumpangi. */
+                        .wms-topbar-heading__title {
+                            margin: 0;
+                            font-size: 0.9375rem;
+                            font-weight: 700;
+                            color: #0F172A;
+                            line-height: 1.3;
+                        }
+
+                        .wms-topbar-heading__subtitle {
+                            margin: 0;
+                            font-size: 0.75rem;
+                            color: #64748B;
+                            line-height: 1.3;
+                        }
+
+                        .wms-topbar-clock {
+                            text-align: right;
+                            padding-inline-start: 1rem;
+                            border-inline-start: 1px solid rgb(var(--gray-200));
+                        }
+
+                        .wms-topbar-clock__time {
+                            margin: 0;
+                            font-size: 0.875rem;
+                            font-weight: 600;
+                            color: #0F172A;
+                            line-height: 1.3;
+                            font-variant-numeric: tabular-nums;
+                        }
+
+                        .wms-topbar-clock__date {
+                            margin: 0;
+                            font-size: 0.75rem;
+                            color: #64748B;
+                            line-height: 1.3;
+                        }
+
+                        /* User menu trigger -- avatar + nama + role (2026-09-03,
+                           lihat resources/views/vendor/filament-panels/
+                           components/user-menu.blade.php). Trigger asli
+                           Filament cuma <button> polos berisi avatar,
+                           tanpa styling layout apa pun (tidak perlu
+                           override) -- semua class di bawah class BARU
+                           milik kita sendiri. */
+                        .wms-user-menu-trigger {
+                            display: flex;
+                            align-items: center;
+                            gap: 0.625rem;
+                            padding: 0.25rem 0.375rem;
+                            border-radius: 0.5rem;
+                            transition: background-color 75ms;
+                        }
+
+                        .wms-user-menu-trigger:hover {
+                            background-color: rgb(var(--gray-100));
+                        }
+
+                        .wms-user-menu-trigger__text {
+                            display: flex;
+                            flex-direction: column;
+                            align-items: flex-start;
+                            line-height: 1.3;
+                        }
+
+                        .wms-user-menu-trigger__name {
+                            font-size: 0.8125rem;
+                            font-weight: 600;
+                            color: #0F172A;
+                        }
+
+                        .wms-user-menu-trigger__role {
+                            font-size: 0.75rem;
+                            color: #64748B;
+                        }
+
+                        .wms-user-menu-trigger__chevron {
+                            width: 1rem;
+                            height: 1rem;
+                            color: #94A3B8;
+                            flex-shrink: 0;
+                        }
+
+                        @media (max-width: 767px) {
+                            .wms-user-menu-trigger__text {
+                                display: none;
+                            }
                         }
 
                         /* UI redesign — Fase 4: animasi (2026-09-02).

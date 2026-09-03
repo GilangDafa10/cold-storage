@@ -3,25 +3,32 @@
     untuk alasan kenapa $view + $layout bawaan Filament di-override,
     bukan cuma di-styling ulang).
 
-    Rebrand (2026-09-03): palet warna diganti dari oranye/krem "AB FRESH"
-    (2026-09-02, referensi visual sementara) ke navy/biru asli PT Ocean
-    Mega Persada -- SAMA PERSIS dengan ->colors() di
-    App\Providers\Filament\AdminPanelProvider (primary #0A5CA8, sidebar
-    navy #071C31), bukan warna baru yang dikarang di sini. Logo asli
-    perusahaan (public/images/logo-ocean-mega-persada.png, 55x55px --
-    lihat catatan resolusi di AdminPanelProvider) dipasang di pojok
-    kiri-atas panel gelap, menggantikan mark SVG placeholder sebelumnya.
+    Revisi (2026-09-03): user kasih screenshot referensi lengkap (Ocean
+    AI Management System, halaman login sungguhan) + foto
+    public/images/login-background.jpg ("gunakan @background.jpg untuk
+    login page seperti gambar ini") -- LAYOUT-nya BEDA dari versi
+    sebelumnya (dua panel warna solid rata kiri-kanan), referensi baru
+    ini SATU foto full-bleed menutupi seluruh layar, teks brand
+    mengambang di kiri, kartu form putih mengambang di kanan (bukan
+    panel solid). Dibangun ulang dari struktur flex row biasa (bukan
+    dua flex child 44%/56% seperti sebelumnya) supaya teks & kartu
+    sama-sama "mengambang" di atas satu foto yang sama.
+
+    Overlay gradient gelap di atas foto WAJIB ada untuk keterbacaan teks
+    putih (foto ikan-ikan di dalam air, terang di beberapa titik) --
+    tanpa itu, kontras teks tidak konsisten tergantung bagian foto mana
+    yang kebetulan ada di belakangnya.
+
+    Palet warna (overlay, kartu, tombol) TETAP sama dengan
+    ->colors() di App\Providers\Filament\AdminPanelProvider (primary
+    #0A5CA8, navy #071C31) -- foto cuma MENGGANTIKAN background solid
+    navy panel kiri sebelumnya, bukan mengganti palet warna itu sendiri.
     Font TETAP Plus Jakarta Sans -- user eksplisit minta font tidak
-    diganti, walau referensi (PDF handover Ocean AI Management System)
-    pakai serif untuk headline besar.
+    diganti sebelumnya, keputusan itu tidak berubah di revisi ini.
 
     CSS di bawah pakai class `wms-login-*` sendiri (bukan utility
     Tailwind sembarangan) supaya tidak kena bug "invisible colors" yang
-    sudah didokumentasikan panjang lebar di AdminPanelProvider: CSS
-    terkompilasi Filament (vendor/filament/filament/dist/theme.css)
-    cuma berisi class yang KEBETULAN dipakai komponen Filament sendiri,
-    class Tailwind literal yang kita tulis manual TIDAK otomatis dapat
-    gaya apa pun.
+    sudah didokumentasikan panjang lebar di AdminPanelProvider.
 
     Field email/password/remember + tombol submit TETAP dirender lewat
     komponen resmi Filament (`x-filament-panels::form`, `$this->form`,
@@ -32,39 +39,34 @@
 <div class="wms-login">
     <style>
         .wms-login {
+            position: relative;
             display: flex;
+            align-items: center;
+            justify-content: flex-end;
             min-height: 100vh;
+            padding: 3rem clamp(1.5rem, 6vw, 6rem);
             font-family: var(--font-family);
+            background-color: #071C31;
+            background-image:
+                linear-gradient(180deg, rgba(7, 28, 49, 0.58) 0%, rgba(7, 28, 49, 0.8) 100%),
+                url('{{ asset('images/login-background.jpg') }}');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
         }
 
-        /* Panel kiri -- branding & tagline. */
+        /* Blok brand -- logo, headline, tagline -- mengambang langsung
+           di atas foto (bukan panel solid lagi), rata kiri, ketengahan
+           vertikal lewat align-items:center di .wms-login. */
         .wms-login-brand {
+            position: absolute;
+            inset-block: 0;
+            inset-inline-start: clamp(1.5rem, 6vw, 6rem);
             display: flex;
             flex-direction: column;
-            flex: 0 0 44%;
-            padding: 3rem 3.5rem;
-            background-color: #071C31;
-            background-image: radial-gradient(circle at 15% 10%, rgba(10, 92, 168, 0.35), transparent 45%);
+            justify-content: center;
+            max-width: 30rem;
             color: #E2E8F0;
-        }
-
-        /*
-            User lapor (2026-09-03): di layar desktop (min-height 100vh
-            jauh lebih tinggi dari konten), blok logo-sampai-tags dulu
-            nempel MENTOK ATAS (sisa `justify-content: space-between` di
-            atas cuma dorong footer ke bawah, blok konten sendiri tidak
-            ikut diapa-apakan) -- kelihatan janggal, banyak ruang kosong
-            nganggur di tengah. Trik margin-auto standar flexbox: kasih
-            margin atas+bawah auto ke blok konten (elemen INI, bukan
-            .wms-login-brand-nya) supaya dia yang numpang di tengah
-            RUANG DI ATAS FOOTER (bukan ketengahan mentah satu layar
-            penuh, footer tetap mentok bawah seperti sebelumnya) --
-            `justify-content: space-between` di parent jadi tidak
-            perlu lagi, auto-margin ini yang gantiin perannya.
-        */
-        .wms-login-brand__content {
-            margin-top: auto;
-            margin-bottom: auto;
         }
 
         .wms-login-brand__logo {
@@ -78,49 +80,38 @@
         }
 
         /* Logo asli (lingkaran, background transparan -- lihat catatan
-           resolusi di AdminPanelProvider) -- TIDAK dibungkus kotak warna
-           lagi seperti mark SVG placeholder sebelumnya, badge-nya sendiri
-           sudah punya cincin cyan yang kontras jelas di atas navy. */
+           resolusi di AdminPanelProvider) -- badge-nya sendiri sudah
+           punya cincin cyan yang kontras jelas di atas foto gelap. */
         .wms-login-brand__logo img {
             width: 2.25rem;
             height: 2.25rem;
             flex-shrink: 0;
         }
 
-        .wms-login-brand__eyebrow {
-            display: flex;
-            align-items: center;
-            gap: 0.625rem;
-            margin: 2.5rem 0 1.25rem;
-            font-size: 0.75rem;
-            font-weight: 600;
-            letter-spacing: 0.12em;
-            text-transform: uppercase;
-            color: rgba(226, 232, 240, 0.65);
-        }
-
-        .wms-login-brand__eyebrow::before {
-            content: '';
-            width: 1.5rem;
-            height: 2px;
-            background-color: #2E8FE0;
-        }
-
         .wms-login-brand__headline {
-            margin: 0 0 1rem;
-            font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+            margin: 2.5rem 0 1rem;
+            font-size: clamp(1.75rem, 3.2vw, 2.75rem);
             font-weight: 700;
             line-height: 1.2;
             letter-spacing: -0.02em;
             color: #FFFFFF;
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .wms-login-brand__underline {
+            width: 2.5rem;
+            height: 2px;
+            background-color: #2E8FE0;
+            margin-bottom: 1.25rem;
         }
 
         .wms-login-brand__tagline {
-            max-width: 30rem;
+            max-width: 26rem;
             margin: 0;
             font-size: 0.9375rem;
             line-height: 1.6;
-            color: rgba(226, 232, 240, 0.78);
+            color: rgba(226, 232, 240, 0.85);
+            text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
         }
 
         .wms-login-brand__features {
@@ -132,32 +123,34 @@
 
         .wms-login-brand__feature {
             padding: 0.3125rem 0.75rem;
-            border: 1px solid rgba(226, 232, 240, 0.18);
+            border: 1px solid rgba(226, 232, 240, 0.3);
+            background-color: rgba(7, 28, 49, 0.35);
+            backdrop-filter: blur(4px);
             border-radius: 999px;
             font-size: 0.8125rem;
-            color: rgba(226, 232, 240, 0.85);
+            color: rgba(226, 232, 240, 0.9);
         }
 
         .wms-login-brand__footer {
-            padding-top: 2rem;
-            border-top: 1px solid rgba(226, 232, 240, 0.12);
+            position: absolute;
+            inset-inline-start: clamp(1.5rem, 6vw, 6rem);
+            inset-block-end: 2rem;
             font-size: 0.8125rem;
-            color: rgba(226, 232, 240, 0.5);
+            color: rgba(226, 232, 240, 0.6);
+            text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
         }
 
-        /* Panel kanan -- form login. */
+        /* Kartu form -- mengambang di kanan, TIDAK memenuhi tinggi
+           layar lagi (beda dari panel solid sebelumnya). */
         .wms-login-form {
-            display: flex;
-            flex: 1 1 auto;
-            align-items: center;
-            justify-content: center;
-            padding: 3rem 1.5rem;
-            background-color: #FFFFFF;
-        }
-
-        .wms-login-form__inner {
+            position: relative;
+            z-index: 1;
             width: 100%;
-            max-width: 24rem;
+            max-width: 26rem;
+            padding: 2.5rem;
+            border-radius: 1rem;
+            background-color: #FFFFFF;
+            box-shadow: 0 24px 48px -12px rgba(3, 14, 26, 0.45);
         }
 
         .wms-login-form__heading {
@@ -176,77 +169,63 @@
 
         @media (max-width: 960px) {
             .wms-login {
-                flex-direction: column;
+                justify-content: center;
+                padding: 1.75rem;
             }
 
             .wms-login-brand {
-                flex: 0 0 auto;
-                padding: 2.5rem 1.75rem;
-            }
-
-            .wms-login-brand__tagline,
-            .wms-login-brand__features,
-            .wms-login-brand__footer {
                 display: none;
             }
 
-            .wms-login-brand__eyebrow {
-                margin: 1.5rem 0 1rem;
-            }
-
             .wms-login-form {
-                padding: 2.5rem 1.75rem;
+                max-width: 24rem;
+                padding: 2rem 1.75rem;
             }
         }
     </style>
 
     <div class="wms-login-brand">
-        <div class="wms-login-brand__content">
-            <div class="wms-login-brand__logo">
-                <img src="{{ asset('images/logo-ocean-mega-persada.png') }}" alt="{{ filament()->getBrandName() }}">
-                {{ filament()->getBrandName() }}
-            </div>
-
-            <p class="wms-login-brand__eyebrow">Internal Operations Platform</p>
-
-            <h1 class="wms-login-brand__headline">Kelola gudang dingin<br>Anda, dari satu tempat.</h1>
-
-            <p class="wms-login-brand__tagline">
-                Inbound, penempatan lokasi, outbound, dan penagihan per cage --
-                tercatat rapi dalam satu sistem, dari barang masuk sampai invoice.
-            </p>
-
-            <div class="wms-login-brand__features">
-                <span class="wms-login-brand__feature">Inbound</span>
-                <span class="wms-login-brand__feature">Putaway</span>
-                <span class="wms-login-brand__feature">Outbound</span>
-                <span class="wms-login-brand__feature">Invoicing</span>
-            </div>
+        <div class="wms-login-brand__logo">
+            <img src="{{ asset('images/logo-ocean-mega-persada.png') }}" alt="{{ filament()->getBrandName() }}">
+            {{ filament()->getBrandName() }}
         </div>
 
-        <p class="wms-login-brand__footer">&copy; {{ date('Y') }} {{ filament()->getBrandName() }}</p>
+        <h1 class="wms-login-brand__headline">Kelola gudang dingin<br>Anda, dari satu tempat.</h1>
+        <div class="wms-login-brand__underline"></div>
+
+        <p class="wms-login-brand__tagline">
+            Inbound, penempatan lokasi, outbound, dan penagihan per cage --
+            tercatat rapi dalam satu sistem, dari barang masuk sampai invoice.
+        </p>
+
+        <div class="wms-login-brand__features">
+            <span class="wms-login-brand__feature">Inbound</span>
+            <span class="wms-login-brand__feature">Putaway</span>
+            <span class="wms-login-brand__feature">Outbound</span>
+            <span class="wms-login-brand__feature">Invoicing</span>
+        </div>
     </div>
 
+    <p class="wms-login-brand__footer">&copy; {{ date('Y') }} {{ filament()->getBrandName() }}</p>
+
     <div class="wms-login-form">
-        <div class="wms-login-form__inner">
-            <h2 class="wms-login-form__heading">{{ $this->getHeading() }}</h2>
+        <h2 class="wms-login-form__heading">{{ $this->getHeading() }}</h2>
 
-            @if (filled($this->getSubheading()))
-                <p class="wms-login-form__subheading">{{ $this->getSubheading() }}</p>
-            @endif
+        @if (filled($this->getSubheading()))
+            <p class="wms-login-form__subheading">{{ $this->getSubheading() }}</p>
+        @endif
 
-            {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, scopes: $this->getRenderHookScopes()) }}
+        {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_BEFORE, scopes: $this->getRenderHookScopes()) }}
 
-            <x-filament-panels::form id="form" wire:submit="authenticate">
-                {{ $this->form }}
+        <x-filament-panels::form id="form" wire:submit="authenticate">
+            {{ $this->form }}
 
-                <x-filament-panels::form.actions
-                    :actions="$this->getCachedFormActions()"
-                    :full-width="$this->hasFullWidthFormActions()"
-                />
-            </x-filament-panels::form>
+            <x-filament-panels::form.actions
+                :actions="$this->getCachedFormActions()"
+                :full-width="$this->hasFullWidthFormActions()"
+            />
+        </x-filament-panels::form>
 
-            {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, scopes: $this->getRenderHookScopes()) }}
-        </div>
+        {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::AUTH_LOGIN_FORM_AFTER, scopes: $this->getRenderHookScopes()) }}
     </div>
 </div>
