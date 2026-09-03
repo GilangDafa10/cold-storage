@@ -17,6 +17,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -36,25 +37,82 @@ class AdminPanelProvider extends PanelProvider
             // markup + palet warnanya (sama persis dengan ->colors() di
             // bawah, bukan warna baru).
             ->login(\App\Filament\Pages\Auth\Login::class)
-            // UI redesign (2026-09-02): permintaan user -- palet warna
-            // terinspirasi dari logo "AB FRESH" (referensi visual saja,
-            // BUKAN branding yang dipakai/ditampilkan di aplikasi -- lihat
-            // catatan T-8 soal label cage: nama/logo AB FRESH sengaja tidak
-            // pernah dicopy ke produk, cuma jadi inspirasi layout/warna).
-            // Oranye segar dari sisi jeruk logo (primary), hijau daun dari
-            // sisi leaf (success). 'warning' sengaja TETAP Amber (primary
-            // sudah pindah dari Amber, supaya kedua warna tetap beda &
-            // tidak tabrakan makna). 'gray' dipindah ke Stone -- nuansa
-            // krem hangat, mendekati sidebar reference (Waroeng Command
-            // Center) tanpa perlu custom Tailwind theme/build.
+            // Rebrand (2026-09-03): user kasih logo asli perusahaan (PT
+            // Ocean Mega Persada, lihat public/images/logo-ocean-mega-persada.png
+            // -- file 55x55px yang di-drop user langsung, BUKAN aset yang
+            // digambar ulang) + dokumen handover "Ocean AI Management
+            // System" (ocean.getcore.id, sistem lain milik klien yang sama,
+            // dibangun tim yang sama) sebagai acuan tampilan & warna --
+            // MENGGANTIKAN SEPENUHNYA palet oranye/krem "AB FRESH" 2026-09-02
+            // (yang memang cuma referensi visual sementara, bukan branding
+            // final -- lihat riwayat komentar sebelumnya di git blame kalau
+            // perlu). Warna di bawah BUKAN tebakan -- di-sample langsung
+            // (Pillow, per-pixel) dari screenshot asli di PDF handover:
+            // primary #0A5CA8 dari tombol "Masuk" & item sidebar aktif,
+            // sidebar #071C31 dari background sidebar (lihat renderHook di
+            // bawah). Filament men-generate skala 50-950 dari SATU hex
+            // (Color::hex()) -- dicek lewat tinker, hasil shade 500 PERSIS
+            // #0a5ca8 (sample asli) dan shade 950 hampir identik dengan
+            // #071C31 (sidebar asli) -- bukti hex seed-nya akurat, bukan
+            // kebetulan cocok.
+            //
+            // 'gray' pindah dari Stone (krem, cocok untuk tema oranye
+            // sebelumnya) ke Slate -- abu-abu SEJUK yang senada biru/navy,
+            // Slate-50 (#F8FAFC) juga dekat dengan warna background utama
+            // yang di-sample dari referensi (#F2F6F9/#F4FAFE).
+            //
+            // 'success' pindah dari hijau zaitun #5B9A3B (turunan logo AB
+            // FRESH lama) ke Emerald -- hijau lebih bersih, lebih umum
+            // dipakai berdampingan dengan navy/biru di dashboard modern
+            // (sesuai gaya referensi, badge "Aktif" di halaman Users&Roles).
+            //
+            // 'info' SENGAJA dipindah dari Blue (Tailwind default) ke Cyan
+            // -- begitu 'primary' sendiri jadi biru (#0A5CA8), badge info
+            // yang juga biru akan nyaris tidak beda dari tombol/nav aktif.
+            // Cyan dipilih bukan asal beda -- itu warna SEKUNDER yang
+            // benar-benar ada di logo asli (#02BCEF, di-sample langsung
+            // dari file PNG-nya), jadi tetap konsisten dengan identitas
+            // perusahaan, bukan warna baru yang dikarang.
+            //
+            // 'warning' (Amber) & 'danger' (Red) TIDAK diubah -- warna
+            // semantik standar, tidak terikat ke identitas merek manapun,
+            // referensi baru tidak memberi alasan untuk menggantinya.
             ->colors([
-                'primary' => Color::hex('#F2994A'),
-                'success' => Color::hex('#5B9A3B'),
+                'primary' => Color::hex('#0A5CA8'),
+                'success' => Color::Emerald,
                 'warning' => Color::Amber,
                 'danger' => Color::Red,
-                'info' => Color::Blue,
-                'gray' => Color::Stone,
+                'info' => Color::Cyan,
+                'gray' => Color::Slate,
             ])
+            // Logo asli 55x55px -- cukup tajam untuk ukuran kecil ini
+            // (sidebar header, badge di login), TERLALU KECIL untuk
+            // diperbesar jauh lebih dari ini (mis. dipakai polos sebagai
+            // hero besar) -- lihat pemakaian di login.blade.php, logo
+            // SENGAJA tetap kecil di sana juga, bukan diperbesar paksa.
+            ->brandName('WMS Cold Storage')
+            // `->brandLogo()` di Filament cuma bisa salah satu: <img> ATAU
+            // teks nama (lihat vendor/filament/filament/resources/views/
+            // components/logo.blade.php) -- tidak bisa dua-duanya
+            // sekaligus. Referensi (lihat PDF handover) nampilin logo +
+            // nama berdampingan di header sidebar, jadi dikasih Htmlable
+            // custom (logo.blade.php merender ini APA ADANYA, bukan
+            // dibungkus <img>) berisi <img> + teks sekaligus. Warna teks
+            // di-hardcode putih di sini (BUKAN via kelas Tailwind/CSS
+            // variable) karena satu-satunya tempat brandLogo() ini benar-
+            // benar dipakai adalah header sidebar navy gelap (lihat
+            // renderHook .fi-sidebar-header di bawah) -- halaman login
+            // custom (resources/views/filament/pages/auth/login.blade.php)
+            // punya markup logo+teks sendiri, sama sekali TIDAK lewat
+            // brandLogo() ini.
+            ->brandLogo(fn () => new HtmlString(
+                '<span style="display:inline-flex;align-items:center;gap:0.625rem;">'
+                .'<img src="'.e(asset('images/logo-ocean-mega-persada.png')).'" alt="Logo" style="width:1.875rem;height:1.875rem;border-radius:9999px;flex-shrink:0;" />'
+                .'<span style="font-weight:700;font-size:0.9375rem;letter-spacing:-0.01em;color:#F1F5F9;">WMS Cold Storage</span>'
+                .'</span>'
+            ))
+            ->brandLogoHeight('1.875rem')
+            ->favicon(asset('images/logo-ocean-mega-persada.png'))
             ->font('Plus Jakarta Sans')
             // User minta settingan default dibuat cerah (termasuk login
             // page) -- `->defaultThemeMode(Light)` di bawah TERNYATA
@@ -123,47 +181,116 @@ class AdminPanelProvider extends PanelProvider
                            dihidupkan lagi kalau suatu saat dark mode
                            diaktifkan ulang. */
                         .fi-sidebar {
-                            background-color: #F6EFE0;
-                            border-inline-end: 1px solid rgba(28, 25, 23, 0.08);
+                            background-color: #071C31;
+                            border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
                         }
 
                         html.dark .fi-sidebar {
-                            background-color: #1F1A15;
-                            border-inline-end: 1px solid rgba(255, 255, 255, 0.06);
+                            background-color: #071C31;
+                            border-inline-end: 1px solid rgba(255, 255, 255, 0.08);
                         }
 
-                        /* UI redesign lanjutan (2026-09-02): user lapor
-                           box logo "WMS Cold Storage" di atas sidebar
-                           kelihatan beda warna dari sidebar-nya sendiri --
-                           .fi-sidebar-header itu elemen TERPISAH dari
-                           .fi-sidebar (lihat vendor/filament/filament/
-                           resources/views/components/sidebar/index.blade.php),
-                           dengan bg-white eksplisit sendiri + ring/shadow
+                        /* Rebrand (2026-09-03): sidebar sekarang SELALU
+                           navy gelap (bukan krem lagi) -- tapi warna teks
+                           bawaan Filament untuk item/grup sidebar (lihat
+                           vendor/filament/filament/resources/views/
+                           components/sidebar/item.blade.php & group.blade.php)
+                           di-hardcode `text-gray-700`/`text-gray-500` untuk
+                           mode terang, cuma pindah ke abu-abu terang lewat
+                           varian `dark:text-*` -- yang TIDAK PERNAH nyala
+                           di app ini (->darkMode(false)). Tanpa override di
+                           bawah, label & ikon sidebar bakal abu-abu GELAP di
+                           atas latar navy GELAP -- nyaris tidak kebaca, bug
+                           kontras yang sama persis dengan yang sudah
+                           didokumentasikan di redesign login (kenapa
+                           <x-filament-panels::logo> tidak dipakai langsung
+                           di panel gelap).
+
+                           Item aktif juga diganti dari pola bawaan Filament
+                           (teks berwarna primary + background abu-abu muda
+                           nyaris putih, `bg-gray-100`) ke pil solid biru
+                           dengan teks putih -- background abu-abu muda
+                           bawaan akan jadi kotak putih mencolok di atas
+                           navy, TIDAK sesuai referensi (item aktif di
+                           referensi = pil biru solid, teks putih, lihat
+                           screenshot Executive Overview/Users & Roles di
+                           PDF handover). */
+                        .fi-sidebar-item-label {
+                            color: rgba(226, 232, 240, 0.82) !important;
+                        }
+
+                        .fi-sidebar-item-icon {
+                            color: rgba(226, 232, 240, 0.55) !important;
+                        }
+
+                        .fi-sidebar-item-button:hover,
+                        .fi-sidebar-item-button:focus-visible {
+                            background-color: rgba(255, 255, 255, 0.06) !important;
+                        }
+
+                        .fi-sidebar-item.fi-active > .fi-sidebar-item-button {
+                            background-color: rgb(var(--primary-600)) !important;
+                        }
+
+                        .fi-sidebar-item.fi-active > .fi-sidebar-item-button .fi-sidebar-item-label,
+                        .fi-sidebar-item.fi-active > .fi-sidebar-item-button .fi-sidebar-item-icon {
+                            color: #FFFFFF !important;
+                        }
+
+                        .fi-sidebar-group-label {
+                            color: rgba(148, 178, 209, 0.75) !important;
+                        }
+
+                        .fi-sidebar-group-icon {
+                            color: rgba(148, 178, 209, 0.6) !important;
+                        }
+
+                        /* Tombol collapse/expand sidebar (panah di
+                           .fi-sidebar-header, lihat vendor/filament/filament/
+                           resources/views/components/sidebar/index.blade.php)
+                           pakai <x-filament::icon-button color="gray"> --
+                           class aslinya (text-gray-400) masih lumayan
+                           kebaca di navy, tapi dipertegas dikit biar
+                           konsisten dengan opacity token lain di atas. */
+                        .fi-sidebar-header .fi-icon-btn {
+                            color: rgba(226, 232, 240, 0.65) !important;
+                        }
+
+                        /* UI redesign lanjutan (2026-09-02, warna diupdate
+                           2026-09-03 rebrand): user lapor box logo "WMS
+                           Cold Storage" di atas sidebar kelihatan beda
+                           warna dari sidebar-nya sendiri -- .fi-sidebar-header
+                           itu elemen TERPISAH dari .fi-sidebar (lihat
+                           vendor/filament/filament/resources/views/
+                           components/sidebar/index.blade.php), dengan
+                           bg-white eksplisit sendiri + ring/shadow
                            pemisah, tidak otomatis ikut warna override
-                           sidebar di atas. Disamakan ke krem yang sama +
-                           border bawah (ganti ring) supaya menyatu, bukan
-                           kotak terpisah. */
+                           sidebar di atas. Disamakan ke warna sidebar yang
+                           sama (sekarang navy, dulu krem) + border bawah
+                           (ganti ring) supaya menyatu, bukan kotak
+                           terpisah. */
                         .fi-sidebar-header {
-                            background-color: #F6EFE0;
+                            background-color: #071C31;
                             box-shadow: none;
-                            border-bottom: 1px solid rgba(28, 25, 23, 0.08);
+                            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
                         }
 
                         html.dark .fi-sidebar-header {
-                            background-color: #1F1A15;
-                            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                            background-color: #071C31;
+                            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
                         }
 
-                        /* UI redesign — topbar (2026-09-02): bar default
-                           Filament (ring-1 ring-gray-950/5 shadow-sm)
-                           kelihatan flat/menempel rata dengan konten di
-                           bawahnya -- kasih depth (shadow lembut) & garis
-                           pemisah hangat, konsisten dengan border sidebar
-                           di atas, supaya kelihatan sebagai elemen
-                           terpisah, bukan menyatu ke halaman. */
+                        /* UI redesign — topbar (2026-09-02, warna diupdate
+                           2026-09-03 rebrand): bar default Filament (ring-1
+                           ring-gray-950/5 shadow-sm) kelihatan flat/
+                           menempel rata dengan konten di bawahnya -- kasih
+                           depth (shadow lembut) & garis pemisah senada
+                           navy sidebar di atas (dulu senada krem/hangat),
+                           supaya kelihatan sebagai elemen terpisah, bukan
+                           menyatu ke halaman. */
                         .fi-topbar > nav {
-                            border-bottom: 1px solid rgba(28, 25, 23, 0.08);
-                            box-shadow: 0 4px 16px -8px rgba(28, 25, 23, 0.12);
+                            border-bottom: 1px solid rgba(7, 28, 49, 0.08);
+                            box-shadow: 0 4px 16px -8px rgba(7, 28, 49, 0.12);
                         }
 
                         html.dark .fi-topbar > nav {

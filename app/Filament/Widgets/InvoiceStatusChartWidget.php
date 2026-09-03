@@ -54,13 +54,15 @@ class InvoiceStatusChartWidget extends ChartWidget
             'datasets' => [
                 [
                     'data' => [$counts['draft'], $counts['terbit'], $counts['lunas']],
-                    // Amber/oranye/hijau -- konsisten dengan warna badge
+                    // Rebrand (2026-09-03): konsisten dengan warna badge
                     // status yang sama di InvoiceResource (draft=gray,
-                    // terbit=warning/amber, lunas=success/green), plus
-                    // primary oranye buat draft di sini biar 3 warna beda
-                    // jelas dalam satu doughnut (badge gray terlalu mirip
-                    // background chart kalau dipakai di sini).
-                    'backgroundColor' => ['#A8A29E', '#F59E0B', '#5B9A3B'],
+                    // terbit=warning/amber, lunas=success/green) -- Slate
+                    // 400 & Emerald 500, sama persis dengan 'gray'/'success'
+                    // baru di AdminPanelProvider::colors(), bukan hex
+                    // terpisah yang bisa lupa diupdate lagi kalau
+                    // palet ganti lagi ke depannya. Amber (terbit) tidak
+                    // berubah dari sebelumnya.
+                    'backgroundColor' => ['#94A3B8', '#F59E0B', '#10B981'],
                 ],
             ],
             'labels' => ['Draft', 'Terbit', 'Lunas'],
