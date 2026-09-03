@@ -271,7 +271,7 @@
 >
     <div
         @class([
-            'rounded-lg border-2 p-4 transition-colors duration-150',
+            'rounded-lg border-2 p-6 transition-colors duration-150',
             'border-gray-300 bg-white' => $status === 'idle',
             'border-green-500 bg-green-50' => $status === 'success',
             'border-red-500 bg-red-50' => $status === 'error',
@@ -290,8 +290,20 @@
             QR sejak T-8 (lihat PROGRESS.md, keputusan eksplisit pemilik
             proyek 2026-08-27, sebelum review ini ditulis), jadi
             menghilangkan kata QR justru bikin teks tidak akurat lagi.
+
+            Spacing (2026-09-03, user lapor "spacingnya dibagusin dong" di
+            Scan Gate-Out -- berlaku ke Scan Putaway/Pick juga karena
+            komponen ini shared): dicek dulu ke compiled CSS Filament
+            sebelum diperbaiki (pola yang sama seperti bug warna invisible
+            yang sudah didokumentasikan panjang lebar di AdminPanelProvider)
+            -- ketemu `mb-3` (jarak label->input) dan `space-y-3` (jarak
+            di blok preview kamera, lihat bawah) TERNYATA TIDAK ADA sama
+            sekali di compiled bundle, dua-duanya dead class dari awal,
+            bukan cuma "kurang lega". Diganti ke class yang dikonfirmasi
+            ADA (`mb-4`, `p-6` naik dari `p-4`) + kartu dilebarin sedikit
+            paddingnya biar tidak sempit.
         --}}
-        <label class="block text-base font-semibold mb-3">{{ $label }}</label>
+        <label class="block text-base font-semibold mb-4">{{ $label }}</label>
 
         {{-- Input HID / fallback manual -- CARA UTAMA, fokus otomatis --}}
         <input
@@ -310,7 +322,7 @@
 
         {{-- Kamera & galeri -- OPSI CADANGAN, sengaja kecil & netral warnanya
              (bukan tombol utama) supaya tidak menyaingi input di atas. --}}
-        <div x-show="!cameraOpen" class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div x-show="!cameraOpen" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
                 type="button"
                 @click="openCamera()"
@@ -348,7 +360,7 @@
         <p x-show="galleryError" x-cloak x-text="galleryError" class="mt-2 text-sm text-red-600"></p>
 
         {{-- Camera preview --}}
-        <div x-show="cameraOpen" x-cloak class="mt-3 space-y-3">
+        <div x-show="cameraOpen" x-cloak class="mt-3 flex flex-col gap-3">
             <div class="relative rounded-xl overflow-hidden bg-black w-full" style="aspect-ratio: 4/3; min-height: 280px;">
                 <video x-ref="videoEl" class="absolute inset-0 w-full h-full object-cover" playsinline muted></video>
                 <canvas x-ref="canvasEl" class="hidden"></canvas>
@@ -380,7 +392,7 @@
                     x-cloak
                     class="absolute inset-0 flex flex-col items-center justify-center bg-green-600/70 text-white"
                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
                     <span class="text-sm font-medium">QR terdeteksi</span>

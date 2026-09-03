@@ -127,6 +127,43 @@ class PickListTest extends TestCase
             ->assertDontSee('≈ 100.00 kg');
     }
 
+    public function test_typing_in_search_box_finds_matching_order_by_no_or_customer(): void
+    {
+        $other = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'no' => 'OUT-OTHER-0001', 'status' => 'draft']);
+
+        // Belum ketik apa-apa -- tidak ada hasil sama sekali (bukan
+        // nampilin semua order begitu halaman dibuka).
+        $component = Livewire::test(PickList::class)
+            ->assertSet('outboundOrderId', null);
+
+        $this->assertCount(0, $component->get('searchResults'));
+
+        // Cari lewat NAMA PELANGGAN (bukan cuma nomor order) -- keduanya
+        // order match (satu customer sama untuk $this->order & $other).
+        $component->set('orderSearch', 'PT Uji');
+        $this->assertCount(2, $component->get('searchResults'));
+
+        // Cari lewat nomor order spesifik -- cuma satu match.
+        $component->set('orderSearch', 'OUT-OTHER');
+        $results = $component->get('searchResults');
+        $this->assertCount(1, $results);
+        $this->assertSame($other->id, $results->first()->id);
+
+        // Pilih dari hasil pencarian -- order aktif ke-set, search box
+        // dikosongkan lagi (siap dipakai buat "Ganti Order" berikutnya).
+        $component->call('selectOrder', $other->id)
+            ->assertSet('outboundOrderId', $other->id)
+            ->assertSet('orderSearch', '');
+    }
+
+    public function test_ganti_order_clears_selection_back_to_search(): void
+    {
+        Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->assertSet('outboundOrderId', $this->order->id)
+            ->call('selectOrder', null)
+            ->assertSet('outboundOrderId', null);
+    }
+
     public function test_override_without_reason_is_rejected(): void
     {
         $otherCage = Cage::create([
