@@ -1,14 +1,56 @@
 <x-filament-panels::page>
     <div class="space-y-6">
         <div class="flex flex-wrap items-end gap-4">
-            <div class="w-full sm:w-96">
-                {{ $this->form }}
-            </div>
-
             @if ($this->outboundOrder)
+                {{-- Order sudah dipilih -- detail lengkapnya sudah ada di
+                     kotak info di bawah, jadi di sini cukup aksinya saja
+                     (bukan mengulang nomor/nama pelanggan yang sama). --}}
                 <x-filament::button wire:click="generate" icon="heroicon-o-bolt">
                     Generate Pick List
                 </x-filament::button>
+
+                <x-filament::button wire:click="selectOrder(null)" color="gray" outlined>
+                    Ganti Order
+                </x-filament::button>
+            @else
+                {{--
+                    Tidy-up (2026-09-03): pemilih order awalnya diganti ke
+                    `Forms\Components\Select` resmi Filament (searchable) --
+                    TERNYATA panel dropdown-nya tidak pernah kebuka secara
+                    visual di halaman custom ini (dicek langsung lewat
+                    browser, bukan asumsi -- lihat docblock
+                    App\Filament\Pages\PickList untuk detail). User minta
+                    "langsung search aja" -- search box polos + hasil
+                    langsung di bawahnya begitu ada yang diketik, TANPA
+                    langkah klik-buka-dropdown sama sekali.
+                --}}
+                <div class="w-full sm:w-96 relative">
+                    <x-filament::input.wrapper>
+                        <x-filament::input
+                            type="text"
+                            wire:model.live.debounce.300ms="orderSearch"
+                            placeholder="Cari nomor order atau nama pelanggan..."
+                            autocomplete="off"
+                        />
+                    </x-filament::input.wrapper>
+
+                    @if (trim($orderSearch) !== '')
+                        <div class="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg max-h-72 overflow-y-auto">
+                            @forelse ($this->searchResults as $order)
+                                <button
+                                    type="button"
+                                    wire:click="selectOrder({{ $order->id }})"
+                                    wire:key="pick-list-order-{{ $order->id }}"
+                                    class="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                                >
+                                    <span class="font-semibold">{{ $order->no }}</span> — {{ $order->customer->nama }}
+                                </button>
+                            @empty
+                                <p class="px-4 py-2 text-sm text-gray-500">Tidak ada Outbound Order yang cocok.</p>
+                            @endforelse
+                        </div>
+                    @endif
+                </div>
             @endif
         </div>
 
@@ -22,7 +64,7 @@
 
             {{ $this->table }}
         @else
-            <p class="text-sm text-gray-500">Pilih Outbound Order dulu untuk lihat/generate pick list-nya.</p>
+            <p class="text-sm text-gray-500">Ketik nomor order atau nama pelanggan untuk cari Outbound Order-nya.</p>
         @endif
     </div>
 </x-filament-panels::page>

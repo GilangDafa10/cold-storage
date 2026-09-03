@@ -8,9 +8,6 @@ use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Services\FifoService;
 use Filament\Forms;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Tables;
@@ -18,6 +15,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
@@ -37,14 +35,26 @@ use Livewire\Attributes\Url;
  * dropdown yang TIDAK PERLU ADA SAMA SEKALI (scan cage cukup). Di sini
  * halaman ini MEMANG back-office-only (canAccess() di bawah) dan
  * tugasnya sendiri adalah "cari & pilih satu Outbound Order" -- jadi
- * dropdown/pemilih order itu sendiri TETAP DIPERLUKAN, cuma diganti ke
- * `Forms\Components\Select` resmi (searchable, styling konsisten
- * dengan Select lain di app, mis. action `override` di bawah) --
- * bukan dihapus seperti Scan Pick.
+ * pemilih order itu sendiri TETAP DIPERLUKAN, bukan dihapus seperti
+ * Scan Pick.
+ *
+ * Percobaan pertama (masih di commit yang sama sesi ini, sudah dibatalkan):
+ * `Forms\Components\Select` resmi Filament (searchable). SECARA TEKNIS
+ * jalan (dicek: elemen & search textbox-nya beneran ada di DOM/a11y
+ * tree), TAPI panel dropdown-nya tidak pernah kebuka secara visual saat
+ * diklik/diketik di halaman custom ini (dicek langsung lewat browser
+ * sungguhan -- klik & ketik tidak menghasilkan perubahan apa pun,
+ * tanpa error console). Kemungkinan isu inisialisasi JS spesifik untuk
+ * custom Page (bukan Resource) yang tidak sempat ditelusuri akarnya.
+ * Daripada gantung ke komponen yang terbukti tidak reliable di konteks
+ * ini, **user eksplisit minta "langsung search aja"** -- diganti ke
+ * search box polos (`wire:model.live`) + daftar hasil pencarian
+ * langsung di bawahnya, TANPA langkah "klik dulu buat buka dropdown"
+ * sama sekali. Livewire reactivity biasa, tidak bergantung JS pihak
+ * ketiga yang bermasalah di atas.
  */
-class PickList extends Page implements HasForms, HasTable
+class PickList extends Page implements HasTable
 {
-    use InteractsWithForms;
     use InteractsWithTable;
 
     /**
@@ -69,13 +79,7 @@ class PickList extends Page implements HasForms, HasTable
     #[Url]
     public ?int $outboundOrderId = null;
 
-    /** @var array<string, mixed> */
-    public ?array $data = [];
-
-    public function mount(): void
-    {
-        $this->form->fill(['outbound_order_id' => $this->outboundOrderId]);
-    }
+    public string $orderSearch = '';
 
     #[Computed]
     public function outboundOrder(): ?OutboundOrder
@@ -83,27 +87,21 @@ class PickList extends Page implements HasForms, HasTable
         return $this->outboundOrderId ? OutboundOrder::with('customer')->find($this->outboundOrderId) : null;
     }
 
-    public function form(Form $form): Form
-    {
-        return $form
-            ->schema([
-                Forms\Components\Select::make('outbound_order_id')
-                    ->label('Outbound Order')
-                    ->placeholder('— Pilih Outbound Order —')
-                    ->searchable()
-                    ->getSearchResultsUsing(fn (string $search) => $this->searchableOrders($search))
-                    ->getOptionLabelUsing(fn ($value) => $this->orderLabel(OutboundOrder::with('customer')->find($value)))
-                    ->live()
-                    ->afterStateUpdated(fn (?string $state) => $this->selectOrder($state !== null ? (int) $state : null)),
-            ])
-            ->statePath('data');
-    }
-
     /**
-     * @return array<int, string>
+     * Hasil pencarian live -- cuma jalan kalau ada teks diketik (query
+     * kosong = tidak query sama sekali, bukan nampilin semua order),
+     * dibatasi 15 hasil per ketikan (cukup untuk daftar pendek yang
+     * langsung kelihatan, bukan scroll panjang).
      */
-    protected function searchableOrders(string $search): array
+    #[Computed]
+    public function searchResults(): EloquentCollection
     {
+        $search = trim($this->orderSearch);
+
+        if ($search === '') {
+            return new EloquentCollection();
+        }
+
         return OutboundOrder::query()
             ->whereIn('status', ['draft', 'proses'])
             ->where(fn (Builder $q) => $q
@@ -111,20 +109,14 @@ class PickList extends Page implements HasForms, HasTable
                 ->orWhereHas('customer', fn (Builder $q2) => $q2->where('nama', 'like', "%{$search}%")))
             ->with('customer')
             ->orderByDesc('id')
-            ->limit(50)
-            ->get()
-            ->mapWithKeys(fn (OutboundOrder $o) => [$o->id => $this->orderLabel($o)])
-            ->all();
-    }
-
-    protected function orderLabel(?OutboundOrder $order): ?string
-    {
-        return $order ? "{$order->no} — {$order->customer->nama}" : null;
+            ->limit(15)
+            ->get();
     }
 
     public function selectOrder(?int $orderId): void
     {
         $this->outboundOrderId = $orderId;
+        $this->orderSearch = '';
     }
 
     public function generate(): void
