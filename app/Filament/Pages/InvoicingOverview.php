@@ -2,17 +2,23 @@
 
 namespace App\Filament\Pages;
 
+use App\DashboardPeriod;
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Widgets\InvoiceStatusChartWidget;
 use App\Filament\Widgets\InvoicingOverviewStatsWidget;
 use App\Filament\Widgets\RevenueChartWidget;
 use App\Models\Invoice;
 use Filament\Actions\Action;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Forms\Form;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 
 class InvoicingOverview extends Page
 {
+    use HasFiltersForm;
+
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
 
     protected static ?string $navigationGroup = 'Invoicing';
@@ -131,7 +137,38 @@ class InvoicingOverview extends Page
 
     public function getSubheading(): string
     {
-        return 'Ringkasan invoicing & piutang pelanggan.';
+        return 'Ringkasan invoicing & piutang pelanggan — '.$this->period()->rangeLabel().'.';
+    }
+
+    protected function period(): DashboardPeriod
+    {
+        return DashboardPeriod::fromFilter($this->filters['period'] ?? null);
+    }
+
+    /**
+     * Sama pola dengan InboundOverview::filtersForm(). InvoiceStatusChartWidget
+     * (doughnut Draft/Terbit/Lunas) TETAP snapshot -- itu status PIPELINE
+     * invoice sekarang, bukan sesuatu yang "terjadi" di rentang tanggal
+     * (sama alasan CageStatusChartWidget di Home). Yang ikut filter:
+     * kartu "Invoice {periode}" di InvoicingOverviewStatsWidget & seluruh
+     * RevenueChartWidget (sekarang bucket per periode, bukan 6 bulan tetap).
+     */
+    public function filtersForm(Form $form): Form
+    {
+        return $form->schema([
+            ToggleButtons::make('period')
+                ->label('Periode')
+                ->options(DashboardPeriod::options())
+                ->default(DashboardPeriod::default()->value)
+                ->grouped()
+                ->required()
+                ->columnSpanFull(),
+        ]);
+    }
+
+    public function getWidgetData(): array
+    {
+        return ['filters' => $this->filters];
     }
 
     protected function getHeaderActions(): array

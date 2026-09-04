@@ -1,4 +1,18 @@
 <x-filament-panels::page>
+    {{-- Filter periode (2026-09-04): `<x-filament-panels::page>` SELALU
+         merender header widget (InboundOverviewStatsWidget & chart di
+         bawah) SEBELUM isi slot ini -- bukan pilihan kami, itu urutan
+         tetap vendor/filament/filament/resources/views/components/page/
+         index.blade.php. Jadi filter ini muncul di BAWAH kartu angka,
+         bukan di atasnya seperti di Home (Home pakai blade khusus
+         `filament-panels::pages.dashboard` yang taruh filter duluan).
+         Tidak masalah secara fungsi -- kartu & chart tetap reaktif ganti
+         begitu filter ini diklik (Livewire diff `#[Reactive] $filters`
+         tidak peduli posisi DOM), cuma urutan visualnya beda dari Home. --}}
+    @if (method_exists($this, 'filtersForm'))
+        {{ $this->filtersForm }}
+    @endif
+
     <div class="space-y-6">
         {{-- UI redesign Fase 3 (2026-09-02): 4 kartu angka dulu di sini,
              sekarang InboundOverviewStatsWidget (StatsOverviewWidget

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\CageStatus;
 use App\Filament\Pages\InboundOverview;
 use App\Filament\Pages\InvoicingOverview;
 use App\Filament\Pages\LaporanOverview;
@@ -9,13 +10,15 @@ use App\Filament\Pages\MasterDataOverview;
 use App\Filament\Pages\OutboundOverview;
 use App\Filament\Pages\PutawayOverview;
 use App\Filament\Widgets\InboundOverviewStatsWidget;
+use App\Filament\Widgets\InboundTrendChartWidget;
 use App\Filament\Widgets\InvoiceStatusChartWidget;
 use App\Filament\Widgets\InvoicingOverviewStatsWidget;
 use App\Filament\Widgets\OccupancyChartWidget;
 use App\Filament\Widgets\OutboundOverviewStatsWidget;
+use App\Filament\Widgets\OutboundTrendChartWidget;
+use App\Filament\Widgets\PutawayInflowChartWidget;
 use App\Filament\Widgets\PutawayOverviewStatsWidget;
 use App\Filament\Widgets\RevenueChartWidget;
-use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
@@ -108,7 +111,7 @@ class OverviewPagesTest extends TestCase
         $component = Livewire::test(InboundOverview::class)->assertOk();
 
         $this->assertSame(
-            [InboundOverviewStatsWidget::class],
+            [InboundOverviewStatsWidget::class, InboundTrendChartWidget::class],
             array_values($component->instance()->getVisibleHeaderWidgets())
         );
 
@@ -126,7 +129,7 @@ class OverviewPagesTest extends TestCase
         $component = Livewire::test(PutawayOverview::class)->assertOk();
 
         $this->assertSame(
-            [PutawayOverviewStatsWidget::class, OccupancyChartWidget::class],
+            [PutawayOverviewStatsWidget::class, OccupancyChartWidget::class, PutawayInflowChartWidget::class],
             array_values($component->instance()->getVisibleHeaderWidgets())
         );
 
@@ -138,7 +141,7 @@ class OverviewPagesTest extends TestCase
         $component = Livewire::test(OutboundOverview::class)->assertOk();
 
         $this->assertSame(
-            [OutboundOverviewStatsWidget::class],
+            [OutboundOverviewStatsWidget::class, OutboundTrendChartWidget::class],
             array_values($component->instance()->getVisibleHeaderWidgets())
         );
 

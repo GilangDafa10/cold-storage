@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Location;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 
 /**
@@ -13,12 +14,22 @@ use Filament\Widgets\ChartWidget;
  * data SAMA PERSIS dengan `Location::occupancySummary()` yang juga
  * dipakai LaporanOkupansi & LocationSuggestionService -- satu sumber
  * kebenaran, tidak dihitung ulang terpisah dengan definisi berbeda.
+ *
+ * Visual dipoles (2026-09-04, "visualisasinya yang page page lain
+ * dibikin sebagus yang di home dong") ke level yang sama dengan
+ * CageStatusChartWidget di Home -- animasi masuk, tooltip persentase,
+ * border putih antar potongan, legend bertitik. SENGAJA TETAP snapshot
+ * (tidak ikut filter periode PutawayOverview) -- okupansi itu posisi
+ * lokasi SEKARANG, tidak ada histori okupansi harian di skema, sama
+ * alasan dengan CageStatusChartWidget yang juga tidak ikut filter Home.
  */
 class OccupancyChartWidget extends ChartWidget
 {
     protected static ?string $heading = 'Okupansi Lokasi';
 
-    protected static ?string $maxHeight = '240px';
+    protected static ?string $description = 'Posisi saat ini.';
+
+    protected static ?string $maxHeight = '320px';
 
     public static function canView(): bool
     {
@@ -52,10 +63,55 @@ class OccupancyChartWidget extends ChartWidget
             'datasets' => [
                 [
                     'data' => [$counts['kosong'], $counts['sebagian'], $counts['penuh']],
+                    // Palet disamakan dengan bar okupansi per chamber di
+                    // putaway-overview.blade.php (Slate/Amber/Danger).
                     'backgroundColor' => ['#A8A29E', '#F59E0B', '#DC2626'],
+                    'borderColor' => '#FFFFFF',
+                    'borderWidth' => 2,
+                    'hoverOffset' => 6,
                 ],
             ],
             'labels' => ['Kosong', 'Sebagian', 'Penuh'],
         ];
+    }
+
+    /**
+     * `RawJs` supaya tooltip bisa menampilkan persentase dari total --
+     * sama pola dengan CageStatusChartWidget::getOptions() di Home.
+     */
+    protected function getOptions(): RawJs
+    {
+        return RawJs::make(<<<'JS'
+            {
+                cutout: '62%',
+                animation: { duration: 600, easing: 'easeOutQuart' },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 8,
+                            padding: 12,
+                        },
+                    },
+                    tooltip: {
+                        padding: 12,
+                        boxPadding: 6,
+                        usePointStyle: true,
+                        callbacks: {
+                            label: (context) => {
+                                const total = context.dataset.data.reduce((sum, value) => sum + value, 0)
+                                const share = total > 0 ? Math.round((context.parsed / total) * 100) : 0
+
+                                return ' ' + context.label + ': ' + context.parsed + ' lokasi (' + share + '%)'
+                            },
+                        },
+                    },
+                },
+                scales: { x: { display: false }, y: { display: false } },
+            }
+        JS);
     }
 }

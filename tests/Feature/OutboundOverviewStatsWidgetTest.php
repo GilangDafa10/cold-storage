@@ -51,7 +51,7 @@ class OutboundOverviewStatsWidgetTest extends TestCase
         return Cage::create(array_merge($defaults, $overrides));
     }
 
-    public function test_computes_today_counts_and_seven_day_trends(): void
+    public function test_computes_period_counts_with_comparison_to_previous_period(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -66,20 +66,34 @@ class OutboundOverviewStatsWidgetTest extends TestCase
         Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'picked_at' => now(), 'net_kg_keluar' => 50]);
         Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 3, 'picked_at' => null]);
 
-        // Kemarin: 1 pick selesai -- masuk trend, bukan hitungan hari ini.
+        // Kemarin: 1 pick selesai -- jadi pembanding "kemarin" untuk
+        // periode 'today', bukan hitungan hari ini.
         Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 2, 'picked_at' => now()->subDay(), 'net_kg_keluar' => 20]);
 
-        $stats = Livewire::test(OutboundOverviewStatsWidget::class)->instance()->computeStats();
+        $stats = Livewire::test(OutboundOverviewStatsWidget::class, ['filters' => ['period' => 'today']])
+            ->instance()->computeStats();
 
-        $this->assertSame(2, $stats['outbound_order_hari_ini']);
+        $this->assertSame(2, $stats['outbound_order']['current']);
         $this->assertSame(1, $stats['picks_pending']);
-        $this->assertSame(2, $stats['picks_completed']);
-        $this->assertSame(50.0, $stats['berat_keluar_hari_ini']);
+        $this->assertSame(1, $stats['picks_completed']['current']);
+        $this->assertSame(1, $stats['picks_completed']['previous']);
+        $this->assertSame(50.0, $stats['berat_keluar']['current']);
+        $this->assertSame(20.0, $stats['berat_keluar']['previous']);
+    }
 
-        $this->assertCount(7, $stats['outbound_order_trend']);
-        $this->assertSame(2, end($stats['outbound_order_trend']));
-        $this->assertCount(7, $stats['picks_completed_trend']);
-        $this->assertSame(1, end($stats['picks_completed_trend']));
+    public function test_time_bound_card_titles_follow_the_selected_period(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $html = Livewire::test(OutboundOverviewStatsWidget::class, ['filters' => ['period' => '30d']])->html();
+
+        $this->assertStringContainsString('Outbound Order 30 Hari', $html);
+        $this->assertStringContainsString('Pick Selesai 30 Hari', $html);
+        $this->assertStringContainsString('Berat Keluar 30 Hari', $html);
+        $this->assertStringNotContainsString('Outbound Order Hari Ini', $html);
+
+        // Snapshot TIDAK ikut berubah judulnya.
+        $this->assertStringContainsString('Pick Menunggu', $html);
     }
 
     public function test_hidden_from_roles_without_back_office_access(): void
@@ -89,7 +103,7 @@ class OutboundOverviewStatsWidgetTest extends TestCase
         $this->assertFalse(OutboundOverviewStatsWidget::canView());
     }
 
-    public function test_computes_override_rate_pick_accuracy_and_average_gateout_duration(): void
+    public function test_computes_override_rate_pick_accuracy_and_average_gateout_duration_scoped_to_period(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -98,26 +112,30 @@ class OutboundOverviewStatsWidgetTest extends TestCase
         $order = OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 10, 'uom' => 'dus']);
 
-        // 4 pick di sini, ditambah 3 lagi di bawah (2 discan + 1 gate-out)
-        // = 7 pick total, 1 di-override -- override rate 1/7.
-        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'alasan_override' => 'Cage FIFO rusak']);
-        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 3]);
-        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 2]);
-        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1]);
+        // 4 pick hari ini, ditambah 3 lagi di bawah (2 discan + 1 gate-out)
+        // = 7 pick hari ini, 1 di-override -- override rate 1/7.
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'picked_at' => now(), 'alasan_override' => 'Cage FIFO rusak']);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 3, 'picked_at' => now()]);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 2, 'picked_at' => now()]);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1, 'picked_at' => now()]);
 
-        // 2 pick sudah discan: 1 tepat (dus_aktual = dus_rencana), 1 tidak -- akurasi 50%.
-        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'dus_aktual' => 5]);
-        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'dus_aktual' => 4]);
+        // 2 pick hari ini sudah discan: 1 tepat (dus_aktual = dus_rencana), 1 tidak -- akurasi 50%.
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'dus_aktual' => 5, 'picked_at' => now()]);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'dus_aktual' => 4, 'picked_at' => now()]);
 
-        // 1 pick lengkap picked_at -> gateout_at, 30 menit -- rata-rata harus 30.
+        // 1 pick hari ini lengkap picked_at -> gateout_at, 30 menit -- rata-rata harus 30.
         Pick::create([
             'outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5,
             'picked_at' => now()->subMinutes(30), 'gateout_at' => now(),
         ]);
 
-        $stats = Livewire::test(OutboundOverviewStatsWidget::class)->instance()->computeStats();
+        // Pick KEMARIN, di luar periode 'today' -- tidak boleh ikut kehitung sama sekali.
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 9, 'picked_at' => now()->subDay(), 'alasan_override' => 'lain hari']);
 
-        $this->assertSame(14.3, $stats['override_rate_persen']); // 1 dari 7 total pick (4 + 2 discan + 1 gate-out)
+        $stats = Livewire::test(OutboundOverviewStatsWidget::class, ['filters' => ['period' => 'today']])
+            ->instance()->computeStats();
+
+        $this->assertSame(14.3, $stats['override_rate_persen']); // 1 dari 7 pick hari ini (4 + 2 discan + 1 gate-out)
         $this->assertSame(50.0, $stats['akurasi_pick_persen']); // 1 dari 2 yang sudah discan
         $this->assertSame(30.0, $stats['avg_pick_ke_gateout_menit']);
     }

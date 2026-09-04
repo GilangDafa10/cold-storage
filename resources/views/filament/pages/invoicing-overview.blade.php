@@ -1,4 +1,10 @@
 <x-filament-panels::page>
+    {{-- Filter periode (2026-09-04) -- lihat catatan lengkap soal urutan
+         DOM (di bawah header widget) di inbound-overview.blade.php. --}}
+    @if (method_exists($this, 'filtersForm'))
+        {{ $this->filtersForm }}
+    @endif
+
     <div class="space-y-6">
         {{-- UI redesign Fase 3 (2026-09-02): 6 kartu angka dulu di sini,
              sekarang InvoicingOverviewStatsWidget + InvoiceStatusChartWidget

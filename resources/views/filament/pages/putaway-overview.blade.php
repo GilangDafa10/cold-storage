@@ -1,4 +1,12 @@
 <x-filament-panels::page>
+    {{-- Filter periode (2026-09-04) -- lihat catatan lengkap soal urutan
+         DOM (di bawah header widget) di inbound-overview.blade.php. Hanya
+         PutawayInflowChartWidget yang ikut filter ini, lihat catatan di
+         PutawayOverview::filtersForm(). --}}
+    @if (method_exists($this, 'filtersForm'))
+        {{ $this->filtersForm }}
+    @endif
+
     <div class="space-y-6">
         {{-- UI redesign Fase 3 (2026-09-02): 5 kartu angka dulu di sini,
              sekarang PutawayOverviewStatsWidget + OccupancyChartWidget

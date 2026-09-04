@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\Invoice;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 
 /**
@@ -13,11 +14,22 @@ use Filament\Widgets\ChartWidget;
  * di sana.
  *
  * Extend `ChartWidget` langsung (bukan `DoughnutChartWidget` yang sudah
+ *
  * @deprecated di Filament v3, cuma alias getType() => 'doughnut').
+ *
+ * Visual dipoles (2026-09-04, "visualisasinya yang page page lain
+ * dibikin sebagus yang di home dong") ke level yang sama dengan
+ * CageStatusChartWidget di Home -- lihat catatan sama di
+ * OccupancyChartWidget. SENGAJA TETAP snapshot (tidak ikut filter
+ * periode InvoicingOverview) -- status draft/terbit/lunas itu posisi
+ * pipeline invoice SEKARANG, bukan sesuatu yang "terjadi" di rentang
+ * tanggal tertentu.
  */
 class InvoiceStatusChartWidget extends ChartWidget
 {
     protected static ?string $heading = 'Status Invoice';
+
+    protected static ?string $description = 'Posisi saat ini.';
 
     // Disamakan dengan RevenueChartWidget (260px) -- keduanya dipasang
     // berdampingan di InvoicingOverview::getWidgets(), beda maxHeight
@@ -63,9 +75,52 @@ class InvoiceStatusChartWidget extends ChartWidget
                     // palet ganti lagi ke depannya. Amber (terbit) tidak
                     // berubah dari sebelumnya.
                     'backgroundColor' => ['#94A3B8', '#F59E0B', '#10B981'],
+                    'borderColor' => '#FFFFFF',
+                    'borderWidth' => 2,
+                    'hoverOffset' => 6,
                 ],
             ],
             'labels' => ['Draft', 'Terbit', 'Lunas'],
         ];
+    }
+
+    /**
+     * `RawJs` supaya tooltip bisa menampilkan persentase dari total --
+     * sama pola dengan CageStatusChartWidget::getOptions() di Home.
+     */
+    protected function getOptions(): RawJs
+    {
+        return RawJs::make(<<<'JS'
+            {
+                cutout: '62%',
+                animation: { duration: 600, easing: 'easeOutQuart' },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 8,
+                            padding: 12,
+                        },
+                    },
+                    tooltip: {
+                        padding: 12,
+                        boxPadding: 6,
+                        usePointStyle: true,
+                        callbacks: {
+                            label: (context) => {
+                                const total = context.dataset.data.reduce((sum, value) => sum + value, 0)
+                                const share = total > 0 ? Math.round((context.parsed / total) * 100) : 0
+
+                                return ' ' + context.label + ': ' + context.parsed + ' invoice (' + share + '%)'
+                            },
+                        },
+                    },
+                },
+                scales: { x: { display: false }, y: { display: false } },
+            }
+        JS);
     }
 }

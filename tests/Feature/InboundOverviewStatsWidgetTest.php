@@ -48,7 +48,7 @@ class InboundOverviewStatsWidgetTest extends TestCase
         return Cage::create(array_merge($defaults, $overrides));
     }
 
-    public function test_computes_today_counts_and_seven_day_trends(): void
+    public function test_computes_period_counts_with_comparison_to_previous_period(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -64,24 +64,36 @@ class InboundOverviewStatsWidgetTest extends TestCase
         $this->makeCage(['customer' => $customer, 'product' => $product, 'inboundOrder' => $orderToday, 'status' => CageStatus::PENDING]);
         $this->makeCage(['customer' => $customer, 'product' => $product, 'inboundOrder' => $orderToday, 'status' => CageStatus::STORED]);
 
-        // Kemarin: 1 inbound order, 1 cage dibuat -- harus masuk trend
-        // tapi bukan hitungan "hari ini".
+        // Kemarin: 1 inbound order, 1 cage dibuat -- jadi pembanding
+        // "kemarin" untuk periode 'today', bukan hitungan hari ini.
         $orderYesterday = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()->subDay()]);
         $this->makeCage(['customer' => $customer, 'product' => $product, 'inboundOrder' => $orderYesterday, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDay()->toDateString()]);
 
-        $stats = Livewire::test(InboundOverviewStatsWidget::class)->instance()->computeStats();
+        $stats = Livewire::test(InboundOverviewStatsWidget::class, ['filters' => ['period' => 'today']])
+            ->instance()->computeStats();
 
-        $this->assertSame(2, $stats['inbound_order_hari_ini']);
-        $this->assertSame(3, $stats['cage_dibuat_hari_ini']); // 2 hari ini + cage STORED yang dibuat hari ini juga
+        $this->assertSame(2, $stats['inbound_order']['current']);
+        $this->assertSame(1, $stats['inbound_order']['previous']);
+        $this->assertSame(3, $stats['cage_dibuat']['current']); // 2 hari ini + cage STORED yang dibuat hari ini juga
+        $this->assertSame(1, $stats['cage_dibuat']['previous']);
         $this->assertSame(2, $stats['cage_menunggu_putaway']); // 2 PENDING (STORED tidak dihitung)
+        $this->assertGreaterThan(0, $stats['berat_bersih']['current']);
+    }
 
-        // Trend 7 hari: kronologis, elemen terakhir = hari ini.
-        $this->assertCount(7, $stats['inbound_order_trend']);
-        $this->assertSame(2, end($stats['inbound_order_trend']));
-        $this->assertCount(7, $stats['cage_dibuat_trend']);
-        $this->assertSame(3, end($stats['cage_dibuat_trend']));
+    public function test_time_bound_card_titles_follow_the_selected_period(): void
+    {
+        $this->actingAs(User::factory()->create());
 
-        $this->assertGreaterThan(0, $stats['berat_bersih_hari_ini']);
+        $html = Livewire::test(InboundOverviewStatsWidget::class, ['filters' => ['period' => '30d']])->html();
+
+        $this->assertStringContainsString('Inbound Order 30 Hari', $html);
+        $this->assertStringContainsString('Cage Dibuat 30 Hari', $html);
+        $this->assertStringContainsString('Berat Bersih 30 Hari', $html);
+        $this->assertStringNotContainsString('Inbound Order Hari Ini', $html);
+
+        // Kartu snapshot TIDAK ikut berubah judulnya.
+        $this->assertStringContainsString('Cage Menunggu Putaway', $html);
+        $this->assertStringContainsString('Data Kurang Lengkap', $html);
     }
 
     public function test_hidden_from_roles_without_back_office_access(): void

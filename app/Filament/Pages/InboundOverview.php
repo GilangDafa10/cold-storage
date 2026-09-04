@@ -2,14 +2,21 @@
 
 namespace App\Filament\Pages;
 
+use App\DashboardPeriod;
 use App\Filament\Widgets\InboundOverviewStatsWidget;
+use App\Filament\Widgets\InboundTrendChartWidget;
 use App\Models\InboundOrder;
 use Filament\Actions\Action;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Forms\Form;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 
 class InboundOverview extends Page
 {
+    use HasFiltersForm;
+
     protected static ?string $navigationIcon = 'heroicon-o-arrow-down-tray';
 
     protected static ?string $navigationGroup = 'Inbound';
@@ -87,12 +94,53 @@ class InboundOverview extends Page
 
     protected function getHeaderWidgets(): array
     {
-        return [InboundOverviewStatsWidget::class];
+        return [InboundOverviewStatsWidget::class, InboundTrendChartWidget::class];
     }
 
     public function getSubheading(): string
     {
-        return 'Ringkasan aktivitas inbound & putaway hari ini.';
+        return 'Ringkasan aktivitas inbound & putaway — '.$this->period()->rangeLabel().'.';
+    }
+
+    protected function period(): DashboardPeriod
+    {
+        return DashboardPeriod::fromFilter($this->filters['period'] ?? null);
+    }
+
+    /**
+     * Filter periode (2026-09-04, "visualisasinya yang page page lain
+     * dibikin sebagus yang di home dong") -- pola & alasan SAMA PERSIS
+     * dengan App\Filament\Pages\Dashboard::filtersForm(), cuma dipasang
+     * di halaman Overview modul ini juga. Lihat komentar lengkap di sana.
+     */
+    public function filtersForm(Form $form): Form
+    {
+        return $form->schema([
+            ToggleButtons::make('period')
+                ->label('Periode')
+                ->options(DashboardPeriod::options())
+                ->default(DashboardPeriod::default()->value)
+                ->grouped()
+                ->required()
+                ->columnSpanFull(),
+        ]);
+    }
+
+    /**
+     * `Page` biasa (bukan `Dashboard`) merender header widget lewat
+     * `getWidgetData()` (dipakai bareng header & footer widget, lihat
+     * vendor/filament/filament/resources/views/components/page/index.blade.php),
+     * BUKAN lewat blade dashboard yang otomatis menyisipkan
+     * `['filters' => $this->filters]` sendiri. Override ini yang
+     * mengalirkan state filter ke widget (InboundOverviewStatsWidget,
+     * InboundTrendChartWidget) lewat `InteractsWithPageFilters` (properti
+     * `#[Reactive] $filters`), sama mekanisme dengan Home.
+     *
+     * @return array<string, mixed>
+     */
+    public function getWidgetData(): array
+    {
+        return ['filters' => $this->filters];
     }
 
     protected function getHeaderActions(): array

@@ -2,27 +2,32 @@
 
 namespace App\Filament\Widgets;
 
+use App\Filament\Widgets\Concerns\HasDashboardPeriod;
 use App\Models\Invoice;
+use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
-use Illuminate\Support\Collection;
 
 /**
  * Insight batch (2026-09-02) — sebelum widget ini, tidak ada SATU pun
  * tempat di aplikasi yang menunjukkan "uang dari waktu ke waktu" --
  * semua angka invoicing yang ada (draft/terbit/lunas, piutang) itu
- * snapshot TITIK WAKTU SEKARANG, bukan tren. Untuk halaman yang
- * intinya soal uang, itu gap yang cukup besar.
+ * snapshot TITIK WAKTU SEKARANG, bukan tren.
  *
- * Dikelompokkan per BULAN `created_at` (bulan invoice DIBUAT/diakui),
+ * Diganti dari "6 bulan terakhir tetap" ke filter periode (2026-09-04,
+ * "visualisasinya yang page page lain dibikin sebagus yang di home
+ * dong") -- sekarang pakai HasDashboardPeriod, SAMA pola dengan
+ * GoodsFlowChartWidget di Home: bucket harian untuk Hari Ini/7 Hari/30
+ * Hari, bucket bulanan untuk 1 Tahun (lihat App\DashboardPeriod::bucketUnit()).
+ *
+ * Dikelompokkan per `created_at` (bulan/tanggal invoice DIBUAT/diakui),
  * bukan `periode_akhir` (akhir periode billing yang ditagih) -- pilihan
- * ini SENGAJA konsisten dengan definisi "Invoice Bulan Ini" yang sudah
- * dipakai `InvoicingOverviewStatsWidget`/`InvoicingOverview::mount()`
- * sebelumnya (keduanya sama-sama pakai created_at), bukan definisi
- * ketiga yang beda sendiri.
+ * ini SENGAJA konsisten dengan definisi yang sudah dipakai
+ * InvoicingOverviewStatsWidget (kartu "Invoice {periode}"), bukan
+ * definisi kedua yang beda sendiri.
  */
 class RevenueChartWidget extends ChartWidget
 {
-    protected static ?string $heading = 'Total Invoice per Bulan (6 Bulan Terakhir)';
+    use HasDashboardPeriod;
 
     protected static ?string $maxHeight = '260px';
 
@@ -31,55 +36,82 @@ class RevenueChartWidget extends ChartWidget
         return auth()->user()?->role?->canAccessBackOffice() ?? false;
     }
 
+    public function getHeading(): string
+    {
+        return 'Total Invoice — '.$this->period()->rangeLabel();
+    }
+
     protected function getType(): string
     {
         return 'bar';
     }
 
-    protected const MONTHS = 6;
-
     /**
-     * @return array<int, float> MONTHS elemen, urut kronologis (bulan
-     *                           terlama duluan), termasuk bulan tanpa invoice sama sekali (0).
+     * @return array<int, float> Total per bucket, urut kronologis (paling lama duluan).
      */
-    public function computeMonthlyTotals(): array
+    public function computeTotals(): array
     {
-        $from = now()->subMonths(static::MONTHS - 1)->startOfMonth();
-
-        $byMonth = Invoice::query()
-            ->where('created_at', '>=', $from)
-            ->get(['created_at', 'total'])
-            ->groupBy(fn (Invoice $invoice) => $invoice->created_at->format('Y-m'))
-            ->map(fn (Collection $invoices) => (float) $invoices->sum('total'));
-
-        $totals = [];
-
-        for ($i = static::MONTHS - 1; $i >= 0; $i--) {
-            $key = now()->subMonths($i)->format('Y-m');
-            $totals[$key] = (float) ($byMonth[$key] ?? 0);
-        }
-
-        return $totals;
+        return $this->bucketSums(Invoice::query(), 'created_at', 'total');
     }
 
     protected function getData(): array
     {
-        $totals = $this->computeMonthlyTotals();
+        $totals = $this->computeTotals();
 
         return [
             'datasets' => [
                 [
                     'label' => 'Total Invoice (Rp)',
-                    'data' => array_values($totals),
+                    'data' => $totals,
                     // Rebrand (2026-09-03): sama persis dengan 'primary'
-                    // baru di AdminPanelProvider::colors() (#0A5CA8, bukan
-                    // oranye lama).
-                    'backgroundColor' => '#0A5CA8',
+                    // baru di AdminPanelProvider::colors() (#0A5CA8).
+                    'backgroundColor' => 'rgba(10, 92, 168, 0.85)',
+                    'borderColor' => '#0A5CA8',
+                    'borderRadius' => 6,
+                    'maxBarThickness' => 28,
                 ],
             ],
-            'labels' => collect(array_keys($totals))
-                ->map(fn (string $ym) => \Illuminate\Support\Carbon::createFromFormat('Y-m', $ym)->translatedFormat('M Y'))
-                ->all(),
+            'labels' => $this->bucketLabels(),
         ];
+    }
+
+    /**
+     * `RawJs` supaya tooltip & sumbu Y bisa format Rupiah ala Indonesia
+     * lewat callback JS -- sama pola dengan GoodsFlowChartWidget::getOptions().
+     */
+    protected function getOptions(): RawJs
+    {
+        return RawJs::make(<<<'JS'
+            {
+                animation: { duration: 600, easing: 'easeOutQuart' },
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        padding: 12,
+                        boxPadding: 6,
+                        usePointStyle: true,
+                        callbacks: {
+                            label: (context) => ' Rp ' +
+                                Number(context.parsed.y).toLocaleString('id-ID'),
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        border: { display: false },
+                        ticks: {
+                            maxTicksLimit: 6,
+                            callback: (value) => 'Rp ' + Number(value).toLocaleString('id-ID'),
+                        },
+                    },
+                },
+            }
+        JS);
     }
 }

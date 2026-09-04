@@ -3,15 +3,22 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
+use App\DashboardPeriod;
 use App\Filament\Widgets\OccupancyChartWidget;
+use App\Filament\Widgets\PutawayInflowChartWidget;
 use App\Filament\Widgets\PutawayOverviewStatsWidget;
 use App\Models\Cage;
 use App\Models\Location;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Forms\Form;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 
 class PutawayOverview extends Page
 {
+    use HasFiltersForm;
+
     protected static ?string $navigationIcon = 'heroicon-o-arrows-pointing-in';
 
     // Sidebar consolidation (2026-09-04, user minta sidebar dirampingkan):
@@ -114,11 +121,43 @@ class PutawayOverview extends Page
 
     protected function getHeaderWidgets(): array
     {
-        return [PutawayOverviewStatsWidget::class, OccupancyChartWidget::class];
+        return [PutawayOverviewStatsWidget::class, OccupancyChartWidget::class, PutawayInflowChartWidget::class];
     }
 
     public function getSubheading(): string
     {
-        return 'Ringkasan penyimpanan & okupansi gudang.';
+        return 'Ringkasan penyimpanan & okupansi gudang — '.$this->period()->rangeLabel().'.';
+    }
+
+    protected function period(): DashboardPeriod
+    {
+        return DashboardPeriod::fromFilter($this->filters['period'] ?? null);
+    }
+
+    /**
+     * Sama pola dengan InboundOverview::filtersForm(). PutawayOverviewStatsWidget
+     * & OccupancyChartWidget SENGAJA TIDAK ikut filter ini (snapshot posisi
+     * gudang sekarang, tidak ada histori okupansi harian di skema -- lihat
+     * catatan masing-masing widget) -- yang ikut cuma PutawayInflowChartWidget
+     * (baru). Presisnya sama dengan Home: filter tetap dipasang di halaman
+     * meski tidak SEMUA widget ikut, widget snapshot ditandai "Posisi saat
+     * ini" di layar.
+     */
+    public function filtersForm(Form $form): Form
+    {
+        return $form->schema([
+            ToggleButtons::make('period')
+                ->label('Periode')
+                ->options(DashboardPeriod::options())
+                ->default(DashboardPeriod::default()->value)
+                ->grouped()
+                ->required()
+                ->columnSpanFull(),
+        ]);
+    }
+
+    public function getWidgetData(): array
+    {
+        return ['filters' => $this->filters];
     }
 }
