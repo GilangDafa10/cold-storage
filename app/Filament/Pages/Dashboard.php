@@ -2,16 +2,24 @@
 
 namespace App\Filament\Pages;
 
+use App\DashboardPeriod;
 use App\Filament\Widgets\AttentionWidget;
+use App\Filament\Widgets\CageStatusChartWidget;
+use App\Filament\Widgets\GoodsFlowChartWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
 use App\Filament\Widgets\RecentActivityWidget;
 use App\Filament\Widgets\StockByCustomerWidget;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Forms\Form;
 use Filament\Pages\Dashboard as BaseDashboard;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
 
 class Dashboard extends BaseDashboard
 {
+    use HasFiltersForm;
+
     // User minta judul "Dasbor" (terjemahan bawaan Filament untuk locale
     // 'id', lihat vendor/filament/filament/resources/lang/id/pages/dashboard.php
     // -- BUKAN teks yang kita tulis sendiri) diganti jadi "Home". Nav
@@ -23,7 +31,64 @@ class Dashboard extends BaseDashboard
 
     public function getSubheading(): string
     {
-        return 'Ringkasan operasional cold storage hari ini.';
+        return 'Ringkasan operasional cold storage — '.$this->period()->rangeLabel().'.';
+    }
+
+    protected function period(): DashboardPeriod
+    {
+        return DashboardPeriod::fromFilter($this->filters['period'] ?? null);
+    }
+
+    /**
+     * Filter periode Home (2026-09-04, user: "jangan today aja, bisa di
+     * set hari ini 7 hari 1 bulan 1 tahun"). Pakai `HasFiltersForm`
+     * bawaan Filament, BUKAN properti Livewire + tombol tulis tangan
+     * sendiri -- trait itu yang otomatis mengalirkan state filter ke
+     * SEMUA widget Dashboard (lihat vendor/filament/filament/resources/
+     * views/pages/dashboard.blade.php: `['filters' => $this->filters]`
+     * ikut dikirim sebagai data widget), dan properti `$filters` di sisi
+     * widget ditandai `#[Reactive]` sehingga widget dirender ulang
+     * begitu tombol diklik -- tanpa reload halaman, tanpa event manual.
+     *
+     * `ToggleButtons` + `->grouped()` (bukan Select dropdown) supaya
+     * tampil sebagai deretan pil bersambung -- sama pola dengan filter
+     * periode di referensi Ocean AI Management System yang dipakai user
+     * ("Semua / 7D / 30D / Bulan").
+     *
+     * Widget yang IKUT filter ini cuma yang angkanya memang punya
+     * dimensi waktu (lihat trait HasDashboardPeriod). Widget snapshot
+     * (sebaran status cage, perlu perhatian, berat per pelanggan,
+     * aktivitas terbaru) sengaja tidak ikut -- alasannya ditulis di
+     * masing-masing widget.
+     */
+    public function filtersForm(Form $form): Form
+    {
+        return $form->schema([
+            ToggleButtons::make('period')
+                ->label('Periode')
+                ->options(DashboardPeriod::options())
+                ->default(DashboardPeriod::default()->value)
+                ->grouped()
+                // `required()` supaya tidak ada state "tidak ada yang
+                // dipilih" -- ToggleButtons non-multiple bisa di-unselect
+                // dengan mengklik tombol yang sedang aktif, dan periode
+                // kosong bukan kondisi yang punya arti di sini.
+                ->required()
+                ->columnSpanFull(),
+        ]);
+    }
+
+    /**
+     * Kolom 3 (default Filament 2) supaya grafik utama "Arus Barang"
+     * bisa ambil 2 kolom dan doughnut sebaran status 1 kolom di
+     * sebelahnya -- baris grafik jadi seimbang, bukan dua kotak sama
+     * besar yang salah satunya kosong melompong. Widget lebar penuh
+     * (kartu angka, tabel) tidak terpengaruh, columnSpan-nya sudah
+     * 'full'.
+     */
+    public function getColumns(): int|string|array
+    {
+        return 3;
     }
 
     /**
@@ -46,12 +111,19 @@ class Dashboard extends BaseDashboard
     {
         return [
             OperationalOverviewWidget::class,
-            StockByCustomerWidget::class,
-            // Insight batch (2026-09-02): dua widget baru -- "Perlu
+            // "Home dibagusin lagi" (2026-09-04): dua grafik sungguhan
+            // di baris yang sama -- tren arus barang (ikut periode) &
+            // sebaran status cage (snapshot). Sebelumnya Home tidak
+            // punya grafik apa pun selain sparkline mini di dalam kartu
+            // angka.
+            GoodsFlowChartWidget::class,
+            CageStatusChartWidget::class,
+            // Insight batch (2026-09-02): dua widget -- "Perlu
             // Perhatian" (cage Hold/Damaged, mendekati expiry, invoice
             // terlama belum lunas) & cuplikan aktivitas terbaru. Lihat
             // docblock masing-masing widget untuk detail & batasan data.
             AttentionWidget::class,
+            StockByCustomerWidget::class,
             RecentActivityWidget::class,
         ];
     }

@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\Filament\Widgets\Concerns\HasDashboardPeriod;
+use App\Models\Cage;
+use App\Models\Pick;
+use Filament\Support\RawJs;
+use Filament\Widgets\ChartWidget;
+
+/**
+ * Dashboard/Home (2026-09-04, user minta "grafik grafik visualisasinya
+ * pakai yang bagusan lagi"): arus barang MASUK vs KELUAR dalam satuan
+ * yang sama (kg) di sepanjang periode yang dipilih.
+ *
+ * Sebelum widget ini, Home cuma punya sparkline mini di dalam kartu
+ * angka -- tidak ada satu pun grafik yang benar-benar bisa dibaca
+ * (sumbu, label, dua deret bersanding). Berat masuk & keluar sengaja
+ * dipilih sebagai isi grafik utama, bukan jumlah order: keduanya
+ * SATUAN SAMA (kg) jadi jujur ditumpuk di satu sumbu Y dan langsung
+ * kebaca sebagai "gudang lagi kepenuhan atau lagi kosong" -- sedangkan
+ * "jumlah order masuk" vs "jumlah order keluar" itu dua hal yang tidak
+ * setara besarannya (satu order inbound bisa 30 cage, satu outbound bisa
+ * 1 cage).
+ *
+ * Definisi angkanya sengaja MENGIKUTI yang sudah ada di app, bukan
+ * definisi baru:
+ * - Berat masuk = `cages.net_kg` di-sum per `tgl_masuk` (satu cage
+ *   ditimbang sekali waktu inbound -- tidak ada risiko dobel hitung).
+ * - Berat keluar = `picks.net_kg_keluar` di-sum per `picked_at`, sama
+ *   persis dengan kartu "Berat Keluar Hari Ini" di
+ *   OutboundOverviewStatsWidget.
+ *
+ * Tipe chart 'bar' (bukan line/area yang lebih "cantik") itu keputusan
+ * SADAR: periode "Hari Ini" cuma menghasilkan SATU bucket, dan line
+ * chart dengan satu titik kelihatan seperti grafik rusak. Batang
+ * berkelompok terbaca wajar di semua granularitas (1, 7, 30, sampai 12
+ * bucket). Tipe chart juga tidak bisa diganti dinamis per periode --
+ * markup Alpine chart Filament `wire:ignore`, yang diperbarui saat
+ * filter berubah cuma `data`-nya (lihat ChartWidget::rendering() ->
+ * dispatch 'updateChartData'), `type` tetap dari render pertama.
+ */
+class GoodsFlowChartWidget extends ChartWidget
+{
+    use HasDashboardPeriod;
+
+    protected static ?int $sort = -2;
+
+    protected int|string|array $columnSpan = 2;
+
+    protected static ?string $maxHeight = '320px';
+
+    public static function canView(): bool
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
+    public function getHeading(): string
+    {
+        return 'Arus Barang — '.$this->period()->rangeLabel();
+    }
+
+    public function getDescription(): string
+    {
+        return 'Berat bersih masuk (penimbangan inbound) vs keluar (pick) dalam kg.';
+    }
+
+    protected function getType(): string
+    {
+        return 'bar';
+    }
+
+    /**
+     * @return array{labels: array<int, string>, masuk: array<int, float>, keluar: array<int, float>}
+     */
+    public function computeSeries(): array
+    {
+        return [
+            'labels' => $this->bucketLabels(),
+            'masuk' => $this->bucketSums(Cage::query(), 'tgl_masuk', 'net_kg'),
+            'keluar' => $this->bucketSums(Pick::query(), 'picked_at', 'net_kg_keluar'),
+        ];
+    }
+
+    protected function getData(): array
+    {
+        $series = $this->computeSeries();
+
+        return [
+            'datasets' => [
+                [
+                    'label' => 'Berat Masuk (kg)',
+                    'data' => $series['masuk'],
+                    // Warna DISAMAKAN dengan palet panel (lihat
+                    // AdminPanelProvider::colors()): primary #0A5CA8 &
+                    // success Emerald-500 rgb(16,185,129). Ditulis
+                    // literal di sini karena Chart.js butuh warna
+                    // sungguhan di payload JS, bukan CSS variable --
+                    // sama pola dengan RevenueChartWidget yang sudah ada.
+                    'backgroundColor' => 'rgba(10, 92, 168, 0.85)',
+                    'borderColor' => '#0A5CA8',
+                    'borderRadius' => 6,
+                    'maxBarThickness' => 28,
+                ],
+                [
+                    'label' => 'Berat Keluar (kg)',
+                    'data' => $series['keluar'],
+                    'backgroundColor' => 'rgba(16, 185, 129, 0.85)',
+                    'borderColor' => '#10B981',
+                    'borderRadius' => 6,
+                    'maxBarThickness' => 28,
+                ],
+            ],
+            'labels' => $series['labels'],
+        ];
+    }
+
+    /**
+     * `RawJs` (bukan array biasa) supaya bisa memasang callback JS untuk
+     * format angka ribuan/desimal ala Indonesia di tooltip & sumbu Y --
+     * tidak ada cara mendeklarasikan fungsi lewat array PHP. Aman dipakai
+     * di `@js()` milik blade chart Filament: `RawJs extends Illuminate\
+     * Support\Js`, dan `Js::from()` mengembalikan raw string apa adanya
+     * begitu nilainya sudah instance `Js` (bukan di-JSON-encode lagi).
+     *
+     * `maintainAspectRatio` SENGAJA tidak disentuh -- canvas-nya cuma
+     * dibatasi `max-height`, jadi kalau rasio dimatikan tingginya bisa
+     * kolaps jadi 0 di sebagian layout.
+     */
+    protected function getOptions(): RawJs
+    {
+        return RawJs::make(<<<'JS'
+            {
+                animation: { duration: 600, easing: 'easeOutQuart' },
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 8,
+                            padding: 16,
+                        },
+                    },
+                    tooltip: {
+                        padding: 12,
+                        boxPadding: 6,
+                        usePointStyle: true,
+                        callbacks: {
+                            label: (context) => ' ' + context.dataset.label + ': ' +
+                                Number(context.parsed.y).toLocaleString('id-ID', {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                }) + ' kg',
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        border: { display: false },
+                        ticks: {
+                            maxTicksLimit: 6,
+                            callback: (value) => Number(value).toLocaleString('id-ID'),
+                        },
+                    },
+                },
+            }
+        JS);
+    }
+}

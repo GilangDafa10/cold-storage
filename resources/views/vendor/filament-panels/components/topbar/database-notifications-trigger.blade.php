@@ -1,27 +1,55 @@
 {{--
-    Override sitewide (2026-09-03, "notifikasi dikasih lingkaran merah")
-    dari vendor/filament/filament/resources/views/components/topbar/
-    database-notifications-trigger.blade.php -- HANYA satu atribut baru
-    yang ditambah (badge-color="danger"), sisanya persis sama dengan
-    aslinya. File view Laravel resmi (resources/views/vendor/{namespace}/...
-    otomatis menang dari path package aslinya, sama pola dengan override
-    header/topbar/layout/user-menu/pagination/stat sebelumnya) -- bukan
-    hack, bukan modif vendor/ langsung.
+    Override sitewide dari vendor/filament/filament/resources/views/
+    components/topbar/database-notifications-trigger.blade.php. File view
+    Laravel resmi (resources/views/vendor/{namespace}/... otomatis menang
+    dari path package aslinya, sama pola dengan override header/topbar/
+    layout/user-menu/pagination/stat sebelumnya) -- bukan hack, bukan
+    modif vendor/ langsung.
 
-    Root cause: badge notifikasi BUKAN tidak ada -- sudah otomatis
-    tampil begitu ada notifikasi belum dibaca (:badge="$unreadNotificationsCount
-    ?: null", null kalau 0 = tidak ada badge sama sekali, itu SUDAH
-    benar). Yang salah cuma warnanya -- <x-filament::icon-button> default
-    `badgeColor` adalah 'primary' (lihat vendor/filament/support/resources/
-    views/components/icon-button.blade.php), dan sejak rebrand 2026-09-03
-    'primary' sekarang BIRU (#0A5CA8, sama dengan warna tombol/nav aktif)
-    -- bukan warna yang biasa dipakai untuk "perlu perhatian" di
-    manapun. Diganti eksplisit ke 'danger' (merah) di sini, sesuai
-    konvensi umum badge notifikasi (termasuk referensi Ocean AI
-    Management System yang dipakai user, badge bell-nya juga merah).
+    RONDE 1 (2026-09-03, "notifikasi dikasih lingkaran merah"): cuma
+    menambah `badge-color="danger"`. <x-filament::icon-button> default
+    `badgeColor`-nya 'primary' (lihat vendor/filament/support/resources/
+    views/components/icon-button.blade.php), dan sejak rebrand 'primary'
+    sekarang BIRU (#0A5CA8, sama dengan tombol & item nav aktif) -- bukan
+    warna yang dipakai untuk "perlu perhatian" di manapun.
+
+    RONDE 2 (2026-09-04, user lapor lingkaran merahnya masih belum
+    muncul): warnanya memang sudah benar, yang salah SYARAT MUNCULNYA.
+    Diperiksa langsung ke tabel `notifications` (bukan ditebak): ada 1
+    notifikasi milik user, `read_at` SUDAH TERISI, dan barisnya masih ada
+    (belum di-clear). Badge bawaan Filament pakai `$unreadNotificationsCount`
+    -- BELUM DIBACA -- jadi begitu panel notifikasi sekali dibuka
+    (Filament otomatis menandai semuanya terbaca), badge langsung hilang
+    walaupun notifikasinya masih tergeletak di daftar. Itu persis gejala
+    yang dilaporkan user: "ada notif, tapi bunderan merahnya nggak ada".
+
+    Permintaan user eksplisit: lingkaran merah muncul "jika ada notif
+    yang belum di clear" -- jadi acuannya diganti dari BELUM DIBACA ke
+    BELUM DIHAPUS/DI-CLEAR, yaitu semua baris yang masih ada di daftar.
+    Konsekuensinya disadari & memang diinginkan: badge baru hilang kalau
+    user menekan tombol "Bersihkan" (clearNotifications() di
+    vendor/filament/notifications/src/Livewire/DatabaseNotifications.php,
+    yang men-DELETE barisnya), bukan sekadar karena panelnya sempat
+    dibuka.
+
+    Query di bawah SENGAJA meniru persis
+    DatabaseNotifications::getNotificationsQuery() (relasi notifications()
+    milik user + filter `data->format` = 'filament') supaya angka di badge
+    tidak akan pernah beda dari jumlah item yang benar-benar tampil di
+    dalam panel. `auth()->user()` (guard default, tanpa argumen) juga
+    mengikuti DatabaseNotifications::getUser() -- panel ini tidak pernah
+    memanggil DatabaseNotifications::authGuard(), jadi guard-nya memang
+    default.
 --}}
+@php
+    $unclearedNotificationsCount = auth()->user()
+        ?->notifications()
+        ->where('data->format', 'filament')
+        ->count() ?? 0;
+@endphp
+
 <x-filament::icon-button
-    :badge="$unreadNotificationsCount ?: null"
+    :badge="$unclearedNotificationsCount ?: null"
     badge-color="danger"
     color="gray"
     icon="heroicon-o-bell"
