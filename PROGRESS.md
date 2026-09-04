@@ -491,6 +491,12 @@ Test: `DashboardPeriodFilterTest` (11 test — batas rentang tiap periode, renta
 
 Test baru `GenericBrandingTest` (4 test: brand name & logo/favicon di config panel, halaman login tidak ada `<img>`/nama PT lama, sidebar Home tidak ada nama PT lama, file logo lama sudah tidak ada). Full suite: **289 passed (1064 assertions)**.
 
+**✅ (2026-09-04) Login langsung di `cold-storage/login`, tanpa redirect ke `admin/login`:** User: *"buat loginnya km set ke https://intern.getcore.id/cold-storage/login langsung aja gausah admin/login."* Sebelumnya (T-10, 2026-08-31) `cold-storage/login` cuma redirect 302 ke `cold-storage/admin/login` — address bar browser tetap pindah ke URL yang ada "admin"-nya. Diganti jadi route sungguhan yang me-render halaman login yang sama persis, di URL ini, tidak pindah halaman.
+
+Path panel sendiri (`AdminPanelProvider::path()`) **tetap** `cold-storage/admin` (tidak diubah — alasan sama dengan T-10: blast radius ubah SEMUA URL admin yang sudah dipakai/di-bookmark terlalu besar untuk permintaan yang cuma soal login). `routes/web.php` sekarang daftar route KEDUA yang menunjuk ke Livewire page class yang SAMA (`Filament::getPanel('admin')->getLoginRouteAction()`, bukan class ditulis ulang) dengan middleware stack PERSIS SAMA (`$panel->getMiddleware()`, termasuk `panel:admin` yang menentukan konteks panel Filament aktif). Route asli (`filament.admin.auth.login` di `cold-storage/admin/login`) tidak disentuh — tetap dipakai semua pemanggilan `route()` internal Filament, sekarang cuma ada dua URL valid untuk halaman yang sama.
+
+Test: `ColdStorageLoginRedirectTest` diupdate (test redirect lama diganti assert render langsung + assert page class sama + assert login sungguhan berhasil autentikasi lewat URL baru). Diverifikasi juga lewat `curl -D` langsung ke server lokal: `200 OK` tanpa header `Location`, form login (3× `wire:model`) ada di response. Full suite: **291 passed (1069 assertions)**.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

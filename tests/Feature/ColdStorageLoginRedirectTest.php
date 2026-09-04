@@ -9,7 +9,13 @@ use Tests\TestCase;
 /**
  * Review #1 T-10 (2026-08-31): `cold-storage/admin/login` jalan, tapi
  * `cold-storage/login` dan bare `cold-storage` 404 -- lihat komentar di
- * routes/web.php untuk kenapa fix-nya redirect, bukan ubah path panel.
+ * routes/web.php untuk kenapa fix awalnya redirect, bukan ubah path panel.
+ *
+ * Revisi (2026-09-04, user: "buat loginnya km set ke .../cold-storage/login
+ * langsung aja gausah admin/login"): `cold-storage/login` TIDAK LAGI
+ * redirect -- sekarang route sungguhan yang me-render halaman login
+ * Filament yang sama persis, address bar tetap di URL ini. Lihat komentar
+ * lengkap di routes/web.php.
  */
 class ColdStorageLoginRedirectTest extends TestCase
 {
@@ -31,11 +37,35 @@ class ColdStorageLoginRedirectTest extends TestCase
         $response->assertRedirect(\Filament\Facades\Filament::getPanel('admin')->getUrl());
     }
 
-    public function test_cold_storage_login_redirects_to_real_login_page(): void
+    public function test_cold_storage_login_renders_the_login_page_directly_without_redirecting(): void
     {
         $response = $this->get('/cold-storage/login');
 
-        $response->assertRedirect(route('filament.admin.auth.login'));
+        $response->assertOk();
+        $response->assertSee('Warehouse Management System');
+    }
+
+    public function test_cold_storage_login_uses_the_exact_same_page_class_as_the_panel_login_route(): void
+    {
+        // Dua URL, satu Livewire page class -- bukan halaman kedua yang
+        // kebetulan mirip. Kalau suatu saat action login panel diganti
+        // (mis. pindah ke halaman login custom lain), route ini otomatis
+        // ikut tanpa perlu diupdate manual di dua tempat.
+        $this->assertSame(
+            \Filament\Facades\Filament::getPanel('admin')->getLoginRouteAction(),
+            \App\Filament\Pages\Auth\Login::class,
+        );
+    }
+
+    public function test_direct_login_url_actually_authenticates(): void
+    {
+        $user = User::factory()->create(['email' => 'direct-login@demo.local']);
+
+        \Livewire\Livewire::test(\App\Filament\Pages\Auth\Login::class)
+            ->fillForm(['email' => $user->email, 'password' => 'password'])
+            ->call('authenticate');
+
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_real_login_page_still_works_directly(): void
