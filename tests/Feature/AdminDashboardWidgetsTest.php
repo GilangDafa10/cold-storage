@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\AttentionWidget;
+use App\Filament\Widgets\CageStatusChartWidget;
+use App\Filament\Widgets\GoodsFlowChartWidget;
 use App\Filament\Widgets\InboundOverviewStatsWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
 use App\Filament\Widgets\RecentActivityWidget;
@@ -66,10 +68,19 @@ class AdminDashboardWidgetsTest extends TestCase
         // Insight batch (2026-09-02): AttentionWidget & RecentActivityWidget
         // ditambah SENGAJA ke Dashboard di sini -- beda dari
         // InboundOverviewStatsWidget dkk yang memang untuk halaman lain.
+        // "Home dibagusin lagi" (2026-09-04): GoodsFlowChartWidget &
+        // CageStatusChartWidget menyusul, DAN urutan array ini sekarang
+        // menentukan urutan tampil di layar -- Filament merender widget
+        // sesuai urutan getWidgets() apa adanya (`filterVisibleWidgets()`
+        // cuma memfilter, tidak menyortir; properti $sort tidak dipakai
+        // di jalur Dashboard). Jadi assertSame() di sini sekaligus
+        // mengunci tata letak, bukan cuma keanggotaan.
         $this->assertSame([
             OperationalOverviewWidget::class,
-            StockByCustomerWidget::class,
+            GoodsFlowChartWidget::class,
+            CageStatusChartWidget::class,
             AttentionWidget::class,
+            StockByCustomerWidget::class,
             RecentActivityWidget::class,
         ], $widgets);
         $this->assertNotContains(InboundOverviewStatsWidget::class, $widgets);

@@ -65,7 +65,11 @@ class OperationalOverviewWidgetTest extends TestCase
 
         OutboundOrder::create(['customer_id' => Customer::first()->id, 'tanggal' => now()]);
 
-        $component = Livewire::test(OperationalOverviewWidget::class)->assertSuccessful();
+        // Periode 'today' dipilih eksplisit -- widget ini sekarang ikut
+        // filter periode Home (default 7 hari, lihat App\DashboardPeriod),
+        // jadi skenario "hari ini" harus diminta, bukan diasumsikan.
+        $component = Livewire::test(OperationalOverviewWidget::class, ['filters' => ['period' => 'today']])
+            ->assertSuccessful();
 
         $stats = $component->instance()->computeStats();
 
@@ -73,8 +77,8 @@ class OperationalOverviewWidgetTest extends TestCase
         $this->assertSame(3, $stats['cage_tersimpan']);
         // Cuma yang expiry 3 hari lagi masuk ambang (7 hari); yang 30 hari tidak.
         $this->assertSame(1, $stats['mendekati_expiry']);
-        $this->assertSame(4, $stats['inbound_hari_ini']);
-        $this->assertSame(1, $stats['outbound_hari_ini']);
+        $this->assertSame(4, $stats['inbound']['current']);
+        $this->assertSame(1, $stats['outbound']['current']);
         $this->assertIsFloat($stats['okupansi_persen']);
 
         $html = $component->html();
@@ -83,6 +87,36 @@ class OperationalOverviewWidgetTest extends TestCase
         $this->assertStringContainsString('Inbound Hari Ini', $html);
         $this->assertStringContainsString('Outbound Hari Ini', $html);
         $this->assertStringContainsString('Okupansi Keseluruhan', $html);
+        // Dua kartu berat (2026-09-04) -- berat masuk dari penimbangan
+        // cage, berat keluar dari picks.
+        $this->assertStringContainsString('Berat Masuk Hari Ini', $html);
+        $this->assertStringContainsString('Berat Keluar Hari Ini', $html);
+    }
+
+    /**
+     * Judul kartu yang angkanya berdimensi waktu harus IKUT periode
+     * terpilih -- kalau tidak, user melihat "Inbound Hari Ini" padahal
+     * angkanya sudah 30 hari (persis jenis salah baca yang bikin
+     * dashboard tidak bisa dipercaya).
+     */
+    public function test_time_bound_card_titles_follow_the_selected_period(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $html = Livewire::test(OperationalOverviewWidget::class, ['filters' => ['period' => '30d']])->html();
+
+        $this->assertStringContainsString('Inbound 30 Hari', $html);
+        $this->assertStringContainsString('Outbound 30 Hari', $html);
+        $this->assertStringContainsString('Berat Masuk 30 Hari', $html);
+        $this->assertStringNotContainsString('Inbound Hari Ini', $html);
+
+        // Kartu SNAPSHOT sebaliknya TIDAK boleh ikut berubah -- tidak ada
+        // histori okupansi harian di skema, jadi "okupansi 30 hari" tidak
+        // punya arti yang bisa dihitung jujur. Ditandai "Posisi saat ini"
+        // di layar supaya bedanya terlihat user, bukan cuma di komentar.
+        $this->assertStringContainsString('Okupansi Keseluruhan', $html);
+        $this->assertStringContainsString('Total Cage Tersimpan', $html);
+        $this->assertStringContainsString('Posisi saat ini', $html);
     }
 
     public function test_hidden_from_forklift_driver_and_gate_security(): void
@@ -125,13 +159,17 @@ class OperationalOverviewWidgetTest extends TestCase
         OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()->subDay()]);
         OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()->subDay()]);
 
-        $component = Livewire::test(OperationalOverviewWidget::class)->assertSuccessful();
+        // "Kemarin" cuma jadi pembanding kalau periodenya 'today' --
+        // untuk periode lain pembandingnya rentang sepanjang periode itu
+        // sendiri (dites terpisah di DashboardPeriodFilterTest).
+        $component = Livewire::test(OperationalOverviewWidget::class, ['filters' => ['period' => 'today']])
+            ->assertSuccessful();
         $stats = $component->instance()->computeStats();
 
-        $this->assertSame(3, $stats['inbound_hari_ini']);
-        $this->assertSame(1, $stats['inbound_kemarin']);
-        $this->assertSame(0, $stats['outbound_hari_ini']);
-        $this->assertSame(2, $stats['outbound_kemarin']);
+        $this->assertSame(3, $stats['inbound']['current']);
+        $this->assertSame(1, $stats['inbound']['previous']);
+        $this->assertSame(0, $stats['outbound']['current']);
+        $this->assertSame(2, $stats['outbound']['previous']);
 
         $html = $component->html();
         $this->assertStringContainsString('+2 dari kemarin', $html);
@@ -159,9 +197,10 @@ class OperationalOverviewWidgetTest extends TestCase
 
         $html = Livewire::test(OperationalOverviewWidget::class)->html();
 
-        // 5 stat, semuanya sekarang punya icon (badge kotak berwarna).
-        $this->assertSame(5, substr_count($html, 'wms-stat-icon-badge'));
-        $this->assertSame(5, substr_count($html, 'wms-stat-accent'));
+        // 7 stat (5 lama + Berat Masuk & Berat Keluar per 2026-09-04),
+        // semuanya punya icon (badge kotak berwarna).
+        $this->assertSame(7, substr_count($html, 'wms-stat-icon-badge'));
+        $this->assertSame(7, substr_count($html, 'wms-stat-accent'));
 
         // Garis aksen "Total Cage Tersimpan" (->color('primary')) --
         // variable yang DIDEKLARASIKAN (--c-500:var(--primary-500))
