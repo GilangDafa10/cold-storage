@@ -26,7 +26,9 @@ class ScanPutaway extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-qr-code';
 
-    protected static ?string $navigationGroup = 'Putaway';
+    // Sidebar consolidation (2026-09-04) -- group "Putaway" digabung ke
+    // "Inbound", lihat komentar lengkap di PutawayOverview.php.
+    protected static ?string $navigationGroup = 'Inbound';
 
     protected static ?string $navigationLabel = 'Scan Putaway';
 

@@ -14,11 +14,25 @@ class PutawayOverview extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-arrows-pointing-in';
 
-    protected static ?string $navigationGroup = 'Putaway';
+    // Sidebar consolidation (2026-09-04, user minta sidebar dirampingkan):
+    // group "Putaway" sebelumnya berdiri sendiri padahal cuma 2 item
+    // (Overview + Scan Putaway) -- kekecilan buat jadi group sendiri, dan
+    // secara alur bisnis putaway itu kelanjutan langsung dari inbound
+    // (system-flow.md: barang masuk -> ditimbang -> cage dibuat -> putaway
+    // ke lokasi), juga satu tanggung jawab yang sama dengan Inbound di
+    // AGENTS-developer-A.md. Digabung ke group "Inbound".
+    //
+    // navigationLabel diganti dari 'Overview' jadi 'Overview Putaway' --
+    // group "Inbound" SUDAH punya item "Overview" sendiri (InboundOverview,
+    // navigationSort -2, dikunci di posisi teratas -- lihat komentar
+    // panjang di InboundOverview.php), dua item dengan label sama persis
+    // di satu grup akan membingungkan. navigationSort -2 juga dilepas
+    // (balik ke default) -- itu cuma dipakai untuk mengunci posisi
+    // TERATAS di grup "Putaway" yang lama, sekarang slot itu sudah dipegang
+    // InboundOverview.
+    protected static ?string $navigationGroup = 'Inbound';
 
-    protected static ?string $navigationLabel = 'Overview';
-
-    protected static ?int $navigationSort = -2;
+    protected static ?string $navigationLabel = 'Overview Putaway';
 
     protected static ?string $title = 'Overview Putaway';
 

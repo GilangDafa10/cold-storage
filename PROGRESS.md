@@ -458,6 +458,10 @@ Diuji: test regresi baru `NavigationOverviewOrderTest` -- assert item pertama di
 
 Test: `ScanPickTest` ditulis ulang (dropdown/`selectOrder()` dihapus total dari kelas & test), 2 test baru (`test_scan_falls_back_to_global_search_when_active_order_has_no_match`, `test_scan_matching_multiple_pending_orders_requires_disambiguation` — termasuk memastikan pilih kandidat KEDUA resolve ke pick yang benar, bukan `Pick::first()`). `BarcodeScanInputComponentTest` disesuaikan (hapus panggilan `selectOrder()` yang sudah tidak ada). Full suite: **262 passed (952 assertions)**.
 
+**✅ (2026-09-04) Sidebar dirampingkan — group "Putaway" digabung ke "Inbound":** User tanya pendapat soal sidebar kebanyakan group, disetujui untuk digabung. Group "Putaway" cuma berisi 2 item (Overview, Scan Putaway) — kekecilan buat jadi group sendiri, dan secara alur bisnis putaway itu kelanjutan langsung dari inbound (`system-flow.md`: barang masuk → ditimbang → cage dibuat → putaway ke lokasi), juga satu tanggung jawab yang sama dengan Inbound (`AGENTS-developer-A.md`). `PutawayOverview.php` & `ScanPutaway.php`: `$navigationGroup` diganti dari `'Putaway'` ke `'Inbound'`. `PutawayOverview` juga di-rename navigationLabel-nya dari `'Overview'` jadi `'Overview Putaway'` (group "Inbound" sudah punya item "Overview" sendiri yang dikunci di posisi teratas, `navigationSort = -2` — dua item berlabel sama di satu grup akan membingungkan) dan `navigationSort` eksplisitnya dilepas (balik ke default, slot teratas sudah dipegang `InboundOverview`). Total group sidebar: 7 → 6.
+
+Test: `NavigationOverviewOrderTest` diupdate (daftar grup dikurangi jadi 5, `Putaway` dihapus dari assertion "Overview di atas") + 1 test baru `test_putaway_group_no_longer_exists_and_its_pages_live_under_inbound` (assert grup "Putaway" sudah tidak ada, assert "Overview Putaway" & "Scan Putaway" ada di dalam grup "Inbound").
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
