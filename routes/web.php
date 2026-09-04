@@ -39,9 +39,41 @@ Route::get('cold-storage', function () {
         : route('filament.admin.auth.login'));
 });
 
-Route::get('cold-storage/login', function () {
-    return redirect()->route('filament.admin.auth.login');
-});
+// Revisi (2026-09-04, user: "buat loginnya km set ke .../cold-storage/login
+// langsung aja gausah admin/login"): sebelumnya (T-10 di atas) ini cuma
+// REDIRECT 302 ke `cold-storage/admin/login` -- address bar browser
+// akhirnya tetap pindah ke URL yang ada "admin"-nya, persis yang user
+// tidak mau. Diganti jadi route SUNGGUHAN yang me-render halaman login
+// Filament yang sama persis, langsung di URL ini -- bukan pindah halaman.
+//
+// Path panel itu sendiri (AdminPanelProvider::path()) SENGAJA TETAP
+// 'cold-storage/admin' (tidak diubah, alasan sama dengan T-10 di atas --
+// blast radius mengubah SEMUA URL admin yang sudah dipakai/di-bookmark).
+// Route ini cuma DAFTAR KEDUA yang menunjuk ke Livewire page CLASS yang
+// SAMA (`$panel->getLoginRouteAction()`, bukan class literal ditulis
+// ulang di sini -- satu sumber kebenaran, ikut apa pun action login yang
+// dikonfigurasi di panel), dengan middleware stack PERSIS SAMA
+// (`$panel->getMiddleware()`, termasuk `panel:admin` yang menentukan
+// konteks panel Filament aktif -- lihat Filament\Http\Middleware\SetUpPanel
+// & Panel\Concerns\HasMiddleware::getMiddleware()). Route asli Filament
+// sendiri (nama `filament.admin.auth.login`, di `cold-storage/admin/login`)
+// TIDAK disentuh/dihapus -- tetap terdaftar seperti biasa, dipakai semua
+// pemanggilan route() ke nama itu di internal Filament (redirect
+// "belum login" dari middleware Authenticate, dst.), cuma sekarang ada
+// DUA URL yang sama-sama valid untuk halaman yang sama.
+//
+// Filament::getPanel('admin') aman dipanggil di sini (bukan asumsi) --
+// dicek langsung: panel providers (`AdminPanelProvider::register()`,
+// bagian dari `PanelProvider` dasar) sudah mendaftarkan Panel ke
+// `PanelRegistry` di fase register() SEBELUM Laravel memuat routes/web.php
+// (route loading di Laravel 11 terjadi di fase boot lewat
+// `ApplicationBuilder::withRouting()`, SETELAH semua provider register()
+// jalan) -- diverifikasi dengan `php artisan route:list` & test HTTP
+// sungguhan, bukan ditebak.
+Route::get(
+    'cold-storage/login',
+    \Filament\Facades\Filament::getPanel('admin')->getLoginRouteAction()
+)->middleware(\Filament\Facades\Filament::getPanel('admin')->getMiddleware());
 
 Route::prefix($basePath)->group(function () {
     // Cetak Label Cage (screen 11) — dipanggil dari App\Filament\Pages\Penimbangan.
