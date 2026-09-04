@@ -17,7 +17,6 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -85,50 +84,36 @@ class AdminPanelProvider extends PanelProvider
                 'info' => Color::Cyan,
                 'gray' => Color::Slate,
             ])
-            // Logo asli 55x55px -- cukup tajam untuk ukuran kecil ini
-            // (sidebar header, badge di login), TERLALU KECIL untuk
-            // diperbesar jauh lebih dari ini (mis. dipakai polos sebagai
-            // hero besar) -- lihat pemakaian di login.blade.php, logo
-            // SENGAJA tetap kecil di sana juga, bukan diperbesar paksa.
+            // Revisi (2026-09-04, user: "gausah pake logo dan hapus nama
+            // PT nya, aku disuruh revisi, harusnya ini Warehouse
+            // Management System aja... jadi bebas"): rebrand ke "PT.
+            // Ocean Mega Persada" + logo asli (2026-09-03, lihat git blame
+            // untuk detail lengkapnya kalau perlu) DIBATALKAN atas
+            // instruksi user -- app ini balik jadi identitas GENERIK,
+            // tidak terikat ke perusahaan klien tertentu. `->brandLogo()`
+            // & `->favicon()` yang tadinya pakai
+            // public/images/logo-ocean-mega-persada.png dihapus total
+            // (bukan cuma disembunyikan) -- file logo-nya sendiri juga
+            // sudah dihapus dari public/images/. Filament tanpa
+            // `->brandLogo()` otomatis fallback ke teks `$brandName` polos
+            // (lihat vendor/filament/filament/resources/views/components/
+            // logo.blade.php) -- TIDAK perlu Htmlable custom lagi.
             //
-            // Nama brand (2026-09-03, user minta eksplisit): "PT. Ocean
-            // Mega Persada" -- nama perusahaan sungguhan (dikonfirmasi
-            // user, cocok juga dengan teks di PDF handover "PT OCEAN MEGA
-            // PERSADA"), BUKAN lagi "WMS Cold Storage" (nama sistem
-            // generik yang dipakai sebelum rebrand). Sama seperti pola
-            // "Ocean AI Management System" (nama SISTEM) vs "PT Ocean
-            // Mega Persada" (nama PERUSAHAAN) di referensi -- keduanya
-            // beda, tapi user secara eksplisit minta yang tampil di
-            // sidebar adalah nama perusahaan, bukan nama sistem.
-            ->brandName('PT. Ocean Mega Persada')
-            // `->brandLogo()` di Filament cuma bisa salah satu: <img> ATAU
-            // teks nama (lihat vendor/filament/filament/resources/views/
-            // components/logo.blade.php) -- tidak bisa dua-duanya
-            // sekaligus. Referensi (lihat PDF handover) nampilin logo +
-            // nama berdampingan di header sidebar, jadi dikasih Htmlable
-            // custom (logo.blade.php merender ini APA ADANYA, bukan
-            // dibungkus <img>) berisi <img> + teks sekaligus. Warna teks
-            // di-hardcode putih di sini (BUKAN via kelas Tailwind/CSS
-            // variable) karena satu-satunya tempat brandLogo() ini benar-
-            // benar dipakai adalah header sidebar navy gelap (lihat
-            // renderHook .fi-sidebar-header di bawah) -- halaman login
-            // custom (resources/views/filament/pages/auth/login.blade.php)
-            // punya markup logo+teks sendiri, sama sekali TIDAK lewat
-            // brandLogo() ini. Teksnya SENGAJA baca filament()->getBrandName()
-            // langsung (bukan string literal kedua) -- supaya tidak ada
-            // dua sumber kebenaran nama brand yang bisa beda sendiri kalau
-            // suatu saat brandName() di atas diganti lagi tapi ini
-            // kelupaan diupdate (persis kejadian yang baru saja terjadi:
-            // string ini sempat ketinggalan "WMS Cold Storage" padahal
-            // brandName() sudah diganti).
-            ->brandLogo(fn () => new HtmlString(
-                '<span style="display:inline-flex;align-items:center;gap:0.625rem;">'
-                .'<img src="'.e(asset('images/logo-ocean-mega-persada.png')).'" alt="Logo" style="width:1.875rem;height:1.875rem;border-radius:9999px;flex-shrink:0;" />'
-                .'<span style="font-weight:700;font-size:0.8125rem;letter-spacing:-0.01em;color:#F1F5F9;line-height:1.2;">'.e(filament()->getBrandName()).'</span>'
-                .'</span>'
-            ))
-            ->brandLogoHeight('1.875rem')
-            ->favicon(asset('images/logo-ocean-mega-persada.png'))
+            // Satu hal dari kode lama yang TETAP dipertahankan: teks
+            // brand default Filament (`.fi-logo` fallback) pakai
+            // `text-gray-950 dark:text-white`, dan `dark:` tidak pernah
+            // nyala di app ini (->darkMode(false) di bawah) -- di atas
+            // sidebar navy gelap itu jadi nyaris tidak kebaca. Override
+            // warnanya tetap ada, cuma pindah dari inline style di
+            // Htmlable ke rule CSS `.fi-sidebar-header .fi-logo` di
+            // renderHook di bawah (satu-satunya tempat `.fi-logo` pernah
+            // render di app ini -- sidebar pakai nav samping, bukan nav
+            // atas, jadi cabang `<x-filament-panels::logo>` di topbar
+            // TIDAK PERNAH kepicu, lihat komentar di topbar/index.blade.php).
+            //
+            // Nama brand generik: "Warehouse Management System" -- persis
+            // permintaan user, bukan nama sistem/perusahaan tertentu.
+            ->brandName('Warehouse Management System')
             ->font('Plus Jakarta Sans')
             // User minta settingan default dibuat cerah (termasuk login
             // page) -- `->defaultThemeMode(Light)` di bawah TERNYATA
@@ -321,6 +306,23 @@ class AdminPanelProvider extends PanelProvider
                         html.dark .fi-sidebar-header {
                             background-color: #071C31;
                             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+                        }
+
+                        /* Revisi (2026-09-04): tanpa ->brandLogo() lagi
+                           (lihat komentar panjang di ->brandName() di
+                           atas), teks brand sekarang fallback ke markup
+                           DEFAULT Filament (vendor/filament/filament/
+                           resources/views/components/logo.blade.php) --
+                           `text-gray-950 dark:text-white`, dan `dark:`
+                           tidak pernah nyala di app ini (->darkMode(false)).
+                           Di atas sidebar navy gelap itu jadi nyaris tidak
+                           kebaca tanpa override ini. Discope ke
+                           `.fi-sidebar-header` (bukan `.fi-logo` polos) --
+                           itu satu-satunya tempat komponen ini pernah
+                           render di app ini (nav samping, bukan nav atas,
+                           lihat catatan di topbar/index.blade.php). */
+                        .fi-sidebar-header .fi-logo {
+                            color: #F1F5F9;
                         }
 
                         /* UI redesign — topbar (2026-09-02, warna diupdate

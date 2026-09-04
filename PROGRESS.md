@@ -482,6 +482,15 @@ Opsi kedua chart pakai `Filament\Support\RawJs` supaya bisa memasang callback JS
 
 Test: `DashboardPeriodFilterTest` (11 test — batas rentang tiap periode, rentang pembanding tidak tumpang tindih, bucket masuk ke slot yang benar, fallback nilai filter ngawur, sparkline dimatikan saat 1 bucket, `OUT` dikecualikan dari doughnut, filter benar-benar mengalir ke widget) + `NotificationBadgeTest` (5 test — badge bertahan setelah dibaca tapi belum di-clear, warnanya danger bukan primary, hilang saat daftar kosong, cuma menghitung notifikasi user sendiri & cuma yang `format: filament`) + `OperationalOverviewWidgetTest`/`AdminDashboardWidgetsTest` disesuaikan (bentuk `computeStats()` berubah, 5 → 7 kartu, urutan `getWidgets()` sekarang ikut menentukan tata letak karena Filament merender sesuai urutan array apa adanya — `filterVisibleWidgets()` cuma memfilter, `$sort` tidak dipakai di jalur Dashboard). Full suite: **285 passed (1051 assertions)**.
 
+**✅ (2026-09-04) Revisi — branding logo & nama PT dibatalkan, balik ke identitas generik:** User: *"gausah pake logo dan hapus nama PT nya, aku disuruh revisi, harusnya ini Warehouse Management System aja oke, jadi bebas."* Membatalkan rebrand "PT. Ocean Mega Persada" + logo asli dari 2026-09-03 (PR sebelumnya) — atas instruksi user (bukan bug), app ini kembali jadi identitas GENERIK, tidak terikat ke perusahaan klien tertentu.
+
+- `AdminPanelProvider::panel()`: `->brandName('PT. Ocean Mega Persada')` → `->brandName('Warehouse Management System')`. `->brandLogo()` (Htmlable custom berisi `<img>` logo + teks) dan `->favicon()` (juga pakai file logo yang sama) **dihapus total**, bukan cuma diganti — tanpa `->brandLogo()`, Filament otomatis fallback ke teks `$brandName` polos (`vendor/filament/filament/resources/views/components/logo.blade.php`).
+- Satu hal dari kode lama yang tetap dipertahankan: teks brand default Filament pakai `text-gray-950 dark:text-white`, dan `dark:` tidak pernah nyala di app ini (`->darkMode(false)`) — di atas sidebar navy gelap itu nyaris tidak kebaca. Override warnanya dipindah dari inline style di Htmlable lama ke satu rule CSS `.fi-sidebar-header .fi-logo` di render hook (satu-satunya tempat komponen logo pernah render di app ini — nav samping, bukan nav atas, jadi cabang logo di topbar tidak pernah kepicu).
+- `login.blade.php`: `<img>` logo di blok brand kiri dihapus, tinggal teks `{{ filament()->getBrandName() }}` (otomatis ikut jadi "Warehouse Management System"). CSS `.wms-login-brand__logo img` yang jadi dead code ikut dihapus.
+- `public/images/logo-ocean-mega-persada.png` dihapus dari repo — tidak direferensikan di mana pun lagi.
+
+Test baru `GenericBrandingTest` (4 test: brand name & logo/favicon di config panel, halaman login tidak ada `<img>`/nama PT lama, sidebar Home tidak ada nama PT lama, file logo lama sudah tidak ada). Full suite: **289 passed (1064 assertions)**.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

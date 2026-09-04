@@ -128,15 +128,6 @@
             color: #FFFFFF;
         }
 
-        /* Logo asli (lingkaran, background transparan -- lihat catatan
-           resolusi di AdminPanelProvider) -- badge-nya sendiri sudah
-           punya cincin cyan yang kontras jelas di atas foto gelap. */
-        .wms-login-brand__logo img {
-            width: 2.25rem;
-            height: 2.25rem;
-            flex-shrink: 0;
-        }
-
         .wms-login-brand__headline {
             margin: 2.5rem 0 1rem;
             font-size: clamp(1.75rem, 3.2vw, 2.75rem);
@@ -257,7 +248,6 @@
 
     <div class="wms-login-brand">
         <div class="wms-login-brand__logo">
-            <img src="{{ asset('images/logo-ocean-mega-persada.png') }}" alt="{{ filament()->getBrandName() }}">
             {{ filament()->getBrandName() }}
         </div>
 
