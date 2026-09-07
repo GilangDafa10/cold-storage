@@ -84,17 +84,28 @@ class AppServiceProvider extends ServiceProvider
             // root-relative, sama seperti livewire/update sebelum
             // di-override di atas -- TIDAK ada hook resmi seperti
             // setUpdateRoute()/setScriptRoute() untuk fitur ini (dicek ke
-            // LivewireManager, cuma dua itu yang ada), jadi didaftar ulang
-            // langsung dengan nama route SAMA PERSIS (`livewire.upload-file`/
-            // `livewire.preview-file`) supaya route(...) yang dipanggil
-            // internal Livewire (GenerateSignedUploadUrl, TemporaryUploadedFile)
-            // resolve ke URL yang benar, sekaligus URI-nya sendiri kebawa
-            // prefix supaya request masuk dari nginx (path penuh tidak
-            // di-strip) benar-benar ketemu route-nya.
-            Route::post($basePath.'/livewire/upload-file', [FileUploadController::class, 'handle'])
-                ->name('livewire.upload-file');
-            Route::get($basePath.'/livewire/preview-file/{filename}', [FilePreviewController::class, 'handle'])
-                ->name('livewire.preview-file');
+            // LivewireManager, cuma dua itu yang ada).
+            //
+            // Percobaan pertama (deploy 2026-09-07 09:42 WIB, PR #68) daftar
+            // ulang route BARU dengan nama SAMA PERSIS (Route::post(...)->
+            // name('livewire.upload-file')) -- jalan normal tanpa cache
+            // (nameList di RouteCollection ditimpa, punya kita menang karena
+            // provider ini boot SETELAH LivewireServiceProvider), TAPI dua
+            // objek Route bernama sama tetap ada di collection, dan
+            // `php artisan route:cache` menolaknya saat serialize:
+            // "Unable to prepare route [...] for serialization. Another
+            // route has already been assigned name [livewire.upload-file]."
+            // -- production deploy gagal, rollback trap balik ke commit
+            // lama tapi config cache (langkah SEBELUM route:cache) sudah
+            // kadung ke-build dari kode baru, jadi sempat tertinggal
+            // mismatch dengan kode lama. Fix di sini: JANGAN daftar route
+            // baru -- timpa URI route yang SUDAH didaftarkan Livewire di
+            // tempat (Route::setUri()), supaya cuma ada SATU objek Route
+            // per nama, aman di-cache. route(...) yang dipanggil internal
+            // Livewire (GenerateSignedUploadUrl, TemporaryUploadedFile)
+            // tetap resolve benar karena nama route tidak berubah.
+            $this->retargetLivewireFileRoute('livewire.upload-file', $basePath.'/livewire/upload-file', 'post', FileUploadController::class);
+            $this->retargetLivewireFileRoute('livewire.preview-file', $basePath.'/livewire/preview-file/{filename}', 'get', FilePreviewController::class);
         }
 
         $this->applySettingsOverridesToPrintConfig();
@@ -163,6 +174,30 @@ class AppServiceProvider extends ServiceProvider
             // lengkap) -- diam-diam fallback ke config/print.php statis,
             // bukan alasan seluruh aplikasi 500.
         }
+    }
+
+    /**
+     * Rewrite the URI of an already-registered named route in place, instead
+     * of registering a second Route object under the same name -- see the
+     * long comment in boot() for why (route:cache duplicate-name crash).
+     * Falls back to a fresh registration only if the vendor package ever
+     * stops pre-registering the route under this name.
+     */
+    private function retargetLivewireFileRoute(string $name, string $uri, string $method, string $controller): void
+    {
+        $route = Route::getRoutes()->getByName($name);
+
+        if ($route) {
+            // setUri() (beda dari registrasi normal lewat Route::post()/
+            // Router::prefix()) TIDAK trim slash di pinggir -- samakan
+            // manual biar URI tersimpan identik formatnya dengan semua
+            // route lain di aplikasi ini (tanpa leading slash).
+            $route->setUri(trim($uri, '/'));
+
+            return;
+        }
+
+        Route::{$method}($uri, [$controller, 'handle'])->name($name);
     }
 
     private function urlSubpath(): string

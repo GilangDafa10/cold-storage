@@ -35,6 +35,22 @@ rollback() {
   if (( status != 0 )); then
     log "Deployment failed; restoring $PREVIOUS_COMMIT"
     git checkout --detach "$PREVIOUS_COMMIT" || true
+
+    # Incident 2026-09-07 09:42 WIB: a failure AFTER `config:cache` succeeded
+    # but BEFORE `route:cache`/`view:cache` finished (see PR that added this
+    # comment) left bootstrap/cache/*.php holding a cache built from the NEW
+    # code's config/routes, while the checkout above had just reverted the
+    # CODE back to the old commit -- old code booting against a stale cache
+    # built for different code is exactly the kind of mismatch that produces
+    # unpredictable breakage, not a clean "back to last known-good state".
+    # `git checkout` never touches bootstrap/cache/ (gitignored runtime
+    # artifact, not tracked), so nothing here does that for us automatically.
+    # Clear it explicitly so a failed deploy actually leaves the server in
+    # the OLD, previously-working state -- not old code plus leftover new
+    # cache. `|| true`: rollback must not itself abort and hide the real
+    # failure this trap exists to report.
+    log "Clearing cache left behind by the failed deploy attempt"
+    php artisan optimize:clear || true
   fi
   exit "$status"
 }
