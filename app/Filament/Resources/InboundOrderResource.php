@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\InboundOrderResource\Pages;
 use App\Filament\Resources\InboundOrderResource\RelationManagers;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Filament\Support\GuardedDelete;
 use App\Models\InboundOrder;
 use Filament\Forms;
@@ -11,8 +12,6 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class InboundOrderResource extends Resource
 {
@@ -164,7 +163,14 @@ class InboundOrderResource extends Resource
                     ->color('gray')
                     ->requiresConfirmation()
                     ->modalHeading('⚠ Layout belum diverifikasi ke form fisik asli')
-                    ->modalDescription('Draft — belum dicocokkan ke form kertas kuning yang sesungguhnya dipakai gudang. Jangan dipakai untuk transaksi resmi sebelum direview.')
+                    // Review 2 O5 (2026-09-07): kalau identitas perusahaan
+                    // (Pengaturan) masih kosong, tambahkan barisnya di sini
+                    // -- satu modal konfirmasi digabung, bukan dua modal
+                    // bertumpuk (Filament cuma dukung satu per action).
+                    ->modalDescription(fn () => collect([
+                        'Draft — belum dicocokkan ke form kertas kuning yang sesungguhnya dipakai gudang. Jangan dipakai untuk transaksi resmi sebelum direview.',
+                        CompanyIdentityWarning::isIncomplete() ? CompanyIdentityWarning::modalDescription() : null,
+                    ])->filter()->implode(' '))
                     ->modalSubmitActionLabel('Tetap Cetak')
                     ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
                     ->openUrlInNewTab(),

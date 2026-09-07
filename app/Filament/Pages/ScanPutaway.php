@@ -50,6 +50,20 @@ class ScanPutaway extends Page
         return 'Scan cage, lalu scan lokasi tujuan penyimpanan.';
     }
 
+    /**
+     * Review 2 Y1 (2026-09-07): satu-satunya sumber label alasan override
+     * -- dulu cuma ada literal di blade (radio pilihan), tabel "Berhasil
+     * Di-Putaway Sesi Ini" menampilkan kode mentahnya (`lokasi_penuh`)
+     * apa adanya, bukan "Lokasi penuh". Dipakai di DUA tempat sekarang
+     * (radio pilihan & tabel riwayat), satu sumber supaya tidak bisa
+     * mencong lagi.
+     */
+    public const REASON_LABELS = [
+        'lokasi_penuh' => 'Lokasi penuh',
+        'rusak' => 'Rusak',
+        'lainnya' => 'Lainnya',
+    ];
+
     /** cage | location | confirm-reason */
     public string $step = 'cage';
 

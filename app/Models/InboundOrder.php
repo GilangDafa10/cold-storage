@@ -22,17 +22,25 @@ class InboundOrder extends Model
     }
 
     /**
-     * Format IN-{YYMMDD}-{urutan 4 digit, reset harian} — konsisten dengan
-     * konvensi Cage ID (lihat App\Services\CageIdGenerator & PROGRESS.md
-     * Fase 0), tapi murni internal Developer A, tidak ada dependency ke B.
+     * Format {PREFIX}-{YYMMDD}-{urutan 4 digit, reset harian} — struktur
+     * tanggal+urutan konsisten dengan konvensi Cage ID (lihat
+     * App\Services\CageIdGenerator & PROGRESS.md Fase 0), tapi murni
+     * internal Developer A, tidak ada dependency ke B.
+     *
+     * Review 2 Y4 (2026-09-07): prefix ("IN") sekarang bisa diatur dari
+     * Pengaturan (Setting::doc_prefix_inbound_order) — fallback ke "IN"
+     * kalau belum diisi. BEDA dari Cage ID yang formatnya sengaja dikunci
+     * (lihat CageIdGenerator) — nomor Inbound Order murni administratif,
+     * bukan isi barcode yang discan.
      */
     public static function nextOrderNumber(): string
     {
+        $prefix = Setting::current()->doc_prefix_inbound_order ?: 'IN';
         $datePart = now()->format('ymd');
-        $count = static::where('no', 'like', "IN-{$datePart}-%")->count();
+        $count = static::where('no', 'like', "{$prefix}-{$datePart}-%")->count();
         $sequence = str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
 
-        return "IN-{$datePart}-{$sequence}";
+        return "{$prefix}-{$datePart}-{$sequence}";
     }
 
     protected $fillable = [

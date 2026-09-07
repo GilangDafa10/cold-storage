@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\CageStatus;
 use App\Filament\Exports\CageExporter;
+use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\Location;
@@ -45,7 +46,18 @@ class LaporanStockByLocation extends Page implements HasTable
 
     protected static ?string $navigationGroup = 'Laporan';
 
-    protected static ?string $navigationLabel = 'Stock by Location';
+    // Review 2 Y13 (2026-09-07): 6 halaman Laporan (Stock by Location,
+    // Aging Stock, Okupansi, Outbound, Movement Log, Inbound) digabung
+    // jadi SATU menu sidebar "Laporan" dengan navigasi tab di dalamnya
+    // (lihat `filament.pages.partials.laporan-tabs`, disertakan di
+    // blade tiap halaman). Halaman ini (Stock by Location) yang jadi
+    // pintu masuknya -- dipilih karena laporan paling sering dipakai
+    // (flagship), bukan alfabetis. 5 halaman lain: shouldRegisterNavigation()
+    // => false (tetap ada route & class-nya, cuma tidak lagi di sidebar
+    // sendiri-sendiri). Label sidebar diganti dari "Stock by Location"
+    // jadi "Laporan" -- judul halaman ($title di bawah) TETAP "Laporan
+    // Stock by Location" (tab bar yang membedakan konteksnya).
+    protected static ?string $navigationLabel = 'Laporan';
 
     // Review #1 3.6: URL Inggris, teks layar Indonesia.
     protected static ?string $slug = 'stock-by-location-report';
@@ -142,7 +154,7 @@ class LaporanStockByLocation extends Page implements HasTable
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
                     ->color('gray')
-                    ->url(fn (Cage $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Cage $record) => CageResource::getUrl('view', ['record' => $record])),
             ])
             ->defaultSort('tgl_masuk');
     }

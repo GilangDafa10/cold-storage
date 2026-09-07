@@ -20,6 +20,7 @@ class StockMovement extends Model
         'ref_id',
         'user_id',
         'invoice_line_id',
+        'handling_invoice_line_id',
     ];
 
     protected function casts(): array

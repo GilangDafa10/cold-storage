@@ -3,6 +3,8 @@
 @endphp
 
 <x-filament-panels::page>
+    <x-laporan-tabs active="okupansi" />
+
     {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh): "Kosong"
          & "Terisi Sebagian" di bawah SEBELUMNYA tidak berwarna sama sekali
          (rendering warna teks default/hitam) -- text-success-600/400 &

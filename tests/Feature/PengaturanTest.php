@@ -7,6 +7,9 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -85,10 +88,63 @@ class PengaturanTest extends TestCase
 
     public function test_boot_does_not_crash_when_settings_table_does_not_exist_yet(): void
     {
-        \Illuminate\Support\Facades\Schema::drop('settings');
+        Schema::drop('settings');
 
         (new AppServiceProvider(app()))->boot();
 
         $this->assertTrue(true, 'Tidak boleh melempar exception');
+    }
+
+    /**
+     * Review 2 O11 (2026-09-07): field Logo dulu path/URL teks manual --
+     * sekarang upload file betulan (FileUpload, disk 'public'). Disimpan
+     * sebagai path RELATIF terhadap disk (bukan absolut) -- portable
+     * lintas environment (dev vs production checkout beda root
+     * filesystem, DB Neon-nya SAME/shared).
+     */
+    public function test_uploading_logo_stores_relative_path_on_public_disk(): void
+    {
+        Storage::fake('public');
+
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $file = UploadedFile::fake()->image('logo.png');
+
+        Livewire::test(Pengaturan::class)
+            ->fillForm([
+                'company_name' => 'PT Cold Storage Sejahtera',
+                'company_logo_path' => [$file],
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $path = Setting::current()->company_logo_path;
+
+        $this->assertNotNull($path);
+        $this->assertStringStartsNotWith('/', $path, 'harus path relatif terhadap disk, bukan path absolut');
+        $this->assertStringContainsString('company-logo/', $path);
+        Storage::disk('public')->assertExists($path);
+    }
+
+    /**
+     * Inti O11: begitu logo disimpan, dompdf (pdf.layout/label-cage, baca
+     * config('print.company.logo_path') langsung sebagai <img src>) butuh
+     * path ABSOLUT untuk baca file dari disk -- bukan path relatif/URL
+     * web. Ini yang mengonfirmasi resolusinya benar, bukan cuma asumsi.
+     */
+    public function test_logo_path_resolved_to_absolute_filesystem_path_for_dompdf(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('company-logo/logo-test.png', 'fake-image-content');
+
+        Setting::current()->update(['company_logo_path' => 'company-logo/logo-test.png']);
+
+        (new AppServiceProvider(app()))->boot();
+
+        $resolved = config('print.company.logo_path');
+
+        $this->assertStringStartsWith('/', $resolved, 'harus path absolut, dompdf baca file langsung dari disk');
+        $this->assertSame(Storage::disk('public')->path('company-logo/logo-test.png'), $resolved);
+        $this->assertFileExists($resolved);
     }
 }

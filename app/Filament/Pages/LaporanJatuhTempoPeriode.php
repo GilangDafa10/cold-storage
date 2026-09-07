@@ -7,7 +7,6 @@ use App\Models\RateCard;
 use App\RateCardMethod;
 use App\Services\BillingPeriodCalculator;
 use Filament\Pages\Page;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 
@@ -42,6 +41,18 @@ class LaporanJatuhTempoPeriode extends Page
     protected static ?string $title = 'Cage Jatuh Tempo Periode Baru Bulan Ini';
 
     protected static string $view = 'filament.pages.laporan-jatuh-tempo-periode';
+
+    /**
+     * Review 2 Y13 (2026-09-07): digabung ke satu menu sidebar "Invoice"
+     * (InvoiceResource) lewat navigasi tab (lihat
+     * `filament.pages.partials.invoicing-tabs`, disertakan di blade
+     * halaman ini & di view kustom ListInvoices) -- bukan lagi item
+     * sidebar sendiri. Route & class TIDAK dihapus/disentuh logic-nya.
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
 
     #[Computed]
     public function dueCages(): Collection

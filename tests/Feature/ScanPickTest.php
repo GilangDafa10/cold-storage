@@ -12,6 +12,7 @@ use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
+use App\Models\Product;
 use App\Models\User;
 use App\Services\FifoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,7 +36,7 @@ class ScanPickTest extends TestCase
         $this->actingAs(User::factory()->create());
 
         $this->customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
-        $product = \App\Models\Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'A-01-1', 'chamber' => 'A']);
@@ -61,6 +62,45 @@ class ScanPickTest extends TestCase
         $this->order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'status' => 'proses']);
         OutboundLine::create(['outbound_id' => $this->order->id, 'product_id' => $product->id, 'qty_diminta' => 12, 'uom' => 'dus']);
         app(FifoService::class)->generatePickList($this->order->fresh());
+    }
+
+    /**
+     * Review 2 O6 (2026-09-07): pick list dulu baru kelihatan SETELAH
+     * scan satu cage (order harus "aktif" dulu) -- sekarang harus
+     * kelihatan SEBELUM scan apa pun (spec §7.4), TAPI tanpa nama
+     * customer/no. order (redesign 2026-09-03, lihat docblock ScanPick).
+     */
+    public function test_pending_picks_queue_shows_before_any_scan_without_customer_or_order_no(): void
+    {
+        $component = Livewire::test(ScanPick::class);
+
+        $queue = $component->get('pendingPicksQueue');
+
+        $this->assertCount(1, $queue);
+        $this->assertSame('CG-TEST-1', $queue->first()->cage->cage_id);
+
+        $html = $component->html();
+        $this->assertStringContainsString('CG-TEST-1', $html);
+        $this->assertStringContainsString('Pick List — Menunggu Discan', $html);
+        // Nama customer TIDAK boleh bocor ke driver sebelum scan.
+        $this->assertStringNotContainsString('PT Uji', $html);
+        $this->assertStringNotContainsString($this->order->no, $html);
+    }
+
+    public function test_pending_picks_queue_excludes_already_picked_rows(): void
+    {
+        // qty_diminta (12) < jumlah_dus_sisa cage (20) -- setup() ini
+        // selalu partial, harus lewat reweigh dulu supaya benar-benar
+        // finalize (lihat test_scan_matching_cage_then_partial_dus_requires_reweigh).
+        Livewire::test(ScanPick::class)
+            ->call('scan', 'CG-TEST-1')
+            ->call('confirmDus')
+            ->set('grossBaru', 176)
+            ->call('confirmReweigh');
+
+        $queue = Livewire::test(ScanPick::class)->get('pendingPicksQueue');
+
+        $this->assertCount(0, $queue);
     }
 
     public function test_scan_wrong_barcode_shows_error_and_blocks(): void

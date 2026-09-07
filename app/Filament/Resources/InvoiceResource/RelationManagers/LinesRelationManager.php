@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\InvoiceResource\RelationManagers;
 
+use App\Filament\Resources\CageResource;
 use App\Models\Invoice;
+use App\Models\InvoiceLine;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -11,10 +13,11 @@ use Filament\Tables\Table;
 
 /**
  * Baris tagihan invoice — sebagian besar dibuat otomatis oleh
- * InvoiceGenerationService (sewa periode/kg-hari), tapi admin boleh tambah
- * baris manual (handling, diskon — prd.md §5.6) di sini. Diskon dimasukkan
- * sebagai baris dengan `jumlah` negatif (bukan field diskon terpisah, tidak
- * ada di skema §7) supaya subtotal tetap sekadar SUM(jumlah).
+ * InvoiceGenerationService (sewa periode/kg-hari/handling, prd.md §5.6),
+ * tapi admin boleh tambah baris manual (biaya lain-lain, bongkar muat)
+ * di sini. Diskon PUNYA field-nya sendiri di level invoice sekarang
+ * (Review 2 O9, 2026-09-07) — komentar lama yang bilang "diskon = baris
+ * manual bernilai negatif" sudah tidak akurat, diperbaiki di sini.
  */
 class LinesRelationManager extends RelationManager
 {
@@ -59,6 +62,20 @@ class LinesRelationManager extends RelationManager
             ->columns([
                 Tables\Columns\TextColumn::make('deskripsi')
                     ->wrap(),
+                // Review 2 Y11 (2026-09-07): "kalau customer protes tagihan,
+                // admin tidak bisa menelusuri dari invoice ke data
+                // sumbernya" -- kolom ini yang menutupnya, link langsung ke
+                // detail cage (CageResource::view). Placeholder "—" untuk
+                // baris manual (memang tidak punya sumber cage).
+                Tables\Columns\TextColumn::make('cage')
+                    ->label('Cage')
+                    ->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)
+                    ->url(fn (InvoiceLine $record) => $record->sourceCage()
+                        ? CageResource::getUrl('view', ['record' => $record->sourceCage()])
+                        : null)
+                    ->openUrlInNewTab()
+                    ->placeholder('—')
+                    ->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('qty')
                     ->label('Qty')
                     ->numeric(),

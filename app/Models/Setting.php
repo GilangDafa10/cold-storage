@@ -20,6 +20,9 @@ class Setting extends Model
         'margin_right_mm',
         'margin_bottom_mm',
         'margin_left_mm',
+        'doc_prefix_inbound_order',
+        'doc_prefix_outbound_order',
+        'doc_prefix_invoice',
     ];
 
     protected function casts(): array

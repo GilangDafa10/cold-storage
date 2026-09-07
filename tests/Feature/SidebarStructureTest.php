@@ -1,0 +1,124 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages\LaporanAgingStock;
+use App\Filament\Pages\LaporanInbound;
+use App\Filament\Pages\LaporanJatuhTempoPeriode;
+use App\Filament\Pages\LaporanMovementLog;
+use App\Filament\Pages\LaporanOkupansi;
+use App\Filament\Pages\LaporanOutbound;
+use App\Filament\Pages\LaporanPiutang;
+use App\Filament\Pages\PickList;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/**
+ * Review 2 Y13 (2026-09-07): rombak sidebar dari 32 jadi 18 menu, sesuai
+ * `Review-2-Cold-Storage.pdf` §Y13 & mockup `sidebar-usulan.html` yang
+ * dikirim pemilik proyek. Tiga pola perubahan (lihat detail per item di
+ * PROGRESS.md):
+ *   1. 6 halaman "Overview" (Inbound/Putaway/Outbound/Invoicing/Master
+ *      Data/Laporan) DIHAPUS -- tidak ada di 18 layar spec, isinya cuma
+ *      kartu link ke menu yang sudah kelihatan di sidebar saat itu juga.
+ *      Chart barunya (dari commit 00887d4, 2026-09-04) dipindah ke Home
+ *      supaya tidak hilang -- lihat AdminDashboardWidgetsTest.
+ *   2. "Cetak Label Cage" digabung ke "Daftar Cage" (fungsinya sudah
+ *      dobel persis) -- "Pick List" jadi row action Outbound Order
+ *      (fungsinya sudah ada, cuma disembunyikan dari sidebar).
+ *   3. 6 halaman Laporan -> 1 menu "Laporan" (tab). Invoice + Jatuh Tempo
+ *      Periode -> 1 menu "Invoice" (tab). Halaman/class/route ASLI tidak
+ *      dihapus/digabung secara teknis (nol risiko ke logic yang sudah
+ *      teruji) -- cuma disembunyikan dari sidebar (shouldRegisterNavigation()
+ *      => false) dan dihubungkan lewat tab bar (x-laporan-tabs /
+ *      x-invoicing-tabs).
+ *
+ * Test ini mengunci struktur AKHIR (18 menu, per grup) supaya tidak
+ * kebobol lagi kalau ada yang tanpa sadar menambah menu baru tanpa
+ * mempertimbangkan batas ini.
+ */
+class SidebarStructureTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_sidebar_has_exactly_18_menu_items_total(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $groups = collect(filament()->getNavigation());
+
+        $total = $groups->sum(fn ($g) => count($g->getItems()));
+
+        $this->assertSame(18, $total, 'Total menu sidebar (semua grup + item tanpa grup) harus persis 18.');
+    }
+
+    /** @return array<string, array{0: ?string, 1: array<int, string>}> */
+    public static function groupProvider(): array
+    {
+        return [
+            'ungrouped (Home)' => [null, ['Home']],
+            'Inbound' => ['Inbound', ['Penimbangan & Buat Cage', 'Scan Putaway', 'Daftar Cage', 'Inbound Order']],
+            'Outbound' => ['Outbound', ['Scan Gate-Out', 'Scan Pick', 'Outbound Order']],
+            'Laporan' => ['Laporan', ['Laporan']],
+            'Invoicing' => ['Invoicing', ['Invoice']],
+            'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'User']],
+            'Pengaturan' => ['Pengaturan', ['Log Aktivitas', 'Identitas Perusahaan']],
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $expectedLabels
+     */
+    #[DataProvider('groupProvider')]
+    public function test_group_contains_exactly_the_expected_items(?string $groupLabel, array $expectedLabels): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $groups = collect(filament()->getNavigation());
+
+        $group = $groups->first(fn ($g) => $g->getLabel() === $groupLabel);
+        $this->assertNotNull($group, "Grup navigasi '{$groupLabel}' tidak ditemukan.");
+
+        $labels = Collection::make($group->getItems())->map(fn ($item) => $item->getLabel())->sort()->values();
+
+        $this->assertSame(collect($expectedLabels)->sort()->values()->all(), $labels->all());
+    }
+
+    /**
+     * "Pick List" & "Cetak Label Cage" fungsinya masih ada (row
+     * action/gabungan Daftar Cage), tapi tidak lagi berdiri sendiri di
+     * sidebar -- ini beda dari 6 Overview yang benar-benar dihapus
+     * filenya, jadi dicek terpisah dari test grup di atas.
+     */
+    public function test_pick_list_is_not_a_standalone_sidebar_item(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $outboundGroup = collect(filament()->getNavigation())->first(fn ($g) => $g->getLabel() === 'Outbound');
+        $labels = Collection::make($outboundGroup->getItems())->map(fn ($item) => $item->getLabel());
+
+        $this->assertFalse($labels->contains('Pick List'));
+    }
+
+    /**
+     * Route halaman yang disembunyikan dari sidebar TETAP harus jalan
+     * (diakses lewat tab bar / row action, bukan 404) -- shouldRegisterNavigation()
+     * cuma menyembunyikan dari menu, bukan menghapus route.
+     */
+    public function test_hidden_pages_are_still_directly_reachable(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $this->get(LaporanAgingStock::getUrl())->assertOk();
+        $this->get(LaporanOkupansi::getUrl())->assertOk();
+        $this->get(LaporanOutbound::getUrl())->assertOk();
+        $this->get(LaporanMovementLog::getUrl())->assertOk();
+        $this->get(LaporanInbound::getUrl())->assertOk();
+        $this->get(LaporanJatuhTempoPeriode::getUrl())->assertOk();
+        $this->get(LaporanPiutang::getUrl())->assertOk();
+        $this->get(PickList::getUrl())->assertOk();
+    }
+}

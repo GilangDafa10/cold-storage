@@ -65,9 +65,17 @@ return [
     | will be used by the PHP date and date-time functions. The timezone
     | is set to "UTC" by default as it is suitable for most use cases.
     |
+    | Review 2 R5 (2026-09-07): hardcode 'UTC' literal di sini (bukan
+    | env('APP_TIMEZONE', 'UTC')) adalah akar masalah kenapa semua
+    | timestamp tampil selisih 7 jam dari WIB, dan kenapa cage yang
+    | diterima sebelum jam 07.00 WIB tercatat tgl_masuk mundur satu hari
+    | (cages.tgl_masuk/tgl_keluar diisi now()->toDateString(), yang
+    | sebelumnya selalu memakai kalender UTC). Sekarang baca dari
+    | APP_TIMEZONE (lihat .env / .env.example, default 'Asia/Jakarta').
+    |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
 
     /*
     |--------------------------------------------------------------------------

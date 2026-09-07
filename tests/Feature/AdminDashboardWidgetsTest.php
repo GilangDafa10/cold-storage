@@ -6,9 +6,14 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\AttentionWidget;
 use App\Filament\Widgets\CageStatusChartWidget;
 use App\Filament\Widgets\GoodsFlowChartWidget;
-use App\Filament\Widgets\InboundOverviewStatsWidget;
+use App\Filament\Widgets\InboundTrendChartWidget;
+use App\Filament\Widgets\InvoiceStatusChartWidget;
+use App\Filament\Widgets\OccupancyChartWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
+use App\Filament\Widgets\OutboundTrendChartWidget;
+use App\Filament\Widgets\PutawayInflowChartWidget;
 use App\Filament\Widgets\RecentActivityWidget;
+use App\Filament\Widgets\RevenueChartWidget;
 use App\Filament\Widgets\StockByCustomerWidget;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -63,7 +68,7 @@ class AdminDashboardWidgetsTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $widgets = (new Dashboard())->getWidgets();
+        $widgets = (new Dashboard)->getWidgets();
 
         // Insight batch (2026-09-02): AttentionWidget & RecentActivityWidget
         // ditambah SENGAJA ke Dashboard di sini -- beda dari
@@ -75,14 +80,27 @@ class AdminDashboardWidgetsTest extends TestCase
         // cuma memfilter, tidak menyortir; properti $sort tidak dipakai
         // di jalur Dashboard). Jadi assertSame() di sini sekaligus
         // mengunci tata letak, bukan cuma keanggotaan.
+        //
+        // Review 2 Y13 (2026-09-07): 6 halaman Overview dihapus (lihat
+        // PROGRESS.md) -- 6 CHART-nya (bukan kartu angka/tabel insight
+        // masing-masing) dipindah ke sini supaya kerja 2026-09-04 tidak
+        // hilang. Widget stat-card yang TIDAK ikut pindah
+        // (InboundOverviewStatsWidget dkk) sudah dihapus filenya sama
+        // sekali (bukan cuma tidak didaftarkan) -- tidak ada lagi
+        // assertNotContains untuk itu, class-nya sendiri sudah tidak ada.
         $this->assertSame([
             OperationalOverviewWidget::class,
             GoodsFlowChartWidget::class,
             CageStatusChartWidget::class,
+            InboundTrendChartWidget::class,
+            OccupancyChartWidget::class,
+            OutboundTrendChartWidget::class,
+            InvoiceStatusChartWidget::class,
+            PutawayInflowChartWidget::class,
+            RevenueChartWidget::class,
             AttentionWidget::class,
             StockByCustomerWidget::class,
             RecentActivityWidget::class,
         ], $widgets);
-        $this->assertNotContains(InboundOverviewStatsWidget::class, $widgets);
     }
 }

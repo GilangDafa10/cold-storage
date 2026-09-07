@@ -124,7 +124,44 @@
                 @endif
             </div>
         @else
-            <p class="text-sm text-gray-500">Scan barcode/QR cage untuk mulai — sistem otomatis mencocokkan ke pick list order yang sesuai.</p>
+            {{--
+                Review 2 O6 (2026-09-07): pick list lintas order sekarang
+                kelihatan SEBELUM scan apa pun (spec §7.4) -- lihat
+                App\Filament\Pages\ScanPick::pendingPicksQueue() untuk
+                kenapa TIDAK ada nama customer/no. order di sini (beda
+                dari tabel "Belum Discan" di atas yang sudah tahu 1 order
+                spesifik).
+            --}}
+            <div>
+                <h3 class="text-base font-semibold mb-3">Pick List — Menunggu Discan ({{ $this->pendingPicksQueue->count() }})</h3>
+                @if ($this->pendingPicksQueue->isEmpty())
+                    <p class="text-sm text-gray-500">Tidak ada pick list yang menunggu saat ini.</p>
+                @else
+                    <div class="overflow-x-auto rounded-lg border border-gray-200">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-2 text-left font-medium">Cage ID</th>
+                                    <th class="px-4 py-2 text-left font-medium">SKU</th>
+                                    <th class="px-4 py-2 text-left font-medium">Lokasi</th>
+                                    <th class="px-4 py-2 text-left font-medium">Dus Rencana</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200">
+                                @foreach ($this->pendingPicksQueue as $p)
+                                    <tr>
+                                        <td class="px-4 py-2 font-mono">{{ $p->cage->cage_id }}</td>
+                                        <td class="px-4 py-2">{{ $p->cage->product->kode }}</td>
+                                        <td class="px-4 py-2">{{ $p->cage->location?->kode ?? '—' }}</td>
+                                        <td class="px-4 py-2">{{ $p->dus_rencana }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+                <p class="text-sm text-gray-500 mt-3">Ambil salah satu cage di atas, lalu scan barcode/QR-nya untuk konfirmasi.</p>
+            </div>
         @endif
 
         {{-- Riwayat pick sesi ini --}}

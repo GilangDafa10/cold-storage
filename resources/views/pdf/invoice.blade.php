@@ -51,6 +51,19 @@
                         <td>Subtotal</td>
                         <td style="text-align: right;">Rp {{ number_format($invoice->subtotal, 0, ',', '.') }}</td>
                     </tr>
+                    {{-- Review 2 O9 (2026-09-07): baris diskon dulu tidak
+                         pernah ada -- dokumen yang benar-benar sampai ke
+                         customer sekarang menunjukkan diskon-nya (kalau
+                         ada), bukan cuma total akhir yang sudah dipotong
+                         tanpa keterangan. Disembunyikan kalau 0 (invoice
+                         tanpa diskon) supaya tidak mengganggu dokumen yang
+                         sudah rapi. --}}
+                    @if ($invoice->diskon > 0)
+                        <tr>
+                            <td>Diskon</td>
+                            <td style="text-align: right;">- Rp {{ number_format($invoice->diskon, 0, ',', '.') }}</td>
+                        </tr>
+                    @endif
                     <tr>
                         <td>PPN</td>
                         <td style="text-align: right;">Rp {{ number_format($invoice->ppn, 0, ',', '.') }}</td>

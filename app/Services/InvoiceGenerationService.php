@@ -9,7 +9,6 @@ use App\Models\Invoice;
 use App\Models\RateCard;
 use App\Models\StockMovement;
 use App\RateCardMethod;
-use App\Services\ActivityLogger;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,8 +30,8 @@ class InvoiceGenerationService
 
     /**
      * @return Collection<int, Invoice> invoice baru yang dibuat -- kosong
-     *         kalau tidak ada yang perlu ditagih (semua periode/movement
-     *         yang berlaku sudah ditagih sebelumnya).
+     *                                  kalau tidak ada yang perlu ditagih (semua periode/movement
+     *                                  yang berlaku sudah ditagih sebelumnya).
      */
     public function generateForCustomer(Customer $customer, ?Carbon $asOf = null): Collection
     {
@@ -47,6 +46,13 @@ class InvoiceGenerationService
                 RateCardMethod::PER_KG_HARI->value => $this->planPerKgHariLines($customer, $rateCards, $asOf),
                 default => collect(),
             };
+
+            // Review 2 O8 (2026-09-07, keputusan user): biaya handling
+            // in/out digabung ke invoice metode ini juga -- lihat
+            // planHandlingLines() untuk kenapa di-scope per grup rate
+            // card metode yang sedang diproses (sama rate_cards yang
+            // dipakai findRateCard() di atas).
+            $plan = $plan->concat($this->planHandlingLines($customer, $rateCards, $asOf));
 
             if ($plan->isEmpty()) {
                 continue;
@@ -88,7 +94,23 @@ class InvoiceGenerationService
                 continue;
             }
 
-            $periodsDue = $this->calc->periodsDueAsOf($cage->tgl_masuk, $asOf);
+            // Review 2 R4 (2026-09-07): cage yang sudah keluar (tgl_keluar
+            // terisi) TIDAK boleh dijadwalkan periode baru yang mulai
+            // SETELAH tanggal keluarnya -- kalau dibiarkan pakai $asOf
+            // global (mis. "hari ini"), sistem terus membuat
+            // billing_periods baru untuk cage yang barangnya sudah tidak
+            // ada di gudang. Pakai tgl_keluar sebagai "as of" khusus cage
+            // ini (dibatasi tidak boleh lewat $asOf juga, walau harusnya
+            // tgl_keluar cage yang sudah OUT selalu <= hari ini). Periode
+            // yang SEDANG BERJALAN saat barang keluar tetap ditagih penuh
+            // (prd.md §9.1a, tidak ada refund) -- itu tetap kehitung normal
+            // karena periodsDueAsOf(tgl_masuk, tgl_keluar) mengembalikan
+            // periode itu, bukan periode sebelumnya.
+            $effectiveAsOf = $cage->tgl_keluar
+                ? Carbon::parse($cage->tgl_keluar)->min($asOf)
+                : $asOf;
+
+            $periodsDue = $this->calc->periodsDueAsOf($cage->tgl_masuk, $effectiveAsOf);
             $alreadyBilled = $cage->billingPeriods()->pluck('periode_ke')->all();
 
             for ($periodeKe = 1; $periodeKe <= $periodsDue; $periodeKe++) {
@@ -161,6 +183,59 @@ class InvoiceGenerationService
         return $lines;
     }
 
+    /**
+     * Review 2 O8 (2026-09-07, keputusan user: "ya, tagih otomatis"):
+     * biaya handling (rate_cards.biaya_handling, prd.md §17 pertanyaan
+     * #3) -- satu baris per EVENT fisik, bukan per cage/periode:
+     *   - Handling Masuk: sekali per stock_movement tipe IN (ditulis
+     *     Penimbangan saat cage dibuat).
+     *   - Handling Keluar: sekali per stock_movement tipe OUT -- partial
+     *     pick berkali-kali = berkali-kali biaya handling keluar,
+     *     konsisten dengan cara planPerKgHariLines() menghitung "satu
+     *     event pick = satu baris tagihan sendiri", BUKAN diagregasi
+     *     per cage.
+     * Idempoten lewat kolom `handling_invoice_line_id` -- TERPISAH dari
+     * `invoice_line_id` yang sudah dipakai per_kg_hari untuk menandai
+     * baris SEWA pada movement OUT yang sama (satu FK tidak bisa nunjuk
+     * ke dua baris tagihan berbeda pada baris yang sama).
+     */
+    protected function planHandlingLines(Customer $customer, Collection $rateCards, Carbon $asOf): Collection
+    {
+        $lines = collect();
+
+        foreach (['IN', 'OUT'] as $tipe) {
+            $movements = StockMovement::query()
+                ->where('tipe', $tipe)
+                ->whereNull('handling_invoice_line_id')
+                ->whereDate('tanggal', '<=', $asOf)
+                ->whereHas('cage', fn ($q) => $q->where('customer_id', $customer->id))
+                ->with('cage.product')
+                ->get();
+
+            foreach ($movements as $movement) {
+                $cage = $movement->cage;
+                $rateCard = $this->findRateCard($rateCards, $cage);
+
+                if (! $rateCard || (float) $rateCard->biaya_handling <= 0) {
+                    continue;
+                }
+
+                $label = $tipe === 'IN' ? 'Handling Masuk' : 'Handling Keluar';
+
+                $lines->push([
+                    'deskripsi' => "{$label} {$cage->cage_id} ({$cage->product->kode})",
+                    'qty' => 1,
+                    'satuan' => 'kali',
+                    'tarif' => $rateCard->biaya_handling,
+                    'jumlah' => (float) $rateCard->biaya_handling,
+                    'handling_movement_id' => $movement->id,
+                ]);
+            }
+        }
+
+        return $lines;
+    }
+
     protected function createInvoiceFromPlan(Customer $customer, string $metode, Collection $plan, Carbon $asOf): Invoice
     {
         return DB::transaction(function () use ($customer, $metode, $plan, $asOf) {
@@ -185,12 +260,20 @@ class InvoiceGenerationService
                     BillingPeriod::create([
                         ...$lineData['billing_period'],
                         'invoice_id' => $invoice->id,
+                        // Review 2 Y11 (2026-09-07): tanpa ini, satu invoice
+                        // dengan >1 baris sewa (mis. 2 cage sekaligus) tidak
+                        // bisa ditelusuri baris MANA milik cage MANA.
+                        'invoice_line_id' => $line->id,
                         'status' => 'ditagih',
                     ]);
                 }
 
                 if (isset($lineData['stock_movement_id'])) {
                     StockMovement::where('id', $lineData['stock_movement_id'])->update(['invoice_line_id' => $line->id]);
+                }
+
+                if (isset($lineData['handling_movement_id'])) {
+                    StockMovement::where('id', $lineData['handling_movement_id'])->update(['handling_invoice_line_id' => $line->id]);
                 }
             }
 

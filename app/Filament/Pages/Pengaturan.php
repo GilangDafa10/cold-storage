@@ -3,12 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Models\Setting;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Form;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 
@@ -20,9 +21,11 @@ use Filament\Pages\Page;
  * ini dan meng-override config('print.*') supaya SEMUA PDF (Label Cage/
  * Tanda Terima/Surat Jalan/Invoice) otomatis ikut terupdate.
  *
- * SENGAJA cuma identitas perusahaan + margin cetak — TIDAK termasuk
- * "format penomoran dokumen" (di luar scope, lihat komentar migration
- * `create_settings_table`).
+ * Review 2 Y4 (2026-09-07): "format penomoran dokumen" (prefix Inbound
+ * Order/Outbound Order/Invoice) sekarang IKUT bisa diatur di sini juga
+ * — lihat section "Format Nomor Dokumen" di bawah & komentar lengkap di
+ * migration `add_document_number_prefixes_to_settings_table`. Cage ID
+ * SENGAJA TIDAK termasuk (formatnya dikunci, lihat CageIdGenerator).
  */
 class Pengaturan extends Page implements HasForms
 {
@@ -59,6 +62,7 @@ class Pengaturan extends Page implements HasForms
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
+            'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
         ]));
     }
 
@@ -82,20 +86,67 @@ class Pengaturan extends Page implements HasForms
                             ->label('Telepon')
                             ->tel()
                             ->maxLength(255),
-                        TextInput::make('company_logo_path')
-                            ->label('Logo (path/URL)')
-                            ->maxLength(255)
-                            ->helperText('Path absolut atau URL gambar logo, dibaca langsung apa adanya oleh dompdf. Kosongkan kalau belum ada logo — dokumen tetap cetak tanpa logo. (Upload file lewat form belum dibuat — berisiko kena masalah subpath production yang sama seperti aset lain, lihat PROGRESS.md.)'),
+                        // Review 2 O11 (2026-09-07): dulu TextInput path/URL
+                        // mentah (pemilik non-teknis tidak bisa masukin logo
+                        // sendiri) -- sekarang upload file betulan. Disimpan
+                        // sebagai path RELATIF terhadap disk 'public' (bukan
+                        // path absolut) -- portable lintas environment (dev
+                        // vs production checkout beda root filesystem, DB-nya
+                        // SAMA/shared, jadi path absolut yang disimpan salah
+                        // satu environment akan salah di environment lain).
+                        // Diresolve ke path absolut SAAT DIBACA untuk dompdf,
+                        // bukan saat disimpan -- lihat
+                        // AppServiceProvider::applySettingsOverridesToPrintConfig().
+                        // Route upload/preview Livewire perlu di-override
+                        // untuk subpath produksi juga (lihat AppServiceProvider
+                        // boot()) & storage:link WAJIB ada (lihat deploy.sh) --
+                        // dua hal yang belum pernah dikerjakan sebelum ini,
+                        // persis risiko yang disebut helper text lama.
+                        FileUpload::make('company_logo_path')
+                            ->label('Logo Perusahaan')
+                            ->image()
+                            ->imageEditor()
+                            ->disk('public')
+                            ->directory('company-logo')
+                            ->maxSize(2048)
+                            ->helperText('PNG/JPG, maks 2MB. Kosongkan kalau belum ada logo — dokumen tetap tercetak tanpa logo.'),
                     ])->columns(2),
 
+                // Review 2 O3: deskripsi section ini dulu menyebut
+                // "lihat config/print.php" (referensi file kode) -- catatan
+                // itu dipindah ke sini. Margin ini hasil override tabel
+                // `settings` terhadap default di config/print.php.
                 Section::make('Margin Cetak (mm)')
-                    ->description('Dipakai layout dasar dokumen A4 (Tanda Terima, Surat Jalan, Invoice) — bukan Label Cage (ukuran sticker beda, lihat config/print.php).')
+                    ->description('Dipakai untuk layout dokumen A4 (Tanda Terima, Surat Jalan, Invoice) — tidak berlaku untuk Label Cage (ukurannya beda, sticker bukan A4).')
                     ->schema([
                         TextInput::make('margin_top_mm')->label('Atas')->numeric()->minValue(0)->suffix('mm'),
                         TextInput::make('margin_right_mm')->label('Kanan')->numeric()->minValue(0)->suffix('mm'),
                         TextInput::make('margin_bottom_mm')->label('Bawah')->numeric()->minValue(0)->suffix('mm'),
                         TextInput::make('margin_left_mm')->label('Kiri')->numeric()->minValue(0)->suffix('mm'),
                     ])->columns(4),
+
+                // Review 2 Y4 (2026-09-07): prefix nomor dokumen -- format
+                // tanggal+urutan hariannya SENGAJA tetap (mis. "IN-260907-0001"),
+                // yang bisa diubah cuma bagian prefix di depan ("IN").
+                // Cage ID TIDAK ada di sini -- formatnya dikunci, dipakai
+                // sebagai isi barcode yang discan Scan Putaway/Pick/Gate-Out
+                // (lihat App\Services\CageIdGenerator).
+                Section::make('Format Nomor Dokumen')
+                    ->description('Prefix nomor otomatis (contoh: "IN" pada IN-260907-0001). Kosongkan untuk pakai default.')
+                    ->schema([
+                        TextInput::make('doc_prefix_inbound_order')
+                            ->label('Prefix Inbound Order')
+                            ->placeholder('IN')
+                            ->maxLength(10),
+                        TextInput::make('doc_prefix_outbound_order')
+                            ->label('Prefix Outbound Order')
+                            ->placeholder('OUT')
+                            ->maxLength(10),
+                        TextInput::make('doc_prefix_invoice')
+                            ->label('Prefix Invoice')
+                            ->placeholder('INV')
+                            ->maxLength(10),
+                    ])->columns(3),
             ])
             ->statePath('data');
     }

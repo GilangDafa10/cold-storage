@@ -1,4 +1,6 @@
 <x-filament-panels::page>
+    <x-laporan-tabs active="inbound" />
+
     {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh): ikon &
          judul "DRAFT" di bawah SEBELUMNYA tidak berwarna amber sama
          sekali -- text-warning-500/600 tidak ada di compiled CSS Filament

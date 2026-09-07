@@ -4,11 +4,11 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\InvoiceResource\Pages;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\RateCardMethod;
 use App\Services\InvoiceGenerationService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -72,11 +72,37 @@ class InvoiceResource extends Resource
                 Forms\Components\Placeholder::make('subtotal')
                     ->label('Subtotal')
                     ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->subtotal, 0, ',', '.') : null),
+                // Review 2 O9 (2026-09-07, keputusan user: nominal Rp):
+                // prd.md §9.2 "Admin bisa tambah baris manual ... dan beri
+                // diskon" -- field diskon-nya sendiri belum pernah ada
+                // sebelum ini (bisa diakali baris manual bernilai negatif,
+                // tapi itu bukan yang diminta & rawan salah input).
+                // Dikurangkan dari subtotal SEBELUM ppn (lihat
+                // Invoice::recalculateTotals()). Pola sama persis field
+                // ppn di bawah (live + afterStateUpdated).
+                Forms\Components\TextInput::make('diskon')
+                    ->label('Diskon (Rp)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->default(0)
+                    ->helperText('Nominal Rupiah, dikurangkan dari subtotal. Kosongkan bila tidak ada diskon.')
+                    ->live()
+                    ->afterStateUpdated(function (?Invoice $record, $state) {
+                        if ($record) {
+                            $record->update(['diskon' => $state]);
+                            $record->recalculateTotals();
+                        }
+                    }),
+                // Review 2 O3 (2026-09-07): helper text dulu mengutip
+                // "prd.md §12" (referensi dokumen internal) -- dipindah ke
+                // sini. Keputusan pemilik soal PPN 11% otomatis belum ada
+                // (prd.md §12 pertanyaan #4), jadi field ini isi manual,
+                // TIDAK auto-hitung 11%.
                 Forms\Components\TextInput::make('ppn')
                     ->label('PPN (Rp)')
                     ->numeric()
                     ->default(0)
-                    ->helperText('prd.md §12: PPN 11% belum diputuskan pemilik — isi manual kalau perlu.')
+                    ->helperText('Kosongkan bila invoice tidak dikenakan PPN.')
                     ->live()
                     ->afterStateUpdated(function (?Invoice $record, $state) {
                         if ($record) {
@@ -174,9 +200,34 @@ class InvoiceResource extends Resource
                             ->required(),
                     ])
                     ->action(function (array $data): void {
-                        $customer = Customer::findOrFail($data['customer_id']);
-                        $invoices = app(InvoiceGenerationService::class)
-                            ->generateForCustomer($customer, Carbon::parse($data['as_of']));
+                        // Review 2 R1 (2026-09-07): reviewer melaporkan tombol
+                        // ini "diam total" di browser sungguhan -- tidak ada
+                        // modal/invoice/notifikasi/error sama sekali, padahal
+                        // logic di InvoiceGenerationService sendiri lolos semua
+                        // test otomatis (termasuk lewat Livewire::test()). Tidak
+                        // bisa direproduksi ulang di sesi ini (browser tool tidak
+                        // tersedia) -- kemungkinan besar exception yang tertelan
+                        // diam-diam di suatu titik yang belum ketahuan. Try/catch
+                        // eksplisit ini memastikan APAPUN yang gagal di sini
+                        // sekarang WAJIB muncul sebagai notifikasi error yang
+                        // kelihatan user (bukan menghilang tanpa jejak lagi),
+                        // sesuai saran perbaikan di review.
+                        try {
+                            $customer = Customer::findOrFail($data['customer_id']);
+                            $invoices = app(InvoiceGenerationService::class)
+                                ->generateForCustomer($customer, Carbon::parse($data['as_of']));
+                        } catch (\Throwable $e) {
+                            report($e);
+
+                            Notification::make()
+                                ->title('Gagal generate invoice')
+                                ->body('Terjadi kesalahan saat memproses: '.$e->getMessage())
+                                ->danger()
+                                ->persistent()
+                                ->send();
+
+                            return;
+                        }
 
                         if ($invoices->isEmpty()) {
                             Notification::make()
@@ -195,11 +246,13 @@ class InvoiceResource extends Resource
                     }),
             ])
             ->actions([
-                Tables\Actions\Action::make('cetak')
-                    ->label('Cetak PDF')
-                    ->icon('heroicon-o-printer')
-                    ->url(fn (Invoice $record) => route('invoices.print', $record))
-                    ->openUrlInNewTab(),
+                CompanyIdentityWarning::confirmBeforePrint(
+                    Tables\Actions\Action::make('cetak')
+                        ->label('Cetak PDF')
+                        ->icon('heroicon-o-printer')
+                        ->url(fn (Invoice $record) => route('invoices.print', $record))
+                        ->openUrlInNewTab()
+                ),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([

@@ -1,4 +1,6 @@
 <x-filament-panels::page>
+    <x-invoicing-tabs active="jatuh-tempo-periode" />
+
     <div class="space-y-4">
         <p class="text-sm text-gray-500">
             Cage dengan tarif per periode (per palet/periode atau per kg/periode) yang periode 30 harinya

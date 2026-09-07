@@ -13,6 +13,11 @@ use Illuminate\Support\Collection;
  * lokasi kosong, stock berkurang. Tidak perlu pilih Outbound Order dulu --
  * security cukup scan cage apa pun yang lewat gate (App\Services\GateOutService
  * yang menentukan sah/tidaknya dari status cage itu sendiri).
+ *
+ * Review 2 R2 (2026-09-07): cage berstatus PARTIAL (sisa cage masih
+ * tersimpan di gudang) juga boleh lewat sini kalau ada baris pick-nya yang
+ * sudah discan tapi belum gate-out -- lihat komentar GateOutService untuk
+ * kenapa status/lokasi cage-nya sendiri TIDAK ikut berubah di kasus itu.
  */
 class ScanGateOut extends Page
 {

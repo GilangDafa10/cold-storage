@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\ProductResource\Pages;
-use App\Filament\Resources\ProductResource\RelationManagers;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Product;
 use Filament\Forms;
@@ -11,8 +10,6 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class ProductResource extends Resource
 {
@@ -69,9 +66,13 @@ class ProductResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->default('dus'),
+                // Review 2 O3 (2026-09-07): helper text dulu mengutip
+                // "prd.md §8.1" (referensi dokumen internal) -- dipindah ke
+                // sini. Kolom ini sumber angka "Pallet Denomination" di
+                // Laporan Stock by Location & Aging Stock.
                 Forms\Components\TextInput::make('pallet_denomination')
                     ->label('Pallet Denomination')
-                    ->helperText('Standar jumlah dus dalam satu palet (prd.md §8.1) — sumber kolom "Pallet Denomination" di Laporan Stock by Location & Aging Stock.')
+                    ->helperText('Jumlah dus standar dalam satu palet untuk produk ini.')
                     ->numeric()
                     ->integer()
                     ->minValue(1)

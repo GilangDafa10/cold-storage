@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Pages\PickList;
 use App\Filament\Resources\OutboundOrderResource\Pages;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Filament\Support\GuardedDelete;
 use App\Models\OutboundOrder;
 use App\Models\Product;
@@ -74,13 +75,18 @@ class OutboundOrderResource extends Resource
                     ->label('Baris SKU')
                     ->relationship()
                     ->schema([
+                        // Review 2 Y7 (2026-09-07): dulu cuma tampil kode
+                        // ("AYM-01"), sementara Penimbangan (layar A) sudah
+                        // tampil "AYM-01 — Ayam Fillet Beku" -- disamakan ke
+                        // versi yang lebih informatif itu (pola persis sama).
                         Forms\Components\Select::make('product_id')
                             ->label('Produk')
                             ->options(function (Forms\Get $get) {
                                 $customerId = $get('../../customer_id');
 
                                 return $customerId
-                                    ? Product::query()->where('customer_id', $customerId)->pluck('kode', 'id')
+                                    ? Product::query()->where('customer_id', $customerId)->get()
+                                        ->mapWithKeys(fn (Product $p) => [$p->id => "{$p->kode} — {$p->deskripsi}"])
                                     : [];
                             })
                             ->searchable()
@@ -179,7 +185,14 @@ class OutboundOrderResource extends Resource
                     ->color('gray')
                     ->requiresConfirmation()
                     ->modalHeading('Cetak Surat Jalan — DRAFT')
-                    ->modalDescription('Layout Surat Jalan ini belum diverifikasi ke form fisik asli (kertas ungu). Pastikan sudah cocok sebelum dipakai untuk transaksi resmi.')
+                    // Review 2 O5 (2026-09-07): kalau identitas perusahaan
+                    // (Pengaturan) masih kosong, tambahkan barisnya di sini
+                    // -- satu modal konfirmasi digabung, bukan dua modal
+                    // bertumpuk (Filament cuma dukung satu per action).
+                    ->modalDescription(fn () => collect([
+                        'Layout Surat Jalan ini belum diverifikasi ke form fisik asli (kertas ungu). Pastikan sudah cocok sebelum dipakai untuk transaksi resmi.',
+                        CompanyIdentityWarning::isIncomplete() ? CompanyIdentityWarning::modalDescription() : null,
+                    ])->filter()->implode(' '))
                     ->modalSubmitActionLabel('Ya, Lanjutkan Cetak')
                     ->url(fn (OutboundOrder $record) => route('outbound-orders.delivery-note', $record))
                     ->openUrlInNewTab(),

@@ -69,11 +69,59 @@ npm run build
 log "Ensuring public asset symlink for URL subpath exists"
 ln -sfn . public/cold-storage
 
+# Review 2 O11 (2026-09-07): public/storage (Laravel's standard symlink to
+# storage/app/public) NEVER existed here -- confirmed missing on this
+# checkout, and this step was never in deploy.sh either. Harmless as long
+# as nothing wrote to disk('public'), but the new Upload Logo field
+# (Pengaturan.php, FileUpload component) does exactly that -- without this,
+# uploaded logos save fine but 404 the moment anyone tries to actually view
+# them (same class of subpath/asset gotcha as the cold-storage symlink
+# above). `storage:link` is idempotent (skips silently if the symlink
+# already exists), safe to run every deploy like the other artisan commands
+# here.
+log "Ensuring public/storage symlink exists"
+php artisan storage:link
+
 log "Running migrations"
 php artisan migrate --force
 
 log "Clearing cached config/routes/views"
 php artisan optimize:clear
+
+# Review 2 O2 (2026-09-07): optimize:clear di atas membersihkan cache
+# config/routes/views SETIAP deploy, tapi TIDAK PERNAH diikuti perintah
+# yang membangunnya ulang -- artinya production selama ini jalan TANPA
+# cache sama sekali di request manapun. Laravel harus re-parse SEMUA
+# file config/*.php (termasuk baca ulang .env lewat vlucas/phpdotenv)
+# dan re-resolve seluruh route table dari nol di SETIAP request. Ini
+# kandidat kuat untuk keluhan review "semua dropdown pencarian butuh
+# 8-15 detik" -- database cuma berisi belasan baris (baca query manual
+# lewat tinker: ~47ms), jadi latency itu hampir pasti bukan soal query,
+# melainkan overhead bootstrap yang berulang di SETIAP request Livewire
+# (dan dropdown searchable ngirim 1 request per ketikan/buka). Ditambah
+# app ini di-serve lewat `php artisan serve` (server development bawaan
+# Laravel, single-threaded, BUKAN server produksi sungguhan seperti
+# php-fpm+nginx atau Octane -- lihat catatan lain di PROGRESS.md/Fase 0)
+# yang membuat overhead per-request ini terasa jauh lebih berat lagi.
+#
+# Fix: bangun ulang ketiga cache itu setelah dibersihkan. AMAN terhadap
+# override runtime yang sudah ada di app ini -- config:cache TIDAK
+# mencegah kode PHP mengubah config() saat runtime (AppServiceProvider
+# override config('filament.system_route_prefix') & config('print.*')
+# dari tabel `settings` tetap jalan tiap request, itu logic PHP biasa
+# yang tetap dieksekusi terlepas dari config di-cache atau tidak).
+# route:cache sudah dicoba manual lebih dulu di checkout lokal (closure
+# route termasuk redirect slug-lama-ke-baru) dan sukses tanpa error.
+#
+# ⚠️ WAJIB diverifikasi live setelah deploy pertama pakai baris ini --
+# kalau ada perilaku aneh (mis. env var yang dibaca lewat env() di luar
+# file config/*.php, yang diam-diam berhenti terbaca setelah config
+# di-cache), rollback dengan menghapus 3 baris `php artisan *:cache` di
+# bawah, JANGAN hapus optimize:clear di atasnya.
+log "Rebuilding config/routes/views cache"
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
 
 log "Restarting cold-storage (pm2)"
 pm2 restart "$PM2_NAME"

@@ -6,6 +6,10 @@ use App\CageStatus;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\CageResource\Pages\ViewCage;
+use App\Filament\Resources\CageResource\RelationManagers\StockMovementsRelationManager;
+use App\Filament\Resources\InboundOrderResource;
+use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
+use App\Filament\Resources\InboundOrderResource\RelationManagers\CagesRelationManager;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
@@ -78,10 +82,59 @@ class CageResourceTest extends TestCase
         $this->actingAs($driver)->get(CageResource::getUrl('view', ['record' => $cage]))->assertForbidden();
     }
 
+    /**
+     * Review 2 Y13 (2026-09-07): halaman "Cetak Label Cage" tersendiri
+     * dihapus -- fungsinya (cari cage, filter customer/inbound/status,
+     * tombol Cetak Label) SUDAH 100% ada di sini (Daftar Cage) sejak
+     * awal, cuma dobel. Dua test ini dipindah dari
+     * CetakLabelCageTest (dihapus) supaya cakupannya tidak hilang.
+     */
+    public function test_cetak_label_action_links_to_cage_label_route(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $cage = $this->makeCage();
+
+        Livewire::test(ListCages::class)
+            ->assertTableActionHasUrl('cetakLabel', route('cages.label', $cage), record: $cage);
+    }
+
+    public function test_customer_filter_narrows_results(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $customerA = Customer::create(['kode' => 'CA', 'nama' => 'Customer A']);
+        $customerB = Customer::create(['kode' => 'CB', 'nama' => 'Customer B']);
+
+        $cageA = $this->makeCage(['customer' => $customerA]);
+        $cageB = $this->makeCage(['customer' => $customerB]);
+
+        Livewire::test(ListCages::class)
+            ->filterTable('customer_id', $customerA->id)
+            ->assertCanSeeTableRecords([$cageA])
+            ->assertCanNotSeeTableRecords([$cageB]);
+    }
+
     public function test_no_create_or_edit_pages_are_registered(): void
     {
         $this->assertArrayNotHasKey('create', CageResource::getPages());
         $this->assertArrayNotHasKey('edit', CageResource::getPages());
+    }
+
+    /**
+     * Review 2 Y8 (2026-09-07): No. Inbound Order di Detail Cage dulu
+     * teks biasa -- penelusuran buntu di situ.
+     */
+    public function test_view_page_links_no_inbound_order_to_its_edit_page(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $cage = $this->makeCage();
+
+        $response = $this->get(CageResource::getUrl('view', ['record' => $cage]));
+
+        $response->assertSuccessful();
+        $response->assertSee(InboundOrderResource::getUrl('edit', ['record' => $cage->inbound_id]), false);
     }
 
     public function test_view_page_shows_movement_history_relation_manager(): void
@@ -94,7 +147,7 @@ class CageResourceTest extends TestCase
             'tanggal' => now(), 'ref_type' => InboundOrder::class, 'ref_id' => $cage->inbound_id,
         ]);
 
-        Livewire::test(\App\Filament\Resources\CageResource\RelationManagers\StockMovementsRelationManager::class, [
+        Livewire::test(StockMovementsRelationManager::class, [
             'ownerRecord' => $cage,
             'pageClass' => ViewCage::class,
         ])->assertCanSeeTableRecords($cage->stockMovements);
@@ -111,9 +164,9 @@ class CageResourceTest extends TestCase
         $order = InboundOrder::create(['customer_id' => Customer::create(['kode' => 'C1', 'nama' => 'PT Uji'])->id, 'tanggal' => now()]);
         $cage = $this->makeCage(['inboundOrder' => $order]);
 
-        Livewire::test(\App\Filament\Resources\InboundOrderResource\RelationManagers\CagesRelationManager::class, [
+        Livewire::test(CagesRelationManager::class, [
             'ownerRecord' => $order,
-            'pageClass' => \App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder::class,
+            'pageClass' => EditInboundOrder::class,
         ])->assertCanSeeTableRecords([$cage]);
     }
 }

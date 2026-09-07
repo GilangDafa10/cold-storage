@@ -2,18 +2,16 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\CetakLabelCage;
 use App\Filament\Pages\LaporanAgingStock;
 use App\Filament\Pages\LaporanInbound;
 use App\Filament\Pages\LaporanJatuhTempoPeriode;
 use App\Filament\Pages\LaporanMovementLog;
 use App\Filament\Pages\LaporanOkupansi;
 use App\Filament\Pages\LaporanOutbound;
-use App\Filament\Pages\LaporanOverview;
 use App\Filament\Pages\LaporanStockByLocation;
 use App\Filament\Pages\LogAktivitas;
-use App\Filament\Pages\Penimbangan;
 use App\Filament\Pages\Pengaturan;
+use App\Filament\Pages\Penimbangan;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\User;
@@ -36,7 +34,6 @@ class Section3UrlConsistencyTest extends TestCase
     {
         return [
             'Penimbangan' => [Penimbangan::class, 'penimbangan', 'weighing'],
-            'CetakLabelCage' => [CetakLabelCage::class, 'cetak-label-cage', 'cage-labels'],
             'LaporanAgingStock' => [LaporanAgingStock::class, 'laporan-aging-stock', 'aging-stock-report'],
             'LaporanInbound' => [LaporanInbound::class, 'laporan-inbound', 'inbound-report'],
             'LaporanMovementLog' => [LaporanMovementLog::class, 'laporan-movement-log', 'movement-log'],
@@ -44,7 +41,6 @@ class Section3UrlConsistencyTest extends TestCase
             'LaporanOutbound' => [LaporanOutbound::class, 'laporan-outbound', 'outbound-report'],
             'LaporanStockByLocation' => [LaporanStockByLocation::class, 'laporan-stock-by-location', 'stock-by-location-report'],
             'LaporanJatuhTempoPeriode' => [LaporanJatuhTempoPeriode::class, 'laporan-jatuh-tempo-periode', 'billing-period-due'],
-            'LaporanOverview' => [LaporanOverview::class, 'laporan-overview', 'reports-overview'],
             'Pengaturan' => [Pengaturan::class, 'pengaturan', 'settings'],
             'LogAktivitas' => [LogAktivitas::class, 'log-aktivitas', 'activity-log'],
         ];
@@ -77,5 +73,54 @@ class Section3UrlConsistencyTest extends TestCase
 
         $this->get("/outbound-orders/{$order->id}/surat-jalan")
             ->assertRedirect(route('outbound-orders.delivery-note', $order));
+    }
+
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function removedPageRedirectProvider(): array
+    {
+        return [
+            'cetak-label-cage (Indonesia)' => ['cetak-label-cage', 'cages'],
+            'cage-labels (Inggris)' => ['cage-labels', 'cages'],
+            'laporan-overview (Indonesia)' => ['laporan-overview', 'stock-by-location-report'],
+            'reports-overview (Inggris)' => ['reports-overview', 'stock-by-location-report'],
+        ];
+    }
+
+    /**
+     * Review 2 Y13 (2026-09-07): beda dari test slug di atas (rename,
+     * tujuan tetap ada) -- 4 halaman ini DIHAPUS TOTAL, jadi bookmark
+     * lama diarahkan ke halaman PENGGANTI (Cetak Label Cage -> Daftar
+     * Cage, Laporan Overview -> pintu masuk baru grup Laporan), bukan
+     * 404 mentah.
+     */
+    #[DataProvider('removedPageRedirectProvider')]
+    public function test_removed_page_old_url_redirects_to_its_replacement(string $oldSlug, string $replacementSlug): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $this->get("cold-storage/admin/{$oldSlug}")
+            ->assertRedirect("cold-storage/admin/{$replacementSlug}");
+    }
+
+    /** @return array<int, array{0: string}> */
+    public static function removedOverviewPageProvider(): array
+    {
+        return [
+            ['inbound-overview'], ['putaway-overview'], ['outbound-overview'],
+            ['invoicing-overview'], ['master-data-overview'],
+        ];
+    }
+
+    /**
+     * 5 halaman Overview lain (bukan Laporan) tidak punya "pengganti"
+     * satu-ke-satu yang jelas -- diarahkan ke Home saja, bukan 404.
+     */
+    #[DataProvider('removedOverviewPageProvider')]
+    public function test_removed_overview_page_old_url_redirects_to_home(string $oldSlug): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $this->get("cold-storage/admin/{$oldSlug}")
+            ->assertRedirect('cold-storage/admin');
     }
 }

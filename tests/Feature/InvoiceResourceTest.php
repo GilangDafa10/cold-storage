@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Resources\CageResource;
 use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
 use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
@@ -15,6 +16,7 @@ use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\User;
 use App\RateCardMethod;
+use App\Services\InvoiceGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -73,6 +75,91 @@ class InvoiceResourceTest extends TestCase
 
         $this->assertSame(1, Invoice::count());
         $this->assertSame('draft', Invoice::first()->status);
+    }
+
+    /**
+     * Review 2 Y11 (2026-09-07): "Invoice tidak punya link ke cage/
+     * movement yang ditagih -- kalau customer protes tagihan, admin
+     * tidak bisa menelusuri dari invoice ke data sumbernya." Kolom
+     * "Cage" baru di baris tagihan sekarang link langsung ke detail
+     * cage sumbernya.
+     */
+    public function test_invoice_line_links_to_its_source_cage(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+        $line = $invoice->lines()->firstOrFail();
+        $cage = Cage::where('cage_id', 'CG-TEST-1')->firstOrFail();
+
+        $this->assertSame($cage->id, $line->sourceCage()?->id);
+
+        $component = Livewire::test(LinesRelationManager::class, [
+            'ownerRecord' => $invoice,
+            'pageClass' => EditInvoice::class,
+        ])
+            ->assertTableColumnStateSet('cage', 'CG-TEST-1', $line);
+
+        $html = $component->html();
+        $this->assertStringContainsString(CageResource::getUrl('view', ['record' => $cage]), $html);
+    }
+
+    public function test_manual_line_shows_no_cage_link(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+
+        Livewire::test(LinesRelationManager::class, [
+            'ownerRecord' => $invoice,
+            'pageClass' => EditInvoice::class,
+        ])
+            ->callTableAction('create', data: [
+                'deskripsi' => 'Biaya lain-lain',
+                'qty' => 1,
+                'satuan' => 'item',
+                'tarif' => 10000,
+                'jumlah' => 10000,
+            ]);
+
+        $manualLine = $invoice->lines()->where('deskripsi', 'Biaya lain-lain')->firstOrFail();
+
+        $this->assertNull($manualLine->sourceCage());
+    }
+
+    public function test_generate_invoice_action_shows_error_notification_instead_of_failing_silently(): void
+    {
+        // Review 2 R1 (2026-09-07): reviewer melaporkan tombol "Generate
+        // Invoice Bulanan" diam total di browser -- tidak ada modal,
+        // invoice, notifikasi, ATAU error. Tidak bisa direproduksi ulang
+        // lewat test (kemungkinan besar isu level browser/JS di produksi,
+        // di luar jangkauan PHPUnit), tapi perbaikan minimal yang WAJIB
+        // benar terlepas dari akar masalahnya: kalau proses generate
+        // gagal karena APAPUN, harus ada notifikasi error yang kelihatan
+        // user, bukan menghilang tanpa jejak. Test ini memaksa
+        // InvoiceGenerationService melempar exception (mock), lalu
+        // memastikan action-nya menangkap itu dan mengirim notifikasi
+        // "danger" -- bukan meneruskan exception mentah ke Livewire.
+        $this->mock(InvoiceGenerationService::class, function ($mock) {
+            $mock->shouldReceive('generateForCustomer')->andThrow(new \RuntimeException('DB sedang tidak bisa dihubungi'));
+        });
+
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ])
+            ->assertNotified();
+
+        $this->assertSame(0, Invoice::count(), 'invoice tidak boleh terbuat sebagian kalau proses generate gagal di tengah jalan');
     }
 
     public function test_table_shows_human_readable_metode_and_status_labels(): void
@@ -163,6 +250,54 @@ class InvoiceResourceTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\d,\d{3}\.\d{2}/', $html);
     }
 
+    /**
+     * Review 2 O9 (2026-09-07, keputusan user: nominal Rp): field diskon
+     * baru -- pola SAMA PERSIS dengan field ppn (live + afterStateUpdated,
+     * langsung update DB & recalculateTotals() begitu diisi, bukan
+     * nunggu tombol Save resource).
+     */
+    public function test_setting_diskon_recalculates_total_subtracted_before_ppn(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+        $subtotal = (float) $invoice->subtotal;
+
+        Livewire::test(EditInvoice::class, ['record' => $invoice->getRouteKey()])
+            ->set('data.diskon', 50000);
+
+        $invoice->refresh();
+        $this->assertEquals(50000, (float) $invoice->diskon);
+        $this->assertEquals($subtotal - 50000, (float) $invoice->total);
+    }
+
+    public function test_print_pdf_shows_diskon_line_only_when_greater_than_zero(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+        $invoice->load(['customer', 'lines']);
+
+        $htmlWithoutDiskon = view('pdf.invoice', ['invoice' => $invoice])->render();
+        $this->assertStringNotContainsString('Diskon', $htmlWithoutDiskon);
+
+        $invoice->update(['diskon' => 75000]);
+        $invoice->recalculateTotals();
+        $invoice->refresh()->load(['customer', 'lines']);
+
+        $htmlWithDiskon = view('pdf.invoice', ['invoice' => $invoice])->render();
+        $this->assertStringContainsString('Diskon', $htmlWithDiskon);
+        $this->assertStringContainsString('Rp 75.000', $htmlWithDiskon);
+    }
+
     public function test_adding_manual_line_recalculates_total(): void
     {
         Livewire::test(ListInvoices::class)
@@ -176,7 +311,7 @@ class InvoiceResourceTest extends TestCase
 
         Livewire::test(LinesRelationManager::class, [
             'ownerRecord' => $invoice,
-            'pageClass' => \App\Filament\Resources\InvoiceResource\Pages\EditInvoice::class,
+            'pageClass' => EditInvoice::class,
         ])
             ->callTableAction('create', data: [
                 'deskripsi' => 'Biaya handling',
