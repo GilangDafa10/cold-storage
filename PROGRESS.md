@@ -695,6 +695,21 @@ Bug ini baru pernah kepicu di deploy ini karena `route:cache` (fix O2, di PR yan
 
 **Masih perlu tindakan MANUAL dari user**: (a) review & merge PR fix ini, (b) pastikan deploy berikutnya benar-benar sukses sampai `curl .../up` (health check di akhir `deploy.sh`), (c) koordinasi dengan Faisal untuk baca `/home/faisal/cold-storage/.env` — konfirmasi `DB_*` yang sesungguhnya dipakai production, supaya "semua tabel 0 baris" bisa dipastikan penyebabnya.
 
+### ⚠️ Update: fix pertama (PR #69) TERNYATA TIDAK CUKUP — deploy gagal lagi identik, root cause sesungguhnya baru ketemu di percobaan kedua
+
+PR #69 di-merge (commit `23a82ff`), tapi deploy berikutnya (2026-09-07 10:11 WIB, run `34110169689`) **gagal lagi dengan error PERSIS SAMA**. Root cause fix pertama (`Route::getByName()` dibungkus `$this->app->booted()`, asumsi: kalau dijalankan setelah SEMUA provider selesai boot, pasti nemu route Livewire yang sudah ada) — asumsinya SALAH, dibuktikan lewat debug langsung (`error_log` sementara di kode + vendor, dihapus lagi setelah selesai):
+
+`Route::getByName()` baca dari `nameList`, sebuah **index terpisah** dari daftar route yang sesungguhnya — index ini cuma keisi ulang lewat `$routes->refreshNameLookups()`, dan Laravel sendiri baru memanggil itu lewat **`booted()` callback juga** (`Illuminate\Foundation\Support\Providers\RouteServiceProvider::boot()`, dipakai lewat `bootstrap/app.php`'s `withRouting()`). `bootedCallbacks` di `Illuminate\Foundation\Application` di-fire FIFO berdasar urutan REGISTER, bukan dijamin urutan tertentu — dan punya kita ternyata terdaftar LEBIH DULU dari punya Laravel. Hasilnya: `getByName()` SELALU `null` di momen closure kita jalan, padahal route Livewire sudah fisik ada di koleksi — jatuh ke fallback (daftar route baru) — dobel lagi, error sama persis.
+
+**Kenapa test PR #69 tidak menjaring ini**: test manggil `(new AppServiceProvider($this->app))->boot()` SECARA MANUAL, SETELAH app test sudah selesai boot SEKALI secara alami (dengan `APP_URL` tanpa subpath dari `phpunit.xml`, jadi blok subpath tidak pernah aktif di boot asli itu) — di titik itu `nameList` SUDAH ke-refresh oleh siklus boot asli. Manggil `boot()` lagi secara manual cuma menguji ulang di atas state yang sudah "bersih", tidak pernah benar-benar menguji urutan `bootedCallbacks` yang sesungguhnya terjadi kalau subpath aktif SEJAK AWAL boot (kondisi production yang sebenarnya).
+
+**Fix final (terverifikasi manual lewat `route:cache` SUNGGUHAN, bukan cuma test)**:
+1. `retargetLivewireFileRoute()` tidak lagi pakai `Route::getByName()` — sekarang **iterasi langsung** semua route dan baca `$route->getName()` dari objeknya sendiri (properti biasa, langsung ke-update begitu `->name()` dipanggil, TIDAK lewat index terpisah yang bisa basi).
+2. Test `AppServiceProviderUrlSubpathTest` ditulis ulang: test utama sekarang benar-benar **boot aplikasi baru dari nol** (`require bootstrap/app.php` + bootstrap console kernel, persis `RouteCacheCommand::getFreshApplication()`) dengan `APP_URL` subpath aktif **sejak awal**, bukan simulasi manggil `boot()` dua kali. Ini satu-satunya cara jujur menguji urutan `bootedCallbacks` yang sesungguhnya.
+3. **Diverifikasi manual di luar test suite juga** (paling penting): `.env` lokal di-set sementara ke `APP_URL` dengan subpath, jalankan `php artisan config:cache && php artisan route:cache && php artisan view:cache` — SEBELUM fix: gagal dengan error identik production. SETELAH fix: ketiganya sukses. `.env` & cache lokal dikembalikan setelahnya.
+
+**Pelajaran**: dua percobaan pertama SAMA-SAMA lolos test lokal tapi gagal di production, karena test-nya menyimulasikan skenario alih-alih benar-benar mereproduksi urutan boot & timing cache yang sesungguhnya. Verifikasi paling dapat diandalkan untuk kelas bug ini ternyata menjalankan command aslinya (`route:cache`) langsung, bukan cuma lewat PHPUnit.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
