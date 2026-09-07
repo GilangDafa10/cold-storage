@@ -84,6 +84,73 @@ class ScanGateOutTest extends TestCase
         $this->assertNull($cage->location_id);
     }
 
+    protected function makePartiallyPickedCage(): Cage
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $location = Location::create(['kode' => 'A-01-1', 'chamber' => 'A']);
+
+        // Sisa 10 dus MASIH tersimpan di A-01-1 -- 15 dus lainnya sudah
+        // dipick & mau naik truk (kasus persis R2: CG-260820-0001 di
+        // review, ambil 15 dari 25 dus).
+        $cage = Cage::create([
+            'cage_id' => 'CG-TEST-1',
+            'barcode' => 'CG-TEST-1',
+            'inbound_id' => $inbound->id,
+            'product_id' => $product->id,
+            'customer_id' => $customer->id,
+            'jumlah_dus_awal' => 25,
+            'jumlah_dus_sisa' => 10,
+            'pallet_type_id' => $palletType->id,
+            'gross_kg' => 220,
+            'tare_kg' => 20,
+            'net_kg' => 200,
+            'lot_no' => 'LOT1',
+            'status' => CageStatus::PARTIAL->value,
+            'location_id' => $location->id,
+            'tgl_masuk' => now()->subDays(5),
+        ]);
+
+        $order = OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 15, 'uom' => 'dus']);
+        Pick::create([
+            'outbound_id' => $order->id,
+            'outbound_line_id' => $line->id,
+            'cage_id' => $cage->id,
+            'dus_rencana' => 15,
+            'dus_aktual' => 15,
+            'net_kg_keluar' => 300,
+            'gross_kg_sisa' => 220,
+            'net_kg_sisa' => 200,
+            'picked_by' => auth()->id(),
+            'picked_at' => now(),
+        ]);
+
+        return $cage;
+    }
+
+    public function test_scan_partially_picked_cage_completes_gate_out_for_that_pick_without_emptying_cage(): void
+    {
+        // Review 2 R2 (2026-09-07, keputusan user -- opsi minimal): cage
+        // yang statusnya PARTIAL (masih ada sisa stock di gudang) harus
+        // tetap bisa gate-out untuk porsi yang SUDAH dipick, tanpa
+        // menganggap seluruh cage keluar.
+        $cage = $this->makePartiallyPickedCage();
+
+        Livewire::test(ScanGateOut::class)
+            ->call('scan', 'CG-TEST-1')
+            ->assertSet('status', 'success');
+
+        $cage->refresh();
+        $this->assertSame(CageStatus::PARTIAL, $cage->status, 'cage TIDAK boleh jadi OUT -- sisa 10 dus masih fisik di gudang');
+        $this->assertNotNull($cage->location_id, 'lokasi cage TIDAK boleh dikosongkan -- sisa stock masih di sana');
+
+        $pick = Pick::where('cage_id', $cage->id)->firstOrFail();
+        $this->assertNotNull($pick->gateout_at, 'baris pick yang naik truk tetap harus tercatat gate-out');
+    }
+
     public function test_scan_unknown_barcode_shows_error(): void
     {
         Livewire::test(ScanGateOut::class)

@@ -8,7 +8,6 @@ use App\Models\Customer;
 use App\Models\Invoice;
 use App\RateCardMethod;
 use App\Services\InvoiceGenerationService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -174,9 +173,34 @@ class InvoiceResource extends Resource
                             ->required(),
                     ])
                     ->action(function (array $data): void {
-                        $customer = Customer::findOrFail($data['customer_id']);
-                        $invoices = app(InvoiceGenerationService::class)
-                            ->generateForCustomer($customer, Carbon::parse($data['as_of']));
+                        // Review 2 R1 (2026-09-07): reviewer melaporkan tombol
+                        // ini "diam total" di browser sungguhan -- tidak ada
+                        // modal/invoice/notifikasi/error sama sekali, padahal
+                        // logic di InvoiceGenerationService sendiri lolos semua
+                        // test otomatis (termasuk lewat Livewire::test()). Tidak
+                        // bisa direproduksi ulang di sesi ini (browser tool tidak
+                        // tersedia) -- kemungkinan besar exception yang tertelan
+                        // diam-diam di suatu titik yang belum ketahuan. Try/catch
+                        // eksplisit ini memastikan APAPUN yang gagal di sini
+                        // sekarang WAJIB muncul sebagai notifikasi error yang
+                        // kelihatan user (bukan menghilang tanpa jejak lagi),
+                        // sesuai saran perbaikan di review.
+                        try {
+                            $customer = Customer::findOrFail($data['customer_id']);
+                            $invoices = app(InvoiceGenerationService::class)
+                                ->generateForCustomer($customer, Carbon::parse($data['as_of']));
+                        } catch (\Throwable $e) {
+                            report($e);
+
+                            Notification::make()
+                                ->title('Gagal generate invoice')
+                                ->body('Terjadi kesalahan saat memproses: '.$e->getMessage())
+                                ->danger()
+                                ->persistent()
+                                ->send();
+
+                            return;
+                        }
 
                         if ($invoices->isEmpty()) {
                             Notification::make()

@@ -15,6 +15,7 @@ use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\User;
 use App\RateCardMethod;
+use App\Services\InvoiceGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -73,6 +74,33 @@ class InvoiceResourceTest extends TestCase
 
         $this->assertSame(1, Invoice::count());
         $this->assertSame('draft', Invoice::first()->status);
+    }
+
+    public function test_generate_invoice_action_shows_error_notification_instead_of_failing_silently(): void
+    {
+        // Review 2 R1 (2026-09-07): reviewer melaporkan tombol "Generate
+        // Invoice Bulanan" diam total di browser -- tidak ada modal,
+        // invoice, notifikasi, ATAU error. Tidak bisa direproduksi ulang
+        // lewat test (kemungkinan besar isu level browser/JS di produksi,
+        // di luar jangkauan PHPUnit), tapi perbaikan minimal yang WAJIB
+        // benar terlepas dari akar masalahnya: kalau proses generate
+        // gagal karena APAPUN, harus ada notifikasi error yang kelihatan
+        // user, bukan menghilang tanpa jejak. Test ini memaksa
+        // InvoiceGenerationService melempar exception (mock), lalu
+        // memastikan action-nya menangkap itu dan mengirim notifikasi
+        // "danger" -- bukan meneruskan exception mentah ke Livewire.
+        $this->mock(InvoiceGenerationService::class, function ($mock) {
+            $mock->shouldReceive('generateForCustomer')->andThrow(new \RuntimeException('DB sedang tidak bisa dihubungi'));
+        });
+
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ])
+            ->assertNotified();
+
+        $this->assertSame(0, Invoice::count(), 'invoice tidak boleh terbuat sebagian kalau proses generate gagal di tengah jalan');
     }
 
     public function test_table_shows_human_readable_metode_and_status_labels(): void
@@ -176,7 +204,7 @@ class InvoiceResourceTest extends TestCase
 
         Livewire::test(LinesRelationManager::class, [
             'ownerRecord' => $invoice,
-            'pageClass' => \App\Filament\Resources\InvoiceResource\Pages\EditInvoice::class,
+            'pageClass' => EditInvoice::class,
         ])
             ->callTableAction('create', data: [
                 'deskripsi' => 'Biaya handling',

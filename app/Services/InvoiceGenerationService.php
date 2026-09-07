@@ -9,7 +9,6 @@ use App\Models\Invoice;
 use App\Models\RateCard;
 use App\Models\StockMovement;
 use App\RateCardMethod;
-use App\Services\ActivityLogger;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,8 +30,8 @@ class InvoiceGenerationService
 
     /**
      * @return Collection<int, Invoice> invoice baru yang dibuat -- kosong
-     *         kalau tidak ada yang perlu ditagih (semua periode/movement
-     *         yang berlaku sudah ditagih sebelumnya).
+     *                                  kalau tidak ada yang perlu ditagih (semua periode/movement
+     *                                  yang berlaku sudah ditagih sebelumnya).
      */
     public function generateForCustomer(Customer $customer, ?Carbon $asOf = null): Collection
     {
@@ -88,7 +87,23 @@ class InvoiceGenerationService
                 continue;
             }
 
-            $periodsDue = $this->calc->periodsDueAsOf($cage->tgl_masuk, $asOf);
+            // Review 2 R4 (2026-09-07): cage yang sudah keluar (tgl_keluar
+            // terisi) TIDAK boleh dijadwalkan periode baru yang mulai
+            // SETELAH tanggal keluarnya -- kalau dibiarkan pakai $asOf
+            // global (mis. "hari ini"), sistem terus membuat
+            // billing_periods baru untuk cage yang barangnya sudah tidak
+            // ada di gudang. Pakai tgl_keluar sebagai "as of" khusus cage
+            // ini (dibatasi tidak boleh lewat $asOf juga, walau harusnya
+            // tgl_keluar cage yang sudah OUT selalu <= hari ini). Periode
+            // yang SEDANG BERJALAN saat barang keluar tetap ditagih penuh
+            // (prd.md §9.1a, tidak ada refund) -- itu tetap kehitung normal
+            // karena periodsDueAsOf(tgl_masuk, tgl_keluar) mengembalikan
+            // periode itu, bukan periode sebelumnya.
+            $effectiveAsOf = $cage->tgl_keluar
+                ? Carbon::parse($cage->tgl_keluar)->min($asOf)
+                : $asOf;
+
+            $periodsDue = $this->calc->periodsDueAsOf($cage->tgl_masuk, $effectiveAsOf);
             $alreadyBilled = $cage->billingPeriods()->pluck('periode_ke')->all();
 
             for ($periodeKe = 1; $periodeKe <= $periodsDue; $periodeKe++) {

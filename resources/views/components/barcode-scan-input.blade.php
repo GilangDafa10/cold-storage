@@ -305,11 +305,24 @@
         --}}
         <label class="block text-base font-semibold mb-4">{{ $label }}</label>
 
+        {{--
+            Review 2 R3 (2026-09-07): x-init dulu langsung
+            "$refs.scanInput.focus()" di elemen yang sama dengan x-ref
+            itu sendiri -- Alpine memproses x-init SEBELUM x-ref
+            terdaftar untuk elemen itu, jadi $refs.scanInput masih
+            undefined saat x-init jalan (TypeError, terulang tiap
+            reload). Efeknya: input TIDAK pernah ke-fokus otomatis di
+            page load, jadi scan cepat (scanner HID ketik+Enter dalam
+            hitungan puluhan ms) tidak masuk ke input sama sekali --
+            baru "berhasil" kalau ada jeda yang kebetulan memberi waktu
+            elemen lain memicu fokus. Dibungkus $nextTick supaya
+            berjalan setelah Alpine selesai mendaftarkan x-ref.
+        --}}
         {{-- Input HID / fallback manual -- CARA UTAMA, fokus otomatis --}}
         <input
             x-show="!cameraOpen"
             x-ref="scanInput"
-            x-init="$refs.scanInput.focus()"
+            x-init="$nextTick(() => $refs.scanInput.focus())"
             @keydown.enter.prevent="submit($event.target)"
             @blur="setTimeout(() => $refs.scanInput.focus(), 100)"
             type="text"

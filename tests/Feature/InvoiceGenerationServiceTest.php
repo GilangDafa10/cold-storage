@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Models\BillingPeriod;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Invoice;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\RateCard;
@@ -80,7 +82,7 @@ class InvoiceGenerationServiceTest extends TestCase
         $this->assertEquals(150000, $invoice->subtotal);
         $this->assertEquals(150000, $invoice->total);
 
-        $billingPeriod = \App\Models\BillingPeriod::where('cage_id', $cage->id)->where('periode_ke', 1)->firstOrFail();
+        $billingPeriod = BillingPeriod::where('cage_id', $cage->id)->where('periode_ke', 1)->firstOrFail();
         $this->assertTrue($billingPeriod->tgl_mulai->isSameDay(Carbon::parse('2026-05-05')));
         $this->assertTrue($billingPeriod->tgl_selesai->isSameDay(Carbon::parse('2026-06-03')));
     }
@@ -110,7 +112,7 @@ class InvoiceGenerationServiceTest extends TestCase
         $this->assertCount(1, $invoices);
         $this->assertSame(1, $invoices->first()->lines()->count());
         $this->assertDatabaseHas('billing_periods', ['cage_id' => $cage->id, 'periode_ke' => 2]);
-        $this->assertSame(2, \App\Models\BillingPeriod::where('cage_id', $cage->id)->count());
+        $this->assertSame(2, BillingPeriod::where('cage_id', $cage->id)->count());
     }
 
     public function test_regenerating_same_day_does_not_duplicate_billing(): void
@@ -130,7 +132,7 @@ class InvoiceGenerationServiceTest extends TestCase
         $invoicesSecondRun = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
 
         $this->assertCount(0, $invoicesSecondRun, 'tidak ada yang perlu ditagih lagi -- periode 1 sudah tertagih');
-        $this->assertSame(1, \App\Models\Invoice::count());
+        $this->assertSame(1, Invoice::count());
     }
 
     public function test_cage_already_out_still_continues_being_billed_no_refund(): void
@@ -151,6 +153,40 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $this->assertCount(1, $invoices);
         $this->assertEquals(150000, $invoices->first()->subtotal);
+    }
+
+    public function test_cage_out_before_next_period_starts_is_not_billed_for_periods_after_it_left(): void
+    {
+        // Review 2 R4 (2026-09-07): cage keluar 20 Mei (masih di dalam
+        // periode 1, 5 Mei-3 Juni) tapi invoice baru di-generate jauh
+        // belakangan (7 September) -- dulu ini SALAH membuat periode 2, 3,
+        // 4, dst sampai tanggal generate ($asOf), padahal barangnya sudah
+        // tidak ada di gudang sejak 20 Mei. Sekarang cuma boleh periode 1
+        // (periode yang sedang berjalan SAAT keluar, ditagih penuh sesuai
+        // prd.md §9.1a -- tidak ada refund), TIDAK ada periode setelahnya.
+        $cage = $this->makeCage([
+            'status' => CageStatus::OUT->value,
+            'jumlah_dus_sisa' => 0,
+            'net_kg' => 0,
+            'location_id' => null,
+            'tgl_keluar' => Carbon::parse('2026-05-20'),
+        ]);
+        RateCard::create([
+            'customer_id' => $this->customer->id,
+            'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'tarif' => 150000,
+            'minimum' => 0,
+            'biaya_handling' => 0,
+        ]);
+
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-09-07'));
+
+        $this->assertCount(1, $invoices);
+        $this->assertSame(1, $invoices->first()->lines()->count());
+        $this->assertEquals(150000, $invoices->first()->subtotal, 'cuma 1 periode (yang sedang berjalan saat keluar), bukan berkali-kali sampai tanggal generate');
+        $this->assertSame(1, BillingPeriod::where('cage_id', $cage->id)->count());
+        $this->assertDatabaseMissing('billing_periods', ['cage_id' => $cage->id, 'periode_ke' => 2]);
     }
 
     public function test_per_kg_periode_bills_based_on_current_net_kg(): void
