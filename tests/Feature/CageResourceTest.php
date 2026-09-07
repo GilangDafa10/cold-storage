@@ -7,6 +7,7 @@ use App\Filament\Resources\CageResource;
 use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\CageResource\Pages\ViewCage;
 use App\Filament\Resources\CageResource\RelationManagers\StockMovementsRelationManager;
+use App\Filament\Resources\InboundOrderResource;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use App\Filament\Resources\InboundOrderResource\RelationManagers\CagesRelationManager;
 use App\Models\Cage;
@@ -118,6 +119,22 @@ class CageResourceTest extends TestCase
     {
         $this->assertArrayNotHasKey('create', CageResource::getPages());
         $this->assertArrayNotHasKey('edit', CageResource::getPages());
+    }
+
+    /**
+     * Review 2 Y8 (2026-09-07): No. Inbound Order di Detail Cage dulu
+     * teks biasa -- penelusuran buntu di situ.
+     */
+    public function test_view_page_links_no_inbound_order_to_its_edit_page(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $cage = $this->makeCage();
+
+        $response = $this->get(CageResource::getUrl('view', ['record' => $cage]));
+
+        $response->assertSuccessful();
+        $response->assertSee(InboundOrderResource::getUrl('edit', ['record' => $cage->inbound_id]), false);
     }
 
     public function test_view_page_shows_movement_history_relation_manager(): void

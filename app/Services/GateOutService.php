@@ -80,6 +80,9 @@ class GateOutService
 
             ActivityLogger::record('outbound.gate_out', 'picks', $pick->id);
 
+            // Review 2 Y2 (2026-09-07): lihat OutboundOrder::syncStatusFromPicks().
+            $pick->outboundOrder?->syncStatusFromPicks();
+
             return $pick->fresh();
         });
     }

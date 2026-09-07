@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Resources\CageResource;
 use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
 use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
@@ -74,6 +75,64 @@ class InvoiceResourceTest extends TestCase
 
         $this->assertSame(1, Invoice::count());
         $this->assertSame('draft', Invoice::first()->status);
+    }
+
+    /**
+     * Review 2 Y11 (2026-09-07): "Invoice tidak punya link ke cage/
+     * movement yang ditagih -- kalau customer protes tagihan, admin
+     * tidak bisa menelusuri dari invoice ke data sumbernya." Kolom
+     * "Cage" baru di baris tagihan sekarang link langsung ke detail
+     * cage sumbernya.
+     */
+    public function test_invoice_line_links_to_its_source_cage(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+        $line = $invoice->lines()->firstOrFail();
+        $cage = Cage::where('cage_id', 'CG-TEST-1')->firstOrFail();
+
+        $this->assertSame($cage->id, $line->sourceCage()?->id);
+
+        $component = Livewire::test(LinesRelationManager::class, [
+            'ownerRecord' => $invoice,
+            'pageClass' => EditInvoice::class,
+        ])
+            ->assertTableColumnStateSet('cage', 'CG-TEST-1', $line);
+
+        $html = $component->html();
+        $this->assertStringContainsString(CageResource::getUrl('view', ['record' => $cage]), $html);
+    }
+
+    public function test_manual_line_shows_no_cage_link(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+
+        Livewire::test(LinesRelationManager::class, [
+            'ownerRecord' => $invoice,
+            'pageClass' => EditInvoice::class,
+        ])
+            ->callTableAction('create', data: [
+                'deskripsi' => 'Biaya lain-lain',
+                'qty' => 1,
+                'satuan' => 'item',
+                'tarif' => 10000,
+                'jumlah' => 10000,
+            ]);
+
+        $manualLine = $invoice->lines()->where('deskripsi', 'Biaya lain-lain')->firstOrFail();
+
+        $this->assertNull($manualLine->sourceCage());
     }
 
     public function test_generate_invoice_action_shows_error_notification_instead_of_failing_silently(): void

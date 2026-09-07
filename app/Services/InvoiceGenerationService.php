@@ -260,6 +260,10 @@ class InvoiceGenerationService
                     BillingPeriod::create([
                         ...$lineData['billing_period'],
                         'invoice_id' => $invoice->id,
+                        // Review 2 Y11 (2026-09-07): tanpa ini, satu invoice
+                        // dengan >1 baris sewa (mis. 2 cage sekaligus) tidak
+                        // bisa ditelusuri baris MANA milik cage MANA.
+                        'invoice_line_id' => $line->id,
                         'status' => 'ditagih',
                     ]);
                 }

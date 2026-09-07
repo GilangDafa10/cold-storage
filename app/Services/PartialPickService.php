@@ -7,7 +7,6 @@ use App\Models\Cage;
 use App\Models\Pick;
 use App\Models\StockMovement;
 use App\Models\User;
-use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
@@ -35,8 +34,8 @@ class PartialPickService
 {
     /**
      * @throws \RuntimeException dengan message: 'already-picked' |
-     *         'invalid-quantity' -- ditangkap & ditampilkan pemanggil
-     *         sebagai feedback merah, bukan exception mentah ke user.
+     *                           'invalid-quantity' -- ditangkap & ditampilkan pemanggil
+     *                           sebagai feedback merah, bukan exception mentah ke user.
      */
     public function execute(Pick $pick, int $dusAktual, ?float $grossBaruSisa, User $user): Pick
     {
@@ -117,6 +116,13 @@ class PartialPickService
             ]);
 
             ActivityLogger::record('outbound.pick', 'stock_movements', $movement->id);
+
+            // Review 2 Y2 (2026-09-07): lihat OutboundOrder::syncStatusFromPicks()
+            // -- perlu dipanggil di sini juga (bukan cuma GateOutService)
+            // karena cage yang habis lewat partial pick bisa langsung OUT
+            // tanpa lewat gate-out sama sekali, jadi order itu bisa
+            // "selesai" persis di titik ini.
+            $freshPick->outboundOrder?->syncStatusFromPicks();
 
             return $freshPick->fresh();
         });

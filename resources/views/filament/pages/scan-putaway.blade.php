@@ -63,7 +63,7 @@
                      di AdminPanelProvider::renderHook() sebagai
                      `.wms-reason-option`, dipakai di sini. --}}
                 <div class="space-y-2">
-                    @foreach (['lokasi_penuh' => 'Lokasi penuh', 'rusak' => 'Rusak', 'lainnya' => 'Lainnya'] as $value => $label)
+                    @foreach (\App\Filament\Pages\ScanPutaway::REASON_LABELS as $value => $label)
                         <label class="wms-reason-option flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 transition">
                             <input type="radio" wire:model="reason" value="{{ $value }}" style="accent-color: rgb(var(--warning-600));">
                             <span class="text-sm font-medium">{{ $label }}</span>
@@ -137,9 +137,20 @@
                         <tbody class="divide-y divide-gray-200">
                             @foreach ($recentPutaways as $row)
                                 <tr>
-                                    <td class="py-2 font-mono">{{ $row['cage']->cage_id }}</td>
+                                    {{-- Review 2 Y10 (2026-09-07): dulu teks
+                                         biasa -- tidak ada cara cepat
+                                         verifikasi hasil scan, harus pindah
+                                         menu & cari cage-nya manual lagi. --}}
+                                    <td class="py-2 font-mono">
+                                        <a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $row['cage']]) }}" target="_blank" class="text-primary-600 hover:underline">
+                                            {{ $row['cage']->cage_id }}
+                                        </a>
+                                    </td>
                                     <td class="py-2">{{ $row['location']->kode }}</td>
-                                    <td class="py-2">{{ $row['reason'] ?? '—' }}</td>
+                                    {{-- Review 2 Y1: kode mentah (mis. "lokasi_penuh")
+                                         diganti label manusiawi lewat satu
+                                         sumber (ScanPutaway::REASON_LABELS). --}}
+                                    <td class="py-2">{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : '—' }}</td>
                                     <td class="py-2">{{ $row['at']->format('H:i:s') }}</td>
                                 </tr>
                             @endforeach

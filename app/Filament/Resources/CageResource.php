@@ -95,7 +95,15 @@ class CageResource extends Resource
                         TextEntry::make('product.deskripsi')->label('Produk'),
                         TextEntry::make('lot_no')->label('Lot Number'),
                         TextEntry::make('expiry_date')->label('Expiry Date')->date('d/m/Y')->placeholder('—'),
-                        TextEntry::make('inboundOrder.no')->label('No. Inbound Order'),
+                        // Review 2 Y8 (2026-09-07): dulu teks biasa --
+                        // penelusuran buntu di sini, harus cari manual di
+                        // menu Inbound Order.
+                        TextEntry::make('inboundOrder.no')
+                            ->label('No. Inbound Order')
+                            ->url(fn (Cage $record) => $record->inbound_id
+                                ? InboundOrderResource::getUrl('edit', ['record' => $record->inbound_id])
+                                : null)
+                            ->openUrlInNewTab(),
                         TextEntry::make('location.kode')->label('Lokasi Saat Ini')->placeholder('— (belum di-putaway / sudah keluar)'),
                     ])->columns(3),
 

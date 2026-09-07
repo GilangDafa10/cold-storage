@@ -75,13 +75,18 @@ class OutboundOrderResource extends Resource
                     ->label('Baris SKU')
                     ->relationship()
                     ->schema([
+                        // Review 2 Y7 (2026-09-07): dulu cuma tampil kode
+                        // ("AYM-01"), sementara Penimbangan (layar A) sudah
+                        // tampil "AYM-01 — Ayam Fillet Beku" -- disamakan ke
+                        // versi yang lebih informatif itu (pola persis sama).
                         Forms\Components\Select::make('product_id')
                             ->label('Produk')
                             ->options(function (Forms\Get $get) {
                                 $customerId = $get('../../customer_id');
 
                                 return $customerId
-                                    ? Product::query()->where('customer_id', $customerId)->pluck('kode', 'id')
+                                    ? Product::query()->where('customer_id', $customerId)->get()
+                                        ->mapWithKeys(fn (Product $p) => [$p->id => "{$p->kode} — {$p->deskripsi}"])
                                     : [];
                             })
                             ->searchable()

@@ -638,7 +638,39 @@ Item terakhir Tahap 3 dari `Review-2-Cold-Storage.pdf` (Y1–Y12 KUNING masih te
 
 5. **O11 — Upload logo perusahaan belum dibuat (FIXED, termasuk risiko subpath yang disebut eksplisit di review)**: `TextInput` path/URL manual diganti `FileUpload` (disk `public`, folder `company-logo`). **Path disimpan RELATIF terhadap disk, BUKAN absolut** — sengaja, karena dev & production checkout beda root filesystem tapi share DB Neon yang sama (path absolut yang disimpan salah satu environment akan salah di environment lain, pelajaran dari catatan lama soal storage tidak shared antara dev/production). Diresolve ke path absolut SAAT DIBACA (`AppServiceProvider::applySettingsOverridesToPrintConfig()`, `Storage::disk('public')->path(...)`) — dompdf butuh path absolut untuk baca file langsung, bukan URL web. **Dua risiko subpath yang disebut eksplisit di review, DUANYA belum pernah dikerjakan sebelum ini, diselesaikan sekalian**: (a) `public/storage` symlink **tidak pernah ada** di checkout ini maupun di `deploy.sh` — ditambahkan `php artisan storage:link` ke deploy.sh (idempoten, aman dijalankan tiap deploy); (b) route Livewire `livewire/upload-file` & `livewire/preview-file/{filename}` (dipakai FileUpload untuk upload & preview thumbnail) terdaftar root-relative oleh package, TIDAK ada hook resmi seperti `setUpdateRoute()`/`setScriptRoute()` untuk override subpath-nya (dicek ke `LivewireManager`) — didaftar ulang manual di `AppServiceProvider::boot()` dengan nama route sama persis, pola yang sama dengan override `livewire/update`/`livewire/livewire.js` yang sudah ada. Test baru: `PengaturanTest` (2 test — path relatif tersimpan benar, resolusi ke path absolut benar & file-nya benar ada).
 
-**Sengaja TIDAK dikerjakan sesi ini**: Y1–Y12 (kategori KUNING selain Y13) — semuanya Bobot S kecuali Y11, belum disentuh sama sekali.
+---
+
+## ✅ Review 2 (2026-09-07) — Y1–Y12 (kategori KUNING, selain Y13 yang sudah lebih dulu)
+
+Item terakhir dari `Review-2-Cold-Storage.pdf` — dengan ini, SEMUA 30 temuan review (6 Merah, 11 Orange, 13 Kuning) sudah ditindaklanjuti. Full suite akhir: **427 passed (1288 assertions)**, `pint --dirty` clean.
+
+1. **Y1 — Alasan override tampil sebagai kode mentah (FIXED)**: tabel "Berhasil Di-Putaway Sesi Ini" tampilkan `lokasi_penuh` mentah, bukan "Lokasi penuh". `ScanPutaway::REASON_LABELS` (const baru) — satu sumber label, dipakai di radio pilihan DAN tabel riwayat (sebelumnya cuma di radio).
+
+2. **Y2 — Status Outbound Order tidak otomatis "Selesai" (FIXED)**: `OutboundOrder::syncStatusFromPicks()` (baru, pola sama `InboundOrder::syncStatusFromCages()` D-7) — order jadi `selesai` kalau semua pick sudah `picked_at` DAN (`gateout_at` terisi ATAU cage-nya sudah `OUT`). Kondisi kedua WAJIB karena cage yang habis lewat partial pick langsung `OUT` tanpa gate-out sama sekali (lihat `PartialPickService`) — `gateout_at` pick itu memang selalu null. Dipanggil dari `PartialPickService::execute()` DAN `GateOutService::execute()`.
+
+3. **Y3 — Notifikasi export berbahasa campur (FIXED)**: judul "Export completed" (default vendor, tidak pernah di-override) diperbaiki jadi "Export selesai" di ke-6 exporter (isinya sudah lama Indonesia, cuma judulnya yang kelewat).
+
+4. **Y4 — Format nomor dokumen tidak bisa diatur (FIXED)**: prefix Inbound Order/Outbound Order/Invoice sekarang bisa diatur dari Pengaturan (`settings.doc_prefix_*`, migration baru). Format tanggal+urutan SENGAJA tetap. **Cage ID SENGAJA TIDAK termasuk** — formatnya dikunci eksplisit di `CageIdGenerator` (isi barcode yang discan Developer B), beda kelas risiko dari nomor dokumen administratif.
+
+5. **Y5 — Log aktivitas tidak mencatat pembuatan order (FIXED)**: `CreateInboundOrder`/`CreateOutboundOrder` (`afterCreate()`) sekarang menulis `inbound.buat_order`/`outbound.buat_order` ke `activity_logs` — sebelumnya cuma buat_cage/putaway.scan/pick/gate_out yang tercatat, langkah PALING AWAL di tiap alur (pembuatan order-nya sendiri) terlewat.
+
+6. **Y6 — Master Customer tidak punya skema tarif default (TIDAK DIUBAH, keputusan user)**: Rate Card terpisah (per customer, opsional per produk) dianggap sudah cukup/lebih baik dari field tunggal yang diminta spec §4.1 — dicatat sebagai penyimpangan sadar, bukan kelalaian.
+
+7. **Y7 — Dropdown Produk tidak konsisten antar layar (FIXED)**: `OutboundOrderResource` form baris SKU dulu cuma tampil kode ("AYM-01"), disamakan ke pola `Penimbangan` ("AYM-01 — Ayam Fillet Beku").
+
+8. **Y8 — Detail Cage: No. Inbound Order bukan link (FIXED)**: `CageResource` infolist, field `inboundOrder.no` sekarang link ke halaman edit Inbound Order-nya.
+
+9. **Y9 — Selesai buat cage, tidak ada jalan ke Cetak Label (FIXED, diperkuat)**: tombol "Cetak Label" di tabel "Cage Dibuat Sesi Ini" sudah ada dari sebelumnya (kontradiksi dengan bukti review, kemungkinan snapshot lama) — ditambah action button LANGSUNG di notifikasi sukses juga (`Notification::make()->actions([...])`), supaya tidak perlu scroll cari barisnya.
+
+10. **Y10 — Selesai Scan Putaway, tidak ada link ke detail cage (FIXED)**: kolom Cage ID di tabel "Berhasil Di-Putaway Sesi Ini" sekarang link ke `CageResource::view`.
+
+11. **Y11 — Invoice tidak punya link ke cage/movement yang ditagih (FIXED, Bobot M)**: `InvoiceLine::sourceCage()` (baru) — resolve cage sumber baris dari 3 kemungkinan asal (baris sewa periode → `billing_periods` via kolom baru `invoice_line_id`, migration baru; baris sewa per_kg_hari/handling → `stock_movements` via `invoice_line_id`/`handling_invoice_line_id` yang sudah ada dari O8). Kolom "Cage" baru di `LinesRelationManager`, link ke `CageResource::view`, placeholder "—" untuk baris manual. **Sekalian diperbaiki**: komentar lama di `LinesRelationManager` yang bilang "diskon = baris manual negatif" sudah stale sejak O9 (field diskon asli sudah ada) — diperbarui.
+
+12. **Y12 — Data seed tidak konsisten (TIDAK DITEMUKAN — sudah tidak reproducible)**: cage spesifik yang disebut review (`CG-260827-0001`, lot_no "39", berat janggal) **tidak ada lagi di data live saat ini** — dicek by ID literal (tidak ketemu, wajar karena seeder pakai tanggal relatif `now()`) DAN by pattern (semua cage Ayam Fillet & semua lot_no non-standar disapu, nol match). Kemungkinan sudah tersapu reseed sebelumnya. Tidak ada aksi lebih lanjut yang bisa dikerjakan tanpa data konkret untuk diperbaiki.
+
+**File baru**: `tests/Feature/ExportNotificationTitleTest.php`, `tests/Feature/OutboundOrderStatusSyncTest.php`, `tests/Feature/OrderActivityLogTest.php`, `tests/Feature/DocumentNumberPrefixTest.php`. Migration baru: `add_document_number_prefixes_to_settings_table`, `add_invoice_line_id_to_billing_periods_table`.
+
+**🎉 Ringkasan akhir Review 2**: 6 Merah (R1–R6), 11 Orange (O1–O11), 13 Kuning (Y1–Y13) — semuanya sudah ditindaklanjuti (beberapa dengan keputusan sadar untuk tidak diubah: R6 QR dipertahankan, Y6 Rate Card dipertahankan). Yang masih perlu tindakan MANUAL dari user (di luar jangkauan agent sesi ini): (a) DELETE `IN-260907-0001`/`CG-260907-0001` (command sudah diberikan di bagian O4), (b) merge PR #68, (c) verifikasi live pasca-deploy untuk R1 (akar masalah belum terkonfirmasi), R3 (scanner HID fisik), O1 (bunyi), O2 (timing dropdown), (d) koordinasi dengan Faisal untuk `APP_TIMEZONE`/`APP_LOCALE` di `.env` production yang sesungguhnya.
 
 ## Referensi Cepat
 

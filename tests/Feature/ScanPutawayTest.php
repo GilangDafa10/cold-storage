@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\ScanPutaway;
+use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
@@ -96,6 +97,26 @@ class ScanPutawayTest extends TestCase
         $this->cage->refresh();
         $this->assertEquals(CageStatus::STORED, $this->cage->status);
         $this->assertEquals($this->other->id, $this->cage->location_id);
+    }
+
+    /**
+     * Review 2 Y1 + Y10 (2026-09-07): tabel "Berhasil Di-Putaway Sesi
+     * Ini" dulu (a) tampilkan kode alasan mentah ("lokasi_penuh", bukan
+     * "Lokasi penuh"), (b) Cage ID teks biasa, tidak bisa diklik ke
+     * detail cage-nya.
+     */
+    public function test_recent_putaway_table_shows_human_reason_label_and_links_to_cage_detail(): void
+    {
+        $component = Livewire::test(ScanPutaway::class)
+            ->call('scan', 'CG-TEST-0001')
+            ->call('scan', $this->other->kode)
+            ->set('reason', 'lokasi_penuh')
+            ->call('confirmReason');
+
+        $html = $component->html();
+        $this->assertStringContainsString('Lokasi penuh', $html);
+        $this->assertStringNotContainsString('>lokasi_penuh<', $html);
+        $this->assertStringContainsString(CageResource::getUrl('view', ['record' => $this->cage]), $html);
     }
 
     public function test_scanning_unknown_cage_barcode_shows_error_and_stays_on_cage_step(): void

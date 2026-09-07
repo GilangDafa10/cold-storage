@@ -14,6 +14,7 @@ class BillingPeriod extends Model
         'tgl_selesai',
         'tarif',
         'invoice_id',
+        'invoice_line_id',
         'status',
     ];
 

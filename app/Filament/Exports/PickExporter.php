@@ -38,6 +38,12 @@ class PickExporter extends Exporter
         ];
     }
 
+    // Review 2 Y3 (2026-09-07): lihat komentar lengkap di CageExporter.
+    public static function getCompletedNotificationTitle(Export $export): string
+    {
+        return 'Export selesai';
+    }
+
     public static function getCompletedNotificationBody(Export $export): string
     {
         $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diexport.';

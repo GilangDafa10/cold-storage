@@ -11,14 +11,17 @@ use App\Models\ActivityLog;
  * `aksi` konsisten (lihat konvensi penamaan di bawah).
  *
  * **Titik yang sudah terhubung** (dicek langsung via `grep ActivityLogger::record`
- * di seluruh `app/`, 2026-09-02 — bukan asumsi): `Penimbangan::create()`
+ * di seluruh `app/`, 2026-09-07 — bukan asumsi): `Penimbangan::create()`
  * ('inbound.buat_cage'), `ScanPutaway::finalizePutaway()` ('putaway.scan'),
  * `PartialPickService` ('outbound.pick'), `GateOutService` ('outbound.gate_out'),
- * `InvoiceGenerationService` ('invoicing.generate'). Kedua sisi (A & B)
- * SUDAH terhubung — catatan lama di komentar ini yang bilang sisi B
- * "belum dihubungkan" sudah tidak akurat, diperbaiki di sini supaya
- * tidak dikutip lagi jadi stale claim di tempat lain (sempat kejadian —
- * lihat RecentActivityWidget).
+ * `InvoiceGenerationService` ('invoicing.generate'), `CreateInboundOrder`
+ * ('inbound.buat_order'), `CreateOutboundOrder` ('outbound.buat_order' --
+ * Review 2 Y5, 2026-09-07: pembuatan order sendiri, langkah PALING AWAL
+ * di alur masing-masing sisi, sebelumnya tidak pernah tercatat). Kedua
+ * sisi (A & B) SUDAH terhubung — catatan lama di komentar ini yang
+ * bilang sisi B "belum dihubungkan" sudah tidak akurat, diperbaiki di
+ * sini supaya tidak dikutip lagi jadi stale claim di tempat lain (sempat
+ * kejadian — lihat RecentActivityWidget).
  *
  * **Konvensi penamaan `aksi`**: `{modul}.{kata_kerja}`, huruf kecil,
  * dipisah titik — mis. `inbound.buat_cage`, `putaway.scan`. Konsisten

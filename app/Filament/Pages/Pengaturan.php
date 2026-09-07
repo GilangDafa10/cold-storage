@@ -21,9 +21,11 @@ use Filament\Pages\Page;
  * ini dan meng-override config('print.*') supaya SEMUA PDF (Label Cage/
  * Tanda Terima/Surat Jalan/Invoice) otomatis ikut terupdate.
  *
- * SENGAJA cuma identitas perusahaan + margin cetak — TIDAK termasuk
- * "format penomoran dokumen" (di luar scope, lihat komentar migration
- * `create_settings_table`).
+ * Review 2 Y4 (2026-09-07): "format penomoran dokumen" (prefix Inbound
+ * Order/Outbound Order/Invoice) sekarang IKUT bisa diatur di sini juga
+ * — lihat section "Format Nomor Dokumen" di bawah & komentar lengkap di
+ * migration `add_document_number_prefixes_to_settings_table`. Cage ID
+ * SENGAJA TIDAK termasuk (formatnya dikunci, lihat CageIdGenerator).
  */
 class Pengaturan extends Page implements HasForms
 {
@@ -60,6 +62,7 @@ class Pengaturan extends Page implements HasForms
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
+            'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
         ]));
     }
 
@@ -121,6 +124,29 @@ class Pengaturan extends Page implements HasForms
                         TextInput::make('margin_bottom_mm')->label('Bawah')->numeric()->minValue(0)->suffix('mm'),
                         TextInput::make('margin_left_mm')->label('Kiri')->numeric()->minValue(0)->suffix('mm'),
                     ])->columns(4),
+
+                // Review 2 Y4 (2026-09-07): prefix nomor dokumen -- format
+                // tanggal+urutan hariannya SENGAJA tetap (mis. "IN-260907-0001"),
+                // yang bisa diubah cuma bagian prefix di depan ("IN").
+                // Cage ID TIDAK ada di sini -- formatnya dikunci, dipakai
+                // sebagai isi barcode yang discan Scan Putaway/Pick/Gate-Out
+                // (lihat App\Services\CageIdGenerator).
+                Section::make('Format Nomor Dokumen')
+                    ->description('Prefix nomor otomatis (contoh: "IN" pada IN-260907-0001). Kosongkan untuk pakai default.')
+                    ->schema([
+                        TextInput::make('doc_prefix_inbound_order')
+                            ->label('Prefix Inbound Order')
+                            ->placeholder('IN')
+                            ->maxLength(10),
+                        TextInput::make('doc_prefix_outbound_order')
+                            ->label('Prefix Outbound Order')
+                            ->placeholder('OUT')
+                            ->maxLength(10),
+                        TextInput::make('doc_prefix_invoice')
+                            ->label('Prefix Invoice')
+                            ->placeholder('INV')
+                            ->maxLength(10),
+                    ])->columns(3),
             ])
             ->statePath('data');
     }

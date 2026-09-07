@@ -21,16 +21,21 @@ class Invoice extends Model
     }
 
     /**
-     * Format INV-{YYMMDD}-{urutan 4 digit, reset harian} -- konsisten
-     * dengan konvensi InboundOrder/OutboundOrder.
+     * Format {PREFIX}-{YYMMDD}-{urutan 4 digit, reset harian} -- struktur
+     * tanggal+urutan konsisten dengan konvensi InboundOrder/OutboundOrder.
+     *
+     * Review 2 Y4 (2026-09-07): prefix ("INV") sekarang bisa diatur dari
+     * Pengaturan (Setting::doc_prefix_invoice) -- lihat komentar lengkap
+     * di InboundOrder::nextOrderNumber().
      */
     public static function nextInvoiceNumber(): string
     {
+        $prefix = Setting::current()->doc_prefix_invoice ?: 'INV';
         $datePart = now()->format('ymd');
-        $count = static::where('no', 'like', "INV-{$datePart}-%")->count();
+        $count = static::where('no', 'like', "{$prefix}-{$datePart}-%")->count();
         $sequence = str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
 
-        return "INV-{$datePart}-{$sequence}";
+        return "{$prefix}-{$datePart}-{$sequence}";
     }
 
     protected $fillable = [

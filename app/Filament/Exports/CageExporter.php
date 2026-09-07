@@ -43,12 +43,23 @@ class CageExporter extends Exporter
         ];
     }
 
+    // Review 2 Y3 (2026-09-07): judul notifikasi export dulu bahasa
+    // Inggris ("Export completed") sementara isinya (getCompletedNotificationBody
+    // di bawah, sudah lama Indonesia) -- default vendor
+    // (Exporter::getCompletedNotificationTitle()) tidak pernah di-override
+    // di 6 exporter yang sudah ada. spec §16 poin 7: bahasa aplikasi
+    // Indonesia.
+    public static function getCompletedNotificationTitle(Export $export): string
+    {
+        return 'Export selesai';
+    }
+
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Export selesai, ' . number_format($export->successful_rows) . ' ' . str('baris')->plural($export->successful_rows) . ' berhasil diexport.';
+        $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diexport.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('baris')->plural($failedRowsCount) . ' gagal diexport.';
+            $body .= ' '.number_format($failedRowsCount).' '.str('baris')->plural($failedRowsCount).' gagal diexport.';
         }
 
         return $body;

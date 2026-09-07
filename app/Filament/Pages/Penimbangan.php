@@ -2,21 +2,24 @@
 
 namespace App\Filament\Pages;
 
+use App\CageStatus;
 use App\Models\Cage;
 use App\Models\InboundOrder;
+use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Services\ActivityLogger;
 use App\Services\CageIdGenerator;
 use App\Services\TareCalculatorService;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Form;
-use Filament\Forms\Get;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Notifications\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Database\QueryException;
@@ -117,12 +120,12 @@ class Penimbangan extends Page implements HasForms
                     // punya Eloquent record terikat ke form, relationship()
                     // Filament butuh $record non-null untuk resolve relasi
                     // (crash "isRelation() on null" kalau dipaksa di sini).
-                    ->options(fn () => \App\Models\PalletType::pluck('nama', 'id'))
+                    ->options(fn () => PalletType::pluck('nama', 'id'))
                     ->searchable()
                     ->required()
                     ->live()
                     ->helperText(function (Get $get) {
-                        $pt = \App\Models\PalletType::find($get('pallet_type_id'));
+                        $pt = PalletType::find($get('pallet_type_id'));
 
                         return $pt ? "Tare: {$pt->tare_kg} kg" : null;
                     }),
@@ -138,7 +141,7 @@ class Penimbangan extends Page implements HasForms
                 Placeholder::make('net_kg_preview')
                     ->label('Berat Bersih (auto)')
                     ->content(function (Get $get) {
-                        $pt = \App\Models\PalletType::find($get('pallet_type_id'));
+                        $pt = PalletType::find($get('pallet_type_id'));
                         $gross = (float) ($get('gross_kg') ?? 0);
 
                         if (! $pt || $gross <= 0) {
@@ -190,7 +193,7 @@ class Penimbangan extends Page implements HasForms
             return;
         }
 
-        $palletType = \App\Models\PalletType::findOrFail($state['pallet_type_id']);
+        $palletType = PalletType::findOrFail($state['pallet_type_id']);
         $netKg = app(TareCalculatorService::class)->netWeight((float) $state['gross_kg'], (float) $palletType->tare_kg);
 
         $cage = null;
@@ -218,7 +221,7 @@ class Penimbangan extends Page implements HasForms
                         'net_kg' => $netKg,
                         'lot_no' => $state['lot_no'],
                         'expiry_date' => $state['expiry_date'],
-                        'status' => \App\CageStatus::PENDING,
+                        'status' => CageStatus::PENDING,
                         'stock_status' => $state['stock_status'],
                         'tgl_masuk' => now()->toDateString(),
                     ]);
@@ -274,10 +277,23 @@ class Penimbangan extends Page implements HasForms
 
         $this->recentCages->prepend($cage);
 
+        // Review 2 Y9 (2026-09-07): tombol "Cetak Label" di tabel "Cage
+        // Dibuat Sesi Ini" sudah ada sebelum ini, tapi notifikasi
+        // suksesnya sendiri belum punya jalan langsung -- admin harus
+        // scroll cari barisnya di tabel. Action di notifikasi ini
+        // langsung buka PDF label cage yang baru dibuat, tanpa perlu
+        // cari-cari lagi (spec §5: alur berurutan timbang -> cetak
+        // label).
         Notification::make()
             ->success()
             ->title('Cage berhasil dibuat')
             ->body("Cage ID: {$cage->cage_id} — siap cetak label & lanjut putaway.")
+            ->actions([
+                Action::make('cetakLabel')
+                    ->label('Cetak Label')
+                    ->url(route('cages.label', $cage), shouldOpenInNewTab: true)
+                    ->button(),
+            ])
             ->send();
 
         // Reset field per-cage, pertahankan Inbound Order & Jenis Palet
