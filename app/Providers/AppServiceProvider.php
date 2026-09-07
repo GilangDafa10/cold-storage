@@ -89,23 +89,35 @@ class AppServiceProvider extends ServiceProvider
             // Percobaan pertama (deploy 2026-09-07 09:42 WIB, PR #68) daftar
             // ulang route BARU dengan nama SAMA PERSIS (Route::post(...)->
             // name('livewire.upload-file')) -- jalan normal tanpa cache
-            // (nameList di RouteCollection ditimpa, punya kita menang karena
-            // provider ini boot SETELAH LivewireServiceProvider), TAPI dua
-            // objek Route bernama sama tetap ada di collection, dan
+            // (nameList di RouteCollection ditimpa terlepas urutan), TAPI
+            // dua objek Route bernama sama tetap ada di collection, dan
             // `php artisan route:cache` menolaknya saat serialize:
             // "Unable to prepare route [...] for serialization. Another
             // route has already been assigned name [livewire.upload-file]."
-            // -- production deploy gagal, rollback trap balik ke commit
-            // lama tapi config cache (langkah SEBELUM route:cache) sudah
-            // kadung ke-build dari kode baru, jadi sempat tertinggal
-            // mismatch dengan kode lama. Fix di sini: JANGAN daftar route
-            // baru -- timpa URI route yang SUDAH didaftarkan Livewire di
-            // tempat (Route::setUri()), supaya cuma ada SATU objek Route
-            // per nama, aman di-cache. route(...) yang dipanggil internal
-            // Livewire (GenerateSignedUploadUrl, TemporaryUploadedFile)
-            // tetap resolve benar karena nama route tidak berubah.
-            $this->retargetLivewireFileRoute('livewire.upload-file', $basePath.'/livewire/upload-file', 'post', FileUploadController::class);
-            $this->retargetLivewireFileRoute('livewire.preview-file', $basePath.'/livewire/preview-file/{filename}', 'get', FilePreviewController::class);
+            // -- production deploy gagal.
+            //
+            // Percobaan kedua (PR #69) ganti jadi menimpa URI route yang
+            // SUDAH didaftarkan Livewire di tempat (Route::setUri()) --
+            // BENAR kalau LivewireServiceProvider::boot() jalan DULUAN.
+            // Asumsi itu SALAH: deploy berikutnya (2026-09-07 10:11 WIB,
+            // run 34110169689) gagal lagi dengan error PERSIS SAMA. Provider
+            // APLIKASI ini ternyata boot LEBIH DULU dari provider PACKAGE
+            // Livewire -- urutan register provider TIDAK dijamin Laravel ke
+            // arah manapun -- jadi getByName() di sini tidak nemu apa-apa,
+            // jatuh ke fallback (daftar route baru), lalu Livewire
+            // mendaftarkan route-nya sendiri setelahnya -- dobel lagi.
+            //
+            // Fix yang benar: JANGAN bergantung urutan provider sama sekali.
+            // $this->app->booted() cuma jalan SEKALI, dijamin SETELAH semua
+            // provider -- punya sendiri maupun package manapun -- selesai
+            // boot() (lihat Illuminate\Foundation\Application::boot():
+            // bootedCallbacks baru di-fire setelah loop bootProvider selesai
+            // total). Jadi route Livewire dijamin sudah ada saat closure ini
+            // jalan, urutan provider apa pun tidak relevan lagi.
+            $this->app->booted(function () use ($basePath) {
+                $this->retargetLivewireFileRoute('livewire.upload-file', $basePath.'/livewire/upload-file', 'post', FileUploadController::class);
+                $this->retargetLivewireFileRoute('livewire.preview-file', $basePath.'/livewire/preview-file/{filename}', 'get', FilePreviewController::class);
+            });
         }
 
         $this->applySettingsOverridesToPrintConfig();
@@ -185,7 +197,27 @@ class AppServiceProvider extends ServiceProvider
      */
     private function retargetLivewireFileRoute(string $name, string $uri, string $method, string $controller): void
     {
-        $route = Route::getRoutes()->getByName($name);
+        // BUKAN Route::getRoutes()->getByName() -- itu baca dari nameList,
+        // sebuah index TERPISAH dari daftar route yang cuma keisi saat
+        // add() dipanggil (Route::post(...) dibungkus di sini), SEBELUM
+        // ->name(...) sempat dipanggil di baris yang sama (chaining method
+        // pada objek yang SAMA, tapi add() ke koleksi sudah kejadian lebih
+        // dulu) -- artinya getByName() SELALU null untuk route manapun yang
+        // didaftarkan lewat pola chaining standar ini, sampai ada yang
+        // eksplisit manggil refreshNameLookups() (Laravel sendiri baru
+        // melakukan itu lewat booted() callback punya
+        // Illuminate\Foundation\Support\Providers\RouteServiceProvider --
+        // urutan booted() callback KITA vs PUNYA LARAVEL itu FIFO
+        // berdasarkan urutan register, TIDAK dijamin punya Laravel duluan).
+        // Dibuktikan langsung: percobaan kedua (PR #69, pakai getByName())
+        // gagal identik di production meski sudah dibungkus
+        // $this->app->booted() -- getByName() tetap null padahal route
+        // Livewire SUDAH fisik terdaftar di koleksi saat itu.
+        //
+        // Iterasi langsung baca $route->getName() dari objek Route-nya
+        // sendiri -- itu properti biasa (di-set balik oleh ->name()),
+        // BUKAN index terpisah yang bisa basi.
+        $route = collect(Route::getRoutes())->first(fn ($r) => $r->getName() === $name);
 
         if ($route) {
             // setUri() (beda dari registrasi normal lewat Route::post()/
