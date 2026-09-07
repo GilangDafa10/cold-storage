@@ -6,8 +6,14 @@ use App\DashboardPeriod;
 use App\Filament\Widgets\AttentionWidget;
 use App\Filament\Widgets\CageStatusChartWidget;
 use App\Filament\Widgets\GoodsFlowChartWidget;
+use App\Filament\Widgets\InboundTrendChartWidget;
+use App\Filament\Widgets\InvoiceStatusChartWidget;
+use App\Filament\Widgets\OccupancyChartWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
+use App\Filament\Widgets\OutboundTrendChartWidget;
+use App\Filament\Widgets\PutawayInflowChartWidget;
 use App\Filament\Widgets\RecentActivityWidget;
+use App\Filament\Widgets\RevenueChartWidget;
 use App\Filament\Widgets\StockByCustomerWidget;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Form;
@@ -118,6 +124,29 @@ class Dashboard extends BaseDashboard
             // angka.
             GoodsFlowChartWidget::class,
             CageStatusChartWidget::class,
+            // Review 2 Y13 (2026-09-07): 6 halaman "Overview" per grup
+            // navigasi (Inbound/Putaway/Outbound/Invoicing/Master
+            // Data/Laporan) dihapus -- tidak ada di daftar 18 layar
+            // spec, dan isinya cuma kartu link ke menu yang SUDAH
+            // kelihatan di sidebar saat itu juga (lihat PROGRESS.md,
+            // Review 2 Y13). 4 dari 6 halaman itu (Inbound/Putaway/
+            // Outbound/Invoicing) baru saja dipoles besar-besaran 3 hari
+            // sebelumnya (commit 00887d4, 2026-09-04) dengan chart tren
+            // baru yang sebelumnya TIDAK ADA di mana pun -- supaya kerja
+            // itu tidak hilang percuma, ke-6 chart (bukan kartu
+            // angka/tabel insight satu-off punya masing-masing halaman,
+            // itu SENGAJA tidak ikut dipindah karena Home sudah punya
+            // AttentionWidget/StockByCustomerWidget yang tumpang tindih
+            // isinya) dipindah ke sini. MasterDataOverview & LaporanOverview
+            // TIDAK menyumbang apa pun ke sini -- keduanya cuma hitungan
+            // yang sudah 100% tercakup OperationalOverviewWidget di atas,
+            // tidak ada chart/widget reusable milik mereka.
+            InboundTrendChartWidget::class,
+            OccupancyChartWidget::class,
+            OutboundTrendChartWidget::class,
+            InvoiceStatusChartWidget::class,
+            PutawayInflowChartWidget::class,
+            RevenueChartWidget::class,
             // Insight batch (2026-09-02): dua widget -- "Perlu
             // Perhatian" (cage Hold/Damaged, mendekati expiry, invoice
             // terlama belum lunas) & cuplikan aktivitas terbaru. Lihat

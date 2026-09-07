@@ -4,6 +4,7 @@ use App\Http\Controllers\CageLabelController;
 use App\Http\Controllers\InboundReceiptController;
 use App\Http\Controllers\InvoicePrintController;
 use App\Http\Controllers\OutboundDeliveryNoteController;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -35,7 +36,7 @@ $basePath = rtrim((string) parse_url((string) config('app.url'), PHP_URL_PATH), 
 // path panel tetap 'cold-storage/admin' di semua environment.
 Route::get('cold-storage', function () {
     return redirect(auth()->check()
-        ? \Filament\Facades\Filament::getPanel('admin')->getUrl()
+        ? Filament::getPanel('admin')->getUrl()
         : route('filament.admin.auth.login'));
 });
 
@@ -72,8 +73,8 @@ Route::get('cold-storage', function () {
 // sungguhan, bukan ditebak.
 Route::get(
     'cold-storage/login',
-    \Filament\Facades\Filament::getPanel('admin')->getLoginRouteAction()
-)->middleware(\Filament\Facades\Filament::getPanel('admin')->getMiddleware());
+    Filament::getPanel('admin')->getLoginRouteAction()
+)->middleware(Filament::getPanel('admin')->getMiddleware());
 
 Route::prefix($basePath)->group(function () {
     // Cetak Label Cage (screen 11) — dipanggil dari App\Filament\Pages\Penimbangan.
@@ -115,7 +116,6 @@ Route::prefix($basePath)->group(function () {
 // Filament memang hardcode sama di semua environment, lihat T-10).
 foreach ([
     'penimbangan' => 'weighing',
-    'cetak-label-cage' => 'cage-labels',
     'laporan-aging-stock' => 'aging-stock-report',
     'laporan-inbound' => 'inbound-report',
     'laporan-movement-log' => 'movement-log',
@@ -123,9 +123,26 @@ foreach ([
     'laporan-outbound' => 'outbound-report',
     'laporan-stock-by-location' => 'stock-by-location-report',
     'laporan-jatuh-tempo-periode' => 'billing-period-due',
-    'laporan-overview' => 'reports-overview',
     'pengaturan' => 'settings',
     'log-aktivitas' => 'activity-log',
 ] as $oldSlug => $newSlug) {
     Route::get("cold-storage/admin/{$oldSlug}", fn () => redirect("cold-storage/admin/{$newSlug}"));
+}
+
+// Review 2 Y13 (2026-09-07): 3 halaman di atas DIHAPUS total (Cetak
+// Label Cage digabung ke Daftar Cage; Overview Laporan & Overview
+// lainnya dihapus, tidak ada penggantinya yang persis) -- bookmark lama
+// ke slug-slug ini diarahkan ke tujuan yang paling masuk akal sekarang,
+// bukan 404 mentah. Beda dari redirect di atas (rename slug, tujuan
+// selalu ada) -- ini redirect ke halaman PENGGANTI, bukan halaman yang
+// sama dengan nama baru.
+foreach ([
+    'cetak-label-cage' => 'cages', // fungsinya sudah ada di Daftar Cage (CageResource)
+    'cage-labels' => 'cages', // slug Inggrisnya juga, sama alasan
+    'laporan-overview' => 'stock-by-location-report', // Laporan sekarang 1 pintu masuk (tab), bukan hub Overview
+    'reports-overview' => 'stock-by-location-report',
+    'inbound-overview' => '', 'putaway-overview' => '', 'outbound-overview' => '',
+    'invoicing-overview' => '', 'master-data-overview' => '',
+] as $oldSlug => $newSlug) {
+    Route::get("cold-storage/admin/{$oldSlug}", fn () => redirect($newSlug === '' ? 'cold-storage/admin' : "cold-storage/admin/{$newSlug}"));
 }

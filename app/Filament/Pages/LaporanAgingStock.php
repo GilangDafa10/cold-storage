@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Exports\CageExporter;
+use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\Location;
@@ -14,7 +15,6 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Laporan Aging Stock (bagian dari screen 17, prd.md §5.5) — umur simpan
@@ -46,6 +46,21 @@ class LaporanAgingStock extends Page implements HasTable
     protected static ?string $slug = 'aging-stock-report';
 
     protected static ?string $title = 'Laporan Aging Stock';
+
+    /**
+     * Review 2 Y13 (2026-09-07): 6 halaman Laporan digabung jadi 1 menu
+     * sidebar ("Laporan", lihat LaporanStockByLocation -- yang jadi
+     * pintu masuk grup ini) dengan navigasi tab lintas-halaman (lihat
+     * `filament.pages.partials.laporan-tabs`). Route & class ini TIDAK
+     * dihapus/digabung secara teknis (tetap page & Livewire component
+     * terpisah, kolom/filter/export masing-masing tidak disentuh sama
+     * sekali -- nol risiko regresi ke logic yang sudah teruji), cuma
+     * tidak lagi didaftarkan sebagai item sidebar sendiri.
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
 
     protected static string $view = 'filament.pages.laporan-aging-stock';
 
@@ -109,7 +124,7 @@ class LaporanAgingStock extends Page implements HasTable
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
                     ->color('gray')
-                    ->url(fn (Cage $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Cage $record) => CageResource::getUrl('view', ['record' => $record])),
             ])
             // Tgl masuk paling lama duluan = umur paling tua duluan, dasar
             // kontrol FIFO (prd.md §5.5) — proxy ke kolom asli tgl_masuk

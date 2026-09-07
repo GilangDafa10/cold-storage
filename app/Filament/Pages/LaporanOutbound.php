@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Exports\PickExporter;
+use App\Filament\Resources\CageResource;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
@@ -47,6 +48,14 @@ class LaporanOutbound extends Page implements HasTable
 
     protected static ?string $title = 'Laporan Outbound';
 
+    // Review 2 Y13 (2026-09-07): digabung ke satu menu sidebar "Laporan"
+    // (lihat LaporanStockByLocation) + navigasi tab -- komentar lengkap
+    // di LaporanAgingStock.php.
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     protected static string $view = 'filament.pages.laporan-outbound';
 
     public static function reportQuery(): Builder
@@ -76,7 +85,7 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('Cage Number')
                     ->fontFamily('mono')
                     ->searchable()
-                    ->url(fn (Pick $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record->cage]))
+                    ->url(fn (Pick $record) => CageResource::getUrl('view', ['record' => $record->cage]))
                     ->openUrlInNewTab(),
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('Produk'),

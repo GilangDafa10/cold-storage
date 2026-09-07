@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
+use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
@@ -76,6 +77,23 @@ class PickList extends Page implements HasTable
 
     protected static string $view = 'filament.pages.pick-list';
 
+    /**
+     * Review 2 Y13 (2026-09-07): dihapus dari sidebar sebagai menu
+     * berdiri sendiri -- OutboundOrderResource sudah punya tombol row
+     * action "Pick List" (lihat `pickList` action di sana) yang link ke
+     * halaman ini persis dengan `?outboundOrderId=` sudah terisi
+     * (properti #[Url] $outboundOrderId di atas), jadi dari sidebar
+     * langsung buka halaman kosong yang minta user cari/pilih order
+     * manual itu langkah ekstra yang tidak perlu -- akses SATU-SATUNYA
+     * yang masuk akal ke halaman ini adalah lewat baris Outbound Order
+     * yang sudah jelas order-nya. Route & halaman TIDAK dihapus, cuma
+     * tidak lagi didaftarkan ke nav.
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     #[Url]
     public ?int $outboundOrderId = null;
 
@@ -99,7 +117,7 @@ class PickList extends Page implements HasTable
         $search = trim($this->orderSearch);
 
         if ($search === '') {
-            return new EloquentCollection();
+            return new EloquentCollection;
         }
 
         return OutboundOrder::query()
@@ -167,7 +185,7 @@ class PickList extends Page implements HasTable
                 Tables\Columns\TextColumn::make('cage.cage_id')
                     ->label('Cage')
                     ->fontFamily('mono')
-                    ->url(fn (Pick $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record->cage]))
+                    ->url(fn (Pick $record) => CageResource::getUrl('view', ['record' => $record->cage]))
                     ->openUrlInNewTab(),
                 Tables\Columns\TextColumn::make('cage.location.kode')
                     ->label('Lokasi'),

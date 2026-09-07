@@ -65,6 +65,14 @@ class LaporanMovementLog extends Page implements HasTable
 
     protected static ?string $title = 'Kartu Stock / Movement Log';
 
+    // Review 2 Y13 (2026-09-07): digabung ke satu menu sidebar "Laporan"
+    // (lihat LaporanStockByLocation) + navigasi tab -- komentar lengkap
+    // di LaporanAgingStock.php.
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     protected static string $view = 'filament.pages.laporan-movement-log';
 
     public static function reportQuery(): Builder
