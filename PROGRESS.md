@@ -672,6 +672,29 @@ Item terakhir dari `Review-2-Cold-Storage.pdf` — dengan ini, SEMUA 30 temuan r
 
 **🎉 Ringkasan akhir Review 2**: 6 Merah (R1–R6), 11 Orange (O1–O11), 13 Kuning (Y1–Y13) — semuanya sudah ditindaklanjuti (beberapa dengan keputusan sadar untuk tidak diubah: R6 QR dipertahankan, Y6 Rate Card dipertahankan). Yang masih perlu tindakan MANUAL dari user (di luar jangkauan agent sesi ini): (a) DELETE `IN-260907-0001`/`CG-260907-0001` (command sudah diberikan di bagian O4), (b) merge PR #68, (c) verifikasi live pasca-deploy untuk R1 (akar masalah belum terkonfirmasi), R3 (scanner HID fisik), O1 (bunyi), O2 (timing dropdown), (d) koordinasi dengan Faisal untuk `APP_TIMEZONE`/`APP_LOCALE` di `.env` production yang sesungguhnya.
 
+## 🔴 Insiden production (2026-09-07 09:42 WIB) — deploy PR #68 gagal, root cause & fix
+
+**Gejala**: tepat setelah merge PR #68, production tidak bisa diakses sama sekali (login gagal untuk semua kredensial, termasuk yang baru dibuat). User menegaskan situasi ini baru terjadi setelah sebelumnya normal — dikonfirmasi lewat `gh run list --workflow=deploy.yml`: deploy yang dipicu merge PR #68 (`run 34107555874`) **failure**, 2m26s.
+
+**Root cause (dari `gh run view 34107555874 --log-failed`)**: fix O11 di `AppServiceProvider::boot()` mendaftarkan route BARU (`Route::post(...)->name('livewire.upload-file')`) di atas route yang SUDAH didaftarkan Livewire sendiri (`SupportFileUploads::provide()`, root-relative, nama sama persis) — jalan normal tanpa cache (last-registered menang di `nameList`, itu sebabnya lolos semua test manual sebelumnya), TAPI dua objek `Route` bernama sama membuat `php artisan route:cache` menolak saat serialize:
+```
+LogicException: Unable to prepare route [cold-storage/livewire/upload-file] for serialization.
+Another route has already been assigned name [livewire.upload-file].
+```
+Bug ini baru pernah kepicu di deploy ini karena `route:cache` (fix O2, di PR yang sama) baru PERTAMA KALI benar-benar dijalankan di production — sebelumnya production selalu jalan tanpa cache sama sekali, jadi duplikat nama route ini tidak pernah diuji lewat jalur yang menjaringnya.
+
+**Kenapa dampaknya lebih parah dari "deploy gagal, balik normal"**: urutan di `deploy.sh` adalah `config:cache` (sukses) → `route:cache` (GAGAL di sini) → `view:cache` (tidak sempat jalan). Rollback trap yang ada saat itu cuma `git checkout --detach $PREVIOUS_COMMIT` — mengembalikan KODE ke commit lama, tapi **tidak** membersihkan `bootstrap/cache/`, yang sudah kadung berisi config cache hasil build dari KODE BARU. Hasilnya: production sempat berjalan dengan kombinasi kode-lama + cache-config-baru yang saling tidak konsisten — bukan benar-benar "balik ke state yang terakhir kali normal".
+
+**Kenapa lolos sampai production**: `phpunit.xml` override `APP_URL` tanpa subpath (supaya helper testing HTTP biasa tidak ikut ke-prefix) — jadi seluruh blok `if ($basePath !== '')` di `AppServiceProvider::boot()` (termasuk route re-registration ini) **tidak pernah tereksekusi** oleh test suite otomatis manapun sebelum sesi ini. `AppServiceProviderUrlSubpathTest` yang ada juga cuma menguji `register()` (prefix Filament), bukan `boot()`.
+
+**Fix (2 lapis, keduanya sekarang punya test regresi)**:
+1. **`AppServiceProvider::boot()`** — bukan lagi mendaftarkan route baru dengan nama yang sama, tapi menimpa URI route yang SUDAH didaftarkan Livewire di tempat (`Route::setUri()`, method resmi Laravel), lewat helper baru `retargetLivewireFileRoute()`. Hasilnya cuma SATU objek `Route` per nama, aman di-cache, dan `route(...)` yang dipanggil internal Livewire tetap resolve benar karena nama route tidak berubah. Test baru: `AppServiceProviderUrlSubpathTest::test_boot_retargets_livewire_file_upload_routes_without_duplicating_the_route_name` — mensimulasikan kondisi subpath persis production lalu memanggil `Route::getRoutes()->compile()`, panggilan yang SAMA PERSIS dipakai `route:cache` (`RouteCacheCommand::buildRouteCacheFile()`) — kalau ada nama route dobel lagi di masa depan, test ini yang gagal duluan, bukan production.
+2. **`deploy.sh` rollback trap** — ditambah `php artisan optimize:clear` SETELAH `git checkout --detach` kode lama, supaya deploy yang gagal separuh jalan benar-benar meninggalkan server di state lama yang konsisten (kode lama + cache bersih), bukan kode lama + cache basi dari kode baru. Test baru: `DeployScriptCachingTest::test_rollback_trap_clears_cache_left_by_a_failed_deploy_attempt`.
+
+**Yang TIDAK terjadi (dicek eksplisit)**: bukan kehilangan data — migrasi di deploy ini melapor "Nothing to migrate" (skema sudah rata dari migrasi manual sebelumnya), dan tidak ada `DELETE`/`TRUNCATE` di jalur deploy manapun. Kalau observasi awal "semua tabel 0 baris" masih terjadi setelah fix ini di-deploy, itu kemungkinan besar SOAL TERPISAH (mis. checkout `deira` menunjuk ke Neon DB/branch yang beda dari `.env` production `faisal` yang sesungguhnya) — bukan disebabkan insiden route-cache ini, dan masih perlu diverifikasi langsung lewat `.env` production yang sebenarnya.
+
+**Masih perlu tindakan MANUAL dari user**: (a) review & merge PR fix ini, (b) pastikan deploy berikutnya benar-benar sukses sampai `curl .../up` (health check di akhir `deploy.sh`), (c) koordinasi dengan Faisal untuk baca `/home/faisal/cold-storage/.env` — konfirmasi `DB_*` yang sesungguhnya dipakai production, supaya "semua tabel 0 baris" bisa dipastikan penyebabnya.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
