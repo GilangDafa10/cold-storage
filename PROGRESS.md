@@ -576,6 +576,36 @@ Dikunci lewat test baru `SidebarStructureTest.php` (10 test — total 18, isi ti
 
 Full suite akhir (setelah fix redirect): **294 passed (1030 assertions)**.
 
+---
+
+## ✅ Review 2 (2026-09-07) — Tahap 1 sisanya: O3, O4, O5
+
+Lanjutan Tahap 1 review ("sebelum bisa didemokan ke klien") setelah R1/R2/R4 & Y13. Full suite akhir: **299 passed (1039 assertions)**, `pint --dirty` clean.
+
+1. **O3 — Catatan developer internal bocor ke layar user (FIXED, 4 tempat)**: helper text/description yang mengutip referensi dokumen internal (`prd.md §12`, `prd.md §8.1`, `lihat config/print.php`, `lihat PROGRESS.md`) diganti jadi kalimat yang ditulis untuk user, catatan internalnya dipindah jadi komentar kode di lokasi yang sama — `InvoiceResource` (field PPN), `ProductResource` (Pallet Denomination), `Pengaturan` (field Logo & section Margin Cetak). Tidak ada test yang assert string lama secara eksplisit, jadi tidak ada test yang perlu diupdate — dicek dulu lewat grep sebelum yakin aman.
+
+2. **O5 — Identitas perusahaan kosong, dokumen tercetak placeholder (FIXED — bagian yang memang jadi tanggung jawab developer)**: review eksplisit bilang mengisi datanya sendiri **bukan** pekerjaan developer (butuh input pemilik), tapi "pertimbangkan menambah peringatan bila dokumen dicetak sementara identitas belum diisi" — itu yang dikerjakan. `App\Filament\Support\CompanyIdentityWarning` (helper baru, pola sama `GuardedDelete`) — `isIncomplete()` deteksi kalau `config('print.company.name')` masih persis placeholder default `'Nama Perusahaan'` (config/print.php) atau kosong. Ditempel ke SEMUA 4 tombol cetak dokumen (Label Cage di `CageResource`, Tanda Terima di `InboundOrderResource`, Surat Jalan di `OutboundOrderResource`, Invoice PDF di `InvoiceResource`) lewat `requiresConfirmation()` kondisional — modal cuma muncul kalau identitas memang belum diisi, dicek ulang tiap klik (bukan dibekukan saat load halaman). Pola SAMA dengan banner DRAFT (Review #1 T-4): peringatan di modal konfirmasi SEBELUM PDF dibuka, bukan ikut tercetak di dalam dokumennya sendiri (customer/supir yang pegang kertas tidak perlu lihat peringatan internal). **Bug nyata ditemukan & diperbaiki saat menulis ini**: percobaan pertama pakai `->modalHeading(static::modalHeading())` (string statis) — ternyata Filament menentukan modal muncul-tidaknya dari `hasCustomModalHeading()`/`hasModalDescription()` (isi bukan `null`), BUKAN murni dari kondisi `requiresConfirmation()` itu sendiri (`Filament\Actions\Concerns\CanOpenModal::shouldOpenModal()`) — string statis bikin modal **selalu** muncul walau identitas sudah lengkap, kebalikan dari yang dimaksud. Diperbaiki: `modalHeading`/`modalDescription`/`modalSubmitActionLabel` semuanya closure yang balikin `null` kalau lengkap. Test baru `CompanyIdentityWarningTest` (5 test, termasuk kasus khusus yang membuktikan bug ini — `test_confirm_before_print_does_not_show_modal_once_identity_is_filled`) menutup skenario itu eksplisit supaya tidak keulang. Untuk `InboundOrderResource`/`OutboundOrderResource` yang SUDAH punya `requiresConfirmation()` unconditional (modal DRAFT) — Filament cuma dukung 1 modal per action, jadi peringatan identitas digabung sebagai baris tambahan di `modalDescription` closure yang sama (bukan modal kedua bertumpuk).
+
+3. **O4 — Data uji developer tertinggal di database demo (SEBAGIAN — lihat detail penting di bawah)**: dicek dulu ke kode `DemoSeeder.php`, ternyata **`OUT-260901-0001`/`OUT-260901-0002` (tujuan "Test §18 - Uji Partial Pick" dkk) TIDAK ada di seeder manapun** — bukan bug seeder yang bisa diperbaiki di kode, itu data live yang dibuat manual (kemungkinan acceptance testing tim sebelumnya). Dicek langsung ke Neon (bukan asumsi dari review) sebelum eksekusi apa pun:
+   - ✅ **3 label "tujuan" diperbaiki** (UPDATE langsung ke DB, order & pick-nya TIDAK disentuh): `OUT-260901-0001` → "Medan - Distributor Beku Utama", `OUT-260901-0002` → "Yogyakarta - Pasar Swalayan Sejahtera", `OUT-260907-0001` → "Bekasi - Gudang Distribusi Regional".
+   - ⚠️ **`OUT-260907-0001` TIDAK dihapus — beda dari saran lampiran review**, atas keputusan user setelah temuan penting: review mengkategorikan order ini "data uji yang saya buat" (aman dihapus), tapi dicek ulang lewat query langsung, order ini punya 2 pick SUNGGUHAN terhadap `CG-260820-0001` (bikin cage itu `PARTIAL`, sisa 10/25 dus) dan `CG-260826-0001` (bikin `OUT`) — dua cage yang dipakai BERSAMA oleh order lain yang legitimate (`OUT-260901-0001`, `OUT-260901-0002`, `OUT-260826-0001`, `OUT-260826-0002`). Menghapus order+pick ini tanpa reversal manual status/dus_sisa/lokasi cage akan membuat state cage tidak konsisten dengan riwayat pick yang tersisa. **Kategorisasi reviewer sendiri (aman/perlu-pertimbangan) ternyata tidak lengkap untuk item ini** — dicatat di sini supaya kalau review berikutnya menagih lagi soal ini, jelas ini keputusan sadar, bukan kelalaian.
+   - ⏳ **`IN-260907-0001` + `CG-260907-0001` (data uji reviewer sendiri, terverifikasi bersih — 0 pick, 1 stock_movement, satu-satunya cage di bawah inbound order-nya) — SIAP dihapus, sudah diverifikasi aman, TAPI eksekusi DELETE-nya diblokir izin di sesi ini** (sama seperti kasus merge PR sebelumnya — operasi destructive ke DB production butuh izin eksplisit di luar jangkauan agent). Command sudah disiapkan & diberikan ke user untuk dijalankan manual:
+     ```
+     php artisan tinker --execute="
+     use App\Models\Cage; use App\Models\InboundOrder; use App\Models\StockMovement;
+     DB::transaction(function () {
+         \$cage = Cage::where('cage_id', 'CG-260907-0001')->firstOrFail();
+         \$inbound = InboundOrder::where('no', 'IN-260907-0001')->firstOrFail();
+         StockMovement::where('cage_id', \$cage->id)->delete();
+         \$cage->delete();
+         \$inbound->delete();
+     });
+     "
+     ```
+     **Item ini tetap `[~]` sampai user konfirmasi sudah dijalankan.**
+
+**File baru**: `app/Filament/Support/CompanyIdentityWarning.php`, `tests/Feature/CompanyIdentityWarningTest.php`.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

@@ -3,12 +3,12 @@
 namespace App\Filament\Pages;
 
 use App\Models\Setting;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Form;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 
@@ -82,14 +82,27 @@ class Pengaturan extends Page implements HasForms
                             ->label('Telepon')
                             ->tel()
                             ->maxLength(255),
+                        // Review 2 O3 (2026-09-07): helper text field ini dulu
+                        // ikut mencantumkan catatan developer ("Upload file
+                        // lewat form belum dibuat — berisiko kena masalah
+                        // subpath production...") yang kebaca user akhir --
+                        // dipindah ke sini. Field masih path/URL teks biasa
+                        // (dibaca apa adanya oleh dompdf), belum ada form
+                        // upload file (lihat O11 di PROGRESS.md — risiko
+                        // subpath production sama seperti aset lain, belum
+                        // dikerjakan sesi ini).
                         TextInput::make('company_logo_path')
                             ->label('Logo (path/URL)')
                             ->maxLength(255)
-                            ->helperText('Path absolut atau URL gambar logo, dibaca langsung apa adanya oleh dompdf. Kosongkan kalau belum ada logo — dokumen tetap cetak tanpa logo. (Upload file lewat form belum dibuat — berisiko kena masalah subpath production yang sama seperti aset lain, lihat PROGRESS.md.)'),
+                            ->helperText('URL atau path gambar logo. Kosongkan kalau belum ada logo — dokumen tetap tercetak tanpa logo.'),
                     ])->columns(2),
 
+                // Review 2 O3: deskripsi section ini dulu menyebut
+                // "lihat config/print.php" (referensi file kode) -- catatan
+                // itu dipindah ke sini. Margin ini hasil override tabel
+                // `settings` terhadap default di config/print.php.
                 Section::make('Margin Cetak (mm)')
-                    ->description('Dipakai layout dasar dokumen A4 (Tanda Terima, Surat Jalan, Invoice) — bukan Label Cage (ukuran sticker beda, lihat config/print.php).')
+                    ->description('Dipakai untuk layout dokumen A4 (Tanda Terima, Surat Jalan, Invoice) — tidak berlaku untuk Label Cage (ukurannya beda, sticker bukan A4).')
                     ->schema([
                         TextInput::make('margin_top_mm')->label('Atas')->numeric()->minValue(0)->suffix('mm'),
                         TextInput::make('margin_right_mm')->label('Kanan')->numeric()->minValue(0)->suffix('mm'),

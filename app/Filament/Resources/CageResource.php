@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\CageStatus;
 use App\Filament\Resources\CageResource\Pages;
 use App\Filament\Resources\CageResource\RelationManagers\StockMovementsRelationManager;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
@@ -169,11 +170,13 @@ class CageResource extends Resource
             ])
             ->actions([
                 Tables\Actions\ViewAction::make(),
-                Tables\Actions\Action::make('cetakLabel')
-                    ->label('Cetak Label')
-                    ->icon('heroicon-o-printer')
-                    ->url(fn (Cage $record) => route('cages.label', $record))
-                    ->openUrlInNewTab(),
+                CompanyIdentityWarning::confirmBeforePrint(
+                    Tables\Actions\Action::make('cetakLabel')
+                        ->label('Cetak Label')
+                        ->icon('heroicon-o-printer')
+                        ->url(fn (Cage $record) => route('cages.label', $record))
+                        ->openUrlInNewTab()
+                ),
             ])
             ->defaultSort('tgl_masuk', 'desc');
     }

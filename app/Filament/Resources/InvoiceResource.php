@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\InvoiceResource\Pages;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\RateCardMethod;
@@ -71,11 +72,16 @@ class InvoiceResource extends Resource
                 Forms\Components\Placeholder::make('subtotal')
                     ->label('Subtotal')
                     ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->subtotal, 0, ',', '.') : null),
+                // Review 2 O3 (2026-09-07): helper text dulu mengutip
+                // "prd.md §12" (referensi dokumen internal) -- dipindah ke
+                // sini. Keputusan pemilik soal PPN 11% otomatis belum ada
+                // (prd.md §12 pertanyaan #4), jadi field ini isi manual,
+                // TIDAK auto-hitung 11%.
                 Forms\Components\TextInput::make('ppn')
                     ->label('PPN (Rp)')
                     ->numeric()
                     ->default(0)
-                    ->helperText('prd.md §12: PPN 11% belum diputuskan pemilik — isi manual kalau perlu.')
+                    ->helperText('Kosongkan bila invoice tidak dikenakan PPN.')
                     ->live()
                     ->afterStateUpdated(function (?Invoice $record, $state) {
                         if ($record) {
@@ -219,11 +225,13 @@ class InvoiceResource extends Resource
                     }),
             ])
             ->actions([
-                Tables\Actions\Action::make('cetak')
-                    ->label('Cetak PDF')
-                    ->icon('heroicon-o-printer')
-                    ->url(fn (Invoice $record) => route('invoices.print', $record))
-                    ->openUrlInNewTab(),
+                CompanyIdentityWarning::confirmBeforePrint(
+                    Tables\Actions\Action::make('cetak')
+                        ->label('Cetak PDF')
+                        ->icon('heroicon-o-printer')
+                        ->url(fn (Invoice $record) => route('invoices.print', $record))
+                        ->openUrlInNewTab()
+                ),
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([
