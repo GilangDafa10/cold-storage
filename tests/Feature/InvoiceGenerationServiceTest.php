@@ -271,4 +271,114 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $this->assertCount(0, $second);
     }
+
+    /**
+     * Review 2 O8 (2026-09-07, keputusan user: "ya, tagih otomatis"):
+     * biaya handling MASUK -- sekali per stock_movement tipe IN.
+     */
+    public function test_handling_masuk_is_billed_once_per_inbound_movement(): void
+    {
+        $cage = $this->makeCage();
+        RateCard::create([
+            'customer_id' => $this->customer->id,
+            'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'tarif' => 150000,
+            'minimum' => 0,
+            'biaya_handling' => 25000,
+        ]);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
+
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+
+        $this->assertCount(1, $invoices);
+        $handlingLine = $invoices->first()->lines()->where('deskripsi', 'like', 'Handling Masuk%')->first();
+        $this->assertNotNull($handlingLine, 'baris Handling Masuk harus ada di invoice');
+        $this->assertEquals(25000, (float) $handlingLine->jumlah);
+
+        $movement = StockMovement::where('cage_id', $cage->id)->where('tipe', 'IN')->firstOrFail();
+        $this->assertSame($handlingLine->id, $movement->handling_invoice_line_id);
+    }
+
+    /**
+     * Handling KELUAR -- per EVENT (partial pick 2x = 2 baris handling
+     * keluar terpisah), bukan diagregasi per cage. Baris handling ini
+     * juga HARUS terpisah dari baris SEWA per_kg_hari pada movement OUT
+     * yang sama (dua kolom penanda beda: invoice_line_id vs
+     * handling_invoice_line_id).
+     */
+    public function test_handling_keluar_is_billed_per_outbound_event_separately_from_per_kg_hari_rental_line(): void
+    {
+        $cage = $this->makeCage();
+        RateCard::create([
+            'customer_id' => $this->customer->id,
+            'product_id' => null,
+            'metode' => RateCardMethod::PER_KG_HARI->value,
+            'tarif' => 100,
+            'minimum' => 0,
+            'biaya_handling' => 30000,
+        ]);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-10']);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-20']);
+
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'))->first();
+
+        // 2 baris sewa (per_kg_hari, satu per event) + 2 baris handling keluar.
+        $this->assertSame(4, $invoice->lines()->count());
+        $handlingLines = $invoice->lines()->where('deskripsi', 'like', 'Handling Keluar%')->get();
+        $this->assertCount(2, $handlingLines);
+        $this->assertTrue($handlingLines->every(fn ($l) => (float) $l->jumlah === 30000.0));
+
+        // Kedua movement OUT harus punya invoice_line_id (sewa) DAN
+        // handling_invoice_line_id (handling) terisi, dan keduanya
+        // menunjuk ke BARIS YANG BERBEDA (bukan sama).
+        foreach (StockMovement::where('cage_id', $cage->id)->get() as $movement) {
+            $this->assertNotNull($movement->invoice_line_id, 'baris sewa per_kg_hari harus tetap tertandai');
+            $this->assertNotNull($movement->handling_invoice_line_id, 'baris handling harus tertandai terpisah');
+            $this->assertNotSame($movement->invoice_line_id, $movement->handling_invoice_line_id);
+        }
+    }
+
+    public function test_handling_not_billed_when_rate_card_biaya_handling_is_zero(): void
+    {
+        $cage = $this->makeCage();
+        RateCard::create([
+            'customer_id' => $this->customer->id,
+            'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'tarif' => 150000,
+            'minimum' => 0,
+            'biaya_handling' => 0,
+        ]);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
+
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'))->first();
+
+        $this->assertSame(1, $invoice->lines()->count(), 'cuma baris sewa, tidak ada baris handling kalau biaya_handling = 0');
+        $this->assertSame(0, $invoice->lines()->where('deskripsi', 'like', 'Handling%')->count());
+    }
+
+    public function test_handling_does_not_rebill_already_invoiced_movement(): void
+    {
+        $cage = $this->makeCage();
+        RateCard::create([
+            'customer_id' => $this->customer->id,
+            'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'tarif' => 150000,
+            'minimum' => 0,
+            'biaya_handling' => 25000,
+        ]);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
+
+        $service = app(InvoiceGenerationService::class);
+        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        // Hari ke-30 -- periode 2 mulai, jadi masih ada invoice baru
+        // (baris sewa periode 2), TAPI baris handling masuk TIDAK boleh
+        // muncul lagi (movement IN yang sama sudah ditagih handling-nya).
+        $second = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-04'));
+
+        $this->assertCount(1, $second);
+        $this->assertSame(0, $second->first()->lines()->where('deskripsi', 'like', 'Handling%')->count());
+    }
 }

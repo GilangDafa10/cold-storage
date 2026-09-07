@@ -191,6 +191,54 @@ class InvoiceResourceTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\d,\d{3}\.\d{2}/', $html);
     }
 
+    /**
+     * Review 2 O9 (2026-09-07, keputusan user: nominal Rp): field diskon
+     * baru -- pola SAMA PERSIS dengan field ppn (live + afterStateUpdated,
+     * langsung update DB & recalculateTotals() begitu diisi, bukan
+     * nunggu tombol Save resource).
+     */
+    public function test_setting_diskon_recalculates_total_subtracted_before_ppn(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+        $subtotal = (float) $invoice->subtotal;
+
+        Livewire::test(EditInvoice::class, ['record' => $invoice->getRouteKey()])
+            ->set('data.diskon', 50000);
+
+        $invoice->refresh();
+        $this->assertEquals(50000, (float) $invoice->diskon);
+        $this->assertEquals($subtotal - 50000, (float) $invoice->total);
+    }
+
+    public function test_print_pdf_shows_diskon_line_only_when_greater_than_zero(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+        $invoice->load(['customer', 'lines']);
+
+        $htmlWithoutDiskon = view('pdf.invoice', ['invoice' => $invoice])->render();
+        $this->assertStringNotContainsString('Diskon', $htmlWithoutDiskon);
+
+        $invoice->update(['diskon' => 75000]);
+        $invoice->recalculateTotals();
+        $invoice->refresh()->load(['customer', 'lines']);
+
+        $htmlWithDiskon = view('pdf.invoice', ['invoice' => $invoice])->render();
+        $this->assertStringContainsString('Diskon', $htmlWithDiskon);
+        $this->assertStringContainsString('Rp 75.000', $htmlWithDiskon);
+    }
+
     public function test_adding_manual_line_recalculates_total(): void
     {
         Livewire::test(ListInvoices::class)

@@ -5,7 +5,10 @@ namespace App\Providers;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Features\SupportFileUploads\FilePreviewController;
+use Livewire\Features\SupportFileUploads\FileUploadController;
 use Livewire\Livewire;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 
@@ -70,6 +73,28 @@ class AppServiceProvider extends ServiceProvider
             // file-serving route directly instead of relying on it.
             Route::get($basePath.'/livewire/livewire.js', [FrontendAssets::class, 'returnJavaScriptAsFile']);
             Route::get($basePath.'/livewire/livewire.min.js', [FrontendAssets::class, 'returnJavaScriptAsFile']);
+
+            // Review 2 O11 (2026-09-07): Fase 0 sudah menandai risiko ini
+            // ("kalau nanti pakai fitur Livewire file upload/preview...
+            // route itu BELUM di-override untuk subpath -- akan 404
+            // sampai ditambahkan serupa") -- ini yang menyelesaikannya,
+            // dipicu oleh field Upload Logo yang baru dibuat (Pengaturan.php).
+            // SupportFileUploads::provide() (vendor) mendaftarkan
+            // '/livewire/upload-file' & '/livewire/preview-file/{filename}'
+            // root-relative, sama seperti livewire/update sebelum
+            // di-override di atas -- TIDAK ada hook resmi seperti
+            // setUpdateRoute()/setScriptRoute() untuk fitur ini (dicek ke
+            // LivewireManager, cuma dua itu yang ada), jadi didaftar ulang
+            // langsung dengan nama route SAMA PERSIS (`livewire.upload-file`/
+            // `livewire.preview-file`) supaya route(...) yang dipanggil
+            // internal Livewire (GenerateSignedUploadUrl, TemporaryUploadedFile)
+            // resolve ke URL yang benar, sekaligus URI-nya sendiri kebawa
+            // prefix supaya request masuk dari nginx (path penuh tidak
+            // di-strip) benar-benar ketemu route-nya.
+            Route::post($basePath.'/livewire/upload-file', [FileUploadController::class, 'handle'])
+                ->name('livewire.upload-file');
+            Route::get($basePath.'/livewire/preview-file/{filename}', [FilePreviewController::class, 'handle'])
+                ->name('livewire.preview-file');
         }
 
         $this->applySettingsOverridesToPrintConfig();
@@ -104,11 +129,26 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
+            // Review 2 O11 (2026-09-07): company_logo_path sekarang path
+            // RELATIF terhadap disk 'public' (hasil FileUpload, lihat
+            // Pengaturan.php) -- portable lintas environment, TAPI dompdf
+            // (pdf.layout/label-cage, <img src="{{ config('print.company.logo_path') }}">)
+            // butuh path ABSOLUT untuk baca file langsung dari disk, bukan
+            // URL web. Diresolve ke absolut DI SINI (baca ulang tiap
+            // request, bukan disimpan absolut ke DB) -- kalau path lama
+            // dari .env (PRINT_COMPANY_LOGO) sudah absolut duluan, itu
+            // tetap dipakai apa adanya (fallback config/print.php, tidak
+            // pernah lewat baris ini karena $setting->company_logo_path
+            // kosong).
+            $logoPath = $setting->company_logo_path
+                ? Storage::disk('public')->path($setting->company_logo_path)
+                : null;
+
             $overrides = array_filter([
                 'print.company.name' => $setting->company_name,
                 'print.company.address' => $setting->company_address,
                 'print.company.phone' => $setting->company_phone,
-                'print.company.logo_path' => $setting->company_logo_path,
+                'print.company.logo_path' => $logoPath,
                 'print.margin.top' => $setting->margin_top_mm,
                 'print.margin.right' => $setting->margin_right_mm,
                 'print.margin.bottom' => $setting->margin_bottom_mm,

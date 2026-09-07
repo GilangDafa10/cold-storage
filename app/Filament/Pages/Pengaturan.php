@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\Setting;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -82,19 +83,30 @@ class Pengaturan extends Page implements HasForms
                             ->label('Telepon')
                             ->tel()
                             ->maxLength(255),
-                        // Review 2 O3 (2026-09-07): helper text field ini dulu
-                        // ikut mencantumkan catatan developer ("Upload file
-                        // lewat form belum dibuat — berisiko kena masalah
-                        // subpath production...") yang kebaca user akhir --
-                        // dipindah ke sini. Field masih path/URL teks biasa
-                        // (dibaca apa adanya oleh dompdf), belum ada form
-                        // upload file (lihat O11 di PROGRESS.md — risiko
-                        // subpath production sama seperti aset lain, belum
-                        // dikerjakan sesi ini).
-                        TextInput::make('company_logo_path')
-                            ->label('Logo (path/URL)')
-                            ->maxLength(255)
-                            ->helperText('URL atau path gambar logo. Kosongkan kalau belum ada logo — dokumen tetap tercetak tanpa logo.'),
+                        // Review 2 O11 (2026-09-07): dulu TextInput path/URL
+                        // mentah (pemilik non-teknis tidak bisa masukin logo
+                        // sendiri) -- sekarang upload file betulan. Disimpan
+                        // sebagai path RELATIF terhadap disk 'public' (bukan
+                        // path absolut) -- portable lintas environment (dev
+                        // vs production checkout beda root filesystem, DB-nya
+                        // SAMA/shared, jadi path absolut yang disimpan salah
+                        // satu environment akan salah di environment lain).
+                        // Diresolve ke path absolut SAAT DIBACA untuk dompdf,
+                        // bukan saat disimpan -- lihat
+                        // AppServiceProvider::applySettingsOverridesToPrintConfig().
+                        // Route upload/preview Livewire perlu di-override
+                        // untuk subpath produksi juga (lihat AppServiceProvider
+                        // boot()) & storage:link WAJIB ada (lihat deploy.sh) --
+                        // dua hal yang belum pernah dikerjakan sebelum ini,
+                        // persis risiko yang disebut helper text lama.
+                        FileUpload::make('company_logo_path')
+                            ->label('Logo Perusahaan')
+                            ->image()
+                            ->imageEditor()
+                            ->disk('public')
+                            ->directory('company-logo')
+                            ->maxSize(2048)
+                            ->helperText('PNG/JPG, maks 2MB. Kosongkan kalau belum ada logo — dokumen tetap tercetak tanpa logo.'),
                     ])->columns(2),
 
                 // Review 2 O3: deskripsi section ini dulu menyebut

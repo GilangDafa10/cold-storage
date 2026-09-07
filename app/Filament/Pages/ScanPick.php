@@ -125,6 +125,35 @@ class ScanPick extends Page
             ->get();
     }
 
+    /**
+     * Review 2 O6 (2026-09-07): sebelum scan apa pun, layar ini dulu cuma
+     * kotak scan kosong -- driver tidak tahu harus ambil apa dari mana
+     * sampai sudah scan satu cage (baru pendingPicks() di atas terisi,
+     * itu SPESIFIK untuk satu order yang sudah "aktif"). Spec §7.4:
+     * "Driver buka layar mobile -> pick list -> ambil cage -> scan
+     * barcode cage" -- pick list-nya harus kelihatan DULU, sebelum scan.
+     *
+     * BEDA dari pendingPicks(): ini queue LINTAS SEMUA order proses
+     * (belum ada order yang "aktif" di titik ini), dan SENGAJA TIDAK
+     * memuat/menampilkan customer/no. order sama sekali -- redesign
+     * 2026-09-03 (lihat docblock kelas) khusus menghapus dropdown
+     * "Pilih Outbound Order" karena itu membocorkan seluruh order book +
+     * NAMA CUSTOMER ke Forklift Driver sebelum scan apa pun. Queue ini
+     * meniru pola App\Filament\Pages\ScanPutaway::pendingCages() --
+     * cage/produk/lokasi/dus rencana saja, tanpa identitas customer.
+     */
+    #[Computed]
+    public function pendingPicksQueue(): Collection
+    {
+        return Pick::query()
+            ->whereNull('picked_at')
+            ->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
+            ->with(['cage.product', 'cage.location'])
+            ->orderBy('id')
+            ->limit(20)
+            ->get();
+    }
+
     #[Computed]
     public function scannedPick(): ?Pick
     {

@@ -1,12 +1,15 @@
 {{--
     Review 2 Y13 (2026-09-07): navigasi tab lintas-halaman untuk grup
-    "Laporan" — 6 halaman laporan (masing-masing Filament Page + HasTable
+    "Laporan" — halaman laporan (masing-masing Filament Page + HasTable
     terpisah, TIDAK digabung jadi satu Livewire component raksasa supaya
     kolom/filter/export/query masing-masing yang sudah teruji tidak
     disentuh sama sekali) dihubungkan lewat tab bar ini, disertakan di
-    baris paling atas tiap blade halaman. Cuma SATU dari keenamnya
-    (LaporanStockByLocation) yang terdaftar di sidebar -- lihat komentar
-    di sana & di 5 halaman lain (shouldRegisterNavigation() => false).
+    baris paling atas tiap blade halaman. Cuma SATU (LaporanStockByLocation)
+    yang terdaftar di sidebar -- lihat komentar di sana & di halaman lain
+    (shouldRegisterNavigation() => false).
+
+    Review 2 O7 (2026-09-07): tab ke-7 "Piutang" (LaporanPiutang)
+    ditambahkan -- lihat docblock kelasnya.
 
     $active (string, wajib) diisi tiap blade pemanggil sesuai halamannya
     sendiri, dipakai buat highlight tab yang sedang aktif.
@@ -55,5 +58,12 @@
         :active="$active === 'movement-log'"
     >
         Movement Log
+    </x-filament::tabs.item>
+    <x-filament::tabs.item
+        tag="a"
+        :href="\App\Filament\Pages\LaporanPiutang::getUrl()"
+        :active="$active === 'piutang'"
+    >
+        Piutang
     </x-filament::tabs.item>
 </x-filament::tabs>

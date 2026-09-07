@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Filament\Exports;
+
+use App\Models\Invoice;
+use Filament\Actions\Exports\ExportColumn;
+use Filament\Actions\Exports\Exporter;
+use Filament\Actions\Exports\Models\Export;
+
+/**
+ * Review 2 O7 (2026-09-07): dipakai Laporan Piutang (tab ke-7 grup
+ * "Laporan") — invoice status "terbit" (sudah ditagih ke customer,
+ * belum dibayar; definisi persis sama dengan AttentionWidget/D-5,
+ * BUKAN definisi baru). Kolom mengikuti kebutuhan piutang: siapa,
+ * berapa, sejak kapan -- bukan seluruh kolom invoice mentah.
+ */
+class InvoiceExporter extends Exporter
+{
+    protected static ?string $model = Invoice::class;
+
+    public static function getColumns(): array
+    {
+        return [
+            ExportColumn::make('no')->label('No. Invoice'),
+            ExportColumn::make('customer.nama')->label('Pelanggan'),
+            ExportColumn::make('periode_awal')->label('Periode Awal'),
+            ExportColumn::make('periode_akhir')->label('Periode Akhir'),
+            ExportColumn::make('total')->label('Total (Rp)'),
+            ExportColumn::make('umur_hari')
+                ->label('Umur Piutang (Hari)')
+                ->state(fn (Invoice $record) => $record->periode_akhir->startOfDay()->diffInDays(now()->startOfDay())),
+        ];
+    }
+
+    public static function getCompletedNotificationBody(Export $export): string
+    {
+        $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diexport.';
+
+        if ($failedRowsCount = $export->getFailedRowsCount()) {
+            $body .= ' '.number_format($failedRowsCount).' '.str('baris')->plural($failedRowsCount).' gagal diexport.';
+        }
+
+        return $body;
+    }
+}

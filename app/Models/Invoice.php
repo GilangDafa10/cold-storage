@@ -40,6 +40,7 @@ class Invoice extends Model
         'periode_akhir',
         'metode',
         'subtotal',
+        'diskon',
         'ppn',
         'total',
         'status',
@@ -51,6 +52,7 @@ class Invoice extends Model
             'periode_awal' => 'date',
             'periode_akhir' => 'date',
             'subtotal' => 'decimal:2',
+            'diskon' => 'decimal:2',
             'ppn' => 'decimal:2',
             'total' => 'decimal:2',
         ];
@@ -72,9 +74,14 @@ class Invoice extends Model
     }
 
     /**
-     * Total dari baris-baris + PPN — dipanggil ulang setiap kali baris
-     * berubah (generate otomatis maupun tambah baris manual, prd.md §5.6
-     * "Admin bisa tambah baris manual + diskon").
+     * Total dari baris-baris — diskon + PPN — dipanggil ulang setiap kali
+     * baris ATAU diskon berubah (generate otomatis, tambah baris manual,
+     * maupun ubah diskon, prd.md §5.6 "Admin bisa tambah baris manual +
+     * diskon"). Review 2 O9 (2026-09-07): diskon nominal Rp, dikurangkan
+     * dari subtotal SEBELUM PPN ditambahkan -- PPN sendiri di app ini
+     * nominal manual (bukan otomatis %11 dari subtotal, lihat helper
+     * text field ppn di InvoiceResource), jadi urutan operasinya murni
+     * subtotal - diskon + ppn.
      */
     public function recalculateTotals(): void
     {
@@ -82,7 +89,7 @@ class Invoice extends Model
 
         $this->update([
             'subtotal' => $subtotal,
-            'total' => $subtotal + $this->ppn,
+            'total' => $subtotal - $this->diskon + $this->ppn,
         ]);
     }
 }

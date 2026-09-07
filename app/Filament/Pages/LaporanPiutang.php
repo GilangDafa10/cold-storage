@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Filament\Exports\InvoiceExporter;
+use App\Filament\Resources\InvoiceResource;
+use App\Models\Customer;
+use App\Models\Invoice;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Actions\Exports\Enums\ExportFormat;
+use Filament\Pages\Page;
+use Filament\Tables;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Laporan Piutang (bagian dari screen 17, prd.md §9.2 — "laporan piutang
+ * sederhana, invoice belum lunas per customer") — Review 2 O7 (2026-09-07).
+ * Sebelum ini SATU-SATUNYA tempat lihat piutang cuma widget kecil "Invoice
+ * Belum Lunas Terlama" di Home (5 baris, snapshot) — tidak ada laporan
+ * lengkap yang bisa difilter per customer & di-export.
+ *
+ * Definisi "belum lunas" SAMA PERSIS dengan AttentionWidget/D-5 (Review #1):
+ * status invoice = 'terbit' (draft belum ditagihkan ke customer jadi belum
+ * benar-benar piutang; lunas sudah dibayar) — bukan definisi baru.
+ * "Umur piutang" = umur sejak `periode_akhir` (akhir periode billing),
+ * proxy yang tersedia karena TIDAK ADA kolom due_date di skema `invoices`
+ * (keputusan yang sama dipakai konsisten di seluruh app, lihat
+ * InvoicingOverviewStatsWidget/AttentionWidget lama).
+ */
+class LaporanPiutang extends Page implements HasTable
+{
+    use InteractsWithTable;
+
+    /**
+     * Layar back office (prd.md §4) — Forklift Driver/Gate Security
+     * dibatasi "HANYA" ke layar scan mereka, jadi tidak termasuk ini.
+     */
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
+    protected static ?string $navigationIcon = 'heroicon-o-banknotes';
+
+    protected static ?string $navigationGroup = 'Laporan';
+
+    protected static ?string $navigationLabel = 'Piutang';
+
+    protected static ?string $slug = 'receivables-report';
+
+    protected static ?string $title = 'Laporan Piutang';
+
+    /**
+     * Review 2 Y13 (2026-09-07): tab ke-7 grup "Laporan" (lihat
+     * LaporanStockByLocation yang jadi pintu masuk grup ini) — pola sama
+     * persis 6 halaman Laporan lain, TIDAK didaftarkan sebagai item
+     * sidebar sendiri.
+     */
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
+    protected static string $view = 'filament.pages.laporan-piutang';
+
+    public static function reportQuery(): Builder
+    {
+        return Invoice::query()
+            ->where('status', 'terbit')
+            ->with('customer');
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn () => static::reportQuery())
+            ->columns([
+                Tables\Columns\TextColumn::make('no')
+                    ->label('No. Invoice')
+                    ->weight('bold')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('customer.nama')
+                    ->label('Pelanggan')
+                    ->sortable()
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('periode_awal')
+                    ->label('Periode')
+                    ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),
+                Tables\Columns\TextColumn::make('total')
+                    ->label('Total')
+                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
+                    ->sortable()
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total Piutang')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))),
+                Tables\Columns\TextColumn::make('umur_hari')
+                    ->label('Umur Piutang (Hari)')
+                    ->state(fn (Invoice $record) => $record->periode_akhir->startOfDay()->diffInDays(now()->startOfDay()))
+                    ->badge()
+                    ->color(fn ($state) => match (true) {
+                        $state > 90 => 'danger',
+                        $state > 60 => 'warning',
+                        default => 'gray',
+                    })
+                    ->sortable(query: fn (Builder $query, string $direction) => $query->orderBy('periode_akhir', $direction === 'asc' ? 'desc' : 'asc')),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('customer_id')
+                    ->label('Pelanggan')
+                    ->options(fn () => Customer::pluck('nama', 'id')),
+            ])
+            ->headerActions([
+                Tables\Actions\ExportAction::make()
+                    ->label('Export Excel')
+                    ->exporter(InvoiceExporter::class)
+                    ->formats([ExportFormat::Xlsx]),
+                Tables\Actions\Action::make('exportPdf')
+                    ->label('Export PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->action(function () {
+                        $rows = $this->getFilteredTableQuery()->get();
+
+                        $pdf = Pdf::loadView('pdf.laporan-piutang', ['rows' => $rows])
+                            ->setPaper('a4', 'portrait');
+
+                        return response()->streamDownload(
+                            fn () => print ($pdf->output()),
+                            'laporan-piutang-'.now()->format('Ymd-His').'.pdf'
+                        );
+                    }),
+            ])
+            ->actions([
+                Tables\Actions\Action::make('lihatInvoice')
+                    ->label('Lihat Invoice')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->url(fn (Invoice $record) => InvoiceResource::getUrl('edit', ['record' => $record]))
+                    ->openUrlInNewTab(),
+            ])
+            // Piutang paling lama duluan -- yang paling perlu ditagih.
+            ->defaultSort('periode_akhir', 'asc');
+    }
+}

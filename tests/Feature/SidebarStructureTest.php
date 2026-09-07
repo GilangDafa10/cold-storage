@@ -8,6 +8,7 @@ use App\Filament\Pages\LaporanJatuhTempoPeriode;
 use App\Filament\Pages\LaporanMovementLog;
 use App\Filament\Pages\LaporanOkupansi;
 use App\Filament\Pages\LaporanOutbound;
+use App\Filament\Pages\LaporanPiutang;
 use App\Filament\Pages\PickList;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,6 +118,7 @@ class SidebarStructureTest extends TestCase
         $this->get(LaporanMovementLog::getUrl())->assertOk();
         $this->get(LaporanInbound::getUrl())->assertOk();
         $this->get(LaporanJatuhTempoPeriode::getUrl())->assertOk();
+        $this->get(LaporanPiutang::getUrl())->assertOk();
         $this->get(PickList::getUrl())->assertOk();
     }
 }

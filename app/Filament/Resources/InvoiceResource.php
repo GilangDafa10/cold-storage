@@ -72,6 +72,27 @@ class InvoiceResource extends Resource
                 Forms\Components\Placeholder::make('subtotal')
                     ->label('Subtotal')
                     ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->subtotal, 0, ',', '.') : null),
+                // Review 2 O9 (2026-09-07, keputusan user: nominal Rp):
+                // prd.md §9.2 "Admin bisa tambah baris manual ... dan beri
+                // diskon" -- field diskon-nya sendiri belum pernah ada
+                // sebelum ini (bisa diakali baris manual bernilai negatif,
+                // tapi itu bukan yang diminta & rawan salah input).
+                // Dikurangkan dari subtotal SEBELUM ppn (lihat
+                // Invoice::recalculateTotals()). Pola sama persis field
+                // ppn di bawah (live + afterStateUpdated).
+                Forms\Components\TextInput::make('diskon')
+                    ->label('Diskon (Rp)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->default(0)
+                    ->helperText('Nominal Rupiah, dikurangkan dari subtotal. Kosongkan bila tidak ada diskon.')
+                    ->live()
+                    ->afterStateUpdated(function (?Invoice $record, $state) {
+                        if ($record) {
+                            $record->update(['diskon' => $state]);
+                            $record->recalculateTotals();
+                        }
+                    }),
                 // Review 2 O3 (2026-09-07): helper text dulu mengutip
                 // "prd.md §12" (referensi dokumen internal) -- dipindah ke
                 // sini. Keputusan pemilik soal PPN 11% otomatis belum ada

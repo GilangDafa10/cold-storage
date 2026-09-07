@@ -9,6 +9,7 @@ use App\Filament\Pages\LaporanJatuhTempoPeriode;
 use App\Filament\Pages\LaporanMovementLog;
 use App\Filament\Pages\LaporanOkupansi;
 use App\Filament\Pages\LaporanOutbound;
+use App\Filament\Pages\LaporanPiutang;
 use App\Filament\Pages\LaporanStockByLocation;
 use App\Filament\Pages\LogAktivitas;
 use App\Filament\Pages\Pengaturan;
@@ -84,6 +85,7 @@ class ComprehensiveRoleAccessTest extends TestCase
             'LaporanOkupansi' => [LaporanOkupansi::class],
             'LaporanOutbound' => [LaporanOutbound::class],
             'LaporanStockByLocation' => [LaporanStockByLocation::class],
+            'LaporanPiutang' => [LaporanPiutang::class],
             'Penimbangan' => [Penimbangan::class],
             'PickList' => [PickList::class],
         ];

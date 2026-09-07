@@ -69,6 +69,19 @@ npm run build
 log "Ensuring public asset symlink for URL subpath exists"
 ln -sfn . public/cold-storage
 
+# Review 2 O11 (2026-09-07): public/storage (Laravel's standard symlink to
+# storage/app/public) NEVER existed here -- confirmed missing on this
+# checkout, and this step was never in deploy.sh either. Harmless as long
+# as nothing wrote to disk('public'), but the new Upload Logo field
+# (Pengaturan.php, FileUpload component) does exactly that -- without this,
+# uploaded logos save fine but 404 the moment anyone tries to actually view
+# them (same class of subpath/asset gotcha as the cold-storage symlink
+# above). `storage:link` is idempotent (skips silently if the symlink
+# already exists), safe to run every deploy like the other artisan commands
+# here.
+log "Ensuring public/storage symlink exists"
+php artisan storage:link
+
 log "Running migrations"
 php artisan migrate --force
 
