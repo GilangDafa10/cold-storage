@@ -10,8 +10,8 @@ use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
-use App\Models\OutboundOrder;
 use App\Models\OutboundLine;
+use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
@@ -64,6 +64,77 @@ class BarcodeScanInputComponentTest extends TestCase
         // Tombol kamera tidak lagi pakai styling tombol utama berwarna
         // (bg-primary-*) -- sekarang cuma teks kecil netral.
         $this->assertStringNotContainsString('bg-primary-50 px-3 py-2', $html);
+    }
+
+    /**
+     * Review 2 O1 (2026-09-07): border/background/teks feedback
+     * hijau/merah dulu pakai class Tailwind mentah (border-green-500,
+     * bg-red-50, text-red-700, dst) yang TIDAK ADA sama sekali di
+     * compiled CSS Filament (dicek literal ke public/css/filament/filament/app.css,
+     * 0 match) -- jadi rgb(2,6,23)/hitam persis temuan reviewer, bukan
+     * hijau/merah. Diganti inline style pakai CSS variable Filament.
+     * Test ini assert langsung ke HTML yang dirender -- kalau ada yang
+     * tanpa sadar balikin lagi ke class Tailwind mentah, test ini gagal.
+     */
+    public function test_error_status_renders_with_real_danger_color_not_dead_tailwind_class(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" status="error" message="Barcode tidak ditemukan" />');
+
+        $this->assertStringContainsString('rgb(var(--danger-500))', $html);
+        $this->assertStringContainsString('rgb(var(--danger-700))', $html);
+        $this->assertStringNotContainsString('border-red-500', $html);
+        $this->assertStringNotContainsString('bg-red-50', $html);
+        $this->assertStringNotContainsString('text-red-700', $html);
+    }
+
+    public function test_success_status_renders_with_real_success_color_not_dead_tailwind_class(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" status="success" message="Cage tersimpan" />');
+
+        $this->assertStringContainsString('rgb(var(--success-500))', $html);
+        $this->assertStringContainsString('rgb(var(--success-700))', $html);
+        $this->assertStringNotContainsString('border-green-500', $html);
+        $this->assertStringNotContainsString('bg-green-50', $html);
+        $this->assertStringNotContainsString('text-green-700', $html);
+    }
+
+    public function test_error_state_messages_do_not_use_dead_text_red_600_class(): void
+    {
+        // scanError & galleryError (elemen x-show, warnanya di-drive
+        // Alpine bukan props Blade) -- pastikan sumbernya inline style,
+        // bukan class Tailwind mentah lagi.
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        $this->assertStringNotContainsString('text-red-600', $html);
+        // Muncul 2x: galleryError & scanError.
+        $this->assertSame(2, substr_count($html, 'rgb(var(--danger-600))'));
+    }
+
+    /**
+     * Review 2 O1: bunyi TIDAK pernah kedengaran walau beep() sudah ada
+     * sejak Fase 0 -- akar masalahnya AudioContext baru dibuat SETELAH
+     * request Livewire selesai (di luar user gesture asli), jadi lahir
+     * "suspended" dan osc.start() diam tanpa error. Fix: AudioContext
+     * dibuat+resume SEKALI, sinkron di dalam submit() (dipanggil
+     * langsung dari @keydown.enter). Dites lewat pengecekan source JS
+     * yang dirender -- bukti bahwa submit() memanggil ensureAudioContext()
+     * SEBELUM $wire.scan(), bukan cuma di handler async belakangan.
+     */
+    public function test_audio_context_is_warmed_up_synchronously_inside_submit_before_wire_scan(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        $this->assertStringContainsString('ensureAudioContext', $html);
+
+        $submitBody = preg_match('/submit\(el\)\s*\{(.*?)\n\s{8}\},/s', $html, $m) ? $m[1] : '';
+        $this->assertNotSame('', $submitBody, 'Method submit(el) tidak ketemu di HTML yang dirender.');
+
+        $ensurePos = strpos($submitBody, 'this.ensureAudioContext()');
+        $wireScanPos = strpos($submitBody, '$wire.scan(v)');
+
+        $this->assertNotFalse($ensurePos, 'submit() harus memanggil ensureAudioContext().');
+        $this->assertNotFalse($wireScanPos, 'submit() harus memanggil $wire.scan(v).');
+        $this->assertLessThan($wireScanPos, $ensurePos, 'ensureAudioContext() harus dipanggil SEBELUM $wire.scan() -- supaya masih di dalam user gesture yang sama.');
     }
 
     public function test_qr_value_is_accepted_by_scan_putaway(): void

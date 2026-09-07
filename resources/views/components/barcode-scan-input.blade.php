@@ -54,9 +54,40 @@
         galleryError: null,
         detectedValue: null,
         detectedAt: 0,
+        audioCtx: null,
+        // Review 2 O1 (2026-09-07): bunyi TIDAK pernah kedengaran di
+        // browser walau beep() sendiri sudah ada sejak Fase 0 -- akar
+        // masalahnya bukan kode beep()-nya, tapi KAPAN AudioContext
+        // dibuat. beep() dulu bikin `new AudioContext()` BARU tiap kali
+        // dipanggil dari handler @scan-fed-back.window, yang terpicu
+        // SETELAH request Livewire ($wire.scan()) selesai bolak-balik ke
+        // server -- browser (Chrome dkk) menganggap itu bukan lagi
+        // bagian dari user gesture langsung (submit dari Enter), jadi
+        // AudioContext baru itu lahir dalam status "suspended" dan
+        // osc.start() tidak menghasilkan suara apa pun, TANPA error (try/
+        // catch tidak pernah nangkap apa-apa, persis gejala "diam total"
+        // yang dilaporkan reviewer). Fix: satu AudioContext dibuat +
+        // di-resume() SEKALI, SINKRON di dalam submit() (dipanggil
+        // langsung dari @keydown.enter, gesture asli) -- context yang
+        // sudah pernah resume tetap bisa dipakai lagi belakangan dari
+        // handler async, beda dari context yang baru lahir di luar
+        // gesture.
+        ensureAudioContext() {
+            if (!this.audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return null;
+                this.audioCtx = new Ctx();
+            }
+            if (this.audioCtx.state === 'suspended') {
+                this.audioCtx.resume();
+            }
+
+            return this.audioCtx;
+        },
         beep(ok) {
             try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const ctx = this.ensureAudioContext();
+                if (!ctx) return;
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.connect(gain); gain.connect(ctx.destination);
@@ -80,6 +111,10 @@
             }
             this.lastScanned = v;
             this.lastScannedAt = now;
+            // Buka/resume AudioContext DI SINI -- masih sinkron di dalam
+            // gesture Enter asli, sebelum $wire.scan() melempar kita ke
+            // alur async. Lihat komentar ensureAudioContext().
+            this.ensureAudioContext();
             $wire.scan(v);
         },
         async listCameras() {
@@ -269,12 +304,32 @@
         setTimeout(() => $refs.scanInput.focus(), $event.detail.status === 'error' ? 1200 : 300);
     "
 >
+    {{--
+        Review 2 O1 (2026-09-07): border/background feedback hijau/merah
+        di bawah dulu pakai class Tailwind mentah (border-green-500,
+        bg-green-50, border-red-500, bg-red-50, text-green-700,
+        text-red-700, text-red-600 -- semuanya dicek satu-satu ke
+        public/css/filament/filament/app.css, NOL yang benar-benar ada di
+        compiled bundle) -- persis pola bug yang sudah didokumentasikan
+        panjang lebar di beberapa tempat lain (LaporanOkupansi,
+        LaporanInbound, ScanPutaway) tapi belum sempat menyentuh
+        komponen shared ini. Diganti ke inline style pakai CSS variable
+        Filament (--danger-*/--success-*, terbukti jalan di
+        scan-putaway.blade.php) lewat @style, bukan @class -- gray/white
+        di status idle TETAP class biasa karena itu TERBUKTI ada di
+        compiled CSS (dicek juga).
+    --}}
     <div
         @class([
             'rounded-lg border-2 p-6 transition-colors duration-150',
+            // border-gray-300/bg-white DIKONFIRMASI ada di compiled CSS
+            // (beda dari green-500/red-500/dst di bawah), aman tetap
+            // class Tailwind biasa.
             'border-gray-300 bg-white' => $status === 'idle',
-            'border-green-500 bg-green-50' => $status === 'success',
-            'border-red-500 bg-red-50' => $status === 'error',
+        ])
+        @style([
+            'border-color: rgb(var(--success-500)); background-color: rgb(var(--success-50))' => $status === 'success',
+            'border-color: rgb(var(--danger-500)); background-color: rgb(var(--danger-50))' => $status === 'error',
         ])
     >
         {{--
@@ -370,7 +425,7 @@
             </button>
         </div>
 
-        <p x-show="galleryError" x-cloak x-text="galleryError" class="mt-2 text-sm text-red-600"></p>
+        <p x-show="galleryError" x-cloak x-text="galleryError" class="mt-2 text-sm" style="color: rgb(var(--danger-600))"></p>
 
         {{-- Camera preview --}}
         <div x-show="cameraOpen" x-cloak class="mt-3 flex flex-col gap-3">
@@ -455,14 +510,16 @@
             </div>
         </div>
 
-        <p x-show="scanError" x-cloak x-text="scanError" class="mt-3 text-sm text-red-600"></p>
+        <p x-show="scanError" x-cloak x-text="scanError" class="mt-3 text-sm" style="color: rgb(var(--danger-600))"></p>
 
         @if ($message)
-            <p @class([
-                'mt-3 text-sm font-medium',
-                'text-green-700' => $status === 'success',
-                'text-red-700' => $status === 'error',
-            ])>
+            <p
+                class="mt-3 text-sm font-medium"
+                @style([
+                    'color: rgb(var(--success-700))' => $status === 'success',
+                    'color: rgb(var(--danger-700))' => $status === 'error',
+                ])
+            >
                 {{ $message }}
             </p>
         @endif
