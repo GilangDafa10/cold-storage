@@ -23,17 +23,26 @@
     public/video/login-background.mp4 (dicek dulu lewat ffmpeg sebelum
     dipasang -- 5 detik, 736x414, H.264, ~857KB, jadi ringan buat
     autoplay loop, bukan diasumsikan aman ukurannya). Foto
-    login-background.jpg TETAP DIPERTAHANKAN sebagai `background-image`
-    di .wms-login (bukan dihapus) -- dipakai video sebagai `poster`
-    (tampil sebelum video selesai load) DAN sebagai fallback otomatis
-    kalau video di-nonaktifkan lewat `prefers-reduced-motion: reduce`
-    (video-nya di-`display:none` di media query itu, foto di belakangnya
-    otomatis kelihatan lagi -- tidak perlu logic tambahan). Overlay
+    login-background.jpg dipakai sebagai `poster` (tampil sebelum video
+    selesai load) DAN sebagai fallback otomatis kalau video
+    dinonaktifkan lewat `prefers-reduced-motion: reduce`. Overlay
     gradient gelap dipindah jadi elemen TERPISAH (`.wms-login-overlay`,
     posisinya di ATAS video/foto tapi di BAWAH teks/kartu) -- sebelumnya
     nempel jadi satu `background-image` bareng foto, kalau tetap begitu
     overlay-nya cuma nutupin foto, tidak ikut nutupin video yang
     dipasang di atasnya.
+
+    Video DIHAPUS lagi (2026-09-08, permintaan user: "ganti background
+    yang di halaman login jadi @background_2.jpg" -- foto cold storage
+    baru, lalu diminta matikan videonya juga supaya foto baru itu yang
+    selalu tampil, bukan video lama di atasnya menutupinya). Elemen
+    `<video>` & CSS `.wms-login-video` (termasuk override
+    `prefers-reduced-motion`-nya, jadi tidak relevan lagi tanpa video)
+    dihapus total. `background-image` di `.wms-login` TETAP jadi satu-
+    satunya sumber background sekarang (foto statis, bukan lagi
+    "fallback video"). `public/video/login-background.mp4` sendiri
+    TIDAK dihapus dari disk -- sengaja dibiarkan tidak terpakai, gampang
+    dipasang lagi kalau suatu saat video mau dihidupkan ulang.
 
     Palet warna (overlay, kartu, tombol) TETAP sama dengan
     ->colors() di App\Providers\Filament\AdminPanelProvider (primary
@@ -68,27 +77,6 @@
             background-position: center;
             background-repeat: no-repeat;
             overflow: hidden;
-        }
-
-        /* Video loop -- di atas foto (background milik parent, SELALU
-           di bawah children apa pun tanpa perlu z-index eksplisit),
-           object-fit:cover meniru background-size:cover. */
-        .wms-login-video {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        /* prefers-reduced-motion (2026-09-03): video di-nonaktifkan,
-           foto statis (background-image milik .wms-login di atas)
-           otomatis kelihatan lagi -- tidak perlu fallback logic
-           tambahan. */
-        @media (prefers-reduced-motion: reduce) {
-            .wms-login-video {
-                display: none;
-            }
         }
 
         /* Overlay gelap -- elemen TERPISAH (lihat docblock atas kenapa),
@@ -232,17 +220,6 @@
             }
         }
     </style>
-
-    <video
-        class="wms-login-video"
-        autoplay
-        loop
-        muted
-        playsinline
-        poster="{{ asset('images/login-background.jpg') }}"
-    >
-        <source src="{{ asset('video/login-background.mp4') }}" type="video/mp4">
-    </video>
 
     <div class="wms-login-overlay"></div>
 

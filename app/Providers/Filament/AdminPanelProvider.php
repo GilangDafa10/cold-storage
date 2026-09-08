@@ -7,6 +7,7 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Enums\ThemeMode;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -595,6 +596,24 @@ class AdminPanelProvider extends PanelProvider
                     </style>
                     HTML,
             )
+            // User minta (2026-09-08) urutan grup sidebar dipindah -- "Pengaturan"
+            // dulu selalu di paling bawah (ikut urutan penemuan file
+            // discoverPages()/discoverResources() yang implisit & rapuh,
+            // TIDAK pernah diatur eksplisit di sini sebelumnya), dipindah
+            // ke antara "Invoicing" dan "Master Data". `$navigationGroup`
+            // string di tiap Page/Resource (mis. 'Inbound', 'Pengaturan')
+            // TIDAK berubah -- cuma urutan RENDER grup-nya yang dikunci
+            // eksplisit di sini, supaya tidak bisa geser lagi tanpa
+            // sengaja kalau ada file baru ditambahkan nanti. Urutan ini
+            // dikunci di SidebarStructureTest::test_navigation_groups_render_in_this_exact_order().
+            ->navigationGroups([
+                NavigationGroup::make('Inbound'),
+                NavigationGroup::make('Outbound'),
+                NavigationGroup::make('Laporan'),
+                NavigationGroup::make('Invoicing'),
+                NavigationGroup::make('Pengaturan'),
+                NavigationGroup::make('Master Data'),
+            ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             // UI redesign Fase 2 (2026-09-02): `->pages([Pages\Dashboard::class])`
             // eksplisit (Dashboard bawaan Filament, dari vendor) DIHAPUS

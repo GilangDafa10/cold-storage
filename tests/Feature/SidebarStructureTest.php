@@ -88,6 +88,29 @@ class SidebarStructureTest extends TestCase
     }
 
     /**
+     * User minta (2026-09-08) "Pengaturan" dipindah dari paling bawah ke
+     * antara "Invoicing" dan "Master Data" -- sebelumnya urutan grup
+     * cuma ikut urutan penemuan file discoverPages()/discoverResources()
+     * yang implisit (tidak ada `->navigationGroups()` eksplisit di
+     * AdminPanelProvider), jadi bisa geser tanpa sengaja kalau ada file
+     * baru. Sekarang dikunci eksplisit -- test ini pastikan urutan
+     * RENDER grup, bukan cuma isinya (beda dari test grup di atas yang
+     * cuma cek keanggotaan per grup, tidak peduli urutan).
+     */
+    public function test_navigation_groups_render_in_this_exact_order(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $groups = collect(filament()->getNavigation())->map(fn ($g) => $g->getLabel())->values();
+
+        $this->assertSame(
+            [null, 'Inbound', 'Outbound', 'Laporan', 'Invoicing', 'Pengaturan', 'Master Data'],
+            $groups->all(),
+            'Urutan grup sidebar harus: Home (tanpa grup), Inbound, Outbound, Laporan, Invoicing, Pengaturan, Master Data.'
+        );
+    }
+
+    /**
      * "Pick List" & "Cetak Label Cage" fungsinya masih ada (row
      * action/gabungan Daftar Cage), tapi tidak lagi berdiri sendiri di
      * sidebar -- ini beda dari 6 Overview yang benar-benar dihapus
