@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Cage;
 use App\Models\InboundOrder;
+use App\Models\Invoice;
 use App\Models\StockMovement;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
@@ -66,5 +67,29 @@ class DemoSeederTest extends TestCase
             $expectedNetKgSaatMasuk = round($cage->jumlah_dus_awal * (float) $cage->product->berat_per_dus, 2);
             $this->assertEqualsWithDelta($expectedNetKgSaatMasuk, (float) $inMovements->first()->net_kg, 0.01);
         }
+    }
+
+    /**
+     * Review 3 P10 (2026-09-08): sebelum ini SEMUA invoice demo status
+     * 'draft' (memang begitu default generateForCustomer()) -- akibatnya
+     * Laporan Piutang & panel "Perlu Perhatian" di Home SELALU kosong
+     * ("Tidak ada data yang ditemukan"/"0 piutang"), reviewer eksternal
+     * sempat kira fiturnya rusak total padahal cuma tidak ada data yang
+     * cocok definisinya (piutang = sudah Terbit, bukan Draft). Set
+     * eksplisit di seedInvoices() supaya seed apa pun -- termasuk re-seed
+     * ulang setelah insiden kehilangan data production (lihat PROGRESS.md)
+     * -- selalu punya contoh Terbit & Lunas, tidak cuma dipatch manual
+     * sekali di database yang bisa hilang lagi.
+     */
+    public function test_seeded_invoices_include_at_least_one_terbit_and_one_lunas(): void
+    {
+        User::factory()->supervisor()->create();
+
+        (new DemoSeeder())->run();
+
+        $statuses = Invoice::pluck('status');
+
+        $this->assertTrue($statuses->contains('terbit'), 'Data demo harus punya minimal 1 invoice Terbit -- kalau tidak, Laporan Piutang & panel Perlu Perhatian tidak bisa didemokan.');
+        $this->assertTrue($statuses->contains('lunas'), 'Data demo harus punya minimal 1 invoice Lunas.');
     }
 }

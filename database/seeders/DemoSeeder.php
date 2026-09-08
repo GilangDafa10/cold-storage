@@ -339,7 +339,22 @@ class DemoSeeder extends Seeder
         // digenerate di sini -- order1 di atas baru saja membuat satu
         // stock_movement OUT yang belum ditagih, jadi bisa didemo LIVE
         // (klik "Generate Invoice" utk SRF di depan klien).
-        app(InvoiceGenerationService::class)->generateForCustomer($c['bns'], now());
-        app(InvoiceGenerationService::class)->generateForCustomer($c['cgs'], now());
+        $bnsInvoices = app(InvoiceGenerationService::class)->generateForCustomer($c['bns'], now());
+        $cgsInvoices = app(InvoiceGenerationService::class)->generateForCustomer($c['cgs'], now());
+
+        // Review 3 P10 (2026-09-08): generateForCustomer() SELALU bikin
+        // invoice berstatus 'draft' (memang begitu alurnya -- publish/lunas
+        // itu aksi admin manual terpisah, bukan bagian dari generate). Kalau
+        // data demo dibiarkan draft semua, Laporan Piutang & panel "Perlu
+        // Perhatian" di Home SELALU kosong ("Tidak ada data yang ditemukan")
+        // -- reviewer eksternal sempat kira fitur itu rusak total, padahal
+        // cuma tidak ada data yang cocok definisinya (piutang = sudah
+        // Terbit, bukan Draft). Set eksplisit di sini SUPAYA seed apa pun
+        // -- termasuk kalau nanti perlu re-seed ulang setelah insiden
+        // seperti kehilangan data production (lihat PROGRESS.md) -- selalu
+        // punya contoh invoice Terbit & Lunas, bukan cuma pas dipatch manual
+        // sekali di database yang hilang lagi kalau di-reseed.
+        $bnsInvoices->first()?->update(['status' => 'terbit']);
+        $cgsInvoices->first()?->update(['status' => 'lunas']);
     }
 }
