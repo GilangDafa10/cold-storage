@@ -186,7 +186,21 @@
                 this.videoStream.getTracks().forEach(t => t.stop());
                 this.videoStream = null;
             }
-            this.$nextTick(() => this.$refs.scanInput.focus());
+            // Optional chaining (2026-09-08, temuan live-test production):
+            // komponen shared ini bisa saja sudah tidak ada lagi di DOM
+            // begitu $nextTick jalan -- Livewire component pemanggil
+            // (Scan Putaway/Pick/Gate-Out) sering pindah step (mis.
+            // scan cage ke confirm-dus) yang tidak lagi merender elemen
+            // x-ref scanInput ini sama sekali. Tanpa '?.', itu
+            // TypeError: Cannot read properties of undefined (reading
+            // 'focus') -- tidak menggagalkan scan (request Livewire-nya
+            // sendiri sudah selesai duluan), tapi bikin noise error di
+            // console yang bisa menyamarkan error JS lain yang genuinely
+            // penting. Sama untuk 2 titik focus() lain di bawah. PENTING:
+            // komentar di dalam x-data WAJIB kutip satu, bukan kutip dua
+            // -- lihat insiden 2026-09-08 di riwayat commit kalau lupa
+            // kenapa.
+            this.$nextTick(() => this.$refs.scanInput?.focus());
         },
         switchFacing() {
             // Kalau ada deviceId yang dipilih, cari kamera berlawanan dari daftar.
@@ -314,7 +328,7 @@
     @scan-fed-back.window="
         beep($event.detail.status === 'success');
         scanning = false;
-        setTimeout(() => $refs.scanInput.focus(), $event.detail.status === 'error' ? 1200 : 300);
+        setTimeout(() => $refs.scanInput?.focus(), $event.detail.status === 'error' ? 1200 : 300);
     "
 >
     {{--
@@ -390,9 +404,9 @@
         <input
             x-show="!cameraOpen"
             x-ref="scanInput"
-            x-init="$nextTick(() => $refs.scanInput.focus())"
+            x-init="$nextTick(() => $refs.scanInput?.focus())"
             @keydown.enter.prevent="submit($event.target)"
-            @blur="setTimeout(() => $refs.scanInput.focus(), 100)"
+            @blur="setTimeout(() => $refs.scanInput?.focus(), 100)"
             type="text"
             inputmode="text"
             autocomplete="off"

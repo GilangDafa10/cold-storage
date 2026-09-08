@@ -56,7 +56,9 @@ class BarcodeScanInputComponentTest extends TestCase
         // label cage memang QR sejak T-8 (lihat komentar di blade-nya).
         $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
 
-        $this->assertStringContainsString('$refs.scanInput.focus()', $html);
+        // '?.' ditambahkan 2026-09-08 (lihat test_scan_input_focus_calls_use_optional_chaining_...
+        // di bawah) -- assertion ini diupdate supaya tetap match pola sumber saat ini.
+        $this->assertStringContainsString('$refs.scanInput?.focus()', $html);
         $this->assertStringContainsString('Pakai kamera (cadangan)', $html);
         $this->assertStringContainsString('Tutup kamera', $html);
         $this->assertStringContainsString('Scan barcode/QR, atau ketik manual lalu Enter', $html);
@@ -213,6 +215,32 @@ class BarcodeScanInputComponentTest extends TestCase
             $m[1],
             'Ada kutip dua literal DI DALAM isi atribut x-data -- ini akan menutup atribut lebih awal dari sudut pandang parser HTML browser (bukan Blade), merusak parsing Alpine total. Pakai kutip satu di komentar/string JS di dalam x-data, bukan kutip dua.'
         );
+    }
+
+    /**
+     * Temuan live-test production 2026-09-08 (setelah dua bug x-data di
+     * atas beres): saat step Livewire component pemanggil berganti (mis.
+     * Scan Pick dari scan cage -> confirm-dus), elemen x-ref="scanInput"
+     * ini bisa lenyap dari DOM SEBELUM setTimeout/$nextTick yang
+     * dijadwalkan dari step sebelumnya sempat jalan -- `.focus()` di
+     * `undefined` melempar TypeError yang tidak menggagalkan scan (request
+     * Livewire-nya sendiri sudah selesai duluan) tapi mengotori console
+     * dan bisa menyamarkan error JS lain yang genuinely penting. Fix:
+     * optional chaining (`?.focus()`) di SEMUA titik yang memanggil
+     * .focus() pada ref ini. Test ini pastikan tidak ada satu pun
+     * `$refs.scanInput.focus()`/`this.$refs.scanInput.focus()` TANPA `?.`
+     * yang lolos lagi ke source-nya.
+     */
+    public function test_scan_input_focus_calls_use_optional_chaining_to_survive_step_changes(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        $this->assertStringNotContainsString('$refs.scanInput.focus()', $html, 'Pemanggilan .focus() pada $refs.scanInput HARUS pakai optional chaining ($refs.scanInput?.focus()) -- elemen ini bisa lenyap dari DOM saat step Livewire component pemanggil berganti.');
+
+        // Pastikan varian yang BENAR (dengan ?.) memang ada -- bukti test
+        // ini sungguhan menguji sesuatu, bukan false-positive karena
+        // pola lama sudah tidak ada sama sekali di manapun.
+        $this->assertStringContainsString('$refs.scanInput?.focus()', $html);
     }
 
     public function test_qr_value_is_accepted_by_scan_putaway(): void
