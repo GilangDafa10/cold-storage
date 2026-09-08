@@ -719,6 +719,29 @@ User dapat isi `/home/faisal/cold-storage/.env` langsung dari Faisal. Poin penti
 3. **`APP_TIMEZONE` TIDAK ADA di `.env` production** — awalnya dikira perlu ditambahkan manual (lihat catatan R5 di atas), TERNYATA TIDAK PERLU: `config/app.php` baca `env('APP_TIMEZONE', 'Asia/Jakarta')`, default-nya sudah WIB kalau env var kosong. **R5 sudah otomatis benar di production tanpa aksi tambahan apa pun.**
 4. Sempat ada `.env` yang salah ditempel duluan (ternyata isinya identik dengan `.env` checkout `deira`/lokal — `APP_ENV=local`, `APP_URL=http://localhost` — bukan punya Faisal) — sudah dikoreksi dengan paste ulang yang benar. Dicatat di sini supaya kalau ada kebingungan serupa lagi, `.env` production yang SAH punya ciri: `APP_NAME="WMS Cold Storage"`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` dengan subpath `/cold-storage`.
 
+## ✅ Verifikasi live mendalam pasca-pemulihan (2026-09-08) — jawaban atas "masih ada yang kurang dari Review-2?"
+
+Setelah login & data demo pulih, dilakukan verifikasi LANGSUNG di browser (bukan cuma baca kode/test) terhadap seluruh item Review-2 yang sebelumnya berstatus `[~]` (belum terkonfirmasi karena tidak ada akses browser). Ditemukan **2 bug kritis baru** (bukan dari Review-2, muncul dari sesi perbaikan sebelumnya) sekaligus, keduanya sudah diperbaiki+deploy:
+
+### 🔴 Bug baru #1 — PR #73: `x-data` scan input rusak total di production
+Komentar penjelasan JS di dalam atribut `x-data="{...}"` (`barcode-scan-input.blade.php`) pakai kutip dua literal (`"suspended"`, `"diam total"`) — menutup atribut HTML lebih awal dari sudut pandang parser BROWSER. Efeknya: Alpine gagal parse total, Scan Putaway/Pick/Gate-Out (komponen shared) TIDAK BERFUNGSI SAMA SEKALI — persis regresi ke kondisi R3/O1 sebelum diperbaiki, tapi lewat mekanisme yang beda. Fix: kutip satu. Test baru mengekstrak isi atribut & pastikan nol kutip dua literal.
+
+### 🔴 Bug baru #2 — PR #74: `@class`/`@style` bocor mentah, ditemukan LANGSUNG setelah PR #73 live (user & agent sama-sama lihat)
+Komentar penjelasan yang ditambahkan untuk PR #73 menulis contoh literal `@if($status === 'error') dkk` — Blade membaca ini sebagai directive `@if` SUNGGUHAN (bukan teks komentar), membuka blok yang baru ditutup oleh `@endif` ASLI jauh di bawah, merusak parsing `@class`/`@style` di antaranya. Fix: hapus contoh literal dari komentar, ganti prosa. Test O1 lama diperkuat (tadinya false-positive, cuma cek substring, tidak cek eksklusivitas kondisional).
+
+**Pelajaran untuk sesi berikutnya**: JANGAN PERNAH menulis contoh sintaks Blade (`@if(...)`) atau kutip dua literal di dalam komentar yang berada di dalam atribut HTML mentah (`x-data="..."` dkk) — Blade & browser memprosesnya sebagai kode sungguhan, bukan cuma teks. Kalau perlu contoh, jelaskan pakai prosa atau escape eksplisit.
+
+### Status verifikasi item yang sebelumnya `[~]` — sekarang SEMUA terkonfirmasi via browser sungguhan:
+- **R1 (Generate Invoice)**: ✅ Diklik langsung, modal muncul, invoice baru `INV-260908-0003` berhasil dibuat untuk PT Sumber Rejeki Frozen (Rp 530.000). Tuntas.
+- **R3 (fokus otomatis scan)**: ✅ `document.activeElement` dikonfirmasi persis elemen scan input begitu halaman dimuat. Scan cepat (ketik+Enter tanpa jeda) diuji, cage cocok terdeteksi, alur partial pick+timbang ulang selesai mulus.
+- **R5 (timezone WIB)**: ✅ Kolom "Jam" hasil pick menunjukkan `10:58:37` — persis cocok jam WIB sungguhan di layar, bukan mundur ke UTC.
+- **O1 (warna+bunyi feedback)**: ✅ Border hijau (sukses) & merah (error) keduanya dikonfirmasi visual di browser sungguhan (setelah bug baru #2 di atas diperbaiki). Bunyi tidak bisa diverifikasi otomatis (butuh telinga manusia), tapi kode `ensureAudioContext()`/`beep()` terkonfirmasi terpasang & dipanggil sinkron di `submit()` (test `test_audio_context_is_warmed_up_synchronously_inside_submit_before_wire_scan`).
+- **O2 (dropdown lambat)**: ✅ Dropdown "Pelanggan" di form Outbound Order dikonfirmasi tampil SEKETIKA (semua opsi sudah ada di DOM begitu diklik, tanpa jeda) — dramatis dari laporan awal 8-15 detik.
+- **O10 (hak akses per role)**: ✅ **Diverifikasi PENUH untuk PERTAMA KALINYA** (reviewer sebelumnya eksplisit tidak bisa, cuma punya login Supervisor) — login sebagai `forklift@demo.local` (cuma lihat Home+Scan Putaway+Scan Pick), `gate@demo.local` (cuma Home+Scan Gate-Out), `admin@demo.local` (semua KECUALI Tarif/User/Pengaturan) — SEMUA sidebar terfilter benar DAN akses langsung lewat URL (`/admin/users`, `/admin/rate-cards`) mengembalikan **403 Forbidden** untuk role yang tidak berhak, bukan cuma disembunyikan dari menu.
+
+### Temuan minor baru (belum diperbaiki, follow-up terpisah)
+Saat transisi step di Scan Pick (dari scan cage → confirm-dus), console menunjukkan `TypeError: Cannot read properties of undefined (reading 'focus')` — `setTimeout` yang dijadwalkan dari step SEBELUM transisi (fokus ulang ke `$refs.scanInput`) masih sempat jalan setelah DOM component berganti struktur (step baru tidak punya elemen itu lagi). Tidak menghalangi fungsi (scan tetap berhasil diproses benar), cuma noise di console. Perlu dicek: apakah `setTimeout` itu harus dibatalkan (`clearTimeout`) saat step berganti, atau elemen target di-guard dengan optional chaining (`$refs.scanInput?.focus()`).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
