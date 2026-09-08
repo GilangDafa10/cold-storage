@@ -773,6 +773,72 @@ class AdminPanelProvider extends PanelProvider
                                 grid-template-columns: repeat(3, minmax(0, 1fr));
                             }
                         }
+
+                        /* Review 3 P3 (2026-09-08): reviewer eksternal ukur
+                           langsung di Outbound Order -- tabel butuh 1424px,
+                           area konten cuma 1150px, tombol Pick List/Cetak
+                           Surat Jalan/Ubah/Hapus jatuh 242px di luar tepi
+                           kanan jendela, TANPA scrollbar terlihat atau
+                           bayangan/tanda apa pun bahwa tabel masih
+                           berlanjut ke kanan -- user harus MENEBAK untuk
+                           geser tabel. Sama di Daftar Cage (Lihat/Cetak
+                           Label tersembunyi).
+
+                           Filament v3 TIDAK punya opsi "sticky actions
+                           column" bawaan (dicek ke source
+                           vendor/filament/tables) -- kolom aksi cuma <td
+                           class="fi-ta-actions-cell"> polos, ikut discroll
+                           horizontal bareng kolom lain. Global (BUKAN per
+                           resource) supaya SEMUA tabel lebar di app ini
+                           (Inbound Order, Invoice, User, dst -- bukan cuma
+                           2 yang diukur reviewer) otomatis ikut terlindungi
+                           tanpa perlu diulang manual satu-satu.
+
+                           `position: sticky; right: 0` -- container tabel
+                           (`.fi-ta-content`) sudah overflow-x-auto bawaan
+                           Filament (dicek langsung), jadi sticky nempel ke
+                           tepi kanan VIEWPORT SCROLL yang terlihat, bukan ke
+                           tepi tabel yang sesungguhnya. Background solid
+                           WAJIB (tanpa itu, kolom sticky "tembus pandang" --
+                           konten kolom lain yang discroll akan terlihat
+                           menimpa lewat baground transparan) -- putih dicek
+                           SAMA PERSIS dengan bg-white baris tabel default
+                           Filament (vendor/filament/tables/.../index.blade.php,
+                           class fi-ta-record). `tr:hover .fi-ta-actions-cell`
+                           (bukan duplikasi logic hover Tailwind manapun --
+                           ini native CSS :hover pseudo-class di elemen
+                           <tr> yang sama, otomatis nyala BARENGAN dengan
+                           kapan pun Tailwind hover:bg-gray-50 milik
+                           Filament sendiri nyala) supaya warna kolom sticky
+                           tetap konsisten dengan baris saat di-hover, tidak
+                           terlihat "terpotong" beda warna dari sisa baris.
+
+                           box-shadow di sisi KIRI kolom sticky -- ini bagian
+                           dari fix-nya, bukan cuma kosmetik: PERSIS tanda
+                           visual yang reviewer bilang tidak ada sama sekali
+                           ("tidak ada... bayangan/tanda bahwa tabel masih
+                           berlanjut ke kanan") -- begitu ada baris yang
+                           discroll (konten di baliknya bergerak), bayangan
+                           ini jadi sinyal "ada konten lain di balik sini"
+                           tanpa perlu scrollbar terlihat sama sekali. */
+                        .fi-ta-actions-cell {
+                            position: sticky;
+                            right: 0;
+                            z-index: 4;
+                            background-color: #fff;
+                            box-shadow: -8px 0 8px -8px rgba(0, 0, 0, 0.15);
+                        }
+
+                        tr:hover .fi-ta-actions-cell {
+                            background-color: rgb(var(--gray-50));
+                        }
+
+                        .fi-ta-actions-header-cell {
+                            position: sticky;
+                            right: 0;
+                            z-index: 4;
+                            background-color: rgb(var(--gray-50));
+                        }
                     </style>
                     HTML,
             )
