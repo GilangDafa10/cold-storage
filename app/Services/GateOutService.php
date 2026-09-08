@@ -59,7 +59,32 @@ class GateOutService
                 ->first();
 
             if (! $pick) {
-                throw new \RuntimeException('not-ready');
+                // Review 3 P8 (2026-09-08): pesan salah pas cage PARTIAL
+                // di-scan dobel di gate-out -- beda dari cage PICKED
+                // (status-nya sendiri langsung jadi OUT di baris di bawah,
+                // jadi double-scan kena 'already-out' lewat pengecekan
+                // status paling atas), cage PARTIAL status-nya SENGAJA
+                // TIDAK PERNAH berubah jadi OUT (lihat komentar class ini
+                // & PartialPickService -- sisa stoknya masih fisik di
+                // gudang, cuma baris pick INI yang selesai gate-out).
+                // Akibatnya kalau cage PARTIAL yang pick-nya SUDAH
+                // gate-out di-scan LAGI, query di atas (cari pick yang
+                // BELUM gate-out) kosong -- sebelum fix ini langsung
+                // dianggap 'not-ready' ("belum dipick sepenuhnya, atau
+                // statusnya tidak sesuai"), padahal alasan sebenarnya
+                // cage ini SUDAH gate-out barusan (scan dobel), sistem
+                // sudah PUNYA pesan yang benar untuk itu ('already-out'),
+                // cuma tidak pernah dicek buat kasus PARTIAL. Petugas gate
+                // yang baca "belum dipick sepenuhnya" akan salah paham ada
+                // masalah pick list, telepon admin padahal tidak ada yang
+                // salah.
+                $alreadyGatedOutPick = Pick::where('cage_id', $cage->id)
+                    ->whereNotNull('picked_at')
+                    ->whereNotNull('gateout_at')
+                    ->latest('gateout_at')
+                    ->first();
+
+                throw new \RuntimeException($alreadyGatedOutPick ? 'already-out' : 'not-ready');
             }
 
             $pick->update([

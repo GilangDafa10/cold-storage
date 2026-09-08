@@ -177,5 +177,32 @@ class ScanGateOutTest extends TestCase
         $component = Livewire::test(ScanGateOut::class);
         $component->call('scan', 'CG-TEST-1')->assertSet('status', 'success');
         $component->call('scan', 'CG-TEST-1')->assertSet('status', 'error');
+        $component->assertSet('message', 'Cage ini sudah gate-out sebelumnya (kemungkinan scan dobel) — tidak diproses ulang.');
+    }
+
+    /**
+     * Review 3 P8 (2026-09-08): pesan SALAH kalau cage PARTIAL di-scan
+     * dobel -- beda dari cage PICKED di atas (status-nya sendiri langsung
+     * jadi OUT saat gate-out pertama, jadi scan kedua otomatis kena
+     * pengecekan status paling atas -> 'already-out'), cage PARTIAL
+     * status-nya SENGAJA TIDAK PERNAH berubah jadi OUT (sisa stok masih
+     * fisik di gudang) -- sebelum fix ini, scan kedua salah dianggap
+     * 'not-ready' ("belum dipick sepenuhnya, atau statusnya tidak
+     * sesuai"), padahal cage-nya justru SUDAH gate-out barusan. Petugas
+     * gate yang baca pesan itu akan salah paham ada masalah pick list,
+     * telepon admin padahal tidak ada yang salah.
+     */
+    public function test_double_scan_partially_picked_cage_shows_already_out_not_not_ready(): void
+    {
+        $this->makePartiallyPickedCage();
+
+        $component = Livewire::test(ScanGateOut::class);
+        $component->call('scan', 'CG-TEST-1')->assertSet('status', 'success');
+
+        $component->call('scan', 'CG-TEST-1')->assertSet('status', 'error');
+        $component->assertSet(
+            'message',
+            'Cage ini sudah gate-out sebelumnya (kemungkinan scan dobel) — tidak diproses ulang.',
+        );
     }
 }
