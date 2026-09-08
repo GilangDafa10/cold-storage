@@ -131,6 +131,26 @@ class LaporanOkupansiTest extends TestCase
             ->assertCanNotSeeTableRecords([$chamberB]);
     }
 
+    /**
+     * User lapor (2026-09-08): 5 kartu ringkasan (Total/Kosong/Sebagian/
+     * Penuh/Persen) tampil satu kolom penuh bertumpuk ke bawah, bukan
+     * sejajar satu baris. Root cause: class Tailwind `grid-cols-2` &
+     * `md:grid-cols-5` yang dipakai TIDAK ADA di compiled CSS Filament
+     * (dicek literal ke public/css/filament/filament/app.css) -- yang
+     * ADA cuma `.grid{display:grid}` TANPA grid-template-columns apa
+     * pun, jadi browser otomatis satu kolom implisit. Diganti inline
+     * style (grid-template-columns langsung). Test ini pastikan pola
+     * lama tidak balik lagi & style baru benar-benar ada di HTML.
+     */
+    public function test_summary_cards_use_working_inline_grid_not_dead_tailwind_classes(): void
+    {
+        $response = $this->get(LaporanOkupansi::getUrl());
+
+        $response->assertOk();
+        $response->assertSee('grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))', false);
+        $response->assertDontSee('grid grid-cols-2 gap-4 md:grid-cols-5', false);
+    }
+
     public function test_export_pdf_action_returns_valid_pdf(): void
     {
         Location::create(['kode' => 'PDF-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);

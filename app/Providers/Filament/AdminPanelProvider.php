@@ -593,6 +593,48 @@ class AdminPanelProvider extends PanelProvider
                         .wms-bg-primary-tint {
                             background-color: rgb(var(--primary-50));
                         }
+
+                        /* Bug ditemukan & diperbaiki (2026-09-08, laporan
+                           user: kartu Laporan Okupansi bertumpuk satu
+                           kolom penuh alih-alih sejajar): widget
+                           attention-widget.blade.php (dashboard Home)
+                           pakai `grid-cols-1 gap-6 lg:grid-cols-3` --
+                           `lg:grid-cols-3` TIDAK ADA di compiled CSS
+                           (dicek literal, nol match, sama akar masalah
+                           persis seperti bug Laporan Okupansi di atas)
+                           -- 3 kolom kontennya TIDAK PERNAH sejajar di
+                           layar lebar, selalu bertumpuk 1 kolom. Beda
+                           dari kartu stat Laporan Okupansi (jumlahnya
+                           bisa berubah, auto-fit lebih cocok), 3 seksi di
+                           sini TETAP 3 -- butuh breakpoint media query
+                           sungguhan (bukan bisa lewat inline style
+                           attribute polos), jadi ditaruh di sini sebagai
+                           class bersama, bukan Tailwind utility yang bisa
+                           ada/tidak ada tanpa diketahui.
+
+                           PENTING: JANGAN kutip judul/teks widget yang
+                           punya guard akses role (mis. heading widget
+                           back-office) literal di komentar manapun DI
+                           SINI -- `<style>` HEAD_END ini dirender ke
+                           SETIAP halaman panel apa pun rolenya (bukan
+                           cuma saat widget-nya sendiri lolos guard
+                           akses), jadi teks apa pun yang ditulis literal
+                           di sini otomatis "bocor" ke HTML forklift/gate
+                           juga. Ketauan dari ComprehensiveRoleAccessTest
+                           gagal (assertDontSee widget heading) begitu
+                           versi awal komentar ini pernah menyebutnya
+                           literal. */
+                        .wms-attention-grid {
+                            display: grid;
+                            grid-template-columns: 1fr;
+                            gap: 1.5rem;
+                        }
+
+                        @media (min-width: 1024px) {
+                            .wms-attention-grid {
+                                grid-template-columns: repeat(3, minmax(0, 1fr));
+                            }
+                        }
                     </style>
                     HTML,
             )
