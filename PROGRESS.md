@@ -710,6 +710,15 @@ PR #69 di-merge (commit `23a82ff`), tapi deploy berikutnya (2026-09-07 10:11 WIB
 
 **Pelajaran**: dua percobaan pertama SAMA-SAMA lolos test lokal tapi gagal di production, karena test-nya menyimulasikan skenario alih-alih benar-benar mereproduksi urutan boot & timing cache yang sesungguhnya. Verifikasi paling dapat diandalkan untuk kelas bug ini ternyata menjalankan command aslinya (`route:cache`) langsung, bukan cuma lewat PHPUnit.
 
+## ✅ Konfirmasi `.env` production sesungguhnya (2026-09-07 malam) — menutup pertanyaan terbuka di atas
+
+User dapat isi `/home/faisal/cold-storage/.env` langsung dari Faisal. Poin penting yang sekarang **terkonfirmasi**, bukan dugaan lagi:
+
+1. **`DB_HOST`/`DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD` PERSIS SAMA** dengan checkout `deira` — dev & production memang benar-benar **satu database Neon yang sama** (klaim lama di komentar `AppServiceProvider.php` TERBUKTI BENAR). Konsekuensinya: temuan kehilangan data (§ di atas — tabel `customers`/`cages`/`products`/`inbound_orders` dst. punya sequence tinggi tapi 0 baris, pola `TRUNCATE`, sekitar 13:55 WIB 2026-09-07) **sungguhan terjadi di database production**, bukan salah alamat checkout. Restore lewat dashboard Neon (Point-in-Time Recovery) ke sebelum 13:55 WIB adalah prioritas — belum dieksekusi, user akan minta orang yang punya akses besok saat jam kerja.
+2. **`APP_URL=https://intern.getcore.id/cold-storage`** (ada subpath) — mengonfirmasi bug deploy `route:cache`/route dobel nama yang diperbaiki (lihat insiden di atas) memang relevan untuk production sesungguhnya, bukan skenario hipotetis.
+3. **`APP_TIMEZONE` TIDAK ADA di `.env` production** — awalnya dikira perlu ditambahkan manual (lihat catatan R5 di atas), TERNYATA TIDAK PERLU: `config/app.php` baca `env('APP_TIMEZONE', 'Asia/Jakarta')`, default-nya sudah WIB kalau env var kosong. **R5 sudah otomatis benar di production tanpa aksi tambahan apa pun.**
+4. Sempat ada `.env` yang salah ditempel duluan (ternyata isinya identik dengan `.env` checkout `deira`/lokal — `APP_ENV=local`, `APP_URL=http://localhost` — bukan punya Faisal) — sudah dikoreksi dengan paste ulang yang benar. Dicatat di sini supaya kalau ada kebingungan serupa lagi, `.env` production yang SAH punya ciri: `APP_NAME="WMS Cold Storage"`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` dengan subpath `/cold-storage`.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
