@@ -34,10 +34,17 @@ $basePath = rtrim((string) parse_url((string) config('app.url'), PHP_URL_PATH), 
 // dipakai/di-bookmark). Dites lewat literal 'cold-storage' (bukan lewat
 // $basePath) supaya jalan di local/test JUGA, bukan cuma production --
 // path panel tetap 'cold-storage/admin' di semua environment.
+// User lapor (2026-09-08): buka bare `cold-storage` malah mendarat di
+// `cold-storage/admin/login`, padahal maunya `cold-storage/login` (tanpa
+// "admin"). Root cause: route bare ini ditulis di T-10 (2026-08-31),
+// SEBELUM revisi 2026-09-04 di bawah menambahkan `cold-storage/login`
+// sebagai halaman login sungguhan -- redirect guest di sini tidak pernah
+// diupdate ikut menunjuk ke situ, masih ke route asli Filament
+// (`filament.admin.auth.login`, path `cold-storage/admin/login`).
 Route::get('cold-storage', function () {
     return redirect(auth()->check()
         ? Filament::getPanel('admin')->getUrl()
-        : route('filament.admin.auth.login'));
+        : 'cold-storage/login');
 });
 
 // Revisi (2026-09-04, user: "buat loginnya km set ke .../cold-storage/login

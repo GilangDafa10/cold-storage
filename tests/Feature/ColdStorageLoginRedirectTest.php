@@ -16,6 +16,14 @@ use Tests\TestCase;
  * redirect -- sekarang route sungguhan yang me-render halaman login
  * Filament yang sama persis, address bar tetap di URL ini. Lihat komentar
  * lengkap di routes/web.php.
+ *
+ * Bugfix (2026-09-08, user lapor buka bare `cold-storage` malah mendarat
+ * di `cold-storage/admin/login`): redirect guest bare `cold-storage` di
+ * atas TIDAK IKUT diupdate saat revisi 2026-09-04 ditambahkan -- masih
+ * menunjuk ke route asli Filament (ada "admin"-nya), bukan ke
+ * `cold-storage/login` yang baru. Diperbaiki supaya konsisten: SEMUA
+ * jalan masuk guest (bare `cold-storage` maupun langsung ketik
+ * `cold-storage/login`) berakhir di URL yang sama, tanpa "admin".
  */
 class ColdStorageLoginRedirectTest extends TestCase
 {
@@ -25,7 +33,7 @@ class ColdStorageLoginRedirectTest extends TestCase
     {
         $response = $this->get('/cold-storage');
 
-        $response->assertRedirect(route('filament.admin.auth.login'));
+        $response->assertRedirect('/cold-storage/login');
     }
 
     public function test_bare_cold_storage_redirects_authenticated_user_to_panel_dashboard(): void
