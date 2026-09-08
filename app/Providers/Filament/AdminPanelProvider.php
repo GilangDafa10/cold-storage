@@ -91,30 +91,33 @@ class AdminPanelProvider extends PanelProvider
             // Ocean Mega Persada" + logo asli (2026-09-03, lihat git blame
             // untuk detail lengkapnya kalau perlu) DIBATALKAN atas
             // instruksi user -- app ini balik jadi identitas GENERIK,
-            // tidak terikat ke perusahaan klien tertentu. `->brandLogo()`
-            // & `->favicon()` yang tadinya pakai
-            // public/images/logo-ocean-mega-persada.png dihapus total
-            // (bukan cuma disembunyikan) -- file logo-nya sendiri juga
-            // sudah dihapus dari public/images/. Filament tanpa
-            // `->brandLogo()` otomatis fallback ke teks `$brandName` polos
-            // (lihat vendor/filament/filament/resources/views/components/
-            // logo.blade.php) -- TIDAK perlu Htmlable custom lagi.
-            //
-            // Satu hal dari kode lama yang TETAP dipertahankan: teks
-            // brand default Filament (`.fi-logo` fallback) pakai
-            // `text-gray-950 dark:text-white`, dan `dark:` tidak pernah
-            // nyala di app ini (->darkMode(false) di bawah) -- di atas
-            // sidebar navy gelap itu jadi nyaris tidak kebaca. Override
-            // warnanya tetap ada, cuma pindah dari inline style di
-            // Htmlable ke rule CSS `.fi-sidebar-header .fi-logo` di
-            // renderHook di bawah (satu-satunya tempat `.fi-logo` pernah
-            // render di app ini -- sidebar pakai nav samping, bukan nav
-            // atas, jadi cabang `<x-filament-panels::logo>` di topbar
-            // TIDAK PERNAH kepicu, lihat komentar di topbar/index.blade.php).
+            // tidak terikat ke perusahaan klien tertentu.
             //
             // Nama brand generik: "Warehouse Management System" -- persis
             // permintaan user, bukan nama sistem/perusahaan tertentu.
+            //
+            // Brand mark ikon (2026-09-08, permintaan user, kasih
+            // screenshot referensi: kotak ikon rounded biru + teks di
+            // sampingnya): `->brandLogo()` diaktifkan LAGI di sini, TAPI
+            // beda total dari yang dicabut 2026-09-04 -- dulu itu logo
+            // PERUSAHAAN sungguhan (Ocean Mega Persada, file gambar
+            // asli), yang ini Htmlable generik (resources/views/filament/
+            // brand-mark.blade.php, ikon heroicon-o-archive-box biasa +
+            // teks $brandName yang SAMA) -- user eksplisit menegaskan
+            // ulang saat re-request ini ("jangan pake logo yang tu, itu
+            // ga ada hubungannya", merujuk ke file logo lama yang sempat
+            // dikira mau dipakai lagi). Tetap generik, tidak melanggar
+            // keputusan 2026-09-04. `->brandLogoHeight('auto')` -- default
+            // Filament 1.5rem terlalu pendek untuk kotak ikon + 2 baris
+            // teks, `auto` biar tingginya ngikut konten wrapper Htmlable
+            // (lihat vendor/filament/filament/resources/views/components/
+            // logo.blade.php -- height itu cuma inline style di div
+            // pembungkus, bukan constraint keras ke isi Htmlable-nya).
+            // Styling detail (warna, ukuran kotak ikon) ada di render hook
+            // HEAD_END di bawah, class `wms-brand-mark-*`.
             ->brandName('Warehouse Management System')
+            ->brandLogo(fn () => new \Illuminate\Support\HtmlString(view('filament.brand-mark')->render()))
+            ->brandLogoHeight('auto')
             ->font('Plus Jakarta Sans')
             // User minta settingan default dibuat cerah (termasuk login
             // page) -- `->defaultThemeMode(Light)` di bawah TERNYATA
@@ -309,20 +312,48 @@ class AdminPanelProvider extends PanelProvider
                             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
                         }
 
-                        /* Revisi (2026-09-04): tanpa ->brandLogo() lagi
-                           (lihat komentar panjang di ->brandName() di
-                           atas), teks brand sekarang fallback ke markup
-                           DEFAULT Filament (vendor/filament/filament/
-                           resources/views/components/logo.blade.php) --
-                           `text-gray-950 dark:text-white`, dan `dark:`
-                           tidak pernah nyala di app ini (->darkMode(false)).
-                           Di atas sidebar navy gelap itu jadi nyaris tidak
-                           kebaca tanpa override ini. Discope ke
-                           `.fi-sidebar-header` (bukan `.fi-logo` polos) --
-                           itu satu-satunya tempat komponen ini pernah
-                           render di app ini (nav samping, bukan nav atas,
-                           lihat catatan di topbar/index.blade.php). */
+                        /* Brand mark ikon (2026-09-08) -- lihat komentar
+                           panjang di ->brandLogo()/->brandName() di atas
+                           untuk kenapa ini Htmlable generik, bukan logo
+                           perusahaan. Discope ke `.fi-sidebar-header`
+                           (bukan `.fi-logo` polos) -- itu satu-satunya
+                           tempat komponen ini pernah render di app ini
+                           (nav samping, bukan nav atas, lihat catatan di
+                           topbar/index.blade.php). */
                         .fi-sidebar-header .fi-logo {
+                            width: 100%;
+                        }
+
+                        .wms-brand-mark {
+                            display: flex;
+                            align-items: center;
+                            gap: 0.75rem;
+                        }
+
+                        .wms-brand-mark__icon {
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            width: 2.5rem;
+                            height: 2.5rem;
+                            border-radius: 0.75rem;
+                            background-color: rgb(var(--primary-600));
+                            flex-shrink: 0;
+                        }
+
+                        .wms-brand-mark__icon-svg {
+                            width: 1.375rem;
+                            height: 1.375rem;
+                            color: #FFFFFF;
+                        }
+
+                        .wms-brand-mark__text {
+                            display: flex;
+                            flex-direction: column;
+                            line-height: 1.2;
+                            font-weight: 700;
+                            font-size: 0.875rem;
+                            letter-spacing: -0.01em;
                             color: #F1F5F9;
                         }
 
