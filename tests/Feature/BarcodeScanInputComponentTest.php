@@ -156,6 +156,51 @@ class BarcodeScanInputComponentTest extends TestCase
      * literal di dalamnya sama sekali -- kalau ada satu saja, atribut
      * ini pasti sudah ke-truncate diam-diam persis kejadian di atas.
      */
+    /**
+     * Insiden production 2026-09-08 (kedua, ditemukan langsung setelah
+     * fix pertama di atas di-deploy): @class(...)/@style(...) yang
+     * mengatur warna border/background status (idle/success/error)
+     * TERCETAK MENTAH sebagai teks di halaman -- bukan diproses jadi
+     * atribut `class`/`style` sungguhan. Root cause: komentar penjelasan
+     * yang DITAMBAHKAN sendiri untuk fix pertama di atas menulis contoh
+     * literal "@if($status === 'error') dkk" -- Blade TIDAK tahu itu
+     * cuma teks dalam komentar JS, `@if(` yang diikuti tanda kurung
+     * buka PERSIS pola directive @if sungguhan, jadi Blade membuka blok
+     * @if beneran di titik itu dan baru menutupnya di @endif ASLI yang
+     * jauh di bawah (punya blok `@if ($message)`) -- merusak parsing
+     * SEMUA yang ada di antaranya, termasuk @class/@style. Test lama di
+     * atas (test_error_status_renders_with_real_danger_color_not_dead_tailwind_class
+     * dkk) TIDAK menjaring ini karena cuma assertStringContainsString --
+     * substring 'rgb(var(--danger-500))' tetap match walau @style-nya
+     * literal bocor tanpa terproses SAMA SEKALI (radang array sumber PHP
+     * kebetulan MEMANG mengandung teks itu apa adanya). Test ini
+     * menambah pengecekan yang sebelumnya tidak ada: pastikan warna
+     * status SALING EKSKLUSIF (danger TIDAK muncul saat idle/success),
+     * dan pastikan teks directive mentah ('@class(', '@style(') tidak
+     * pernah ikut ke keluaran HTML sama sekali.
+     */
+    public function test_status_colors_are_conditionally_applied_not_leaked_as_literal_directive_text(): void
+    {
+        $idle = Blade::render('<x-barcode-scan-input label="Scan test" status="idle" />');
+        $success = Blade::render('<x-barcode-scan-input label="Scan test" status="success" message="ok" />');
+        $error = Blade::render('<x-barcode-scan-input label="Scan test" status="error" message="gagal" />');
+
+        foreach (['@class(', '@style('] as $rawDirective) {
+            $this->assertStringNotContainsString($rawDirective, $idle, "Teks directive mentah \"{$rawDirective}\" bocor ke HTML -- @class/@style gagal diproses Blade.");
+            $this->assertStringNotContainsString($rawDirective, $success, "Teks directive mentah \"{$rawDirective}\" bocor ke HTML -- @class/@style gagal diproses Blade.");
+            $this->assertStringNotContainsString($rawDirective, $error, "Teks directive mentah \"{$rawDirective}\" bocor ke HTML -- @class/@style gagal diproses Blade.");
+        }
+
+        $this->assertStringNotContainsString('rgb(var(--danger-500))', $idle, 'Status idle TIDAK boleh kebawa warna danger.');
+        $this->assertStringNotContainsString('rgb(var(--success-500))', $idle, 'Status idle TIDAK boleh kebawa warna success.');
+
+        $this->assertStringContainsString('rgb(var(--success-500))', $success);
+        $this->assertStringNotContainsString('rgb(var(--danger-500))', $success, 'Status success TIDAK boleh kebawa warna danger.');
+
+        $this->assertStringContainsString('rgb(var(--danger-500))', $error);
+        $this->assertStringNotContainsString('rgb(var(--success-500))', $error, 'Status error TIDAK boleh kebawa warna success.');
+    }
+
     public function test_x_data_attribute_contains_no_literal_double_quotes_that_would_truncate_it(): void
     {
         $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
