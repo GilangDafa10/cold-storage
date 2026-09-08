@@ -158,7 +158,7 @@ class GoodsFlowChartWidget extends ChartWidget
                     },
                 },
                 // User lapor (2026-09-08): label sumbu-X numpuk tidak kebaca di
-                // periode "1 Tahun" (12 label bulan) -- maxRotation:0 dulu MEMAKSA
+                // periode 1 Tahun (12 label bulan) -- maxRotation:0 dulu MEMAKSA
                 // label selalu horizontal, Chart.js tidak dikasih ruang mundur
                 // (rotasi) buat muat lebih banyak label, cuma bisa skip sebagian
                 // (autoSkip) yang ternyata tidak cukup untuk 12 label sekaligus.
