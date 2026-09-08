@@ -57,7 +57,13 @@ class LaporanPiutangTest extends TestCase
             ->assertCanNotSeeTableRecords([$draft, $lunas]);
     }
 
-    public function test_umur_piutang_computed_from_periode_akhir(): void
+    /**
+     * jatuh_tempo TIDAK di-set di sini secara sengaja -- invoice "gaya
+     * lama" (dibuat sebelum Review 3 P2 menambahkan kolom ini) harus
+     * fallback ke periode_akhir, bukan error/null. Lihat
+     * Invoice::umurPiutangHari().
+     */
+    public function test_umur_piutang_falls_back_to_periode_akhir_when_jatuh_tempo_is_null(): void
     {
         $invoice = $this->makeInvoice(['periode_akhir' => now()->subDays(45)]);
 
@@ -65,10 +71,42 @@ class LaporanPiutangTest extends TestCase
             ->assertTableColumnStateSet('umur_hari', 45, $invoice);
     }
 
-    public function test_oldest_periode_akhir_sorted_first_by_default(): void
+    public function test_umur_piutang_uses_jatuh_tempo_when_set_not_periode_akhir(): void
     {
-        $old = $this->makeInvoice(['periode_akhir' => now()->subDays(90)]);
-        $new = $this->makeInvoice(['periode_akhir' => now()->subDays(5)]);
+        // periode_akhir 45 hari lalu, TAPI jatuh_tempo baru 10 hari lalu
+        // (mis. termin pembayaran 35 hari) -- umur piutang harus ikut
+        // jatuh_tempo, bukan periode_akhir.
+        $invoice = $this->makeInvoice([
+            'periode_akhir' => now()->subDays(45),
+            'jatuh_tempo' => now()->subDays(10),
+        ]);
+
+        Livewire::test(LaporanPiutang::class)
+            ->assertTableColumnStateSet('umur_hari', 10, $invoice);
+    }
+
+    /**
+     * Review 3 P2 (2026-09-08): reviewer eksternal ketemu invoice dengan
+     * periode_akhir di MASA DEPAN (digenerate pakai tanggal acuan yang
+     * dimajukan) tampil Umur Piutang = -22 -- laporan piutang dengan
+     * angka minus langsung dipertanyakan pemilik. Sekarang HARUS tampil
+     * "Belum jatuh tempo", bukan angka negatif berapa pun.
+     */
+    public function test_umur_piutang_shows_belum_jatuh_tempo_not_negative_number_when_due_date_is_future(): void
+    {
+        $invoice = $this->makeInvoice([
+            'periode_akhir' => now()->addDays(22),
+            'jatuh_tempo' => now()->addDays(22),
+        ]);
+
+        Livewire::test(LaporanPiutang::class)
+            ->assertTableColumnFormattedStateSet('umur_hari', 'Belum jatuh tempo', $invoice);
+    }
+
+    public function test_oldest_jatuh_tempo_sorted_first_by_default(): void
+    {
+        $old = $this->makeInvoice(['jatuh_tempo' => now()->subDays(90)]);
+        $new = $this->makeInvoice(['jatuh_tempo' => now()->subDays(5)]);
 
         Livewire::test(LaporanPiutang::class)
             ->assertCanSeeTableRecords([$old, $new], inOrder: true);

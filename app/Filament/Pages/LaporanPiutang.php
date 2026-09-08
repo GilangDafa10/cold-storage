@@ -96,14 +96,24 @@ class LaporanPiutang extends Page implements HasTable
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total Piutang')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))),
                 Tables\Columns\TextColumn::make('umur_hari')
                     ->label('Umur Piutang (Hari)')
-                    ->state(fn (Invoice $record) => $record->periode_akhir->startOfDay()->diffInDays(now()->startOfDay()))
+                    // Review 3 P2 (2026-09-08): dulu dihitung langsung dari
+                    // periode_akhir tanpa guard sama sekali -- invoice yang
+                    // periode_akhir-nya di masa depan (mis. digenerate pakai
+                    // tanggal acuan yang dimajukan) tampil UMUR NEGATIF
+                    // ("-22 hari"), laporan piutang dengan angka minus
+                    // langsung dipertanyakan pemilik. Invoice::umurPiutangHari()
+                    // TIDAK PERNAH negatif -- null kalau belum jatuh tempo
+                    // sama sekali, ditangani eksplisit di sini.
+                    ->state(fn (Invoice $record) => $record->umurPiutangHari())
                     ->badge()
-                    ->color(fn ($state) => match (true) {
+                    ->formatStateUsing(fn (?int $state) => $state ?? 'Belum jatuh tempo')
+                    ->color(fn (?int $state) => match (true) {
+                        $state === null => 'gray',
                         $state > 90 => 'danger',
                         $state > 60 => 'warning',
                         default => 'gray',
                     })
-                    ->sortable(query: fn (Builder $query, string $direction) => $query->orderBy('periode_akhir', $direction === 'asc' ? 'desc' : 'asc')),
+                    ->sortable(query: fn (Builder $query, string $direction) => $query->orderByRaw('COALESCE(jatuh_tempo, periode_akhir) '.($direction === 'asc' ? 'desc' : 'asc'))),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')

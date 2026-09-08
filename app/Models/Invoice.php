@@ -43,6 +43,10 @@ class Invoice extends Model
         'customer_id',
         'periode_awal',
         'periode_akhir',
+        // Review 3 P2 (2026-09-08): tanggal jatuh tempo PEMBAYARAN --
+        // beda dari periode_akhir (akhir periode BILLING yang ditagih).
+        // Lihat komentar lengkap di migration add_jatuh_tempo_to_invoices_table.
+        'jatuh_tempo',
         'metode',
         'subtotal',
         'diskon',
@@ -56,11 +60,32 @@ class Invoice extends Model
         return [
             'periode_awal' => 'date',
             'periode_akhir' => 'date',
+            'jatuh_tempo' => 'date',
             'subtotal' => 'decimal:2',
             'diskon' => 'decimal:2',
             'ppn' => 'decimal:2',
             'total' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Umur piutang dalam hari, dihitung dari jatuh_tempo -- TIDAK PERNAH
+     * negatif (lihat Review 3 P2). Null kalau belum jatuh tempo sama
+     * sekali (invoice yang jatuh_tempo-nya masih di masa depan) -- caller
+     * (LaporanPiutang) tampilkan "Belum jatuh tempo" untuk kasus itu,
+     * bukan angka minus. jatuh_tempo null (invoice lama sebelum field ini
+     * ada) fallback ke periode_akhir, konsisten dengan definisi lama.
+     */
+    public function umurPiutangHari(): ?int
+    {
+        $dueDate = ($this->jatuh_tempo ?? $this->periode_akhir)->startOfDay();
+        $today = now()->startOfDay();
+
+        if ($dueDate->isAfter($today)) {
+            return null;
+        }
+
+        return $dueDate->diffInDays($today, absolute: true);
     }
 
     public function customer(): BelongsTo

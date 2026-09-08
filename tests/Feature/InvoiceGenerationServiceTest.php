@@ -87,6 +87,29 @@ class InvoiceGenerationServiceTest extends TestCase
         $this->assertTrue($billingPeriod->tgl_selesai->isSameDay(Carbon::parse('2026-06-03')));
     }
 
+    /**
+     * Review 3 P2 (2026-09-08): invoice baru harus dapat jatuh_tempo
+     * otomatis (default = periode_akhir, zero grace period yang
+     * diasumsikan -- lihat komentar lengkap di
+     * InvoiceGenerationService::createInvoiceFromPlan()), bukan NULL --
+     * admin bisa ubah manual belakangan lewat form Ubah kalau kesepakatan
+     * pembayaran dengan customer itu beda.
+     */
+    public function test_generated_invoice_gets_jatuh_tempo_defaulting_to_periode_akhir(): void
+    {
+        $this->makeCage();
+        RateCard::create([
+            'customer_id' => $this->customer->id, 'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+        ]);
+
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+
+        $invoice = $invoices->first();
+        $this->assertNotNull($invoice->jatuh_tempo);
+        $this->assertTrue($invoice->jatuh_tempo->isSameDay($invoice->periode_akhir));
+    }
+
     public function test_per_palet_periode_bills_second_period_once_day_30_reached_and_first_period_not_rebilled(): void
     {
         $cage = $this->makeCage();

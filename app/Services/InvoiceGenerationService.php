@@ -243,6 +243,14 @@ class InvoiceGenerationService
                 'customer_id' => $customer->id,
                 'periode_awal' => $plan->min(fn ($l) => $l['billing_period']['tgl_mulai'] ?? $asOf),
                 'periode_akhir' => $asOf,
+                // Review 3 P2 (2026-09-08): default jatuh tempo = periode_akhir
+                // -- zero grace period yang diasumsikan (tidak ada konsep
+                // "termin pelanggan" di skema Customer saat ini, jadi tidak
+                // mengarang angka baku). Admin bisa override manual per-invoice
+                // lewat form Ubah kalau kesepakatan pembayaran beda. Lihat
+                // komentar lengkap di migration add_jatuh_tempo_to_invoices_table
+                // & Invoice::umurPiutangHari().
+                'jatuh_tempo' => $asOf,
                 'metode' => $metode,
                 'status' => 'draft',
             ]);

@@ -104,6 +104,17 @@ class InvoiceResource extends Resource
                 Forms\Components\DatePicker::make('periode_akhir')
                     ->label('Periode Akhir')
                     ->required(),
+                // Review 3 P2 (2026-09-08): field baru -- tanggal jatuh
+                // tempo PEMBAYARAN, beda dari periode_akhir (akhir periode
+                // BILLING yang ditagih). Default-nya sama dengan periode_akhir
+                // (InvoiceGenerationService, zero grace period yang
+                // diasumsikan) -- admin bisa ubah manual di sini kalau
+                // kesepakatan pembayaran dengan customer beda. Dipakai
+                // Laporan Piutang buat hitung umur piutang (lihat
+                // Invoice::umurPiutangHari()), TIDAK PERNAH lagi negatif.
+                Forms\Components\DatePicker::make('jatuh_tempo')
+                    ->label('Tanggal Jatuh Tempo')
+                    ->helperText('Dipakai Laporan Piutang untuk hitung umur piutang. Default sama dengan Periode Akhir, bisa diubah kalau kesepakatan pembayaran dengan pelanggan ini beda.'),
                 // Review #1 T-6: Subtotal dulu tidak ditampilkan -- read-only
                 // (dihitung Invoice::recalculateTotals() dari SUM(invoice_lines.jumlah),
                 // bukan field yang diisi manual).

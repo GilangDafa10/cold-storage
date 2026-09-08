@@ -112,6 +112,38 @@ class AttentionWidgetTest extends TestCase
         $this->assertSame($older->id, $invoices->first()->id);
     }
 
+    /**
+     * Review 3 P2 (2026-09-08): sort sekarang pakai
+     * COALESCE(jatuh_tempo, periode_akhir) -- jatuh_tempo yang lebih
+     * dulu jatuh tempo harus tetap ranking lebih atas walau periode_akhir
+     * nya justru lebih baru (mis. termin pembayaran beda per invoice).
+     */
+    public function test_sort_uses_jatuh_tempo_over_periode_akhir_when_set(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+
+        // periode_akhir LEBIH BARU tapi jatuh_tempo LEBIH DULU -- harus
+        // muncul duluan (lebih mendesak ditagih).
+        $dueSoonest = Invoice::create([
+            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
+            'jatuh_tempo' => now()->subDays(20),
+            'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
+        ]);
+        Invoice::create([
+            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'periode_awal' => now()->subMonths(2), 'periode_akhir' => now()->subMonth(),
+            'jatuh_tempo' => now()->subDays(5),
+            'subtotal' => 200000, 'ppn' => 0, 'total' => 200000, 'status' => 'terbit',
+        ]);
+
+        $invoices = Livewire::test(AttentionWidget::class)->get('oldestUnpaidInvoices');
+
+        $this->assertSame($dueSoonest->id, $invoices->first()->id);
+    }
+
     public function test_hidden_from_roles_without_back_office_access(): void
     {
         $this->actingAs(User::factory()->forkliftDriver()->create());

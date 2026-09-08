@@ -79,14 +79,20 @@ class AttentionWidget extends Widget
         // Review #1 D-5: cuma status Terbit yang "piutang sungguhan"
         // (Draft belum ditagihkan, Lunas sudah dibayar) -- definisi sama
         // persis dengan InvoicingOverview/InvoicingOverviewStatsWidget.
-        // Diurutkan by periode_akhir (bukan created_at) -- proxy "umur
-        // piutang" yang tersedia; TIDAK ADA kolom due_date di skema
-        // invoices, jadi ini bukan tanggal jatuh tempo sungguhan, cuma
-        // akhir periode billing-nya (paling masuk akal yang ada).
+        //
+        // Diurutkan by COALESCE(jatuh_tempo, periode_akhir) -- Review 3
+        // P2 (2026-09-08) menambahkan kolom jatuh_tempo sungguhan
+        // (Invoice::umurPiutangHari(), lihat komentar lengkap di
+        // LaporanPiutang); sebelumnya diurutkan by periode_akhir (akhir
+        // periode BILLING) sebagai proxy karena kolom ini belum ada.
+        // COALESCE tetap perlu -- invoice lama sebelum field ini
+        // ditambahkan masih NULL jatuh_tempo-nya, fallback ke
+        // periode_akhir supaya urutannya tetap masuk akal untuk data
+        // lama itu juga.
         $this->oldestUnpaidInvoices = Invoice::query()
             ->where('status', 'terbit')
             ->with('customer')
-            ->orderBy('periode_akhir')
+            ->orderByRaw('COALESCE(jatuh_tempo, periode_akhir)')
             ->limit(5)
             ->get();
     }

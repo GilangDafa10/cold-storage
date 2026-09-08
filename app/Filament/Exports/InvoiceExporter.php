@@ -26,9 +26,13 @@ class InvoiceExporter extends Exporter
             ExportColumn::make('periode_awal')->label('Periode Awal'),
             ExportColumn::make('periode_akhir')->label('Periode Akhir'),
             ExportColumn::make('total')->label('Total (Rp)'),
+            // Review 3 P2 (2026-09-08): lihat komentar lengkap di
+            // LaporanPiutang -- pakai Invoice::umurPiutangHari() (tidak
+            // pernah negatif) yang SAMA dengan tabel di layar, bukan
+            // hitung ulang terpisah yang bisa divergen.
             ExportColumn::make('umur_hari')
                 ->label('Umur Piutang (Hari)')
-                ->state(fn (Invoice $record) => $record->periode_akhir->startOfDay()->diffInDays(now()->startOfDay())),
+                ->state(fn (Invoice $record) => $record->umurPiutangHari() ?? 'Belum jatuh tempo'),
         ];
     }
 

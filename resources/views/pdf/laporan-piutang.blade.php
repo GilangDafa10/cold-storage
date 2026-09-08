@@ -23,7 +23,12 @@
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $invoice->customer->nama }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $invoice->periode_awal->format('d/m/Y') }} – {{ $invoice->periode_akhir->format('d/m/Y') }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($invoice->total, 0, ',', '.') }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $invoice->periode_akhir->startOfDay()->diffInDays(now()->startOfDay()) }}</td>
+                    {{-- Review 3 P2 (2026-09-08): lihat komentar lengkap di
+                         LaporanPiutang -- pakai Invoice::umurPiutangHari()
+                         (tidak pernah negatif) yang SAMA dengan tabel di
+                         layar, bukan hitung ulang terpisah yang bisa
+                         divergen. --}}
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $invoice->umurPiutangHari() ?? 'Belum jatuh tempo' }}</td>
                 </tr>
             @endforeach
         </tbody>

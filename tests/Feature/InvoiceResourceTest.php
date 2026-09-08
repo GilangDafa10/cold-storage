@@ -207,6 +207,34 @@ class InvoiceResourceTest extends TestCase
             ->assertSee('Rp '.number_format((float) $invoice->total, 0, ',', '.'));
     }
 
+    /**
+     * Review 3 P2 (2026-09-08): field jatuh_tempo baru harus muncul di
+     * form Ubah & bisa diedit manual -- default-nya sama dengan
+     * periode_akhir (InvoiceGenerationService), tapi admin harus bisa
+     * ubah kalau kesepakatan pembayaran dengan customer itu beda.
+     */
+    public function test_edit_form_shows_jatuh_tempo_field_and_can_be_updated(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail();
+        $this->assertNotNull($invoice->jatuh_tempo, 'jatuh_tempo harus otomatis terisi saat generate, tidak boleh NULL.');
+
+        $newDueDate = now()->addDays(14);
+
+        Livewire::test(EditInvoice::class, ['record' => $invoice->getRouteKey()])
+            ->assertFormFieldExists('jatuh_tempo')
+            ->fillForm(['jatuh_tempo' => $newDueDate->toDateString()])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue($invoice->fresh()->jatuh_tempo->isSameDay($newDueDate));
+    }
+
     public function test_print_route_returns_pdf(): void
     {
         Livewire::test(ListInvoices::class)
