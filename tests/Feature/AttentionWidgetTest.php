@@ -168,4 +168,40 @@ class AttentionWidgetTest extends TestCase
         $this->assertStringContainsString('Tidak ada yang mendekati expiry.', $html);
         $this->assertStringContainsString('Tidak ada piutang menunggak.', $html);
     }
+
+    /**
+     * Bug ditemukan & diperbaiki bersamaan dengan Laporan Okupansi
+     * (2026-09-08, akar masalah sama persis): `lg:grid-cols-3` TIDAK ADA
+     * di compiled CSS Filament, jadi 3 seksi (Cage Hold/Damaged,
+     * Mendekati Expiry, Invoice Belum Lunas) tidak pernah sejajar di
+     * layar lebar -- selalu bertumpuk 1 kolom. Diganti class custom
+     * `wms-attention-grid` (aturan grid-template-columns sungguhan,
+     * didefinisikan di AdminPanelProvider render hook, termasuk media
+     * query @media (min-width: 1024px) supaya 3 kolom cuma aktif di
+     * layar lebar). Widget sendiri cuma bisa dites pakai CLASS-nya
+     * (aturan CSS-nya didaftarkan di level Panel, bukan widget --
+     * dicek terpisah via full page request ke Dashboard, satu-satunya
+     * halaman yang merender widget ini).
+     */
+    public function test_uses_working_custom_grid_class_not_dead_tailwind_lg_grid_cols(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $html = Livewire::test(AttentionWidget::class)->html();
+
+        $this->assertStringContainsString('wms-attention-grid', $html);
+        $this->assertStringNotContainsString('grid grid-cols-1 gap-6 lg:grid-cols-3', $html);
+    }
+
+    public function test_dashboard_page_serves_the_attention_grid_css_rule_with_media_query(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $response = $this->get(\App\Filament\Pages\Dashboard::getUrl());
+
+        $response->assertOk();
+        $response->assertSee('.wms-attention-grid', false);
+        $response->assertSee('@media (min-width: 1024px)', false);
+        $response->assertSee('grid-template-columns: repeat(3, minmax(0, 1fr))', false);
+    }
 }

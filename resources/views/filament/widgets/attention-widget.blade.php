@@ -5,7 +5,7 @@
         icon="heroicon-o-exclamation-triangle"
         icon-color="warning"
     >
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="wms-attention-grid">
             <div>
                 <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-700">
                     <x-filament::icon icon="heroicon-o-shield-exclamation" class="h-4 w-4" style="color: rgb(var(--danger-500));" />
