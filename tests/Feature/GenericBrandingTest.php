@@ -14,20 +14,41 @@ use Tests\TestCase;
  * terikat ke perusahaan klien tertentu. Lihat komentar lengkap di
  * AdminPanelProvider::panel() (->brandName()).
  *
- * Test ini mengunci dua hal supaya keduanya tidak diam-diam balik kalau
- * suatu saat ada yang coba "beresin" branding lagi tanpa tahu konteks
- * revisi ini: (1) TIDAK ADA lagi referensi ke nama PT/logo file lama di
- * mana pun; (2) brand name generik benar-benar tampil, bukan cuma hilang
- * tanpa pengganti.
+ * Update (2026-09-08, permintaan user, kasih referensi visual): kotak
+ * ikon generik (heroicon-o-archive-box) + teks "Warehouse Management
+ * System" 2 baris ditambahkan lewat ->brandLogo() sebagai Htmlable
+ * (resources/views/filament/brand-mark.blade.php) -- user eksplisit
+ * menegaskan ULANG saat minta ini ("jangan pake logo yang tu, itu ga
+ * ada hubungannya") supaya TIDAK disalahartikan sebagai logo Ocean Mega
+ * Persada balik lagi. `->getBrandLogo()` TIDAK null lagi sejak ini --
+ * assertion lama di bawah diupdate supaya tetap menjaring kalau ada yang
+ * salah pasang logo PERUSAHAAN (bukan generik) lagi, bukan cuma "logo
+ * apa pun".
+ *
+ * Test ini mengunci supaya tidak diam-diam balik kalau suatu saat ada
+ * yang coba "beresin" branding lagi tanpa tahu konteks revisi ini:
+ * (1) TIDAK ADA lagi referensi ke nama PT/logo file lama di mana pun;
+ * (2) brand name generik benar-benar tampil (kalimat penuh di teks
+ * biasa, dua kata terpisah di brand mark 2-baris sidebar); (3) brand
+ * mark yang ADA sekarang genuinely generik (ikon heroicon polos, bukan
+ * file gambar/logo perusahaan).
  */
 class GenericBrandingTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_panel_brand_is_generic_with_no_logo(): void
+    public function test_panel_brand_is_generic_with_no_company_logo(): void
     {
         $this->assertSame('Warehouse Management System', filament()->getBrandName());
-        $this->assertNull(filament()->getBrandLogo(), 'Tidak boleh ada logo lagi -- fallback ke teks brand name polos.');
+
+        $logo = filament()->getBrandLogo();
+        $this->assertNotNull($logo, 'Brand mark ikon generik (2026-09-08) harus ada -- bukan lagi fallback teks polos.');
+
+        $logoHtml = (string) $logo;
+        $this->assertStringContainsString('wms-brand-mark', $logoHtml, 'Brand mark harus pakai markup Htmlable custom (icon + teks), bukan string URL logo.');
+        $this->assertStringNotContainsString('<img', $logoHtml, 'Brand mark harus ikon SVG inline (heroicon), bukan file gambar logo perusahaan.');
+        $this->assertStringNotContainsString('Ocean', $logoHtml, 'Brand mark tidak boleh menyebut nama perusahaan mana pun.');
+
         $this->assertNull(filament()->getFavicon(), 'Favicon lama (logo perusahaan) sudah dihapus, tidak digantikan favicon lain.');
     }
 
@@ -47,7 +68,13 @@ class GenericBrandingTest extends TestCase
 
         $html = $this->get('/cold-storage/admin')->assertOk()->getContent();
 
-        $this->assertStringContainsString('Warehouse Management System', $html);
+        // Brand mark 2026-09-08 pecah "Warehouse Management System" jadi
+        // 2 baris terpisah (elemen <span> beda, bukan satu string utuh
+        // lagi) -- cek dua-duanya ada, bukan gabungan persis seperti
+        // dulu.
+        $this->assertStringContainsString('Warehouse', $html);
+        $this->assertStringContainsString('Management System', $html);
+        $this->assertStringContainsString('wms-brand-mark', $html, 'Brand mark ikon (2026-09-08) harus ada di sidebar header.');
         $this->assertStringNotContainsString('Ocean Mega Persada', $html);
         $this->assertStringNotContainsString('logo-ocean-mega-persada', $html);
     }
