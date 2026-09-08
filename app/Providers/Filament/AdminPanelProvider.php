@@ -596,23 +596,26 @@ class AdminPanelProvider extends PanelProvider
                     </style>
                     HTML,
             )
-            // User minta (2026-09-08) urutan grup sidebar dipindah -- "Pengaturan"
-            // dulu selalu di paling bawah (ikut urutan penemuan file
-            // discoverPages()/discoverResources() yang implisit & rapuh,
-            // TIDAK pernah diatur eksplisit di sini sebelumnya), dipindah
-            // ke antara "Invoicing" dan "Master Data". `$navigationGroup`
-            // string di tiap Page/Resource (mis. 'Inbound', 'Pengaturan')
-            // TIDAK berubah -- cuma urutan RENDER grup-nya yang dikunci
-            // eksplisit di sini, supaya tidak bisa geser lagi tanpa
-            // sengaja kalau ada file baru ditambahkan nanti. Urutan ini
-            // dikunci di SidebarStructureTest::test_navigation_groups_render_in_this_exact_order().
+            // Urutan grup sidebar dikunci eksplisit di sini (2026-09-08) --
+            // sebelumnya cuma ikut urutan penemuan file discoverPages()/
+            // discoverResources() yang implisit & rapuh, tidak pernah
+            // diatur eksplisit. `$navigationGroup` string di tiap
+            // Page/Resource (mis. 'Inbound', 'Pengaturan') TIDAK berubah --
+            // cuma urutan RENDER grup-nya yang dikunci di sini, supaya
+            // tidak bisa geser lagi tanpa sengaja kalau ada file baru
+            // ditambahkan nanti. Sempat dicoba taruh "Pengaturan" antara
+            // Invoicing & Master Data (percobaan pertama, salah tafsir
+            // permintaan user) -- dikoreksi lagi ke urutan final yang
+            // user maksud: Pengaturan paling AKHIR, setelah Master Data.
+            // Urutan ini dikunci di
+            // SidebarStructureTest::test_navigation_groups_render_in_this_exact_order().
             ->navigationGroups([
                 NavigationGroup::make('Inbound'),
                 NavigationGroup::make('Outbound'),
                 NavigationGroup::make('Laporan'),
                 NavigationGroup::make('Invoicing'),
-                NavigationGroup::make('Pengaturan'),
                 NavigationGroup::make('Master Data'),
+                NavigationGroup::make('Pengaturan'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             // UI redesign Fase 2 (2026-09-02): `->pages([Pages\Dashboard::class])`

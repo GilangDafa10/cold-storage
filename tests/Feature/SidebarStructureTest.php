@@ -88,14 +88,16 @@ class SidebarStructureTest extends TestCase
     }
 
     /**
-     * User minta (2026-09-08) "Pengaturan" dipindah dari paling bawah ke
-     * antara "Invoicing" dan "Master Data" -- sebelumnya urutan grup
-     * cuma ikut urutan penemuan file discoverPages()/discoverResources()
-     * yang implisit (tidak ada `->navigationGroups()` eksplisit di
-     * AdminPanelProvider), jadi bisa geser tanpa sengaja kalau ada file
-     * baru. Sekarang dikunci eksplisit -- test ini pastikan urutan
-     * RENDER grup, bukan cuma isinya (beda dari test grup di atas yang
-     * cuma cek keanggotaan per grup, tidak peduli urutan).
+     * User minta (2026-09-08) urutan grup sidebar dikunci eksplisit --
+     * sebelumnya cuma ikut urutan penemuan file discoverPages()/
+     * discoverResources() yang implisit (tidak ada `->navigationGroups()`
+     * eksplisit di AdminPanelProvider), jadi bisa geser tanpa sengaja
+     * kalau ada file baru. Percobaan pertama taruh "Pengaturan" antara
+     * Invoicing & Master Data -- dikoreksi user ke urutan final: Inbound,
+     * Outbound, Laporan, Invoicing, Master Data, lalu Pengaturan PALING
+     * AKHIR. Test ini pastikan urutan RENDER grup, bukan cuma isinya
+     * (beda dari test grup di atas yang cuma cek keanggotaan per grup,
+     * tidak peduli urutan).
      */
     public function test_navigation_groups_render_in_this_exact_order(): void
     {
@@ -104,9 +106,9 @@ class SidebarStructureTest extends TestCase
         $groups = collect(filament()->getNavigation())->map(fn ($g) => $g->getLabel())->values();
 
         $this->assertSame(
-            [null, 'Inbound', 'Outbound', 'Laporan', 'Invoicing', 'Pengaturan', 'Master Data'],
+            [null, 'Inbound', 'Outbound', 'Laporan', 'Invoicing', 'Master Data', 'Pengaturan'],
             $groups->all(),
-            'Urutan grup sidebar harus: Home (tanpa grup), Inbound, Outbound, Laporan, Invoicing, Pengaturan, Master Data.'
+            'Urutan grup sidebar harus: Home (tanpa grup), Inbound, Outbound, Laporan, Invoicing, Master Data, Pengaturan.'
         );
     }
 
