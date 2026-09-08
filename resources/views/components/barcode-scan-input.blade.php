@@ -43,6 +43,89 @@
     x-data="{
         lastScanned: null,
         lastScannedAt: 0,
+        earlyCaptureBuffer: '',
+        earlyCaptureHandler: null,
+        // Review 3 P9 (2026-09-08): reviewer eksternal scan barcode
+        // SEGERA setelah halaman Scan Putaway dibuka (klik kotak scan,
+        // langsung ketik+Enter) -- hasilnya diam total (tidak sukses,
+        // tidak error), tapi barcode yang SAMA PERSIS langsung berhasil
+        // begitu diulang setelah halaman 'hangat'. Dugaan reviewer:
+        // kotak scan sudah menerima ketikan SEBELUM Alpine/Livewire
+        // selesai terpasang (x-init fokus baru jalan setelah $nextTick,
+        // dan Livewire sendiri butuh waktu terhubung -- lebih lama lagi
+        // kalau server lambat, lihat K1 di PROGRESS.md), jadi karakter
+        // yang diketik ke elemen yang BELUM benar-benar siap itu hilang
+        // tanpa jejak. WAJIB diuji ulang dengan scanner HID fisik
+        // (bukan ketik manual) -- lihat PROGRESS.md untuk status
+        // verifikasi ini.
+        //
+        // Fix: SELAIN fokus otomatis yang sudah ada (x-init di elemen
+        // input, tetap dipertahankan sebagai jalur UTAMA), tambah
+        // JARING PENGAMAN global -- tangkap keydown di level `document`
+        // dari saat komponen ini pertama kali di-init (paling awal Alpine
+        // BISA campur tangan -- tidak bisa lebih awal dari itu, kalau
+        // Alpine sendiri belum sempat load, tidak ada JS apa pun yang
+        // bisa jalan, itu balik ke soal K1/kecepatan server, bukan yang
+        // bisa diperbaiki di sini). Kalau HID scanner menembak sebelum
+        // fokus resmi mendarat di kotak scan (fokus MASIH di <body> atau
+        // elemen non-form lain), karakter & Enter-nya ditampung di sini
+        // dulu, BUKAN dibuang -- begitu Enter terdeteksi, nilainya
+        // dikirim lewat submit() yang SAMA PERSIS dengan alur normal
+        // (guard dobel-scan, AudioContext, dst -- satu jalur, bukan
+        // logic terpisah yang bisa DIVERGEN dari alur utama). Jendela
+        // waktu 5 detik (lebih dari cukup dibanding ±1,9 detik yang
+        // diukur reviewer) -- listener dilepas otomatis setelah itu ATAU
+        // begitu fokus resmi sudah mendarat di kotak scan, supaya tidak
+        // nempel selamanya & tidak mengganggu elemen form lain di
+        // halaman (search box topbar, dst -- listener SENGAJA berhenti
+        // begitu ada elemen form lain yang aktif difokus, tidak
+        // membajak ketikan user yang genuinely sedang mengisi field
+        // lain).
+        startEarlyKeyCapture() {
+            this.earlyCaptureHandler = (e) => {
+                const active = document.activeElement;
+
+                if (active === this.$refs.scanInput) {
+                    this.stopEarlyKeyCapture();
+                    return;
+                }
+
+                const tag = active?.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active?.isContentEditable) {
+                    return;
+                }
+
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const value = this.earlyCaptureBuffer;
+                    this.earlyCaptureBuffer = '';
+                    this.stopEarlyKeyCapture();
+
+                    if (value.trim() && this.$refs.scanInput) {
+                        this.$refs.scanInput.value = value;
+                        this.submit(this.$refs.scanInput);
+                    }
+
+                    return;
+                }
+
+                if (e.key.length === 1) {
+                    this.earlyCaptureBuffer += e.key;
+                }
+            };
+
+            document.addEventListener('keydown', this.earlyCaptureHandler);
+            setTimeout(() => this.stopEarlyKeyCapture(), 5000);
+        },
+        stopEarlyKeyCapture() {
+            if (this.earlyCaptureHandler) {
+                document.removeEventListener('keydown', this.earlyCaptureHandler);
+                this.earlyCaptureHandler = null;
+            }
+        },
+        init() {
+            this.startEarlyKeyCapture();
+        },
         cameraOpen: false,
         videoStream: null,
         scanning: false,

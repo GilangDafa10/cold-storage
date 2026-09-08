@@ -243,6 +243,40 @@ class BarcodeScanInputComponentTest extends TestCase
         $this->assertStringContainsString('$refs.scanInput?.focus()', $html);
     }
 
+    /**
+     * Review 3 P9 (2026-09-08): reviewer scan barcode SEGERA setelah
+     * halaman Scan Putaway dibuka -- diam total (tidak sukses, tidak
+     * error), barcode yang sama persis langsung berhasil begitu diulang
+     * setelah halaman "hangat". Dugaan: karakter yang diketik hilang
+     * sebelum Alpine/Livewire selesai terpasang. WAJIB diuji ulang
+     * dengan scanner HID fisik (di luar cakupan test otomatis ini) --
+     * test di sini pastikan JARING PENGAMANNYA (tangkap keydown global
+     * & putar ulang lewat submit() begitu Enter terdeteksi) benar-benar
+     * ada di source yang dirender & terhubung ke alur submit() yang
+     * SAMA (bukan jalur terpisah yang bisa divergen).
+     */
+    public function test_early_keystrokes_before_focus_lands_are_captured_and_replayed_via_submit(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        $this->assertStringContainsString('startEarlyKeyCapture', $html);
+        $this->assertStringContainsString("document.addEventListener('keydown'", $html);
+        $this->assertStringContainsString("e.key === 'Enter'", $html);
+        $this->assertStringContainsString('this.submit(this.$refs.scanInput)', $html, 'Buffer awal harus diputar ulang lewat submit() yang SAMA dengan alur normal -- bukan logic terpisah yang bisa divergen (lewatkan guard dobel-scan/AudioContext).');
+
+        // init() Alpine WAJIB memanggil startEarlyKeyCapture() -- jaring
+        // pengaman ini harus aktif dari saat komponen pertama kali
+        // di-init, bukan menunggu trigger lain.
+        $initMatched = preg_match('/init\(\)\s*\{([^}]*)\}/s', $html, $m);
+        $this->assertSame(1, $initMatched, 'Method init() tidak ketemu di HTML yang dirender.');
+        $this->assertStringContainsString('this.startEarlyKeyCapture()', $m[1]);
+
+        // Listener tidak boleh nempel selamanya -- ada mekanisme lepas
+        // (begitu fokus resmi mendarat, ATAU timeout jaga-jaga).
+        $this->assertStringContainsString('stopEarlyKeyCapture', $html);
+        $this->assertStringContainsString('removeEventListener', $html);
+    }
+
     public function test_qr_value_is_accepted_by_scan_putaway(): void
     {
         $user = User::factory()->create();
