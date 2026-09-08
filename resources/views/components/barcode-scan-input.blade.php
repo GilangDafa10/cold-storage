@@ -70,9 +70,10 @@
         // x-data ini WAJIB pakai kutip satu, bukan kutip dua -- atribut
         // ini sendiri dibungkus x-data=&lt;kutip-dua&gt;...&lt;kutip-dua&gt;, jadi kutip dua
         // literal DI DALAM SINI menutup atribut HTML lebih awal secara
-        // diam-diam (parser browser, bukan Blade/PHP -- @if($status ===
-        // 'error') dkk di file ini semuanya aman karena tidak pernah
-        // tercetak apa adanya ke HTML). Insiden nyata 2026-09-08: baris
+        // diam-diam (ini soal parser HTML BROWSER, beda sama sekali dari
+        // directive Blade/PHP semacam pengecekan status di bawah -- itu
+        // semua aman, sudah dieksekusi & jadi HTML biasa sebelum sampai
+        // ke browser). Insiden nyata 2026-09-08: baris
         // ini (versi lama, pakai kutip dua) bikin x-data GAGAL PARSE TOTAL
         // di production -- semua state (cameraOpen, scanning, dst) jadi
         // undefined, layar Scan Putaway/Pick/Gate-Out (komponen shared
