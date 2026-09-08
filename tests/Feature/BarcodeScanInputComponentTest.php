@@ -137,6 +137,39 @@ class BarcodeScanInputComponentTest extends TestCase
         $this->assertLessThan($wireScanPos, $ensurePos, 'ensureAudioContext() harus dipanggil SEBELUM $wire.scan() -- supaya masih di dalam user gesture yang sama.');
     }
 
+    /**
+     * Insiden production 2026-09-08: komentar penjelasan panjang di
+     * dalam atribut `x-data="{ ... }"` (JS `//` comment, BUKAN Blade
+     * `{{-- --}}` yang selalu di-strip) memakai tanda kutip dua literal
+     * ("suspended", "diam total") -- itu menutup atribut HTML x-data
+     * LEBIH AWAL dari sudut pandang parser BROWSER (bukan Blade/PHP,
+     * yang tidak pernah memprosesnya sebagai boundary apa pun). Efeknya
+     * di production: Alpine gagal parse x-data SAMA SEKALI, semua state
+     * (cameraOpen, scanning, dst) jadi undefined, dan sisa JS-nya bocor
+     * sebagai teks halaman -- melumpuhkan Scan Putaway/Pick/Gate-Out
+     * SEKALIGUS (komponen shared ini). Lolos tanpa ketahuan sebelumnya
+     * karena SEMUA test lain di file ini pakai assertStringContainsString
+     * -- substring itu tetap ada di HTML string APAPUN yang terjadi ke
+     * attribute boundary-nya, jadi tidak pernah menjaring kelas bug ini.
+     * Test ini beda: ekstrak ISI atribut x-data yang SESUNGGUHNYA
+     * (sampai ke penutup asli), lalu pastikan TIDAK ADA kutip dua
+     * literal di dalamnya sama sekali -- kalau ada satu saja, atribut
+     * ini pasti sudah ke-truncate diam-diam persis kejadian di atas.
+     */
+    public function test_x_data_attribute_contains_no_literal_double_quotes_that_would_truncate_it(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        $matched = preg_match('/x-data="(.*?)"\s*\n\s*@scan-fed-back\.window="/s', $html, $m);
+        $this->assertSame(1, $matched, 'Tidak nemu batas atribut x-data yang diharapkan di HTML yang dirender -- markup-nya mungkin sudah berubah struktur, sesuaikan pattern test ini.');
+
+        $this->assertStringNotContainsString(
+            '"',
+            $m[1],
+            'Ada kutip dua literal DI DALAM isi atribut x-data -- ini akan menutup atribut lebih awal dari sudut pandang parser HTML browser (bukan Blade), merusak parsing Alpine total. Pakai kutip satu di komentar/string JS di dalam x-data, bukan kutip dua.'
+        );
+    }
+
     public function test_qr_value_is_accepted_by_scan_putaway(): void
     {
         $user = User::factory()->create();
