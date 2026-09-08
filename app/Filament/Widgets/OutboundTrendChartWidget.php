@@ -112,10 +112,17 @@ class OutboundTrendChartWidget extends ChartWidget
                         },
                     },
                 },
+                // User lapor (2026-09-08): label sumbu-X numpuk tidak kebaca di
+                // periode "1 Tahun" (12 label bulan) -- maxRotation:0 dulu MEMAKSA
+                // label selalu horizontal, Chart.js tidak dikasih ruang mundur
+                // (rotasi) buat muat lebih banyak label, cuma bisa skip sebagian
+                // (autoSkip) yang ternyata tidak cukup untuk 12 label sekaligus.
+                // maxRotation:45 kasih Chart.js opsi memiringkan label kalau perlu
+                // (tetap 0 derajat di periode dengan sedikit label, mis. 7 Hari).
                 scales: {
                     x: {
                         grid: { display: false },
-                        ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 },
+                        ticks: { maxRotation: 45, minRotation: 0, autoSkip: true, maxTicksLimit: 12 },
                     },
                     y: {
                         beginAtZero: true,
