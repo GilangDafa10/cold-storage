@@ -610,6 +610,39 @@ class AdminPanelProvider extends PanelProvider
                             text-decoration: underline;
                         }
 
+                        /* Bug ditemukan & diperbaiki (2026-09-08, audit
+                           sistematis seluruh halaman app -- bukan cuma
+                           satu halaman yang dilaporkan user, tapi sweep
+                           penuh semua file blade custom): barcode-scan-input.blade.php
+                           (opsi kamera/galeri, tombol ganti kamera/tutup
+                           kamera) pakai varian hover/disabled yang rupanya
+                           SUDAH RUSAK dari awal DUA cara sekaligus -- (1)
+                           varian hover-colon/disabled-colon-nya sendiri
+                           tidak ada di compiled CSS (sama pola seperti
+                           semua bug lain di sini), DAN (2) di beberapa
+                           tempat malah nyambung tanpa spasi dengan sisa
+                           class dark-mode lama yang harusnya sudah
+                           dihapus total sejak ->darkMode(false) (mis.
+                           "hover:text-gray-700:text-gray-200" -- satu
+                           token tidak valid, bukan dua class terpisah).
+                           Class polos di bawah ini gantinya. */
+                        /* 'gray' di app ini di-set ke Slate (lihat ->colors()
+                           di atas), bukan gray Tailwind default -- pakai
+                           CSS variable --gray-*, bukan RGB hardcode,
+                           supaya konsisten kalau palet gray-nya diganti
+                           lagi nanti. */
+                        .wms-hover-text-gray-700:hover {
+                            color: rgb(var(--gray-700));
+                        }
+
+                        .wms-hover-bg-gray-200:hover {
+                            background-color: rgb(var(--gray-200));
+                        }
+
+                        .wms-disabled-opacity-60:disabled {
+                            opacity: 0.6;
+                        }
+
                         /* Bug ditemukan & diperbaiki (2026-09-02, sweep
                            menyeluruh): `focus:ring-primary-500` di
                            barcode-scan-input.blade.php (input HID/manual

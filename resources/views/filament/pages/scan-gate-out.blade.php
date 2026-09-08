@@ -8,7 +8,8 @@
 
         @if ($recentGateOuts->isNotEmpty())
             <div>
-                <h3 class="text-base font-semibold mb-3">Berhasil Gate-Out Sesi Ini</h3>
+                {{-- Audit sistematis (2026-09-08): mb-3 TIDAK ADA di compiled CSS -- diganti mb-4. --}}
+                <h3 class="text-base font-semibold mb-4">Berhasil Gate-Out Sesi Ini</h3>
                 <div class="overflow-x-auto rounded-lg border border-gray-200">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50">
