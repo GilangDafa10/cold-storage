@@ -19,20 +19,20 @@ use Illuminate\Database\Eloquent\Builder;
  * Laporan Inbound (screen 17, prd.md §5.5: "Inbound | Per periode / per
  * order").
  *
- * ⚠️ DRAFT — TIDAK seperti Stock by Location/Aging/Okupansi yang punya
- * daftar kolom eksplisit di prd.md §5.5, "Laporan Inbound" cuma dapat
- * frasa pendek "Per periode / per order" tanpa spesifikasi kolom sama
- * sekali. Dibuat atas permintaan eksplisit user (2026-08-26) sebagai
- * titik awal draft, bukan karena sudah ada kepastian bentuknya.
- *
- * Interpretasi yang dipakai di sini: satu baris = satu Inbound Order
+ * prd.md cuma kasih frasa pendek "Per periode / per order" tanpa
+ * spesifikasi kolom eksplisit (beda dengan Stock by Location/Aging/
+ * Okupansi). Interpretasi yang dipakai: satu baris = satu Inbound Order
  * (memenuhi "per order"), dengan filter tanggal untuk memenuhi "per
  * periode" — ringkasan jumlah cage/dus/berat per order, bukan detail per
  * cage (itu sudah ada di Laporan Stock by Location kalau order-nya masih
- * aktif, atau Kartu Stock/Movement Log untuk riwayat). Kalau ternyata
- * yang dimaksud beda (mis. rekap per periode dalam satu baris tanpa
- * pecah per order, atau kolom tertentu yang wajib ada), WAJIB direvisi
- * setelah dikonfirmasi user — jangan dianggap final.
+ * aktif, atau Kartu Stock/Movement Log untuk riwayat).
+ *
+ * **Dikonfirmasi pemilik proyek (2026-09-08, Review 3 P6)**: bentuk di
+ * atas sudah pas, tidak perlu direvisi. Sebelumnya ada banner "DRAFT —
+ * belum dikonfirmasi" di halaman ini sendiri (terlihat klien) yang
+ * menyebut prd.md secara literal -- reviewer menandai ini risiko kalau
+ * kepakai demo ke klien. Sudah dihapus dari tampilan; pertanyaannya
+ * sudah kejawab di komentar ini saja.
  */
 class LaporanInbound extends Page implements HasTable
 {

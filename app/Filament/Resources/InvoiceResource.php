@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Pages\LaporanJatuhTempoPeriode;
 use App\Filament\Resources\InvoiceResource\Pages;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
 use App\Filament\Support\CompanyIdentityWarning;
@@ -11,6 +12,7 @@ use App\RateCardMethod;
 use App\Services\InvoiceGenerationService;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -30,6 +32,42 @@ class InvoiceResource extends Resource
     protected static ?string $modelLabel = 'Invoice';
 
     protected static ?string $pluralModelLabel = 'Invoice';
+
+    /**
+     * Review 3 P5 (2026-09-08): sidebar kehilangan status aktif ("active
+     * sidebar items: NONE") saat di halaman "Jatuh Tempo Periode" --
+     * halaman itu DAFTAR KEDUA di bawah tab "Invoice" (lihat
+     * `filament.pages.partials.invoicing-tabs`, disertakan di kedua
+     * halaman), tapi route-nya (`LaporanJatuhTempoPeriode`, page
+     * TERPISAH, bukan bagian dari Resource ini) tidak pernah cocok pola
+     * default `Resource::getNavigationItems()`
+     * (`request()->routeIs(getRouteBaseName().'.*')` -- cuma cocok route
+     * MILIK resource ini sendiri: index/create/edit). Akibatnya user
+     * kehilangan jejak posisinya di sidebar padahal secara konsep masih
+     * di dalam menu Invoice. Override method dasar Filament SENGAJA
+     * disalin utuh (bukan panggil parent lalu modifikasi array hasil --
+     * NavigationItem immutable/fluent, tidak ada API publik buat "ambil
+     * item lama, ganti isActiveWhen-nya saja"), cuma `isActiveWhen()`
+     * yang beda: tambah pola route `LaporanJatuhTempoPeriode` juga.
+     */
+    public static function getNavigationItems(): array
+    {
+        return [
+            NavigationItem::make(static::getNavigationLabel())
+                ->group(static::getNavigationGroup())
+                ->parentItem(static::getNavigationParentItem())
+                ->icon(static::getNavigationIcon())
+                ->activeIcon(static::getActiveNavigationIcon())
+                ->isActiveWhen(fn () => request()->routeIs(
+                    static::getRouteBaseName().'.*',
+                    LaporanJatuhTempoPeriode::getRouteName(),
+                ))
+                ->badge(static::getNavigationBadge(), color: static::getNavigationBadgeColor())
+                ->badgeTooltip(static::getNavigationBadgeTooltip())
+                ->sort(static::getNavigationSort())
+                ->url(static::getNavigationUrl()),
+        ];
+    }
 
     // UI redesign — global search topbar (2026-09-02): lihat catatan
     // panjang di CageResource soal kenapa ini perlu di-set eksplisit.

@@ -146,4 +146,57 @@ class SidebarStructureTest extends TestCase
         $this->get(LaporanPiutang::getUrl())->assertOk();
         $this->get(PickList::getUrl())->assertOk();
     }
+
+    /**
+     * Review 3 P5 (2026-09-08): reviewer eksternal cek DOM langsung
+     * ("active sidebar items: NONE") saat di tab Piutang/Inbound atau
+     * halaman Jatuh Tempo Periode/Pick List -- item sidebar induknya
+     * ("Laporan", "Invoice", "Outbound Order") tidak tersorot padahal
+     * user masih di dalam menu itu secara konsep. Dites di sini pakai
+     * `NavigationItem::isActive()` langsung (bukan scrape HTML/CSS class
+     * -- lebih tahan-banting terhadap perubahan styling), dipanggil
+     * SETELAH benar-benar mengunjungi tiap URL (supaya request() global
+     * mencerminkan route yang sedang aktif, sama seperti kondisi
+     * sungguhan) -- lihat LaporanStockByLocation/InvoiceResource/
+     * OutboundOrderResource::getNavigationItems() untuk fix-nya.
+     */
+    #[DataProvider('activeStateProvider')]
+    public function test_parent_sidebar_item_stays_active_on_sibling_tab_pages(string $pageClass, string $expectedActiveGroup, string $expectedActiveLabel): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $url = $pageClass::getUrl();
+        $this->get($url)->assertOk();
+
+        $group = collect(filament()->getNavigation())->first(fn ($g) => $g->getLabel() === $expectedActiveGroup);
+        $this->assertNotNull($group, "Grup sidebar '{$expectedActiveGroup}' tidak ditemukan.");
+
+        $item = Collection::make($group->getItems())->first(fn ($item) => $item->getLabel() === $expectedActiveLabel);
+        $this->assertNotNull($item, "Item sidebar '{$expectedActiveLabel}' tidak ditemukan di grup '{$expectedActiveGroup}'.");
+
+        $this->assertTrue($item->isActive(), "Item sidebar '{$expectedActiveLabel}' harus tersorot aktif saat di {$url}, tapi tidak.");
+    }
+
+    /**
+     * Data provider PHPUnit dijalankan SEBELUM app Laravel di-boot untuk
+     * test tertentu (facade belum tersedia) -- jadi dikirim NAMA CLASS
+     * page-nya saja (string, aman dievaluasi kapan saja), bukan hasil
+     * `::getUrl()` (butuh facade `route()`) yang baru dipanggil di dalam
+     * body test method di atas, setelah app pasti sudah boot.
+     *
+     * @return array<string, array{0: class-string, 1: string, 2: string}>
+     */
+    public static function activeStateProvider(): array
+    {
+        return [
+            'Laporan Inbound' => [LaporanInbound::class, 'Laporan', 'Laporan'],
+            'Laporan Outbound' => [LaporanOutbound::class, 'Laporan', 'Laporan'],
+            'Laporan Aging Stock' => [LaporanAgingStock::class, 'Laporan', 'Laporan'],
+            'Laporan Okupansi' => [LaporanOkupansi::class, 'Laporan', 'Laporan'],
+            'Laporan Movement Log' => [LaporanMovementLog::class, 'Laporan', 'Laporan'],
+            'Laporan Piutang' => [LaporanPiutang::class, 'Laporan', 'Laporan'],
+            'Jatuh Tempo Periode' => [LaporanJatuhTempoPeriode::class, 'Invoicing', 'Invoice'],
+            'Pick List' => [PickList::class, 'Outbound', 'Outbound Order'],
+        ];
+    }
 }

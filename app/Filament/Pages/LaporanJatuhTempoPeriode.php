@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\CageStatus;
 use App\Models\Cage;
 use App\Models\RateCard;
 use App\RateCardMethod;
@@ -72,7 +73,23 @@ class LaporanJatuhTempoPeriode extends Page
 
         $results = collect();
 
+        // Review 3 K4 (2026-09-08): sebelum ini TIDAK ada filter status sama
+        // sekali -- cage yang sudah OUT (fisik sudah keluar gudang, 0 dus
+        // sisa, tanpa lokasi) tetap ikut dijadwalkan "jatuh tempo periode
+        // baru", padahal barangnya sudah tidak ada. Mesin invoice-nya
+        // sendiri SUDAH benar (BillingPeriodCalculator jalan dari tgl_masuk
+        // apa adanya, tidak peduli status cage sekarang -- generate invoice
+        // sungguhan TIDAK menagih cage yang sudah OUT, sudah diverifikasi
+        // manual), yang salah cuma laporan INI: halaman ini tugasnya kasih
+        // tahu admin APA YANG jatuh tempo SEBELUM tekan Generate -- kalau
+        // isinya salah, admin bisa kira ada yang belum tertagih lalu nagih
+        // manual, jadi tagihan ganda. PENDING/STORED/PARTIAL/PICKED semua
+        // TETAP dihitung (masih fisik ada di gudang / lokasi, cuma OUT yang
+        // benar-benar sudah pergi -- lihat status PICKED di Daftar Cage:
+        // dus_sisa=0 tapi lokasi masih terisi, beda dari OUT yang lokasinya
+        // kosong).
         $cages = Cage::whereIn('customer_id', $rateCardsByCustomer->keys())
+            ->where('status', '!=', CageStatus::OUT->value)
             ->with(['product', 'customer'])
             ->get();
 

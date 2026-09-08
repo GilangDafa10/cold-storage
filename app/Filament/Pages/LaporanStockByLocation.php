@@ -12,6 +12,7 @@ use App\Models\Product;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\DatePicker;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -65,6 +66,44 @@ class LaporanStockByLocation extends Page implements HasTable
     protected static ?string $title = 'Laporan Stock by Location';
 
     protected static string $view = 'filament.pages.laporan-stock-by-location';
+
+    /**
+     * Review 3 P5 (2026-09-08): sidebar kehilangan status aktif ("active
+     * sidebar items: NONE") begitu pindah ke salah satu dari 6 tab
+     * saudaranya (Inbound/Outbound/Aging Stock/Okupansi/Movement Log/
+     * Piutang) -- kelas bug SAMA dengan InvoiceResource & OutboundOrderResource
+     * (lihat catatan lengkap di InvoiceResource::getNavigationItems()):
+     * halaman ini pemegang item sidebar "Laporan" (flagship, lihat
+     * komentar $navigationLabel di atas), tapi default
+     * `Page::getNavigationItemActiveRoutePattern()` cuma cocok route
+     * MILIK class ini sendiri (`stock-by-location-report`) -- 6 tab
+     * lainnya class Page TERPISAH, tidak pernah ikut cocok, padahal
+     * secara konsep semuanya masih "di dalam" menu Laporan yang sama
+     * (satu tab bar, `filament.pages.partials.laporan-tabs`).
+     */
+    public static function getNavigationItems(): array
+    {
+        return [
+            NavigationItem::make(static::getNavigationLabel())
+                ->group(static::getNavigationGroup())
+                ->parentItem(static::getNavigationParentItem())
+                ->icon(static::getNavigationIcon())
+                ->activeIcon(static::getActiveNavigationIcon())
+                ->isActiveWhen(fn () => request()->routeIs(
+                    static::getRouteName(),
+                    LaporanInbound::getRouteName(),
+                    LaporanOutbound::getRouteName(),
+                    LaporanAgingStock::getRouteName(),
+                    LaporanOkupansi::getRouteName(),
+                    LaporanMovementLog::getRouteName(),
+                    LaporanPiutang::getRouteName(),
+                ))
+                ->badge(static::getNavigationBadge(), color: static::getNavigationBadgeColor())
+                ->badgeTooltip(static::getNavigationBadgeTooltip())
+                ->sort(static::getNavigationSort())
+                ->url(static::getNavigationUrl()),
+        ];
+    }
 
     /** Cage yang dianggap "di lokasi" untuk laporan ini — bukan PENDING (belum ditaruh) atau OUT (sudah keluar). */
     public static function reportQuery(): Builder

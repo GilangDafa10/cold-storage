@@ -10,6 +10,7 @@ use App\Models\OutboundOrder;
 use App\Models\Product;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Navigation\NavigationItem;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -29,6 +30,35 @@ class OutboundOrderResource extends Resource
     protected static ?string $pluralModelLabel = 'Outbound Order';
 
     protected static ?int $navigationSort = 1;
+
+    /**
+     * Review 3 P5 (2026-09-08) -- kelas bug SAMA dengan InvoiceResource
+     * (lihat catatan lengkap di sana): "Pick List" (App\Filament\Pages\PickList,
+     * dibuka dari tombol "Pick List" per baris Outbound Order, sudah
+     * dites TIDAK jadi item sidebar sendiri -- lihat
+     * SidebarStructureTest::test_pick_list_is_not_a_standalone_sidebar_item)
+     * adalah page TERPISAH dari Resource ini, jadi tidak pernah cocok
+     * pola default `getRouteBaseName().'.*'`. Sidebar kehilangan status
+     * aktif padahal user masih di alur Outbound Order.
+     */
+    public static function getNavigationItems(): array
+    {
+        return [
+            NavigationItem::make(static::getNavigationLabel())
+                ->group(static::getNavigationGroup())
+                ->parentItem(static::getNavigationParentItem())
+                ->icon(static::getNavigationIcon())
+                ->activeIcon(static::getActiveNavigationIcon())
+                ->isActiveWhen(fn () => request()->routeIs(
+                    static::getRouteBaseName().'.*',
+                    PickList::getRouteName(),
+                ))
+                ->badge(static::getNavigationBadge(), color: static::getNavigationBadgeColor())
+                ->badgeTooltip(static::getNavigationBadgeTooltip())
+                ->sort(static::getNavigationSort())
+                ->url(static::getNavigationUrl()),
+        ];
+    }
 
     // UI redesign — global search topbar (2026-09-02): lihat catatan
     // panjang di CageResource soal kenapa ini perlu di-set eksplisit.

@@ -14,9 +14,9 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Laporan Inbound — DRAFT (lihat komentar App\Filament\Pages\LaporanInbound).
- * Test ini memastikan interpretasi "satu baris = satu order" jalan teknis
- * dengan benar, BUKAN klaim bahwa interpretasinya sudah final/disetujui.
+ * Laporan Inbound -- bentuknya (satu baris = satu Inbound Order) sudah
+ * dikonfirmasi pemilik proyek (2026-09-08, Review 3 P6, lihat komentar
+ * lengkap di App\Filament\Pages\LaporanInbound).
  */
 class LaporanInboundTest extends TestCase
 {
@@ -153,5 +153,26 @@ class LaporanInboundTest extends TestCase
         $this->assertNotNull($export->completed_at);
         $this->assertSame($export->total_rows, $export->successful_rows);
         $this->assertDatabaseCount('failed_jobs', 0);
+    }
+
+    /**
+     * Review 3 P6 (2026-09-08): halaman ini dulu tampil banner kuning
+     * "DRAFT — belum dikonfirmasi ke pemilik proyek" yang literal menyebut
+     * "prd.md" -- reviewer eksternal menandai ini risiko kalau kepakai demo
+     * ke klien (mengakui bagian aplikasi belum final, di layar yang bisa
+     * dilihat klien). Pemilik proyek sudah konfirmasi bentuk laporan ini
+     * sudah pas -- banner dihapus permanen, test ini kunci supaya tidak
+     * numpang balik lagi tanpa sengaja.
+     */
+    public function test_no_draft_banner_or_internal_doc_references_visible_to_user(): void
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $this->makeOrderWithCages($customer, 1);
+
+        Livewire::test(LaporanInbound::class)
+            ->assertSuccessful()
+            ->assertDontSee('DRAFT')
+            ->assertDontSee('belum dikonfirmasi')
+            ->assertDontSee('prd.md');
     }
 }

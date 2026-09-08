@@ -134,6 +134,42 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
     }
 
     /**
+     * Review 3 K4 (2026-09-08): reviewer eksternal ketemu cage BERSTATUS
+     * OUT (fisik sudah keluar gudang -- 0 dus sisa, tanpa lokasi) tetap
+     * dijadwalkan "jatuh tempo periode baru" di halaman ini, padahal
+     * mesin invoice sungguhan (InvoiceGenerationService) TIDAK menagihnya
+     * (sudah diverifikasi manual). Halaman ini tugasnya kasih tahu admin
+     * APA YANG jatuh tempo SEBELUM tekan Generate -- kalau isinya salah,
+     * admin bisa kira ada yang belum tertagih lalu nagih manual (tagihan
+     * ganda). PENDING/STORED/PARTIAL/PICKED semua TETAP fisik ada di
+     * gudang (lihat status PICKED di Daftar Cage: dus_sisa=0 tapi lokasi
+     * masih terisi) -- cuma OUT yang benar-benar sudah pergi, jadi cuma
+     * OUT yang dikecualikan.
+     */
+    public function test_cage_with_out_status_is_excluded_even_if_period_due(): void
+    {
+        $outCage = $this->makeCage([
+            'tgl_masuk' => Carbon::parse('2026-05-04'),
+            'status' => CageStatus::OUT->value,
+            'jumlah_dus_sisa' => 0,
+            'location_id' => null,
+        ]);
+        $stillStoredCage = $this->makeCage([
+            'tgl_masuk' => Carbon::parse('2026-05-04'),
+            'status' => CageStatus::STORED->value,
+        ]);
+        RateCard::create([
+            'customer_id' => $this->customer->id, 'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+        ]);
+
+        $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
+
+        $this->assertTrue($due->pluck('cage.id')->doesntContain($outCage->id), 'Cage OUT (sudah keluar gudang) tidak boleh ikut dijadwalkan jatuh tempo.');
+        $this->assertTrue($due->pluck('cage.id')->contains($stillStoredCage->id), 'Cage STORED (masih fisik di gudang) tetap harus dijadwalkan jatuh tempo.');
+    }
+
+    /**
      * UI redesign (2026-09-08, user lapor halaman ini "flat banget" --
      * cuma <p> + <table> mentah tanpa pembungkus). Diganti <x-filament::section>
      * + badge jumlah + badge Metode berwarna + empty state positif.
