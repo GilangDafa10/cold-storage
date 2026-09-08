@@ -595,6 +595,21 @@ class AdminPanelProvider extends PanelProvider
                             --tw-ring-color: rgb(var(--primary-500));
                         }
 
+                        /* Bug ditemukan & diperbaiki (2026-09-08, UI
+                           redesign Laporan Jatuh Tempo Periode): varian
+                           "underline saat hover" (link Cage ID di tabel)
+                           TIDAK ADA di compiled CSS -- dicek literal,
+                           nol match, sama pola persis seperti
+                           `hover:ring-primary-500` di atas. Bare
+                           `underline` (tanpa varian hover) MEMANG ada,
+                           tapi itu bikin link selalu bergaris bawah,
+                           bukan cuma saat hover. Class polos (bukan
+                           sintaks Tailwind hover-colon) supaya reusable
+                           di halaman lain yang butuh pola sama. */
+                        .wms-hover-underline:hover {
+                            text-decoration: underline;
+                        }
+
                         /* Bug ditemukan & diperbaiki (2026-09-02, sweep
                            menyeluruh): `focus:ring-primary-500` di
                            barcode-scan-input.blade.php (input HID/manual
