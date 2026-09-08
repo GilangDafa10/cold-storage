@@ -49,12 +49,25 @@
         @elseif ($step === 'confirm-dus')
             <div class="rounded-lg border-2 border-primary-500 wms-bg-primary-tint p-4 space-y-3">
                 <label class="block text-sm font-medium">Jumlah dus aktual diambil</label>
+                {{--
+                    Audit sistematis (2026-09-08): class "fi-input" di sini
+                    (dan di input reweigh di bawah) TIDAK PERNAH benar-benar
+                    class Filament -- nama Filament yang asli untuk input
+                    teks adalah "fi-fo-text-input" (dicek langsung ke
+                    vendor/filament/forms/.../text-input.blade.php), jadi
+                    "fi-input" sejak awal tidak melakukan apa-apa. Dampak
+                    nyata: border-gray-300 di sini cuma nyetel WARNA border,
+                    tanpa class "border" terpisah untuk LEBAR-nya, input ini
+                    TIDAK PERNAH kelihatan ada garis tepi sama sekali.
+                    Ditambahkan "border" (dikonfirmasi ada di compiled CSS)
+                    + padding/shadow yang cocok dengan input Filament asli.
+                --}}
                 <input
                     type="number"
                     wire:model="dusAktual"
                     min="1"
                     max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}"
-                    class="fi-input block w-full rounded-lg border-gray-300 text-lg font-mono"
+                    class="border block w-full rounded-lg border-gray-300 text-lg font-mono px-3 py-2 shadow-sm"
                 >
                 <x-filament::button wire:click="confirmDus">
                     Konfirmasi Jumlah
@@ -76,7 +89,7 @@
                     type="number"
                     step="0.01"
                     wire:model="grossBaru"
-                    class="fi-input block w-full rounded-lg border-gray-300 text-lg font-mono"
+                    class="border block w-full rounded-lg border-gray-300 text-lg font-mono px-3 py-2 shadow-sm"
                 >
                 <div class="flex gap-2">
                     <x-filament::button wire:click="confirmReweigh" color="warning">
@@ -95,7 +108,7 @@
         @if ($outboundOrderId)
             {{-- Sisa pick list yang belum discan, order yang barusan cocok --}}
             <div>
-                <h3 class="text-base font-semibold mb-3">Belum Discan ({{ $this->pendingPicks->count() }})</h3>
+                <h3 class="text-base font-semibold mb-4">Belum Discan ({{ $this->pendingPicks->count() }})</h3>
                 @if ($this->pendingPicks->isEmpty())
                     <p class="text-sm text-gray-500">Semua baris pick list sudah discan.</p>
                 @else
@@ -133,7 +146,7 @@
                 spesifik).
             --}}
             <div>
-                <h3 class="text-base font-semibold mb-3">Pick List — Menunggu Discan ({{ $this->pendingPicksQueue->count() }})</h3>
+                <h3 class="text-base font-semibold mb-4">Pick List — Menunggu Discan ({{ $this->pendingPicksQueue->count() }})</h3>
                 @if ($this->pendingPicksQueue->isEmpty())
                     <p class="text-sm text-gray-500">Tidak ada pick list yang menunggu saat ini.</p>
                 @else
@@ -167,7 +180,7 @@
         {{-- Riwayat pick sesi ini --}}
         @if ($recentPicks->isNotEmpty())
             <div>
-                <h3 class="text-base font-semibold mb-3">Berhasil Dipick Sesi Ini</h3>
+                <h3 class="text-base font-semibold mb-4">Berhasil Dipick Sesi Ini</h3>
                 <div class="overflow-x-auto rounded-lg border border-gray-200">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50">

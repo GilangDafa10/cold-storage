@@ -24,7 +24,15 @@
                     langsung di bawahnya begitu ada yang diketik, TANPA
                     langkah klik-buka-dropdown sama sekali.
                 --}}
-                <div class="w-full sm:w-96 relative">
+                {{--
+                    Audit sistematis (2026-09-08): sm:w-96 & max-h-72 TIDAK
+                    ADA di compiled CSS (dicek literal) -- diganti inline
+                    style. min(24rem, 100%) sekalian LEBIH baik dari
+                    sm:w-96 asli (breakpoint tunggal, "loncat" di 640px) --
+                    lebar menyempit mulus mengikuti layar, bukan patah di
+                    satu titik breakpoint saja.
+                --}}
+                <div class="relative" style="width: min(24rem, 100%);">
                     <x-filament::input.wrapper>
                         <x-filament::input
                             type="text"
@@ -35,7 +43,7 @@
                     </x-filament::input.wrapper>
 
                     @if (trim($orderSearch) !== '')
-                        <div class="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg max-h-72 overflow-y-auto">
+                        <div class="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg overflow-y-auto" style="max-height: 18rem;">
                             @forelse ($this->searchResults as $order)
                                 <button
                                     type="button"

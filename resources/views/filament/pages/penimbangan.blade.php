@@ -10,8 +10,14 @@
     </form>
 
     @if ($recentCages->isNotEmpty())
-        <div class="mt-8">
-            <h3 class="text-base font-semibold mb-3">Cage Dibuat Sesi Ini</h3>
+        {{--
+            Audit sistematis (2026-09-08): mt-8 & mb-3 TIDAK ADA di
+            compiled CSS (dicek literal, sama pola dengan bug lain di
+            sesi ini) -- diganti mt-6/mb-4 yang terverifikasi ada
+            (mt-6 juga sudah dipakai & terbukti jalan di baris 5 di atas).
+        --}}
+        <div class="mt-6">
+            <h3 class="text-base font-semibold mb-4">Cage Dibuat Sesi Ini</h3>
             <div class="overflow-x-auto rounded-lg border border-gray-200">
                 <table class="w-full text-sm">
                     <thead class="bg-gray-50">
@@ -36,7 +42,7 @@
                                     <a
                                         href="{{ route('cages.label', $cage) }}"
                                         target="_blank"
-                                        class="text-primary-600 hover:underline font-medium"
+                                        class="text-primary-600 wms-hover-underline font-medium"
                                     >
                                         Cetak Label
                                     </a>

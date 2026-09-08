@@ -24,7 +24,8 @@
                  `dark:` variant sekalian dihapus di seluruh file ini --
                  sudah tidak relevan sejak ->darkMode(false). --}}
             <div class="wms-animate-in rounded-xl p-4 ring-1" style="background-color: rgb(var(--primary-50)); --tw-ring-color: rgb(var(--primary-200));">
-                <div class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide" style="color: rgb(var(--primary-700));">
+                {{-- Audit sistematis (2026-09-08): uppercase & tracking-wide TIDAK ADA di compiled CSS -- diganti inline style. --}}
+                <div class="flex items-center gap-1.5 text-xs font-medium" style="color: rgb(var(--primary-700)); text-transform: uppercase; letter-spacing: 0.05em;">
                     <x-heroicon-o-archive-box class="h-4 w-4" />
                     Sedang Diproses
                 </div>
@@ -50,8 +51,9 @@
             </div>
         @else
             <div class="wms-animate-in rounded-xl border-2 p-4" style="border-color: rgb(var(--warning-400)); background-color: rgb(var(--warning-50));">
-                <div class="mb-3 flex items-start gap-2">
-                    <x-heroicon-o-exclamation-triangle class="mt-0.5 h-5 w-5 shrink-0" style="color: rgb(var(--warning-600));" />
+                {{-- Audit sistematis (2026-09-08): mb-3 & mt-0.5 TIDAK ADA di compiled CSS -- diganti mb-4 + inline style. --}}
+                <div class="mb-4 flex items-start gap-2">
+                    <x-heroicon-o-exclamation-triangle class="h-5 w-5 shrink-0" style="color: rgb(var(--warning-600)); margin-top: 0.125rem;" />
                     <p class="text-sm font-medium">
                         Lokasi <span class="font-mono">{{ $this->scannedLocation?->kode }}</span> berbeda dari saran
                         <span class="font-mono">{{ $this->suggestedLocation?->kode ?? '—' }}</span>. Pilih alasan:
@@ -71,7 +73,8 @@
                     @endforeach
                 </div>
 
-                <div class="mt-4 flex gap-2">
+                {{-- Audit sistematis (2026-09-08): mt-4 TIDAK ADA di compiled CSS -- diganti inline style. --}}
+                <div class="flex gap-2" style="margin-top: 1rem;">
                     <x-filament::button wire:click="confirmReason" color="warning" icon="heroicon-o-check">
                         Simpan dengan Alasan Ini
                     </x-filament::button>
@@ -84,7 +87,7 @@
 
         {{-- Daftar cage menunggu putaway + saran lokasi (prd.md §5.3 poin 1) --}}
         <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
-            <p class="mb-3 flex items-center gap-2 font-medium">
+            <p class="mb-4 flex items-center gap-2 font-medium">
                 <x-heroicon-o-clock class="h-5 w-5" style="color: rgb(var(--warning-500));" />
                 Menunggu Putaway ({{ $this->pendingCages->count() }})
             </p>
@@ -120,7 +123,7 @@
         {{-- Riwayat putaway sesi ini --}}
         @if ($recentPutaways->isNotEmpty())
             <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
-                <p class="mb-3 flex items-center gap-2 font-medium">
+                <p class="mb-4 flex items-center gap-2 font-medium">
                     <x-heroicon-o-check-circle class="h-5 w-5" style="color: rgb(var(--success-500));" />
                     Berhasil Di-Putaway Sesi Ini
                 </p>
@@ -142,7 +145,7 @@
                                          verifikasi hasil scan, harus pindah
                                          menu & cari cage-nya manual lagi. --}}
                                     <td class="py-2 font-mono">
-                                        <a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $row['cage']]) }}" target="_blank" class="text-primary-600 hover:underline">
+                                        <a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $row['cage']]) }}" target="_blank" class="text-primary-600 wms-hover-underline">
                                             {{ $row['cage']->cage_id }}
                                         </a>
                                     </td>

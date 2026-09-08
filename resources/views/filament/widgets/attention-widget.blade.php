@@ -5,9 +5,10 @@
         icon="heroicon-o-exclamation-triangle"
         icon-color="warning"
     >
+        {{-- Audit sistematis (2026-09-08): mb-3 (3 label seksi di bawah) TIDAK ADA di compiled CSS -- diganti mb-4. --}}
         <div class="wms-attention-grid">
             <div>
-                <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-700">
+                <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
                     <x-filament::icon icon="heroicon-o-shield-exclamation" class="h-4 w-4" style="color: rgb(var(--danger-500));" />
                     Cage Hold / Damaged ({{ $holdDamagedCages->count() }})
                 </p>
@@ -31,7 +32,7 @@
             </div>
 
             <div>
-                <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-700">
+                <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
                     <x-filament::icon icon="heroicon-o-clock" class="h-4 w-4" style="color: rgb(var(--warning-500));" />
                     Mendekati Expiry ({{ $nearExpiryCages->count() }})
                 </p>
@@ -55,7 +56,7 @@
             </div>
 
             <div>
-                <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-700">
+                <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
                     <x-filament::icon icon="heroicon-o-banknotes" class="h-4 w-4" style="color: rgb(var(--gray-400));" />
                     Invoice Belum Lunas Terlama ({{ $oldestUnpaidInvoices->count() }})
                 </p>

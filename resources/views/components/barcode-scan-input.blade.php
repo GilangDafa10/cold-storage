@@ -421,7 +421,7 @@
             <button
                 type="button"
                 @click="openCamera()"
-                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700:text-gray-200"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 wms-hover-text-gray-700"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -443,7 +443,7 @@
                 type="button"
                 @click="triggerGallery"
                 :disabled="galleryDecoding"
-                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 disabled:opacity-60:text-gray-200"
+                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 wms-hover-text-gray-700 wms-disabled-opacity-60"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -454,29 +454,41 @@
 
         <p x-show="galleryError" x-cloak x-text="galleryError" class="mt-2 text-sm" style="color: rgb(var(--danger-600))"></p>
 
-        {{-- Camera preview --}}
+        {{--
+            Camera preview -- audit sistematis (2026-09-08) menemukan
+            HAMPIR SEMUA class Tailwind di seksi ini tidak ada di
+            compiled CSS: w-56/h-56 (ukuran kotak panduan), border-white/70
+            & shadow-[...] (sintaks opacity-modifier & arbitrary value --
+            project ini TIDAK PUNYA build Tailwind custom sama sekali,
+            jadi sintaks JIT-only seperti ini pasti tidak pernah ter-compile),
+            top-3/left-0/right-0, bg-black & varian opacity-nya
+            (bg-black/60, bg-black/50, bg-green-600/70), opacity-25/75.
+            Diganti inline style semua -- lebih eksplisit sekaligus lebih
+            aman daripada nebak satu-satu class Tailwind mana yang
+            kebetulan ikut ter-compile.
+        --}}
         <div x-show="cameraOpen" x-cloak class="mt-3 flex flex-col gap-3">
-            <div class="relative rounded-xl overflow-hidden bg-black w-full" style="aspect-ratio: 4/3; min-height: 280px;">
+            <div class="relative rounded-xl overflow-hidden w-full" style="aspect-ratio: 4/3; min-height: 280px; background-color: #000000;">
                 <video x-ref="videoEl" class="absolute inset-0 w-full h-full object-cover" playsinline muted></video>
                 <canvas x-ref="canvasEl" class="hidden"></canvas>
 
                 {{-- Panduan scan --}}
                 <div class="absolute inset-0 pointer-events-none">
                     <div class="absolute inset-0 flex items-center justify-center">
-                        <div class="w-56 h-56 border-2 border-white/70 rounded-xl shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]"></div>
+                        <div class="rounded-xl" style="width: 14rem; height: 14rem; border: 2px solid rgba(255, 255, 255, 0.7); box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);"></div>
                     </div>
-                    <div class="absolute top-3 left-0 right-0 text-center">
-                        <span class="inline-block bg-black/60 text-white text-xs font-medium px-3 py-1 rounded-full">
+                    <div class="absolute text-center" style="top: 0.75rem; left: 0; right: 0;">
+                        <span class="inline-block text-white text-xs font-medium px-3 py-1 rounded-full" style="background-color: rgba(0, 0, 0, 0.6);">
                             Arahkan QR/barcode ke dalam kotak
                         </span>
                     </div>
                 </div>
 
                 {{-- Overlay scanning --}}
-                <div x-show="scanning" x-cloak class="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white">
+                <div x-show="scanning" x-cloak class="absolute inset-0 flex flex-col items-center justify-center text-white" style="background-color: rgba(0, 0, 0, 0.5);">
                     <svg class="animate-spin h-8 w-8 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        <circle style="opacity: 0.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path style="opacity: 0.75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                     </svg>
                     <span class="text-sm font-medium">Memproses scan...</span>
                 </div>
@@ -485,7 +497,8 @@
                 <div
                     x-show="detectedValue && (Date.now() - detectedAt) < 1000"
                     x-cloak
-                    class="absolute inset-0 flex flex-col items-center justify-center bg-green-600/70 text-white"
+                    class="absolute inset-0 flex flex-col items-center justify-center text-white"
+                    style="background-color: rgba(var(--success-600), 0.7);"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
@@ -500,7 +513,7 @@
                 <template x-if="cameras.length > 1">
                     <select
                         @change="selectCamera($event.target.value)"
-                        class="fi-select-input block w-full rounded-lg border-gray-300 bg-white py-2.5 px-3 text-sm shadow-sm wms-focus-ring-primary"
+                        class="border block w-full rounded-lg border-gray-300 bg-white py-2.5 px-3 text-sm shadow-sm wms-focus-ring-primary"
                     >
                         <option value="" x-text="'Pilih kamera (' + (preferredFacing === \'environment\' ? 'belakang' : 'depan') + ')'" selected></option>
                         <template x-for="cam in cameras" :key="cam.id">
@@ -516,7 +529,7 @@
                 <button
                     type="button"
                     @click="switchFacing"
-                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200:bg-gray-700 shrink-0"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 wms-hover-bg-gray-200 shrink-0"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -527,7 +540,7 @@
                 <button
                     type="button"
                     @click="closeCamera()"
-                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200:bg-gray-700 shrink-0"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 wms-hover-bg-gray-200 shrink-0"
                 >
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
