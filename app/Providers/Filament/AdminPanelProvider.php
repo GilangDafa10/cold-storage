@@ -162,6 +162,65 @@ class AdminPanelProvider extends PanelProvider
             // dipakai perhitungan JS sidebar collapse/expand -- override
             // CSS manual berisiko out-of-sync dengan itu.
             ->sidebarWidth('16rem')
+            // Review 3 K3 (2026-09-08): reviewer eksternal ketemu bug --
+            // di kunjungan PERTAMA (localStorage benar-benar kosong,
+            // belum pernah ada preferensi tersimpan), sidebar drawer
+            // langsung tampil TERBUKA menutupi seluruh layar di HP (viewport
+            // 390px). Root cause dikonfirmasi langsung di compiled JS
+            // Filament (public/js/filament/filament/app.js, dicompress dari
+            // vendor/filament/filament -- BUKAN kode custom project ini):
+            // Alpine store 'sidebar' precis begini --
+            //   isOpen: window.Alpine.$persist(true).as('isOpen')
+            // Default AWAL `true`, dan kuncinya SATU (`isOpen`) DIPAKAI
+            // BERSAMA desktop & mobile -- wajar untuk desktop (sidebar
+            // permanen terbuka), tapi salah untuk mobile (harusnya
+            // drawer, tertutup sampai user sengaja buka lewat hamburger).
+            // Justru Forklift Driver & Gate/Security -- role yang PALING
+            // SERING pakai HP -- paling parah kena.
+            //
+            // Fix: TIDAK mengubah/nge-patch file vendor/compiled JS
+            // (bakal ke-timpa lagi tiap `php artisan filament:assets` atau
+            // `composer update`) -- pre-seed nilai localStorage-nya
+            // LEBIH DULU, sebelum Alpine ($persist plugin) sempat membaca
+            // key itu. HEAD_START (paling awal, sebelum tag <script> Alpine
+            // Filament sendiri dirender) + <script> SINKRON biasa (bukan
+            // Alpine/x-data apa pun -- justru harus jalan SEBELUM Alpine
+            // ada) supaya localStorage sudah berisi 'false' pas Alpine
+            // baru pertama kali baca -- tidak ada "flash" drawer kebuka
+            // lalu ke-tutup lagi, karena Alpine tidak pernah lihat nilai
+            // `true` sama sekali di kunjungan pertama itu.
+            //
+            // Breakpoint `lg` (1024px) dipilih SAMA PERSIS dengan yang
+            // dipakai Filament sendiri buat nge-switch overlay drawer vs
+            // sidebar permanen (lihat class `lg:hidden` di
+            // fi-sidebar-close-overlay, resources/views/vendor/filament-panels/
+            // components/layout/index.blade.php) -- konsisten dengan titik
+            // breakpoint yang SUDAH dipakai Filament, bukan angka baru.
+            //
+            // `localStorage.getItem('isOpen') === null` (bukan langsung set
+            // 'false' tanpa syarat) SENGAJA supaya kalau user SUDAH PERNAH
+            // buka aplikasi ini sebelumnya (localStorage sudah ada
+            // preferensi tersimpan, apa pun isinya -- 'true' karena sengaja
+            // dibuka manual, atau 'false' dari fix ini sendiri di kunjungan
+            // sebelumnya), preferensi itu DIHORMATI, tidak ditimpa paksa.
+            // Cuma kunjungan PERTAMA (localStorage kosong total) yang kena
+            // default mobile-aware ini.
+            ->renderHook(
+                PanelsRenderHook::HEAD_START,
+                fn (): string => <<<'HTML'
+                    <script>
+                        (function () {
+                            try {
+                                if (window.innerWidth < 1024 && localStorage.getItem('isOpen') === null) {
+                                    localStorage.setItem('isOpen', 'false');
+                                }
+                            } catch (e) {
+                                /* localStorage bisa saja diblokir (mode privat dkk) -- diam saja, fallback ke perilaku Filament default. */
+                            }
+                        })();
+                    </script>
+                    HTML,
+            )
             // UI redesign lanjutan (2026-09-02): user minta background
             // sidebar dibedakan dari background halaman utama -- secara
             // default Filament v3 SENGAJA membuat sidebar `lg:bg-transparent`
