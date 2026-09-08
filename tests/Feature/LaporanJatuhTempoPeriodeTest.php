@@ -132,4 +132,75 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
 
         $this->assertCount(0, $due);
     }
+
+    /**
+     * UI redesign (2026-09-08, user lapor halaman ini "flat banget" --
+     * cuma <p> + <table> mentah tanpa pembungkus). Diganti <x-filament::section>
+     * + badge jumlah + badge Metode berwarna + empty state positif.
+     * Test ini pastikan render sukses & elemen barunya benar-benar
+     * muncul -- bukan cuma "tidak error", tapi genuinely ganti dari versi
+     * flat lama.
+     */
+    public function test_empty_state_shows_positive_message_and_success_badge(): void
+    {
+        RateCard::create([
+            'customer_id' => $this->customer->id, 'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+        ]);
+
+        $response = $this->get(LaporanJatuhTempoPeriode::getUrl());
+
+        $response->assertOk();
+        $response->assertSee('Tidak ada cage yang jatuh tempo periode baru bulan ini.');
+        $response->assertSee('0 cage');
+        // Empty state TIDAK boleh lagi <p> polos tanpa pembungkus --
+        // pastikan ikon check hijau benar-benar dirender (blade-heroicons
+        // compile ke <svg> mentah, nama "heroicon-o-check-circle" sendiri
+        // TIDAK PERNAH muncul literal di HTML akhir -- cek warna style-nya
+        // sebagai bukti ikon success yang benar yang dirender).
+        $response->assertSee('rgb(var(--success-500))', false);
+    }
+
+    public function test_due_cages_show_in_card_with_colored_method_badge_and_count(): void
+    {
+        $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
+        RateCard::create([
+            'customer_id' => $this->customer->id, 'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+        ]);
+
+        $response = $this->get(LaporanJatuhTempoPeriode::getUrl());
+
+        $response->assertOk();
+        $response->assertSee($cage->cage_id);
+        $response->assertSee('Per Palet / Periode 30 Hari');
+        $response->assertSee('1 cage');
+        // Bungkus <x-filament::section> harus benar-benar dipakai (bukan
+        // <table> mentah tanpa kartu lagi seperti versi flat sebelumnya).
+        $response->assertSee('fi-section', false);
+    }
+
+    /**
+     * Regresi kelas bug yang sudah dua kali terjadi di sesi ini (x-data
+     * scan input & @class/@style Laporan Okupansi): pastikan tidak ada
+     * teks directive/class Tailwind mentah yang kebetulan tidak
+     * ter-compile ikut bocor apa adanya ke HTML.
+     */
+    public function test_no_dead_tailwind_classes_or_raw_directive_text_leak_to_html(): void
+    {
+        RateCard::create([
+            'customer_id' => $this->customer->id, 'product_id' => null,
+            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+        ]);
+
+        $response = $this->get(LaporanJatuhTempoPeriode::getUrl());
+
+        $response->assertOk();
+        // hover:bg-gray-50 SENGAJA tidak dicek di sini -- itu dikonfirmasi
+        // ADA di compiled CSS (dicek manual saat implementasi) dan
+        // dipakai betulan di class hover baris tabel, bukan class mati.
+        foreach (['hover:underline', 'uppercase tracking-wide', '@if(', '@class(', '@style('] as $deadPattern) {
+            $response->assertDontSee($deadPattern, false);
+        }
+    }
 }
