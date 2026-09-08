@@ -15,6 +15,8 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -75,9 +77,43 @@ class LaporanMovementLog extends Page implements HasTable
 
     protected static string $view = 'filament.pages.laporan-movement-log';
 
+    /** @var array<int, ?string>|null Lazy, diisi referenceLabelCache() di bawah. */
+    protected ?array $referenceLabelCache = null;
+
     public static function reportQuery(): Builder
     {
         return StockMovement::query()->with(['cage.product', 'cage.customer', 'user']);
+    }
+
+    /**
+     * N+1 fix (2026-09-08) -- lihat catatan lengkap di
+     * StockMovement::preloadReferenceLabels(). Dipanggil dari closure
+     * kolom "referensi" di bawah -- baris PERTAMA yang dirender
+     * batch-resolve SEMUA label sekaligus dari seluruh baris tabel yang
+     * lagi ditampilkan (2 query total), baris-baris berikutnya tinggal
+     * baca cache yang sama (`??=`), tidak query ulang.
+     *
+     * `$this->getTableRecords()` dipanggil NORMAL, BUKAN `parent::` --
+     * method itu asalnya dari trait `InteractsWithTable` (lewat
+     * `HasRecords`) yang sudah menyatu jadi method milik CLASS INI
+     * SENDIRI begitu trait dipakai, bukan method yang diwariskan dari
+     * parent class `Page` manapun (`parent::getTableRecords()` sempat
+     * dicoba lebih dulu -- gagal total, PHP tidak nemu method itu di
+     * rantai parent class sungguhan, jatuh ke `__call()` Livewire yang
+     * error "method does not exist", ketauan pas jalanin test). Filament
+     * sendiri sudah nge-cache `getTableRecords()` via `$cachedTableRecords`
+     * (lihat `HasRecords::getTableRecords()`), jadi panggilan berulang
+     * ke situ pun aman dari sisi query juga.
+     */
+    protected function referenceLabelCache(): array
+    {
+        return $this->referenceLabelCache ??= StockMovement::preloadReferenceLabels(
+            match (true) {
+                ($records = $this->getTableRecords()) instanceof Paginator,
+                $records instanceof CursorPaginator => $records->items(),
+                default => $records,
+            }
+        );
     }
 
     public function table(Table $table): Table
@@ -109,7 +145,12 @@ class LaporanMovementLog extends Page implements HasTable
                 Tables\Columns\TextColumn::make('user.name')->label('User')->placeholder('—'),
                 Tables\Columns\TextColumn::make('referensi')
                     ->label('Referensi')
-                    ->state(fn (StockMovement $record) => $record->referenceLabel() ?? '-'),
+                    // Baca dari cache batch (lihat getTableRecords() di atas)
+                    // -- fallback ke referenceLabel() individual kalau id-nya
+                    // entah kenapa tidak ada di cache (jaga-jaga, seharusnya
+                    // tidak pernah kejadian karena cache diisi dari baris yang
+                    // sama persis yang lagi dirender).
+                    ->state(fn (StockMovement $record) => $this->referenceLabelCache()[$record->id] ?? $record->referenceLabel() ?? '-'),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')

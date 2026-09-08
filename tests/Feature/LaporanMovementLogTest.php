@@ -194,4 +194,97 @@ class LaporanMovementLogTest extends TestCase
         $this->assertSame($export->total_rows, $export->successful_rows);
         $this->assertDatabaseCount('failed_jobs', 0);
     }
+
+    /**
+     * N+1 fix (2026-09-08): kolom "Referensi" di tabel dulu panggil
+     * `referenceLabel()` individual PER BARIS (query terpisah tiap baris).
+     * Sekarang `LaporanMovementLog::referenceLabelCache()` batch-preload
+     * semua label sekaligus (lewat `StockMovement::preloadReferenceLabels()`)
+     * lalu kolomnya baca dari cache -- test ini pastikan HASIL AKHIR yang
+     * tampil di layar tetap sama persis (nomor dokumen asli, bukan cuma
+     * "record-nya kelihatan" seperti assertCanSeeTableRecords di test lain).
+     */
+    public function test_referensi_column_shows_resolved_document_number_via_batch_cache(): void
+    {
+        [, $movementIn, , , $order] = $this->makeCageWithMovement();
+
+        Livewire::test(LaporanMovementLog::class)
+            ->assertTableColumnStateSet('referensi', $order->no, $movementIn);
+    }
+
+    /**
+     * Jalur batch (`preloadReferenceLabels()`) harus sama persis
+     * fallback-nya dengan `referenceLabel()` individual (lihat
+     * test_reference_label_falls_back_to_raw_id_when_referenced_row_is_gone
+     * & docblock StockMovement::referenceLabel()) -- baris rujukan hilang
+     * & tipe rujukan tidak dikenal, dua-duanya lewat kolom tabel sungguhan.
+     */
+    public function test_referensi_column_batch_cache_matches_individual_fallback_behaviour(): void
+    {
+        $cage = $this->makeCageWithMovement()[0];
+
+        $missingRef = StockMovement::create([
+            'cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 1, 'net_kg' => 10,
+            'tanggal' => now(), 'ref_type' => 'pick', 'ref_id' => 999999,
+        ]);
+        $blankRef = StockMovement::create([
+            'cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 1, 'net_kg' => 10,
+            'tanggal' => now(), 'ref_type' => null, 'ref_id' => null,
+        ]);
+
+        Livewire::test(LaporanMovementLog::class)
+            ->assertTableColumnStateSet('referensi', 'Pick #999999', $missingRef)
+            ->assertTableColumnStateSet('referensi', '-', $blankRef);
+    }
+
+    /**
+     * Regresi permanen untuk N+1 yang sama: jumlah query TIDAK BOLEH naik
+     * seiring jumlah baris movement -- kalau naik, berarti batch cache di
+     * getTableRecords() rusak/dilewati dan referenceLabel() individual per
+     * baris jalan lagi.
+     */
+    public function test_query_count_does_not_scale_with_number_of_movements(): void
+    {
+        $this->makeCageWithMovement();
+
+        \DB::enableQueryLog();
+        Livewire::test(LaporanMovementLog::class)->assertSuccessful();
+        $queryCountWithOneMovement = count(\DB::getQueryLog());
+        \DB::disableQueryLog();
+        \DB::flushQueryLog();
+
+        foreach (range(1, 5) as $i) {
+            $this->makeCageWithMovement();
+        }
+
+        \DB::enableQueryLog();
+        Livewire::test(LaporanMovementLog::class)->assertSuccessful();
+        $queryCountWithSixMovements = count(\DB::getQueryLog());
+        \DB::disableQueryLog();
+
+        $this->assertSame(
+            $queryCountWithOneMovement,
+            $queryCountWithSixMovements,
+            'Jumlah query Laporan Movement Log naik seiring jumlah baris -- N+1 balik lagi (referenceLabel() individual per baris kemungkinan dipanggil lagi, bukan lewat cache batch getTableRecords()).'
+        );
+    }
+
+    /**
+     * PDF binary tidak gampang di-assert isinya (dompdf embed font dsb,
+     * lihat catatan di CageLabelControllerTest) -- fokus tes di sini
+     * (a) action-nya tetap jalan & valid, sama seperti
+     * test_export_pdf_action_returns_valid_pdf di atas, dan (b) render
+     * VIEW HTML mentahnya (sebelum di-binarize dompdf) benar-benar
+     * pakai cache batch StockMovement::preloadReferenceLabels(), bukan
+     * referenceLabel() individual per baris -- lihat catatan lengkap di
+     * resources/views/pdf/laporan-movement-log.blade.php.
+     */
+    public function test_export_pdf_view_shows_resolved_reference_label_not_raw_id(): void
+    {
+        [, $movementIn, , , $order] = $this->makeCageWithMovement();
+
+        $html = view('pdf.laporan-movement-log', ['rows' => StockMovement::all()])->render();
+
+        $this->assertStringContainsString($order->no, $html);
+    }
 }

@@ -2,6 +2,15 @@
 
 @section('title', 'Kartu Stock / Movement Log')
 
+@php
+    // N+1 fix (2026-09-08) -- lihat catatan lengkap di
+    // StockMovement::preloadReferenceLabels(). PDF ini bisa nampilin SEMUA
+    // baris hasil filter sekaligus (tidak dipaginasi seperti tabel di
+    // layar), jadi lebih rawan N+1 daripada tabelnya sendiri kalau masih
+    // panggil referenceLabel() individual per baris di dalam @foreach.
+    $referenceLabels = \App\Models\StockMovement::preloadReferenceLabels($rows);
+@endphp
+
 @section('content')
     <table style="width: 100%; border-collapse: collapse; font-size: 9px;">
         <thead>
@@ -28,7 +37,7 @@
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $movement->dus }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $movement->net_kg }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $movement->user->name ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $movement->referenceLabel() ?? '-' }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $referenceLabels[$movement->id] ?? '-' }}</td>
                 </tr>
             @endforeach
         </tbody>

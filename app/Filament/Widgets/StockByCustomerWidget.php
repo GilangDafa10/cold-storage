@@ -30,24 +30,35 @@ class StockByCustomerWidget extends TableWidget
         return [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED];
     }
 
+    /**
+     * N+1 ditemukan (2026-09-08, investigasi laporan "500 muncul kilat lalu
+     * Home freeze"): 2 kolom di bawah tadinya pakai `->state(fn (Customer
+     * $record) => $record->cages()->...)` -- tiap BARIS customer jalanin 2
+     * query terpisah sendiri (count + sum), jadi 1 + 2N query total untuk
+     * widget ini saja. Bukan penyebab UTAMA freeze-nya (itu server
+     * `php artisan serve` yang cuma proses 1 request sekaligus, di luar
+     * kendali kode -- lihat PROGRESS.md), tapi tiap query ekstra yang bisa
+     * dihindari MEMPERPANJANG waktu request di server yang sudah jadi
+     * bottleneck itu, jadi tetap layak dibenahi. Diganti `withCount()`/
+     * `withSum()` di query utama -- SQL subquery sekali jalan, jadi cuma 1
+     * query total, berapa pun jumlah customer-nya.
+     */
     public function table(Table $table): Table
     {
         return $table
             ->heading('Total Berat per Pelanggan')
             ->query(
-                Customer::query()->whereHas('cages', fn ($query) => $query->whereIn('status', $this->activeStatuses()))
+                Customer::query()
+                    ->withCount(['cages as jml_cage' => fn ($query) => $query->whereIn('status', $this->activeStatuses())])
+                    ->withSum(['cages as total_berat' => fn ($query) => $query->whereIn('status', $this->activeStatuses())], 'net_kg')
+                    ->whereHas('cages', fn ($query) => $query->whereIn('status', $this->activeStatuses()))
             )
             ->columns([
                 Tables\Columns\TextColumn::make('nama')->label('Pelanggan'),
-                Tables\Columns\TextColumn::make('jml_cage')
-                    ->label('Jml Cage')
-                    ->state(fn (Customer $record) => $record->cages()->whereIn('status', $this->activeStatuses())->count()),
+                Tables\Columns\TextColumn::make('jml_cage')->label('Jml Cage'),
                 Tables\Columns\TextColumn::make('total_berat')
                     ->label('Total Berat Bersih (kg)')
-                    ->state(fn (Customer $record) => number_format(
-                        (float) $record->cages()->whereIn('status', $this->activeStatuses())->sum('net_kg'),
-                        2
-                    )),
+                    ->formatStateUsing(fn (?string $state) => number_format((float) $state, 2)),
             ])
             ->paginated(false);
     }

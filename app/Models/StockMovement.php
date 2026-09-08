@@ -82,4 +82,65 @@ class StockMovement extends Model
 
         return "{$this->ref_type} #{$this->ref_id}";
     }
+
+    /**
+     * N+1 ditemukan (2026-09-08, investigasi laporan "500 muncul kilat lalu
+     * halaman freeze" -- root cause utamanya server `php artisan serve`
+     * single-request, lihat PROGRESS.md, tapi tiap query ekstra yang bisa
+     * dihindari MEMPERPANJANG waktu request di server yang sudah jadi
+     * bottleneck itu): `referenceLabel()` di atas jalanin query terpisah
+     * PER BARIS (`InboundOrder::find()` atau `Pick::find()->outboundOrder`).
+     * Dipakai di halaman Laporan Movement Log yang bisa nampilin BANYAK
+     * baris sekaligus (tabel `stock_movements` numpuk terus seiring
+     * operasional jalan -- setiap inbound/putaway/pick/gate-out nulis
+     * baris baru) -- N baris jadi N query ekstra kalau tidak di-batch.
+     *
+     * Method ini resolve SEMUA referensi sekaligus: 1 query `whereIn` untuk
+     * semua InboundOrder yang direferensikan + 1 query untuk semua Pick
+     * (berikut `outboundOrder`-nya) -- 2 query TOTAL berapa pun banyaknya
+     * baris, bukan 2 query PER baris. Logic fallback-nya sengaja identik
+     * persis dengan `referenceLabel()` individual di atas (baris hilang ->
+     * fallback ke bentuk lama, tipe tidak dikenal -> "{tipe} #{id}").
+     *
+     * `referenceLabel()` individual TETAP ada apa adanya (tidak dihapus)
+     * untuk pemakaian lain yang barisnya sedikit (mis.
+     * StockMovementsRelationManager, riwayat SATU cage) -- tidak sepadan
+     * nambah kerumitan batch-loading di situ.
+     *
+     * @param  iterable<self>  $movements
+     * @return array<int, ?string> Label per id StockMovement.
+     */
+    public static function preloadReferenceLabels(iterable $movements): array
+    {
+        $movements = collect($movements);
+
+        $inboundIds = $movements
+            ->filter(fn (self $m) => str_contains((string) $m->ref_type, 'InboundOrder'))
+            ->pluck('ref_id');
+
+        $pickIds = $movements
+            ->filter(fn (self $m) => $m->ref_type === 'pick')
+            ->pluck('ref_id');
+
+        $inboundNos = InboundOrder::query()->whereIn('id', $inboundIds)->pluck('no', 'id');
+
+        $pickNos = Pick::query()->whereIn('id', $pickIds)->with('outboundOrder')->get()
+            ->mapWithKeys(fn (Pick $pick) => [$pick->id => $pick->outboundOrder?->no]);
+
+        return $movements->mapWithKeys(function (self $m) use ($inboundNos, $pickNos) {
+            if (blank($m->ref_type) || blank($m->ref_id)) {
+                return [$m->id => null];
+            }
+
+            if (str_contains($m->ref_type, 'InboundOrder')) {
+                return [$m->id => $inboundNos[$m->ref_id] ?? "Inbound Order #{$m->ref_id}"];
+            }
+
+            if ($m->ref_type === 'pick') {
+                return [$m->id => $pickNos[$m->ref_id] ?? "Pick #{$m->ref_id}"];
+            }
+
+            return [$m->id => "{$m->ref_type} #{$m->ref_id}"];
+        })->all();
+    }
 }

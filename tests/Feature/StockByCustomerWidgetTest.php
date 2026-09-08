@@ -79,4 +79,43 @@ class StockByCustomerWidgetTest extends TestCase
         Livewire::test(StockByCustomerWidget::class)
             ->assertCanNotSeeTableRecords([$customer]);
     }
+
+    /**
+     * N+1 fix (2026-09-08): dulu tiap baris customer jalanin 2 query
+     * terpisah sendiri (jml_cage & total_berat lewat ->state() closure),
+     * jadi 1 + 2N query -- makin banyak customer, makin banyak query.
+     * Sekarang pakai withCount()/withSum() (subquery di query utama), jadi
+     * jumlah query FLAT tidak peduli berapa banyak customer-nya. Dites
+     * dengan bandingkan jumlah query 2 customer vs 6 customer -- kalau
+     * N+1 balik lagi, jumlah query akan naik seiring jumlah customer dan
+     * assertion ini gagal.
+     */
+    public function test_query_count_does_not_scale_with_number_of_customers(): void
+    {
+        $customerA = Customer::create(['kode' => 'CUSTA', 'nama' => 'PT Customer A']);
+        $customerB = Customer::create(['kode' => 'CUSTB', 'nama' => 'PT Customer B']);
+        $this->makeCage($customerA, 100);
+        $this->makeCage($customerB, 200);
+
+        \DB::enableQueryLog();
+        Livewire::test(StockByCustomerWidget::class)->assertSuccessful();
+        $queryCountWithTwoCustomers = count(\DB::getQueryLog());
+        \DB::disableQueryLog();
+        \DB::flushQueryLog();
+
+        foreach (range(1, 4) as $i) {
+            $this->makeCage(Customer::create(['kode' => "EXTRA{$i}", 'nama' => "PT Extra {$i}"]), 50);
+        }
+
+        \DB::enableQueryLog();
+        Livewire::test(StockByCustomerWidget::class)->assertSuccessful();
+        $queryCountWithSixCustomers = count(\DB::getQueryLog());
+        \DB::disableQueryLog();
+
+        $this->assertSame(
+            $queryCountWithTwoCustomers,
+            $queryCountWithSixCustomers,
+            'Jumlah query widget ini naik seiring jumlah customer -- N+1 balik lagi (withCount()/withSum() di StockByCustomerWidget::table() kemungkinan diganti balik ke ->state() per-baris).'
+        );
+    }
 }
