@@ -63,10 +63,22 @@
         // SETELAH request Livewire ($wire.scan()) selesai bolak-balik ke
         // server -- browser (Chrome dkk) menganggap itu bukan lagi
         // bagian dari user gesture langsung (submit dari Enter), jadi
-        // AudioContext baru itu lahir dalam status "suspended" dan
+        // AudioContext baru itu lahir dalam status 'suspended' dan
         // osc.start() tidak menghasilkan suara apa pun, TANPA error (try/
-        // catch tidak pernah nangkap apa-apa, persis gejala "diam total"
-        // yang dilaporkan reviewer). Fix: satu AudioContext dibuat +
+        // catch tidak pernah nangkap apa-apa, persis gejala 'diam total'
+        // yang dilaporkan reviewer). PENTING: komentar di dalam atribut
+        // x-data ini WAJIB pakai kutip satu, bukan kutip dua -- atribut
+        // ini sendiri dibungkus x-data=&lt;kutip-dua&gt;...&lt;kutip-dua&gt;, jadi kutip dua
+        // literal DI DALAM SINI menutup atribut HTML lebih awal secara
+        // diam-diam (parser browser, bukan Blade/PHP -- @if($status ===
+        // 'error') dkk di file ini semuanya aman karena tidak pernah
+        // tercetak apa adanya ke HTML). Insiden nyata 2026-09-08: baris
+        // ini (versi lama, pakai kutip dua) bikin x-data GAGAL PARSE TOTAL
+        // di production -- semua state (cameraOpen, scanning, dst) jadi
+        // undefined, layar Scan Putaway/Pick/Gate-Out (komponen shared
+        // ini) kehilangan fokus otomatis DAN bunyi sekaligus, ironisnya
+        // ini PERSIS fitur yang lagi diperbaiki (R3/O1) waktu bug ini
+        // tanpa sadar diperkenalkan. Fix: satu AudioContext dibuat +
         // di-resume() SEKALI, SINKRON di dalam submit() (dipanggil
         // langsung dari @keydown.enter, gesture asli) -- context yang
         // sudah pernah resume tetap bisa dipakai lagi belakangan dari
