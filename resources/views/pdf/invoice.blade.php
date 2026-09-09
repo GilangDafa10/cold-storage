@@ -13,7 +13,12 @@
             <td style="width: 50%; vertical-align: top; text-align: right;">
                 <strong>No. Invoice:</strong> {{ $invoice->no }}<br>
                 <strong>Tanggal:</strong> {{ $invoice->created_at->translatedFormat('d F Y') }}<br>
-                <strong>Periode:</strong> {{ $invoice->periode_awal->format('d/m/Y') }} – {{ $invoice->periode_akhir->format('d/m/Y') }}<br>
+                {{-- Review 3 S7 (2026-09-08): lihat komentar lengkap di
+                     InvoiceResource -- label diganti jujur sesuai isi
+                     sebenarnya (rentang tanggal generate, BUKAN periode
+                     yang ditagih -- itu ada per baris tabel di bawah).
+                     Data/logic TIDAK diubah, cuma label. --}}
+                <strong>Periode Transaksi:</strong> {{ $invoice->periode_awal->format('d/m/Y') }} – {{ $invoice->periode_akhir->format('d/m/Y') }}<br>
                 <strong>Status:</strong> {{ ucfirst($invoice->status) }}
             </td>
         </tr>

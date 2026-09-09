@@ -45,6 +45,38 @@ class CageLabelControllerTest extends TestCase
         ]);
     }
 
+    /**
+     * Review 3 S5 (2026-09-08): nama pelanggan tercetak terpotong di
+     * label fisik ("PT Sumber Rej..."). Font .customer-name diperkecil
+     * 22px->15px + Str::limit dinaikkan 13->24 karakter -- nowrap +
+     * overflow:hidden TETAP dipertahankan (BUKAN dihapus/diganti wrap 2
+     * baris, itu TERBUKTI bikin dompdf pecah ke halaman 2, lihat komentar
+     * panjang di pdf/label-cage.blade.php & test pagination di bawah).
+     * View di-render langsung (bukan lewat PDF binary -- lihat docblock
+     * class ini) supaya bisa assert teks mentahnya persis.
+     */
+    public function test_customer_name_no_longer_truncated_for_realistic_length(): void
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Sumber Rejeki Frozen', 'alamat' => 'Jl. Industri Raya No. 12, Cikarang']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'AYM-01', 'deskripsi' => 'Ayam Fillet Beku', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cage = $this->makeCage($order, $product, $customer, $pallet, 'CG-1');
+
+        $html = view('pdf.label-cage', [
+            'cage' => $cage->load(['product', 'customer']),
+            'qrDataUri' => (new \App\Services\BarcodeService)->toQrSvgDataUri($cage->barcode, 220),
+            'cagePosition' => 1,
+            'cageTotal' => 1,
+        ])->render();
+
+        // Nama pelanggan 23 karakter harus muat UTUH sebagai satu
+        // substring persis -- kalau masih ke-Str::limit, yang muncul
+        // adalah versi terpotong + karakter ellipsis (…), bukan string
+        // "PT Sumber Rejeki Frozen" utuh seperti ini.
+        $this->assertStringContainsString('PT Sumber Rejeki Frozen', $html);
+    }
+
     public function test_label_endpoint_returns_valid_pdf(): void
     {
         $this->actingAs(User::factory()->admin()->create());

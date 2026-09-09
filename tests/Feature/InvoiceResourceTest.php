@@ -279,6 +279,37 @@ class InvoiceResourceTest extends TestCase
     }
 
     /**
+     * Review 3 S7 (2026-09-08): kepala PDF invoice dulu berlabel
+     * "Periode:" polos -- padahal periode_awal/periode_akhir BUKAN
+     * periode yang ditagih (itu ada per baris tabel di bawahnya, bisa
+     * beda-beda per baris), cuma rentang tanggal generate. Reviewer
+     * ketemu kepala "28/09–30/09" (2 hari, rentang generate) vs baris
+     * "Periode 3 (28/09–27/10)" (30 hari, periode sungguhan yang
+     * ditagih) -- membingungkan kalau invoice sampai ke tangan
+     * pelanggan. Label diganti jujur, data/logic TIDAK disentuh.
+     */
+    public function test_print_pdf_and_table_column_label_period_honestly_not_as_billed_period(): void
+    {
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $this->customer->id,
+                'as_of' => now()->toDateString(),
+            ]);
+
+        $invoice = Invoice::firstOrFail()->load(['customer', 'lines']);
+        $html = view('pdf.invoice', ['invoice' => $invoice])->render();
+
+        $this->assertStringContainsString('Periode Transaksi:', $html);
+
+        Livewire::test(ListInvoices::class)
+            ->assertTableColumnExists('periode_awal');
+
+        // Kolom tabel admin -- label header-nya, bukan isi baris.
+        $listHtml = $this->get(\App\Filament\Resources\InvoiceResource::getUrl('index'))->getContent();
+        $this->assertStringContainsString('Periode Transaksi', $listHtml);
+    }
+
+    /**
      * Review 2 O9 (2026-09-07, keputusan user: nominal Rp): field diskon
      * baru -- pola SAMA PERSIS dengan field ppn (live + afterStateUpdated,
      * langsung update DB & recalculateTotals() begitu diisi, bukan

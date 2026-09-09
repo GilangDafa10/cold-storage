@@ -197,8 +197,23 @@ class InvoiceResource extends Resource
                     // bukan duplikasi match() baru.
                     ->formatStateUsing(fn (string $state) => RateCardMethod::from($state)->label())
                     ->badge(),
+                // Review 3 S7 (2026-09-08): kolom ini dulu berlabel
+                // "Periode" polos -- padahal periode_awal/periode_akhir
+                // BUKAN "periode yang ditagih" (itu ada per-BARIS di
+                // invoice_lines, mis. "Periode 3 (28/09-27/10)" per cage,
+                // bisa beda-beda per baris kalau invoice ini gabungan
+                // beberapa cage) -- periode_akhir cuma tanggal GENERATE
+                // dijalankan (lihat InvoiceGenerationService::createInvoiceFromPlan()),
+                // periode_awal cuma tanggal transaksi PALING AWAL yang
+                // ikut tertagih. Reviewer eksternal ketemu invoice yang
+                // kepala-nya "28/09–30/09" (rentang generate 2 hari)
+                // padahal baris tagihannya "Periode 3 (28/09–27/10)"
+                // (periode 30 hari sungguhan) -- MEMBINGUNGKAN kalau
+                // invoice ini sampai ke tangan pelanggan. Label diganti
+                // jujur sesuai isinya, BUKAN mengubah data/logic apa pun
+                // (blast radius nol ke perhitungan invoice).
                 Tables\Columns\TextColumn::make('periode_awal')
-                    ->label('Periode')
+                    ->label('Periode Transaksi')
                     ->date()
                     ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),
                 Tables\Columns\TextColumn::make('total')

@@ -13,6 +13,21 @@ use Filament\Widgets\TableWidget;
  * baris per Customer yang punya cage aktif (STORED/PARTIAL/PICKED, definisi
  * sama dengan LaporanStockByLocation::reportQuery()), jumlah cage & total
  * berat bersih (kg).
+ *
+ * Review 3 S8 (2026-09-08): reviewer eksternal timbang cage baru
+ * (PENDING -- sudah ditimbang, fisik sudah di gudang, tapi belum
+ * discan-putaway ke rak) dan ketemu widget ini TIDAK ikut menghitungnya
+ * -- lapor sebagai "cage Menunggu Putaway tidak dihitung", tapi bertanya
+ * eksplisit: "apakah widget ini 'stok di rak' atau 'stok di gudang'?"
+ * Definisi STORED/PARTIAL/PICKED (di atas) SENGAJA dipertahankan --
+ * SAMA PERSIS dengan LaporanStockByLocation (satu-satunya laporan "stok
+ * per lokasi" yang ada di app ini), jadi angka di widget Home dan
+ * laporan detailnya tetap KONSISTEN kalau user cross-check keduanya.
+ * Mengubah definisi widget ini SENDIRIAN (ikut hitung PENDING) akan
+ * bikin dua angka "total stok" yang beda tanpa alasan jelas di dua
+ * tempat berbeda. Yang diperbaiki: JUDULNYA saja, supaya scope-nya
+ * eksplisit ("di Rak") -- bukan ambigu seolah mencakup SEMUA stok fisik
+ * termasuk yang masih menunggu putaway.
  */
 class StockByCustomerWidget extends TableWidget
 {
@@ -46,7 +61,8 @@ class StockByCustomerWidget extends TableWidget
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Total Berat per Pelanggan')
+            ->heading('Total Berat di Rak per Pelanggan')
+            ->description('Cage yang sudah ditaruh di lokasi rak (Tersimpan/Sebagian Diambil/Sudah Dipick). Cage yang sudah ditimbang tapi masih Menunggu Putaway belum termasuk.')
             ->query(
                 Customer::query()
                     ->withCount(['cages as jml_cage' => fn ($query) => $query->whereIn('status', $this->activeStatuses())])

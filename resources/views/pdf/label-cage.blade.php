@@ -151,9 +151,24 @@
          * test_label_pdf_is_exactly_one_page_not_split_across_pages.
          * Jangan hapus salah satu dari keduanya.
          */
+        /*
+         * Review 3 S5 (2026-09-08): nama pelanggan tercetak terpotong di
+         * label fisik yang ditempel di cage ("PT Sumber Rej...") -- font
+         * 22px + Str::limit(13) di bawah cuma muat nama pendek. Font
+         * diperkecil 22px->15px (nowrap+overflow:hidden TETAP dipertahankan,
+         * BUKAN dihapus -- bungkus ke 2 baris sudah pernah dicoba & TERBUKTI
+         * bikin dompdf memecah PDF ke halaman 2, lihat komentar panjang di
+         * atas & CageLabelControllerTest::test_label_pdf_is_exactly_one_page_not_split_across_pages).
+         * Str::limit ikut dinaikkan 13->24 karakter (lihat markup di bawah)
+         * supaya nama pelanggan realistis ("PT Sumber Rejeki Frozen", 23
+         * karakter) muat utuh tanpa kepotong -- nama yang JAUH lebih
+         * panjang dari itu tetap akan di-Str::limit (batasan fisik sticker
+         * tidak bisa dihilangkan total), tapi mayoritas nama PT/CV wajar
+         * sekarang muat.
+         */
         .customer-name {
             font-family: 'Anton', 'DejaVu Sans', sans-serif;
-            font-size: 22px;
+            font-size: 15px;
             font-weight: normal;
             line-height: 1;
             letter-spacing: 0.3px;
@@ -299,7 +314,7 @@
             <div class="brand"><img class="pin" src="{{ $iconPin }}" alt="">{{ \Illuminate\Support\Str::limit(config('print.company.name'), 20) }}</div>
 
             <span class="badge">CUSTOMER</span>
-            <div class="customer-name">{{ \Illuminate\Support\Str::limit($cage->customer->nama, 13) }}</div>
+            <div class="customer-name">{{ \Illuminate\Support\Str::limit($cage->customer->nama, 24) }}</div>
             @if ($cage->customer->alamat)
                 <div class="customer-address">
                     <img class="pin" src="{{ $iconPin }}" alt="">{{ \Illuminate\Support\Str::limit($cage->customer->alamat, 38) }}

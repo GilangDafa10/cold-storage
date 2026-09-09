@@ -81,6 +81,26 @@ class StockByCustomerWidgetTest extends TestCase
     }
 
     /**
+     * Review 3 S8 (2026-09-08): reviewer timbang cage baru (PENDING --
+     * sudah ditimbang, fisik sudah di gudang, tapi belum discan-putaway
+     * ke rak) dan ketemu widget ini tidak ikut menghitungnya, bertanya
+     * "stok di rak atau stok di gudang?". Definisi (STORED/PARTIAL/PICKED,
+     * SAMA dengan LaporanStockByLocation) SENGAJA dipertahankan supaya
+     * konsisten dengan laporan detailnya -- yang diperbaiki cuma judul +
+     * deskripsi widget, dibuat eksplisit "di Rak" supaya tidak ambigu.
+     */
+    public function test_pending_cage_still_excluded_and_scope_is_explicit_in_heading(): void
+    {
+        $customer = Customer::create(['kode' => 'CUSTP', 'nama' => 'PT Menunggu Putaway']);
+        $this->makeCage($customer, 195.5, 'PENDING');
+
+        Livewire::test(StockByCustomerWidget::class)
+            ->assertCanNotSeeTableRecords([$customer])
+            ->assertSee('Total Berat di Rak per Pelanggan')
+            ->assertSee('Menunggu Putaway belum termasuk');
+    }
+
+    /**
      * N+1 fix (2026-09-08): dulu tiap baris customer jalanin 2 query
      * terpisah sendiri (jml_cage & total_berat lewat ->state() closure),
      * jadi 1 + 2N query -- makin banyak customer, makin banyak query.
