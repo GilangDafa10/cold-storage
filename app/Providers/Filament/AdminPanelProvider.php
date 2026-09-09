@@ -12,6 +12,8 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\MaxWidth;
+use Filament\Tables\Actions\ExportAction;
+use Filament\Tables\Actions\ImportAction;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -22,6 +24,27 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /**
+     * Review 3 S9 (2026-09-08): tombol Ekspor/Batal di modal Export
+     * jatuh di bawah layar begitu daftar kolomnya panjang & tinggi
+     * jendela pendek (800px) -- Filament SUDAH punya solusi resmi untuk
+     * ini, `->stickyModalFooter()` (lihat vendor/filament/actions/src/Concerns/CanOpenModal.php,
+     * defaultnya sengaja HANYA aktif untuk modal gaya slide-over, bukan
+     * modal biasa yang dipakai ExportAction di app ini). `configureUsing()`
+     * di sini (bukan diulang manual di tiap pemakaian ->exporter() satu-
+     * satu, ada belasan titik di app ini) berlaku GLOBAL ke SEMUA
+     * instance ExportAction/ImportAction di panel ini sekaligus --
+     * termasuk yang ditambahkan nanti, tanpa perlu diingat-ingat lagi.
+     * Import (Lokasi CSV) ikut disertakan -- pola bug yang SAMA persis
+     * (form panjang, modal biasa bukan slide-over), belum ada laporan
+     * tapi tidak ada alasan menunggu sampai dilaporkan terpisah.
+     */
+    public function boot(): void
+    {
+        ExportAction::configureUsing(fn (ExportAction $action) => $action->stickyModalFooter());
+        ImportAction::configureUsing(fn (ImportAction $action) => $action->stickyModalFooter());
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
