@@ -162,6 +162,36 @@ class InvoiceResourceTest extends TestCase
         $this->assertSame(0, Invoice::count(), 'invoice tidak boleh terbuat sebagian kalau proses generate gagal di tengah jalan');
     }
 
+    /**
+     * Review 3 P1 (2026-09-08): reviewer eksternal jalankan Generate untuk
+     * customer yang memang belum ada apa pun jatuh tempo -- laporannya:
+     * "modal tertutup, tidak ada invoice, tidak ada notifikasi, tidak ada
+     * pesan apa pun", tidak bisa dibedakan dari fitur rusak. Ditelusuri:
+     * cabang `if ($invoices->isEmpty())` di InvoiceResource sudah ADA
+     * sejak fitur Invoicing pertama dibuat (`git log -S`, bukan baru
+     * ditambah sesi ini) DAN try/catch pembungkusnya sudah live sejak
+     * Review 2 R1 (2026-09-07, SEBELUM tanggal review ini) -- artinya
+     * notifikasi "Tidak ada yang perlu ditagih" SEHARUSNYA sudah tampil
+     * saat reviewer menguji. Tidak ada regresi baru yang ditemukan di
+     * kode -- test ini menutup CELAH COVERAGE-nya (path ini sebelumnya
+     * tidak pernah dites sama sekali) supaya kalau ada yang sampai
+     * menghapus/merusak notifikasi ini lagi nanti, ketahuan lewat test,
+     * bukan lewat laporan review berikutnya.
+     */
+    public function test_generate_invoice_action_shows_notification_when_nothing_is_due_instead_of_silence(): void
+    {
+        $customerWithNothingDue = Customer::create(['kode' => 'CUSTNODUE', 'nama' => 'PT Belum Jatuh Tempo']);
+
+        Livewire::test(ListInvoices::class)
+            ->callTableAction('generate', data: [
+                'customer_id' => $customerWithNothingDue->id,
+                'as_of' => now()->toDateString(),
+            ])
+            ->assertNotified('Tidak ada yang perlu ditagih');
+
+        $this->assertSame(0, Invoice::count());
+    }
+
     public function test_table_shows_human_readable_metode_and_status_labels(): void
     {
         // Review #1 3.3: metode & status dulu tampil mentah
