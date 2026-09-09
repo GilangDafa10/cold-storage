@@ -56,8 +56,29 @@
             box-sizing: border-box;
         }
 
+        /*
+         * Review 3 S6 (2026-09-08): PDF label 978 KB untuk satu sticker.
+         * Ditemukan (dicek langsung ke object internal PDF-nya, bukan
+         * tebakan) 3 font file ter-embed: Anton-Regular (custom, wajar)
+         * DAN DejaVu Sans + DejaVu Sans Bold sekaligus (font default
+         * dompdf, cakupan Unicode SANGAT lebar -- dipakai karena
+         * `font-weight: bold` ada di beberapa elemen, dompdf butuh embed
+         * varian bold-nya TERPISAH dari regular). Label ini TIDAK PERNAH
+         * butuh cakupan Unicode seluas itu -- isinya cuma huruf Latin,
+         * angka, tanda baca standar (termasuk em dash "—" di baris
+         * PRODUK, tetap didukung penuh oleh encoding font di bawah).
+         * Diganti ke Helvetica -- salah satu dari 14 font "Base14" PDF
+         * standar yang WAJIB didukung setiap PDF reader/printer TANPA
+         * perlu di-embed sama sekali (bukan aset khusus dompdf, bagian
+         * dari spesifikasi format PDF itu sendiri) -- menghilangkan
+         * SELURUH beban embed DejaVu Sans (regular+bold) dari file,
+         * cuma Anton yang tersisa (custom, jauh lebih kecil, sudah
+         * di-subset). 'Anton' TIDAK disentuh (baris terpisah di bawah,
+         * dipakai buat nama pelanggan & angka besar, satu-satunya yang
+         * genuinely butuh font custom).
+         */
         body {
-            font-family: 'DejaVu Sans', sans-serif;
+            font-family: Helvetica, Arial, sans-serif;
             font-size: 9px;
             margin: 0;
             border: 1.5px solid #000;

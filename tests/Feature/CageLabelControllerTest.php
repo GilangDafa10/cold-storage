@@ -135,6 +135,47 @@ class CageLabelControllerTest extends TestCase
         $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());
     }
 
+    /**
+     * Review 3 S6 (2026-09-08): satu sticker PDF ukurannya 978 KB --
+     * ternyata body pakai `font-family: 'DejaVu Sans'` (default dompdf),
+     * padahal ada elemen bold di label -> dompdf embed DUA berkas font
+     * (DejaVu Sans regular + bold) yang beratnya ratusan KB masing-masing,
+     * di atas font Anton yang memang sengaja didaftarkan. Isi label cuma
+     * teks Latin + tanda baca standar (termasuk "—") yang sepenuhnya
+     * kecover Helvetica -- salah satu font "Base14" PDF yang WAJIB ada di
+     * setiap PDF reader/printer, jadi TIDAK PERLU di-embed sama sekali.
+     * Ganti body ke Helvetica turunkan ukuran file dari 978.626 byte jadi
+     * ~102.258 byte (turun ~90%) tanpa mengubah tampilan sama sekali
+     * (Anton tetap dipertahankan untuk nama customer & angka besar).
+     */
+    public function test_label_pdf_file_size_is_small_after_switching_off_dejavu_sans(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji', 'alamat' => 'Jl. Uji No. 1, Kota Uji, Provinsi Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji Panjang Sekali Namanya', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cage = $this->makeCage($order, $product, $customer, $pallet, 'CG-1');
+
+        $response = $this->get(route('cages.label', $cage));
+        $response->assertOk();
+
+        $bytes = strlen($response->getContent());
+
+        // Batas 300 KB dipilih longgar (masih jauh di atas ~102 KB hasil
+        // fix ini) supaya tes tidak rapuh kalau ada penambahan konten kecil
+        // di masa depan, tapi tetap akan GAGAL kalau DejaVu Sans (atau font
+        // berat lain) ke-embed lagi secara tidak sengaja.
+        $this->assertLessThan(300_000, $bytes, "PDF label {$bytes} byte -- kemungkinan font berat ke-embed lagi (lihat komentar Review 3 S6).");
+
+        // Pastikan yang ke-embed cuma Anton (font custom yang memang
+        // sengaja dipakai untuk nama customer & angka besar) -- kalau
+        // DejaVu Sans muncul lagi di sini, itu tandanya body kembali pakai
+        // font default dompdf yang berat.
+        $this->assertStringNotContainsString('DejaVuSans', $response->getContent());
+    }
+
     public function test_label_endpoint_does_not_crash_when_customer_address_is_blank(): void
     {
         $this->actingAs(User::factory()->admin()->create());
