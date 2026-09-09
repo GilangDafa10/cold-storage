@@ -141,7 +141,10 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('expiry_date')->label('Expiry Date')->date('d/m/Y'),
                 Tables\Columns\TextColumn::make('inboundOrder.tanggal')->label('Document Date')->date('d/m/Y'),
                 Tables\Columns\TextColumn::make('inboundOrder.asn_no')->label('ASN No'),
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric()->sortable()
+                // Review 3 S3 -- 2 desimal eksplisit biar konsisten dengan
+                // number_format($x, 2) di PDF/widget lain (lihat komentar
+                // lengkap di AppServiceProvider::boot()).
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric(2)->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
             ])

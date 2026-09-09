@@ -93,9 +93,10 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('Dus Keluar')
                     ->numeric()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg_keluar')
                     ->label('Berat Keluar (kg)')
-                    ->numeric()
+                    ->numeric(2)
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('picked_at')
                     ->label('Tgl Pick')

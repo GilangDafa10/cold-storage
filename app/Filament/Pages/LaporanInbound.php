@@ -99,7 +99,8 @@ class LaporanInbound extends Page implements HasTable
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('total_dus')->label('Total Dus')->numeric()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('total_berat')->label('Total Berat Bersih (kg)')->numeric()
+                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
+                Tables\Columns\TextColumn::make('total_berat')->label('Total Berat Bersih (kg)')->numeric(2)
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
             ])
             ->filters([

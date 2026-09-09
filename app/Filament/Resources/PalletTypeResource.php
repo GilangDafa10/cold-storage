@@ -52,9 +52,15 @@ class PalletTypeResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('nama')
                     ->searchable(),
+                // Review 3 S3 (2026-09-08): reviewer eksternal lihat kolom
+                // ini menampilkan "20" polos (tanpa desimal) sementara
+                // dropdown Jenis Palet di Penimbangan menampilkan
+                // "Tare: 20.00 kg" -- 2 desimal eksplisit menyamakan
+                // keduanya (lihat AppServiceProvider::boot() untuk fix
+                // pemisah desimal koma vs titik-nya).
                 Tables\Columns\TextColumn::make('tare_kg')
                     ->label('Berat Tare (kg)')
-                    ->numeric()
+                    ->numeric(2)
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()

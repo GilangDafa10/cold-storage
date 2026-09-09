@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\Setting;
+use Filament\Infolists\Infolist;
+use Filament\Tables\Table;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -121,6 +123,64 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $this->applySettingsOverridesToPrintConfig();
+
+        $this->forceConsistentDecimalFormatting();
+    }
+
+    /**
+     * Review 3 S3 (2026-09-08): reviewer eksternal ketemu pemisah desimal
+     * tidak konsisten di seluruh app -- Berat Bersih di Movement Log
+     * tampil "195,5" (koma), sementara PDF/widget lain untuk angka kg yang
+     * SAMA persis selalu tampil "195.50" (titik).
+     *
+     * Root cause (ditelusuri sampai ke source Filament, bukan tebakan):
+     * SEMUA TextColumn/TextEntry di app ini yang dipanggil ->numeric() TANPA
+     * argumen decimalSeparator/thousandsSeparator eksplisit jatuh ke
+     * `Illuminate\Support\Number::format()`, yang defaultnya locale-aware
+     * lewat `Table::$defaultNumberLocale ?? config('app.locale')` (lihat
+     * vendor/filament/tables/src/Columns/Concerns/CanFormatState.php).
+     * .env APP_LOCALE=id -> id_ID pakai koma sebagai pemisah desimal (CLDR),
+     * jadi SETIAP kolom kg yang cuma ->numeric() polos otomatis koma --
+     * padahal SEMUA nilai Rupiah di app ini (Invoice, Rate Card, Laporan
+     * Piutang) SUDAH konsisten pakai number_format($x, 0, ',', '.') mentah
+     * di formatStateUsing() sendiri (tidak lewat jalur locale ini sama
+     * sekali, jadi TIDAK terpengaruh perubahan ini), dan semua PDF/widget
+     * kg lain (label-cage, tanda-terima, surat-jalan, StockByCustomerWidget,
+     * dst) sudah konsisten pakai number_format($x, 2) mentah (selalu titik,
+     * PHP tidak locale-aware secara default) -- jalur ->numeric() Filament
+     * inilah SATU-SATUNYA yang menyimpang dari konvensi yang sudah dominan
+     * di seluruh app.
+     *
+     * Fix: satu titik kontrol global (bukan diulang manual di tiap kolom)
+     * -- override default locale KHUSUS untuk jalur formatting Filament ini
+     * ke 'en' (titik desimal, koma ribuan -- PERSIS sama dengan default
+     * number_format() PHP tanpa argumen, yang notabene sudah dipakai
+     * dominan di app ini). Sengaja BUKAN ubah config('app.locale') itu
+     * sendiri -- itu juga dipakai Carbon/tanggal & terjemahan lain yang
+     * TIDAK bermasalah, cuma jalur number formatting Filament yang perlu
+     * diselaraskan.
+     *
+     * Ini TIDAK menyentuh kolom `->numeric()` yang cuma untuk hitungan
+     * bulat (jumlah dus, jumlah cage, dst) -- locale 'en' vs 'id' sama-sama
+     * tidak menampilkan desimal untuk nilai tanpa pecahan, cuma pemisah
+     * ribuan yang beda (koma vs titik) -- dan app ini belum pernah
+     * menampilkan angka >= 1.000 di kolom-kolom itu, jadi tidak ada regresi
+     * yang teramati.
+     *
+     * TIDAK termasuk cakupan fix ini: `<input type="number">` HTML5 native
+     * (mis. Berat Kotor di Penimbangan) memang bisa tampil pakai koma di
+     * browser dengan locale OS/browser Indonesia -- ini perilaku BROWSER
+     * (bukan kode app ini) sesuai spesifikasi HTML5, dan `value` yang
+     * SUNGGUHAN dikirim/disimpan ke server tetap SELALU pakai titik apa
+     * pun yang ditampilkan di kotaknya. Mengubah ini butuh ganti total dari
+     * `type="number"` (dengan spinner & validasi native browser) ke
+     * `type="text"` + masking JS custom -- perubahan UX yang jauh lebih
+     * besar dari cakupan temuan "Kecil" ini, tidak dilakukan di sini.
+     */
+    private function forceConsistentDecimalFormatting(): void
+    {
+        Table::$defaultNumberLocale = 'en';
+        Infolist::$defaultNumberLocale = 'en';
     }
 
     /**

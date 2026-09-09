@@ -140,7 +140,11 @@ class LaporanMovementLog extends Page implements HasTable
                     }),
                 Tables\Columns\TextColumn::make('dus')->label('Jumlah Dus')->numeric()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat (kg)')->numeric()
+                // Review 3 S3 (2026-09-08): reviewer eksternal lihat kolom
+                // ini menampilkan "195,5" -- 2 desimal eksplisit (lihat
+                // AppServiceProvider::boot() untuk fix pemisah desimal koma
+                // vs titik-nya).
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat (kg)')->numeric(2)
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('user.name')->label('User')->placeholder('—'),
                 Tables\Columns\TextColumn::make('referensi')

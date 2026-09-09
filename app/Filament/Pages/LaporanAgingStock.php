@@ -84,7 +84,8 @@ class LaporanAgingStock extends Page implements HasTable
                         default => 'success',
                     }),
                 Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Jml Dus')->numeric(),
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric(),
+                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric(2),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')

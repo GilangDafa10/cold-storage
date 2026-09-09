@@ -97,8 +97,9 @@ class ProductResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tipe')
                     ->searchable(),
+                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('berat_per_dus')
-                    ->numeric()
+                    ->numeric(2)
                     ->sortable(),
                 Tables\Columns\TextColumn::make('uom')
                     ->label('UOM')

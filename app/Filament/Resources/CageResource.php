@@ -146,9 +146,10 @@ class CageResource extends Resource
                     ->label('Dus Sisa')
                     ->numeric()
                     ->sortable(),
+                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg')
                     ->label('Berat Bersih (kg)')
-                    ->numeric()
+                    ->numeric(2)
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tgl_masuk')
                     ->label('Tanggal Masuk')

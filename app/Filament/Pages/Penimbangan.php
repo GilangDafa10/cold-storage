@@ -138,6 +138,21 @@ class Penimbangan extends Page implements HasForms
                         return $pt ? "Tare: {$pt->tare_kg} kg" : null;
                     }),
 
+                // Review 3 S3 (2026-09-08): reviewer eksternal foto kotak
+                // ini menampilkan "215,5" (koma). Ditelusuri: ->numeric()
+                // di TextInput cuma set atribut HTML5 `type="number"`
+                // (beda dari TextColumn -- TIDAK lewat Number::format()/
+                // config('app.locale') sama sekali, lihat
+                // AppServiceProvider::forceConsistentDecimalFormatting()).
+                // Browser-lah yang menampilkan digit pakai locale OS/
+                // browser user (wajar untuk pengguna Indonesia) -- TAPI
+                // `value`/data yang sungguhan dikirim ke server SELALU
+                // titik apa pun yang tampil di kotaknya (bagian dari spek
+                // HTML5, bukan perilaku app ini). Bukan bug data, dan
+                // mengubahnya butuh ganti total ke `type="text"` + masking
+                // JS custom (kehilangan spinner & validasi numerik native
+                // browser) -- perubahan UX lebih besar dari cakupan temuan
+                // "Kecil" ini, sengaja tidak dilakukan di sini.
                 TextInput::make('gross_kg')
                     ->label('Berat Kotor (kg)')
                     ->numeric()
@@ -158,7 +173,17 @@ class Penimbangan extends Page implements HasForms
 
                         $net = app(TareCalculatorService::class)->netWeight($gross, (float) $pt->tare_kg);
 
-                        return "{$net} kg (= {$gross} − {$pt->tare_kg})";
+                        // Review 3 S3 (2026-09-08): reviewer eksternal
+                        // ketemu SATU string ini sendiri sudah tidak
+                        // konsisten -- interpolasi float mentah (`{$gross}`)
+                        // membuang trailing zero sesuai nilai (mis. "215.5"
+                        // untuk 215.50), sementara `{$pt->tare_kg}` (atribut
+                        // Eloquent decimal:2) SELALU 2 desimal ("20.00") --
+                        // dua angka di kalimat yang sama, dua gaya beda.
+                        // number_format($x, 2) di ketiganya menyamakan
+                        // semua ke 2 desimal, konsisten dengan konvensi kg
+                        // yang sudah dominan di PDF/widget lain di app ini.
+                        return number_format($net, 2).' kg (= '.number_format($gross, 2).' − '.number_format((float) $pt->tare_kg, 2).')';
                     }),
 
                 TextInput::make('lot_no')

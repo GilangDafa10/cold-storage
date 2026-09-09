@@ -76,9 +76,10 @@ class LinesRelationManager extends RelationManager
                     ->openUrlInNewTab()
                     ->placeholder('—')
                     ->fontFamily('mono'),
+                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('qty')
                     ->label('Qty')
-                    ->numeric(),
+                    ->numeric(2),
                 Tables\Columns\TextColumn::make('satuan'),
                 Tables\Columns\TextColumn::make('tarif')
                     ->label('Tarif')

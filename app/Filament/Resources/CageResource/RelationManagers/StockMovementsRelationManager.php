@@ -35,9 +35,10 @@ class StockMovementsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('dus')
                     ->label('Jml Dus')
                     ->numeric(),
+                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg')
                     ->label('Berat (kg)')
-                    ->numeric(),
+                    ->numeric(2),
                 Tables\Columns\TextColumn::make('referensi')
                     ->label('Referensi')
                     ->state(fn (StockMovement $record) => $record->referenceLabel() ?? '-'),
