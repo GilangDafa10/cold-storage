@@ -2,9 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Pick;
 use App\Services\GateOutService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Computed;
 
 /**
  * Layar Scan Gate-Out (screen 16, prd.md §5.4 poin 5) — mobile, dipakai
@@ -50,6 +52,31 @@ class ScanGateOut extends Page
     public function mount(): void
     {
         $this->recentGateOuts = collect();
+    }
+
+    /**
+     * Review 3 S15 (2026-09-08): Scan Putaway punya "Menunggu Putaway
+     * (n)" dan Scan Pick punya "Pick List — Menunggu Discan (n)", tapi
+     * Gate-Out cuma kotak scan kosong -- petugas gate tidak punya cara
+     * melihat cage mana yang SEHARUSNYA keluar hari ini, tidak konsisten
+     * dengan dua layar scan lainnya. Antrian di sini: Pick yang sudah
+     * discan (picked_at terisi) tapi belum gate-out (gateout_at masih
+     * kosong) -- SAMA PERSIS kondisi yang dicek GateOutService::execute()
+     * sendiri untuk menentukan pick mana yang sah diproses (satu sumber
+     * kebenaran soal "apa yang layak gate-out", bukan query terpisah yang
+     * bisa divergen). Diurutkan dari yang paling lama menunggu (picked_at
+     * paling awal) -- sama pola FIFO dengan antrian di Scan Putaway/Pick.
+     */
+    #[Computed]
+    public function pendingGateOuts(): Collection
+    {
+        return Pick::query()
+            ->whereNotNull('picked_at')
+            ->whereNull('gateout_at')
+            ->with(['cage.product', 'cage.customer', 'outboundOrder'])
+            ->orderBy('picked_at')
+            ->limit(20)
+            ->get();
     }
 
     /**

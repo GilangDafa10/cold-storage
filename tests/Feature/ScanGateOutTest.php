@@ -205,4 +205,46 @@ class ScanGateOutTest extends TestCase
             'Cage ini sudah gate-out sebelumnya (kemungkinan scan dobel) — tidak diproses ulang.',
         );
     }
+
+    /**
+     * Review 3 S15 (2026-09-08): "Scan Gate-Out tidak punya daftar
+     * antrian" -- Scan Putaway punya "Menunggu Putaway (n)" dan Scan
+     * Pick punya "Pick List — Menunggu Discan (n)", Gate-Out cuma kotak
+     * scan kosong, tidak konsisten. pendingGateOuts() baru menampilkan
+     * Pick yang sudah di-scan (picked_at terisi) tapi belum gate-out
+     * (gateout_at kosong) -- SAMA PERSIS kondisi yang dicek
+     * GateOutService::execute() sendiri.
+     */
+    public function test_pending_gate_outs_lists_picked_but_not_yet_gated_out(): void
+    {
+        $cage = $this->makePickedCage();
+
+        $pending = Livewire::test(ScanGateOut::class)->get('pendingGateOuts');
+
+        $this->assertCount(1, $pending);
+        $this->assertSame($cage->id, $pending->first()->cage->id);
+    }
+
+    public function test_pending_gate_outs_excludes_cage_right_after_it_gates_out(): void
+    {
+        $this->makePickedCage();
+
+        $component = Livewire::test(ScanGateOut::class);
+        $this->assertCount(1, $component->get('pendingGateOuts'));
+
+        $component->call('scan', 'CG-TEST-1')->assertSet('status', 'success');
+
+        $this->assertCount(0, $component->get('pendingGateOuts'), 'Cage yang baru saja gate-out harus langsung hilang dari antrian.');
+    }
+
+    public function test_pending_gate_outs_excludes_cage_not_yet_picked(): void
+    {
+        $cage = $this->makePickedCage();
+        $cage->update(['status' => CageStatus::STORED->value]);
+        Pick::where('cage_id', $cage->id)->update(['picked_at' => null]);
+
+        $pending = Livewire::test(ScanGateOut::class)->get('pendingGateOuts');
+
+        $this->assertCount(0, $pending);
+    }
 }
