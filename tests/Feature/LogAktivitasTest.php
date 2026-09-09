@@ -55,6 +55,35 @@ class LogAktivitasTest extends TestCase
             ->assertCanSeeTableRecords([$log]);
     }
 
+    /**
+     * Review 3 S4 (2026-09-08): kolom "Aksi" dulu tampil kode mentah
+     * ("inbound.buat_order", "putaway.scan", dst) -- lihat
+     * ActivityLogger::label() untuk daftar lengkap & alasan.
+     */
+    public function test_aksi_column_shows_human_readable_label_not_raw_code(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $log = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'inbound.buat_order', 'tabel' => 'inbound_orders', 'record_id' => 1, 'waktu' => now()]);
+
+        Livewire::test(LogAktivitas::class)
+            ->assertTableColumnFormattedStateSet('aksi', 'Buat Inbound Order', $log);
+    }
+
+    public function test_aksi_filter_dropdown_shows_human_readable_labels(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 1, 'waktu' => now()]);
+
+        $html = $this->get(LogAktivitas::getUrl())->assertOk()->getContent();
+
+        // Filter select-nya render server-side sebagai bagian dari page
+        // (bukan lazy-loaded) -- opsi "Scan Putaway" harus muncul, bukan
+        // "putaway.scan" mentah.
+        $this->assertStringContainsString('Scan Putaway', $html);
+    }
+
     public function test_user_filter_narrows_results(): void
     {
         $supervisor = User::factory()->supervisor()->create();

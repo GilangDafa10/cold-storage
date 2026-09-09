@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Models\ActivityLog;
+use App\Services\ActivityLogger;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
@@ -52,6 +53,8 @@ class RecentActivityWidget extends TableWidget
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('aksi')
                     ->label('Aksi')
+                    // Review 3 S4 (2026-09-08): lihat ActivityLogger::label().
+                    ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))
                     ->badge(),
                 Tables\Columns\TextColumn::make('tabel')
                     ->label('Tabel'),

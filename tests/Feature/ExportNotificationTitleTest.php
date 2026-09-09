@@ -46,4 +46,24 @@ class ExportNotificationTitleTest extends TestCase
         $this->assertSame('Export selesai', $title);
         $this->assertNotSame('Export completed', $title);
     }
+
+    /**
+     * Review 3 S10 (2026-09-08): "Notifikasi selesai berbunyi '9 baris
+     * berhasil diexport' sementara notifikasi awal memakai 'mengekspor'"
+     * -- vendor Filament sendiri (notifikasi AWAL, "Mulai mengekspor
+     * :count baris...") pakai kata dasar Indonesia baku "ekspor", tapi
+     * notifikasi SELESAI (kode kita sendiri, 6 exporter ini) pakai
+     * "diexport" (campuran Inggris+imbuhan Indonesia). Dites sistematis
+     * semua 6 exporter sekaligus, sama pola dengan test judul di atas.
+     */
+    #[DataProvider('exporterProvider')]
+    public function test_completed_notification_body_uses_indonesian_diekspor_not_mixed_diexport(string $exporterClass): void
+    {
+        $export = new Export(['successful_rows' => 9, 'total_rows' => 9]);
+
+        $body = $exporterClass::getCompletedNotificationBody($export);
+
+        $this->assertStringContainsString('diekspor', $body);
+        $this->assertStringNotContainsString('diexport', $body);
+    }
 }

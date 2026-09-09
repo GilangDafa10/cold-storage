@@ -54,12 +54,21 @@ class CageExporter extends Exporter
         return 'Export selesai';
     }
 
+    /**
+     * Review 3 S10 (2026-09-08): "diexport" (kata Inggris "export" +
+     * imbuhan "di-" Indonesia, campuran, bukan kata baku) diganti
+     * "diekspor" (Indonesia baku) -- konsisten dengan notifikasi AWAL
+     * "Mulai mengekspor :count baris..." (vendor Filament sendiri,
+     * vendor/filament/actions/resources/lang/id/export.php) yang sudah
+     * pakai kata dasar "ekspor" yang benar. Sebelum ini dua notifikasi
+     * beda kata untuk hal yang sama persis dalam satu alur yang sama.
+     */
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diexport.';
+        $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diekspor.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' '.number_format($failedRowsCount).' '.str('baris')->plural($failedRowsCount).' gagal diexport.';
+            $body .= ' '.number_format($failedRowsCount).' '.str('baris')->plural($failedRowsCount).' gagal diekspor.';
         }
 
         return $body;

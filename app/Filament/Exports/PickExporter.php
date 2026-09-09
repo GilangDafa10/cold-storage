@@ -44,12 +44,13 @@ class PickExporter extends Exporter
         return 'Export selesai';
     }
 
+    // Review 3 S10 (2026-09-08): lihat komentar lengkap di CageExporter.
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diexport.';
+        $body = 'Export selesai, '.number_format($export->successful_rows).' '.str('baris')->plural($export->successful_rows).' berhasil diekspor.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' '.number_format($failedRowsCount).' '.str('baris')->plural($failedRowsCount).' gagal diexport.';
+            $body .= ' '.number_format($failedRowsCount).' '.str('baris')->plural($failedRowsCount).' gagal diekspor.';
         }
 
         return $body;

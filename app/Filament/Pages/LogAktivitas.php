@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
 use Filament\Tables;
@@ -65,6 +66,12 @@ class LogAktivitas extends Page implements HasTable
                     ->sortable(),
                 Tables\Columns\TextColumn::make('aksi')
                     ->label('Aksi')
+                    // Review 3 S4 (2026-09-08): dulu tampil kode mentah
+                    // ("inbound.buat_order") -- lihat ActivityLogger::label()
+                    // untuk daftar & alasan lengkap. ->searchable() tetap
+                    // cari di kolom `aksi` MENTAH di database (tidak
+                    // berubah), cuma yang DITAMPILKAN yang diformat.
+                    ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))
                     ->badge()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tabel')
@@ -79,7 +86,12 @@ class LogAktivitas extends Page implements HasTable
                     ->label('User')
                     ->options(fn () => User::pluck('name', 'id')),
                 Tables\Filters\SelectFilter::make('aksi')
-                    ->options(fn () => ActivityLog::query()->distinct()->orderBy('aksi')->pluck('aksi', 'aksi')),
+                    // Review 3 S4: dropdown filter ini juga tampil kode
+                    // mentah sebagai LABEL-nya (value tetap kode mentah,
+                    // itu yang benar buat query -- cuma teks yang dilihat
+                    // user yang diformat).
+                    ->options(fn () => ActivityLog::query()->distinct()->orderBy('aksi')->pluck('aksi')
+                        ->mapWithKeys(fn (string $aksi) => [$aksi => ActivityLogger::label($aksi)])),
                 Tables\Filters\Filter::make('waktu')
                     ->form([
                         DatePicker::make('dari')->label('Dari'),

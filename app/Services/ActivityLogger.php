@@ -39,4 +39,32 @@ class ActivityLogger
             'waktu' => now(),
         ]);
     }
+
+    /**
+     * Review 3 S4 (2026-09-08): kolom "Aksi" di Log Aktivitas & panel
+     * "Aktivitas Terbaru" (Home) dulu tampil kode mentah apa adanya
+     * (`inbound.buat_order`, `putaway.scan`, dst) -- kelas masalah yang
+     * sama dengan B9 yang sudah lebih dulu diperbaiki di tempat lain
+     * (status enum InboundOrder/OutboundOrder, format*Label() masing-
+     * masing), tinggal diterapkan di sini. Daftar di bawah PERSIS 7 kode
+     * yang benar-benar dipakai (lihat docblock class ini di atas untuk
+     * daftar lengkap & titik pemanggilannya) -- default fallback tetap
+     * menampilkan kode aslinya apa adanya kalau ada kode baru yang belum
+     * terdaftar di sini (bukan crash/kosong), supaya tidak ada yang tiba-
+     * tiba hilang dari log kalau ada modul baru nambah aksi baru tanpa
+     * update method ini.
+     */
+    public static function label(string $aksi): string
+    {
+        return match ($aksi) {
+            'inbound.buat_order' => 'Buat Inbound Order',
+            'inbound.buat_cage' => 'Buat Cage',
+            'putaway.scan' => 'Scan Putaway',
+            'outbound.buat_order' => 'Buat Outbound Order',
+            'outbound.pick' => 'Scan Pick',
+            'outbound.gate_out' => 'Gate-Out',
+            'invoicing.generate' => 'Generate Invoice',
+            default => $aksi,
+        };
+    }
 }
