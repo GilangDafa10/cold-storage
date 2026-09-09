@@ -160,13 +160,9 @@ class LaporanStockByLocationTest extends TestCase
         Livewire::test(LaporanStockByLocation::class)
             ->callTableAction('export', data: ['format' => 'xlsx']);
 
-        $this->artisan('queue:work', [
-            '--queue' => 'default',
-            '--stop-when-empty' => true,
-            '--tries' => 1,
-        ])->run();
+        // Retry-loop -- lihat komentar lengkap di Tests\TestCase::runQueueUntilExportCompletes().
+        $export = $this->runQueueUntilExportCompletes();
 
-        $export = \DB::table('exports')->latest('id')->first();
         $this->assertNotNull($export);
         $this->assertNotNull($export->completed_at, 'Export job tidak selesai (completed_at null) -- kemungkinan job gagal diam-diam.');
         $this->assertSame($export->total_rows, $export->successful_rows, 'Ada baris yang gagal diproses.');

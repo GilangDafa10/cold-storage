@@ -183,14 +183,10 @@ class LaporanMovementLogTest extends TestCase
             ->callTableAction('export', data: ['format' => 'xlsx'])
             ->assertHasNoTableActionErrors();
 
-        $this->artisan('queue:work', [
-            '--queue' => 'default',
-            '--stop-when-empty' => true,
-            '--tries' => 1,
-        ])->run();
+        // Retry-loop -- lihat komentar lengkap di Tests\TestCase::runQueueUntilExportCompletes().
+        $export = $this->runQueueUntilExportCompletes();
 
-        $export = \DB::table('exports')->latest('id')->first();
-        $this->assertNotNull($export->completed_at);
+        $this->assertNotNull($export?->completed_at);
         $this->assertSame($export->total_rows, $export->successful_rows);
         $this->assertDatabaseCount('failed_jobs', 0);
     }
