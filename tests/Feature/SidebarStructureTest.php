@@ -65,7 +65,10 @@ class SidebarStructureTest extends TestCase
             'Laporan' => ['Laporan', ['Laporan']],
             'Invoicing' => ['Invoicing', ['Invoice']],
             'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'User']],
-            'Pengaturan' => ['Pengaturan', ['Log Aktivitas', 'Identitas Perusahaan']],
+            // Review 3 S13 (2026-09-08): label menu "Identitas Perusahaan"
+            // diganti "Pengaturan" -- isi halamannya 3 seksi, bukan cuma
+            // identitas, lihat komentar lengkap di App\Filament\Pages\Pengaturan.
+            'Pengaturan' => ['Pengaturan', ['Log Aktivitas', 'Pengaturan']],
         ];
     }
 

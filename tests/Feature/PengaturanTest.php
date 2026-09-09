@@ -31,6 +31,28 @@ class PengaturanTest extends TestCase
             ->get(Pengaturan::getUrl())->assertForbidden();
     }
 
+    /**
+     * Review 3 S12 (2026-09-08): keempat field Margin Cetak dulu kosong
+     * TANPA nilai apa pun ditampilkan -- padahal margin AKTIF sungguhan
+     * tidak pernah benar-benar kosong (AppServiceProvider fallback diam-
+     * diam ke config/print.php begitu field DB blank). Admin tidak bisa
+     * tahu margin berapa yang sedang dipakai. Placeholder sekarang ambil
+     * dari config('print.margin.*') -- sumber yang SAMA PERSIS dengan
+     * yang benar-benar dipakai AppServiceProvider, bukan angka hardcode
+     * terpisah.
+     */
+    public function test_margin_fields_show_active_default_as_placeholder_when_empty(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $html = $this->get(Pengaturan::getUrl())->assertOk()->getContent();
+
+        $this->assertStringContainsString('placeholder="'.config('print.margin.top').'"', $html);
+        $this->assertStringContainsString('placeholder="'.config('print.margin.right').'"', $html);
+        $this->assertStringContainsString('placeholder="'.config('print.margin.bottom').'"', $html);
+        $this->assertStringContainsString('placeholder="'.config('print.margin.left').'"', $html);
+    }
+
     public function test_saving_updates_the_settings_row(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());

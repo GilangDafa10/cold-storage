@@ -24,6 +24,27 @@ class PenimbanganTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * Review 3 S14 (2026-09-08): dropdown Jenis Palet dulu cuma tampil
+     * nama polos di daftar pilihan -- tare baru kelihatan SETELAH
+     * dipilih (helperText). Operator bisa salah pilih dulu baru sadar
+     * tare-nya tidak sesuai. Tare sekarang ikut di label tiap opsi.
+     */
+    public function test_pallet_type_dropdown_options_show_tare_weight(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        PalletType::create(['nama' => 'Palet Kayu Standar', 'tare_kg' => 20]);
+        PalletType::create(['nama' => 'Palet Plastik Food Grade', 'tare_kg' => 15]);
+
+        // tare_kg di-cast decimal:2 (App\Models\PalletType) -- "20.00",
+        // bukan "20", sama persis format yang sudah dipakai helperText
+        // yang sudah ada di bawah select ini.
+        Livewire::test(Penimbangan::class)
+            ->assertSee('Palet Kayu Standar (Tare: 20.00 kg)')
+            ->assertSee('Palet Plastik Food Grade (Tare: 15.00 kg)');
+    }
+
     public function test_one_inbound_order_can_generate_20_cages_with_two_pallet_types_and_print_label(): void
     {
         $this->actingAs(User::factory()->create());

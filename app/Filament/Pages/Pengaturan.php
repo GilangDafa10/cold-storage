@@ -46,7 +46,15 @@ class Pengaturan extends Page implements HasForms
 
     protected static ?string $navigationGroup = 'Pengaturan';
 
-    protected static ?string $navigationLabel = 'Identitas Perusahaan';
+    // Review 3 S13 (2026-09-08): menu ini dulu berlabel "Identitas
+    // Perusahaan" -- tapi isi halamannya 3 seksi (Identitas Perusahaan,
+    // Margin Cetak, Format Nomor Dokumen), bukan cuma identitas. Label
+    // menu lebih sempit dari isinya, disamakan ke $title di bawah
+    // ("Pengaturan") supaya konsisten. Section "Identitas Perusahaan" DI
+    // DALAM halaman (lihat pengaturan.blade.php) TETAP dipertahankan
+    // namanya -- itu section spesifik yang memang soal identitas, beda
+    // dari label menu sidebar yang mewakili SELURUH halaman.
+    protected static ?string $navigationLabel = 'Pengaturan';
 
     // Review #1 3.6: URL Inggris, teks layar Indonesia.
     protected static ?string $slug = 'settings';
@@ -118,11 +126,26 @@ class Pengaturan extends Page implements HasForms
                 // `settings` terhadap default di config/print.php.
                 Section::make('Margin Cetak (mm)')
                     ->description('Dipakai untuk layout dokumen A4 (Tanda Terima, Surat Jalan, Invoice) — tidak berlaku untuk Label Cage (ukurannya beda, sticker bukan A4).')
+                    // Review 3 S12 (2026-09-08): keempat field ini dulu
+                    // kosong TANPA nilai apa pun ditampilkan -- padahal
+                    // kalau kosong, aplikasi TIDAK PERNAH benar-benar
+                    // "tanpa margin": AppServiceProvider::boot() (baca
+                    // config('print.margin.*') di sini) fallback diam-diam
+                    // ke default config/print.php (env PRINT_MARGIN_TOP
+                    // dkk) begitu field DB kosong (array_filter buang value
+                    // yang blank() sebelum di-config() ulang) -- jadi
+                    // margin aktif SUNGGUHAN selalu ada, cuma tidak
+                    // terlihat di form ini sama sekali. Placeholder di
+                    // bawah ambil dari SUMBER YANG SAMA PERSIS
+                    // (config('print.margin.*'), bukan angka hardcode
+                    // terpisah yang bisa basi kalau .env berubah) supaya
+                    // admin lihat angka yang BENAR-BENAR aktif sekarang,
+                    // bukan cuma placeholder generik.
                     ->schema([
-                        TextInput::make('margin_top_mm')->label('Atas')->numeric()->minValue(0)->suffix('mm'),
-                        TextInput::make('margin_right_mm')->label('Kanan')->numeric()->minValue(0)->suffix('mm'),
-                        TextInput::make('margin_bottom_mm')->label('Bawah')->numeric()->minValue(0)->suffix('mm'),
-                        TextInput::make('margin_left_mm')->label('Kiri')->numeric()->minValue(0)->suffix('mm'),
+                        TextInput::make('margin_top_mm')->label('Atas')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.top')),
+                        TextInput::make('margin_right_mm')->label('Kanan')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.right')),
+                        TextInput::make('margin_bottom_mm')->label('Bawah')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.bottom')),
+                        TextInput::make('margin_left_mm')->label('Kiri')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.left')),
                     ])->columns(4),
 
                 // Review 2 Y4 (2026-09-07): prefix nomor dokumen -- format

@@ -120,7 +120,15 @@ class Penimbangan extends Page implements HasForms
                     // punya Eloquent record terikat ke form, relationship()
                     // Filament butuh $record non-null untuk resolve relasi
                     // (crash "isRelation() on null" kalau dipaksa di sini).
-                    ->options(fn () => PalletType::pluck('nama', 'id'))
+                    //
+                    // Review 3 S14 (2026-09-08): daftar pilihan dulu cuma
+                    // nama palet polos -- tare baru kelihatan SETELAH
+                    // dipilih (helperText di bawah). Operator harus
+                    // pilih-lihat-ganti bolak-balik kalau salah pilih.
+                    // Tare ditampilkan LANGSUNG di label tiap opsi sekarang
+                    // supaya bisa dibandingkan sebelum memilih.
+                    ->options(fn () => PalletType::query()->get()
+                        ->mapWithKeys(fn (PalletType $pt) => [$pt->id => "{$pt->nama} (Tare: {$pt->tare_kg} kg)"]))
                     ->searchable()
                     ->required()
                     ->live()
