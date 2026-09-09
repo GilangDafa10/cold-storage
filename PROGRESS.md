@@ -754,6 +754,45 @@ User lapor (screenshot "Total Invoice — 12 Bulan Terakhir"): label bulan di su
 
 **Pelajaran (sudah 3x kejadian sepanjang proyek ini, pola sama persis)**: JANGAN PERNAH menulis kutip dua literal di dalam komentar (`//` atau `/* */`) yang berada di dalam string yang akan dirender mentah ke atribut HTML (`x-data="..."`, atau apa pun lewat `RawJs`/`HtmlString` yang bypass escaping). Berlaku untuk komponen Livewire custom MAUPUN ChartWidget bawaan Filament — keduanya sama-sama rentan karena sama-sama pakai pola `x-data="...@js(...)..."`.
 
+## ✅ Review 3 (`Review 3_Cold Storage.pdf`, 2026-09-08/09) — Tahap 1, 2, 3 selesai (PR #85–#100)
+
+Review eksternal ketiga, 18 menu/7 tab laporan/25 URL diuji, siklus penuh inbound → outbound → invoice. Dikerjakan bertahap sesuai triase `Tahap 1` (wajib sebelum demo) → `Tahap 2` (wajib sebelum go-live gudang) → `Tahap 3` (kerapian & kelengkapan) di dokumen aslinya. Setiap fix = 1 PR terpisah, 1 test regresi baru per temuan, full suite dijalankan sebelum tiap merge.
+
+### Tahap 1 — wajib sebelum demo (PR #87, #88)
+- **P6** — banner "DRAFT — belum dikonfirmasi ke pemilik proyek" di Laporan Inbound (menyebut `prd.md` di layar klien) dihapus.
+- **K4** — Laporan Jatuh Tempo Periode dulu tetap menjadwalkan cage yang sudah `OUT` (barang sudah keluar gudang) — sekarang dikecualikan.
+- **P5** — sidebar kehilangan status aktif di halaman tab laporan (Piutang/Inbound/Jatuh Tempo Periode/Pick List) — `getNavigationItems()` override supaya induk tetap tersorot.
+- **S1 + S2** — data uji developer ("PT Uji" + tarifnya, user "Verifikasi Sementara") dihapus dari production.
+- **P10** — data seed invoice sebelumnya semua `Draft` (Laporan Piutang tidak bisa didemokan) — diubah jadi campuran `Terbit`/`Lunas`.
+
+### Tahap 2 — wajib sebelum go-live gudang (PR #89–#93)
+- **K3** — sidebar drawer menutupi seluruh layar HP di kunjungan pertama (kunci `isOpen` dipakai bersama desktop+mobile) — pre-seed `localStorage.isOpen='false'` di bawah breakpoint `lg` sebelum Alpine baca.
+- **P8** — pesan salah saat cage PARTIAL di-scan dobel di gate-out ("belum siap" padahal sudah gate-out) — dibedakan dari cage PICKED.
+- **P9** — scan pertama di Scan Putaway bisa hilang tanpa jejak kalau terjadi <1,9 detik setelah halaman dibuka (Livewire belum terpasang) — buffer+replay keystroke lewat `startEarlyKeyCapture()`.
+- **P3** — kolom aksi tabel (Pick List, Cetak Surat Jalan, dst) jatuh di luar layar tanpa tanda apa pun di layar lebar — dibuat sticky kanan + shadow indicator, global di semua tabel.
+- **P2** — Umur Piutang bisa negatif (dihitung dari akhir periode, bukan jatuh tempo) — tambah kolom `jatuh_tempo` di invoice + `umurPiutangHari()` tidak pernah negatif.
+- **K2** (QR vs Code128) — keputusan hardware, di luar cakupan kode, tidak dikerjakan di sesi ini (perlu keputusan pemilik sebelum beli scanner).
+- **K1** (performa `php artisan serve` single-threaded) — didiagnosis & dikomunikasikan (butuh php-fpm+nginx atau Laravel Octane), di luar akses infra sesi ini — perlu diteruskan ke pengelola server.
+
+### Tahap 3 — kerapian & kelengkapan (PR #94–#100)
+- **S12, S13, S14** (#94) — placeholder default di 4 field Margin Cetak; menu "Identitas Perusahaan" → "Pengaturan" (isinya 3 seksi, bukan cuma identitas); dropdown Jenis Palet tampilkan tare langsung di daftar pilihan.
+- **S4, S10, S11** (#95) — `ActivityLogger::label()` menerjemahkan kode aksi mentah (`inbound.buat_order` dst) di Log Aktivitas & Aktivitas Terbaru; notifikasi export "diexport"/"diimport" → "diekspor"/"diimpor"; halaman 404 custom berbahasa Indonesia dengan tautan Home.
+- **S9** (#96) — modal Export/Import kolom panjang bikin tombol Ekspor/Batal jatuh di luar layar — `stickyModalFooter()` global lewat `configureUsing()`. **P4** (modal transparan saat transisi) diinvestigasi, disimpulkan gejala K1 (latensi server), tidak ada fix kode aman tambahan yang ditemukan.
+- **S15** (#98) — Scan Gate-Out tidak punya daftar antrian (beda dari Scan Putaway/Pick) — tambah tabel "Siap Gate-Out (n)" dari `Pick::whereNotNull('picked_at')->whereNull('gateout_at')`.
+- **S5, S7, S8** (#97) — nama pelanggan terpotong di label cage ("PT Sumber Rej...") — font diperkecil + limit 13→24 karakter; label invoice "Periode:" → "Periode Transaksi:" (yang tercetak sebenarnya rentang generate, bukan periode ditagih); widget "Total Berat per Pelanggan" diperjelas jadi "...di Rak..." + deskripsi cakupan (STORED/PARTIAL/PICKED, tidak termasuk PENDING/menunggu putaway).
+- **S6** (#99) — PDF label 978 KB/sticker — `font-family: 'DejaVu Sans'` (default dompdf, embed regular+bold, ratusan KB) diganti `Helvetica` (font Base14 PDF, tidak perlu di-embed) — turun ke ~102 KB (~90%), tampilan identik.
+- **S3** (#100) — pemisah desimal tidak konsisten (koma vs titik, jumlah desimal variable) — root cause: `TextColumn`/`TextEntry` Filament yang `->numeric()` tanpa argumen eksplisit ikut `config('app.locale')` (`id` → koma + buang trailing zero), sementara nilai Rupiah & PDF/widget kg lain sudah konsisten titik+2 desimal lewat `number_format()` mentah. Fix: `Table::$defaultNumberLocale`/`Infolist::$defaultNumberLocale = 'en'` (satu titik kontrol global, `AppServiceProvider::forceConsistentDecimalFormatting()`) + `->numeric(2)` eksplisit di tiap kolom kg/qty. Kotak input `type="number"` (Berat Kotor) tetap bisa tampil koma sesuai locale browser — itu perilaku HTML5 native, bukan bug data, sengaja tidak diubah (butuh ganti ke `type="text"`+masking JS, UX jauh lebih besar dari cakupan temuan Kecil).
+
+### Status akhir (semua item Review 3)
+| Kategori | Status |
+|---|---|
+| Kritis (K1–K4) | K2 & K1 butuh keputusan/akses di luar kode (didokumentasikan, diteruskan ke user/pengelola server); K3, K4 selesai+teruji |
+| Penting (P1–P10) | Semua selesai kecuali **P7** (Identitas Perusahaan — data kosong, ditahan atas instruksi user sampai data perusahaan tersedia) dan **P9** (kode sudah diperbaiki, masih perlu verifikasi ulang pakai scanner HID fisik sungguhan, tidak bisa dilakukan dari sesi ini) |
+| Kecil (S1–S15) | Semua selesai+teruji |
+| Gap vs Spec (G9) | Diputuskan: tetap pakai Rate Card terpisah, tidak ubah spec (keputusan user) |
+
+Full suite akhir setelah seluruh Tahap 3 di-merge: **508 passed (1538 assertions)**.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
