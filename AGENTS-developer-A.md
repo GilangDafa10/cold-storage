@@ -67,16 +67,19 @@ Kamu adalah **sisi hulu** — hampir semua kerja B menunggu output dari kamu. In
 ```
 customers (id, kode, nama, alamat, npwp, pic, telp)
 products (id, kode, deskripsi, brand, tipe, berat_per_dus, uom, customer_id)
-pallet_types (id, nama, tare_kg)
+pallet_types (id, nama, tare_kg, letter_prefix)
 locations (id, kode, chamber, baris, level, kapasitas, status)
 inbound_orders (id, no, customer_id, supplier, tanggal, container_no, asn_no, status)
-cages (id, cage_id, barcode, inbound_id, product_id, customer_id,
+cage_assets (id, kode, barcode, pallet_type_id, nomor_lama)
+cages (id, cage_asset_id, inbound_id, product_id, customer_id,
        jumlah_dus_awal, jumlah_dus_sisa, pallet_type_id, gross_kg, tare_kg, net_kg,
        lot_no, expiry_date, location_id,
        status[PENDING|STORED|PARTIAL|PICKED|OUT], tgl_masuk, tgl_keluar)
 stock_movements (id, cage_id, tipe[IN|OUT|ADJUST], dus, net_kg,
                  tanggal, ref_type, ref_id, user_id)
 ```
+
+**[Revisi P0 Item 1 & 2, 2026-09-22, disetujui user]** Identitas fisik cage (`kode`, `barcode`) sudah **pindah ke tabel `cage_assets`** — kolom `cage_id`/`barcode` yang dulu ada langsung di `cages` sudah dihapus. Satu `cage_asset` (didaftarkan sekali lewat `CageAssetResource`, manual atau generate-massal via `CageAssetIdGenerator`) dipakai ulang lintas banyak siklus inbound→outbound; `cages` sekarang murni "1 baris = 1 siklus isi", terhubung ke asetnya lewat `cage_asset_id`. Alur Penimbangan berubah: user scan/pilih Cage Asset yang **tersedia** (belum ada `cages` aktif untuk aset itu) — jenis palet & tare otomatis terisi dari asetnya, bukan dipilih manual lagi. Model `Cage` tetap punya accessor baca-saja `$cage->cage_id`/`$cage->barcode` (proxy ke `cageAsset`) untuk kompatibilitas kode lama, tapi jangan andalkan itu untuk kode baru — pakai `$cage->cageAsset->kode` langsung. Detail lengkap & alasan di `RULES.md` §7.
 
 Saat inbound selesai, kamu **wajib** menulis satu baris ke `stock_movements` dengan `tipe = IN`. Format barisnya harus konsisten dengan apa yang ditulis Developer B untuk `tipe = OUT` — ini dasar perhitungan invoice di sisi B, jangan diubah formatnya tanpa koordinasi.
 
@@ -174,7 +177,7 @@ Aturan tambahan:
 ## 10. Aturan Skema & Status — Tidak Boleh Diinterpretasi Ulang (dari `RULES.md` §7)
 
 - Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan menambah status baru tanpa persetujuan.
-- Saat partial pick (dikerjakan B, tapi field-nya milik struktur kamu): `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama**.
+- Saat partial pick (dikerjakan B, tapi field-nya milik struktur kamu): `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama** — sejak Revisi P0 Item 1 (2026-09-22) ini otomatis benar by construction karena identitas ada di `cage_assets` dan `cage_asset_id` tidak pernah disentuh saat update partial pick; lihat §5.
 - FIFO dihitung per kombinasi `customer_id + product_id`, bukan global — pastikan field/index di tabel kamu mendukung query ini secara efisien (index gabungan `customer_id, product_id, tgl_masuk` di `cages` disarankan).
 - Kalau ada kebutuhan yang tampaknya mengharuskan penyimpangan dari aturan ini, **berhenti dan tanya**, jangan diasumsikan sendiri.
 

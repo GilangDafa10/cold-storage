@@ -42,6 +42,7 @@ Ringkasan dari `RULES.md` §7 — detail lengkap tetap wajib dibaca dari sana:
 
 - Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan tambah status baru tanpa persetujuan.
 - Saat partial pick: `tgl_masuk`, Cage ID, dan barcode cage sisa **tidak boleh berubah**.
+- **[Revisi P0 Item 1 & 2, 2026-09-22]** Cage ID & barcode bukan lagi kolom di `cages` — sudah pindah ke tabel `cage_assets` (identitas fisik permanen, didaftarkan sekali, dipakai ulang lintas banyak siklus inbound), terhubung lewat `cages.cage_asset_id`. Barcode symbology balik ke Code128. Detail & alasan di `RULES.md` §7.
 - **[Revisi P0 Item 3 Gap 2, 2026-09-22]** "Bulan penuh" `period_based` dihitung **rolling dari `tgl_masuk` cage** (bukan align kalender — itu versi Item 3 awal, sudah dikoreksi lagi), sisa hari ditagih harian (tarif÷30). `per_event_per_day` di-floor ke `minimum_hari` (default 10). Tetap tidak diprorata/refund. Detail & alasan di `RULES.md` §7.
 - FIFO dihitung per kombinasi `customer_id + product_id`, bukan global.
 - Kalau task menyentuh modul **milik developer lain** (lihat tabel di `AGENTS-developer-A.md` §2 atau `AGENTS-developer-B.md` §2), **stop dan konfirmasi ke user dulu** — jangan langsung dikerjakan, berisiko bentrok dengan kerja paralel.

@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Location;
 use App\Services\ActivityLogger;
+use App\Services\CageLookupService;
 use App\Services\LocationSuggestionService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
@@ -144,7 +145,9 @@ class ScanPutaway extends Page
 
     protected function handleCageScan(string $value): void
     {
-        $cage = Cage::where('barcode', $value)->orWhere('cage_id', $value)->first();
+        // Revisi P0 Item 1 (2026-09-22): resolve lewat CageAsset (identitas
+        // permanen), bukan langsung ke Cage lagi — lihat CageLookupService.
+        $cage = app(CageLookupService::class)->resolveActiveCage($value);
 
         if (! $cage) {
             $this->feedback('error', 'Barcode cage tidak ditemukan.');

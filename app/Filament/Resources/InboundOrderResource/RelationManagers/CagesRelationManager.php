@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\InboundOrderResource\RelationManagers;
 
 use App\CageStatus;
+use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
@@ -54,11 +55,15 @@ class CagesRelationManager extends RelationManager
                 Tables\Actions\Action::make('lihatDetail')
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
-                    ->url(fn (Cage $record) => \App\Filament\Resources\CageResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (Cage $record) => CageResource::getUrl('view', ['record' => $record])),
+                // Revisi P0 Item 1 (2026-09-22): mengarah ke label
+                // CageAsset (aset permanen) -- reprint tag rusak/hilang,
+                // bukan lagi cetak rutin per-inbound.
                 Tables\Actions\Action::make('cetakLabel')
                     ->label('Cetak Label')
                     ->icon('heroicon-o-printer')
-                    ->url(fn (Cage $record) => route('cages.label', $record))
+                    ->visible(fn (Cage $record) => $record->cage_asset_id !== null)
+                    ->url(fn (Cage $record) => route('cage-assets.label', $record->cage_asset_id))
                     ->openUrlInNewTab(),
             ])
             ->bulkActions([]);

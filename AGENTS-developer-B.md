@@ -107,7 +107,7 @@ rate_cards (id, customer_id, product_id?, pricing_type_id, tarif, minimum, biaya
 pricing_types (id, nama, unit, billing_basis, qty_basis, minimum_hari)
 outbound_orders (id, no, customer_id, tanggal, tujuan, no_kendaraan, status)
 outbound_lines (id, outbound_id, product_id, qty_diminta, uom)
-picks (id, outbound_id, cage_id, dus_rencana, dus_aktual, net_kg_keluar,
+picks (id, outbound_id, outbound_line_id, cage_id, dus_rencana, dus_aktual, net_kg_keluar,
        gross_kg_sisa, net_kg_sisa, picked_by, picked_at,
        gateout_by, gateout_at, alasan_override)
 stock_movements (id, cage_id, tipe[IN|OUT|ADJUST], dus, net_kg,
@@ -117,6 +117,19 @@ billing_periods (id, cage_id, periode_ke, tgl_mulai, tgl_selesai,
 invoices (id, no, customer_id, periode_awal, periode_akhir, metode, subtotal, ppn, total, status)
 invoice_lines (id, invoice_id, deskripsi, qty, satuan, tarif, jumlah)
 ```
+
+> **[Revisi P0 Item 1 & 2, 2026-09-22, disetujui user]** Identitas fisik
+> cage (`cage_id`/`barcode` lama) sudah pindah ke tabel baru
+> `cage_assets` (id, kode, barcode, pallet_type_id, nomor_lama) milik
+> Developer A — `cages.cage_id`/`cages.barcode` sudah **dihapus**, ganti
+> jadi FK `cages.cage_asset_id`. Semua lookup scan di sisi kamu (Scan
+> Pick, Gate-Out) sekarang pakai `App\Services\CageLookupService`
+> (`resolveActiveCage()`/`findAsset()`), bukan query `cages.barcode`
+> langsung — jangan query kolom itu lagi, sudah tidak ada. Model `Cage`
+> tetap expose `$cage->cage_id`/`$cage->barcode` sebagai accessor
+> baca-saja untuk kompatibilitas, tapi kode baru sebaiknya pakai
+> `$cage->cageAsset->kode` langsung. Lihat `RULES.md` §7 dan
+> `AGENTS-developer-A.md` §5 untuk detail.
 
 Kamu **menulis balik** ke tabel `cages` milik Developer A saat partial pick (update `status`, `net_kg`, `jumlah_dus_sisa`, `location_id`) — lihat aturan invarian `tgl_masuk` di §4 poin 7. Jangan ubah field lain di `cages` yang tidak relevan dengan proses outbound (misalnya jangan sentuh `lot_no`, `expiry_date`, `product_id`).
 
@@ -212,7 +225,7 @@ Aturan tambahan:
 ## 10. Aturan Skema & Status — Tidak Boleh Diinterpretasi Ulang (dari `RULES.md` §7)
 
 - Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan menambah status baru tanpa persetujuan.
-- Saat partial pick: `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama**. (Ini invarian paling sering dilanggar kalau tidak hati-hati — pastikan kode update cage tidak menyentuh kolom `tgl_masuk` sama sekali.)
+- Saat partial pick: `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama**. (Ini invarian paling sering dilanggar kalau tidak hati-hati — pastikan kode update cage tidak menyentuh kolom `tgl_masuk` sama sekali.) Sejak Revisi P0 Item 1 (2026-09-22) identitas ada di `cage_assets` via `cages.cage_asset_id`, bukan lagi kolom `cage_id`/`barcode` langsung di `cages` — kode update partial pick cukup tidak pernah menulis `cage_asset_id`, invarian otomatis terjaga. Lihat §5.
 - **[Revisi P0 Item 3 Gap 2, 2026-09-22]** "Bulan penuh" `period_based` dihitung **rolling dari `tgl_masuk` cage** (bukan align kalender — versi Item 3 awal sudah dikoreksi), sisa hari ditagih harian tarif÷30. `per_event_per_day` di-floor ke `minimum_hari`. Tetap **tidak diprorata**/refund. Lihat §4 poin 11-14 di atas untuk detail lengkap.
 - FIFO dihitung per kombinasi `customer_id + product_id`, bukan global.
 - Kalau ada kebutuhan yang tampaknya mengharuskan penyimpangan dari aturan ini, **berhenti dan tanya**, jangan diasumsikan sendiri.

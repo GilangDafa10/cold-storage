@@ -37,7 +37,14 @@ class GateOutService
     public function execute(string $barcode, User $user): Pick
     {
         return DB::transaction(function () use ($barcode, $user) {
-            $cage = Cage::where('barcode', $barcode)->orWhere('cage_id', $barcode)->lockForUpdate()->first();
+            // Revisi P0 Item 1 (2026-09-22): resolve asset dulu (identitas
+            // permanen), baru cari isi aktifnya DENGAN lock -- lockForUpdate()
+            // harus tetap di baris `cages` (bukan `cage_assets`), itu yang
+            // statusnya berubah di method ini, bukan asetnya.
+            $asset = app(CageLookupService::class)->findAsset($barcode);
+            $cage = $asset
+                ? Cage::where('cage_asset_id', $asset->id)->whereNotIn('status', [CageStatus::OUT->value])->lockForUpdate()->latest('id')->first()
+                : null;
 
             if (! $cage) {
                 throw new \RuntimeException('not-found');

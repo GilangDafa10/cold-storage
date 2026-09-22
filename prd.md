@@ -231,6 +231,13 @@ invoice_lines (id, invoice_id, deskripsi, qty, satuan, tarif, jumlah)
 activity_logs (id, user_id, aksi, tabel, record_id, waktu)
 ```
 
+> **[Revisi P0 Item 1-4, 2026-09-22, disetujui user]** Skema di atas adalah spek ORIGINAL (v1.2) dan sudah tidak 100% cocok dengan kode berjalan — 4 revisi P0 mengubahnya:
+> - **Item 1 & 2** (identitas cage + barcode Code128): `cages.cage_id`/`cages.barcode` **dihapus**, pindah ke tabel baru `cage_assets (id, kode, barcode, pallet_type_id, nomor_lama)`. `cages` dapat FK baru `cage_asset_id`. `pallet_types` dapat kolom `letter_prefix` (huruf jenis palet, dasar format kode `{letter_prefix}-{4 digit}`). Satu cage_asset dipakai ulang lintas banyak siklus inbound, tidak dibuat ulang tiap inbound.
+> - **Item 4** (Master Pricing Type): `rate_cards.metode` (enum) **diganti** `rate_cards.pricing_type_id` (FK ke tabel baru `pricing_types (id, nama, unit, billing_basis, minimum_hari)`, admin-extensible).
+> - **Item 3** (billing bulan kalender rolling): `billing_periods.periode_ke` **dihapus** (bukan lagi siklus 30 hari per cage) — `tgl_mulai`/`tgl_selesai` sekarang mencerminkan rentang bulan-penuh atau sisa-hari yang ditagih di baris itu, dihitung rolling dari `cages.tgl_masuk` (kolom cursor baru `cages.tgl_tertagih_sampai` melacak progres tagih per cage).
+>
+> Detail lengkap & rasional tiap perubahan ada di `RULES.md` §7 dan `AGENTS-developer-A.md`/`AGENTS-developer-B.md`. Kalau butuh skema PERSIS yang sedang berjalan, cek migration terbaru di `database/migrations/`, jangan andalkan blok kode di atas.
+
 ---
 
 ## 8. Daftar Layar (± 18 layar)

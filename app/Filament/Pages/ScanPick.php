@@ -185,9 +185,12 @@ class ScanPick extends Page
             }
         }
 
+        // Revisi P0 Item 1 (2026-09-22): barcode/cage_id bukan lagi kolom
+        // asli di `cages` (pindah ke `cage_assets`, lihat CageLookupService)
+        // -- query lewat relasi cage.cageAsset, bukan langsung ke cage.
         $matches = Pick::query()
             ->whereNull('picked_at')
-            ->whereHas('cage', fn ($q) => $q->where('barcode', $value)->orWhere('cage_id', $value))
+            ->whereHas('cage.cageAsset', fn ($q) => $q->where('kode', $value)->orWhere('barcode', $value))
             ->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
             ->with(['cage.product', 'cage.location', 'outboundOrder'])
             ->get();

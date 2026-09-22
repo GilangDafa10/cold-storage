@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -15,6 +16,7 @@ use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\CageAssetIdGenerator;
 use App\Services\FifoService;
 use App\Services\GateOutService;
 use App\Services\InvoiceGenerationService;
@@ -134,9 +136,13 @@ class DemoSeeder extends Seeder
     /** @return array<string, PalletType> */
     protected function seedPalletTypes(): array
     {
+        // Revisi P0 Item 1 (2026-09-22): letter_prefix wajib diisi sebelum
+        // CageAssetIdGenerator bisa generate Cage Asset untuk jenis palet
+        // ini -- A/B dipilih sengaja (huruf pertama yang valid, exclude
+        // I/O/Q).
         return [
-            'kayu' => PalletType::firstOrCreate(['nama' => 'Pallet Kayu Standar'], ['tare_kg' => 20]),
-            'plastik' => PalletType::firstOrCreate(['nama' => 'Pallet Plastik Food Grade'], ['tare_kg' => 15]),
+            'kayu' => PalletType::firstOrCreate(['nama' => 'Pallet Kayu Standar'], ['letter_prefix' => 'A', 'tare_kg' => 20]),
+            'plastik' => PalletType::firstOrCreate(['nama' => 'Pallet Plastik Food Grade'], ['letter_prefix' => 'B', 'tare_kg' => 15]),
         ];
     }
 
@@ -225,9 +231,14 @@ class DemoSeeder extends Seeder
     protected function makeCage(Customer $customer, Product $product, PalletType $palletType, ?Location $location, array $overrides, ?User $actor = null): Cage
     {
         $tglMasuk = Carbon::parse($overrides['tgl_masuk']);
+
+        // Revisi P0 Item 1 (2026-09-22): tiap cage demo butuh Cage Asset
+        // permanen sendiri (bukan lagi cage_id string per-inbound) --
+        // digenerate langsung di sini, satu aset baru per cage demo.
+        $kode = app(CageAssetIdGenerator::class)->generate($palletType);
+        $cageAsset = CageAsset::create(['kode' => $kode, 'barcode' => $kode, 'pallet_type_id' => $palletType->id]);
+
         $datePart = $tglMasuk->format('ymd');
-        $sequence = str_pad((string) (Cage::where('cage_id', 'like', "CG-{$datePart}-%")->count() + 1), 4, '0', STR_PAD_LEFT);
-        $cageId = "CG-{$datePart}-{$sequence}";
 
         // Review #1 D-2 (2026-08-31): No. Container/ASN dulu kosong di sini
         // -- fitur "Laporan Inbound"-nya sendiri sudah benar (kolomnya ada,
@@ -238,7 +249,7 @@ class DemoSeeder extends Seeder
             'supplier' => 'Supplier Utama',
             'tanggal' => $tglMasuk,
             'container_no' => 'CNTR-'.$customer->kode.'-'.$datePart,
-            'asn_no' => 'ASN-'.$datePart.'-'.$sequence,
+            'asn_no' => 'ASN-'.$datePart.'-'.$cageAsset->kode,
             'status' => 'proses',
         ]);
 
@@ -247,8 +258,7 @@ class DemoSeeder extends Seeder
         $grossKg = round($netKg + (float) $palletType->tare_kg, 2);
 
         $cage = Cage::create(array_merge([
-            'cage_id' => $cageId,
-            'barcode' => $cageId,
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,

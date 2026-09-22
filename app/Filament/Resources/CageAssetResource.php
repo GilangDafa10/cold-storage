@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\CageAssetResource\Pages;
+use App\Filament\Support\GuardedDelete;
+use App\Models\CageAsset;
+use App\Models\PalletType;
+use App\Services\CageAssetIdGenerator;
+use App\Services\CageLookupService;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Notifications\Actions\Action;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+
+/**
+ * Revisi P0 Item 1 (2026-09-22, disetujui user): Master Data untuk aset
+ * cage fisik PERMANEN — pengganti "Cage ID digenerate tiap inbound" lama.
+ * Kode (mis. A-0001) dibuat SEKALI di sini (manual satu-satu, atau
+ * "Generate Massal" untuk instalasi awal/tambah armada), dipakai ulang
+ * lintas banyak siklus inbound-outbound sepanjang umur fisiknya.
+ */
+class CageAssetResource extends Resource
+{
+    protected static ?string $model = CageAsset::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-cube';
+
+    protected static ?string $navigationGroup = 'Master Data';
+
+    protected static ?string $navigationLabel = 'Cage Asset';
+
+    protected static ?string $modelLabel = 'Cage Asset';
+
+    protected static ?string $pluralModelLabel = 'Cage Asset';
+
+    protected static ?int $navigationSort = 6;
+
+    public static function form(Form $form): Form
+    {
+        return $form
+            ->schema([
+                // Kode & barcode SENGAJA tidak ada di form -- selalu
+                // digenerate otomatis (CageAssetIdGenerator), tidak pernah
+                // diketik manual (konsisten dengan Cage ID lama yang juga
+                // tidak pernah diinput manual).
+                Forms\Components\Select::make('pallet_type_id')
+                    ->label('Jenis Palet')
+                    ->relationship('palletType', 'nama')
+                    ->getOptionLabelFromRecordUsing(fn (PalletType $pt) => $pt->letter_prefix
+                        ? "{$pt->nama} (kode: {$pt->letter_prefix}, tare {$pt->tare_kg} kg)"
+                        : "{$pt->nama} — BELUM ada kode huruf, isi dulu di Master Jenis Palet"
+                    )
+                    ->disableOptionWhen(fn (PalletType $pt) => ! $pt->letter_prefix)
+                    ->searchable()
+                    ->required()
+                    ->disabledOn('edit')
+                    ->helperText('Kode huruf & tare ikut dari jenis palet ini. Tidak bisa diubah setelah aset dibuat.'),
+                Forms\Components\TextInput::make('nomor_lama')
+                    ->label('Nomor Lama (opsional)')
+                    ->helperText('Untuk traceability — nomor Excel/manual lama sebelum migrasi ke sistem ini.')
+                    ->maxLength(255),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\TextColumn::make('kode')
+                    ->label('Kode')
+                    ->fontFamily('mono')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('palletType.nama')
+                    ->label('Jenis Palet')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('nomor_lama')
+                    ->label('Nomor Lama')
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+                // Status "Tersedia/Terisi" dihitung on-the-fly (bukan
+                // kolom DB) lewat CageLookupService -- konsisten dengan
+                // definisi "tersedia" yang dipakai Penimbangan.
+                Tables\Columns\TextColumn::make('status_terisi')
+                    ->label('Status')
+                    ->state(fn (CageAsset $record) => app(CageLookupService::class)->isAvailable($record) ? 'Tersedia' : 'Terisi')
+                    ->badge()
+                    ->color(fn (string $state) => $state === 'Tersedia' ? 'success' : 'warning'),
+                Tables\Columns\TextColumn::make('created_at')
+                    ->dateTime()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                Tables\Filters\SelectFilter::make('pallet_type_id')
+                    ->label('Jenis Palet')
+                    ->relationship('palletType', 'nama'),
+            ])
+            ->headerActions([
+                // Kebutuhan eksplisit user: generate banyak aset sekaligus
+                // untuk instalasi awal / tambah armada cage, lengkap dengan
+                // barcode siap cetak langsung setelahnya.
+                Tables\Actions\Action::make('generateMassal')
+                    ->label('Generate Massal')
+                    ->icon('heroicon-o-squares-plus')
+                    ->form([
+                        Forms\Components\Select::make('pallet_type_id')
+                            ->label('Jenis Palet')
+                            ->options(fn () => PalletType::whereNotNull('letter_prefix')->pluck('nama', 'id'))
+                            ->helperText('Cuma jenis palet yang sudah punya kode huruf yang muncul di sini.')
+                            ->required()
+                            ->searchable(),
+                        Forms\Components\TextInput::make('jumlah')
+                            ->label('Jumlah')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(500)
+                            ->required(),
+                    ])
+                    ->action(function (array $data) {
+                        $palletType = PalletType::findOrFail($data['pallet_type_id']);
+                        $created = app(CageAssetIdGenerator::class)->generateBatch($palletType, (int) $data['jumlah']);
+
+                        Notification::make()
+                            ->success()
+                            ->title(count($created).' Cage Asset berhasil dibuat')
+                            ->body('Kode: '.$created->first()->kode.' s.d. '.$created->last()->kode)
+                            ->actions([
+                                Action::make('cetakBatch')
+                                    ->label('Cetak Semua Label')
+                                    ->url(route('cage-assets.label-batch', ['ids' => $created->pluck('id')->all()]), shouldOpenInNewTab: true)
+                                    ->button(),
+                            ])
+                            ->persistent()
+                            ->send();
+                    }),
+                Tables\Actions\CreateAction::make(),
+            ])
+            ->actions([
+                Tables\Actions\Action::make('cetakLabel')
+                    ->label('Cetak Label')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (CageAsset $record) => route('cage-assets.label', $record))
+                    ->openUrlInNewTab(),
+                Tables\Actions\EditAction::make(),
+                GuardedDelete::action(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    GuardedDelete::bulkAction(),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListCageAssets::route('/'),
+            'create' => Pages\CreateCageAsset::route('/create'),
+            'edit' => Pages\EditCageAsset::route('/{record}/edit'),
+        ];
+    }
+}

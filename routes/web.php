@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\CageLabelController;
+use App\Http\Controllers\CageAssetLabelController;
 use App\Http\Controllers\InboundReceiptController;
 use App\Http\Controllers\InvoicePrintController;
 use App\Http\Controllers\OutboundDeliveryNoteController;
@@ -84,11 +84,16 @@ Route::get(
 )->middleware(Filament::getPanel('admin')->getMiddleware());
 
 Route::prefix($basePath)->group(function () {
-    // Cetak Label Cage (screen 11) — dipanggil dari App\Filament\Pages\Penimbangan.
-    // Butuh login (guard 'web', sama dengan panel Filament admin) supaya tidak
-    // bisa diakses publik lewat tebak-tebak URL Cage ID.
-    Route::middleware('auth')->get('/cages/{cage}/label', [CageLabelController::class, 'show'])
-        ->name('cages.label');
+    // Cetak Label Cage Asset (screen 11, revisi P0 Item 1 & 2, 2026-09-22)
+    // — sekarang dipanggil dari App\Filament\Resources\CageAssetResource
+    // (registrasi/reprint tunggal, atau generate massal), BUKAN lagi dari
+    // Penimbangan (label dicetak sekali saat aset dibuat, bukan tiap
+    // inbound). Butuh login (guard 'web', sama dengan panel Filament
+    // admin) supaya tidak bisa diakses publik lewat tebak-tebak URL.
+    Route::middleware('auth')->get('/cage-assets/{cageAsset}/label', [CageAssetLabelController::class, 'show'])
+        ->name('cage-assets.label');
+    Route::middleware('auth')->get('/cage-assets/label/batch', [CageAssetLabelController::class, 'batch'])
+        ->name('cage-assets.label-batch');
 
     // Cetak Invoice PDF (screen 18) — dipanggil dari App\Filament\Resources\InvoiceResource.
     Route::middleware('auth')->get('/invoices/{invoice}/print', [InvoicePrintController::class, 'show'])

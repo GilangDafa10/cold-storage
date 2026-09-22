@@ -11,6 +11,7 @@ class PalletType extends Model
 
     protected $fillable = [
         'nama',
+        'letter_prefix',
         'tare_kg',
     ];
 

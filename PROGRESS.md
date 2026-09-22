@@ -847,6 +847,27 @@ Verifikasi manual user (browser, langsung ke `intern.getcore.id/cold-storage` se
 
 **Belum dikerjakan / menunggu keputusan user**: konfirmasi ambiguitas ±1 hari di atas; merge PR ke `main` (SENGAJA belum di-merge otomatis kali ini — beda dari Item 3/4 pagi harinya — karena ini perubahan KEDUA ke rumus inti billing dalam satu hari, langsung menyentuh angka Rupiah, perlu review eksplisit dulu); Workstream 1 (identitas Cage + barcode) masih belum disentuh sama sekali.
 
+## 🚧 Revisi P0 Item 1 & 2 (2026-09-22): Identitas Cage Permanen (`cage_assets`) + Barcode Code128 — ALUR PRODUKSI SELESAI, TEST BELUM
+
+Workstream 1 dari rencana revisi P0 (`.claude/plans/harmonic-sprouting-ember.md`), dikerjakan di worktree terpisah `feat/cage-asset-identity` (belum di-merge ke `main`). Scope ternyata jauh lebih besar dari estimasi awal (41 file menyentuh `cage_id`/`barcode`, bukan ~15 yang diperkirakan) — user diberi tahu, dan secara eksplisit memilih: **"Prioritaskan alur produksi dulu, test menyusul"**. Status di bawah ini mencerminkan keputusan itu.
+
+**Item 1 (identitas permanen)**: tabel baru `cage_assets (id, kode, barcode, pallet_type_id, nomor_lama, timestamps)` — kode format `{letter_prefix}-{4 digit}` (mis. `A-0001`), huruf = jenis palet (dikonfirmasi user, exclude I/O/Q karena tertukar 1/0). `pallet_types` dapat kolom `letter_prefix`. `cages.cage_id`/`cages.barcode` **dihapus**, diganti FK `cage_asset_id` — `cages` sekarang murni "1 baris = 1 siklus isi", asetnya dipakai ulang lintas banyak siklus inbound→outbound (beda dari sebelumnya yang generate ulang tiap inbound). Model `Cage` menyediakan accessor baca-saja `getCageIdAttribute()`/`getBarcodeAttribute()` (proxy ke `cageAsset`) supaya blast radius perubahan di puluhan call-site lama minim — tapi kolomnya sungguhan sudah tidak ada di DB.
+
+**Item 2 (barcode Code128)**: label sekarang dicetak dari `CageAsset` (`CageAssetLabelController`, route `cage-assets.{id}.label` + batch), pakai `BarcodeService::toSvgDataUri()` (Code128) — balik dari QR (deviasi Fase 1 yang butuh scanner 2D) ke Code128 sesuai `prd.md` asli (kompatibel scanner HID 1D). `CageLabelController`/`label-cage.blade.php` lama **dihapus total** (bukan dipertahankan), diganti `CageAssetLabelController`/`label-cage-asset.blade.php` (lebih sederhana — cuma brand, barcode, kode besar, jenis palet+tare, karena sekarang label aset permanen bukan label per-inbound).
+
+**Service baru**: `CageAssetIdGenerator` (`generate()` + `generateBatch()` transaksi+lock untuk generate-massal), `CageLookupService` (`findAsset()`/`resolveActiveCage()`/`isAvailable()` — satu tempat dipakai ulang di Penimbangan, ScanPutaway, ScanPick, GateOutService, `CageResource` global search, hindari duplikasi lookup 2-step di banyak tempat).
+
+**Alur berubah**: Penimbangan sekarang **scan/pilih Cage Asset yang tersedia** dulu (bukan pilih jenis palet manual) — tare & jenis palet otomatis terisi dari asetnya, ditolak dengan pesan jelas kalau asset sudah terisi (race-safe via `lockForUpdate()` + re-check `isAvailable()` dalam transaction). `CageAssetResource` (Filament, Master Data) baru — CRUD aset + action "Generate Massal" (pilih jenis palet+jumlah → cetak batch label sekaligus).
+
+**Status verifikasi**: **production code path SUDAH dikonfirmasi jalan end-to-end** lewat `tests/Feature/SmokeCheckTest.php` (file SEMENTARA, bukan bagian suite permanen, akan dihapus begitu test resmi ada — lihat docblock-nya) — 6 skenario lolos: halaman kunci tidak fatal error, generate-massal menghasilkan batch kode berurutan benar, Penimbangan membuat cage dari asset tersedia + menolak scan asset yang sudah terisi (tidak ada cage kedua untuk asset sama), ScanPutaway/ScanPick/GateOutService semuanya resolve cage lewat asset barcode dengan benar (termasuk fix query `whereHas('cage.cageAsset', ...)` di `ScanPick` yang sebelumnya salah query kolom `cages.barcode` yang sudah tidak ada).
+
+**Belum dikerjakan (secara sadar dideferred, BUKAN lupa)**:
+- **~34 file test lama** yang masih reference `cage_id`/`barcode` sebagai kolom literal (factory, `DemoSeeder` lama sebelum diupdate, `ScanPutawayTest`/`ScanPickTest`/`GateOutServiceTest`/dll) — **known-broken saat ini**, sengaja belum disentuh per arahan user, kemungkinan sesi/fase terpisah.
+- `tests/Feature/CageLabelControllerTest.php` — test untuk controller yang sudah dihapus, perlu dihapus juga (bukan diperbaiki, subjeknya sudah tidak ada).
+- Import CSV untuk `nomor_lama` (mapping nomor Excel lama 001-019 ke kode aset baru) — direncanakan, reuse pola `LocationImporter`, belum dimulai.
+- Commit/push/PR untuk branch `feat/cage-asset-identity` — belum dibuat sampai poin ini.
+- Verifikasi manual di browser sungguhan (Claude-in-Chrome sempat disconnect sepanjang sesi ini) — baru terverifikasi lewat smoke test otomatis, belum diklik langsung oleh siapa pun.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

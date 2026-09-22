@@ -4,12 +4,12 @@ namespace App\Filament\Pages;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\InboundOrder;
-use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Services\ActivityLogger;
-use App\Services\CageIdGenerator;
+use App\Services\CageLookupService;
 use App\Services\TareCalculatorService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
@@ -19,10 +19,8 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
-use Filament\Notifications\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -71,6 +69,15 @@ class Penimbangan extends Page implements HasForms
         $this->form->fill();
     }
 
+    protected function resolveCageAsset(?string $kode): ?CageAsset
+    {
+        if (blank($kode)) {
+            return null;
+        }
+
+        return app(CageLookupService::class)->findAsset($kode);
+    }
+
     public function form(Form $form): Form
     {
         return $form
@@ -114,28 +121,32 @@ class Penimbangan extends Page implements HasForms
                     ->minValue(1)
                     ->required(),
 
-                Select::make('pallet_type_id')
-                    ->label('Jenis Palet')
-                    // Bukan ->relationship() -- ini custom Page yang tidak
-                    // punya Eloquent record terikat ke form, relationship()
-                    // Filament butuh $record non-null untuk resolve relasi
-                    // (crash "isRelation() on null" kalau dipaksa di sini).
-                    //
-                    // Review 3 S14 (2026-09-08): daftar pilihan dulu cuma
-                    // nama palet polos -- tare baru kelihatan SETELAH
-                    // dipilih (helperText di bawah). Operator harus
-                    // pilih-lihat-ganti bolak-balik kalau salah pilih.
-                    // Tare ditampilkan LANGSUNG di label tiap opsi sekarang
-                    // supaya bisa dibandingkan sebelum memilih.
-                    ->options(fn () => PalletType::query()->get()
-                        ->mapWithKeys(fn (PalletType $pt) => [$pt->id => "{$pt->nama} (Tare: {$pt->tare_kg} kg)"]))
-                    ->searchable()
+                // Revisi P0 Item 1 (2026-09-22, disetujui user): Cage ID
+                // jadi identitas ASET PERMANEN (huruf = kode jenis palet,
+                // mis. "A-0001"), discan/diketik di sini alih-alih pilih
+                // Jenis Palet manual dari dropdown -- jenis palet & tare
+                // otomatis ikut dari asetnya (auto-deduct penuh, tanpa
+                // langkah manual tambahan). Sengaja TextInput biasa (bukan
+                // Select) supaya scanner HID (mode keyboard) bisa langsung
+                // ketik ke sini seperti kolom scan lain di app ini.
+                TextInput::make('cage_asset_kode')
+                    ->label('Scan / Ketik Kode Cage')
+                    ->placeholder('Contoh: A-0001')
                     ->required()
-                    ->live()
+                    ->live(onBlur: true)
+                    ->autofocus()
                     ->helperText(function (Get $get) {
-                        $pt = PalletType::find($get('pallet_type_id'));
+                        $asset = $this->resolveCageAsset($get('cage_asset_kode'));
 
-                        return $pt ? "Tare: {$pt->tare_kg} kg" : null;
+                        if (! $asset) {
+                            return $get('cage_asset_kode') ? 'Kode tidak ditemukan.' : 'Jenis palet & tare terisi otomatis dari aset yang discan.';
+                        }
+
+                        if (! app(CageLookupService::class)->isAvailable($asset)) {
+                            return "⚠ Cage {$asset->kode} sedang terisi — tidak bisa dipakai untuk inbound baru.";
+                        }
+
+                        return "Jenis Palet: {$asset->palletType->nama} — Tare: {$asset->palletType->tare_kg} kg";
                     }),
 
                 // Review 3 S3 (2026-09-08): reviewer eksternal foto kotak
@@ -164,7 +175,8 @@ class Penimbangan extends Page implements HasForms
                 Placeholder::make('net_kg_preview')
                     ->label('Berat Bersih (auto)')
                     ->content(function (Get $get) {
-                        $pt = PalletType::find($get('pallet_type_id'));
+                        $asset = $this->resolveCageAsset($get('cage_asset_kode'));
+                        $pt = $asset?->palletType;
                         $gross = (float) ($get('gross_kg') ?? 0);
 
                         if (! $pt || $gross <= 0) {
@@ -226,83 +238,95 @@ class Penimbangan extends Page implements HasForms
             return;
         }
 
-        $palletType = PalletType::findOrFail($state['pallet_type_id']);
-        $netKg = app(TareCalculatorService::class)->netWeight((float) $state['gross_kg'], (float) $palletType->tare_kg);
+        // Revisi P0 Item 1 (2026-09-22): Cage ID sekarang identitas ASET
+        // permanen yang di-scan/diketik, BUKAN digenerate baru tiap
+        // inbound -- resolve dulu, tolak dengan pesan jelas kalau tidak
+        // ketemu atau sudah terisi cage lain.
+        $lookup = app(CageLookupService::class);
+        $asset = $lookup->findAsset($state['cage_asset_kode']);
 
-        $cage = null;
-        $attempts = 0;
-
-        // Retry-on-collision — lihat komentar di CageIdGenerator soal race
-        // condition, generate ID tidak pakai advisory lock supaya portable.
-        while ($attempts < 3 && ! $cage) {
-            $attempts++;
-            $cageId = app(CageIdGenerator::class)->generate();
-
-            try {
-                $cage = DB::transaction(function () use ($state, $order, $product, $palletType, $netKg, $cageId) {
-                    $newCage = Cage::create([
-                        'cage_id' => $cageId,
-                        'barcode' => $cageId,
-                        'inbound_id' => $order->id,
-                        'product_id' => $product->id,
-                        'customer_id' => $order->customer_id,
-                        'jumlah_dus_awal' => $state['jumlah_dus'],
-                        'jumlah_dus_sisa' => $state['jumlah_dus'],
-                        'pallet_type_id' => $palletType->id,
-                        'gross_kg' => $state['gross_kg'],
-                        'tare_kg' => $palletType->tare_kg,
-                        'net_kg' => $netKg,
-                        'lot_no' => $state['lot_no'],
-                        'expiry_date' => $state['expiry_date'],
-                        'status' => CageStatus::PENDING,
-                        'stock_status' => $state['stock_status'],
-                        'tgl_masuk' => now()->toDateString(),
-                    ]);
-
-                    // Kontrak format baris stock_movements tipe IN harus
-                    // konsisten dengan tipe OUT milik Developer B (lihat
-                    // AGENTS-developer-A.md §5, §7 no. 3) — jangan ubah
-                    // sepihak field yang diisi di sini.
-                    StockMovement::create([
-                        'cage_id' => $newCage->id,
-                        'tipe' => 'IN',
-                        'dus' => $state['jumlah_dus'],
-                        'net_kg' => $netKg,
-                        'tanggal' => now()->toDateString(),
-                        'ref_type' => InboundOrder::class,
-                        'ref_id' => $order->id,
-                        'user_id' => auth()->id(),
-                    ]);
-
-                    // Review #1 D-7: status order dihitung otomatis dari
-                    // status cage-cage-nya (App\Models\InboundOrder::syncStatusFromCages),
-                    // bukan cuma transisi draft->proses satu arah lagi --
-                    // ini juga yang membuka lagi order 'selesai' kalau
-                    // ternyata masih ditimbang cage susulan.
-                    $order->syncStatusFromCages();
-
-                    // prd.md §2/§3.1/§7: log aktivitas "siapa input apa,
-                    // kapan" — di dalam transaction yang sama supaya
-                    // atomic dengan pembuatan cage-nya (rollback bareng
-                    // kalau ada langkah lain gagal).
-                    ActivityLogger::record('inbound.buat_cage', 'cages', $newCage->id);
-
-                    return $newCage;
-                });
-            } catch (QueryException $e) {
-                // Unique violation (Postgres 23505 / MySQL 1062) di cage_id —
-                // race condition, coba lagi dengan sequence baru.
-                if (! str_contains($e->getMessage(), 'cage_id') || $attempts >= 3) {
-                    throw $e;
-                }
-            }
-        }
-
-        if (! $cage) {
+        if (! $asset) {
             Notification::make()
                 ->danger()
-                ->title('Gagal generate Cage ID')
-                ->body('Terjadi tabrakan Cage ID berulang kali, coba lagi.')
+                ->title('Kode Cage tidak ditemukan')
+                ->body("'{$state['cage_asset_kode']}' bukan kode Cage Asset yang terdaftar. Cek Master Data → Cage Asset, atau generate aset baru dulu kalau memang cage fisik baru.")
+                ->send();
+
+            return;
+        }
+
+        $palletType = $asset->palletType;
+        $netKg = app(TareCalculatorService::class)->netWeight((float) $state['gross_kg'], (float) $palletType->tare_kg);
+
+        try {
+            $cage = DB::transaction(function () use ($state, $order, $product, $asset, $palletType, $netKg, $lookup) {
+                // Lock baris asset di dalam transaksi supaya dua submit
+                // Penimbangan bersamaan untuk cage fisik yang sama tidak
+                // bisa lolos dua-duanya (race condition antara cek
+                // isAvailable() di form dan insert sungguhan di sini).
+                $lockedAsset = CageAsset::whereKey($asset->id)->lockForUpdate()->firstOrFail();
+
+                if (! $lookup->isAvailable($lockedAsset)) {
+                    throw new \RuntimeException('CAGE_ASSET_SUDAH_TERISI');
+                }
+
+                $newCage = Cage::create([
+                    'cage_asset_id' => $lockedAsset->id,
+                    'inbound_id' => $order->id,
+                    'product_id' => $product->id,
+                    'customer_id' => $order->customer_id,
+                    'jumlah_dus_awal' => $state['jumlah_dus'],
+                    'jumlah_dus_sisa' => $state['jumlah_dus'],
+                    'pallet_type_id' => $palletType->id,
+                    'gross_kg' => $state['gross_kg'],
+                    'tare_kg' => $palletType->tare_kg,
+                    'net_kg' => $netKg,
+                    'lot_no' => $state['lot_no'],
+                    'expiry_date' => $state['expiry_date'],
+                    'status' => CageStatus::PENDING,
+                    'stock_status' => $state['stock_status'],
+                    'tgl_masuk' => now()->toDateString(),
+                ]);
+
+                // Kontrak format baris stock_movements tipe IN harus
+                // konsisten dengan tipe OUT milik Developer B (lihat
+                // AGENTS-developer-A.md §5, §7 no. 3) — jangan ubah
+                // sepihak field yang diisi di sini.
+                StockMovement::create([
+                    'cage_id' => $newCage->id,
+                    'tipe' => 'IN',
+                    'dus' => $state['jumlah_dus'],
+                    'net_kg' => $netKg,
+                    'tanggal' => now()->toDateString(),
+                    'ref_type' => InboundOrder::class,
+                    'ref_id' => $order->id,
+                    'user_id' => auth()->id(),
+                ]);
+
+                // Review #1 D-7: status order dihitung otomatis dari
+                // status cage-cage-nya (App\Models\InboundOrder::syncStatusFromCages),
+                // bukan cuma transisi draft->proses satu arah lagi --
+                // ini juga yang membuka lagi order 'selesai' kalau
+                // ternyata masih ditimbang cage susulan.
+                $order->syncStatusFromCages();
+
+                // prd.md §2/§3.1/§7: log aktivitas "siapa input apa,
+                // kapan" — di dalam transaction yang sama supaya
+                // atomic dengan pembuatan cage-nya (rollback bareng
+                // kalau ada langkah lain gagal).
+                ActivityLogger::record('inbound.buat_cage', 'cages', $newCage->id);
+
+                return $newCage;
+            });
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() !== 'CAGE_ASSET_SUDAH_TERISI') {
+                throw $e;
+            }
+
+            Notification::make()
+                ->danger()
+                ->title('Cage sedang terisi')
+                ->body("Cage {$asset->kode} sudah punya isi aktif — scan cage lain yang kosong.")
                 ->send();
 
             return;
@@ -310,30 +334,25 @@ class Penimbangan extends Page implements HasForms
 
         $this->recentCages->prepend($cage);
 
-        // Review 2 Y9 (2026-09-07): tombol "Cetak Label" di tabel "Cage
-        // Dibuat Sesi Ini" sudah ada sebelum ini, tapi notifikasi
-        // suksesnya sendiri belum punya jalan langsung -- admin harus
-        // scroll cari barisnya di tabel. Action di notifikasi ini
-        // langsung buka PDF label cage yang baru dibuat, tanpa perlu
-        // cari-cari lagi (spec §5: alur berurutan timbang -> cetak
-        // label).
+        // Revisi P0 Item 1 (2026-09-22): label barcode SEKARANG dicetak
+        // SEKALI saat registrasi/generate-massal Cage Asset (sudah
+        // menempel fisik di cage sebelum inbound ini terjadi) -- tombol
+        // "Cetak Label" di sini DIHAPUS, sudah tidak relevan lagi di alur
+        // normal (beda dari dulu waktu Cage ID baru dibuat tiap inbound).
+        // Reprint tag rusak/hilang tetap bisa lewat Master Data → Cage
+        // Asset, bukan bagian dari notifikasi ini lagi.
         Notification::make()
             ->success()
             ->title('Cage berhasil dibuat')
-            ->body("Cage ID: {$cage->cage_id} — siap cetak label & lanjut putaway.")
-            ->actions([
-                Action::make('cetakLabel')
-                    ->label('Cetak Label')
-                    ->url(route('cages.label', $cage), shouldOpenInNewTab: true)
-                    ->button(),
-            ])
+            ->body("Cage {$asset->kode} siap lanjut putaway.")
             ->send();
 
-        // Reset field per-cage, pertahankan Inbound Order & Jenis Palet
-        // (biasanya konstan untuk satu batch container yang sama).
+        // Reset field per-cage, pertahankan Inbound Order (biasanya
+        // konstan untuk satu batch container yang sama) -- cage_asset_kode
+        // SELALU dikosongkan, tiap cage fisik cuma dipakai sekali per
+        // submit (beda cage, beda scan).
         $this->form->fill([
             'inbound_id' => $state['inbound_id'],
-            'pallet_type_id' => $state['pallet_type_id'],
         ]);
     }
 }

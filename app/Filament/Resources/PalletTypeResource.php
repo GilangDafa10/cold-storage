@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\PalletTypeResource\Pages;
-use App\Filament\Resources\PalletTypeResource\RelationManagers;
 use App\Filament\Support\GuardedDelete;
 use App\Models\PalletType;
 use Filament\Forms;
@@ -11,8 +10,6 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class PalletTypeResource extends Resource
 {
@@ -37,6 +34,24 @@ class PalletTypeResource extends Resource
                     ->required()
                     ->maxLength(255)
                     ->unique(ignoreRecord: true),
+                // Revisi P0 Item 1 (2026-09-22): kode huruf untuk format
+                // Cage ID permanen "{huruf}-{4 digit}" (mis. A-0001) --
+                // exclude I/O/Q (tertukar 1/0), keputusan eksplisit user.
+                // Nullable secara skema (pallet type lama belum punya),
+                // tapi WAJIB diisi sebelum CageAssetIdGenerator bisa
+                // generate aset untuk jenis palet ini.
+                Forms\Components\TextInput::make('letter_prefix')
+                    ->label('Kode Huruf Cage')
+                    ->helperText('Satu huruf A-Z (kecuali I, O, Q — tertukar dengan angka 1/0). Dipakai di format Cage ID permanen, mis. "A-0001".')
+                    ->maxLength(1)
+                    ->regex('/^[A-HJ-NP-Z]$/')
+                    ->validationMessages([
+                        'regex' => 'Huruf A-Z, kecuali I, O, Q.',
+                    ])
+                    ->formatStateUsing(fn (?string $state) => $state ? strtoupper($state) : $state)
+                    ->dehydrateStateUsing(fn (?string $state) => $state ? strtoupper($state) : $state)
+                    ->unique(ignoreRecord: true)
+                    ->nullable(),
                 Forms\Components\TextInput::make('tare_kg')
                     ->label('Berat Tare (kg)')
                     ->helperText('Dipakai untuk auto-deduct saat penimbangan cage: net_kg = gross_kg - tare_kg')
@@ -52,6 +67,10 @@ class PalletTypeResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('nama')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('letter_prefix')
+                    ->label('Kode Huruf')
+                    ->placeholder('—')
+                    ->badge(),
                 // Review 3 S3 (2026-09-08): reviewer eksternal lihat kolom
                 // ini menampilkan "20" polos (tanpa desimal) sementara
                 // dropdown Jenis Palet di Penimbangan menampilkan

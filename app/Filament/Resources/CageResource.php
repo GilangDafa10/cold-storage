@@ -60,11 +60,17 @@ class CageResource extends Resource
     // cuma tidak ada satu pun resource yang "boleh dicari"). Cage
     // dicocokkan ke Cage ID (juga isi barcode QR label), barcode, & lot
     // number -- 3 hal yang paling sering diketik manual saat cari cage.
+    // Revisi P0 Item 1 (2026-09-22): cage_id/barcode pindah jadi accessor
+    // (proxy ke CageAsset, lihat App\Models\Cage) -- aman untuk
+    // $recordTitleAttribute (murni property access), TAPI global search
+    // butuh kolom DB sungguhan untuk WHERE clause-nya, jadi
+    // getGloballySearchableAttributes() harus lewat relasi
+    // (dot-notation, didukung Filament) ke cage_assets.
     protected static ?string $recordTitleAttribute = 'cage_id';
 
     public static function getGloballySearchableAttributes(): array
     {
-        return ['cage_id', 'barcode', 'lot_no'];
+        return ['cageAsset.kode', 'cageAsset.barcode', 'lot_no'];
     }
 
     public static function form(Form $form): Form
@@ -125,7 +131,10 @@ class CageResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('cage_id')
+                // Revisi P0 Item 1 (2026-09-22): dot-notation ke cage_assets
+                // (bukan lagi accessor 'cage_id') -- ->searchable() butuh
+                // kolom DB sungguhan, accessor tidak cukup untuk itu.
+                Tables\Columns\TextColumn::make('cageAsset.kode')
                     ->label('Cage ID')
                     ->searchable()
                     ->fontFamily('mono'),
@@ -179,11 +188,15 @@ class CageResource extends Resource
             ])
             ->actions([
                 Tables\Actions\ViewAction::make(),
+                // Revisi P0 Item 1 (2026-09-22): mengarah ke label
+                // CageAsset (aset permanen) -- reprint tag rusak/hilang,
+                // bukan lagi cetak rutin per-inbound.
                 CompanyIdentityWarning::confirmBeforePrint(
                     Tables\Actions\Action::make('cetakLabel')
                         ->label('Cetak Label')
                         ->icon('heroicon-o-printer')
-                        ->url(fn (Cage $record) => route('cages.label', $record))
+                        ->visible(fn (Cage $record) => $record->cage_asset_id !== null)
+                        ->url(fn (Cage $record) => route('cage-assets.label', $record->cage_asset_id))
                         ->openUrlInNewTab()
                 ),
             ])

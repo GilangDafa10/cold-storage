@@ -27,10 +27,14 @@
                             <th class="px-4 py-2 text-left font-medium">Jml Dus</th>
                             <th class="px-4 py-2 text-left font-medium">Berat Bersih</th>
                             <th class="px-4 py-2 text-left font-medium">Lot</th>
-                            <th class="px-4 py-2 text-right font-medium">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200">
+                        {{-- Revisi P0 Item 1 (2026-09-22): kolom "Aksi/Cetak
+                        Label" dihapus -- label sudah ditempel fisik di cage
+                        SEBELUM inbound ini terjadi (dicetak sekali saat
+                        registrasi aset), tidak ada lagi yang perlu dicetak
+                        di titik ini. --}}
                         @foreach ($recentCages as $cage)
                             <tr>
                                 <td class="px-4 py-2 font-mono">{{ $cage->cage_id }}</td>
@@ -38,15 +42,6 @@
                                 <td class="px-4 py-2">{{ $cage->jumlah_dus_awal }}</td>
                                 <td class="px-4 py-2">{{ $cage->net_kg }} kg</td>
                                 <td class="px-4 py-2">{{ $cage->lot_no }}</td>
-                                <td class="px-4 py-2 text-right">
-                                    <a
-                                        href="{{ route('cages.label', $cage) }}"
-                                        target="_blank"
-                                        class="text-primary-600 wms-hover-underline font-medium"
-                                    >
-                                        Cetak Label
-                                    </a>
-                                </td>
                             </tr>
                         @endforeach
                     </tbody>

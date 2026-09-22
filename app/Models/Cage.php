@@ -13,8 +13,7 @@ class Cage extends Model
     use HasFactory;
 
     protected $fillable = [
-        'cage_id',
-        'barcode',
+        'cage_asset_id',
         'inbound_id',
         'product_id',
         'customer_id',
@@ -53,6 +52,32 @@ class Cage extends Model
         return $this->belongsTo(InboundOrder::class, 'inbound_id');
     }
 
+    public function cageAsset(): BelongsTo
+    {
+        return $this->belongsTo(CageAsset::class);
+    }
+
+    /**
+     * Revisi P0 Item 1 (2026-09-22): `cage_id`/`barcode` bukan lagi kolom
+     * asli di tabel ini (pindah ke `cage_assets` -- identitas permanen,
+     * lihat komentar migration replace_cage_identity_with_cage_asset_id).
+     * Accessor READ-ONLY ini SENGAJA dipertahankan supaya kode lama yang
+     * baca `$cage->cage_id`/`$cage->barcode` (deskripsi invoice, label,
+     * laporan, dll -- puluhan titik pakai di seluruh app) tetap jalan
+     * tanpa perlu diubah satu-satu; titik yang MENULIS ke kolom ini harus
+     * pindah ke `cage_asset_id` (sudah tidak ada di $fillable, mass-
+     * assignment ke 'cage_id'/'barcode' diam-diam diabaikan, bukan error).
+     */
+    public function getCageIdAttribute(): ?string
+    {
+        return $this->cageAsset?->kode;
+    }
+
+    public function getBarcodeAttribute(): ?string
+    {
+        return $this->cageAsset?->barcode;
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
@@ -86,27 +111,5 @@ class Cage extends Model
     public function billingPeriods(): HasMany
     {
         return $this->hasMany(BillingPeriod::class);
-    }
-
-    /**
-     * Posisi cage ini di antara "saudara"-nya yang lahir dari Inbound Order
-     * yang sama, urut berdasarkan id (= urutan dibuat) — dipakai Label Cage
-     * untuk info "Cage ke- N/Total" (2026-08-27, permintaan pemilik proyek).
-     * Bukan kolom baru di skema, murni dihitung on-the-fly dari relasi yang
-     * sudah ada. Cage tanpa inbound_id (semestinya tidak pernah terjadi di
-     * alur normal Penimbangan) dianggap posisi 1/1, bukan error.
-     *
-     * @return array{0: int, 1: int} [posisi (1-based), total]
-     */
-    public function positionAmongInboundSiblings(): array
-    {
-        if (! $this->inbound_id) {
-            return [1, 1];
-        }
-
-        $siblingIds = static::where('inbound_id', $this->inbound_id)->orderBy('id')->pluck('id');
-        $position = $siblingIds->search($this->id);
-
-        return [$position === false ? 1 : $position + 1, $siblingIds->count()];
     }
 }
