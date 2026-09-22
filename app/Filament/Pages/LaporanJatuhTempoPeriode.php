@@ -3,24 +3,30 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
+use App\Models\BillingPeriod;
 use App\Models\Cage;
 use App\Models\RateCard;
 use App\Services\BillingPeriodCalculator;
 use Filament\Pages\Page;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 
 /**
- * "Cage yang jatuh tempo periode baru bulan ini" (prd.md §5.6, wajib ada
- * supaya admin bisa cek sebelum invoice per_palet_periode/per_kg_periode
- * diterbitkan). BUKAN salah satu dari 18 layar bernomor -- bagian dari
- * fitur Invoicing (screen 18), dibuat halaman sendiri karena datanya hasil
- * hitungan (App\Services\BillingPeriodCalculator), bukan query tabel
- * langsung, jadi tidak cocok pakai Filament HasTable biasa.
+ * "Cage yang belum ditagih untuk bulan kalender ini" (prd.md §5.6, wajib
+ * ada supaya admin bisa cek sebelum invoice period_based diterbitkan).
+ * BUKAN salah satu dari 18 layar bernomor -- bagian dari fitur Invoicing
+ * (screen 18), dibuat halaman sendiri karena datanya hasil hitungan
+ * (App\Services\BillingPeriodCalculator), bukan query tabel langsung,
+ * jadi tidak cocok pakai Filament HasTable biasa.
  *
- * "Bulan ini" = bulan kalender saat halaman dibuka (utilitas admin buat
- * jadwal cek, BUKAN cara periode 30 hari dihitung -- itu tetap murni dari
- * tgl_masuk, tidak berubah, lihat App\Services\BillingPeriodCalculator).
+ * Revisi P0 Item 3 (2026-09-22, disetujui user): sejak billing period_based
+ * pindah ke bulan kalender, "bulan ini" DI SINI SEKARANG SAMA PERSIS dengan
+ * cara InvoiceGenerationService menghitung -- bukan lagi sekadar lensa
+ * filter terpisah di atas periode 30-harian seperti versi lama. Nama kelas
+ * & judul halaman ("Jatuh Tempo Periode") dipertahankan apa adanya (cuma
+ * makna internalnya yang berubah) supaya route/navigasi/tab yang sudah ada
+ * tidak ikut pecah.
  */
 class LaporanJatuhTempoPeriode extends Page
 {
@@ -57,9 +63,9 @@ class LaporanJatuhTempoPeriode extends Page
     #[Computed]
     public function dueCages(): Collection
     {
-        $startOfMonth = now()->startOfMonth();
-        $endOfMonth = now()->endOfMonth();
+        $month = now()->startOfMonth();
         $calc = new BillingPeriodCalculator;
+        $range = $calc->monthRange($month);
 
         $rateCardsByCustomer = RateCard::whereHas('pricingType', fn ($q) => $q->where('billing_basis', 'period_based'))
             ->with('pricingType')
@@ -74,19 +80,15 @@ class LaporanJatuhTempoPeriode extends Page
 
         // Review 3 K4 (2026-09-08): sebelum ini TIDAK ada filter status sama
         // sekali -- cage yang sudah OUT (fisik sudah keluar gudang, 0 dus
-        // sisa, tanpa lokasi) tetap ikut dijadwalkan "jatuh tempo periode
-        // baru", padahal barangnya sudah tidak ada. Mesin invoice-nya
-        // sendiri SUDAH benar (BillingPeriodCalculator jalan dari tgl_masuk
-        // apa adanya, tidak peduli status cage sekarang -- generate invoice
-        // sungguhan TIDAK menagih cage yang sudah OUT, sudah diverifikasi
-        // manual), yang salah cuma laporan INI: halaman ini tugasnya kasih
-        // tahu admin APA YANG jatuh tempo SEBELUM tekan Generate -- kalau
-        // isinya salah, admin bisa kira ada yang belum tertagih lalu nagih
-        // manual, jadi tagihan ganda. PENDING/STORED/PARTIAL/PICKED semua
-        // TETAP dihitung (masih fisik ada di gudang / lokasi, cuma OUT yang
-        // benar-benar sudah pergi -- lihat status PICKED di Daftar Cage:
-        // dus_sisa=0 tapi lokasi masih terisi, beda dari OUT yang lokasinya
-        // kosong).
+        // sisa, tanpa lokasi) tetap ikut dijadwalkan, padahal barangnya
+        // sudah tidak ada. Mesin invoice-nya sendiri SUDAH benar
+        // (isBillableInMonth() tidak peduli status cage sekarang -- generate
+        // invoice sungguhan TIDAK menagih cage yang sudah OUT), yang salah
+        // cuma laporan INI: halaman ini tugasnya kasih tahu admin APA YANG
+        // belum ditagih SEBELUM tekan Generate -- kalau isinya salah, admin
+        // bisa kira ada yang belum tertagih lalu nagih manual, jadi tagihan
+        // ganda. PENDING/STORED/PARTIAL/PICKED semua TETAP dihitung (masih
+        // fisik ada di gudang/lokasi, cuma OUT yang benar-benar sudah pergi).
         $cages = Cage::whereIn('customer_id', $rateCardsByCustomer->keys())
             ->where('status', '!=', CageStatus::OUT->value)
             ->with(['product', 'customer'])
@@ -99,29 +101,29 @@ class LaporanJatuhTempoPeriode extends Page
                 continue;
             }
 
-            $periodsDue = $calc->periodsDueAsOf($cage->tgl_masuk, $endOfMonth);
-            $alreadyBilled = $cage->billingPeriods()->pluck('periode_ke')->all();
+            $tglKeluar = $cage->tgl_keluar ? Carbon::parse($cage->tgl_keluar) : null;
 
-            for ($periodeKe = 1; $periodeKe <= $periodsDue; $periodeKe++) {
-                if (in_array($periodeKe, $alreadyBilled, true)) {
-                    continue;
-                }
-
-                $range = $calc->periodRange($cage->tgl_masuk, $periodeKe);
-
-                if ($range['start']->between($startOfMonth, $endOfMonth)) {
-                    $results->push([
-                        'cage' => $cage,
-                        'pricing_type' => $rateCard->pricingType,
-                        'periode_ke' => $periodeKe,
-                        'tgl_mulai' => $range['start'],
-                        'tgl_selesai' => $range['end'],
-                    ]);
-                }
+            if (! $calc->isBillableInMonth($cage->tgl_masuk, $month, $tglKeluar)) {
+                continue;
             }
+
+            $alreadyBilled = BillingPeriod::where('cage_id', $cage->id)
+                ->whereDate('tgl_mulai', $range['start'])
+                ->exists();
+
+            if ($alreadyBilled) {
+                continue;
+            }
+
+            $results->push([
+                'cage' => $cage,
+                'pricing_type' => $rateCard->pricingType,
+                'tgl_mulai' => $range['start'],
+                'tgl_selesai' => $range['end'],
+            ]);
         }
 
-        return $results->sortBy('tgl_mulai')->values();
+        return $results->sortBy('cage.tgl_masuk')->values();
     }
 
     protected function findRateCard(Collection $rateCards, Cage $cage): ?RateCard

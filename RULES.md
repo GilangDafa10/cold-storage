@@ -186,7 +186,7 @@ Aturan bisnis yang **tidak boleh diimplementasikan berbeda** dari spesifikasi:
 
 - Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan menambah status baru tanpa persetujuan.
 - Saat partial pick: `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama**.
-- Periode billing 30 hari dihitung dari tanggal masuk cage, **bukan** bulan kalender, dan **tidak diprorata**.
+- **[Revisi P0 Item 3, 2026-09-22, disetujui user]** Periode billing untuk pricing type `period_based` (dulu per_palet_periode/per_kg_periode) dihitung dari **bulan kalender** (tgl 1 s.d. akhir bulan, panjang bulan dihitung dinamis — 28/29 Februari, 30 April, 31 Agustus, jangan di-hardcode), **BUKAN LAGI** siklus 30 hari dari tanggal masuk cage (aturan lama, sudah tidak berlaku — lihat `App\Services\BillingPeriodCalculator`). Semangat "tidak diprorata" tetap dipertahankan: cage masuk/keluar di tengah bulan tetap ditagih 1 bulan penuh. Pricing type `per_event_per_day` (dulu per_kg_hari) TIDAK terpengaruh, tetap dihitung per hari dari `tgl_masuk` seperti sebelumnya.
 - FIFO dihitung per kombinasi `customer_id + product_id`, bukan global.
 
 Jika agent menemukan kebutuhan yang tampaknya mengharuskan penyimpangan dari aturan ini, **berhenti dan tanya**, jangan diasumsikan sendiri.

@@ -18,6 +18,15 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
+/**
+ * Revisi P0 Item 3 (2026-09-22, disetujui user): pricing type period_based
+ * (dulu per_palet_periode & per_kg_periode) sekarang ditagih per BULAN
+ * KALENDER dan DIGABUNG jadi satu invoice per customer per bulan --
+ * ditulis ulang total dari versi lama yang menguji siklus 30-hari-dari-
+ * tgl_masuk. per_event_per_day (dulu per_kg_hari) TIDAK berubah perilaku
+ * sama sekali (tetap immediate/terpisah), test-nya dipertahankan apa
+ * adanya.
+ */
 class InvoiceGenerationServiceTest extends TestCase
 {
     use RefreshDatabase;
@@ -65,7 +74,7 @@ class InvoiceGenerationServiceTest extends TestCase
         ], $overrides));
     }
 
-    public function test_per_palet_periode_bills_one_period_using_prd_example_dates(): void
+    public function test_period_based_bills_current_calendar_month(): void
     {
         $cage = $this->makeCage();
         RateCard::create([
@@ -77,19 +86,18 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        // 3 Juni = hari ke-29 dari 5 Mei -- masih periode 1.
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
 
         $this->assertCount(1, $invoices);
         $invoice = $invoices->first();
-        $this->assertSame('Per Palet / Periode 30 Hari', $invoice->metode);
+        $this->assertSame('Sewa Bulanan', $invoice->metode);
         $this->assertSame(1, $invoice->lines()->count());
         $this->assertEquals(150000, $invoice->subtotal);
         $this->assertEquals(150000, $invoice->total);
 
-        $billingPeriod = BillingPeriod::where('cage_id', $cage->id)->where('periode_ke', 1)->firstOrFail();
-        $this->assertTrue($billingPeriod->tgl_mulai->isSameDay(Carbon::parse('2026-05-05')));
-        $this->assertTrue($billingPeriod->tgl_selesai->isSameDay(Carbon::parse('2026-06-03')));
+        $billingPeriod = BillingPeriod::where('cage_id', $cage->id)->firstOrFail();
+        $this->assertTrue($billingPeriod->tgl_mulai->isSameDay(Carbon::parse('2026-06-01')));
+        $this->assertTrue($billingPeriod->tgl_selesai->isSameDay(Carbon::parse('2026-06-30')));
     }
 
     /**
@@ -108,14 +116,14 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
 
         $invoice = $invoices->first();
         $this->assertNotNull($invoice->jatuh_tempo);
         $this->assertTrue($invoice->jatuh_tempo->isSameDay($invoice->periode_akhir));
     }
 
-    public function test_per_palet_periode_bills_second_period_once_day_30_reached_and_first_period_not_rebilled(): void
+    public function test_generating_for_next_month_bills_again_current_month_not_rebilled(): void
     {
         $cage = $this->makeCage();
         RateCard::create([
@@ -129,21 +137,19 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $service = app(InvoiceGenerationService::class);
 
-        // Generate pertama di akhir periode 1.
-        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
 
-        // Generate lagi di hari ke-30 (4 Juni) -- prd.md §5.6: "tertagih
-        // lagi otomatis pada 4 Juni". Harus munculkan periode 2 SAJA,
-        // periode 1 tidak boleh ditagih ulang.
-        $invoices = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-04'));
+        // Bulan berikutnya -- harus munculkan tagihan Juli SAJA, Juni
+        // tidak boleh ditagih ulang.
+        $invoices = $service->generateForCustomer($this->customer, Carbon::parse('2026-07-15'));
 
         $this->assertCount(1, $invoices);
         $this->assertSame(1, $invoices->first()->lines()->count());
-        $this->assertDatabaseHas('billing_periods', ['cage_id' => $cage->id, 'periode_ke' => 2]);
+        $this->assertDatabaseHas('billing_periods', ['cage_id' => $cage->id, 'tgl_mulai' => '2026-07-01 00:00:00']);
         $this->assertSame(2, BillingPeriod::where('cage_id', $cage->id)->count());
     }
 
-    public function test_regenerating_same_day_does_not_duplicate_billing(): void
+    public function test_regenerating_same_month_does_not_duplicate_billing(): void
     {
         $this->makeCage();
         RateCard::create([
@@ -157,17 +163,20 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $service = app(InvoiceGenerationService::class);
         $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
-        $invoicesSecondRun = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $invoicesSecondRun = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-28'));
 
-        $this->assertCount(0, $invoicesSecondRun, 'tidak ada yang perlu ditagih lagi -- periode 1 sudah tertagih');
+        $this->assertCount(0, $invoicesSecondRun, 'tidak ada yang perlu ditagih lagi -- bulan Juni sudah tertagih');
         $this->assertSame(1, Invoice::count());
     }
 
-    public function test_cage_already_out_still_continues_being_billed_no_refund(): void
+    public function test_cage_already_out_this_month_still_billed_full_month_no_refund(): void
     {
-        // prd.md §5.6: cage keluar di tengah periode tetap ditagih penuh,
-        // tidak ada refund -- status cage tidak relevan untuk billing.
-        $this->makeCage(['status' => CageStatus::OUT->value, 'jumlah_dus_sisa' => 0, 'net_kg' => 0, 'location_id' => null]);
+        // Cage keluar di tengah bulan tetap ditagih 1 bulan penuh, tidak
+        // ada refund -- status cage tidak relevan untuk billing.
+        $this->makeCage([
+            'status' => CageStatus::OUT->value, 'jumlah_dus_sisa' => 0, 'net_kg' => 0, 'location_id' => null,
+            'tgl_keluar' => Carbon::parse('2026-06-10'),
+        ]);
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
@@ -177,21 +186,17 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
 
         $this->assertCount(1, $invoices);
         $this->assertEquals(150000, $invoices->first()->subtotal);
     }
 
-    public function test_cage_out_before_next_period_starts_is_not_billed_for_periods_after_it_left(): void
+    public function test_cage_that_left_a_previous_month_is_not_billed_for_later_months(): void
     {
-        // Review 2 R4 (2026-09-07): cage keluar 20 Mei (masih di dalam
-        // periode 1, 5 Mei-3 Juni) tapi invoice baru di-generate jauh
-        // belakangan (7 September) -- dulu ini SALAH membuat periode 2, 3,
-        // 4, dst sampai tanggal generate ($asOf), padahal barangnya sudah
-        // tidak ada di gudang sejak 20 Mei. Sekarang cuma boleh periode 1
-        // (periode yang sedang berjalan SAAT keluar, ditagih penuh sesuai
-        // prd.md §9.1a -- tidak ada refund), TIDAK ada periode setelahnya.
+        // Cage keluar Mei, tapi invoice baru di-generate jauh belakangan
+        // (September) -- tidak boleh menagih Juni/Juli/Agustus/September,
+        // barangnya sudah tidak ada di gudang sejak Mei.
         $cage = $this->makeCage([
             'status' => CageStatus::OUT->value,
             'jumlah_dus_sisa' => 0,
@@ -210,11 +215,8 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-09-07'));
 
-        $this->assertCount(1, $invoices);
-        $this->assertSame(1, $invoices->first()->lines()->count());
-        $this->assertEquals(150000, $invoices->first()->subtotal, 'cuma 1 periode (yang sedang berjalan saat keluar), bukan berkali-kali sampai tanggal generate');
-        $this->assertSame(1, BillingPeriod::where('cage_id', $cage->id)->count());
-        $this->assertDatabaseMissing('billing_periods', ['cage_id' => $cage->id, 'periode_ke' => 2]);
+        $this->assertCount(0, $invoices, 'cage sudah keluar sebelum September mulai -- tidak ada yang ditagih untuk bulan itu');
+        $this->assertSame(0, BillingPeriod::where('cage_id', $cage->id)->count());
     }
 
     public function test_per_kg_periode_bills_based_on_current_net_kg(): void
@@ -229,7 +231,7 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
 
         $this->assertEquals(350 * 500, $invoices->first()->subtotal);
     }
@@ -246,9 +248,48 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
 
         $this->assertEquals(200000, $invoices->first()->subtotal);
+    }
+
+    /**
+     * Perilaku BARU dari revisi P0 Item 3: customer yang punya DUA pricing
+     * type period_based sekaligus (mis. satu produk per Palet, produk lain
+     * per Kg -- masing-masing rate card beda product_id supaya tidak
+     * ambigu) HARUS digabung jadi SATU invoice bulanan, bukan 2 invoice
+     * terpisah seperti perilaku lama (1 invoice per pricing type).
+     */
+    public function test_two_period_based_pricing_types_consolidate_into_one_monthly_invoice(): void
+    {
+        $productB = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU2', 'deskripsi' => 'Produk Uji 2', 'uom' => 'dus', 'berat_per_dus' => 20]);
+
+        $this->makeCage(); // pakai $this->product (SKU1)
+        $this->makeCage(['product_id' => $productB->id, 'net_kg' => 200]);
+
+        RateCard::create([
+            'customer_id' => $this->customer->id,
+            'product_id' => $this->product->id,
+            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'tarif' => 150000,
+            'minimum' => 0,
+            'biaya_handling' => 0,
+        ]);
+        RateCard::create([
+            'customer_id' => $this->customer->id,
+            'product_id' => $productB->id,
+            'pricing_type_id' => $this->pricingTypeId('Per Kg / Periode 30 Hari'),
+            'tarif' => 500,
+            'minimum' => 0,
+            'biaya_handling' => 0,
+        ]);
+
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+
+        $this->assertCount(1, $invoices, 'kedua pricing type period_based harus digabung jadi satu invoice, bukan dua');
+        $invoice = $invoices->first();
+        $this->assertSame(2, $invoice->lines()->count());
+        $this->assertEquals(150000 + (200 * 500), $invoice->subtotal);
     }
 
     public function test_per_kg_hari_produces_one_line_per_pick_event_not_aggregated(): void
@@ -317,7 +358,7 @@ class InvoiceGenerationServiceTest extends TestCase
         ]);
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
 
         $this->assertCount(1, $invoices);
         $handlingLine = $invoices->first()->lines()->where('deskripsi', 'like', 'Handling Masuk%')->first();
@@ -380,7 +421,7 @@ class InvoiceGenerationServiceTest extends TestCase
         ]);
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
 
-        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'))->first();
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'))->first();
 
         $this->assertSame(1, $invoice->lines()->count(), 'cuma baris sewa, tidak ada baris handling kalau biaya_handling = 0');
         $this->assertSame(0, $invoice->lines()->where('deskripsi', 'like', 'Handling%')->count());
@@ -400,11 +441,11 @@ class InvoiceGenerationServiceTest extends TestCase
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
 
         $service = app(InvoiceGenerationService::class);
-        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
-        // Hari ke-30 -- periode 2 mulai, jadi masih ada invoice baru
-        // (baris sewa periode 2), TAPI baris handling masuk TIDAK boleh
-        // muncul lagi (movement IN yang sama sudah ditagih handling-nya).
-        $second = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-04'));
+        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        // Bulan berikutnya -- masih ada invoice baru (baris sewa Juli),
+        // TAPI baris handling masuk TIDAK boleh muncul lagi (movement IN
+        // yang sama sudah ditagih handling-nya).
+        $second = $service->generateForCustomer($this->customer, Carbon::parse('2026-07-15'));
 
         $this->assertCount(1, $second);
         $this->assertSame(0, $second->first()->lines()->where('deskripsi', 'like', 'Handling%')->count());

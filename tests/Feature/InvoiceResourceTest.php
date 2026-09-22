@@ -202,6 +202,11 @@ class InvoiceResourceTest extends TestCase
         // LANGSUNG dari PricingType::nama saat generate (sudah berupa
         // label siap tampil), jadi raw value == formatted value -- beda
         // dari dulu yang perlu RateCardMethod::from()->label() manual.
+        // Revisi P0 Item 3 (2026-09-22): untuk pricing type period_based
+        // (kasus setUp() di sini), label-nya sekarang generik "Sewa
+        // Bulanan" (bukan nama pricing type spesifik) -- karena satu
+        // invoice bulanan bisa gabungan beberapa pricing type sekaligus,
+        // lihat InvoiceGenerationService::generateForCustomer().
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
@@ -209,11 +214,11 @@ class InvoiceResourceTest extends TestCase
             ]);
 
         $invoice = Invoice::firstOrFail();
-        $this->assertSame('Per Palet / Periode 30 Hari', $invoice->metode);
+        $this->assertSame('Sewa Bulanan', $invoice->metode);
         $this->assertSame('draft', $invoice->status);
 
         Livewire::test(ListInvoices::class)
-            ->assertTableColumnFormattedStateSet('metode', 'Per Palet / Periode 30 Hari', $invoice)
+            ->assertTableColumnFormattedStateSet('metode', 'Sewa Bulanan', $invoice)
             ->assertTableColumnFormattedStateSet('status', 'Draft', $invoice);
     }
 
@@ -234,7 +239,7 @@ class InvoiceResourceTest extends TestCase
 
         Livewire::test(EditInvoice::class, ['record' => $invoice->getRouteKey()])
             ->assertOk()
-            ->assertSee('Per Palet / Periode 30 Hari')
+            ->assertSee('Sewa Bulanan')
             ->assertSee('Rp '.number_format((float) $invoice->subtotal, 0, ',', '.'))
             ->assertSee('Rp '.number_format((float) $invoice->total, 0, ',', '.'));
     }

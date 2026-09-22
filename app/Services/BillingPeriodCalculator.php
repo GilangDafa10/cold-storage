@@ -5,67 +5,65 @@ namespace App\Services;
 use Illuminate\Support\Carbon;
 
 /**
- * Periode billing 30 hari dari tgl_masuk cage -- BUKAN bulan kalender, TIDAK
- * diprorata (RULES.md §7, AGENTS-developer-B.md §4 poin 12-14). JANGAN pakai
- * Carbon::startOfMonth()/endOfMonth() atau logika bulan kalender di sini.
+ * Revisi P0 Item 3 (2026-09-22, disetujui user): periode billing untuk
+ * pricing type `period_based` pindah dari siklus 30-hari-dari-tgl_masuk-cage
+ * ke BULAN KALENDER (tgl 1 s.d. akhir bulan) -- kebalikan dari aturan lama
+ * (lihat riwayat method periodRange/periodNumberFor/periodsDueAsOf yang
+ * dihapus di commit ini, riwayat git). `monthRange()` pakai
+ * Carbon::startOfMonth()/endOfMonth() SENGAJA (dulu literal dilarang di
+ * sini) -- endOfMonth() otomatis benar untuk panjang bulan berapa pun (28,
+ * 29, 30, 31 hari), tidak pernah di-hardcode.
  *
- * Contoh acuan wajib (prd.md §6, dites literal di
- * BillingPeriodCalculatorTest): cage masuk 5 Mei -> periode 1 = 5 Mei-3
- * Juni, periode 2 = 4 Juni-3 Juli, dst. Periode baru langsung tertagih
- * penuh begitu lewat hari ke-30 (bukan hari ke-31) -- tidak diprorata.
+ * Semangat "tidak diprorata" dari aturan lama TETAP dipertahankan dalam
+ * bentuk baru: cage yang masuk/keluar di tengah bulan tetap ditagih 1 bulan
+ * PENUH untuk bulan itu (lihat isBillableInMonth()), bukan dihitung
+ * proporsional dari jumlah hari aktualnya.
+ *
+ * `daysStored()` (dasar hitungan pricing type `per_event_per_day`) TIDAK
+ * disentuh sama sekali -- independen dari konsep periode/bulan, murni
+ * selisih tanggal per event stock_movement, tidak terpengaruh revisi ini.
  */
 class BillingPeriodCalculator
 {
     /**
-     * Rentang tanggal untuk periode ke-N (1-based) dari suatu tgl_masuk.
-     * Periode 1 = tgl_masuk s.d. tgl_masuk+29 hari (30 hari inklusif).
+     * Rentang tanggal 1 bulan kalender penuh yang memuat $month.
      *
      * @return array{start: Carbon, end: Carbon}
      */
-    public function periodRange(Carbon $tglMasuk, int $periodeKe): array
+    public function monthRange(Carbon $month): array
     {
-        if ($periodeKe < 1) {
-            throw new \InvalidArgumentException('periodeKe harus >= 1');
-        }
-
-        $start = $tglMasuk->copy()->startOfDay()->addDays(($periodeKe - 1) * 30);
-
         return [
-            'start' => $start,
-            'end' => $start->copy()->addDays(29),
+            'start' => $month->copy()->startOfMonth(),
+            'end' => $month->copy()->endOfMonth(),
         ];
     }
 
     /**
-     * Periode ke berapa suatu tanggal (mis. hari ini, atau tanggal keluar
-     * cage) jatuh, relatif terhadap tgl_masuk. Hari ke-0 s.d. ke-29 = periode
-     * 1; hari ke-30 (bukan ke-31) sudah masuk periode 2 -- tidak diprorata.
+     * Apakah cage ini harus ditagih untuk bulan $month -- fisiknya ada di
+     * gudang pada SEBAGIAN ATAU SELURUH bulan itu (masuk sebelum/pada akhir
+     * bulan, DAN belum keluar sebelum awal bulan). Tidak diprorata: masuk
+     * tanggal 28 tetap dapat tagihan 1 bulan penuh untuk bulan itu, sama
+     * seperti yang masuk tanggal 1 -- konsisten dengan "tidak ada refund"
+     * di aturan lama.
      */
-    public function periodNumberFor(Carbon $tglMasuk, Carbon $asOfDate): int
+    public function isBillableInMonth(Carbon $tglMasuk, Carbon $month, ?Carbon $tglKeluar = null): bool
     {
-        $daysElapsed = $tglMasuk->copy()->startOfDay()->diffInDays($asOfDate->copy()->startOfDay());
+        $range = $this->monthRange($month);
 
-        if ($daysElapsed < 0) {
-            throw new \InvalidArgumentException('asOfDate tidak boleh sebelum tglMasuk');
+        if ($tglMasuk->copy()->startOfDay()->greaterThan($range['end'])) {
+            return false;
         }
 
-        return intdiv($daysElapsed, 30) + 1;
-    }
+        if ($tglKeluar !== null && $tglKeluar->copy()->startOfDay()->lessThan($range['start'])) {
+            return false;
+        }
 
-    /**
-     * Berapa periode yang HARUS ditagih sampai tanggal tertentu (minimum 1
-     * periode, prd.md §5.6 tabel baris pertama) -- ini yang dipakai
-     * "Generate Invoice Bulanan" untuk tahu berapa banyak baris billing_periods
-     * yang perlu dibuat untuk satu cage.
-     */
-    public function periodsDueAsOf(Carbon $tglMasuk, Carbon $asOfDate): int
-    {
-        return max(1, $this->periodNumberFor($tglMasuk, $asOfDate));
+        return true;
     }
 
     /**
      * Jumlah hari simpan dari tgl_masuk sampai tanggal keluar -- dasar
-     * hitungan per_kg_hari (AGENTS-developer-B.md §4 poin 16, literal:
+     * hitungan per_event_per_day (AGENTS-developer-B.md §4 poin 16, literal:
      * "berat keluar × (tanggal keluar − tgl_masuk cage) × tarif"). Sengaja
      * selisih polos, TIDAK ditambah 1 -- kalau masuk & keluar hari yang
      * sama, hasilnya 0 hari (Rp0), persis formula tertulis di spec, bukan
