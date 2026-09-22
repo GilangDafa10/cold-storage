@@ -54,8 +54,19 @@ class CageAssetIdGenerator
         }
 
         return DB::transaction(function () use ($palletType, $count) {
-            $letter = $palletType->letter_prefix;
-            $startingCount = CageAsset::where('pallet_type_id', $palletType->id)->lockForUpdate()->count();
+            // PostgreSQL (production) menolak `FOR UPDATE` digabung dengan
+            // fungsi agregat (COUNT) -- "FOR UPDATE is not allowed with
+            // aggregate functions" -- SQLite (dipakai test suite) diam-diam
+            // MENGIZINKAN kombinasi itu, jadi bug ini lolos dari 521 test
+            // yang hijau dan baru ketauan di production (2026-09-22,
+            // laporan user: generate massal error 500). Fix: kunci baris
+            // `pallet_types`-nya sendiri sebagai mutex (serialize concurrent
+            // generateBatch() untuk jenis palet yang SAMA), baru hitung
+            // COUNT biasa TANPA lock -- aman karena akses konkuren sudah
+            // diserialisasi lewat lock baris pallet_type di atas.
+            $lockedPalletType = PalletType::where('id', $palletType->id)->lockForUpdate()->firstOrFail();
+            $letter = $lockedPalletType->letter_prefix;
+            $startingCount = CageAsset::where('pallet_type_id', $palletType->id)->count();
 
             $created = collect();
 
