@@ -80,13 +80,12 @@ Kamu adalah **sisi hilir** — sebagian besar kerja kamu menunggu output dari A.
 
 ### Invoicing
 
-> **[Revisi P0 Item 3 & 4, 2026-09-22, disetujui user]** "Tiga metode tagih tetap" (poin 11) & "siklus 30 hari dari tgl_masuk, BUKAN bulan kalender" (poin 12, dulu dicetak tebal sebagai larangan) **SUDAH DIBALIK** — baca poin 11-13 versi baru di bawah, bukan versi lama. Lihat `.claude/plans/harmonic-sprouting-ember.md` untuk rencana lengkap & alasan.
+> **[Revisi P0 Item 3, 4, & Gap 2, 2026-09-22, disetujui user]** "Tiga metode tagih tetap" & "siklus 30 hari dari tgl_masuk, BUKAN bulan kalender" (aturan paling awal) sudah dibalik oleh Item 3/4, LALU Gap 2 (verifikasi manual, sore harinya) membalik LAGI sebagian arah Item 3 -- "bulan penuh" ternyata **rolling dari tgl_masuk cage**, BUKAN align ke tanggal 1 kalender seperti keputusan Item 3 semula. Baca poin 11-14 versi TERBARU di bawah. Lihat `.claude/plans/harmonic-sprouting-ember.md` untuk riwayat lengkap kenapa berubah dua kali.
 
 11. Metode tagih (`rate_cards.pricing_type_id`, FK ke tabel `pricing_types`) **bisa ditambah admin bebas** lewat menu "Jenis Tarif" — bukan lagi 3 nilai enum tetap. `billing_basis` pricing type (`period_based` atau `per_event_per_day`) yang jadi diskriminator mesin hitung, cuma 2 mesin hitung nyata di kode (lihat `App\Services\InvoiceGenerationService`).
-12. **Pricing type `period_based` dihitung per BULAN KALENDER** (tgl 1 s.d. akhir bulan, panjang bulan dinamis — 28/29 Feb, 30 Apr, 31 Agu, JANGAN di-hardcode), **DIGABUNG jadi SATU invoice per customer per bulan** kalau customer punya lebih dari satu pricing type `period_based` sekaligus. Pakai `Carbon::startOfMonth()`/`endOfMonth()` di `BillingPeriodCalculator::monthRange()` — SEKARANG DIWAJIBKAN, kebalikan dari larangan versi lama. Pricing type `per_event_per_day` TETAP dihitung per hari dari `tgl_masuk` cage (TIDAK berubah), dan TETAP jadi invoice terpisah/immediate (tidak ikut digabung).
-13. Bulan baru **langsung tertagih penuh** begitu masuk bulan kalender berikutnya — **tidak diprorata** (semangat sama dengan aturan lama, cuma unitnya yang berubah dari 30-hari jadi bulan kalender).
-14. Cage keluar di tengah bulan → tetap ditagih 1 bulan penuh, **tidak ada refund**.
-15. Cage yang mengalami partial pick: sisa dus tetap jalan periodenya dengan `tgl_masuk` asli (konsisten dengan aturan §4 poin 7 di atas) — tetap relevan untuk `isBillableInMonth()`.
+12. **Pricing type `period_based` -- "bulan penuh" dihitung ROLLING dari `tgl_masuk` cage** (mis. masuk 10 Mei → bulan ke-1 = 10 Mei s.d. 9 Juni, `BillingPeriodCalculator::billableMonthsAndDays()`), BUKAN align ke tanggal 1 kalender. Sisa hari setelah bulan-penuh-terakhir ditagih harian (tarif bulanan ÷ 30 tetap, TANPA floor minimum). Kalau customer punya >1 pricing type `period_based` sekaligus, semua baris (bulan + sisa hari, lintas pricing type) **DIGABUNG jadi SATU invoice per customer per bulan kalender** — trigger generate-nya TETAP bulan kalender (`monthRange()`), cuma hitungan JUMLAH per cage-nya yang rolling. Cursor "sudah ditagih sampai tanggal berapa" per cage ada di `cages.tgl_tertagih_sampai` — WAJIB di-update tiap generate supaya tidak dobel/kelewat. Pricing type `per_event_per_day` TETAP dihitung per hari dari `tgl_masuk` cage, sekarang di-floor ke `pricing_types.minimum_hari` (default 10, Gap 1) — `KG × tarif × MAX(hari, minimum_hari)` — dan TETAP invoice terpisah/immediate (tidak ikut digabung).
+13. Tidak ada refund untuk cage keluar di tengah bulan/periode — tetap ditagih sampai tanggal keluar (dibatasi `tgl_keluar`, bukan sampai akhir bulan kalender).
+14. Cage yang mengalami partial pick: sisa dus tetap jalan periodenya dengan `tgl_masuk` asli (konsisten dengan aturan §4 poin 7 di atas) — tetap relevan untuk `billableMonthsAndDays()`.
 16. **Per kg dengan partial pick**: setiap baris `stock_movements` dihitung **sendiri-sendiri** — `berat keluar × (tanggal keluar − tgl_masuk cage) × tarif`. Satu cage yang keluar 3 kali (3× partial pick) menghasilkan **3 baris tagihan berbeda**, bukan digabung jadi satu baris dengan total berat.
 17. Wajib ada laporan "cage yang jatuh tempo periode baru bulan ini" agar admin bisa cek sebelum invoice diterbitkan.
 18. Fitur invoicing: tombol Generate Invoice Bulanan (tarik semua stock customer di periode → hitung otomatis), admin bisa tambah baris manual (handling, diskon), nomor invoice otomatis, status `Draft → Terbit → Lunas`, cetak PDF A4 dengan kop perusahaan, laporan piutang sederhana per customer.
@@ -129,7 +128,7 @@ Kamu **menulis balik** ke tabel `cages` milik Developer A saat partial pick (upd
 - Jangan buat fitur konsolidasi cage sisa (gabung cage partial dengan cage lain SKU/lot sama) — ini pertanyaan terbuka, disarankan **tidak** dikerjakan di v1 kecuali dikonfirmasi pemilik.
 - Jangan buat mode offline untuk scan pick/gate-out. Kalau koneksi putus, cukup pesan error jelas + idempotency check (cegah data tersimpan dobel saat scan ditekan ulang).
 - Jangan hardcode margin/header/nomor dokumen di layout cetak Surat Jalan/Invoice — harus bisa diatur dari halaman setting.
-- Jangan buat prorata untuk periode billing yang belum genap 1 bulan kalender (revisi 2026-09-22, dulu "30 hari"), dan jangan buat mekanisme refund untuk cage yang keluar di tengah periode — ini melanggar aturan bisnis eksplisit di §4.
+- Jangan buat prorata untuk bulan penuh yang belum genap (revisi 2026-09-22 Gap 2, dulu "30 hari" lalu sempat "bulan kalender" — sekarang rolling dari tgl_masuk), dan jangan buat mekanisme refund untuk cage yang keluar di tengah periode — ini melanggar aturan bisnis eksplisit di §4.
 
 ---
 
@@ -214,7 +213,7 @@ Aturan tambahan:
 
 - Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan menambah status baru tanpa persetujuan.
 - Saat partial pick: `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama**. (Ini invarian paling sering dilanggar kalau tidak hati-hati — pastikan kode update cage tidak menyentuh kolom `tgl_masuk` sama sekali.)
-- **[Revisi P0 Item 3, 2026-09-22]** Periode billing `period_based` dihitung dari **bulan kalender**, **bukan lagi** 30 hari dari tanggal masuk cage (aturan lama) — tetap **tidak diprorata**. Lihat §4 poin 11-13 di atas untuk detail lengkap.
+- **[Revisi P0 Item 3 Gap 2, 2026-09-22]** "Bulan penuh" `period_based` dihitung **rolling dari `tgl_masuk` cage** (bukan align kalender — versi Item 3 awal sudah dikoreksi), sisa hari ditagih harian tarif÷30. `per_event_per_day` di-floor ke `minimum_hari`. Tetap **tidak diprorata**/refund. Lihat §4 poin 11-14 di atas untuk detail lengkap.
 - FIFO dihitung per kombinasi `customer_id + product_id`, bukan global.
 - Kalau ada kebutuhan yang tampaknya mengharuskan penyimpangan dari aturan ini, **berhenti dan tanya**, jangan diasumsikan sendiri.
 

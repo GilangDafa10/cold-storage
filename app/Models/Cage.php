@@ -31,6 +31,7 @@ class Cage extends Model
         'stock_status',
         'tgl_masuk',
         'tgl_keluar',
+        'tgl_tertagih_sampai',
     ];
 
     protected function casts(): array
@@ -40,6 +41,7 @@ class Cage extends Model
             'expiry_date' => 'date',
             'tgl_masuk' => 'date',
             'tgl_keluar' => 'date',
+            'tgl_tertagih_sampai' => 'date',
             'gross_kg' => 'decimal:2',
             'tare_kg' => 'decimal:2',
             'net_kg' => 'decimal:2',

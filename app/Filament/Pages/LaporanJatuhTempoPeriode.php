@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
-use App\Models\BillingPeriod;
 use App\Models\Cage;
 use App\Models\RateCard;
 use App\Services\BillingPeriodCalculator;
@@ -27,6 +26,16 @@ use Livewire\Attributes\Computed;
  * & judul halaman ("Jatuh Tempo Periode") dipertahankan apa adanya (cuma
  * makna internalnya yang berubah) supaya route/navigasi/tab yang sudah ada
  * tidak ikut pecah.
+ *
+ * Revisi P0 Item 3 Gap 2 (2026-09-22): sejak `billing_periods.tgl_mulai`
+ * tidak lagi selalu align ke tanggal 1 kalender (rolling dari tgl_masuk
+ * cage), cek "sudah ditagih atau belum" TIDAK BISA lagi pakai
+ * `whereDate('tgl_mulai', $range['start'])` -- itu hampir tidak pernah
+ * cocok sekarang. Diganti bandingkan `cages.tgl_tertagih_sampai` langsung
+ * terhadap akhir bulan efektif, pola yang sama dengan
+ * InvoiceGenerationService::planCalendarMonthLines() (tanpa perlu panggil
+ * billableMonthsAndDays() penuh -- laporan ini cuma butuh tahu ADA/TIDAK
+ * ADA yang baru, bukan rincian bulan+harinya).
  */
 class LaporanJatuhTempoPeriode extends Page
 {
@@ -101,25 +110,23 @@ class LaporanJatuhTempoPeriode extends Page
                 continue;
             }
 
-            $tglKeluar = $cage->tgl_keluar ? Carbon::parse($cage->tgl_keluar) : null;
+            $effectiveEnd = $cage->tgl_keluar
+                ? Carbon::parse($cage->tgl_keluar)->min($range['end'])
+                : $range['end'];
 
-            if (! $calc->isBillableInMonth($cage->tgl_masuk, $month, $tglKeluar)) {
-                continue;
-            }
+            $billedUntil = $cage->tgl_tertagih_sampai
+                ? Carbon::parse($cage->tgl_tertagih_sampai)
+                : $cage->tgl_masuk->copy()->subDay();
 
-            $alreadyBilled = BillingPeriod::where('cage_id', $cage->id)
-                ->whereDate('tgl_mulai', $range['start'])
-                ->exists();
-
-            if ($alreadyBilled) {
-                continue;
+            if ($effectiveEnd->lessThanOrEqualTo($billedUntil)) {
+                continue; // belum aktif bulan ini, atau sudah tertagih sampai bulan ini.
             }
 
             $results->push([
                 'cage' => $cage,
                 'pricing_type' => $rateCard->pricingType,
-                'tgl_mulai' => $range['start'],
-                'tgl_selesai' => $range['end'],
+                'tgl_mulai' => $billedUntil->copy()->addDay(),
+                'tgl_selesai' => $effectiveEnd,
             ]);
         }
 
