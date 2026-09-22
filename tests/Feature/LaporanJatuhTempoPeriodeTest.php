@@ -84,7 +84,11 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
 
         $this->assertCount(1, $due);
         $this->assertSame($cage->id, $due->first()['cage']->id);
-        $this->assertTrue($due->first()['tgl_mulai']->isSameDay(Carbon::parse('2026-06-01')));
+        // Revisi P0 Item 3 Gap 2 (2026-09-22): tgl_mulai sekarang = hari
+        // setelah terakhir tertagih (belum pernah ditagih -> tgl_masuk itu
+        // sendiri), BUKAN selalu awal bulan kalender seperti versi lama --
+        // konsisten dengan cara InvoiceGenerationService menghitung.
+        $this->assertTrue($due->first()['tgl_mulai']->isSameDay(Carbon::parse('2026-05-04')));
         $this->assertTrue($due->first()['tgl_selesai']->isSameDay(Carbon::parse('2026-06-30')));
     }
 
