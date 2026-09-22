@@ -9,7 +9,6 @@ class BillingPeriod extends Model
 {
     protected $fillable = [
         'cage_id',
-        'periode_ke',
         'tgl_mulai',
         'tgl_selesai',
         'tarif',

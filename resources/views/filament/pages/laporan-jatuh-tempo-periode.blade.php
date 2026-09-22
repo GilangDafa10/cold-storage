@@ -18,13 +18,13 @@
         <x-slot name="heading">
             <div class="flex items-center gap-2">
                 <x-filament::icon icon="heroicon-o-calendar-days" class="h-5 w-5" style="color: rgb(var(--primary-500));" />
-                Cage Jatuh Tempo Periode Baru — {{ now()->translatedFormat('F Y') }}
+                Cage Belum Ditagih — {{ now()->translatedFormat('F Y') }}
             </div>
         </x-slot>
 
         <x-slot name="description">
-            Cage dengan tarif per periode (per palet/periode atau per kg/periode) yang periode 30 harinya
-            memasuki periode baru bulan ini dan belum ditagih — cek ini sebelum klik "Generate Invoice Bulanan".
+            Cage dengan tarif berbasis periode (bulan kalender) yang aktif bulan ini dan belum ditagih —
+            cek ini sebelum klik "Generate Invoice Bulanan".
         </x-slot>
 
         <x-slot name="headerEnd">
@@ -36,8 +36,8 @@
         @if ($this->dueCages->isEmpty())
             <div class="flex flex-col items-center gap-2 py-8 text-center">
                 <x-filament::icon icon="heroicon-o-check-circle" class="h-8 w-8" style="color: rgb(var(--success-500));" />
-                <p class="text-sm font-medium text-gray-700">Tidak ada cage yang jatuh tempo periode baru bulan ini.</p>
-                <p class="text-sm text-gray-500">Semua cage bertarif periode sudah tertagih sampai bulan ini.</p>
+                <p class="text-sm font-medium text-gray-700">Tidak ada cage yang belum ditagih bulan ini.</p>
+                <p class="text-sm text-gray-500">Semua cage bertarif periode sudah tertagih untuk bulan ini.</p>
             </div>
         @else
             <div class="overflow-x-auto rounded-lg border border-gray-200">
@@ -48,7 +48,6 @@
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500" style="text-transform: uppercase; letter-spacing: 0.05em;">Pelanggan</th>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500" style="text-transform: uppercase; letter-spacing: 0.05em;">Produk</th>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500" style="text-transform: uppercase; letter-spacing: 0.05em;">Metode</th>
-                            <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500" style="text-transform: uppercase; letter-spacing: 0.05em;">Periode Ke</th>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500" style="text-transform: uppercase; letter-spacing: 0.05em;">Tgl Mulai</th>
                             <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-500" style="text-transform: uppercase; letter-spacing: 0.05em;">Tgl Selesai</th>
                         </tr>
@@ -68,7 +67,6 @@
                                         {{ $row['pricing_type']->nama }}
                                     </x-filament::badge>
                                 </td>
-                                <td class="px-4 py-3 text-center font-semibold">{{ $row['periode_ke'] }}</td>
                                 <td class="px-4 py-3">{{ $row['tgl_mulai']->format('d/m/Y') }}</td>
                                 <td class="px-4 py-3">{{ $row['tgl_selesai']->format('d/m/Y') }}</td>
                             </tr>

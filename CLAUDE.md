@@ -42,7 +42,7 @@ Ringkasan dari `RULES.md` §7 — detail lengkap tetap wajib dibaca dari sana:
 
 - Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan tambah status baru tanpa persetujuan.
 - Saat partial pick: `tgl_masuk`, Cage ID, dan barcode cage sisa **tidak boleh berubah**.
-- Periode billing 30 hari dihitung dari tanggal masuk cage, bukan bulan kalender, dan tidak diprorata.
+- **[Revisi P0 Item 3, 2026-09-22]** Periode billing `period_based` dihitung dari **bulan kalender** (bukan lagi 30 hari dari tgl_masuk cage — aturan lama), tetap tidak diprorata. Detail & alasan di `RULES.md` §7.
 - FIFO dihitung per kombinasi `customer_id + product_id`, bukan global.
 - Kalau task menyentuh modul **milik developer lain** (lihat tabel di `AGENTS-developer-A.md` §2 atau `AGENTS-developer-B.md` §2), **stop dan konfirmasi ke user dulu** — jangan langsung dikerjakan, berisiko bentrok dengan kerja paralel.
 

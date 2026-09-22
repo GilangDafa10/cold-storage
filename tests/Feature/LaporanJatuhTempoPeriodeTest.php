@@ -70,10 +70,10 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         ], $overrides));
     }
 
-    public function test_cage_with_period_starting_this_month_appears(): void
+    public function test_cage_active_this_month_appears(): void
     {
-        // "Sekarang" = 15 Juni 2026. Cage masuk 4 Mei -> periode 2 mulai
-        // 3 Juni (hari ke-30 dari 4 Mei) -- jatuh di bulan Juni ini.
+        // "Sekarang" = 15 Juni 2026. Cage masuk 4 Mei -- aktif sepanjang
+        // Juni (belum keluar), jadi harus muncul untuk bulan Juni.
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
@@ -84,14 +84,15 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
 
         $this->assertCount(1, $due);
         $this->assertSame($cage->id, $due->first()['cage']->id);
-        $this->assertSame(2, $due->first()['periode_ke']);
+        $this->assertTrue($due->first()['tgl_mulai']->isSameDay(Carbon::parse('2026-06-01')));
+        $this->assertTrue($due->first()['tgl_selesai']->isSameDay(Carbon::parse('2026-06-30')));
     }
 
-    public function test_only_returns_periods_that_actually_start_within_current_month(): void
+    public function test_cage_entering_long_ago_still_appears_for_current_month(): void
     {
-        // 1 Jan -> periode 30 harian: p1=1jan, p2=31jan, p3=2mar, p4=1apr,
-        // p5=1mei, p6=31mei, p7=30jun. "Sekarang" 15 Juni -- yang masuk
-        // rentang bulan Juni (1-30 Juni) cuma periode 7 (mulai 30 Juni).
+        // Cage masuk 1 Januari, "sekarang" 15 Juni -- perbedaan dari model
+        // lama (bulan kalender tidak peduli sudah berapa lama, cuma peduli
+        // aktif atau tidak di bulan yang sedang dicek).
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-01-01')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
@@ -99,11 +100,23 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
-        $row = $due->firstWhere('cage.id', $cage->id);
 
-        $this->assertNotNull($row, 'periode 7 mulai 30 Juni, harus muncul untuk cek bulan Juni');
-        $this->assertSame(7, $row['periode_ke']);
-        $this->assertTrue($row['tgl_mulai']->isSameDay(Carbon::parse('2026-06-30')));
+        $this->assertTrue($due->pluck('cage.id')->contains($cage->id));
+    }
+
+    public function test_cage_entering_next_month_does_not_appear_yet(): void
+    {
+        // "Sekarang" = 15 Juni 2026. Cage baru masuk bulan depan (Juli) --
+        // belum aktif sama sekali di Juni, tidak boleh muncul.
+        $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-07-01')]);
+        RateCard::create([
+            'customer_id' => $this->customer->id, 'product_id' => null,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+        ]);
+
+        $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
+
+        $this->assertTrue($due->pluck('cage.id')->doesntContain($cage->id));
     }
 
     public function test_already_billed_period_does_not_appear_again(): void
@@ -188,7 +201,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $response = $this->get(LaporanJatuhTempoPeriode::getUrl());
 
         $response->assertOk();
-        $response->assertSee('Tidak ada cage yang jatuh tempo periode baru bulan ini.');
+        $response->assertSee('Tidak ada cage yang belum ditagih bulan ini.');
         $response->assertSee('0 cage');
         // Empty state TIDAK boleh lagi <p> polos tanpa pembungkus --
         // pastikan ikon check hijau benar-benar dirender (blade-heroicons

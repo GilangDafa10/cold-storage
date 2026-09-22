@@ -14,14 +14,22 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * "Generate Invoice Bulanan" (screen 18, prd.md §5.6): tarik semua stock
- * customer, hitung otomatis per metode tagih. Satu customer bisa
- * menghasilkan >1 invoice kalau rate_cards-nya campur beberapa metode
- * (jarang, tapi didukung -- prd.md tidak melarang).
+ * customer, hitung otomatis per pricing type.
+ *
+ * Revisi P0 Item 3 (2026-09-22, disetujui user): pricing type
+ * `period_based` (dulu per_palet_periode & per_kg_periode) sekarang
+ * DIGABUNG jadi SATU invoice bulanan per customer per bulan kalender,
+ * berapa pun jumlah pricing type period_based yang dipakai customer itu
+ * -- bukan lagi 1 invoice terpisah per pricing type seperti sebelumnya.
+ * Pricing type `per_event_per_day` (dulu per_kg_hari) SENGAJA TETAP
+ * terpisah/immediate (1 invoice sendiri per pricing type, seperti
+ * perilaku lama) -- prd.md §5.6 memang membedakan "kapan ditagih" antara
+ * kedua basis ini (bulanan vs saat barang keluar), keputusan user saat
+ * klarifikasi revisi ini eksplisit tidak minta itu ikut digabung.
  *
  * Idempoten per periode/movement: billing_periods & stock_movements
  * menandai apa yang SUDAH ditagih (unique constraint + invoice_line_id),
- * jadi generate ulang di hari yang sama tidak menagih dua kali (prd.md
- * §5.6: periode baru tertagih penuh SEKALI, tidak berkali-kali).
+ * jadi generate ulang tidak menagih dua kali.
  */
 class InvoiceGenerationService
 {
@@ -38,25 +46,29 @@ class InvoiceGenerationService
         $rateCardsByPricingType = $customer->rateCards()->with('pricingType')->get()->groupBy('pricing_type_id');
         $invoices = collect();
 
-        foreach ($rateCardsByPricingType as $rateCards) {
+        $periodBasedGroups = $rateCardsByPricingType->filter(
+            fn (Collection $rateCards) => $rateCards->first()->pricingType->billing_basis === 'period_based'
+        );
+
+        // Satu invoice BULANAN gabungan untuk semua pricing type
+        // period_based sekaligus -- lihat planCalendarMonthLines().
+        if ($periodBasedGroups->isNotEmpty()) {
+            $plan = $this->planCalendarMonthLines($customer, $periodBasedGroups, $asOf);
+            $plan = $plan->concat($this->planHandlingLines($customer, $periodBasedGroups->flatten(1), $asOf));
+
+            if ($plan->isNotEmpty()) {
+                $invoices->push($this->createInvoiceFromPlan($customer, 'Sewa Bulanan', $plan, $asOf));
+            }
+        }
+
+        // Pricing type per_event_per_day TETAP satu invoice sendiri per
+        // pricing type, seperti perilaku lama -- tidak ikut digabung.
+        $perEventGroups = $rateCardsByPricingType->diffKeys($periodBasedGroups);
+
+        foreach ($perEventGroups as $rateCards) {
             $pricingType = $rateCards->first()->pricingType;
 
-            // Revisi P0 Item 4 (2026-09-22): dispatch sekarang berdasarkan
-            // billing_basis (diskriminator tetap, cuma 2 nilai) dari pricing
-            // type yang dipilih admin -- bukan lagi enum tetap. Pricing type
-            // BARU yang admin tambah otomatis kepakai selama billing_basis-nya
-            // salah satu dari dua ini; belum ada mesin hitung ketiga.
-            $plan = match ($pricingType->billing_basis) {
-                'period_based' => $this->planPeriodeLines($customer, $rateCards, $asOf, perKg: $pricingType->qty_basis === 'net_kg'),
-                'per_event_per_day' => $this->planPerKgHariLines($customer, $rateCards, $asOf),
-                default => collect(),
-            };
-
-            // Review 2 O8 (2026-09-07, keputusan user): biaya handling
-            // in/out digabung ke invoice metode ini juga -- lihat
-            // planHandlingLines() untuk kenapa di-scope per grup rate
-            // card metode yang sedang diproses (sama rate_cards yang
-            // dipakai findRateCard() di atas).
+            $plan = $this->planPerKgHariLines($customer, $rateCards, $asOf);
             $plan = $plan->concat($this->planHandlingLines($customer, $rateCards, $asOf));
 
             if ($plan->isEmpty()) {
@@ -80,62 +92,70 @@ class InvoiceGenerationService
     }
 
     /**
-     * Rencana baris untuk per_palet_periode & per_kg_periode -- keduanya
-     * berbasis periode 30 hari, beda cuma di dasar hitung (flat vs × berat).
+     * Rencana baris untuk SEMUA pricing type period_based sekaligus (dulu
+     * per_palet_periode & per_kg_periode, sekarang bisa pricing type
+     * apapun bikinan admin selama billing_basis='period_based') -- satu
+     * baris per cage per bulan kalender, qty flat (1) atau × net_kg
+     * tergantung qty_basis pricing type-nya.
+     *
+     * Beda dari mekanisme lama (loop N periode per cage): sekarang cukup
+     * SATU pengecekan "apakah cage ini aktif di bulan $asOf" per cage,
+     * bukan enumerasi periode 1..N -- karena setiap panggilan
+     * generateForCustomer() cuma menagih SATU bulan kalender (bulan yang
+     * memuat $asOf), bukan mengejar semua bulan tertunggak sekaligus.
+     * Admin yang mau menagih bulan lampau yang terlewat tinggal isi
+     * `as_of` dengan tanggal di bulan itu (form Generate sudah mendukung
+     * tanggal bebas).
+     *
      * Semua cage milik customer diikutkan TANPA filter status: cage yang
-     * sudah OUT tetap terus jalan periodenya sampai periode-nya sendiri
-     * berhenti dihitung (prd.md §5.6 -- tidak ada aturan "berhenti nagih
-     * begitu cage keluar", justru sebaliknya, keluar di tengah periode
-     * tetap ditagih penuh tanpa refund).
+     * sudah OUT tetap ditagih penuh untuk bulan dia masih aktif (tidak ada
+     * refund) -- lihat BillingPeriodCalculator::isBillableInMonth().
+     *
+     * @param  Collection<int, Collection<int, RateCard>>  $rateCardsByPricingType  dikelompokkan per pricing_type_id, SEMUA period_based.
      */
-    protected function planPeriodeLines(Customer $customer, Collection $rateCards, Carbon $asOf, bool $perKg): Collection
+    protected function planCalendarMonthLines(Customer $customer, Collection $rateCardsByPricingType, Carbon $asOf): Collection
     {
         $lines = collect();
+        $month = $asOf->copy()->startOfMonth();
+        $range = $this->calc->monthRange($month);
+        $cages = Cage::where('customer_id', $customer->id)->with('product')->get();
 
-        foreach (Cage::where('customer_id', $customer->id)->with('product')->get() as $cage) {
-            $rateCard = $this->findRateCard($rateCards, $cage);
+        foreach ($rateCardsByPricingType as $rateCards) {
+            $pricingType = $rateCards->first()->pricingType;
+            $perKg = $pricingType->qty_basis === 'net_kg';
 
-            if (! $rateCard) {
-                continue;
-            }
+            foreach ($cages as $cage) {
+                $rateCard = $this->findRateCard($rateCards, $cage);
 
-            // Review 2 R4 (2026-09-07): cage yang sudah keluar (tgl_keluar
-            // terisi) TIDAK boleh dijadwalkan periode baru yang mulai
-            // SETELAH tanggal keluarnya -- kalau dibiarkan pakai $asOf
-            // global (mis. "hari ini"), sistem terus membuat
-            // billing_periods baru untuk cage yang barangnya sudah tidak
-            // ada di gudang. Pakai tgl_keluar sebagai "as of" khusus cage
-            // ini (dibatasi tidak boleh lewat $asOf juga, walau harusnya
-            // tgl_keluar cage yang sudah OUT selalu <= hari ini). Periode
-            // yang SEDANG BERJALAN saat barang keluar tetap ditagih penuh
-            // (prd.md §9.1a, tidak ada refund) -- itu tetap kehitung normal
-            // karena periodsDueAsOf(tgl_masuk, tgl_keluar) mengembalikan
-            // periode itu, bukan periode sebelumnya.
-            $effectiveAsOf = $cage->tgl_keluar
-                ? Carbon::parse($cage->tgl_keluar)->min($asOf)
-                : $asOf;
-
-            $periodsDue = $this->calc->periodsDueAsOf($cage->tgl_masuk, $effectiveAsOf);
-            $alreadyBilled = $cage->billingPeriods()->pluck('periode_ke')->all();
-
-            for ($periodeKe = 1; $periodeKe <= $periodsDue; $periodeKe++) {
-                if (in_array($periodeKe, $alreadyBilled, true)) {
+                if (! $rateCard) {
                     continue;
                 }
 
-                $range = $this->calc->periodRange($cage->tgl_masuk, $periodeKe);
+                $tglKeluar = $cage->tgl_keluar ? Carbon::parse($cage->tgl_keluar) : null;
+
+                if (! $this->calc->isBillableInMonth($cage->tgl_masuk, $month, $tglKeluar)) {
+                    continue;
+                }
+
+                $alreadyBilled = BillingPeriod::where('cage_id', $cage->id)
+                    ->whereDate('tgl_mulai', $range['start'])
+                    ->exists();
+
+                if ($alreadyBilled) {
+                    continue;
+                }
+
                 $qty = $perKg ? (float) $cage->net_kg : 1;
                 $jumlah = max(round($qty * (float) $rateCard->tarif, 2), (float) $rateCard->minimum);
 
                 $lines->push([
-                    'deskripsi' => "Sewa {$cage->cage_id} ({$cage->product->kode}) — Periode {$periodeKe} ({$range['start']->format('d/m/Y')}–{$range['end']->format('d/m/Y')})",
+                    'deskripsi' => "Sewa {$cage->cage_id} ({$cage->product->kode}) — {$pricingType->nama} ({$range['start']->format('d/m/Y')}–{$range['end']->format('d/m/Y')})",
                     'qty' => $qty,
-                    'satuan' => $perKg ? 'kg' : 'periode',
+                    'satuan' => $perKg ? 'kg' : 'bulan',
                     'tarif' => $rateCard->tarif,
                     'jumlah' => $jumlah,
                     'billing_period' => [
                         'cage_id' => $cage->id,
-                        'periode_ke' => $periodeKe,
                         'tgl_mulai' => $range['start'],
                         'tgl_selesai' => $range['end'],
                         'tarif' => $rateCard->tarif,
