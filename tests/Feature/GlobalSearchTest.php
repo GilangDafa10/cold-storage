@@ -10,7 +10,6 @@ use App\Models\Invoice;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
-use App\RateCardMethod;
 use Filament\Livewire\GlobalSearch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -109,7 +108,7 @@ class GlobalSearchTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => '2026-07-27',
             'periode_akhir' => '2026-08-26',
             'subtotal' => 100000,

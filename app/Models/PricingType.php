@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Master Pricing Type (revisi P0 Item 4) — pengganti enum tetap
+ * App\RateCardMethod. `billing_basis` cuma dua nilai (period_based |
+ * per_event_per_day), lihat komentar migration create_pricing_types_table
+ * untuk kenapa itu tetap dibatasi walau pricing type-nya sendiri bebas
+ * ditambah admin.
+ */
+class PricingType extends Model
+{
+    protected $fillable = [
+        'nama',
+        'unit',
+        'billing_basis',
+        'qty_basis',
+        'minimum_hari',
+    ];
+
+    public function rateCards(): HasMany
+    {
+        return $this->hasMany(RateCard::class);
+    }
+}

@@ -64,8 +64,8 @@
                                 <td class="px-4 py-3">{{ $row['cage']->customer->nama }}</td>
                                 <td class="px-4 py-3 font-mono text-xs">{{ $row['cage']->product->kode }}</td>
                                 <td class="px-4 py-3">
-                                    <x-filament::badge :color="$row['metode'] === \App\RateCardMethod::PER_PALET_PERIODE ? 'info' : 'warning'">
-                                        {{ $row['metode']->label() }}
+                                    <x-filament::badge :color="$row['pricing_type']->qty_basis === 'flat' ? 'info' : 'warning'">
+                                        {{ $row['pricing_type']->nama }}
                                     </x-filament::badge>
                                 </td>
                                 <td class="px-4 py-3 text-center font-semibold">{{ $row['periode_ke'] }}</td>

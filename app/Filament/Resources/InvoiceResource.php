@@ -8,7 +8,6 @@ use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Customer;
 use App\Models\Invoice;
-use App\RateCardMethod;
 use App\Services\InvoiceGenerationService;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -92,7 +91,7 @@ class InvoiceResource extends Resource
                 // baris-baris invoice_lines sudah dihitung.
                 Forms\Components\Placeholder::make('metode')
                     ->label('Metode')
-                    ->content(fn (?Invoice $record) => $record ? RateCardMethod::from($record->metode)->label() : null),
+                    ->content(fn (?Invoice $record) => $record?->metode),
                 Forms\Components\Select::make('customer_id')
                     ->label('Pelanggan')
                     ->relationship('customer', 'nama')
@@ -187,15 +186,11 @@ class InvoiceResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('metode')
                     ->label('Metode')
-                    // Review #1 3.3 (sisa): dulu tampil mentah
-                    // ("per_palet_periode") -- Invoice::metode disimpan
-                    // string biasa (bukan cast ke enum, beda dari
-                    // RateCard::metode), jadi di-parse manual ke
-                    // RateCardMethod di sini supaya labelnya identik dengan
-                    // yang sudah rapi di halaman Tarif ("Per Palet / Periode
-                    // 30 Hari") -- satu sumber label (RateCardMethod::label()),
-                    // bukan duplikasi match() baru.
-                    ->formatStateUsing(fn (string $state) => RateCardMethod::from($state)->label())
+                    // Revisi P0 Item 4 (2026-09-22): Invoice::metode sekarang
+                    // diisi langsung dari PricingType::nama saat generate
+                    // (lihat InvoiceGenerationService::generateForCustomer) --
+                    // sudah berupa label siap tampil, bukan lagi kode enum
+                    // ("per_palet_periode") yang butuh di-parse ulang di sini.
                     ->badge(),
                 // Review 3 S7 (2026-09-08): kolom ini dulu berlabel
                 // "Periode" polos -- padahal periode_awal/periode_akhir

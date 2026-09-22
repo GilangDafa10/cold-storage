@@ -7,7 +7,6 @@ use App\Models\InboundOrder;
 use App\Models\Invoice;
 use App\Models\OutboundOrder;
 use App\Models\Setting;
-use App\RateCardMethod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -56,7 +55,7 @@ class DocumentNumberPrefixTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => now(),
             'periode_akhir' => now(),
             'subtotal' => 0,

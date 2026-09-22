@@ -8,7 +8,6 @@ use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\RateCard;
 use App\Models\StockMovement;
-use App\RateCardMethod;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -36,14 +35,20 @@ class InvoiceGenerationService
     public function generateForCustomer(Customer $customer, ?Carbon $asOf = null): Collection
     {
         $asOf = ($asOf ?? now())->copy()->startOfDay();
-        $rateCardsByMetode = $customer->rateCards()->get()->groupBy('metode');
+        $rateCardsByPricingType = $customer->rateCards()->with('pricingType')->get()->groupBy('pricing_type_id');
         $invoices = collect();
 
-        foreach ($rateCardsByMetode as $metode => $rateCards) {
-            $plan = match ($metode) {
-                RateCardMethod::PER_PALET_PERIODE->value => $this->planPeriodeLines($customer, $rateCards, $asOf, perKg: false),
-                RateCardMethod::PER_KG_PERIODE->value => $this->planPeriodeLines($customer, $rateCards, $asOf, perKg: true),
-                RateCardMethod::PER_KG_HARI->value => $this->planPerKgHariLines($customer, $rateCards, $asOf),
+        foreach ($rateCardsByPricingType as $rateCards) {
+            $pricingType = $rateCards->first()->pricingType;
+
+            // Revisi P0 Item 4 (2026-09-22): dispatch sekarang berdasarkan
+            // billing_basis (diskriminator tetap, cuma 2 nilai) dari pricing
+            // type yang dipilih admin -- bukan lagi enum tetap. Pricing type
+            // BARU yang admin tambah otomatis kepakai selama billing_basis-nya
+            // salah satu dari dua ini; belum ada mesin hitung ketiga.
+            $plan = match ($pricingType->billing_basis) {
+                'period_based' => $this->planPeriodeLines($customer, $rateCards, $asOf, perKg: $pricingType->qty_basis === 'net_kg'),
+                'per_event_per_day' => $this->planPerKgHariLines($customer, $rateCards, $asOf),
                 default => collect(),
             };
 
@@ -58,7 +63,7 @@ class InvoiceGenerationService
                 continue;
             }
 
-            $invoices->push($this->createInvoiceFromPlan($customer, $metode, $plan, $asOf));
+            $invoices->push($this->createInvoiceFromPlan($customer, $pricingType->nama, $plan, $asOf));
         }
 
         return $invoices;

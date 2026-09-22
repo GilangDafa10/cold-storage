@@ -793,6 +793,20 @@ Review eksternal ketiga, 18 menu/7 tab laporan/25 URL diuji, siklus penuh inboun
 
 Full suite akhir setelah seluruh Tahap 3 di-merge: **508 passed (1538 assertions)**.
 
+## ✅ Revisi P0 Item 4 (2026-09-22): Master Pricing Type — `RateCardMethod` enum jadi master data admin-extensible
+
+Bagian dari 4 revisi P0 yang diminta pemilik project (skema/kontrak bersama A & B, semua sudah dikonfirmasi eksplisit sebelum dikerjakan — lihat `.claude/plans/harmonic-sprouting-ember.md` untuk rencana lengkap 4 item & urutan pengerjaan). Item 4 dikerjakan lebih dulu (refactor-only, rendah risiko) karena Item 3 (billing bulan kalender) bergantung padanya — belum dikerjakan di sesi ini.
+
+**Perubahan**: `rate_cards.metode` (enum tetap `App\RateCardMethod`, 3 nilai hardcode) diganti `pricing_type_id` — FK ke tabel baru `pricing_types` (`nama`, `unit`, `billing_basis`, `qty_basis`, `minimum_hari`). Admin sekarang bisa tambah jenis tarif sendiri lewat Resource baru "Jenis Tarif" (menu ke-19, di luar 18 layar asli prd.md §8 — disengaja, lihat `SidebarStructureTest`). `billing_basis` (`period_based`/`per_event_per_day`) & `qty_basis` (`flat`/`net_kg`) TETAP dibatasi 2 nilai masing-masing — itu diskriminator mesin hitung di `InvoiceGenerationService`, bukan formula bebas; cuma ada 2 mesin hitung nyata di kode. `RateCardMethod` enum **dihapus total** (bukan dipertahankan sebagai alias) — semua pemakai (6 file produksi + 1 seeder + 9 test) diganti.
+
+**Migrasi 3 pricing type lama** (Per Palet/Periode 30 Hari, Per Kg/Hari, Per Kg/Periode 30 Hari) diseed langsung di migration `create_pricing_types_table` (bukan seeder terpisah) — jamin konsisten di semua environment (dev/test/staging/prod) tanpa perlu ingat jalankan seeder manual. Migration kedua (`add_pricing_type_id_to_rate_cards_table`) backfill `rate_cards` lama by name-match, lalu drop kolom `metode` — staged (nullable dulu, NOT NULL setelah backfill) supaya aman dijalankan di database yang sudah ada data riil nanti, bukan cuma database kosong. **Kolom `minimum_hari` disiapkan di skema tapi logikanya SENGAJA belum diimplementasikan** — catatan revisi asli item 4 menyebut ini "prasyarat item 9/10", tapi item 9/10 di daftar yang sama ternyata FEFO & Tanda Terima (tidak cocok) — kemungkinan rujukan silang dari draft lama, ditahan sampai speknya jelas.
+
+**Invoice::metode** tetap kolom string biasa (snapshot beku saat generate, sudah begitu sejak awal — lihat entri Master Tarif screen 7 di atas & Review #1 3.3) — sekarang diisi langsung dari `PricingType::nama`, bukan `RateCardMethod::label()`. Efek samping bagus: `InvoiceResource` table column tidak perlu `formatStateUsing()` manual lagi (raw value == label yang sudah manusiawi).
+
+Dikerjakan di git worktree terpisah (`feat/master-pricing-type`, branch dari `origin/main`) — **BUKAN** langsung di `/home/faisal/cold-storage` yang di-serve pm2 production, supaya tidak ada window waktu production menyajikan kode WIP (insiden kelas ini sudah pernah terjadi, lihat catatan Fase 0 soal working copy vs pm2 di atas). Full suite: **513 passed (1566 assertions)**, naik dari 509 baseline (+4 test baru `PricingTypeResourceTest`, jumlah lain tetap sama — rewrite fixture, bukan tambah/kurang assertion count net). `SidebarStructureTest` diupdate eksplisit (18→19 menu) karena penambahan menu memang disengaja, bukan regresi.
+
+**Belum dikerjakan** (menunggu review user sebelum lanjut, sesuai kesepakatan "satu item dulu, review, lanjut bertahap"): Item 3 (billing bulan kalender, dibangun di atas `pricing_type_id`/`billing_basis` dari item ini), dan Workstream 1 (identitas Cage permanen + barcode Code128, item 1 & 2 — independen, subsistem berbeda).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

@@ -4,14 +4,15 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\RateCardResource\Pages;
 use App\Models\Customer;
+use App\Models\PricingType;
 use App\Models\Product;
 use App\Models\RateCard;
-use App\RateCardMethod;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Validation\Rules\Unique;
 
 class RateCardResource extends Resource
 {
@@ -47,14 +48,15 @@ class RateCardResource extends Resource
                     })
                     ->searchable()
                     ->nullable(),
-                Forms\Components\Select::make('metode')
-                    ->label('Metode Tagih')
-                    ->options(collect(RateCardMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()]))
+                Forms\Components\Select::make('pricing_type_id')
+                    ->label('Jenis Tarif')
+                    ->relationship('pricingType', 'nama')
+                    ->searchable()
                     ->required()
                     ->unique(
                         table: 'rate_cards',
                         ignoreRecord: true,
-                        modifyRuleUsing: function (\Illuminate\Validation\Rules\Unique $rule, Forms\Get $get) {
+                        modifyRuleUsing: function (Unique $rule, Forms\Get $get) {
                             $productId = $get('product_id');
 
                             return $rule
@@ -65,7 +67,7 @@ class RateCardResource extends Resource
                         },
                     )
                     ->validationMessages([
-                        'unique' => 'Pelanggan ini sudah punya tarif dengan metode & produk yang sama.',
+                        'unique' => 'Pelanggan ini sudah punya tarif dengan jenis tarif & produk yang sama.',
                     ]),
                 Forms\Components\TextInput::make('tarif')
                     ->label('Tarif (Rp)')
@@ -99,9 +101,8 @@ class RateCardResource extends Resource
                     ->label('Produk')
                     ->placeholder('Semua produk')
                     ->searchable(),
-                Tables\Columns\TextColumn::make('metode')
-                    ->label('Metode')
-                    ->formatStateUsing(fn (RateCardMethod $state) => $state->label())
+                Tables\Columns\TextColumn::make('pricingType.nama')
+                    ->label('Jenis Tarif')
                     ->badge(),
                 Tables\Columns\TextColumn::make('tarif')
                     ->label('Tarif')
@@ -118,8 +119,9 @@ class RateCardResource extends Resource
                 Tables\Filters\SelectFilter::make('customer_id')
                     ->label('Pelanggan')
                     ->options(fn () => Customer::query()->pluck('nama', 'id')),
-                Tables\Filters\SelectFilter::make('metode')
-                    ->options(collect(RateCardMethod::cases())->mapWithKeys(fn ($m) => [$m->value => $m->label()])),
+                Tables\Filters\SelectFilter::make('pricing_type_id')
+                    ->label('Jenis Tarif')
+                    ->options(fn () => PricingType::query()->pluck('nama', 'id')),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

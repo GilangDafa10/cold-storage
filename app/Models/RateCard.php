@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\RateCardMethod;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,7 +10,7 @@ class RateCard extends Model
     protected $fillable = [
         'customer_id',
         'product_id',
-        'metode',
+        'pricing_type_id',
         'tarif',
         'minimum',
         'biaya_handling',
@@ -20,7 +19,6 @@ class RateCard extends Model
     protected function casts(): array
     {
         return [
-            'metode' => RateCardMethod::class,
             'tarif' => 'decimal:2',
             'minimum' => 'decimal:2',
             'biaya_handling' => 'decimal:2',
@@ -35,5 +33,10 @@ class RateCard extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function pricingType(): BelongsTo
+    {
+        return $this->belongsTo(PricingType::class);
     }
 }
