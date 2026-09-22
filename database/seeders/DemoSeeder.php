@@ -44,10 +44,15 @@ class DemoSeeder extends Seeder
         // (mis. FIFO/PartialPickService melempar exception), semua rollback
         // bersih, tidak menyisakan data demo setengah jadi di production.
         DB::transaction(function () {
+            $this->seedDemoUsers();
+
+            // Ditunda sampai setelah seedDemoUsers(): di DB yang benar-benar
+            // kosong (belum ada `cold@getcore.id` Supervisor manual) fallback
+            // User::first() butuh user demo di atas sudah ada dulu, kalau
+            // tidak $actor tetap null dan seedCages()/seedOutboundFlow() (yang
+            // mewajibkan tipe User non-null) melempar TypeError.
             $actor = User::where('role', UserRole::SUPERVISOR->value)->first()
                 ?? User::first();
-
-            $this->seedDemoUsers();
 
             $customers = $this->seedCustomers();
             $products = $this->seedProducts($customers);
