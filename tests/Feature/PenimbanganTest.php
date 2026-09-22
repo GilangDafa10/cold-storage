@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\Penimbangan;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\CageAssetIdGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -29,20 +31,24 @@ class PenimbanganTest extends TestCase
      * nama polos di daftar pilihan -- tare baru kelihatan SETELAH
      * dipilih (helperText). Operator bisa salah pilih dulu baru sadar
      * tare-nya tidak sesuai. Tare sekarang ikut di label tiap opsi.
+     *
+     * Revisi P0 Item 1 (2026-09-22): dropdown Jenis Palet manual sudah
+     * diganti TextInput "Scan/Ketik Kode Cage" (identitas ASET permanen)
+     * -- jenis palet & tare tidak lagi dipilih, tapi terisi OTOMATIS dari
+     * aset yang discan/diketik. Test ini menguji intent yang sama (tare
+     * langsung kelihatan, tidak perlu langkah manual tambahan) lewat
+     * jalur baru: helper text field itu.
      */
-    public function test_pallet_type_dropdown_options_show_tare_weight(): void
+    public function test_scanning_cage_asset_kode_shows_pallet_type_and_tare(): void
     {
         $this->actingAs(User::factory()->create());
 
-        PalletType::create(['nama' => 'Palet Kayu Standar', 'tare_kg' => 20]);
-        PalletType::create(['nama' => 'Palet Plastik Food Grade', 'tare_kg' => 15]);
+        $pallet = PalletType::create(['nama' => 'Palet Kayu Standar', 'tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'A-0001', 'barcode' => 'A-0001', 'pallet_type_id' => $pallet->id]);
 
-        // tare_kg di-cast decimal:2 (App\Models\PalletType) -- "20.00",
-        // bukan "20", sama persis format yang sudah dipakai helperText
-        // yang sudah ada di bawah select ini.
         Livewire::test(Penimbangan::class)
-            ->assertSee('Palet Kayu Standar (Tare: 20.00 kg)')
-            ->assertSee('Palet Plastik Food Grade (Tare: 15.00 kg)');
+            ->fillForm(['cage_asset_kode' => $asset->kode])
+            ->assertSee('Jenis Palet: Palet Kayu Standar — Tare: 20.00 kg');
     }
 
     public function test_one_inbound_order_can_generate_20_cages_with_two_pallet_types_and_print_label(): void
@@ -53,18 +59,23 @@ class PenimbanganTest extends TestCase
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
 
-        $palletKayu = PalletType::create(['nama' => 'Palet Kayu', 'tare_kg' => 25]);
-        $palletPlastik = PalletType::create(['nama' => 'Palet Plastik', 'tare_kg' => 18]);
+        $palletKayu = PalletType::create(['nama' => 'Palet Kayu', 'letter_prefix' => 'A', 'tare_kg' => 25]);
+        $palletPlastik = PalletType::create(['nama' => 'Palet Plastik', 'letter_prefix' => 'B', 'tare_kg' => 18]);
 
-        for ($i = 1; $i <= 20; $i++) {
-            $pallet = $i % 2 === 0 ? $palletKayu : $palletPlastik;
+        // Revisi P0 Item 1: cage asset didaftarkan SEKALI (generate-massal
+        // sebelum inbound), baru discan satu-satu ke Penimbangan -- bukan
+        // lagi pilih jenis palet manual per cage.
+        $kayuAssets = app(CageAssetIdGenerator::class)->generateBatch($palletKayu, 10);
+        $plastikAssets = app(CageAssetIdGenerator::class)->generateBatch($palletPlastik, 10);
+        $assets = $kayuAssets->concat($plastikAssets);
 
+        foreach ($assets as $asset) {
             Livewire::test(Penimbangan::class)
                 ->fillForm([
                     'inbound_id' => $order->id,
                     'product_id' => $product->id,
                     'jumlah_dus' => 10,
-                    'pallet_type_id' => $pallet->id,
+                    'cage_asset_kode' => $asset->kode,
                     'gross_kg' => 220,
                     'lot_no' => 'LOT-1',
                     'stock_status' => 'Normal',
@@ -73,7 +84,7 @@ class PenimbanganTest extends TestCase
                 ->assertHasNoFormErrors();
         }
 
-        $cages = Cage::where('inbound_id', $order->id)->orderBy('cage_id')->get();
+        $cages = Cage::where('inbound_id', $order->id)->with('cageAsset')->get()->sortBy('cage_id')->values();
 
         $this->assertCount(20, $cages, '1 container harus bisa generate 20 cage');
         $this->assertEquals(20, $cages->pluck('cage_id')->unique()->count(), 'Semua Cage ID harus unik');
@@ -94,10 +105,58 @@ class PenimbanganTest extends TestCase
         // pertama dibuat (semua cage baru masih PENDING, belum di-putaway).
         $this->assertEquals('proses', $order->fresh()->status);
 
-        // Cetak label untuk salah satu cage -> PDF valid (screen 11).
-        $response = $this->get(route('cages.label', $cages->first()));
+        // Cetak label untuk salah satu cage asset -> PDF valid (screen 11).
+        // Revisi P0 Item 1 & 2: label sekarang dicetak dari CageAsset
+        // (identitas permanen), bukan lagi Cage (siklus isi).
+        $response = $this->get(route('cage-assets.label', $cages->first()->cage_asset_id));
         $response->assertOk();
         $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+    }
+
+    /**
+     * Revisi P0 Item 1 (2026-09-22): cage asset yang sudah punya siklus isi
+     * aktif (belum di-gate-out) TIDAK BOLEH dipakai untuk inbound baru --
+     * satu asset fisik cuma boleh punya SATU isi aktif sekaligus. Ditest
+     * lewat dua submit form berurutan (bukan cuma unit test service) untuk
+     * membuktikan penolakannya benar-benar sampai ke pengguna form.
+     */
+    public function test_scanning_an_already_filled_cage_asset_is_rejected(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $customer = Customer::create(['kode' => 'CUST3', 'nama' => 'PT Uji 3']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'status' => 'proses']);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'letter_prefix' => 'Z', 'tare_kg' => 20]);
+        $asset = app(CageAssetIdGenerator::class)->generate($pallet);
+        $cageAsset = CageAsset::create(['kode' => $asset, 'barcode' => $asset, 'pallet_type_id' => $pallet->id]);
+
+        Livewire::test(Penimbangan::class)
+            ->fillForm([
+                'inbound_id' => $order->id,
+                'product_id' => $product->id,
+                'jumlah_dus' => 10,
+                'cage_asset_kode' => $cageAsset->kode,
+                'gross_kg' => 220,
+                'lot_no' => 'LOT-A',
+                'stock_status' => 'Normal',
+            ])
+            ->call('create');
+
+        // Scan asset yang sama lagi -- harus ditolak, bukan bikin cage kedua.
+        Livewire::test(Penimbangan::class)
+            ->fillForm([
+                'inbound_id' => $order->id,
+                'product_id' => $product->id,
+                'jumlah_dus' => 5,
+                'cage_asset_kode' => $cageAsset->kode,
+                'gross_kg' => 100,
+                'lot_no' => 'LOT-B',
+                'stock_status' => 'Normal',
+            ])
+            ->call('create');
+
+        $this->assertSame(1, Cage::where('cage_asset_id', $cageAsset->id)->count(), 'tidak boleh ada cage kedua untuk asset yang sama');
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -37,10 +38,10 @@ class GateOutServiceTest extends TestCase
         $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'A-01-1', 'chamber' => 'A']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-1', 'barcode' => 'CG-TEST-1', 'pallet_type_id' => $palletType->id]);
 
         $cage = Cage::create([
-            'cage_id' => 'CG-TEST-1',
-            'barcode' => 'CG-TEST-1',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,
@@ -124,10 +125,10 @@ class GateOutServiceTest extends TestCase
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cageAsset = CageAsset::create(['kode' => 'CG-PARTIAL-OUT', 'barcode' => 'CG-PARTIAL-OUT', 'pallet_type_id' => $palletType->id]);
 
         Cage::create([
-            'cage_id' => 'CG-PARTIAL-OUT',
-            'barcode' => 'CG-PARTIAL-OUT',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Filament\Pages\ScanGateOut;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -36,10 +37,10 @@ class ScanGateOutTest extends TestCase
         $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'A-01-1', 'chamber' => 'A']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-1', 'barcode' => 'CG-TEST-1', 'pallet_type_id' => $palletType->id]);
 
         $cage = Cage::create([
-            'cage_id' => 'CG-TEST-1',
-            'barcode' => 'CG-TEST-1',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,
@@ -95,9 +96,10 @@ class ScanGateOutTest extends TestCase
         // Sisa 10 dus MASIH tersimpan di A-01-1 -- 15 dus lainnya sudah
         // dipick & mau naik truk (kasus persis R2: CG-260820-0001 di
         // review, ambil 15 dari 25 dus).
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-1', 'barcode' => 'CG-TEST-1', 'pallet_type_id' => $palletType->id]);
+
         $cage = Cage::create([
-            'cage_id' => 'CG-TEST-1',
-            'barcode' => 'CG-TEST-1',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,

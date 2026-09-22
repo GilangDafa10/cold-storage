@@ -8,6 +8,7 @@ use App\Filament\Pages\Penimbangan;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\PalletTypeResource;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -51,10 +52,10 @@ class DecimalFormatConsistencyTest extends TestCase
         $pallet = PalletType::create(['nama' => 'Palet '.rand(100000, 999999), 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'LOC-'.rand(100000, 999999), 'chamber' => 'A']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-'.rand(1000000, 9999999), 'barcode' => 'CG-'.rand(1000000, 9999999), 'pallet_type_id' => $pallet->id]);
 
         return Cage::create([
-            'cage_id' => 'CG-'.rand(1000000, 9999999),
-            'barcode' => 'CG-'.rand(1000000, 9999999),
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $order->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,
@@ -141,12 +142,13 @@ class DecimalFormatConsistencyTest extends TestCase
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $cageAsset = CageAsset::create(['kode' => 'A-0001', 'barcode' => 'A-0001', 'pallet_type_id' => $pallet->id]);
 
         Livewire::test(Penimbangan::class)
             ->fillForm([
                 'inbound_id' => $order->id,
                 'product_id' => $product->id,
-                'pallet_type_id' => $pallet->id,
+                'cage_asset_kode' => $cageAsset->kode,
                 'gross_kg' => 215.5,
             ])
             ->assertSee('195.50 kg (= 215.50 − 20.00)');

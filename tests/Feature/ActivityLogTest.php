@@ -6,6 +6,7 @@ use App\Filament\Pages\Penimbangan;
 use App\Filament\Pages\ScanPutaway;
 use App\Models\ActivityLog;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -34,15 +35,16 @@ class ActivityLogTest extends TestCase
 
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
-        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'letter_prefix' => 'A', 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cageAsset = CageAsset::create(['kode' => 'A-0001', 'barcode' => 'A-0001', 'pallet_type_id' => $pallet->id]);
 
         Livewire::test(Penimbangan::class)
             ->fillForm([
                 'inbound_id' => $order->id,
                 'product_id' => $product->id,
                 'jumlah_dus' => 10,
-                'pallet_type_id' => $pallet->id,
+                'cage_asset_kode' => $cageAsset->kode,
                 'gross_kg' => 120,
                 'lot_no' => 'LOT-1',
                 'stock_status' => 'Normal',
@@ -70,12 +72,13 @@ class ActivityLogTest extends TestCase
 
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
-        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'letter_prefix' => 'A', 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'LOC-01', 'chamber' => 'A']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-1', 'barcode' => 'CG-1', 'pallet_type_id' => $pallet->id]);
 
         $cage = Cage::create([
-            'cage_id' => 'CG-1', 'barcode' => 'CG-1',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $order->id, 'product_id' => $product->id, 'customer_id' => $customer->id,
             'lot_no' => 'LOT-1', 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10,
             'pallet_type_id' => $pallet->id, 'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100,
@@ -105,12 +108,13 @@ class ActivityLogTest extends TestCase
 
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
-        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'letter_prefix' => 'A', 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'LOC-01', 'chamber' => 'A']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-1', 'barcode' => 'CG-1', 'pallet_type_id' => $pallet->id]);
 
         Cage::create([
-            'cage_id' => 'CG-1', 'barcode' => 'CG-1',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $order->id, 'product_id' => $product->id, 'customer_id' => $customer->id,
             'lot_no' => 'LOT-1', 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10,
             'pallet_type_id' => $pallet->id, 'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100,

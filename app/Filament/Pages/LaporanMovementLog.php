@@ -82,7 +82,7 @@ class LaporanMovementLog extends Page implements HasTable
 
     public static function reportQuery(): Builder
     {
-        return StockMovement::query()->with(['cage.product', 'cage.customer', 'user']);
+        return StockMovement::query()->with(['cage.product', 'cage.customer', 'cage.cageAsset', 'user']);
     }
 
     /**
@@ -122,7 +122,8 @@ class LaporanMovementLog extends Page implements HasTable
             ->query(fn () => static::reportQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
-                Tables\Columns\TextColumn::make('cage.cage_id')->label('Cage Number')->fontFamily('mono')->searchable(),
+                Tables\Columns\TextColumn::make('cage.cage_id')->label('Cage Number')->fontFamily('mono')
+                    ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cage.cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('cage.customer.nama')->label('Pelanggan')->sortable(),
                 Tables\Columns\TextColumn::make('cage.product.kode')->label('Produk'),
                 Tables\Columns\TextColumn::make('tipe')
@@ -179,7 +180,7 @@ class LaporanMovementLog extends Page implements HasTable
                     )),
                 Tables\Filters\SelectFilter::make('cage_id')
                     ->label('Cage')
-                    ->options(fn () => Cage::pluck('cage_id', 'id')),
+                    ->options(fn () => Cage::with('cageAsset')->get()->mapWithKeys(fn (Cage $cage) => [$cage->id => $cage->cage_id])),
                 Tables\Filters\SelectFilter::make('tipe')
                     ->label('Tipe')
                     ->options([

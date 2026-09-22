@@ -7,6 +7,7 @@ use App\Filament\Pages\ScanGateOut;
 use App\Filament\Pages\ScanPick;
 use App\Filament\Pages\ScanPutaway;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -168,6 +169,7 @@ class BarcodeScanInputComponentTest extends TestCase
      * literal "@if($status === 'error') dkk" -- Blade TIDAK tahu itu
      * cuma teks dalam komentar JS, `@if(` yang diikuti tanda kurung
      * buka PERSIS pola directive @if sungguhan, jadi Blade membuka blok
+     *
      * @if beneran di titik itu dan baru menutupnya di @endif ASLI yang
      * jauh di bawah (punya blok `@if ($message)`) -- merusak parsing
      * SEMUA yang ada di antaranya, termasuk @class/@style. Test lama di
@@ -287,9 +289,10 @@ class BarcodeScanInputComponentTest extends TestCase
         $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'A-01-1', 'chamber' => 'A', 'baris' => '01', 'level' => '1']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-0001', 'barcode' => 'CG-TEST-0001', 'pallet_type_id' => $pallet->id]);
 
         $cage = Cage::create([
-            'cage_id' => 'CG-TEST-0001', 'barcode' => 'CG-TEST-0001', 'inbound_id' => $order->id,
+            'cage_asset_id' => $cageAsset->id, 'inbound_id' => $order->id,
             'product_id' => $product->id, 'customer_id' => $customer->id,
             'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10, 'pallet_type_id' => $pallet->id,
             'gross_kg' => 220, 'tare_kg' => 20, 'net_kg' => 200, 'lot_no' => 'LOT1',
@@ -318,9 +321,10 @@ class BarcodeScanInputComponentTest extends TestCase
         $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'A-01-1', 'chamber' => 'A', 'baris' => '01', 'level' => '1']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-0001', 'barcode' => 'CG-TEST-0001', 'pallet_type_id' => $pallet->id]);
 
         $cage = Cage::create([
-            'cage_id' => 'CG-TEST-0001', 'barcode' => 'CG-TEST-0001', 'inbound_id' => $inbound->id,
+            'cage_asset_id' => $cageAsset->id, 'inbound_id' => $inbound->id,
             'product_id' => $product->id, 'customer_id' => $customer->id,
             'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10, 'pallet_type_id' => $pallet->id,
             'gross_kg' => 220, 'tare_kg' => 20, 'net_kg' => 200, 'lot_no' => 'LOT1',
@@ -354,9 +358,10 @@ class BarcodeScanInputComponentTest extends TestCase
         $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'A-01-1', 'chamber' => 'A', 'baris' => '01', 'level' => '1']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-0001', 'barcode' => 'CG-TEST-0001', 'pallet_type_id' => $pallet->id]);
 
         $cage = Cage::create([
-            'cage_id' => 'CG-TEST-0001', 'barcode' => 'CG-TEST-0001', 'inbound_id' => $inbound->id,
+            'cage_asset_id' => $cageAsset->id, 'inbound_id' => $inbound->id,
             'product_id' => $product->id, 'customer_id' => $customer->id,
             'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10, 'pallet_type_id' => $pallet->id,
             'gross_kg' => 220, 'tare_kg' => 20, 'net_kg' => 200, 'lot_no' => 'LOT1',

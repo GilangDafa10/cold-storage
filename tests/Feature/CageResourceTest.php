@@ -11,6 +11,7 @@ use App\Filament\Resources\InboundOrderResource;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use App\Filament\Resources\InboundOrderResource\RelationManagers\CagesRelationManager;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
@@ -41,9 +42,10 @@ class CageResourceTest extends TestCase
 
         unset($overrides['customer'], $overrides['product'], $overrides['inboundOrder']);
 
+        $cageAsset = CageAsset::create(['kode' => 'CG-'.rand(100000, 999999), 'barcode' => 'CG-'.rand(100000, 999999), 'pallet_type_id' => $pallet->id]);
+
         $defaults = [
-            'cage_id' => 'CG-'.rand(100000, 999999),
-            'barcode' => 'CG-'.rand(100000, 999999),
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $order->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,
@@ -96,7 +98,7 @@ class CageResourceTest extends TestCase
         $cage = $this->makeCage();
 
         Livewire::test(ListCages::class)
-            ->assertTableActionHasUrl('cetakLabel', route('cages.label', $cage), record: $cage);
+            ->assertTableActionHasUrl('cetakLabel', route('cage-assets.label', $cage->cage_asset_id), record: $cage);
     }
 
     public function test_customer_filter_narrows_results(): void

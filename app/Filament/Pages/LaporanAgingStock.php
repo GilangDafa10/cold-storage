@@ -15,6 +15,7 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Laporan Aging Stock (bagian dari screen 17, prd.md §5.5) — umur simpan
@@ -69,7 +70,8 @@ class LaporanAgingStock extends Page implements HasTable
         return $table
             ->query(fn () => LaporanStockByLocation::reportQuery())
             ->columns([
-                Tables\Columns\TextColumn::make('cage_id')->label('Cage Number')->searchable()->fontFamily('mono'),
+                Tables\Columns\TextColumn::make('cage_id')->label('Cage Number')->fontFamily('mono')
+                    ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('product.kode')->label('Product')->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
                 Tables\Columns\TextColumn::make('location.kode')->label('Location'),

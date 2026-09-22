@@ -1,0 +1,59 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\CageAssetResource\Pages\ListCageAssets;
+use App\Models\CageAsset;
+use App\Models\PalletType;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * Revisi P0 Item 1 (2026-09-22): identitas cage jadi ASET PERMANEN,
+ * didaftarkan lewat Master Data "Cage Asset" -- ini resource barunya
+ * (CRUD + action header "Generate Massal", kebutuhan eksplisit user
+ * untuk instalasi awal / tambah armada cage sekaligus banyak).
+ */
+class CageAssetResourceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_generate_massal_creates_sequential_kode_per_pallet_type(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $pt = PalletType::create(['nama' => 'Test Pallet', 'letter_prefix' => 'C', 'tare_kg' => 20]);
+
+        Livewire::test(ListCageAssets::class)
+            ->callTableAction('generateMassal', data: ['pallet_type_id' => $pt->id, 'jumlah' => 3]);
+
+        $this->assertSame(3, CageAsset::where('pallet_type_id', $pt->id)->count());
+        $this->assertSame(
+            ['C-0001', 'C-0002', 'C-0003'],
+            CageAsset::where('pallet_type_id', $pt->id)->orderBy('kode')->pluck('kode')->all(),
+        );
+    }
+
+    /**
+     * Sequence per HURUF (per jenis palet), bukan global -- generate massal
+     * untuk jenis palet kedua tidak boleh melanjutkan nomor jenis palet
+     * pertama.
+     */
+    public function test_generate_massal_sequence_resets_per_pallet_type(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $ptA = PalletType::create(['nama' => 'Palet A', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        $ptB = PalletType::create(['nama' => 'Palet B', 'letter_prefix' => 'B', 'tare_kg' => 15]);
+
+        Livewire::test(ListCageAssets::class)
+            ->callTableAction('generateMassal', data: ['pallet_type_id' => $ptA->id, 'jumlah' => 2]);
+        Livewire::test(ListCageAssets::class)
+            ->callTableAction('generateMassal', data: ['pallet_type_id' => $ptB->id, 'jumlah' => 2]);
+
+        $this->assertSame(['A-0001', 'A-0002'], CageAsset::where('pallet_type_id', $ptA->id)->orderBy('kode')->pluck('kode')->all());
+        $this->assertSame(['B-0001', 'B-0002'], CageAsset::where('pallet_type_id', $ptB->id)->orderBy('kode')->pluck('kode')->all());
+    }
+}

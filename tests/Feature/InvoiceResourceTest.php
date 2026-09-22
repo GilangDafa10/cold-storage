@@ -9,6 +9,7 @@ use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
 use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
@@ -39,9 +40,10 @@ class InvoiceResourceTest extends TestCase
         $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
 
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-1', 'barcode' => 'CG-TEST-1', 'pallet_type_id' => $palletType->id]);
+
         Cage::create([
-            'cage_id' => 'CG-TEST-1',
-            'barcode' => 'CG-TEST-1',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $product->id,
             'customer_id' => $this->customer->id,
@@ -95,7 +97,7 @@ class InvoiceResourceTest extends TestCase
 
         $invoice = Invoice::firstOrFail();
         $line = $invoice->lines()->firstOrFail();
-        $cage = Cage::where('cage_id', 'CG-TEST-1')->firstOrFail();
+        $cage = Cage::whereHas('cageAsset', fn ($q) => $q->where('kode', 'CG-TEST-1'))->firstOrFail();
 
         $this->assertSame($cage->id, $line->sourceCage()?->id);
 

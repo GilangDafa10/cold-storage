@@ -38,12 +38,22 @@ class GateOutService
     {
         return DB::transaction(function () use ($barcode, $user) {
             // Revisi P0 Item 1 (2026-09-22): resolve asset dulu (identitas
-            // permanen), baru cari isi aktifnya DENGAN lock -- lockForUpdate()
-            // harus tetap di baris `cages` (bukan `cage_assets`), itu yang
-            // statusnya berubah di method ini, bukan asetnya.
+            // permanen), baru cari isi TERBARUNYA (siklus saat ini) DENGAN
+            // lock -- lockForUpdate() harus tetap di baris `cages` (bukan
+            // `cage_assets`), itu yang statusnya berubah di method ini,
+            // bukan asetnya. SENGAJA TIDAK difilter whereNotIn(OUT): kalau
+            // difilter, scan KEDUA pada cage yang barusan gate-out (status
+            // sudah OUT) tidak akan menemukan baris cage-nya sama sekali
+            // (bukan cuma cage OUT yang tersaring, TIDAK ADA cage lain buat
+            // asset ini yang aktif untuk ditemukan sebagai gantinya) --
+            // jatuh ke 'not-found' ("barcode tidak ditemukan") alih-alih
+            // 'already-out' di bawah. Karena Penimbangan menjamin satu asset
+            // cuma punya SATU cage aktif sekaligus (lihat isAvailable()),
+            // baris TERBARU untuk asset ini SELALU siklus yang sedang
+            // relevan, aktif maupun baru saja OUT.
             $asset = app(CageLookupService::class)->findAsset($barcode);
             $cage = $asset
-                ? Cage::where('cage_asset_id', $asset->id)->whereNotIn('status', [CageStatus::OUT->value])->lockForUpdate()->latest('id')->first()
+                ? Cage::where('cage_asset_id', $asset->id)->lockForUpdate()->latest('id')->first()
                 : null;
 
             if (! $cage) {

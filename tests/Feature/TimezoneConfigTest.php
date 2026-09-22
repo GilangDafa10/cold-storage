@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Filament\Pages\Penimbangan;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
@@ -51,15 +52,16 @@ class TimezoneConfigTest extends TestCase
 
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
-        $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $palletType = PalletType::create(['nama' => 'Palet Uji', 'letter_prefix' => 'A', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cageAsset = CageAsset::create(['kode' => 'A-0001', 'barcode' => 'A-0001', 'pallet_type_id' => $palletType->id]);
 
         Livewire::test(Penimbangan::class)
             ->fillForm([
                 'inbound_id' => $inbound->id,
                 'product_id' => $product->id,
                 'jumlah_dus' => 10,
-                'pallet_type_id' => $palletType->id,
+                'cage_asset_kode' => $cageAsset->kode,
                 'gross_kg' => 220,
                 'lot_no' => 'LOT-TZ',
                 'stock_status' => 'Normal',

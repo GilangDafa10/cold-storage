@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -51,10 +52,10 @@ class OutboundOrderStatusSyncTest extends TestCase
         $palletType = PalletType::create(['nama' => "Palet {$seq}", 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => "A-01-{$seq}", 'chamber' => 'A']);
+        $cageAsset = CageAsset::create(['kode' => "CG-TEST-{$seq}", 'barcode' => "CG-TEST-{$seq}", 'pallet_type_id' => $palletType->id]);
 
         return Cage::create(array_merge([
-            'cage_id' => "CG-TEST-{$seq}",
-            'barcode' => "CG-TEST-{$seq}",
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $this->product->id,
             'customer_id' => $this->customer->id,

@@ -110,7 +110,7 @@ class LaporanStockByLocation extends Page implements HasTable
     {
         return Cage::query()
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED])
-            ->with(['product', 'customer', 'location', 'palletType', 'inboundOrder']);
+            ->with(['product', 'customer', 'location', 'palletType', 'inboundOrder', 'cageAsset']);
     }
 
     public function table(Table $table): Table
@@ -125,7 +125,8 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('qty_available')
                     ->label('QTY Available')
                     ->state(fn (Cage $record) => $record->stock_status === 'Normal' ? $record->jumlah_dus_sisa : 0),
-                Tables\Columns\TextColumn::make('cage_id')->label('Cage/Pallet Number')->searchable()->fontFamily('mono'),
+                Tables\Columns\TextColumn::make('cage_id')->label('Cage/Pallet Number')->fontFamily('mono')
+                    ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('location.kode')->label('Location')->sortable(),
                 Tables\Columns\TextColumn::make('product.uom')->label('UOM'),
                 Tables\Columns\TextColumn::make('stock_status')

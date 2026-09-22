@@ -26,6 +26,7 @@ class CagesRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('cage_id')
+            ->modifyQueryUsing(fn ($query) => $query->with('cageAsset'))
             ->columns([
                 Tables\Columns\TextColumn::make('cage_id')
                     ->label('Cage ID')

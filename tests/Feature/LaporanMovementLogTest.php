@@ -4,10 +4,14 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\LaporanMovementLog;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
+use App\Models\OutboundLine;
+use App\Models\OutboundOrder;
 use App\Models\PalletType;
+use App\Models\Pick;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -33,10 +37,10 @@ class LaporanMovementLogTest extends TestCase
         $pallet = PalletType::create(['nama' => 'Palet '.rand(100000, 999999), 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'LOC-'.rand(100000, 999999), 'chamber' => 'A']);
+        $cageAsset = CageAsset::create(['kode' => 'CG-'.rand(1000000, 9999999), 'barcode' => 'CG-'.rand(1000000, 9999999), 'pallet_type_id' => $pallet->id]);
 
         $cage = Cage::create([
-            'cage_id' => 'CG-'.rand(1000000, 9999999),
-            'barcode' => 'CG-'.rand(1000000, 9999999),
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $order->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,
@@ -95,14 +99,14 @@ class LaporanMovementLogTest extends TestCase
         $this->assertSame($order->no, $movementIn->referenceLabel());
         $this->assertStringStartsWith('IN-', $movementIn->referenceLabel());
 
-        $outboundOrder = \App\Models\OutboundOrder::create([
+        $outboundOrder = OutboundOrder::create([
             'customer_id' => $order->customer_id, 'tanggal' => now(),
             'tujuan' => 'Uji', 'no_kendaraan' => 'B 1 UJI', 'status' => 'proses',
         ]);
-        $outboundLine = \App\Models\OutboundLine::create([
+        $outboundLine = OutboundLine::create([
             'outbound_id' => $outboundOrder->id, 'product_id' => $product->id, 'qty_diminta' => 1, 'uom' => 'dus',
         ]);
-        $pick = \App\Models\Pick::create([
+        $pick = Pick::create([
             'outbound_id' => $outboundOrder->id, 'outbound_line_id' => $outboundLine->id, 'cage_id' => $cage->id,
             'dus_rencana' => 1,
         ]);

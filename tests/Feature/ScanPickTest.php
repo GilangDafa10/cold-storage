@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Filament\Pages\ScanPick;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -41,9 +42,10 @@ class ScanPickTest extends TestCase
         $inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
         $location = Location::create(['kode' => 'A-01-1', 'chamber' => 'A']);
 
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-1', 'barcode' => 'CG-TEST-1', 'pallet_type_id' => $palletType->id]);
+
         $this->cage = Cage::create([
-            'cage_id' => 'CG-TEST-1',
-            'barcode' => 'CG-TEST-1',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $product->id,
             'customer_id' => $this->customer->id,

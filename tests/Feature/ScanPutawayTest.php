@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\CageResource;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -41,8 +42,10 @@ class ScanPutawayTest extends TestCase
         $this->suggested = Location::create(['kode' => 'A-01-1', 'chamber' => 'A', 'baris' => '01', 'level' => '1']);
         $this->other = Location::create(['kode' => 'B-01-1', 'chamber' => 'B', 'baris' => '01', 'level' => '1']);
 
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-0001', 'barcode' => 'CG-TEST-0001', 'pallet_type_id' => $pallet->id]);
+
         $this->cage = Cage::create([
-            'cage_id' => 'CG-TEST-0001', 'barcode' => 'CG-TEST-0001', 'inbound_id' => $order->id,
+            'cage_asset_id' => $cageAsset->id, 'inbound_id' => $order->id,
             'product_id' => $product->id, 'customer_id' => $customer->id,
             'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10, 'pallet_type_id' => $pallet->id,
             'gross_kg' => 220, 'tare_kg' => 20, 'net_kg' => 200, 'lot_no' => 'LOT1',
@@ -150,8 +153,9 @@ class ScanPutawayTest extends TestCase
         $this->suggested->update(['kapasitas' => 1]);
 
         // Isi lokasi disarankan dengan cage lain yang sudah STORED di sana.
+        $otherCageAsset = CageAsset::create(['kode' => 'CG-TEST-0002', 'barcode' => 'CG-TEST-0002', 'pallet_type_id' => $this->cage->pallet_type_id]);
         Cage::create([
-            'cage_id' => 'CG-TEST-0002', 'barcode' => 'CG-TEST-0002', 'inbound_id' => $this->cage->inbound_id,
+            'cage_asset_id' => $otherCageAsset->id, 'inbound_id' => $this->cage->inbound_id,
             'product_id' => $this->cage->product_id, 'customer_id' => $this->cage->customer_id,
             'jumlah_dus_awal' => 5, 'jumlah_dus_sisa' => 5, 'pallet_type_id' => $this->cage->pallet_type_id,
             'gross_kg' => 100, 'tare_kg' => 20, 'net_kg' => 80, 'lot_no' => 'LOT2',

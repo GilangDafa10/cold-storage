@@ -11,9 +11,11 @@ use App\Filament\Resources\CustomerResource;
 use App\Filament\Resources\RateCardResource;
 use App\Filament\Resources\UserResource;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
+use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -94,17 +96,18 @@ class RoleAccessTest extends TestCase
     {
         $driver = User::factory()->forkliftDriver()->create();
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
-        $product = \App\Models\Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-1', 'barcode' => 'CG-TEST-1', 'pallet_type_id' => $palletType->id]);
         $cage = Cage::create([
-            'cage_id' => 'CG-TEST-1', 'barcode' => 'CG-TEST-1', 'inbound_id' => $inbound->id,
+            'cage_asset_id' => $cageAsset->id, 'inbound_id' => $inbound->id,
             'product_id' => $product->id, 'customer_id' => $customer->id, 'jumlah_dus_awal' => 20,
             'jumlah_dus_sisa' => 20, 'pallet_type_id' => $palletType->id, 'gross_kg' => 420,
             'tare_kg' => 20, 'net_kg' => 400, 'lot_no' => 'LOT1', 'status' => CageStatus::STORED->value,
             'tgl_masuk' => now(),
         ]);
 
-        $this->actingAs($driver)->get(route('cages.label', $cage))->assertForbidden();
+        $this->actingAs($driver)->get(route('cage-assets.label', $cageAsset))->assertForbidden();
     }
 }

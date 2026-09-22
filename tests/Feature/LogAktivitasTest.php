@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Pages\LogAktivitas;
 use App\Filament\Pages\Penimbangan;
 use App\Models\ActivityLog;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
@@ -39,12 +40,13 @@ class LogAktivitasTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
-        $pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        $cageAsset = CageAsset::create(['kode' => 'A-0001', 'barcode' => 'A-0001', 'pallet_type_id' => $pallet->id]);
 
         Livewire::test(Penimbangan::class)
             ->fillForm([
                 'inbound_id' => $order->id, 'product_id' => $product->id, 'jumlah_dus' => 5,
-                'pallet_type_id' => $pallet->id, 'gross_kg' => 120, 'lot_no' => 'LOT1', 'stock_status' => 'Normal',
+                'cage_asset_kode' => $cageAsset->kode, 'gross_kg' => 120, 'lot_no' => 'LOT1', 'stock_status' => 'Normal',
             ])
             ->call('create');
 

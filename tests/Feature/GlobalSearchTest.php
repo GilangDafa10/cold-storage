@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
@@ -45,9 +46,14 @@ class GlobalSearchTest extends TestCase
 
         unset($overrides['customer'], $overrides['product'], $overrides['inboundOrder']);
 
+        $kode = $overrides['cage_id'] ?? 'CG-'.rand(100000, 999999);
+        $barcode = $overrides['barcode'] ?? $kode;
+        unset($overrides['cage_id'], $overrides['barcode']);
+
+        $cageAsset = CageAsset::create(['kode' => $kode, 'barcode' => $barcode, 'pallet_type_id' => $pallet->id]);
+
         $defaults = [
-            'cage_id' => 'CG-'.rand(100000, 999999),
-            'barcode' => 'CG-'.rand(100000, 999999),
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $order->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,
