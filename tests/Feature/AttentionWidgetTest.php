@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\Dashboard;
+use App\Filament\Resources\CageResource;
+use App\Filament\Resources\InvoiceResource;
 use App\Filament\Widgets\AttentionWidget;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -11,7 +14,6 @@ use App\Models\Invoice;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
-use App\RateCardMethod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -91,17 +93,17 @@ class AttentionWidgetTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
 
         $older = Invoice::create([
-            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => now()->subMonths(2), 'periode_akhir' => now()->subMonth(),
             'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
         ]);
         Invoice::create([
-            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
             'subtotal' => 200000, 'ppn' => 0, 'total' => 200000, 'status' => 'draft',
         ]);
         Invoice::create([
-            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
             'subtotal' => 300000, 'ppn' => 0, 'total' => 300000, 'status' => 'lunas',
         ]);
@@ -127,13 +129,13 @@ class AttentionWidgetTest extends TestCase
         // periode_akhir LEBIH BARU tapi jatuh_tempo LEBIH DULU -- harus
         // muncul duluan (lebih mendesak ditagih).
         $dueSoonest = Invoice::create([
-            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
             'jatuh_tempo' => now()->subDays(20),
             'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
         ]);
         Invoice::create([
-            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => now()->subMonths(2), 'periode_akhir' => now()->subMonth(),
             'jatuh_tempo' => now()->subDays(5),
             'subtotal' => 200000, 'ppn' => 0, 'total' => 200000, 'status' => 'terbit',
@@ -167,7 +169,7 @@ class AttentionWidgetTest extends TestCase
 
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $invoice = Invoice::create([
-            'customer_id' => $customer->id, 'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
             'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
         ]);
@@ -175,11 +177,11 @@ class AttentionWidgetTest extends TestCase
         $html = Livewire::test(AttentionWidget::class)->html();
 
         $this->assertStringContainsString(
-            \App\Filament\Resources\CageResource::getUrl('view', ['record' => $hold]),
+            CageResource::getUrl('view', ['record' => $hold]),
             $html,
         );
         $this->assertStringContainsString(
-            \App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $invoice]),
+            InvoiceResource::getUrl('edit', ['record' => $invoice]),
             $html,
         );
     }
@@ -229,7 +231,7 @@ class AttentionWidgetTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $response = $this->get(\App\Filament\Pages\Dashboard::getUrl());
+        $response = $this->get(Dashboard::getUrl());
 
         $response->assertOk();
         $response->assertSee('.wms-attention-grid', false);

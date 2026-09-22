@@ -5,7 +5,6 @@ namespace App\Filament\Pages;
 use App\CageStatus;
 use App\Models\Cage;
 use App\Models\RateCard;
-use App\RateCardMethod;
 use App\Services\BillingPeriodCalculator;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
@@ -62,10 +61,10 @@ class LaporanJatuhTempoPeriode extends Page
         $endOfMonth = now()->endOfMonth();
         $calc = new BillingPeriodCalculator;
 
-        $rateCardsByCustomer = RateCard::whereIn('metode', [
-            RateCardMethod::PER_PALET_PERIODE->value,
-            RateCardMethod::PER_KG_PERIODE->value,
-        ])->get()->groupBy('customer_id');
+        $rateCardsByCustomer = RateCard::whereHas('pricingType', fn ($q) => $q->where('billing_basis', 'period_based'))
+            ->with('pricingType')
+            ->get()
+            ->groupBy('customer_id');
 
         if ($rateCardsByCustomer->isEmpty()) {
             return collect();
@@ -113,7 +112,7 @@ class LaporanJatuhTempoPeriode extends Page
                 if ($range['start']->between($startOfMonth, $endOfMonth)) {
                     $results->push([
                         'cage' => $cage,
-                        'metode' => $rateCard->metode,
+                        'pricing_type' => $rateCard->pricingType,
                         'periode_ke' => $periodeKe,
                         'tgl_mulai' => $range['start'],
                         'tgl_selesai' => $range['end'],

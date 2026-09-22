@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Resources\CageResource;
+use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
 use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
@@ -12,10 +13,10 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
 use App\Models\PalletType;
+use App\Models\PricingType;
 use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\User;
-use App\RateCardMethod;
 use App\Services\InvoiceGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -58,7 +59,7 @@ class InvoiceResourceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -197,9 +198,10 @@ class InvoiceResourceTest extends TestCase
         // Review #1 3.3: metode & status dulu tampil mentah
         // ("per_palet_periode", "draft") -- assert label yang benar-benar
         // dilihat user (formatted state), bukan cuma nilai kolom mentah.
-        // Status sudah diperbaiki di commit lain (0482378); metode baru
-        // diperbaiki di sini -- keduanya dites bareng supaya kolom Invoice
-        // ini punya regresi lengkap, bukan cuma yang barusan diubah.
+        // Revisi P0 Item 4 (2026-09-22): Invoice::metode sekarang diisi
+        // LANGSUNG dari PricingType::nama saat generate (sudah berupa
+        // label siap tampil), jadi raw value == formatted value -- beda
+        // dari dulu yang perlu RateCardMethod::from()->label() manual.
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
@@ -207,7 +209,7 @@ class InvoiceResourceTest extends TestCase
             ]);
 
         $invoice = Invoice::firstOrFail();
-        $this->assertSame('per_palet_periode', $invoice->metode);
+        $this->assertSame('Per Palet / Periode 30 Hari', $invoice->metode);
         $this->assertSame('draft', $invoice->status);
 
         Livewire::test(ListInvoices::class)
@@ -335,7 +337,7 @@ class InvoiceResourceTest extends TestCase
             ->assertTableColumnExists('periode_awal');
 
         // Kolom tabel admin -- label header-nya, bukan isi baris.
-        $listHtml = $this->get(\App\Filament\Resources\InvoiceResource::getUrl('index'))->getContent();
+        $listHtml = $this->get(InvoiceResource::getUrl('index'))->getContent();
         $this->assertStringContainsString('Periode Transaksi', $listHtml);
     }
 

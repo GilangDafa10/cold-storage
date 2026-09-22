@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\LaporanJatuhTempoPeriode;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Models\PricingType;
 use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\User;
-use App\RateCardMethod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\App;
@@ -64,14 +65,14 @@ class LocaleFormattingTest extends TestCase
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         RateCard::create([
             'customer_id' => $customer->id,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'),
             'tarif' => 100000,
             'minimum' => 0,
             'biaya_handling' => 0,
         ]);
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => '2026-07-27',
             'periode_akhir' => '2026-08-26',
             'subtotal' => 100000,
@@ -106,7 +107,7 @@ class LocaleFormattingTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => '2026-07-27',
             'periode_akhir' => '2026-08-26',
             'subtotal' => 100000,
@@ -125,7 +126,7 @@ class LocaleFormattingTest extends TestCase
     {
         App::setLocale('id');
 
-        Livewire::test(\App\Filament\Pages\LaporanJatuhTempoPeriode::class)
+        Livewire::test(LaporanJatuhTempoPeriode::class)
             ->assertSee('Agustus 2026')
             ->assertDontSee('August 2026');
     }

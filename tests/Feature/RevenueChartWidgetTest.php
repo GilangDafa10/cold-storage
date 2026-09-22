@@ -6,7 +6,6 @@ use App\Filament\Widgets\RevenueChartWidget;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\User;
-use App\RateCardMethod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -20,7 +19,7 @@ class RevenueChartWidgetTest extends TestCase
     {
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value,
+            'metode' => 'Per Palet / Periode 30 Hari',
             'periode_awal' => now()->toDateString(),
             'periode_akhir' => now()->addMonth()->toDateString(),
             'subtotal' => $total,

@@ -8,10 +8,11 @@ use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
+use App\Models\PricingType;
 use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\User;
-use App\RateCardMethod;
+use App\Services\InvoiceGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -76,7 +77,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -94,7 +95,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-01-01')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -110,10 +111,10 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
-        app(\App\Services\InvoiceGenerationService::class)->generateForCustomer($this->customer, now());
+        app(InvoiceGenerationService::class)->generateForCustomer($this->customer, now());
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
 
@@ -125,7 +126,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'metode' => RateCardMethod::PER_KG_HARI->value, 'tarif' => 100, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Per Kg / Hari')->value('id'), 'tarif' => 100, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -160,7 +161,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         ]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -181,7 +182,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
     {
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $response = $this->get(LaporanJatuhTempoPeriode::getUrl());
@@ -202,7 +203,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $response = $this->get(LaporanJatuhTempoPeriode::getUrl());
@@ -226,7 +227,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
     {
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'metode' => RateCardMethod::PER_PALET_PERIODE->value, 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $response = $this->get(LaporanJatuhTempoPeriode::getUrl());

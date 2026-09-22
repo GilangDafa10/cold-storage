@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\PricingTypeResource\Pages;
+use App\Models\PricingType;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Table;
+
+class PricingTypeResource extends Resource
+{
+    protected static ?string $model = PricingType::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-tag';
+
+    protected static ?string $navigationGroup = 'Master Data';
+
+    protected static ?string $navigationLabel = 'Jenis Tarif';
+
+    protected static ?string $modelLabel = 'Jenis Tarif';
+
+    protected static ?string $pluralModelLabel = 'Jenis Tarif';
+
+    protected static ?int $navigationSort = 5;
+
+    public static function billingBasisOptions(): array
+    {
+        return [
+            'period_based' => 'Berbasis Periode (30 hari)',
+            'per_event_per_day' => 'Per Event / Hari',
+        ];
+    }
+
+    public static function qtyBasisOptions(): array
+    {
+        return [
+            'flat' => 'Flat (1 per cage)',
+            'net_kg' => 'Berat Bersih (kg)',
+        ];
+    }
+
+    public static function form(Form $form): Form
+    {
+        return $form
+            ->schema([
+                Forms\Components\TextInput::make('nama')
+                    ->label('Nama Jenis Tarif')
+                    ->required()
+                    ->unique(ignoreRecord: true),
+                Forms\Components\TextInput::make('unit')
+                    ->label('Unit')
+                    ->placeholder('mis. palet/periode, kg/hari')
+                    ->required(),
+                Forms\Components\Select::make('billing_basis')
+                    ->label('Basis Hitung')
+                    ->helperText('Menentukan mesin hitung yang dipakai saat generate invoice — bukan formula bebas.')
+                    ->options(self::billingBasisOptions())
+                    ->required(),
+                Forms\Components\Select::make('qty_basis')
+                    ->label('Dasar Kuantitas')
+                    ->helperText('Flat = 1 per cage (mis. per palet). Kg = dikalikan berat bersih cage.')
+                    ->options(self::qtyBasisOptions())
+                    ->required(),
+                Forms\Components\TextInput::make('minimum_hari')
+                    ->label('Minimum Hari (belum aktif)')
+                    ->helperText('Kolom disiapkan untuk fitur mendatang — belum memengaruhi perhitungan invoice saat ini.')
+                    ->numeric()
+                    ->minValue(0)
+                    ->nullable(),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                Tables\Columns\TextColumn::make('nama')
+                    ->label('Nama')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('unit')
+                    ->label('Unit'),
+                Tables\Columns\TextColumn::make('billing_basis')
+                    ->label('Basis Hitung')
+                    ->formatStateUsing(fn (string $state) => self::billingBasisOptions()[$state] ?? $state)
+                    ->badge(),
+                Tables\Columns\TextColumn::make('rate_cards_count')
+                    ->label('Dipakai di Tarif')
+                    ->counts('rateCards'),
+            ])
+            ->actions([
+                Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make(),
+            ])
+            ->bulkActions([
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListPricingTypes::route('/'),
+            'create' => Pages\CreatePricingType::route('/create'),
+            'edit' => Pages\EditPricingType::route('/{record}/edit'),
+        ];
+    }
+}

@@ -10,11 +10,11 @@ use App\Models\Location;
 use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\PalletType;
+use App\Models\PricingType;
 use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\StockMovement;
 use App\Models\User;
-use App\RateCardMethod;
 use App\Services\FifoService;
 use App\Services\GateOutService;
 use App\Services\InvoiceGenerationService;
@@ -155,18 +155,22 @@ class DemoSeeder extends Seeder
 
     protected function seedRateCards(array $c): void
     {
+        $perKgHari = PricingType::where('nama', 'Per Kg / Hari')->firstOrFail();
+        $perPaletPeriode = PricingType::where('nama', 'Per Palet / Periode 30 Hari')->firstOrFail();
+        $perKgPeriode = PricingType::where('nama', 'Per Kg / Periode 30 Hari')->firstOrFail();
+
         RateCard::firstOrCreate(
-            ['customer_id' => $c['srf']->id, 'product_id' => null, 'metode' => RateCardMethod::PER_KG_HARI->value],
+            ['customer_id' => $c['srf']->id, 'product_id' => null, 'pricing_type_id' => $perKgHari->id],
             ['tarif' => 150, 'minimum' => 0, 'biaya_handling' => 25000]
         );
 
         RateCard::firstOrCreate(
-            ['customer_id' => $c['bns']->id, 'product_id' => null, 'metode' => RateCardMethod::PER_PALET_PERIODE->value],
+            ['customer_id' => $c['bns']->id, 'product_id' => null, 'pricing_type_id' => $perPaletPeriode->id],
             ['tarif' => 275000, 'minimum' => 0, 'biaya_handling' => 50000]
         );
 
         RateCard::firstOrCreate(
-            ['customer_id' => $c['cgs']->id, 'product_id' => null, 'metode' => RateCardMethod::PER_KG_PERIODE->value],
+            ['customer_id' => $c['cgs']->id, 'product_id' => null, 'pricing_type_id' => $perKgPeriode->id],
             ['tarif' => 4500, 'minimum' => 100000, 'biaya_handling' => 30000]
         );
     }

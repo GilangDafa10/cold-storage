@@ -36,15 +36,25 @@ use Tests\TestCase;
  *      => false) dan dihubungkan lewat tab bar (x-laporan-tabs /
  *      x-invoicing-tabs).
  *
- * Test ini mengunci struktur AKHIR (18 menu, per grup) supaya tidak
+ * Test ini mengunci struktur AKHIR (semula 18 menu, per grup) supaya tidak
  * kebobol lagi kalau ada yang tanpa sadar menambah menu baru tanpa
  * mempertimbangkan batas ini.
+ *
+ * Revisi P0 Item 4 (2026-09-22): "Jenis Tarif" ditambah jadi menu ke-19 --
+ * pengecualian yang DISENGAJA (bukan menu tanpa sadar seperti yang test ini
+ * dirancang mencegah), lihat harmonic-sprouting-ember.md.
  */
 class SidebarStructureTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_sidebar_has_exactly_18_menu_items_total(): void
+    /**
+     * Revisi P0 Item 4 (2026-09-22): "Jenis Tarif" (PricingTypeResource)
+     * jadi menu ke-19 -- layar BARU di luar 18 layar asli prd.md §8,
+     * disengaja: Master Pricing Type wajib jadi CRUD admin sendiri (bukan
+     * enum tetap lagi), lihat harmonic-sprouting-ember.md.
+     */
+    public function test_sidebar_has_exactly_19_menu_items_total(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
@@ -52,7 +62,7 @@ class SidebarStructureTest extends TestCase
 
         $total = $groups->sum(fn ($g) => count($g->getItems()));
 
-        $this->assertSame(18, $total, 'Total menu sidebar (semua grup + item tanpa grup) harus persis 18.');
+        $this->assertSame(19, $total, 'Total menu sidebar (semua grup + item tanpa grup) harus persis 19 (18 layar asli + Jenis Tarif dari revisi P0).');
     }
 
     /** @return array<string, array{0: ?string, 1: array<int, string>}> */
@@ -64,7 +74,7 @@ class SidebarStructureTest extends TestCase
             'Outbound' => ['Outbound', ['Scan Gate-Out', 'Scan Pick', 'Outbound Order']],
             'Laporan' => ['Laporan', ['Laporan']],
             'Invoicing' => ['Invoicing', ['Invoice']],
-            'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'User']],
+            'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'Jenis Tarif', 'User']],
             // Review 3 S13 (2026-09-08): label menu "Identitas Perusahaan"
             // diganti "Pengaturan" -- isi halamannya 3 seksi, bukan cuma
             // identitas, lihat komentar lengkap di App\Filament\Pages\Pengaturan.

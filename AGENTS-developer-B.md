@@ -92,8 +92,17 @@ Kamu adalah **sisi hilir** — sebagian besar kerja kamu menunggu output dari A.
 
 ## 5. Skema Data yang Kamu Pegang (jangan ubah struktur sepihak, lihat §7)
 
+> **Revisi P0 Item 4 (2026-09-22, disetujui user):** `rate_cards.metode`
+> (enum tetap `App\RateCardMethod`) diganti `pricing_type_id` (FK ke tabel
+> baru `pricing_types` — master data bebas ditambah admin, punya kolom
+> `billing_basis` sebagai diskriminator mesin hitung, bukan lagi 3 nilai
+> tetap). `invoices.metode` tetap kolom string biasa, sekarang diisi dari
+> `PricingType::nama` saat generate. Lihat
+> `.claude/plans/harmonic-sprouting-ember.md` untuk detail lengkap.
+
 ```
-rate_cards (id, customer_id, product_id?, metode, tarif, minimum, biaya_handling)
+rate_cards (id, customer_id, product_id?, pricing_type_id, tarif, minimum, biaya_handling)
+pricing_types (id, nama, unit, billing_basis, qty_basis, minimum_hari)
 outbound_orders (id, no, customer_id, tanggal, tujuan, no_kendaraan, status)
 outbound_lines (id, outbound_id, product_id, qty_diminta, uom)
 picks (id, outbound_id, cage_id, dus_rencana, dus_aktual, net_kg_keluar,
