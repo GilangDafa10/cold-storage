@@ -29,6 +29,21 @@ use Filament\Widgets\TableWidget;
  */
 class RecentActivityWidget extends TableWidget
 {
+    // 2026-09-23: lazy-loading Filament DIMATIKAN untuk widget ini --
+    // ditemukan bug nyata di production: begitu user scroll Dashboard,
+    // browser kirim panggilan resume (__lazyLoad) yang gagal dengan
+    // "Public method [__lazyLoad] not found" (Livewire\Exceptions\
+    // MethodNotFoundException), bikin notifikasi error 500. Diverifikasi
+    // BUKAN bug di kode widget ini sendiri (diuji terisolasi lewat
+    // Livewire::test(), __lazyLoad jalan normal) -- indikasi kuat isu
+    // timing/race Livewire 3.8.5 + Filament 3.3.54 saat beberapa widget
+    // lazy resume hampir bersamaan di satu halaman. Data widget Dashboard
+    // di app ini kecil (skala demo, puluhan baris per query), jadi
+    // manfaat lazy-loading (defer render sampai ke-scroll) minim
+    // dibanding risiko error yang ditimbulkannya -- dimatikan di semua
+    // widget Dashboard, bukan coba tambal race condition di kode vendor.
+    protected static bool $isLazy = false;
+
     protected static ?int $sort = 3;
 
     protected int|string|array $columnSpan = 'full';

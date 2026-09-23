@@ -103,4 +103,28 @@ class AdminDashboardWidgetsTest extends TestCase
             RecentActivityWidget::class,
         ], $widgets);
     }
+
+    /**
+     * Bug nyata ketemu di production (2026-09-23, laporan user langsung):
+     * scroll Dashboard -> error 500 "Public method [__lazyLoad] not
+     * found on component" (Livewire\Exceptions\MethodNotFoundException).
+     * Root cause: Filament menandai widget "lazy" secara default
+     * (protected static bool $isLazy = true, lewat CanBeLazy trait) --
+     * begitu widget di-scroll ke viewport, browser kirim panggilan
+     * resume yang gagal (indikasi kuat isu timing/race Livewire 3.8.5 +
+     * Filament 3.3.54 saat beberapa widget lazy resume hampir bersamaan
+     * di satu halaman -- diuji terisolasi, __lazyLoad jalan normal
+     * sendirian, jadi bukan bug di logic widget itu sendiri). Fix:
+     * matikan lazy loading di semua widget Dashboard (manfaatnya minim
+     * untuk skala data app ini, tidak sepadan risiko error-nya).
+     */
+    public function test_dashboard_widgets_have_lazy_loading_disabled(): void
+    {
+        foreach ((new Dashboard)->getWidgets() as $widgetClass) {
+            $this->assertFalse(
+                $widgetClass::isLazy(),
+                "{$widgetClass} harus \$isLazy = false -- lazy loading memicu error 500 __lazyLoad di production (2026-09-23).",
+            );
+        }
+    }
 }

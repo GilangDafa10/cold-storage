@@ -959,6 +959,21 @@ Lanjutan langsung dari §2 & §3 di atas (dikerjakan sesi yang sama, user minta 
 
 **Semua item #2-5 dari daftar "PRIORITAS TINGGI" sekarang selesai.**
 
+## 🐛 Bug produksi ke-4: error 500 di Dashboard saat scroll — 2026-09-23
+
+Laporan user langsung setelah login & masuk Dashboard: notifikasi error 500 saat scroll ke bawah. **Bukan regresi dari kode manapun yang dikerjakan di sesi ini** — nol perubahan hari ini menyentuh `app/Filament/Pages/Dashboard.php` atau widget manapun.
+
+**Root cause (dari log production)**: `Livewire\Exceptions\MethodNotFoundException: Public method [__lazyLoad] not found on component`. Filament menandai widget "lazy" secara default (`protected static bool $isLazy = true` lewat trait `CanBeLazy` yang dipakai base class `Filament\Widgets\Widget`) — widget di bawah lipatan layar (chart-chart di Dashboard) dirender sebagai placeholder kosong dulu, baru browser kirim panggilan resume (`$wire.__lazyLoad(...)`) begitu widget itu masuk viewport (scroll).
+
+**Proses investigasi** (sebelum menyimpulkan fix, bukan tebakan):
+1. Awalnya dicurigai cuma tab browser basi (sisa sebelum salah satu dari 5 deploy hari ini) — user konfirmasi TETAP terjadi setelah refresh penuh, teori ini gugur.
+2. Diuji `RevenueChartWidget` **terisolasi** lewat `Livewire::test(..., ['lazy' => true, 'filters' => [...]])` lalu panggil `__lazyLoad` dengan payload encoded asli (diekstrak dari HTML rendernya sendiri) — **berhasil normal, tidak error**. Ini membuktikan bug-nya BUKAN di logic widget manapun secara individual.
+3. Kesimpulan: indikasi kuat isu timing/race kombinasi Livewire v3.8.5 (rilis Agustus 2026, cukup baru) + Filament v3.3.54 (rilis Juni 2026) saat BEBERAPA widget lazy resume hampir bersamaan di satu halaman (log production menunjukkan 6 error meletus dalam 20 detik — pola persis banyak widget resume serentak, bukan satu widget kebetulan gagal sendirian). `composer.lock` dikonfirmasi tidak pernah diubah sepanjang sesi ini (`git log -- composer.lock` terakhir dari commit Fase 0) — jadi ini bug LATEN yang sudah ada sejak awal, baru ketauan sekarang karena baru ada yang benar-benar scroll penuh Dashboard sambil log diperhatikan.
+
+**Fix**: `protected static bool $isLazy = false;` ditambahkan ke **ke-12 widget Dashboard** (`OperationalOverviewWidget`, `GoodsFlowChartWidget`, `CageStatusChartWidget`, `InboundTrendChartWidget`, `OccupancyChartWidget`, `OutboundTrendChartWidget`, `InvoiceStatusChartWidget`, `PutawayInflowChartWidget`, `RevenueChartWidget`, `AttentionWidget`, `StockByCustomerWidget`, `RecentActivityWidget`) — mematikan SELURUH mekanisme lazy-load (tidak ada lagi placeholder/resume sama sekali), bukan mencoba menambal race condition di kode vendor (terlalu berisiko & di luar kendali, akan tertimpa `composer install` berikutnya). Data widget Dashboard di app ini kecil (skala demo, puluhan baris per query) — manfaat performa lazy-loading (defer render sampai ke-scroll) diperkirakan minim dibanding risiko error yang sudah terbukti nyata ini.
+
+**Test**: `AdminDashboardWidgetsTest` +1 test baru (`test_dashboard_widgets_have_lazy_loading_disabled` — assert `isLazy() === false` untuk semua widget Dashboard, mengunci fix ini supaya tidak diam-diam balik lagi kalau ada yang tambah widget baru tanpa sadar konsekuensinya).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
