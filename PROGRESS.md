@@ -869,9 +869,26 @@ Workstream 1 dari rencana revisi P0 (`.claude/plans/harmonic-sprouting-ember.md`
 
 **Belum dikerjakan**:
 - `tests/Feature/CageLabelControllerTest.php` — sudah **dihapus** (test untuk controller yang sudah dihapus, bukan diperbaiki).
-- Import CSV untuk `nomor_lama` (mapping nomor Excel lama 001-019 ke kode aset baru) — direncanakan, reuse pola `LocationImporter`, belum dimulai.
-- Commit/push untuk branch `feat/cage-asset-identity` sudah dilakukan (merge langsung ke `main` atas instruksi eksplisit user, tanpa PR review — beda dari pola Item 3/4 sebelumnya), tapi perbaikan test suite di atas BELUM ikut di-commit — masih perlu commit terpisah.
+- Commit/push untuk branch `feat/cage-asset-identity` sudah dilakukan (merge langsung ke `main` atas instruksi eksplisit user, tanpa PR review — beda dari pola Item 3/4 sebelumnya).
 - Verifikasi manual di browser sungguhan oleh user — production sudah live & data demo sudah di-reseed, tapi klik langsung oleh user belum dikonfirmasi ke sesi ini.
+
+**⚠️ Bug produksi ke-3 ketemu (2026-09-22 malam, laporan user langsung)**: klik "Generate Massal" (Jenis Palet A, jumlah 5) → error 500. Root cause dari log production: `CageAssetIdGenerator::generateBatch()` memanggil `lockForUpdate()->count()` — **PostgreSQL menolak kombinasi `FOR UPDATE` dengan fungsi agregat** ("FOR UPDATE is not allowed with aggregate functions"), sementara SQLite (dipakai test suite lokal) diam-diam mengizinkannya — itu kenapa 521 test tetap hijau tapi baru crash di production Postgres/Neon. **Fix**: kunci baris `pallet_types`-nya sendiri sebagai mutex (serialize concurrent `generateBatch()` untuk jenis palet yang sama), baru `COUNT` biasa tanpa lock. Diverifikasi ulang LANGSUNG ke Postgres production (skenario persis laporan user, dalam transaction yang di-rollback) — berhasil generate `A-0005` s.d. `A-0009`. Di-deploy terpisah (commit `3aaac1d`).
+
+## §10 — Migrasi Nomor Cage Lama (Excel 001-019) — 2026-09-23
+
+Item #10 dari daftar revisi lanjutan (dikerjakan setelah user analisis status #9-#16). Prinsip yang sama dengan `CreateCageAsset`/Generate Massal dipertahankan ketat: **kode & barcode SELALU digenerate sistem, TIDAK PERNAH dari CSV** — CSV cuma menyuplai `nomor_lama` (traceability) + nama jenis palet.
+
+**Klarifikasi ke user sebelum implementasi (2 keputusan, sudah dijawab)**:
+1. Kolom CSV: `nomor_lama` + `jenis_palet` (dicocokkan ke Master Jenis Palet by nama) — bukan 1 jenis palet dipilih sekali di awal untuk semua baris, karena 19 cage lama bisa campuran beberapa jenis palet.
+2. Re-upload CSV dengan `nomor_lama` yang sama → **upsert** (update record yang sudah ada), bukan bikin duplikat.
+
+**Desain (`app/Filament/Imports/CageAssetImporter.php`, baru)**:
+- `resolveRecord()`: `CageAsset::firstOrNew(['nomor_lama' => ...])` — nomor_lama jadi kunci upsert.
+- Kolom `jenis_palet` pakai `->relationship(name: 'palletType', resolveUsing: 'nama')` MURNI untuk validasi otomatis Filament ("jenis palet tidak ditemukan" kalau nama tidak match) — pengisian `pallet_type_id` sesungguhnya lewat `fillRecordUsing()` custom yang **skip kalau record sudah ada** (`$record->exists`).
+- `beforeSave()`: generate `kode`/`barcode` via `CageAssetIdGenerator::generate()` — **hanya untuk record baru**. Record yang sudah ada (nomor_lama match) tidak disentuh kode/jenis-palet-nya sama sekali, walau CSV baris itu berisi jenis palet berbeda dari sebelumnya — mencegah kode ("A-0003") jadi tidak nyambung dengan jenis palet yang berubah diam-diam. Koreksi jenis palet aset yang sudah ada tetap lewat form Edit (yang juga sudah `disabledOn('edit')` untuk field itu — konsisten).
+- Header action baru "Import Nomor Lama" (`Tables\Actions\ImportAction`) di `CageAssetResource`, di samping "Generate Massal" dan "Create". Reuse tabel `imports`/`exports`/`failed_import_rows` yang sudah dipublish (tidak perlu migration baru).
+
+**Test** (`tests/Feature/CageAssetImporterTest.php`, 5 test, pola sama `LocationImporterTest`): baris baru → kode digenerate benar; beberapa baris → sequence berurutan per huruf; re-import nomor_lama sama (bahkan dengan jenis palet BEDA di CSV kedua) → tidak duplikat, kode & jenis palet asli tidak berubah; jenis palet tidak ditemukan → gagal validasi jelas; jenis palet belum ada `letter_prefix` → gagal jelas, tidak ada baris cage_asset setengah jadi tersimpan. Full suite: **526 passed** (naik dari 521).
 
 ## Referensi Cepat
 

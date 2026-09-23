@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Imports\CageAssetImporter;
 use App\Filament\Resources\CageAssetResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\CageAsset;
@@ -139,6 +140,13 @@ class CageAssetResource extends Resource
                             ->persistent()
                             ->send();
                     }),
+                // Revisi P0 Item 1 §10 (2026-09-23): migrasi nomor cage
+                // fisik lama (Excel, 001-019) -- lihat komentar lengkap di
+                // CageAssetImporter (kode/barcode tetap selalu digenerate
+                // sistem, CSV cuma menyuplai nomor_lama + jenis palet).
+                Tables\Actions\ImportAction::make()
+                    ->label('Import Nomor Lama')
+                    ->importer(CageAssetImporter::class),
                 Tables\Actions\CreateAction::make(),
             ])
             ->actions([
