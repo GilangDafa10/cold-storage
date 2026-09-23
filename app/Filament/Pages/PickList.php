@@ -178,7 +178,7 @@ class PickList extends Page implements HasTable
                     fn (Builder $q) => $q->where('outbound_id', $this->outboundOrderId),
                     fn (Builder $q) => $q->whereRaw('1 = 0'),
                 )
-                ->with(['cage.product', 'cage.location', 'outboundLine.product']))
+                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'outboundLine.product', 'outboundLine.outboundOrder']))
             ->columns([
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('SKU'),
@@ -195,6 +195,41 @@ class PickList extends Page implements HasTable
                 Tables\Columns\TextColumn::make('cage.jumlah_dus_sisa')
                     ->label('Sisa di Cage')
                     ->numeric(),
+                // Revisi lanjutan #2 & #5 (2026-09-23): expiry cage yang
+                // TERPILIH -- konteks yang wajib kelihatan supaya
+                // peringatan "expiry lebih dekat" di bawah masuk akal
+                // (bandingkan dengan apa).
+                Tables\Columns\TextColumn::make('cage.expiry_date')
+                    ->label('Expiry')
+                    ->date('d/m/Y')
+                    ->placeholder('—')
+                    ->color(fn (Pick $record) => $record->cage && $record->cage->expiry_date && $record->cage->expiry_date->lt(today()) ? 'danger' : null),
+                // Item #2: cage LAIN (customer+SKU sama, belum
+                // expired, belum kepakai pick lain) dengan expiry lebih
+                // dekat dari yang FIFO pilih -- peringatan kuning, admin
+                // boleh lanjut apa adanya atau ganti lewat action
+                // "Override Cage" yang sudah ada.
+                Tables\Columns\TextColumn::make('peringatan_expiry')
+                    ->label('')
+                    ->state(function (Pick $record) {
+                        if (! $record->cage) {
+                            return null;
+                        }
+
+                        $alternative = app(FifoService::class)->nearestExpiryAlternative(
+                            $record->cage,
+                            $record->outboundLine->outboundOrder->customer_id,
+                            $record->outboundLine->product_id,
+                        );
+
+                        if (! $alternative) {
+                            return null;
+                        }
+
+                        return "⚠ Cage {$alternative->cage_id} expiry lebih dekat ({$alternative->expiry_date->format('d/m/Y')})";
+                    })
+                    ->color('warning')
+                    ->wrap(),
                 // Review #1 T-7 (2026-09-02): prd.md §7.2 minta "no. cage,
                 // lokasi, jumlah dus yang diambil, berat" -- kolom berat
                 // sebelumnya tidak ada sama sekali. Sebelum discan
@@ -239,7 +274,20 @@ class PickList extends Page implements HasTable
                                     ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
                                     ->where('id', '!=', $record->cage_id)
                                     ->get()
-                                    ->mapWithKeys(fn (Cage $c) => [$c->id => "{$c->cage_id} (sisa {$c->jumlah_dus_sisa} dus, masuk {$c->tgl_masuk->format('d/m/Y')})"]);
+                                    // Revisi lanjutan #3 (2026-09-23): cage yang
+                                    // sudah lewat expiry SENGAJA TETAP MUNCUL di
+                                    // sini (override manual + alasan itu memang
+                                    // satu-satunya jalan resmi cage kedaluwarsa
+                                    // boleh keluar) -- tapi ditandai jelas "⚠
+                                    // EXPIRED" supaya admin tidak salah pilih
+                                    // tanpa sadar konsekuensinya.
+                                    ->mapWithKeys(function (Cage $c) {
+                                        $expiryLabel = $c->expiry_date
+                                            ? ($c->expiry_date->lt(today()) ? "⚠ EXPIRED {$c->expiry_date->format('d/m/Y')}" : "exp {$c->expiry_date->format('d/m/Y')}")
+                                            : 'exp —';
+
+                                        return [$c->id => "{$c->cage_id} (sisa {$c->jumlah_dus_sisa} dus, masuk {$c->tgl_masuk->format('d/m/Y')}, {$expiryLabel})"];
+                                    });
                             })
                             ->required(),
                         Forms\Components\Textarea::make('alasan_override')

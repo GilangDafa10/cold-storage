@@ -15,6 +15,15 @@ use Illuminate\Support\Collection;
  * PARTIAL (sisa dari pick sebelumnya) sebagai prioritas teratas, di atas
  * urutan tgl_masuk (AGENTS-developer-B.md §4 poin 8) -- bukan cuma
  * tgl_masuk polos, cage sisa selalu didahulukan.
+ *
+ * Revisi lanjutan #2 & #3 (2026-09-23, acceptance checklist §18): cage
+ * yang SUDAH lewat expiry TIDAK BOLEH terpilih otomatis di sini sama
+ * sekali -- cuma bisa keluar lewat override manual + alasan
+ * (App\Filament\Pages\PickList action `override`, TIDAK disentuh di
+ * service ini, sengaja tetap mengizinkan pilih cage manapun termasuk
+ * yang expired). `expiry_date` NULL dianggap "tidak pernah expired"
+ * (kolom ini opsional saat Penimbangan, prd.md tidak mewajibkannya) --
+ * cage begitu tetap boleh terpilih otomatis seperti biasa.
  */
 class FifoService
 {
@@ -24,6 +33,11 @@ class FifoService
      * paling awal -- ini query yang sama dipakai generatePickList() dan
      * bisa dipanggil langsung untuk preview/testing FIFO tanpa efek samping.
      *
+     * Cage yang `expiry_date`-nya sudah lewat hari ini DIKECUALIKAN dari
+     * daftar ini (item #3) -- kalau itu bikin stock tidak cukup, tetap
+     * dilaporkan sebagai shortage lewat mekanisme yang sudah ada
+     * (generateForLine()), BUKAN diam-diam tetap dipilih.
+     *
      * @return Collection<int, Cage>
      */
     public function availableCagesFifoOrder(int $customerId, int $productId): Collection
@@ -32,10 +46,39 @@ class FifoService
             ->where('customer_id', $customerId)
             ->where('product_id', $productId)
             ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
+            ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', today()))
             ->orderByRaw("CASE WHEN status = '".CageStatus::PARTIAL->value."' THEN 0 ELSE 1 END")
             ->orderBy('tgl_masuk')
             ->orderBy('id')
             ->get();
+    }
+
+    /**
+     * Item #2: cage lain (customer+SKU sama, TIDAK expired, TIDAK sedang
+     * dipakai pick lain) dengan `expiry_date` lebih dekat dari cage yang
+     * baru saja dipilih FIFO -- kalau ketemu, PickList tampilkan
+     * peringatan kuning (admin boleh lanjut/ganti lewat action override
+     * yang sudah ada). Cuma bandingkan kalau cage yang dipilih SENDIRI
+     * punya `expiry_date` -- tanpa itu tidak ada dasar objektif untuk
+     * bilang cage lain "lebih dekat" (bukan berarti cage lain itu tidak
+     * relevan, cuma datanya tidak lengkap untuk dibandingkan).
+     *
+     * Alternatif yang dicari HARUS masih eligible untuk auto-pick (tidak
+     * expired) -- kalau alternatif "lebih dekat" itu ternyata SUDAH
+     * expired, itu tanggung jawab item #3 (sudah otomatis tidak akan
+     * pernah terpilih), bukan sesuatu yang perlu ditawarkan di sini.
+     */
+    public function nearestExpiryAlternative(Cage $selected, int $customerId, int $productId): ?Cage
+    {
+        if (! $selected->expiry_date) {
+            return null;
+        }
+
+        return $this->availableCagesFifoOrder($customerId, $productId)
+            ->reject(fn (Cage $c) => $c->id === $selected->id)
+            ->filter(fn (Cage $c) => $c->expiry_date && $c->expiry_date->lt($selected->expiry_date))
+            ->sortBy('expiry_date')
+            ->first();
     }
 
     /**
@@ -63,8 +106,8 @@ class FifoService
      * dobel-alokasi dus yang sudah benar-benar diambil.
      *
      * @return array{lines: array<int, array{outbound_line_id: int, target_dus: int, allocated_dus: int, shortage_dus: int}>}
-     *         shortage_dus > 0 artinya stock cage tidak cukup memenuhi
-     *         target -- pick list tetap dibuat semaksimal cage yang ada.
+     *                                                                                                                        shortage_dus > 0 artinya stock cage tidak cukup memenuhi
+     *                                                                                                                        target -- pick list tetap dibuat semaksimal cage yang ada.
      */
     public function generatePickList(OutboundOrder $order): array
     {

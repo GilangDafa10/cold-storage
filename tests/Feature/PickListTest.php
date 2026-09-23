@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Filament\Pages\PickList;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\OutboundLine;
@@ -27,6 +28,10 @@ class PickListTest extends TestCase
 
     protected OutboundOrder $order;
 
+    protected PalletType $palletType;
+
+    protected InboundOrder $inbound;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -35,28 +40,41 @@ class PickListTest extends TestCase
 
         $this->customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
-        $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
-        $inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
+        $this->palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $this->inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
 
-        Cage::create([
-            'cage_id' => 'CG-TEST-1',
-            'barcode' => 'CG-TEST-1',
-            'inbound_id' => $inbound->id,
+        $this->makeCage(['cage_id' => 'CG-TEST-1']);
+
+        $this->order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'status' => 'draft']);
+        OutboundLine::create(['outbound_id' => $this->order->id, 'product_id' => $this->product->id, 'qty_diminta' => 5, 'uom' => 'dus']);
+    }
+
+    protected function makeCage(array $overrides = []): Cage
+    {
+        static $seq = 0;
+        $seq++;
+
+        $kode = $overrides['cage_id'] ?? "CG-AUTO-{$seq}";
+        $barcode = $overrides['barcode'] ?? $kode;
+        unset($overrides['cage_id'], $overrides['barcode']);
+
+        $cageAsset = CageAsset::create(['kode' => $kode, 'barcode' => $barcode, 'pallet_type_id' => $this->palletType->id]);
+
+        return Cage::create(array_merge([
+            'cage_asset_id' => $cageAsset->id,
+            'inbound_id' => $this->inbound->id,
             'product_id' => $this->product->id,
             'customer_id' => $this->customer->id,
             'jumlah_dus_awal' => 20,
             'jumlah_dus_sisa' => 20,
-            'pallet_type_id' => $palletType->id,
+            'pallet_type_id' => $this->palletType->id,
             'gross_kg' => 420,
             'tare_kg' => 20,
             'net_kg' => 400,
             'lot_no' => 'LOT1',
             'status' => CageStatus::STORED->value,
             'tgl_masuk' => now()->subDays(5),
-        ]);
-
-        $this->order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'status' => 'draft']);
-        OutboundLine::create(['outbound_id' => $this->order->id, 'product_id' => $this->product->id, 'qty_diminta' => 5, 'uom' => 'dus']);
+        ], $overrides));
     }
 
     public function test_generate_creates_picks_and_advances_order_status(): void
@@ -70,22 +88,7 @@ class PickListTest extends TestCase
 
     public function test_override_replaces_cage_with_reason(): void
     {
-        $otherCage = Cage::create([
-            'cage_id' => 'CG-TEST-2',
-            'barcode' => 'CG-TEST-2',
-            'inbound_id' => InboundOrder::first()->id,
-            'product_id' => $this->product->id,
-            'customer_id' => $this->customer->id,
-            'jumlah_dus_awal' => 20,
-            'jumlah_dus_sisa' => 20,
-            'pallet_type_id' => PalletType::first()->id,
-            'gross_kg' => 420,
-            'tare_kg' => 20,
-            'net_kg' => 400,
-            'lot_no' => 'LOT2',
-            'status' => CageStatus::STORED->value,
-            'tgl_masuk' => now()->subDays(1),
-        ]);
+        $otherCage = $this->makeCage(['cage_id' => 'CG-TEST-2', 'lot_no' => 'LOT2', 'tgl_masuk' => now()->subDays(1)]);
 
         $component = Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id]);
         $component->call('generate');
@@ -166,22 +169,7 @@ class PickListTest extends TestCase
 
     public function test_override_without_reason_is_rejected(): void
     {
-        $otherCage = Cage::create([
-            'cage_id' => 'CG-TEST-2',
-            'barcode' => 'CG-TEST-2',
-            'inbound_id' => InboundOrder::first()->id,
-            'product_id' => $this->product->id,
-            'customer_id' => $this->customer->id,
-            'jumlah_dus_awal' => 20,
-            'jumlah_dus_sisa' => 20,
-            'pallet_type_id' => PalletType::first()->id,
-            'gross_kg' => 420,
-            'tare_kg' => 20,
-            'net_kg' => 400,
-            'lot_no' => 'LOT2',
-            'status' => CageStatus::STORED->value,
-            'tgl_masuk' => now()->subDays(1),
-        ]);
+        $otherCage = $this->makeCage(['cage_id' => 'CG-TEST-2', 'lot_no' => 'LOT2', 'tgl_masuk' => now()->subDays(1)]);
 
         $component = Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id]);
         $component->call('generate');
@@ -195,5 +183,83 @@ class PickListTest extends TestCase
 
         $pick->refresh();
         $this->assertNull($pick->alasan_override);
+    }
+
+    /**
+     * Revisi lanjutan #5 (2026-09-23): expiry cage yang terpilih wajib
+     * kelihatan di tabel Pick List -- konteks yang wajib ada supaya
+     * peringatan "expiry lebih dekat" (item #2, test di bawah) masuk
+     * akal (bandingkan dengan apa).
+     */
+    public function test_expiry_column_shows_selected_cage_expiry_date(): void
+    {
+        Cage::where('lot_no', 'LOT1')->update(['expiry_date' => '2026-12-25']);
+
+        Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->call('generate')
+            ->assertSee('25/12/2026');
+    }
+
+    /**
+     * Revisi lanjutan #2 (2026-09-23, acceptance checklist §18): FIFO
+     * pilih cage TERTUA (tgl_masuk), tapi ada cage lain (customer+SKU
+     * sama) dengan expiry lebih dekat -- harus tampil peringatan kuning
+     * di baris pick itu, admin boleh lanjut apa adanya atau ganti lewat
+     * action Override Cage yang sudah ada.
+     */
+    public function test_warning_shown_when_another_cage_has_a_nearer_expiry_than_the_one_fifo_picked(): void
+    {
+        // Cage bawaan setUp() (CG-TEST-1, tgl_masuk 5 hari lalu) yang akan
+        // dipilih FIFO -- expiry-nya JAUH.
+        Cage::where('lot_no', 'LOT1')->update(['expiry_date' => now()->addDays(60)]);
+
+        // Cage lain masuk lebih BARU (jadi bukan giliran FIFO), tapi
+        // expiry-nya jauh lebih DEKAT -- ini yang harus memicu peringatan.
+        $this->makeCage(['cage_id' => 'CG-NEAR-EXPIRY', 'tgl_masuk' => now()->subDay(), 'expiry_date' => now()->addDays(3)]);
+
+        Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->call('generate')
+            ->assertSee('CG-NEAR-EXPIRY expiry lebih dekat');
+    }
+
+    public function test_no_warning_when_fifo_already_picked_the_nearest_expiry_cage(): void
+    {
+        Cage::where('lot_no', 'LOT1')->update(['expiry_date' => now()->addDays(3)]);
+        $this->makeCage(['cage_id' => 'CG-FAR-EXPIRY', 'tgl_masuk' => now()->subDay(), 'expiry_date' => now()->addDays(60)]);
+
+        Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->call('generate')
+            ->assertDontSee('expiry lebih dekat');
+    }
+
+    /**
+     * Revisi lanjutan #3 (2026-09-23): cage yang sudah lewat expiry
+     * SENGAJA tetap muncul di dropdown Override (satu-satunya jalan
+     * resmi cage kedaluwarsa boleh keluar), tapi ditandai jelas supaya
+     * admin tidak salah pilih tanpa sadar konsekuensinya.
+     */
+    public function test_override_dropdown_marks_expired_cage_clearly(): void
+    {
+        $expired = $this->makeCage(['cage_id' => 'CG-EXPIRED', 'expiry_date' => now()->subDay()]);
+
+        $component = Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id]);
+        $component->call('generate');
+
+        $pick = Pick::where('outbound_id', $this->order->id)->firstOrFail();
+
+        // Modal-nya benar-benar dirender -- label opsi harus menandai
+        // jelas kalau cage itu sudah expired, bukan cuma tanggal polos.
+        $component->mountTableAction('override', $pick)
+            ->assertSee('⚠ EXPIRED');
+
+        // Override dulu ke cage EXPIRED (satu-satunya jalan resmi
+        // mengeluarkannya) -- harus tetap BERHASIL, bukan ditolak sistem.
+        $component->setTableActionData([
+            'cage_id' => $expired->id,
+            'alasan_override' => 'Stock lain habis, keluarkan yang sudah expired atas persetujuan QC',
+        ])->callMountedTableAction();
+
+        $pick->refresh();
+        $this->assertSame($expired->id, $pick->cage_id);
     }
 }

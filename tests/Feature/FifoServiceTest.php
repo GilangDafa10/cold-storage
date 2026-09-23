@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\OutboundLine;
@@ -42,9 +43,14 @@ class FifoServiceTest extends TestCase
         static $seq = 0;
         $seq++;
 
+        $kode = $overrides['cage_id'] ?? "CG-TEST-{$seq}";
+        $barcode = $overrides['barcode'] ?? $kode;
+        unset($overrides['cage_id'], $overrides['barcode']);
+
+        $cageAsset = CageAsset::create(['kode' => $kode, 'barcode' => $barcode, 'pallet_type_id' => $this->palletType->id]);
+
         return Cage::create(array_merge([
-            'cage_id' => "CG-TEST-{$seq}",
-            'barcode' => "CG-TEST-{$seq}",
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $this->inbound->id,
             'product_id' => $this->product->id,
             'customer_id' => $this->customer->id,
@@ -95,9 +101,9 @@ class FifoServiceTest extends TestCase
         $mine = $this->makeCage(['cage_id' => 'CG-MINE', 'barcode' => 'CG-MINE']);
 
         $otherCustomer = Customer::create(['kode' => 'CUST2', 'nama' => 'PT Lain']);
+        $otherCustAsset = CageAsset::create(['kode' => 'CG-OTHER-CUST', 'barcode' => 'CG-OTHER-CUST', 'pallet_type_id' => $this->palletType->id]);
         Cage::create([
-            'cage_id' => 'CG-OTHER-CUST',
-            'barcode' => 'CG-OTHER-CUST',
+            'cage_asset_id' => $otherCustAsset->id,
             'inbound_id' => $this->inbound->id,
             'product_id' => $this->product->id,
             'customer_id' => $otherCustomer->id,
@@ -113,9 +119,9 @@ class FifoServiceTest extends TestCase
         ]);
 
         $otherProduct = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU2', 'deskripsi' => 'Produk Lain', 'uom' => 'dus']);
+        $otherProductAsset = CageAsset::create(['kode' => 'CG-OTHER-PRODUCT', 'barcode' => 'CG-OTHER-PRODUCT', 'pallet_type_id' => $this->palletType->id]);
         Cage::create([
-            'cage_id' => 'CG-OTHER-PRODUCT',
-            'barcode' => 'CG-OTHER-PRODUCT',
+            'cage_asset_id' => $otherProductAsset->id,
             'inbound_id' => $this->inbound->id,
             'product_id' => $otherProduct->id,
             'customer_id' => $this->customer->id,
@@ -198,5 +204,119 @@ class FifoServiceTest extends TestCase
 
         $this->assertDatabaseHas('picks', ['id' => $existingPick->id, 'dus_aktual' => 5]);
         $this->assertSame(2, Pick::where('outbound_id', $order->id)->count());
+    }
+
+    /**
+     * Revisi lanjutan #3 (2026-09-23, acceptance checklist §18): cage
+     * yang sudah lewat expiry TIDAK BOLEH terpilih otomatis -- hanya
+     * lewat override manual (App\Filament\Pages\PickList action
+     * `override`, tidak disentuh service ini SENGAJA, tetap
+     * mengizinkan pilih cage manapun termasuk yang expired).
+     */
+    public function test_expired_cage_is_excluded_from_available_cages(): void
+    {
+        $expired = $this->makeCage(['expiry_date' => now()->subDay()]);
+        $valid = $this->makeCage(['expiry_date' => now()->addDays(10)]);
+
+        $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
+
+        $this->assertCount(1, $cages);
+        $this->assertSame($valid->id, $cages->first()->id);
+    }
+
+    public function test_cage_expiring_today_is_still_eligible(): void
+    {
+        // "Sudah lewat" = expiry_date < hari ini -- cage yang expire
+        // TEPAT hari ini masih boleh keluar (masih berlaku sepanjang
+        // hari itu), belum "sudah lewat".
+        $expiresToday = $this->makeCage(['expiry_date' => today()]);
+
+        $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
+
+        $this->assertCount(1, $cages);
+        $this->assertSame($expiresToday->id, $cages->first()->id);
+    }
+
+    public function test_cage_without_expiry_date_is_still_eligible(): void
+    {
+        // expiry_date opsional saat Penimbangan -- NULL dianggap "tidak
+        // pernah expired", bukan dikecualikan.
+        $noExpiry = $this->makeCage(['expiry_date' => null]);
+
+        $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
+
+        $this->assertCount(1, $cages);
+        $this->assertSame($noExpiry->id, $cages->first()->id);
+    }
+
+    public function test_generate_pick_list_reports_shortage_when_only_available_cage_is_expired(): void
+    {
+        // Bukti end-to-end: expired cage TIDAK diam-diam tetap dipilih
+        // walau itu satu-satunya stock yang ada -- shortage dilaporkan
+        // lewat mekanisme yang sudah ada, bukan silently allocated.
+        $this->makeCage(['expiry_date' => now()->subDay(), 'jumlah_dus_sisa' => 20]);
+
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
+        OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
+
+        $result = (new FifoService)->generatePickList($order->fresh());
+
+        $this->assertSame(0, $result['lines'][0]['allocated_dus']);
+        $this->assertSame(10, $result['lines'][0]['shortage_dus']);
+        $this->assertSame(0, Pick::where('outbound_id', $order->id)->count());
+    }
+
+    /**
+     * Revisi lanjutan #2 (2026-09-23): kalau ada cage LAIN (customer+SKU
+     * sama) dengan expiry lebih dekat dari yang FIFO pilih, PickList
+     * perlu tahu supaya bisa tampilkan peringatan kuning.
+     */
+    public function test_nearest_expiry_alternative_finds_cage_with_closer_expiry(): void
+    {
+        $selected = $this->makeCage(['expiry_date' => now()->addDays(30), 'tgl_masuk' => now()->subDays(10)]);
+        $closer = $this->makeCage(['expiry_date' => now()->addDays(5), 'tgl_masuk' => now()->subDays(1)]);
+
+        $alternative = (new FifoService)->nearestExpiryAlternative($selected, $this->customer->id, $this->product->id);
+
+        $this->assertNotNull($alternative);
+        $this->assertSame($closer->id, $alternative->id);
+    }
+
+    public function test_nearest_expiry_alternative_returns_null_when_selected_already_has_nearest_expiry(): void
+    {
+        $selected = $this->makeCage(['expiry_date' => now()->addDays(5)]);
+        $this->makeCage(['expiry_date' => now()->addDays(30)]);
+
+        $alternative = (new FifoService)->nearestExpiryAlternative($selected, $this->customer->id, $this->product->id);
+
+        $this->assertNull($alternative);
+    }
+
+    public function test_nearest_expiry_alternative_returns_null_when_selected_cage_has_no_expiry_date(): void
+    {
+        // Tanpa expiry_date di cage yang dipilih, tidak ada dasar
+        // objektif buat bilang cage lain "lebih dekat" -- bukan berarti
+        // cage lain itu tidak relevan, datanya saja tidak lengkap untuk
+        // dibandingkan (jangan tebak).
+        $selected = $this->makeCage(['expiry_date' => null]);
+        $this->makeCage(['expiry_date' => now()->addDays(5)]);
+
+        $alternative = (new FifoService)->nearestExpiryAlternative($selected, $this->customer->id, $this->product->id);
+
+        $this->assertNull($alternative);
+    }
+
+    public function test_nearest_expiry_alternative_ignores_expired_candidates(): void
+    {
+        // Cage lain yang "lebih dekat" expiry-nya TAPI sudah expired
+        // sendiri -- itu tanggung jawab item #3 (sudah otomatis tidak
+        // pernah terpilih), bukan sesuatu yang perlu ditawarkan sebagai
+        // "alternatif" di sini.
+        $selected = $this->makeCage(['expiry_date' => now()->addDays(30)]);
+        $this->makeCage(['expiry_date' => now()->subDay()]);
+
+        $alternative = (new FifoService)->nearestExpiryAlternative($selected, $this->customer->id, $this->product->id);
+
+        $this->assertNull($alternative);
     }
 }

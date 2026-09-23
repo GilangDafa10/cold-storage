@@ -921,6 +921,30 @@ Header action baru "Export e-Faktur" di `InvoiceResource` (tabel Invoice, bukan 
 
 **Test** (`tests/Feature/EFakturInvoiceExporterTest.php`, 4 test baru, Exporter di-invoke langsung `__invoke()` seperti pola Importer): DPP = subtotal−diskon terbukti benar (bukan subtotal mentah), DPP = subtotal kalau diskon 0, invoice draft benar-benar tidak ikut ter-export (row count teruji, bukan cuma "tidak error"), tidak error kalau customer belum punya NPWP (kolom kosong, bukan crash). Full suite: **536 passed** (naik dari 532).
 
+## §2 & §3 — Peringatan Expiry di FIFO/Pick List + Larangan Pilih Otomatis Cage Lewat Expiry — 2026-09-23
+
+Item baru dari daftar "PRIORITAS TINGGI — ada di acceptance checklist §18" (rujukan eksternal, mirip pola "PDF v1.8" sebelumnya — tidak ada di repo). Dianalisis dulu (dikonfirmasi lewat baca kode langsung, bukan asumsi): `FifoService` & `PickList` sebelum ini **nol referensi** ke `expiry_date` sama sekali. Dikerjakan sebagai satu paket (item #2 & #3 saling bergantung erat, sesuai catatan di daftar aslinya) — item #4 (opsi FEFO per customer) & #5 (kolom Expiry berdiri sendiri) **BELUM** dikerjakan, meski #5 sebagian sudah organically ke-cover (lihat di bawah).
+
+**Keputusan desain diambil sendiri (tidak minta klarifikasi user)** — cukup jelas dari wording daftar asli + konvensi kode yang sudah ada, risikonya rendah untuk dikoreksi belakangan:
+1. **`expiry_date` NULL = "tidak pernah expired"** — kolom ini opsional sejak Penimbangan (`prd.md` tidak mewajibkan), jadi cage tanpa expiry tetap eligible auto-pick & tidak pernah memicu peringatan (bukan berarti "aman", cuma datanya tidak lengkap untuk dibandingkan/dinilai).
+2. **"Sudah lewat expiry" = `expiry_date < hari ini`**, BUKAN `<=` — cage yang expire TEPAT hari ini masih boleh keluar (masih berlaku sepanjang hari itu).
+3. Perbandingan "cage lain dengan expiry lebih dekat" (item #2) **cuma jalan kalau cage yang FIFO pilih sendiri punya `expiry_date`** — tanpa itu tidak ada dasar objektif untuk bilang cage lain "lebih dekat" ke "tidak ada tanggal".
+4. Kandidat "alternatif lebih dekat" (item #2) **harus juga TIDAK expired** — kalau yang "lebih dekat" itu ternyata sudah kedaluwarsa sendiri, itu tanggung jawab item #3 (otomatis tidak pernah terpilih), bukan sesuatu yang ditawarkan sebagai pengganti.
+
+**`app/Services/FifoService.php`**:
+- `availableCagesFifoOrder()` — tambah filter `whereNull('expiry_date') OR expiry_date >= today()`. Ini SATU-SATUNYA titik yang perlu diubah untuk item #3 secara struktural: `generatePickList()`/`generateForLine()` memanggil method ini, jadi expired cage otomatis tidak pernah dipilih di jalur mana pun tanpa perlu sentuh logic alokasi. Kalau itu bikin stock kurang, `shortage_dus` yang sudah ada otomatis melaporkannya (tidak perlu mekanisme baru).
+- `nearestExpiryAlternative(Cage $selected, int $customerId, int $productId): ?Cage` (baru, method publik) — dipanggil dari `PickList` per baris, BUKAN dari `generateForLine()` (FIFO tetap urut `tgl_masuk`, TIDAK ikut lompat ke FEFO otomatis — itu baru terjadi kalau item #4 dikerjakan & customer pilih mode FEFO).
+
+**`app/Filament/Pages/PickList.php`**:
+- Kolom baru "Expiry" (expiry cage yang terpilih, merah kalau technically expired — cuma bisa kejadian lewat override manual, auto-pick sudah tidak mungkin) — sekaligus organically meng-cover sebagian besar item #5 untuk baris Pick List (belum untuk dropdown Generate/halaman lain kalau ada).
+- Kolom peringatan baru (state kosong kalau tidak ada alternatif, teks kuning "⚠ Cage X expiry lebih dekat (tanggal)" kalau ada) — panggil `nearestExpiryAlternative()` per baris. **Diketahui N+1** (satu query tambahan per baris Pick) — diterima sengaja, pick list dibatasi ukuran per Outbound Order (biasanya belasan baris, bukan ribuan), tidak sepadan kompleksitas batch-precompute untuk skala sekecil ini.
+- Dropdown "Override Cage" (sudah ada sejak awal) — cage yang sudah expired **TETAP muncul sebagai opsi** (itu satu-satunya jalan resmi keluar sesuai wording item #3), tapi label-nya sekarang eksplisit "⚠ EXPIRED dd/mm/yyyy" (vs "exp dd/mm/yyyy" untuk yang masih valid) — mencegah admin salah pilih tanpa sadar konsekuensinya, TANPA menghalangi pilihan itu sendiri.
+- Eager-load `cage.cageAsset` & `outboundLine.outboundOrder` ditambah ke query tabel (N+1 laten yang belum kena batch-fix Item 1 sebelumnya, ditemukan & diperbaiki sekalian saat menyentuh file ini).
+
+**Test**: `FifoServiceTest` +8 test baru (expired dikecualikan, expire-hari-ini masih eligible, NULL masih eligible, shortage dilaporkan kalau satu-satunya stock sudah expired, 4 skenario `nearestExpiryAlternative()`) — sekalian fix `makeCage()` helper di file ini & 2 file `Cage::create()` inline (gap `cage_asset_id=null` yang sama seperti ditemukan sebelumnya, sekarang jadi kesempatan sekalian dibereskan karena file ini disentuh lagi). `PickListTest` +4 test baru (kolom expiry tampil, peringatan muncul kalau ada alternatif lebih dekat, TIDAK muncul kalau FIFO sudah pilih yang terdekat, dropdown override menandai expired jelas + override ke cage expired tetap berhasil) — helper `makeCage()` ditambahkan di file ini juga (sebelumnya inline berulang 3x, sekalian dirapikan). Full suite: **548 passed** (naik dari 536).
+
+**Belum dikerjakan**: item #4 (opsi FEFO per customer — field baru di `customers`, ganti `orderBy('tgl_masuk')` jadi kondisional) dan #5 secara menyeluruh (expiry di Pick List sudah organically ter-cover lewat kerjaan #2, tapi belum dicek di tempat lain yang mungkin relevan, mis. halaman Scan Pick). Belum di-commit/push/deploy — menunggu konfirmasi lanjut dari user.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
