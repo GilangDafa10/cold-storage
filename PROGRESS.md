@@ -907,7 +907,19 @@ Item #15 dari daftar revisi lanjutan. **Biaya Inbound/Outbound TERNYATA sudah ad
 
 **Test**: `InvoiceGenerationServiceTest` +5 test baru (invoice terpisah dibuat, plug in & overtime independen inbound/outbound, tidak ditagih kalau checkbox kosong, baris tetap muncul walau Rp 0, idempoten lintas generate ulang) — sekalian **fix helper `makeCage()` di file ini** yang diam-diam sudah membuat cage dengan `cage_asset_id = null` sejak migrasi Item 1 (literal `'cage_id'/'barcode'` di array yang di-mass-assign, keduanya sudah tidak fillable, jadi diabaikan diam-diam -- tidak pernah gagal test karena tidak ada assertion yang bergantung pada nilai `cage_id`, tapi tetap gap nyata, sekarang diperbaiki dengan pola `CageAsset::create()` yang sama seperti file test lain). `OutboundOrderResourceTest` +1 test (checkbox benar-benar tersimpan lewat form Filament sungguhan, bukan cuma `Model::create()` langsung). Full suite: **532 passed** (naik dari 526).
 
-**Belum dikerjakan dari daftar §9-16**: #16 (export invoice ke Excel untuk e-Faktur, kolom NPWP/DPP/PPN).
+## §16 — Export Invoice ke Excel untuk e-Faktur — 2026-09-23
+
+Item #16, item terakhir dari daftar revisi lanjutan §9-16 — semuanya sudah selesai setelah ini.
+
+**Desain**: `App\Filament\Exports\EFakturInvoiceExporter` (baru) — **exporter TERPISAH** dari `InvoiceExporter` yang sudah ada (itu punya Laporan Piutang, kolomnya beda total: No. Invoice/Pelanggan/Periode/Total/Umur Piutang — dua-duanya sengaja tidak digabung, tujuannya beda). Kolom persis sesuai permintaan: **NPWP** (`customer.npwp`), **DPP**, **PPN**, **No. Invoice**, **Tanggal**.
+
+Dua keputusan desain yang TIDAK diklarifikasi ke user (cukup jelas dari data/konvensi yang sudah ada, tidak perlu tebak-tebak soal uang):
+1. **DPP = `subtotal - diskon`**, bukan `subtotal` mentah — karena `Invoice::recalculateTotals()` sudah menetapkan PPN dihitung SETELAH diskon (`total = subtotal - diskon + ppn`), jadi basis pajak yang benar memang sudah memperhitungkan diskon.
+2. **Tanggal = `created_at`** (kapan invoice digenerate), bukan `periode_awal`/`periode_akhir` — kolom itu representasi rentang TRANSAKSI yang ditagih, bukan tanggal fakturnya sendiri (lihat komentar "Periode Transaksi" yang sudah ada di `InvoiceResource`).
+
+Header action baru "Export e-Faktur" di `InvoiceResource` (tabel Invoice, bukan halaman Laporan terpisah) — **invoice `draft` dikecualikan TANPA SYARAT** lewat `->modifyQueryUsing()` di action-nya sendiri (bukan cuma lewat filter status opsional yang bisa lupa di-set) — draft belum benar-benar diterbitkan, tidak boleh ikut ke pelaporan pajak.
+
+**Test** (`tests/Feature/EFakturInvoiceExporterTest.php`, 4 test baru, Exporter di-invoke langsung `__invoke()` seperti pola Importer): DPP = subtotal−diskon terbukti benar (bukan subtotal mentah), DPP = subtotal kalau diskon 0, invoice draft benar-benar tidak ikut ter-export (row count teruji, bukan cuma "tidak error"), tidak error kalau customer belum punya NPWP (kolom kosong, bukan crash). Full suite: **536 passed** (naik dari 532).
 
 ## Referensi Cepat
 

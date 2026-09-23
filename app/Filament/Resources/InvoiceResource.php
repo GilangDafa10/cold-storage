@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Exports\EFakturInvoiceExporter;
 use App\Filament\Pages\LaporanJatuhTempoPeriode;
 use App\Filament\Resources\InvoiceResource\Pages;
 use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
@@ -303,6 +304,18 @@ class InvoiceResource extends Resource
                             ->success()
                             ->send();
                     }),
+                // Revisi lanjutan #16 (2026-09-23): export untuk kebutuhan
+                // upload e-Faktur (kolom NPWP/DPP/PPN/No. Invoice/Tanggal,
+                // lihat App\Filament\Exports\EFakturInvoiceExporter).
+                // Invoice `draft` SENGAJA dikecualikan tanpa syarat (bukan
+                // cuma lewat filter status opsional) -- draft belum benar-
+                // benar diterbitkan, tidak boleh ikut terlaporkan ke pajak
+                // walau admin lupa set filter status dulu.
+                Tables\Actions\ExportAction::make('exportEFaktur')
+                    ->label('Export e-Faktur')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->exporter(EFakturInvoiceExporter::class)
+                    ->modifyQueryUsing(fn ($query) => $query->where('status', '!=', 'draft')),
             ])
             ->actions([
                 CompanyIdentityWarning::confirmBeforePrint(
