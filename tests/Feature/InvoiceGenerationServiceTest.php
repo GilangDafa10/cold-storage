@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Models\BillingPeriod;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
+use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\PricingType;
 use App\Models\Product;
@@ -55,10 +57,10 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $palletType = PalletType::create(['nama' => "Palet {$seq}", 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
+        $cageAsset = CageAsset::create(['kode' => "CG-TEST-{$seq}", 'barcode' => "CG-TEST-{$seq}", 'pallet_type_id' => $palletType->id]);
 
         return Cage::create(array_merge([
-            'cage_id' => "CG-TEST-{$seq}",
-            'barcode' => "CG-TEST-{$seq}",
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $this->product->id,
             'customer_id' => $this->customer->id,
@@ -577,5 +579,86 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $this->assertCount(1, $second);
         $this->assertSame(0, $second->first()->lines()->where('deskripsi', 'like', 'Handling%')->count());
+    }
+
+    /**
+     * Revisi lanjutan #15 (2026-09-23, disetujui user): Plug In & Overtime
+     * -- flat qty=1 per Inbound/Outbound Order yang menandai checkbox-nya,
+     * BUKAN per movement seperti Handling. Invoice SENDIRI ("Biaya
+     * Transaksi"), independen dari pricing type/billing_basis apapun --
+     * jadi test-test ini SENGAJA tidak bikin RateCard sama sekali.
+     */
+    public function test_plug_in_on_inbound_order_generates_separate_transaction_invoice(): void
+    {
+        $this->customer->update(['biaya_plugin' => 50000]);
+        InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'pakai_plugin' => true]);
+
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, now());
+
+        $this->assertCount(1, $invoices);
+        $invoice = $invoices->first();
+        $this->assertSame('Biaya Transaksi', $invoice->metode);
+        $this->assertSame(1, $invoice->lines()->count());
+        $line = $invoice->lines()->firstOrFail();
+        $this->assertEquals(1, $line->qty);
+        $this->assertEquals(50000, (float) $line->tarif);
+        $this->assertEquals(50000, (float) $line->jumlah);
+        $this->assertStringContainsString('Plug In', $line->deskripsi);
+    }
+
+    public function test_overtime_on_outbound_order_is_billed_independently_from_plug_in(): void
+    {
+        $this->customer->update(['biaya_plugin' => 50000, 'biaya_overtime' => 75000]);
+        $inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'pakai_plugin' => true]);
+        $outbound = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'pakai_overtime' => true]);
+
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, now())->first();
+
+        $this->assertSame(2, $invoice->lines()->count(), 'plug in (inbound) + overtime (outbound) = 2 baris terpisah');
+        $this->assertTrue($invoice->lines()->where('deskripsi', 'like', "%Plug In%{$inbound->no}%")->exists());
+        $this->assertTrue($invoice->lines()->where('deskripsi', 'like', "%Overtime%{$outbound->no}%")->exists());
+    }
+
+    public function test_order_without_plugin_or_overtime_checked_generates_no_transaction_invoice(): void
+    {
+        $this->customer->update(['biaya_plugin' => 50000, 'biaya_overtime' => 75000]);
+        InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
+
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, now());
+
+        $this->assertCount(0, $invoices, 'tidak ada checkbox yang dicentang -- tidak ada apa pun yang perlu ditagih');
+    }
+
+    /**
+     * Beda sengaja dari Handling (yang tetap disembunyikan kalau Rp 0,
+     * lihat test_handling_not_billed_when_rate_card_biaya_handling_is_zero)
+     * -- Plug In/Overtime SELALU tampil begitu checkbox-nya tercentang,
+     * walau tarifnya 0, karena ini menandai KEJADIAN spesifik yang
+     * eksplisit dicatat operator (bukan biaya implisit tiap movement).
+     */
+    public function test_plug_in_line_still_appears_when_tarif_is_zero(): void
+    {
+        InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'pakai_plugin' => true]);
+
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, now())->first();
+
+        $this->assertSame(1, $invoice->lines()->count());
+        $this->assertEquals(0, (float) $invoice->lines()->firstOrFail()->jumlah);
+    }
+
+    public function test_plugin_overtime_does_not_rebill_already_invoiced_order(): void
+    {
+        $this->customer->update(['biaya_plugin' => 50000]);
+        $order = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now(), 'pakai_plugin' => true]);
+
+        $service = app(InvoiceGenerationService::class);
+        $first = $service->generateForCustomer($this->customer, now());
+        $this->assertCount(1, $first);
+
+        $order->refresh();
+        $this->assertNotNull($order->plugin_invoice_line_id, 'penanda idempotensi harus terisi setelah ditagih');
+
+        $second = $service->generateForCustomer($this->customer, now());
+        $this->assertCount(0, $second, 'order yang sama tidak boleh ditagih dua kali');
     }
 }

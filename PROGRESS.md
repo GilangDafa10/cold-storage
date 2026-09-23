@@ -890,6 +890,25 @@ Item #10 dari daftar revisi lanjutan (dikerjakan setelah user analisis status #9
 
 **Test** (`tests/Feature/CageAssetImporterTest.php`, 5 test, pola sama `LocationImporterTest`): baris baru → kode digenerate benar; beberapa baris → sequence berurutan per huruf; re-import nomor_lama sama (bahkan dengan jenis palet BEDA di CSV kedua) → tidak duplikat, kode & jenis palet asli tidak berubah; jenis palet tidak ditemukan → gagal validasi jelas; jenis palet belum ada `letter_prefix` → gagal jelas, tidak ada baris cage_asset setengah jadi tersimpan. Full suite: **526 passed** (naik dari 521).
 
+## §15 — Biaya Transaksi Otomatis (Plug In & Overtime) — 2026-09-23
+
+Item #15 dari daftar revisi lanjutan. **Biaya Inbound/Outbound TERNYATA sudah ada** (Handling Masuk/Keluar, `rate_cards.biaya_handling`, dari Review 2 O8) — dikonfirmasi ke user, TIDAK diubah sama sekali (termasuk perilaku "skip baris kalau tarif 0" TETAP dipertahankan setelah user melihat konsekuensi nyata pilihan sebaliknya: baris Rp 0 akan muncul PER MOVEMENT, bukan per order, berpotensi puluhan baris tambahan per invoice — user balik pilih opsi rekomendasi awal). Yang benar-benar baru cuma **Plug In & Overtime**, dua kategori yang sebelumnya tidak ada sama sekali di skema manapun.
+
+**3 klarifikasi ke user sebelum implementasi (semua dijawab, semua pilih rekomendasi)**:
+1. Biaya Inbound/Outbound = Handling Masuk/Keluar yang sudah ada — tidak perlu struktur baru (lalu direvisi lagi khusus soal tampilan Rp 0, lihat di atas).
+2. Trigger Plug In/Overtime: **checkbox di form Inbound Order & Outbound Order** (bukan manual invoice line, bukan otomatis tanpa penanda).
+3. Satuan: **flat qty=1 per order** (bukan input jumlah jam/hari).
+
+**Desain**:
+- `customers.biaya_plugin`/`biaya_overtime` (baru, decimal default 0) — tarif FLAT per customer, SENGAJA bukan di `rate_cards` (tidak terkait produk/pricing type sama sekali, beda konsep dari biaya_handling).
+- `inbound_orders`/`outbound_orders` dapat 4 kolom baru: `pakai_plugin`, `pakai_overtime` (boolean, checkbox form), `plugin_invoice_line_id`, `overtime_invoice_line_id` (penanda idempotensi, pola sama persis `stock_movements.handling_invoice_line_id`).
+- `InvoiceGenerationService::planPlugInOvertimeLines()` (baru) — scan InboundOrder & OutboundOrder customer yang checkbox-nya true & belum ditagih, 1 baris flat per order per jenis biaya. **Invoice SENDIRI** ("Biaya Transaksi"), independen dari pricing type/billing_basis manapun (tidak digabung ke "Sewa Bulanan" atau invoice per_event_per_day).
+- **Beda sengaja dari Handling**: baris Plug In/Overtime SELALU muncul begitu checkbox tercentang, WALAU tarifnya Rp 0 — karena ini menandai kejadian spesifik yang eksplisit dicatat operator (bukan biaya implisit tiap movement), jadi tidak ada risiko banjir baris seperti Handling.
+
+**Test**: `InvoiceGenerationServiceTest` +5 test baru (invoice terpisah dibuat, plug in & overtime independen inbound/outbound, tidak ditagih kalau checkbox kosong, baris tetap muncul walau Rp 0, idempoten lintas generate ulang) — sekalian **fix helper `makeCage()` di file ini** yang diam-diam sudah membuat cage dengan `cage_asset_id = null` sejak migrasi Item 1 (literal `'cage_id'/'barcode'` di array yang di-mass-assign, keduanya sudah tidak fillable, jadi diabaikan diam-diam -- tidak pernah gagal test karena tidak ada assertion yang bergantung pada nilai `cage_id`, tapi tetap gap nyata, sekarang diperbaiki dengan pola `CageAsset::create()` yang sama seperti file test lain). `OutboundOrderResourceTest` +1 test (checkbox benar-benar tersimpan lewat form Filament sungguhan, bukan cuma `Model::create()` langsung). Full suite: **532 passed** (naik dari 526).
+
+**Belum dikerjakan dari daftar §9-16**: #16 (export invoice ke Excel untuk e-Faktur, kolom NPWP/DPP/PPN).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

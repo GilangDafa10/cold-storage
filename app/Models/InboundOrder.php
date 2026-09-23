@@ -52,12 +52,18 @@ class InboundOrder extends Model
         'asn_no',
         'estimasi_jumlah',
         'status',
+        'pakai_plugin',
+        'pakai_overtime',
+        'plugin_invoice_line_id',
+        'overtime_invoice_line_id',
     ];
 
     protected function casts(): array
     {
         return [
             'tanggal' => 'date',
+            'pakai_plugin' => 'boolean',
+            'pakai_overtime' => 'boolean',
         ];
     }
 

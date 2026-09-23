@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\BillingPeriod;
 use App\Models\Cage;
 use App\Models\Customer;
+use App\Models\InboundOrder;
 use App\Models\Invoice;
+use App\Models\OutboundOrder;
 use App\Models\RateCard;
 use App\Models\StockMovement;
 use Illuminate\Support\Carbon;
@@ -76,6 +78,17 @@ class InvoiceGenerationService
             }
 
             $invoices->push($this->createInvoiceFromPlan($customer, $pricingType->nama, $plan, $asOf));
+        }
+
+        // Revisi lanjutan #15 (2026-09-23): biaya transaksi otomatis Plug
+        // In/Overtime -- independen dari pricing type/billing_basis
+        // manapun (murni soal Inbound/Outbound Order yang menandai
+        // checkbox-nya), jadi invoice SENDIRI, bukan digabung ke
+        // "Sewa Bulanan" atau invoice per_event_per_day manapun.
+        $transactionPlan = $this->planPlugInOvertimeLines($customer, $asOf);
+
+        if ($transactionPlan->isNotEmpty()) {
+            $invoices->push($this->createInvoiceFromPlan($customer, 'Biaya Transaksi', $transactionPlan, $asOf));
         }
 
         return $invoices;
@@ -304,6 +317,55 @@ class InvoiceGenerationService
         return $lines;
     }
 
+    /**
+     * Revisi lanjutan #15 (2026-09-23, disetujui user): biaya transaksi
+     * otomatis Plug In & Overtime -- flat qty=1 per Inbound/Outbound
+     * Order yang menandai checkbox-nya (BUKAN per movement seperti
+     * Handling Masuk/Keluar di atas). Tarif dari `customers.biaya_plugin`/
+     * `biaya_overtime` (flat per customer, tidak tergantung produk/
+     * pricing type). Idempoten lewat `*_invoice_line_id` per order
+     * (di-update di createInvoiceFromPlan() lewat 'order_marker').
+     */
+    protected function planPlugInOvertimeLines(Customer $customer, Carbon $asOf): Collection
+    {
+        $lines = collect();
+
+        $specs = [
+            ['model' => InboundOrder::class, 'type' => 'inbound', 'label' => 'Inbound', 'flag' => 'pakai_plugin', 'marker' => 'plugin_invoice_line_id', 'tarifField' => 'biaya_plugin', 'jenis' => 'Plug In'],
+            ['model' => InboundOrder::class, 'type' => 'inbound', 'label' => 'Inbound', 'flag' => 'pakai_overtime', 'marker' => 'overtime_invoice_line_id', 'tarifField' => 'biaya_overtime', 'jenis' => 'Overtime'],
+            ['model' => OutboundOrder::class, 'type' => 'outbound', 'label' => 'Outbound', 'flag' => 'pakai_plugin', 'marker' => 'plugin_invoice_line_id', 'tarifField' => 'biaya_plugin', 'jenis' => 'Plug In'],
+            ['model' => OutboundOrder::class, 'type' => 'outbound', 'label' => 'Outbound', 'flag' => 'pakai_overtime', 'marker' => 'overtime_invoice_line_id', 'tarifField' => 'biaya_overtime', 'jenis' => 'Overtime'],
+        ];
+
+        foreach ($specs as $spec) {
+            $orders = $spec['model']::query()
+                ->where('customer_id', $customer->id)
+                ->where($spec['flag'], true)
+                ->whereNull($spec['marker'])
+                ->whereDate('tanggal', '<=', $asOf)
+                ->get();
+
+            foreach ($orders as $order) {
+                $tarif = (float) $customer->{$spec['tarifField']};
+
+                $lines->push([
+                    'deskripsi' => "{$spec['jenis']} — {$spec['label']} {$order->no}",
+                    'qty' => 1,
+                    'satuan' => 'kali',
+                    'tarif' => $tarif,
+                    'jumlah' => $tarif,
+                    'order_marker' => [
+                        'model' => $spec['model'],
+                        'id' => $order->id,
+                        'column' => $spec['marker'],
+                    ],
+                ]);
+            }
+        }
+
+        return $lines;
+    }
+
     protected function createInvoiceFromPlan(Customer $customer, string $metode, Collection $plan, Carbon $asOf): Invoice
     {
         return DB::transaction(function () use ($customer, $metode, $plan, $asOf) {
@@ -350,6 +412,11 @@ class InvoiceGenerationService
 
                 if (isset($lineData['handling_movement_id'])) {
                     StockMovement::where('id', $lineData['handling_movement_id'])->update(['handling_invoice_line_id' => $line->id]);
+                }
+
+                if (isset($lineData['order_marker'])) {
+                    $marker = $lineData['order_marker'];
+                    $marker['model']::where('id', $marker['id'])->update([$marker['column'] => $line->id]);
                 }
 
                 // Revisi P0 Item 3 Gap 2 (2026-09-22): majukan cursor

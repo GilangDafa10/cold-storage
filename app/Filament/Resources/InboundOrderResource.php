@@ -86,6 +86,17 @@ class InboundOrderResource extends Resource
                     ->helperText(fn (?InboundOrder $record) => $record && $record->cages()->exists()
                         ? 'Otomatis: mengikuti status cage-cage di order ini (proses selama masih ada cage PENDING, selesai begitu semua sudah di-putaway).'
                         : null),
+                // Revisi lanjutan #15 (2026-09-23): checkbox biaya transaksi
+                // otomatis -- begitu order ini disimpan dengan salah satu
+                // tercentang, baris tagihan "Plug In"/"Overtime" (tarif
+                // dari Master Pelanggan) otomatis muncul saat generate
+                // invoice, flat 1x per order (App\Services\InvoiceGenerationService::planPlugInOvertimeLines()).
+                Forms\Components\Toggle::make('pakai_plugin')
+                    ->label('Pakai Plug In')
+                    ->helperText('Container/cage butuh sumber listrik sementara sambil menunggu diproses.'),
+                Forms\Components\Toggle::make('pakai_overtime')
+                    ->label('Pakai Overtime')
+                    ->helperText('Proses inbound ini dikerjakan di luar jam kerja normal.'),
             ]);
     }
 

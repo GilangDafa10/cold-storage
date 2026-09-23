@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Resources\OutboundOrderResource\Pages\CreateOutboundOrder;
 use App\Filament\Resources\OutboundOrderResource\Pages\ListOutboundOrders;
 use App\Models\Customer;
+use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\Product;
 use App\Models\User;
@@ -72,6 +73,33 @@ class OutboundOrderResourceTest extends TestCase
         $this->assertStringEndsWith('-0002', $numbers[1]);
     }
 
+    /**
+     * Revisi lanjutan #15 (2026-09-23): checkbox biaya transaksi otomatis
+     * (Plug In/Overtime) -- pastikan benar-benar tersimpan lewat form
+     * Filament sungguhan, bukan cuma lewat Model::create() langsung
+     * seperti di InvoiceGenerationServiceTest.
+     */
+    public function test_pakai_plugin_and_overtime_checkboxes_are_saved(): void
+    {
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+
+        Livewire::test(CreateOutboundOrder::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'tanggal' => now()->toDateString(),
+                'pakai_plugin' => true,
+                'pakai_overtime' => true,
+                'lines' => [['product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $order = OutboundOrder::firstOrFail();
+        $this->assertTrue($order->pakai_plugin);
+        $this->assertTrue($order->pakai_overtime);
+    }
+
     public function test_table_shows_tanggal_in_dmy_format(): void
     {
         // Review #1 3.1 (sisa, ditemukan 2026-09-02): kolom tanggal di
@@ -84,7 +112,7 @@ class OutboundOrderResourceTest extends TestCase
             'tanggal' => '2026-08-26',
             'status' => 'draft',
         ]);
-        \App\Models\OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
+        OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
 
         Livewire::test(ListOutboundOrders::class)
             ->assertTableColumnFormattedStateSet('tanggal', '26/08/2026', $order);
@@ -102,7 +130,7 @@ class OutboundOrderResourceTest extends TestCase
             'tanggal' => '2026-08-26',
             'status' => 'proses',
         ]);
-        \App\Models\OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
+        OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
 
         Livewire::test(ListOutboundOrders::class)
             ->assertTableColumnFormattedStateSet('status', 'Proses', $order);

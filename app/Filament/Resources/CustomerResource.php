@@ -3,7 +3,6 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\CustomerResource\Pages;
-use App\Filament\Resources\CustomerResource\RelationManagers;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Customer;
 use Filament\Forms;
@@ -11,8 +10,6 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class CustomerResource extends Resource
 {
@@ -70,6 +67,27 @@ class CustomerResource extends Resource
                     ->label('Telepon')
                     ->tel()
                     ->maxLength(255),
+                // Revisi lanjutan #15 (2026-09-23): biaya transaksi
+                // otomatis Plug In/Overtime -- flat per customer (bukan
+                // per produk/pricing type seperti rate_cards), muncul di
+                // invoice otomatis begitu ada Inbound/Outbound Order yang
+                // menandai "Pakai Plug In"/"Pakai Overtime". Boleh 0 (tidak
+                // ada validasi minimal) -- kalau 0, order tetap boleh
+                // ditandai, cuma baris tagihannya Rp 0.
+                Forms\Components\TextInput::make('biaya_plugin')
+                    ->label('Biaya Plug In (Rp)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->default(0)
+                    ->required()
+                    ->helperText('Tarif flat sekali pakai per Inbound/Outbound Order yang menandai "Pakai Plug In".'),
+                Forms\Components\TextInput::make('biaya_overtime')
+                    ->label('Biaya Overtime (Rp)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->default(0)
+                    ->required()
+                    ->helperText('Tarif flat sekali pakai per Inbound/Outbound Order yang menandai "Pakai Overtime".'),
             ]);
     }
 

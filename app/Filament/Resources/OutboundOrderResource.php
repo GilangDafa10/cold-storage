@@ -101,6 +101,15 @@ class OutboundOrderResource extends Resource
                     ])
                     ->required()
                     ->default('draft'),
+                // Revisi lanjutan #15 (2026-09-23): lihat komentar lengkap
+                // di InboundOrderResource -- pola sama persis, cuma sisi
+                // Outbound (mis. truk jemput di luar jam kerja).
+                Forms\Components\Toggle::make('pakai_plugin')
+                    ->label('Pakai Plug In')
+                    ->helperText('Container/cage butuh sumber listrik sementara sambil menunggu dimuat.'),
+                Forms\Components\Toggle::make('pakai_overtime')
+                    ->label('Pakai Overtime')
+                    ->helperText('Proses outbound ini dikerjakan di luar jam kerja normal.'),
                 Forms\Components\Repeater::make('lines')
                     ->label('Baris SKU')
                     ->relationship()
