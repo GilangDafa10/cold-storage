@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\CageStatus;
+use App\FifoMode;
 use App\Models\Cage;
+use App\Models\Customer;
 use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
@@ -24,31 +26,55 @@ use Illuminate\Support\Collection;
  * yang expired). `expiry_date` NULL dianggap "tidak pernah expired"
  * (kolom ini opsional saat Penimbangan, prd.md tidak mewajibkannya) --
  * cage begitu tetap boleh terpilih otomatis seperti biasa.
+ *
+ * Revisi lanjutan #4 (2026-09-23): urutan SEKUNDER (setelah PARTIAL-
+ * priority) sekarang ikut `customers.fifo_mode` -- FIFO (tgl_masuk,
+ * default & perilaku lama, tidak berubah untuk customer manapun yang
+ * belum diubah settingnya) atau FEFO (expiry_date terdekat). Item #2 & #3
+ * di atas TIDAK terpengaruh mode ini sama sekali -- cage expired tetap
+ * selalu dikecualikan, cage PARTIAL tetap selalu didahulukan, di kedua
+ * mode.
  */
 class FifoService
 {
     /**
      * Urutan cage yang tersedia untuk pick, customer+produk tertentu.
-     * PARTIAL dulu (cage sisa), baru STORED, keduanya diurutkan tgl_masuk
-     * paling awal -- ini query yang sama dipakai generatePickList() dan
-     * bisa dipanggil langsung untuk preview/testing FIFO tanpa efek samping.
+     * PARTIAL dulu (cage sisa), baru STORED -- di antara keduanya,
+     * diurutkan tgl_masuk (mode FIFO) atau expiry_date (mode FEFO)
+     * mengikuti `customers.fifo_mode`. Query yang sama dipakai
+     * generatePickList() dan bisa dipanggil langsung untuk
+     * preview/testing tanpa efek samping.
      *
      * Cage yang `expiry_date`-nya sudah lewat hari ini DIKECUALIKAN dari
-     * daftar ini (item #3) -- kalau itu bikin stock tidak cukup, tetap
-     * dilaporkan sebagai shortage lewat mekanisme yang sudah ada
-     * (generateForLine()), BUKAN diam-diam tetap dipilih.
+     * daftar ini (item #3, berlaku di KEDUA mode) -- kalau itu bikin
+     * stock tidak cukup, tetap dilaporkan sebagai shortage lewat
+     * mekanisme yang sudah ada (generateForLine()), BUKAN diam-diam
+     * tetap dipilih.
      *
      * @return Collection<int, Cage>
      */
     public function availableCagesFifoOrder(int $customerId, int $productId): Collection
     {
+        $fifoMode = Customer::find($customerId)?->fifo_mode ?? FifoMode::FIFO;
+
         return Cage::query()
             ->where('customer_id', $customerId)
             ->where('product_id', $productId)
             ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
             ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', today()))
             ->orderByRaw("CASE WHEN status = '".CageStatus::PARTIAL->value."' THEN 0 ELSE 1 END")
-            ->orderBy('tgl_masuk')
+            ->when(
+                $fifoMode === FifoMode::FEFO,
+                // NULLS LAST ditulis eksplisit lewat CASE, bukan
+                // mengandalkan perilaku default urutan NULL tiap driver
+                // DB (Postgres production: NULLS LAST default untuk ASC;
+                // SQLite yang dipakai test suite: NULLS FIRST) -- beda
+                // driver beda hasil kalau dibiarkan implisit, persis kelas
+                // bug yang sama seperti insiden lockForUpdate()+aggregate
+                // sebelumnya (PROGRESS.md, generate massal Cage Asset).
+                fn ($q) => $q->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')->orderBy('expiry_date'),
+                fn ($q) => $q->orderBy('tgl_masuk'),
+            )
             ->orderBy('id')
             ->get();
     }

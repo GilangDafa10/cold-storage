@@ -319,4 +319,79 @@ class FifoServiceTest extends TestCase
 
         $this->assertNull($alternative);
     }
+
+    /**
+     * Revisi lanjutan #4 (2026-09-23, acceptance checklist §18): opsi
+     * FEFO per customer -- setting default TIDAK diubah (FIFO), harus
+     * eksplisit di-set FEFO dulu baru urutannya berubah.
+     */
+    public function test_fefo_mode_orders_by_nearest_expiry_instead_of_tgl_masuk(): void
+    {
+        $this->customer->update(['fifo_mode' => 'fefo']);
+
+        // FIFO akan pilih ini duluan (tgl_masuk lebih tua) -- TAPI
+        // expiry-nya jauh, jadi di mode FEFO harusnya JADI TERAKHIR.
+        $olderButFarExpiry = $this->makeCage(['tgl_masuk' => now()->subDays(20), 'expiry_date' => now()->addDays(60)]);
+        $newerButNearExpiry = $this->makeCage(['tgl_masuk' => now()->subDays(1), 'expiry_date' => now()->addDays(5)]);
+
+        $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
+
+        $this->assertSame($newerButNearExpiry->id, $cages->first()->id, 'FEFO harus pilih expiry TERDEKAT, bukan tgl_masuk tertua');
+        $this->assertSame($olderButFarExpiry->id, $cages->last()->id);
+    }
+
+    public function test_default_fifo_mode_is_unaffected_by_expiry_date(): void
+    {
+        // Customer TIDAK di-set FEFO (default fifo_mode='fifo' dari
+        // migration) -- urutan harus tetap murni tgl_masuk, sama seperti
+        // sebelum item #4 ada, walau ada cage dengan expiry lebih dekat.
+        $older = $this->makeCage(['tgl_masuk' => now()->subDays(20), 'expiry_date' => now()->addDays(60)]);
+        $newerButNearExpiry = $this->makeCage(['tgl_masuk' => now()->subDays(1), 'expiry_date' => now()->addDays(5)]);
+
+        $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
+
+        $this->assertSame($older->id, $cages->first()->id);
+        $this->assertSame($newerButNearExpiry->id, $cages->last()->id);
+    }
+
+    public function test_fefo_mode_still_prioritizes_partial_cage_over_nearer_expiry_stored_cage(): void
+    {
+        $this->customer->update(['fifo_mode' => 'fefo']);
+
+        // STORED dengan expiry jauh lebih dekat -- TAPI cage PARTIAL
+        // (sisa pick sebelumnya) tetap harus didahulukan di KEDUA mode,
+        // ini invarian yang tidak boleh berubah oleh item #4.
+        $partial = $this->makeCage(['status' => CageStatus::PARTIAL->value, 'jumlah_dus_sisa' => 5, 'expiry_date' => now()->addDays(60)]);
+        $this->makeCage(['expiry_date' => now()->addDays(3)]);
+
+        $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
+
+        $this->assertSame($partial->id, $cages->first()->id);
+    }
+
+    public function test_fefo_mode_sorts_cage_without_expiry_date_last(): void
+    {
+        $this->customer->update(['fifo_mode' => 'fefo']);
+
+        $noExpiry = $this->makeCage(['expiry_date' => null, 'tgl_masuk' => now()->subDays(30)]);
+        $withExpiry = $this->makeCage(['expiry_date' => now()->addDays(60), 'tgl_masuk' => now()->subDay()]);
+
+        $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
+
+        $this->assertSame($withExpiry->id, $cages->first()->id, 'cage TANPA expiry harus di belakang, walau tgl_masuk-nya jauh lebih tua');
+        $this->assertSame($noExpiry->id, $cages->last()->id);
+    }
+
+    public function test_fefo_mode_still_excludes_expired_cages(): void
+    {
+        $this->customer->update(['fifo_mode' => 'fefo']);
+
+        $expired = $this->makeCage(['expiry_date' => now()->subDay()]);
+        $valid = $this->makeCage(['expiry_date' => now()->addDays(10)]);
+
+        $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
+
+        $this->assertCount(1, $cages);
+        $this->assertSame($valid->id, $cages->first()->id);
+    }
 }

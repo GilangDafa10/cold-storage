@@ -943,7 +943,21 @@ Item baru dari daftar "PRIORITAS TINGGI — ada di acceptance checklist §18" (r
 
 **Test**: `FifoServiceTest` +8 test baru (expired dikecualikan, expire-hari-ini masih eligible, NULL masih eligible, shortage dilaporkan kalau satu-satunya stock sudah expired, 4 skenario `nearestExpiryAlternative()`) — sekalian fix `makeCage()` helper di file ini & 2 file `Cage::create()` inline (gap `cage_asset_id=null` yang sama seperti ditemukan sebelumnya, sekarang jadi kesempatan sekalian dibereskan karena file ini disentuh lagi). `PickListTest` +4 test baru (kolom expiry tampil, peringatan muncul kalau ada alternatif lebih dekat, TIDAK muncul kalau FIFO sudah pilih yang terdekat, dropdown override menandai expired jelas + override ke cage expired tetap berhasil) — helper `makeCage()` ditambahkan di file ini juga (sebelumnya inline berulang 3x, sekalian dirapikan). Full suite: **548 passed** (naik dari 536).
 
-**Belum dikerjakan**: item #4 (opsi FEFO per customer — field baru di `customers`, ganti `orderBy('tgl_masuk')` jadi kondisional) dan #5 secara menyeluruh (expiry di Pick List sudah organically ter-cover lewat kerjaan #2, tapi belum dicek di tempat lain yang mungkin relevan, mis. halaman Scan Pick). Belum di-commit/push/deploy — menunggu konfirmasi lanjut dari user.
+## §4 & §5 (lanjutan) — Opsi FEFO per Customer + Kolom Expiry — 2026-09-23
+
+Lanjutan langsung dari §2 & §3 di atas (dikerjakan sesi yang sama, user minta lanjut ke item #4 & #5). Item #5 (kolom Expiry di Pick List) **sudah organically selesai** lewat kerjaan §2 sebelumnya — cuma dikonfirmasi ulang di sini bahwa tampilannya memang tidak bergantung mode FIFO/FEFO (tidak ada logic yang menyembunyikan kolom itu di mode manapun, sesuai kata "Harus: Wajib tampil apapun mode yang dipakai"). Fokus kerjaan baru di sini murni item #4.
+
+**Skema baru**: `App\FifoMode` (PHP backed enum, pola sama persis `App\CageStatus` yang sudah ada — `FIFO`/`FEFO` + method `label()`). Migration `customers.fifo_mode` (string, default `'fifo'`) — default ini PENTING: semua customer existing otomatis tetap FIFO, nol perubahan perilaku tanpa admin eksplisit ubah settingnya.
+
+**`FifoService::availableCagesFifoOrder()`** — satu-satunya titik perubahan (sama seperti pola §2/§3): lookup `Customer::find($customerId)->fifo_mode`, lalu urutan SEKUNDER (setelah prioritas PARTIAL yang tetap sama di kedua mode) jadi `orderBy('tgl_masuk')` (FIFO) atau `orderBy('expiry_date')` (FEFO). Item #2 & #3 (exclude expired, prioritas PARTIAL) **tidak terpengaruh mode ini sama sekali** — berlaku sama di kedua mode, dites eksplisit.
+
+**⚠️ Perhatian teknis yang disengaja diperhatikan** (belajar dari insiden `lockForUpdate()`+aggregate sebelumnya): urutan NULL untuk `expiry_date` di mode FEFO **ditulis eksplisit** lewat `CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END` sebelum `orderBy('expiry_date')` — BUKAN mengandalkan default perilaku NULL-ordering tiap driver DB (Postgres production: NULLS LAST default untuk ASC; SQLite test suite: NULLS FIRST). Kalau dibiarkan implisit, test yang hijau di SQLite bisa saja berperilaku beda di production Postgres — persis kelas bug yang sudah pernah kejadian nyata. Dites eksplisit (`test_fefo_mode_sorts_cage_without_expiry_date_last`) untuk memastikan hasilnya konsisten.
+
+**`CustomerResource`**: field baru "Urutan Pick Otomatis" (Select, default FIFO, helper text menjelaskan cage PARTIAL & expired tetap ikut aturan sama di kedua mode) + kolom badge di tabel (abu-abu untuk FIFO, kuning untuk FEFO — supaya gampang lihat sekilas customer mana yang pakai FEFO).
+
+**Test**: `FifoServiceTest` +5 test baru (FEFO urut expiry bukan tgl_masuk, default FIFO tidak terpengaruh expiry, PARTIAL tetap didahulukan di FEFO, NULL expiry selalu di belakang biar di driver DB manapun, expired tetap dikecualikan di FEFO). `CustomerResourceTest` (file baru) +2 test (customer baru default FIFO — baik dari DB default maupun dari form Filament, bisa diubah ke FEFO lewat form Edit). Full suite: **555 passed** (naik dari 548).
+
+**Semua item #2-5 dari daftar "PRIORITAS TINGGI" sekarang selesai.**
 
 ## Referensi Cepat
 

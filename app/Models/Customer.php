@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\FifoMode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,6 +20,7 @@ class Customer extends Model
         'telp',
         'biaya_plugin',
         'biaya_overtime',
+        'fifo_mode',
     ];
 
     protected function casts(): array
@@ -26,6 +28,7 @@ class Customer extends Model
         return [
             'biaya_plugin' => 'decimal:2',
             'biaya_overtime' => 'decimal:2',
+            'fifo_mode' => FifoMode::class,
         ];
     }
 

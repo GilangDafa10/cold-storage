@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\FifoMode;
 use App\Filament\Resources\CustomerResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Customer;
@@ -88,6 +89,15 @@ class CustomerResource extends Resource
                     ->default(0)
                     ->required()
                     ->helperText('Tarif flat sekali pakai per Inbound/Outbound Order yang menandai "Pakai Overtime".'),
+                // Revisi lanjutan #4 (2026-09-23): urutan pick otomatis
+                // per customer -- FIFO (default, perilaku lama) atau FEFO.
+                // Lihat App\FifoMode & FifoService::availableCagesFifoOrder().
+                Forms\Components\Select::make('fifo_mode')
+                    ->label('Urutan Pick Otomatis')
+                    ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $m) => [$m->value => $m->label()]))
+                    ->default(FifoMode::FIFO->value)
+                    ->required()
+                    ->helperText('Cage PARTIAL (sisa pick sebelumnya) & cage yang sudah lewat expiry tetap mengikuti aturan yang sama di kedua mode -- ini cuma menentukan urutan cage yang MASIH eligible.'),
             ]);
     }
 
@@ -108,6 +118,11 @@ class CustomerResource extends Resource
                 Tables\Columns\TextColumn::make('telp')
                     ->label('Telepon')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('fifo_mode')
+                    ->label('Urutan Pick')
+                    ->badge()
+                    ->formatStateUsing(fn (FifoMode $state) => $state->label())
+                    ->color(fn (FifoMode $state) => $state === FifoMode::FEFO ? 'warning' : 'gray'),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
