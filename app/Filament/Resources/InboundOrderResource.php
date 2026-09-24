@@ -86,11 +86,6 @@ class InboundOrderResource extends Resource
                     ->helperText(fn (?InboundOrder $record) => $record && $record->cages()->exists()
                         ? 'Otomatis: mengikuti status cage-cage di order ini (proses selama masih ada cage PENDING, selesai begitu semua sudah di-putaway).'
                         : null),
-                // Revisi lanjutan #15 (2026-09-23): checkbox biaya transaksi
-                // otomatis -- begitu order ini disimpan dengan salah satu
-                // tercentang, baris tagihan "Plug In"/"Overtime" (tarif
-                // dari Master Pelanggan) otomatis muncul saat generate
-                // invoice, flat 1x per order (App\Services\InvoiceGenerationService::planPlugInOvertimeLines()).
                 // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
                 // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
                 // (Master Tarif). 0 = tidak dipakai.

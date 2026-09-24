@@ -22,6 +22,6 @@
         :href="\App\Filament\Pages\LaporanJatuhTempoPeriode::getUrl()"
         :active="$active === 'jatuh-tempo-periode'"
     >
-        Jatuh Tempo Periode
+        Pratinjau Tagihan
     </x-filament::tabs.item>
 </x-filament::tabs>

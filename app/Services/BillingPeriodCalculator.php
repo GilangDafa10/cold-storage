@@ -74,7 +74,7 @@ class BillingPeriodCalculator
      * Juni), BUKAN align ke tanggal 1 kalender seperti `isBillableInMonth()`
      * di atas (method itu TIDAK dihapus -- masih valid untuk keperluan lain
      * -- tapi TIDAK LAGI dipakai untuk menentukan JUMLAH tagihan
-     * period_based, lihat InvoiceGenerationService::planCalendarMonthLines()).
+     * period_based, lihat BillingCalculator::monthly() yang memanggil method ini).
      *
      * $billedUntilInclusive = hari TERAKHIR yang SUDAH tertagih (inklusif) --
      * dari cages.tgl_tertagih_sampai, atau tgl_masuk-1 hari kalau cage ini

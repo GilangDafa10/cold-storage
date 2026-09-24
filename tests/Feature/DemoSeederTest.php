@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Cage;
+use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\InvoiceGenerationService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -30,7 +32,7 @@ class DemoSeederTest extends TestCase
         // butuh user Supervisor sudah ada dulu sebelum seeder dijalankan.
         User::factory()->supervisor()->create();
 
-        (new DemoSeeder())->run();
+        (new DemoSeeder)->run();
 
         $this->assertGreaterThan(0, InboundOrder::count());
         $this->assertGreaterThan(0, Cage::count());
@@ -51,7 +53,7 @@ class DemoSeederTest extends TestCase
     {
         User::factory()->supervisor()->create();
 
-        (new DemoSeeder())->run();
+        (new DemoSeeder)->run();
 
         $cages = Cage::all();
         $this->assertGreaterThan(0, $cages->count());
@@ -85,11 +87,58 @@ class DemoSeederTest extends TestCase
     {
         User::factory()->supervisor()->create();
 
-        (new DemoSeeder())->run();
+        (new DemoSeeder)->run();
 
         $statuses = Invoice::pluck('status');
 
         $this->assertTrue($statuses->contains('terbit'), 'Data demo harus punya minimal 1 invoice Terbit -- kalau tidak, Laporan Piutang & panel Perlu Perhatian tidak bisa didemokan.');
         $this->assertTrue($statuses->contains('lunas'), 'Data demo harus punya minimal 1 invoice Lunas.');
+    }
+
+    // ---- Billing C9: skenario demo baru
+
+    public function test_seeded_invoices_have_monthly_header_and_transaction_lines(): void
+    {
+        User::factory()->supervisor()->create();
+        (new DemoSeeder)->run();
+
+        $bns = Customer::where('kode', 'BNS')->firstOrFail();
+        $invoice = Invoice::where('customer_id', $bns->id)->firstOrFail();
+
+        $this->assertNotNull($invoice->billing_month);
+        $this->assertSame('BNS-'.$invoice->billing_month->format('Ym'), $invoice->billing_reference);
+        $this->assertSame($invoice->billing_month->copy()->endOfMonth()->toDateString(), $invoice->tanggal->toDateString());
+        $jenis = $invoice->lines->pluck('jenis_baris');
+        $this->assertTrue($jenis->contains('overtime'), 'BNS: Overtime 1,5 jam pada Outbound Order demo');
+        $this->assertTrue($jenis->contains('inbound'), 'BNS: biaya Inbound per cage');
+        $this->assertSame(1.5, (float) $invoice->lines->firstWhere('jenis_baris', 'overtime')->qty);
+    }
+
+    public function test_srf_preview_shows_daily_storage_and_plug_in_hours_for_live_demo(): void
+    {
+        User::factory()->supervisor()->create();
+        (new DemoSeeder)->run();
+
+        $preview = app(InvoiceGenerationService::class)->previewForCustomer(Customer::where('kode', 'SRF')->firstOrFail(), now());
+
+        $jenis = collect($preview['lines'])->pluck('jenis');
+        $this->assertTrue($jenis->contains('plugin'), 'SRF: Plug In 2,5 jam');
+        $this->assertTrue($jenis->contains('sewa_harian_sisa'), 'SRF: sewa harian per bulan');
+        $plugin = collect($preview['lines'])->firstWhere('jenis', 'plugin');
+        $this->assertSame(50000.0, (float) $plugin['jumlah'], '2,5 jam x Rp 20.000');
+    }
+
+    public function test_dgs_cage_without_pricing_type_is_not_billed_and_warns(): void
+    {
+        User::factory()->supervisor()->create();
+        (new DemoSeeder)->run();
+
+        $dgs = Customer::where('kode', 'DGS')->firstOrFail();
+        $this->assertNull(Cage::where('customer_id', $dgs->id)->firstOrFail()->pricing_type_id);
+
+        $preview = app(InvoiceGenerationService::class)->previewForCustomer($dgs, now());
+
+        $this->assertSame([], $preview['lines']);
+        $this->assertStringContainsString('belum punya pricing type', implode(' ', $preview['warnings']));
     }
 }

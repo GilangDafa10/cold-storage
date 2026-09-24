@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Exports\InvoiceExporter;
 use App\Filament\Pages\LaporanPiutang;
 use App\Models\Customer;
 use App\Models\Invoice;
@@ -142,5 +143,37 @@ class LaporanPiutangTest extends TestCase
         Livewire::test(LaporanPiutang::class)
             ->callTableAction('export')
             ->assertHasNoTableActionErrors();
+    }
+
+    // ---- Billing C9: invoice bulanan (referensi tagihan & tanggal terbit)
+
+    public function test_monthly_invoice_shows_reference_and_terbit_date_and_legacy_invoice_falls_back(): void
+    {
+        $bulanan = $this->makeInvoice(['billing_month' => '2026-09-01', 'billing_reference' => 'BNS-202609', 'tanggal' => '2026-09-30']);
+        $lama = $this->makeInvoice();
+
+        Livewire::test(LaporanPiutang::class)
+            ->assertTableColumnStateSet('billing_reference', 'BNS-202609', $bulanan)
+            ->assertTableColumnStateSet('tanggal', '30/09/2026', $bulanan)
+            ->assertTableColumnStateSet('tanggal', $lama->created_at->format('d/m/Y'), $lama)
+            ->assertSee('Referensi Tagihan')
+            ->assertSee('Tanggal Terbit');
+    }
+
+    public function test_exporter_has_reference_and_terbit_date_columns_appended_at_the_end(): void
+    {
+        $kolom = collect(InvoiceExporter::getColumns())->map(fn ($c) => $c->getLabel())->all();
+
+        $this->assertSame(['No. Invoice', 'Pelanggan', 'Periode Awal', 'Periode Akhir', 'Total (Rp)', 'Umur Piutang (Hari)', 'Referensi Tagihan', 'Tanggal Terbit'], $kolom);
+    }
+
+    public function test_pdf_shows_reference_and_terbit_date(): void
+    {
+        $invoice = $this->makeInvoice(['billing_reference' => 'BNS-202609', 'tanggal' => '2026-09-30']);
+
+        $html = view('pdf.laporan-piutang', ['rows' => collect([$invoice->load('customer')])])->render();
+
+        $this->assertStringContainsString('BNS-202609', $html);
+        $this->assertStringContainsString('30/09/2026', $html);
     }
 }

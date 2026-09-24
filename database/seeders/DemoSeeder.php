@@ -105,6 +105,12 @@ class DemoSeeder extends Seeder
                 'nama' => 'CV Cahaya Segar', 'alamat' => 'Jl. Peternakan No. 8, Bogor',
                 'npwp' => '03.456.789.0-123.000', 'pic' => 'Hendra Wijaya', 'telp' => '0251-7654321',
             ]),
+            // Billing C9: customer dengan DUA tipe storage tanpa default -- skenario demo
+            // "cage tanpa pricing type" (tidak ditagih + peringatan di Pratinjau Tagihan).
+            'dgs' => Customer::firstOrCreate(['kode' => 'DGS'], [
+                'nama' => 'PT Dua Tarif Sejahtera', 'alamat' => 'Jl. Gudang Dingin No. 3, Bekasi',
+                'npwp' => '04.567.890.1-234.000', 'pic' => 'Rina Kusuma', 'telp' => '021-5556677',
+            ]),
         ];
     }
 
@@ -129,6 +135,9 @@ class DemoSeeder extends Seeder
             ]),
             'keju' => Product::firstOrCreate(['customer_id' => $c['cgs']->id, 'kode' => 'KJU-01'], [
                 'deskripsi' => 'Keju Mozarella Blok', 'brand' => 'Cahaya', 'tipe' => 'Dairy', 'berat_per_dus' => 4, 'uom' => 'dus', 'pallet_denomination' => 80,
+            ]),
+            'dgs' => Product::firstOrCreate(['customer_id' => $c['dgs']->id, 'kode' => 'DGS-01'], [
+                'deskripsi' => 'Bakso Sapi Beku', 'brand' => 'Dua Tarif', 'tipe' => 'Olahan', 'berat_per_dus' => 6, 'uom' => 'dus', 'pallet_denomination' => 50,
             ]),
         ];
     }
@@ -199,6 +208,18 @@ class DemoSeeder extends Seeder
             }
         }
 
+        // Billing C9: Plug In & Overtime per jam (SRF & BNS) + DGS dengan dua tipe storage.
+        $plugIn = PricingType::where('nama', 'Plug In - Hour')->firstOrFail();
+        $overtime = PricingType::where('nama', 'Overtime - Hour')->firstOrFail();
+
+        foreach (['srf', 'bns'] as $kode) {
+            RateCard::firstOrCreate(['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $plugIn->id], ['tarif' => 20000, 'minimum' => 0, 'biaya_handling' => 0]);
+            RateCard::firstOrCreate(['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $overtime->id], ['tarif' => 50000, 'minimum' => 0, 'biaya_handling' => 0]);
+        }
+
+        RateCard::firstOrCreate(['customer_id' => $c['dgs']->id, 'product_id' => null, 'pricing_type_id' => $perPaletPeriode->id], ['tarif' => 200000, 'minimum' => 0, 'biaya_handling' => 0]);
+        RateCard::firstOrCreate(['customer_id' => $c['dgs']->id, 'product_id' => null, 'pricing_type_id' => $perKgPeriode->id], ['tarif' => 3000, 'minimum' => 0, 'biaya_handling' => 0]);
+
         // Billing C5 (KB3): pricing type default per customer -- cage yang di-seed
         // sesudahnya mewarisinya (Cage::creating).
         $c['srf']->update(['default_pricing_type_id' => $perKgHari->id]);
@@ -243,6 +264,12 @@ class DemoSeeder extends Seeder
 
         $cages['keju'] = $this->makeCage($c['cgs'], $p['keju'], $pt['plastik'], $loc['B-L4'], [
             'jumlah_dus_awal' => 15, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(50),
+        ], $actor);
+
+        // Billing C9: cage DGS tanpa pricing type (customer punya 2 tipe storage, tanpa default) --
+        // tidak ditagih dan memunculkan peringatan di Pratinjau Tagihan.
+        $cages['tanpa_tipe'] = $this->makeCage($c['dgs'], $p['dgs'], $pt['kayu'], null, [
+            'jumlah_dus_awal' => 12, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(9),
         ], $actor);
 
         return $cages;
@@ -327,7 +354,7 @@ class DemoSeeder extends Seeder
         // 15 hari) duluan, langsung dipick habis -> status PICKED, TIDAK
         // digate-out (sengaja disisakan buat demo live Scan Gate-Out).
         $order1 = OutboundOrder::create([
-            'customer_id' => $c['srf']->id, 'tanggal' => now(),
+            'customer_id' => $c['srf']->id, 'tanggal' => now(), 'plugin_jam' => 2.5, // Billing C9: demo Plug In per jam
             'tujuan' => 'Bandung - Retail Chain Segar', 'no_kendaraan' => 'D 4567 EF', 'status' => 'proses',
         ]);
         $line1 = OutboundLine::create(['outbound_id' => $order1->id, 'product_id' => $p['ayam']->id, 'qty_diminta' => 18, 'uom' => 'dus']);
@@ -348,7 +375,7 @@ class DemoSeeder extends Seeder
         // Order 3 -- BNS Cumi Beku: ambil 18 dari 30 dus -> sisa 12 harus
         // ditimbang ulang -> status PARTIAL (lokasi & tgl_masuk tidak berubah).
         $order3 = OutboundOrder::create([
-            'customer_id' => $c['bns']->id, 'tanggal' => now(),
+            'customer_id' => $c['bns']->id, 'tanggal' => now(), 'overtime_jam' => 1.5, // Billing C9: demo Overtime per jam
             'tujuan' => 'Jakarta - Pasar Modern Segar', 'no_kendaraan' => 'B 9012 XYZ', 'status' => 'proses',
         ]);
         $line3 = OutboundLine::create(['outbound_id' => $order3->id, 'product_id' => $p['cumi']->id, 'qty_diminta' => 18, 'uom' => 'dus']);

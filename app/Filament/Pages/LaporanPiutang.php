@@ -86,6 +86,17 @@ class LaporanPiutang extends Page implements HasTable
                     ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
+                // Billing C9: invoice bulanan -- referensi tagihan & tanggal TERBIT
+                // (akhir bulan tagihan; invoice lama = tanggal dibuat).
+                Tables\Columns\TextColumn::make('billing_reference')
+                    ->label('Referensi Tagihan')
+                    ->placeholder('—')
+                    ->searchable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('tanggal')
+                    ->label('Tanggal Terbit')
+                    ->state(fn (Invoice $record) => $record->tanggalTerbit()->format('d/m/Y'))
+                    ->sortable(query: fn (Builder $query, string $direction) => $query->orderByRaw('COALESCE(tanggal, created_at) '.($direction === 'asc' ? 'asc' : 'desc'))),
                 Tables\Columns\TextColumn::make('periode_awal')
                     ->label('Periode')
                     ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),

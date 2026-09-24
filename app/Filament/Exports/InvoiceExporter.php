@@ -33,6 +33,9 @@ class InvoiceExporter extends Exporter
             ExportColumn::make('umur_hari')
                 ->label('Umur Piutang (Hari)')
                 ->state(fn (Invoice $record) => $record->umurPiutangHari() ?? 'Belum jatuh tempo'),
+            // Billing C9: invoice bulanan (kolom baru di AKHIR supaya urutan kolom lama tidak bergeser).
+            ExportColumn::make('billing_reference')->label('Referensi Tagihan')->state(fn (Invoice $record) => $record->billing_reference ?? '—'),
+            ExportColumn::make('tanggal')->label('Tanggal Terbit')->state(fn (Invoice $record) => $record->tanggalTerbit()->format('d/m/Y')),
         ];
     }
 
