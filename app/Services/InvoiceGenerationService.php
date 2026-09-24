@@ -11,6 +11,9 @@ use App\Models\OutboundOrder;
 use App\Models\PricingType;
 use App\Models\RateCard;
 use App\Models\StockMovement;
+use App\Services\Billing\LedgerKey;
+use App\Services\Billing\NothingToBill;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +48,7 @@ class InvoiceGenerationService
      */
     public function generateForCustomer(Customer $customer, ?Carbon $asOf = null): Collection
     {
+        $this->skippedCount = 0;
         $asOf = ($asOf ?? now())->copy()->startOfDay();
         $rateCardsByPricingType = $customer->rateCards()->with('pricingType')->get()->groupBy('pricing_type_id');
         $invoices = collect();
@@ -60,7 +64,7 @@ class InvoiceGenerationService
             $plan = $plan->concat($this->planHandlingLines($customer, $periodBasedGroups->flatten(1), $asOf));
 
             if ($plan->isNotEmpty()) {
-                $invoices->push($this->createInvoiceFromPlan($customer, 'Sewa Bulanan', $plan, $asOf));
+                $this->pushIfCreated($invoices, $this->createInvoiceFromPlan($customer, 'Sewa Bulanan', $plan, $asOf));
             }
         }
 
@@ -78,7 +82,7 @@ class InvoiceGenerationService
                 continue;
             }
 
-            $invoices->push($this->createInvoiceFromPlan($customer, $pricingType->nama, $plan, $asOf));
+            $this->pushIfCreated($invoices, $this->createInvoiceFromPlan($customer, $pricingType->nama, $plan, $asOf));
         }
 
         // Revisi lanjutan #15 (2026-09-23): biaya transaksi otomatis Plug
@@ -89,7 +93,7 @@ class InvoiceGenerationService
         $transactionPlan = $this->planPlugInOvertimeLines($customer, $asOf);
 
         if ($transactionPlan->isNotEmpty()) {
-            $invoices->push($this->createInvoiceFromPlan($customer, 'Biaya Transaksi', $transactionPlan, $asOf));
+            $this->pushIfCreated($invoices, $this->createInvoiceFromPlan($customer, 'Biaya Transaksi', $transactionPlan, $asOf));
         }
 
         return $invoices;
@@ -117,6 +121,17 @@ class InvoiceGenerationService
             'basis' => $pricingType->billing_basis,
             'cage_id' => $cage->id,
         ], $extra);
+    }
+
+    /** Jumlah baris yang dilewati karena sumbernya sudah ditagih (ledger_key bentrok) pada generate terakhir. */
+    public int $skippedCount = 0;
+
+    /** @param  Collection<int, Invoice>  $invoices */
+    protected function pushIfCreated(Collection $invoices, ?Invoice $invoice): void
+    {
+        if ($invoice) {
+            $invoices->push($invoice);
+        }
     }
 
     /**
@@ -209,6 +224,7 @@ class InvoiceGenerationService
                         ],
                         'cage_cursor_update' => $cageCursorUpdate,
                         'struct' => $this->cageStruct($cage, $pricingType, [
+                            'ledger_key' => LedgerKey::periode($cage->id, 'sewa_bulan_penuh', $result['monthsStart']),
                             'jenis_baris' => 'sewa_bulan_penuh',
                             'tanggal' => $result['monthsEnd'],
                             'kg' => $perKg ? (float) $cage->net_kg : null,
@@ -241,6 +257,7 @@ class InvoiceGenerationService
                         ],
                         'cage_cursor_update' => $cageCursorUpdate,
                         'struct' => $this->cageStruct($cage, $pricingType, [
+                            'ledger_key' => LedgerKey::periode($cage->id, 'sewa_sisa_hari', $result['remainderStart']),
                             'jenis_baris' => 'sewa_sisa_hari',
                             'tanggal' => $result['remainderEnd'],
                             'kg' => $perKg ? (float) $cage->net_kg : null,
@@ -299,6 +316,7 @@ class InvoiceGenerationService
                 'jumlah' => $jumlah,
                 'stock_movement_id' => $movement->id,
                 'struct' => $this->cageStruct($cage, $rateCard->pricingType, [
+                    'ledger_key' => LedgerKey::movement($movement->id, 'sewa_harian'),
                     'jenis_baris' => 'sewa_harian',
                     'tanggal' => $movement->tanggal,
                     'referensi' => $movement->referenceLabel(),
@@ -359,6 +377,7 @@ class InvoiceGenerationService
                     'jumlah' => (float) $rateCard->biaya_handling,
                     'handling_movement_id' => $movement->id,
                     'struct' => $this->cageStruct($cage, $rateCard->pricingType, [
+                        'ledger_key' => LedgerKey::movement($movement->id, $tipe === 'IN' ? 'handling_masuk' : 'handling_keluar'),
                         'jenis_baris' => $tipe === 'IN' ? 'handling_masuk' : 'handling_keluar',
                         'tanggal' => $movement->tanggal,
                         'referensi' => $movement->referenceLabel(),
@@ -415,6 +434,7 @@ class InvoiceGenerationService
                         'column' => $spec['marker'],
                     ],
                     'struct' => [
+                        'ledger_key' => LedgerKey::order($spec['type'], $order->id, $spec['jenis'] === 'Plug In' ? 'plugin' : 'overtime'),
                         'jenis_baris' => $spec['jenis'] === 'Plug In' ? 'plugin' : 'overtime',
                         'tanggal' => $order->tanggal,
                         'referensi' => $order->no,
@@ -427,7 +447,16 @@ class InvoiceGenerationService
         return $lines;
     }
 
-    protected function createInvoiceFromPlan(Customer $customer, string $metode, Collection $plan, Carbon $asOf): Invoice
+    protected function createInvoiceFromPlan(Customer $customer, string $metode, Collection $plan, Carbon $asOf): ?Invoice
+    {
+        try {
+            return $this->createInvoiceFromPlanOrFail($customer, $metode, $plan, $asOf);
+        } catch (NothingToBill) {
+            return null; // semua baris ternyata sudah ditagih -> tidak ada invoice kosong
+        }
+    }
+
+    protected function createInvoiceFromPlanOrFail(Customer $customer, string $metode, Collection $plan, Carbon $asOf): Invoice
     {
         return DB::transaction(function () use ($customer, $metode, $plan, $asOf) {
             $invoice = Invoice::create([
@@ -449,14 +478,27 @@ class InvoiceGenerationService
             ]);
 
             foreach ($plan as $lineData) {
-                $line = $invoice->lines()->create([
-                    'deskripsi' => $lineData['deskripsi'],
-                    'qty' => $lineData['qty'],
-                    'satuan' => $lineData['satuan'],
-                    'tarif' => $lineData['tarif'],
-                    'jumlah' => $lineData['jumlah'],
-                    ...($lineData['struct'] ?? []),
-                ]);
+                // Billing C4: penjaga anti-dobel di DATABASE (ledger_key UNIQUE).
+                // Insert dibungkus transaksi bersarang (savepoint) supaya
+                // pelanggaran unique -- mis. proses generate lain yang menagih
+                // sumber yang sama pada saat bersamaan -- hanya membatalkan
+                // baris ini ("sudah ditagih"), bukan seluruh invoice / 500.
+                // Efek samping baris (billing_period, penanda movement, kursor)
+                // ikut dilewati: sudah diterapkan oleh penagih pertamanya.
+                try {
+                    $line = DB::transaction(fn () => $invoice->lines()->create([
+                        'deskripsi' => $lineData['deskripsi'],
+                        'qty' => $lineData['qty'],
+                        'satuan' => $lineData['satuan'],
+                        'tarif' => $lineData['tarif'],
+                        'jumlah' => $lineData['jumlah'],
+                        ...($lineData['struct'] ?? []),
+                    ]));
+                } catch (UniqueConstraintViolationException) {
+                    $this->skippedCount++;
+
+                    continue;
+                }
 
                 if (isset($lineData['billing_period'])) {
                     BillingPeriod::create([
@@ -493,6 +535,10 @@ class InvoiceGenerationService
                     Cage::where('id', $lineData['cage_cursor_update']['cage_id'])
                         ->update(['tgl_tertagih_sampai' => $lineData['cage_cursor_update']['tgl_tertagih_sampai']]);
                 }
+            }
+
+            if (! $invoice->lines()->exists()) {
+                throw new NothingToBill;
             }
 
             $invoice->recalculateTotals();

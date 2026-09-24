@@ -33,6 +33,7 @@ class InvoiceLine extends Model
         'periode_awal',
         'periode_akhir',
         'manual',
+        'ledger_key',
     ];
 
     protected function casts(): array
