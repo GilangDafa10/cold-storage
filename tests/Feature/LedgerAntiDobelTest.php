@@ -170,7 +170,10 @@ class LedgerAntiDobelTest extends TestCase
 
         $this->assertCount(1, $hasil);
         $this->assertSame(1, $service->skippedCount, 'bulan penuh sudah ditagih');
-        $this->assertSame(['sewa_sisa_hari'], $hasil->first()->lines()->pluck('jenis_baris')->all());
+        // Billing C7: baris baru DITAMBAHKAN ke invoice Draft bulan itu (bukan invoice baru).
+        $this->assertTrue($service->appendedToExisting);
+        $this->assertSame(1, Invoice::count());
+        $this->assertSame(['sewa_bulan_penuh', 'sewa_sisa_hari'], $hasil->first()->lines()->orderBy('id')->pluck('jenis_baris')->all());
         $this->assertSame('2026-06-30', $cage->fresh()->tgl_tertagih_sampai->toDateString());
     }
 

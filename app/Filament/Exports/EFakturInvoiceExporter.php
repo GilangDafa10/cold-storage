@@ -21,7 +21,7 @@ use Filament\Actions\Exports\Models\Export;
  * (lihat Invoice::recalculateTotals(): total = subtotal - diskon + ppn),
  * jadi basis pajak yang benar sudah memperhitungkan diskon.
  *
- * "Tanggal" = created_at (kapan invoice ini digenerate/diterbitkan) --
+ * "Tanggal" = tanggal terbit (Billing C7: akhir bulan tagihan; invoice lama = created_at) --
  * BUKAN periode_awal/periode_akhir (itu rentang TRANSAKSI yang ditagih,
  * bukan tanggal faktur itu sendiri, lihat komentar kolom "Periode
  * Transaksi" di InvoiceResource::table()).
@@ -46,9 +46,11 @@ class EFakturInvoiceExporter extends Exporter
                 ->label('PPN')
                 ->state(fn (Invoice $record) => (float) $record->ppn),
             ExportColumn::make('no')->label('No. Invoice'),
-            ExportColumn::make('created_at')
+            // Billing C7: tanggal TERBIT (akhir bulan tagihan); invoice lama tanpa
+            // `tanggal` jatuh kembali ke tanggal dibuat (perilaku sebelumnya).
+            ExportColumn::make('tanggal')
                 ->label('Tanggal')
-                ->state(fn (Invoice $record) => $record->created_at->format('d/m/Y')),
+                ->state(fn (Invoice $record) => $record->tanggalTerbit()->format('d/m/Y')),
         ];
     }
 

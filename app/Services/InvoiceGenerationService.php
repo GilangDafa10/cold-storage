@@ -58,56 +58,67 @@ class InvoiceGenerationService
             ->keys();
         $this->singleStorageTypeId = $storageTypeIds->count() === 1 ? (int) $storageTypeIds->first() : null;
         $this->collectWarnings($customer, $rateCardsByPricingType);
-        $invoices = collect();
-
         $periodBasedGroups = $rateCardsByPricingType->filter(
             fn (Collection $rateCards) => $rateCards->first()->pricingType->billing_basis === 'period_based'
         );
-
-        // Satu invoice BULANAN gabungan untuk semua pricing type
-        // period_based sekaligus -- lihat planCalendarMonthLines().
-        if ($periodBasedGroups->isNotEmpty()) {
-            $plan = $this->planCalendarMonthLines($customer, $periodBasedGroups, $asOf);
-
-            if ($plan->isNotEmpty()) {
-                $this->pushIfCreated($invoices, $this->createInvoiceFromPlan($customer, 'Sewa Bulanan', $plan, $asOf));
-            }
-        }
-
-        // Pricing type per_event_per_day TETAP satu invoice sendiri per
-        // pricing type, seperti perilaku lama -- tidak ikut digabung.
         $perEventGroups = $rateCardsByPricingType->filter(
             fn (Collection $rcs) => $rcs->first()->pricingType->billing_basis === 'per_event_per_day'
         );
 
-        foreach ($perEventGroups as $rateCards) {
-            $pricingType = $rateCards->first()->pricingType;
+        // Billing C7 (R1/R2): SEMUA baris -- sewa bulanan, sewa harian, biaya
+        // transaksi -- dikumpulkan jadi SATU rencana untuk SATU invoice
+        // (customer, bulan tagihan), tidak lagi satu invoice per tipe.
+        $plan = collect();
 
-            $plan = $this->planPerKgHariLines($customer, $rateCards, $asOf);
-
-            if ($plan->isEmpty()) {
-                continue;
-            }
-
-            $this->pushIfCreated($invoices, $this->createInvoiceFromPlan($customer, $pricingType->nama, $plan, $asOf));
+        if ($periodBasedGroups->isNotEmpty()) {
+            $plan = $plan->concat($this->planCalendarMonthLines($customer, $periodBasedGroups, $asOf));
         }
 
-        // Revisi lanjutan #15 (2026-09-23): biaya transaksi otomatis Plug
-        // In/Overtime -- independen dari pricing type/billing_basis
-        // manapun (murni soal Inbound/Outbound Order yang menandai
-        // checkbox-nya), jadi invoice SENDIRI, bukan digabung ke
-        // "Sewa Bulanan" atau invoice per_event_per_day manapun.
-        $transactionPlan = $this->planTransactionLines(
+        foreach ($perEventGroups as $rateCards) {
+            $plan = $plan->concat($this->planPerKgHariLines($customer, $rateCards, $asOf));
+        }
+
+        // Billing C6: biaya transaksi (Inbound/Outbound/Plug In/Overtime).
+        $plan = $plan->concat($this->planTransactionLines(
             $customer,
             $customer->rateCards()->with('pricingType')->get()->filter(fn (RateCard $rc) => $rc->pricingType->billing_basis === PricingType::BASIS_TRANSACTION),
             $asOf
-        );
+        ));
 
-        if ($transactionPlan->isNotEmpty()) {
-            $this->pushIfCreated($invoices, $this->createInvoiceFromPlan($customer, 'Biaya Transaksi', $transactionPlan, $asOf));
+        if ($plan->isEmpty()) {
+            return collect();
         }
 
-        return $invoices;
+        $invoice = $this->createOrAppendMonthlyInvoice($customer, $plan, $asOf);
+
+        return $invoice ? collect([$invoice]) : collect();
+    }
+
+    /**
+     * Billing C7: invoice bulanan (customer, billing_month) -- buat baru; bila
+     * sudah ada dan masih Draft, baris baru DITAMBAHKAN (idempoten lewat
+     * ledger_key); bila sudah Terbit/Lunas TIDAK diubah (R10) -- generate
+     * ditolak dengan peringatan (penanganan "masuk bulan berikutnya", KB7, ada
+     * di C8) dan tidak ada efek samping yang disimpan.
+     */
+    protected function createOrAppendMonthlyInvoice(Customer $customer, Collection $plan, Carbon $asOf): ?Invoice
+    {
+        $month = Invoice::billingMonthFor($asOf);
+        $this->appendedToExisting = false;
+
+        $existing = Invoice::where('customer_id', $customer->id)->whereDate('billing_month', $month->toDateString())->first();
+
+        if ($existing && ! $existing->isDraft()) {
+            $this->warnings[] = "Invoice {$existing->no} untuk {$month->translatedFormat('F Y')} sudah ".ucfirst($existing->status).' — tagihan baru bulan ini belum bisa ditambahkan (diproses di bulan berikutnya).';
+
+            return null;
+        }
+
+        if ($existing) {
+            $this->appendedToExisting = true;
+        }
+
+        return $this->createInvoiceFromPlan($customer, 'Tagihan Bulanan', $plan, $asOf, $existing);
     }
 
     /**
@@ -137,6 +148,9 @@ class InvoiceGenerationService
     /** Jumlah baris yang dilewati karena sumbernya sudah ditagih (ledger_key bentrok) pada generate terakhir. */
     public int $skippedCount = 0;
 
+    /** Billing C7: true bila generate terakhir menambah baris ke invoice Draft bulan itu (bukan invoice baru). */
+    public bool $appendedToExisting = false;
+
     /**
      * Billing C5: peringatan pada generate terakhir -- cage yang TIDAK bisa
      * ditagih (tanpa pricing type, atau pricing type-nya belum punya tarif
@@ -148,14 +162,6 @@ class InvoiceGenerationService
 
     /** id tipe storage bila customer punya TEPAT SATU (cadangan KB4 untuk cage tanpa pricing_type_id), selain itu null. */
     protected ?int $singleStorageTypeId = null;
-
-    /** @param  Collection<int, Invoice>  $invoices */
-    protected function pushIfCreated(Collection $invoices, ?Invoice $invoice): void
-    {
-        if ($invoice) {
-            $invoices->push($invoice);
-        }
-    }
 
     /**
      * Cari rate card yang berlaku untuk cage tertentu: override per-produk
@@ -594,35 +600,51 @@ class InvoiceGenerationService
             ?? $cards->first(fn (RateCard $rc) => $rc->product_id === null);
     }
 
-    protected function createInvoiceFromPlan(Customer $customer, string $metode, Collection $plan, Carbon $asOf): ?Invoice
+    protected function createInvoiceFromPlan(Customer $customer, string $metode, Collection $plan, Carbon $asOf, ?Invoice $existing = null): ?Invoice
     {
         try {
-            return $this->createInvoiceFromPlanOrFail($customer, $metode, $plan, $asOf);
+            return $this->createInvoiceFromPlanOrFail($customer, $metode, $plan, $asOf, $existing);
         } catch (NothingToBill) {
             return null; // semua baris ternyata sudah ditagih -> tidak ada invoice kosong
         }
     }
 
-    protected function createInvoiceFromPlanOrFail(Customer $customer, string $metode, Collection $plan, Carbon $asOf): Invoice
+    protected function createInvoiceFromPlanOrFail(Customer $customer, string $metode, Collection $plan, Carbon $asOf, ?Invoice $existing = null): Invoice
     {
-        return DB::transaction(function () use ($customer, $metode, $plan, $asOf) {
-            $invoice = Invoice::create([
-                'customer_id' => $customer->id,
-                'periode_awal' => $plan->min(fn ($l) => $l['billing_period']['tgl_mulai'] ?? $asOf),
-                'periode_akhir' => $asOf,
-                // Review 3 P2 (2026-09-08): default jatuh tempo = periode_akhir
-                // -- zero grace period yang diasumsikan (tidak ada konsep
-                // "termin pelanggan" di skema Customer saat ini, jadi tidak
-                // mengarang angka baku). Admin bisa override manual per-invoice
-                // lewat form Ubah kalau kesepakatan pembayaran beda. Lihat
-                // komentar lengkap di migration add_jatuh_tempo_to_invoices_table
-                // & Invoice::umurPiutangHari().
-                'jatuh_tempo' => $asOf,
-                'metode' => $metode,
-                'status' => 'draft',
-                // PPN otomatis: snapshot tarif & faktor DPP Pengaturan SAAT INI.
-                ...(new Invoice)->snapshotPpnFromSetting(),
-            ]);
+        return DB::transaction(function () use ($customer, $metode, $plan, $asOf, $existing) {
+            $periodeAwal = $plan->min(fn ($l) => $l['billing_period']['tgl_mulai'] ?? $asOf);
+
+            if ($existing) {
+                // Billing C7: tambah baris ke invoice Draft bulan ini -- header
+                // (bulan, referensi, tanggal terbit) tidak diubah; rentang periode diperlebar.
+                $invoice = $existing;
+                $invoice->update([
+                    'periode_awal' => min($existing->periode_awal, $periodeAwal),
+                    'periode_akhir' => max($existing->periode_akhir, $asOf),
+                ]);
+            } else {
+                $month = Invoice::billingMonthFor($asOf);
+                $tanggalTerbit = Invoice::tanggalTerbitFor($month);
+
+                $invoice = Invoice::create([
+                    'customer_id' => $customer->id,
+                    'periode_awal' => $periodeAwal,
+                    'periode_akhir' => $asOf,
+                    // Billing C7: header bulanan -- bulan tagihan, referensi {kode}-{YYYYMM},
+                    // tanggal terbit = hari terakhir bulan; jatuh tempo = tanggal terbit
+                    // (zero grace period, perilaku sejak Review 3 P2; termin = C11).
+                    'billing_month' => $month,
+                    'billing_reference' => Invoice::billingReferenceFor($customer, $month),
+                    'tanggal' => $tanggalTerbit,
+                    'jatuh_tempo' => $tanggalTerbit,
+                    'metode' => $metode,
+                    'status' => 'draft',
+                    // PPN otomatis: snapshot tarif & faktor DPP Pengaturan SAAT INI.
+                    ...(new Invoice)->snapshotPpnFromSetting(),
+                ]);
+            }
+
+            $ditambahkan = 0;
 
             foreach ($plan as $lineData) {
                 // Billing C4: penjaga anti-dobel di DATABASE (ledger_key UNIQUE).
@@ -646,6 +668,8 @@ class InvoiceGenerationService
 
                     continue;
                 }
+
+                $ditambahkan++;
 
                 if (isset($lineData['billing_period'])) {
                     BillingPeriod::create([
@@ -684,8 +708,8 @@ class InvoiceGenerationService
                 }
             }
 
-            if (! $invoice->lines()->exists()) {
-                throw new NothingToBill;
+            if ($ditambahkan === 0) {
+                throw new NothingToBill; // semua baris sudah ditagih: invoice kosong dibatalkan / invoice Draft tidak berubah
             }
 
             $invoice->recalculateTotals();

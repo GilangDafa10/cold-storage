@@ -64,7 +64,7 @@ class EFakturInvoiceExporterTest extends TestCase
             'user_id' => auth()->id(),
         ]);
 
-        $columnMap = ['customer.npwp' => 'NPWP', 'dpp' => 'DPP', 'ppn' => 'PPN', 'no' => 'No. Invoice', 'created_at' => 'Tanggal'];
+        $columnMap = ['customer.npwp' => 'NPWP', 'dpp' => 'DPP', 'ppn' => 'PPN', 'no' => 'No. Invoice', 'tanggal' => 'Tanggal'];
         $exporter = new EFakturInvoiceExporter($export, $columnMap, []);
 
         return $exporter($invoice);
@@ -80,7 +80,7 @@ class EFakturInvoiceExporterTest extends TestCase
         $this->assertEquals(850000.0, $dpp, 'DPP harus subtotal - diskon (1.000.000 - 150.000), bukan subtotal mentah');
         $this->assertEquals(93500.0, $ppn);
         $this->assertSame($invoice->no, $no);
-        $this->assertSame($invoice->created_at->format('d/m/Y'), $tanggal);
+        $this->assertSame($invoice->created_at->format('d/m/Y'), $tanggal, 'invoice lama (tanpa tanggal terbit) jatuh kembali ke tanggal dibuat');
     }
 
     public function test_dpp_equals_subtotal_when_no_diskon(): void

@@ -216,11 +216,11 @@ class InvoiceResourceTest extends TestCase
             ]);
 
         $invoice = Invoice::firstOrFail();
-        $this->assertSame('Sewa Bulanan', $invoice->metode);
+        $this->assertSame('Tagihan Bulanan', $invoice->metode);
         $this->assertSame('draft', $invoice->status);
 
         Livewire::test(ListInvoices::class)
-            ->assertTableColumnFormattedStateSet('metode', 'Sewa Bulanan', $invoice)
+            ->assertTableColumnFormattedStateSet('metode', 'Tagihan Bulanan', $invoice)
             ->assertTableColumnFormattedStateSet('status', 'Draft', $invoice);
     }
 
@@ -241,7 +241,7 @@ class InvoiceResourceTest extends TestCase
 
         Livewire::test(EditInvoice::class, ['record' => $invoice->getRouteKey()])
             ->assertOk()
-            ->assertSee('Sewa Bulanan')
+            ->assertSee('Tagihan Bulanan')
             ->assertSee('Rp '.number_format((float) $invoice->subtotal, 0, ',', '.'))
             ->assertSee('Rp '.number_format((float) $invoice->total, 0, ',', '.'));
     }

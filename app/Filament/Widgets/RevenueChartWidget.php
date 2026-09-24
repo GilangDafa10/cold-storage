@@ -66,7 +66,19 @@ class RevenueChartWidget extends ChartWidget
      */
     public function computeTotals(): array
     {
-        return $this->bucketSums(Invoice::query(), 'created_at', 'total');
+        // Billing C7: dikelompokkan per TANGGAL TERBIT invoice (akhir bulan tagihan);
+        // invoice lama (belum punya `tanggal`) jatuh kembali ke tanggal dibuat.
+        $period = $this->period();
+
+        $rows = Invoice::query()
+            ->whereRaw('coalesce(tanggal, created_at) between ? and ?', [$period->start(), $period->end()])
+            ->get(['tanggal', 'created_at', 'total']);
+
+        return $this->fillBuckets(
+            $rows->groupBy(fn (Invoice $i) => $period->bucketKeyFor($i->tanggalTerbit()))
+                ->map(fn ($group) => (float) $group->sum('total')),
+            0.0,
+        );
     }
 
     protected function getData(): array

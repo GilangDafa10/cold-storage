@@ -214,6 +214,16 @@ class InvoiceResource extends Resource
                     ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
+                // Billing C7: referensi tagihan bulanan & tanggal terbit (invoice lama: "—" / tanggal dibuat).
+                Tables\Columns\TextColumn::make('billing_reference')
+                    ->label('Referensi Tagihan')
+                    ->placeholder('—')
+                    ->searchable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('tanggal')
+                    ->label('Tanggal Terbit')
+                    ->state(fn (Invoice $record) => $record->tanggalTerbit()->format('d/m/Y'))
+                    ->sortable(query: fn ($query, string $direction) => $query->orderByRaw('coalesce(tanggal, created_at) '.$direction)),
                 Tables\Columns\TextColumn::make('metode')
                     ->label('Metode')
                     // Revisi P0 Item 4 (2026-09-22): Invoice::metode sekarang
@@ -341,7 +351,9 @@ class InvoiceResource extends Resource
                         }
 
                         Notification::make()
-                            ->title($invoices->count().' invoice berhasil dibuat')
+                            ->title($service->appendedToExisting
+                                ? 'Invoice Draft bulan ini diperbarui (baris baru ditambahkan)'
+                                : $invoices->count().' invoice berhasil dibuat')
                             ->success()
                             ->send();
                     }),

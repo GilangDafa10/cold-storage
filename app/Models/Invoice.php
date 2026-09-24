@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Invoice extends Model
 {
@@ -100,6 +101,10 @@ class Invoice extends Model
         'dpp_numerator',
         'dpp_denominator',
         'dpp',
+        // Billing C7: header invoice bulanan.
+        'billing_month',
+        'billing_reference',
+        'tanggal',
     ];
 
     protected function casts(): array
@@ -108,6 +113,8 @@ class Invoice extends Model
             'periode_awal' => 'date',
             'periode_akhir' => 'date',
             'jatuh_tempo' => 'date',
+            'billing_month' => 'date',
+            'tanggal' => 'date',
             'subtotal' => 'decimal:2',
             'diskon' => 'decimal:2',
             'ppn' => 'decimal:2',
@@ -116,6 +123,39 @@ class Invoice extends Model
             'dpp' => 'decimal:2',
             'total' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Billing C7: awal bulan tagihan untuk tanggal mana pun di bulan itu.
+     */
+    public static function billingMonthFor(Carbon $date): Carbon
+    {
+        return $date->copy()->startOfMonth()->startOfDay();
+    }
+
+    /**
+     * Tanggal terbit = HARI TERAKHIR bulan tagihan. Dihitung dinamis lewat
+     * Carbon (28/29 Feb, 30 Apr, 31 Agu) -- tanpa angka hari tetap.
+     */
+    public static function tanggalTerbitFor(Carbon $month): Carbon
+    {
+        return $month->copy()->endOfMonth()->startOfDay();
+    }
+
+    /** KB10: {kode customer}-{YYYYMM}. */
+    public static function billingReferenceFor(Customer $customer, Carbon $month): string
+    {
+        return $customer->kode.'-'.$month->format('Ym');
+    }
+
+    /**
+     * Tanggal yang dipakai dokumen/laporan pajak & pendapatan: tanggal terbit
+     * (invoice bulanan) -- invoice LAMA (belum punya `tanggal`) jatuh kembali
+     * ke tanggal dibuat, sama seperti perilaku sebelum C7.
+     */
+    public function tanggalTerbit(): Carbon
+    {
+        return ($this->tanggal ?? $this->created_at)->copy();
     }
 
     /**

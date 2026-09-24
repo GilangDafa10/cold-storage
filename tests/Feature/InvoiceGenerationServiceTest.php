@@ -94,7 +94,7 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $this->assertCount(1, $invoices);
         $invoice = $invoices->first();
-        $this->assertSame('Sewa Bulanan', $invoice->metode);
+        $this->assertSame('Tagihan Bulanan', $invoice->metode);
         $this->assertSame(2, $invoice->lines()->count());
         $expectedTotal = 150000 + round(150000 / 30 * 26, 2);
         $this->assertEqualsWithDelta($expectedTotal, (float) $invoice->subtotal, 0.01);
@@ -117,7 +117,7 @@ class InvoiceGenerationServiceTest extends TestCase
      * admin bisa ubah manual belakangan lewat form Ubah kalau kesepakatan
      * pembayaran dengan customer itu beda.
      */
-    public function test_generated_invoice_gets_jatuh_tempo_defaulting_to_periode_akhir(): void
+    public function test_generated_invoice_gets_jatuh_tempo_defaulting_to_tanggal_terbit(): void
     {
         $this->makeCage();
         RateCard::create([
@@ -129,7 +129,9 @@ class InvoiceGenerationServiceTest extends TestCase
 
         $invoice = $invoices->first();
         $this->assertNotNull($invoice->jatuh_tempo);
-        $this->assertTrue($invoice->jatuh_tempo->isSameDay($invoice->periode_akhir));
+        // Billing C7: jatuh tempo = tanggal terbit = hari terakhir bulan tagihan (30 Juni).
+        $this->assertSame('2026-06-30', $invoice->jatuh_tempo->toDateString());
+        $this->assertTrue($invoice->jatuh_tempo->isSameDay($invoice->tanggal));
     }
 
     public function test_generating_for_next_month_bills_again_current_month_not_rebilled(): void

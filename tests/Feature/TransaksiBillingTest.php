@@ -122,7 +122,7 @@ class TransaksiBillingTest extends TestCase
         [$invoices] = $this->generate();
 
         $this->assertCount(1, $invoices);
-        $this->assertSame('Biaya Transaksi', $invoices->first()->metode);
+        $this->assertSame('Tagihan Bulanan', $invoices->first()->metode);
         $lines = $invoices->first()->lines()->orderBy('id')->get();
         $this->assertCount(2, $lines);
         $this->assertSame([25000.0, 25000.0], $lines->map(fn ($l) => (float) $l->jumlah)->all());
