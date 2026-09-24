@@ -53,7 +53,7 @@ class ColdStorageLoginRedirectTest extends TestCase
         $response = $this->get('/cold-storage/login');
 
         $response->assertOk();
-        $response->assertSee('Warehouse Management System');
+        $response->assertSee('PT Kent Coldstorage Jakarta');
     }
 
     public function test_cold_storage_login_uses_the_exact_same_page_class_as_the_panel_login_route(): void

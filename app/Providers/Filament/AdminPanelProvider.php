@@ -2,11 +2,12 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\Auth\Login;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Enums\ThemeMode;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -20,6 +21,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -59,7 +61,7 @@ class AdminPanelProvider extends PanelProvider
             // resources/views/filament/pages/auth/login.blade.php untuk
             // markup + palet warnanya (sama persis dengan ->colors() di
             // bawah, bukan warna baru).
-            ->login(\App\Filament\Pages\Auth\Login::class)
+            ->login(Login::class)
             // Rebrand (2026-09-03): user kasih logo asli perusahaan (PT
             // Ocean Mega Persada, lihat public/images/logo-ocean-mega-persada.png
             // -- file 55x55px yang di-drop user langsung, BUKAN aset yang
@@ -138,8 +140,8 @@ class AdminPanelProvider extends PanelProvider
             // pembungkus, bukan constraint keras ke isi Htmlable-nya).
             // Styling detail (warna, ukuran kotak ikon) ada di render hook
             // HEAD_END di bawah, class `wms-brand-mark-*`.
-            ->brandName('Warehouse Management System')
-            ->brandLogo(fn () => new \Illuminate\Support\HtmlString(view('filament.brand-mark')->render()))
+            ->brandName('PT Kent Coldstorage Jakarta')
+            ->brandLogo(fn () => new HtmlString(view('filament.brand-mark')->render()))
             ->brandLogoHeight('auto')
             ->font('Plus Jakarta Sans')
             // User minta settingan default dibuat cerah (termasuk login
@@ -406,37 +408,35 @@ class AdminPanelProvider extends PanelProvider
                             width: 100%;
                         }
 
+                        /* Brand mark = logo PT Kent Coldstorage Jakarta (2026-09-28,
+                           permintaan user; menggantikan brand generik ikon+teks).
+                           Logo hijau tua berlatar putih di atas sidebar navy gelap
+                           -> kartu putih membulat. Tinggi header default Filament
+                           (h-16 = 4rem) terlalu pendek untuk logo persegi, jadi
+                           dilonggarkan lewat selector berspesifisitas lebih tinggi. */
+                        .fi-sidebar .fi-sidebar-header {
+                            height: auto;
+                            min-height: 4rem;
+                            padding-block: 0.75rem;
+                        }
+
                         .wms-brand-mark {
                             display: flex;
                             align-items: center;
-                            gap: 0.75rem;
-                        }
-
-                        .wms-brand-mark__icon {
-                            display: flex;
-                            align-items: center;
                             justify-content: center;
-                            width: 2.5rem;
-                            height: 2.5rem;
-                            border-radius: 0.75rem;
-                            background-color: rgb(var(--primary-600));
-                            flex-shrink: 0;
+                            width: 100%;
+                            padding: 0.5rem;
+                            border-radius: 0.875rem;
+                            background-color: #FFFFFF;
+                            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
                         }
 
-                        .wms-brand-mark__icon-svg {
-                            width: 1.375rem;
-                            height: 1.375rem;
-                            color: #FFFFFF;
-                        }
-
-                        .wms-brand-mark__text {
-                            display: flex;
-                            flex-direction: column;
-                            line-height: 1.2;
-                            font-weight: 700;
-                            font-size: 0.875rem;
-                            letter-spacing: -0.01em;
-                            color: #F1F5F9;
+                        .wms-brand-mark__img {
+                            display: block;
+                            height: 6.5rem;
+                            width: auto;
+                            max-width: 100%;
+                            object-fit: contain;
                         }
 
                         /* UI redesign — topbar (2026-09-02, warna diupdate

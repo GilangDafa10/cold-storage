@@ -1108,6 +1108,10 @@ Aksi "Generate Invoice Bulanan": "Tanggal Acuan" diganti pilihan **Bulan Tagihan
 
 **Belum dikerjakan (menunggu jawaban)**: C11 — format nomor invoice (K-13), termin pembayaran (K-15), PPh 23 (K-14); nomor invoice masih `INV-YYMMDD-####` (tanggal generate, bukan tanggal terbit), `jatuh_tempo` = tanggal terbit.
 
+## Branding: logo & nama PT Kent Coldstorage Jakarta — 2026-09-28
+
+Permintaan user (mengirim gambar logo): logo sidebar diganti dan nama brand mengikuti gambar → **PT Kent Coldstorage Jakarta** (`->brandName()`, terpakai juga di judul tab & halaman login). Logo = `public/images/logo-pt-kent.png` (520×520, ±87 KB, dikonversi dari webp), dirender `resources/views/filament/brand-mark.blade.php` sebagai `<img>` di **kartu putih membulat** (logo hijau tua berlatar putih di atas sidebar navy gelap); tinggi header sidebar dilonggarkan (`h-16` bawaan terlalu pendek). Ini **membalik keputusan branding generik 2026-09-04/08** atas permintaan eksplisit user; `GenericBrandingTest` ditulis ulang untuk brand baru (dan menjaga agar sisa "Ocean Mega Persada" tidak kembali). **Belum diubah** (di luar permintaan): nama perusahaan di kop PDF/Pengaturan (`Setting::company_name`, masih diisi manual di Pengaturan) dan favicon.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
