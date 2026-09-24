@@ -92,6 +92,16 @@ class CustomerResource extends Resource
                 // Revisi lanjutan #4 (2026-09-23): urutan pick otomatis
                 // per customer -- FIFO (default, perilaku lama) atau FEFO.
                 // Lihat App\FifoMode & FifoService::availableCagesFifoOrder().
+                // Billing C5 (KB3): default pricing type untuk cage BARU customer ini
+                // (dipilih per cage saat Penimbangan). Hanya tipe storage yang sudah
+                // punya rate card customer ini.
+                Forms\Components\Select::make('default_pricing_type_id')
+                    ->label('Pricing Type Default (Storage)')
+                    ->options(fn (?Customer $record) => $record
+                        ? $record->storagePricingTypes()->pluck('nama', 'id')->all()
+                        : [])
+                    ->placeholder('Belum dipilih')
+                    ->helperText('Cage baru customer ini otomatis memakai tipe ini di Penimbangan (bisa diganti per cage). Hanya tipe yang sudah punya tarif untuk customer ini yang tampil — atur tarif dulu di Master Tarif.'),
                 Forms\Components\Select::make('fifo_mode')
                     ->label('Urutan Pick Otomatis')
                     ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $m) => [$m->value => $m->label()]))

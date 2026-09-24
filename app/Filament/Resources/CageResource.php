@@ -101,6 +101,9 @@ class CageResource extends Resource
                         TextEntry::make('product.deskripsi')->label('Produk'),
                         TextEntry::make('nomor_code')->label('Code')->placeholder('— (belum putaway)'),
                         TextEntry::make('lot_no')->label('Lot Number'),
+                        TextEntry::make('pricing_type_id')->label('Pricing Type')
+                            ->state(fn (Cage $record) => $record->pricingType?->nama)
+                            ->placeholder('— (belum dipilih, tidak ditagih)'),
                         TextEntry::make('tare_kg')->label('Tare')->suffix(' kg'),
                         TextEntry::make('tare_alasan')->label('Alasan ubah tare')
                             ->visible(fn (Cage $record) => filled($record->tare_alasan)),

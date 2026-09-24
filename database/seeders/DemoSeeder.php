@@ -184,6 +184,12 @@ class DemoSeeder extends Seeder
             ['customer_id' => $c['cgs']->id, 'product_id' => null, 'pricing_type_id' => $perKgPeriode->id],
             ['tarif' => 4500, 'minimum' => 100000, 'biaya_handling' => 30000]
         );
+
+        // Billing C5 (KB3): pricing type default per customer -- cage yang di-seed
+        // sesudahnya mewarisinya (Cage::creating).
+        $c['srf']->update(['default_pricing_type_id' => $perKgHari->id]);
+        $c['bns']->update(['default_pricing_type_id' => $perPaletPeriode->id]);
+        $c['cgs']->update(['default_pricing_type_id' => $perKgPeriode->id]);
     }
 
     /**

@@ -49,8 +49,15 @@ class InvoiceGenerationService
     public function generateForCustomer(Customer $customer, ?Carbon $asOf = null): Collection
     {
         $this->skippedCount = 0;
+        $this->warnings = [];
         $asOf = ($asOf ?? now())->copy()->startOfDay();
         $rateCardsByPricingType = $customer->rateCards()->with('pricingType')->get()->groupBy('pricing_type_id');
+
+        $storageTypeIds = $rateCardsByPricingType
+            ->filter(fn (Collection $rcs) => in_array($rcs->first()->pricingType->billing_basis, PricingType::STORAGE_BASES, true))
+            ->keys();
+        $this->singleStorageTypeId = $storageTypeIds->count() === 1 ? (int) $storageTypeIds->first() : null;
+        $this->collectWarnings($customer, $rateCardsByPricingType);
         $invoices = collect();
 
         $periodBasedGroups = $rateCardsByPricingType->filter(
@@ -126,6 +133,18 @@ class InvoiceGenerationService
     /** Jumlah baris yang dilewati karena sumbernya sudah ditagih (ledger_key bentrok) pada generate terakhir. */
     public int $skippedCount = 0;
 
+    /**
+     * Billing C5: peringatan pada generate terakhir -- cage yang TIDAK bisa
+     * ditagih (tanpa pricing type, atau pricing type-nya belum punya tarif
+     * untuk customer ini). Tidak menghentikan generate; ditampilkan ke user.
+     *
+     * @var array<int, string>
+     */
+    public array $warnings = [];
+
+    /** id tipe storage bila customer punya TEPAT SATU (cadangan KB4 untuk cage tanpa pricing_type_id), selain itu null. */
+    protected ?int $singleStorageTypeId = null;
+
     /** @param  Collection<int, Invoice>  $invoices */
     protected function pushIfCreated(Collection $invoices, ?Invoice $invoice): void
     {
@@ -140,8 +159,58 @@ class InvoiceGenerationService
      */
     protected function findRateCard(Collection $rateCards, Cage $cage): ?RateCard
     {
+        // Billing C5 (R8): satu cage hanya ditagih di pricing type-nya SENDIRI
+        // -- rate card tipe lain diabaikan (menutup bug D3: dobel-tagih bila
+        // customer punya lebih dari satu tipe).
+        $typeId = $this->effectivePricingTypeId($cage);
+
+        if ($typeId === null) {
+            return null;
+        }
+
+        $rateCards = $rateCards->filter(fn (RateCard $rc) => (int) $rc->pricing_type_id === $typeId);
+
         return $rateCards->first(fn (RateCard $rc) => $rc->product_id === $cage->product_id)
             ?? $rateCards->first(fn (RateCard $rc) => $rc->product_id === null);
+    }
+
+    /**
+     * Pricing type efektif sebuah cage: yang tersimpan; bila kosong, aturan
+     * KB4 (tepat satu tipe storage pada customer) sebagai cadangan runtime;
+     * selain itu null = tidak ditagih.
+     */
+    protected function effectivePricingTypeId(Cage $cage): ?int
+    {
+        return $cage->pricing_type_id !== null ? (int) $cage->pricing_type_id : $this->singleStorageTypeId;
+    }
+
+    /**
+     * @param  Collection<int, Collection<int, RateCard>>  $rateCardsByPricingType
+     */
+    protected function collectWarnings(Customer $customer, Collection $rateCardsByPricingType): void
+    {
+        $cages = Cage::where('customer_id', $customer->id)
+            ->where(function ($q) {
+                $q->where('status', '!=', 'OUT')
+                    ->orWhereIn('id', StockMovement::whereNull('invoice_line_id')->select('cage_id'));
+            })
+            ->with('cageAsset', 'product')
+            ->get();
+
+        foreach ($cages as $cage) {
+            $typeId = $this->effectivePricingTypeId($cage);
+
+            if ($typeId === null) {
+                $this->warnings[] = "Cage {$cage->cage_id} ({$customer->kode}) belum punya pricing type — tidak ditagih. Pilih di Daftar Cage / atur default customer.";
+
+                continue;
+            }
+
+            if (! $this->findRateCard($rateCardsByPricingType->get($typeId, collect()), $cage)) {
+                $nama = PricingType::find($typeId)?->nama ?? "#{$typeId}";
+                $this->warnings[] = "Cage {$cage->cage_id} ({$customer->kode}): belum ada tarif untuk {$nama} — tidak ditagih.";
+            }
+        }
     }
 
     /**

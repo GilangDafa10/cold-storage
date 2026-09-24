@@ -303,8 +303,9 @@ class InvoiceResource extends Resource
                         // sesuai saran perbaikan di review.
                         try {
                             $customer = Customer::findOrFail($data['customer_id']);
-                            $invoices = app(InvoiceGenerationService::class)
-                                ->generateForCustomer($customer, Carbon::parse($data['as_of']));
+                            $service = app(InvoiceGenerationService::class);
+                            $invoices = $service->generateForCustomer($customer, Carbon::parse($data['as_of']));
+                            $peringatan = $service->warnings;
                         } catch (\Throwable $e) {
                             report($e);
 
@@ -316,6 +317,17 @@ class InvoiceResource extends Resource
                                 ->send();
 
                             return;
+                        }
+
+                        // Billing C5: cage yang tidak bisa ditagih (tanpa pricing type /
+                        // belum ada tarif) dilaporkan, tidak diam-diam terlewat.
+                        if ($peringatan !== []) {
+                            Notification::make()
+                                ->title(count($peringatan).' cage tidak bisa ditagih')
+                                ->body(implode("\n", array_slice($peringatan, 0, 8)).(count($peringatan) > 8 ? "\n…dan ".(count($peringatan) - 8).' lainnya.' : ''))
+                                ->warning()
+                                ->persistent()
+                                ->send();
                         }
 
                         if ($invoices->isEmpty()) {

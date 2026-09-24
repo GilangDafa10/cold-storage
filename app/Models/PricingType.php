@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class PricingType extends Model
 {
+    /** Basis yang berlaku untuk penagihan storage (bukan biaya transaksi). */
+    public const STORAGE_BASES = ['period_based', 'per_event_per_day'];
+
     protected $fillable = [
         'nama',
         'unit',

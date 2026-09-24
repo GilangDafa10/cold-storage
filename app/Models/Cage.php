@@ -20,6 +20,13 @@ class Cage extends Model
         // untuk semua jalur yang membuat cage OUT (gate-out, dan pick terakhir
         // pada cage PARTIAL yang langsung OUT tanpa gate-out) -- isi sekali,
         // jangan menimpa nilai yang sudah ada.
+        // Billing C5 (KB3): pricing type cage default dari customer bila tidak diisi.
+        static::creating(function (Cage $cage) {
+            if ($cage->pricing_type_id === null && $cage->customer_id) {
+                $cage->pricing_type_id = Customer::whereKey($cage->customer_id)->value('default_pricing_type_id');
+            }
+        });
+
         static::updating(function (Cage $cage) {
             if ($cage->isDirty('status') && $cage->status === CageStatus::OUT && blank($cage->tgl_keluar)) {
                 $cage->tgl_keluar = now()->toDateString();
@@ -47,6 +54,7 @@ class Cage extends Model
         'tgl_masuk',
         'tgl_keluar',
         'tgl_tertagih_sampai',
+        'pricing_type_id',
         'nomor_code',
         'code_tanggal',
         'code_urut',
@@ -96,6 +104,11 @@ class Cage extends Model
     public function getBarcodeAttribute(): ?string
     {
         return $this->cageAsset?->barcode;
+    }
+
+    public function pricingType(): BelongsTo
+    {
+        return $this->belongsTo(PricingType::class);
     }
 
     public function product(): BelongsTo

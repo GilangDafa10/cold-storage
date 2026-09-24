@@ -118,7 +118,11 @@ class Penimbangan extends Page implements HasForms
                     ->searchable()
                     ->required()
                     ->live()
-                    ->afterStateUpdated(fn (callable $set) => $set('product_id', null)),
+                    ->afterStateUpdated(function (callable $set, $state) {
+                        $set('product_id', null);
+                        // Billing C5 (KB3): pricing type per cage, default dari customer order.
+                        $set('pricing_type_id', InboundOrder::with('customer')->find($state)?->customer?->default_pricing_type_id);
+                    }),
 
                 Select::make('product_id')
                     ->label('SKU / Produk')
@@ -137,6 +141,35 @@ class Penimbangan extends Page implements HasForms
                     ->required()
                     ->disabled(fn (Get $get) => blank($get('inbound_id')))
                     ->helperText('Terkunci ke SKU milik customer yang sama dengan Inbound Order — satu cage hanya boleh satu SKU.'),
+
+                // Billing C5 (KB3): pricing type dipilih PER CAGE, default dari customer
+                // Inbound Order. Hanya tipe storage yang punya tarif untuk customer ini;
+                // wajib bila ada pilihan (cage tanpa tipe tidak akan tertagih).
+                Select::make('pricing_type_id')
+                    ->label('Pricing Type (tagihan storage)')
+                    ->options(function (Get $get) {
+                        $customer = InboundOrder::with('customer')->find($get('inbound_id'))?->customer;
+
+                        return $customer ? $customer->storagePricingTypes()->pluck('nama', 'id')->all() : [];
+                    })
+                    ->required(function (Get $get) {
+                        $customer = InboundOrder::with('customer')->find($get('inbound_id'))?->customer;
+
+                        return $customer && $customer->storagePricingTypes()->isNotEmpty();
+                    })
+                    ->disabled(fn (Get $get) => blank($get('inbound_id')))
+                    ->placeholder('Pilih tipe tagihan')
+                    ->helperText(function (Get $get) {
+                        $customer = InboundOrder::with('customer')->find($get('inbound_id'))?->customer;
+
+                        if (! $customer) {
+                            return 'Terisi otomatis dari default customer setelah Inbound Order dipilih.';
+                        }
+
+                        return $customer->storagePricingTypes()->isEmpty()
+                            ? '⚠ Customer ini belum punya tarif storage — cage tidak akan tertagih sampai tarif dibuat.'
+                            : 'Default dari customer; ganti bila cage ini ditagih dengan tipe lain.';
+                    }),
 
                 TextInput::make('jumlah_dus')
                     ->label('Jumlah Dus')
@@ -304,6 +337,17 @@ class Penimbangan extends Page implements HasForms
         $order = InboundOrder::findOrFail($state['inbound_id']);
         $product = Product::findOrFail($state['product_id']);
 
+        // Billing C5: pricing type WAJIB salah satu tipe storage yang punya tarif
+        // untuk customer order ini (dicek ulang di sisi simpan, bukan hanya opsi form).
+        $tipeStorage = $order->customer->storagePricingTypes()->pluck('id');
+        $pilihan = $state['pricing_type_id'] ?? null;
+
+        if (($tipeStorage->isNotEmpty() && blank($pilihan)) || (filled($pilihan) && ! $tipeStorage->contains((int) $pilihan))) {
+            throw ValidationException::withMessages([
+                'data.pricing_type_id' => 'Pilih pricing type storage yang sudah punya tarif untuk customer ini.',
+            ]);
+        }
+
         // Defensif — form sudah filter opsi produk by customer, tapi cek
         // ulang di server, jangan percaya state dari client begitu saja.
         if ($product->customer_id !== $order->customer_id) {
@@ -378,6 +422,7 @@ class Penimbangan extends Page implements HasForms
                     'jumlah_dus_awal' => $state['jumlah_dus'],
                     'jumlah_dus_sisa' => $state['jumlah_dus'],
                     'pallet_type_id' => $palletType->id,
+                    'pricing_type_id' => $state['pricing_type_id'] ?? null,
                     'gross_kg' => $state['gross_kg'],
                     'tare_kg' => $tare,
                     'tare_alasan' => $tareOverridden ? $alasan : null,

@@ -310,8 +310,10 @@ class InvoiceGenerationServiceTest extends TestCase
     {
         $productB = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU2', 'deskripsi' => 'Produk Uji 2', 'uom' => 'dus', 'berat_per_dus' => 20]);
 
-        $this->makeCage(); // pakai $this->product (SKU1)
-        $this->makeCage(['product_id' => $productB->id, 'net_kg' => 200]);
+        // Billing C5: pricing type sekarang PER CAGE (customer punya 2 tipe
+        // storage, jadi tiap cage harus menyebut tipenya).
+        $this->makeCage(['pricing_type_id' => $this->pricingTypeId('Storage - Pallet')]); // pakai $this->product (SKU1)
+        $this->makeCage(['product_id' => $productB->id, 'net_kg' => 200, 'pricing_type_id' => $this->pricingTypeId('Storage - KG Monthly')]);
 
         RateCard::create([
             'customer_id' => $this->customer->id,
