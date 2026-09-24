@@ -54,4 +54,16 @@ return [
         'margin_mm' => (float) env('PRINT_LABEL_MARGIN_MM', 3),
     ],
 
+    // Revisi P3-8: label barcode lokasi rak. Config TERPISAH dari 'label'
+    // (stiker cage) supaya ukuran stiker rak bisa diganti tanpa
+    // memengaruhi label cage. Default sementara sama dengan stiker cage
+    // (100x60mm) sampai ukuran stiker rak fisik diputuskan.
+    'label_location' => [
+        'width_mm' => (float) env('PRINT_LABEL_LOCATION_WIDTH_MM', 100),
+        'height_mm' => (float) env('PRINT_LABEL_LOCATION_HEIGHT_MM', 60),
+        'margin_mm' => (float) env('PRINT_LABEL_LOCATION_MARGIN_MM', 3),
+        // batas label per satu PDF (cegah timeout dompdf)
+        'max_batch' => 200,
+    ],
+
 ];

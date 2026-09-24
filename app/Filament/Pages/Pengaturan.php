@@ -72,6 +72,8 @@ class Pengaturan extends Page implements HasForms
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
             'ppn_rate', 'dpp_numerator', 'dpp_denominator',
+            'copies_invoice', 'copies_tanda_terima', 'copies_surat_jalan',
+            'lembar_labels_invoice', 'lembar_labels_tanda_terima', 'lembar_labels_surat_jalan',
         ]));
     }
 
@@ -192,6 +194,26 @@ class Pengaturan extends Page implements HasForms
                             ->numeric()->integer()->minValue(1)->required()
                             ->helperText('Default 12. Isi 1 dan 1 kalau DPP = subtotal penuh.'),
                     ])->columns(3),
+
+                // Revisi P3-7 (spek 10): jumlah rangkap & label lembar.
+                // Saat ini hanya Invoice yang memakainya; Tanda Terima &
+                // Surat Jalan menunggu template final (P3-10).
+                Section::make('Rangkap Dokumen')
+                    ->description('Jumlah lembar per cetak dan label tiap lembar (dipisah koma, urut Lembar 1, 2, ...). Saat ini berlaku untuk Invoice; Tanda Terima & Surat Jalan menyusul setelah template final.')
+                    ->schema([
+                        TextInput::make('copies_invoice')->label('Rangkap Invoice')
+                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
+                        TextInput::make('lembar_labels_invoice')->label('Label lembar Invoice')
+                            ->placeholder('Asli,Arsip')->maxLength(100)->required(),
+                        TextInput::make('copies_tanda_terima')->label('Rangkap Tanda Terima')
+                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
+                        TextInput::make('lembar_labels_tanda_terima')->label('Label lembar Tanda Terima')
+                            ->placeholder('Arsip,Customer,Sopir')->maxLength(100)->required(),
+                        TextInput::make('copies_surat_jalan')->label('Rangkap Surat Jalan')
+                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
+                        TextInput::make('lembar_labels_surat_jalan')->label('Label lembar Surat Jalan')
+                            ->placeholder('Arsip,Customer,Sopir')->maxLength(100)->required(),
+                    ])->columns(2),
             ])
             ->statePath('data');
     }

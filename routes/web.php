@@ -3,6 +3,7 @@
 use App\Http\Controllers\CageAssetLabelController;
 use App\Http\Controllers\InboundReceiptController;
 use App\Http\Controllers\InvoicePrintController;
+use App\Http\Controllers\LocationLabelController;
 use App\Http\Controllers\OutboundDeliveryNoteController;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
@@ -94,6 +95,12 @@ Route::prefix($basePath)->group(function () {
         ->name('cage-assets.label');
     Route::middleware('auth')->get('/cage-assets/label/batch', [CageAssetLabelController::class, 'batch'])
         ->name('cage-assets.label-batch');
+
+    // Cetak Label Barcode Lokasi Rak (revisi P3-8) -- di DALAM grup prefix.
+    Route::middleware('auth')->get('/locations/{location}/label', [LocationLabelController::class, 'show'])
+        ->name('locations.label');
+    Route::middleware('auth')->get('/locations/label/batch', [LocationLabelController::class, 'batch'])
+        ->name('locations.label-batch');
 
     // Cetak Invoice PDF (screen 18) — dipanggil dari App\Filament\Resources\InvoiceResource.
     Route::middleware('auth')->get('/invoices/{invoice}/print', [InvoicePrintController::class, 'show'])

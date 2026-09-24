@@ -994,6 +994,14 @@ Rumus lama `stock_status === 'Normal' ? jumlah_dus_sisa : 0` mencampur status ku
 
 **Test**: `PpnOtomatisTest`, `LokasiFormatBaruTest` (baru), `LocationImporterTest`, `MasterDataResourceCreateTest`, `InvoiceResourceTest`, `InvoiceGenerationServiceTest` diperbarui.
 
+## Label Barcode Lokasi Rak + Rangkap Invoice (P3-8, P3-7) — 2026-09-24
+
+**P3-8**: `LocationLabelController` (single `locations.label` + batch `locations.label-batch`, di dalam grup prefix `routes/web.php`, guard `canAccessBackOffice()`), view `pdf/label-lokasi.blade.php` (Code128 berisi kode lokasi persis — sama dengan yang dicari Scan Putaway). Ukuran dari `config('print.label_location')` (terpisah dari stiker cage; default sementara 100×60 mm sampai ukuran stiker rak fisik diputuskan; batch maks 200 label/PDF). Tombol "Cetak Label" per baris + bulk action di list Lokasi.
+
+**P3-7 (Invoice saja)**: Setting baru `copies_invoice/tanda_terima/surat_jalan` (default 2/3/3) + `lembar_labels_*` (default "Asli,Arsip" untuk Invoice, "Arsip,Customer,Sopir" untuk Tanda Terima/Surat Jalan), diatur di Pengaturan → "Rangkap Dokumen". `Setting::lembarFor()` menghasilkan daftar lembar (label kurang → "Salinan N"). Invoice PDF mencetak satu halaman per rangkap dengan "Lembar N / label", kop diulang (partial `pdf/partials/kop`). Tanda Terima/Surat Jalan: setting sudah ada tapi belum dipakai — menunggu template final (P3-10). Belum ditangani: printer dot matrix rangkap fisik (pertanyaan terbuka prd §12) — kalau ternyata dot matrix, rangkap PDF ini mungkin tidak diperlukan.
+
+**Test**: `LabelLokasiDanRangkapTest` (baru).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

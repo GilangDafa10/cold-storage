@@ -16,6 +16,7 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class LocationResource extends Resource
 {
@@ -191,11 +192,33 @@ class LocationResource extends Resource
                     ->importer(LocationImporter::class),
             ])
             ->actions([
+                Tables\Actions\Action::make('cetakLabel')
+                    ->label('Cetak Label')
+                    ->icon('heroicon-o-printer')
+                    ->url(fn (Location $record) => route('locations.label', $record))
+                    ->openUrlInNewTab(),
                 Tables\Actions\EditAction::make(),
                 GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('cetakLabel')
+                        ->label('Cetak Label')
+                        ->icon('heroicon-o-printer')
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (Collection $records, $livewire): void {
+                            $max = config('print.label_location.max_batch');
+
+                            if ($records->count() > $max) {
+                                Notification::make()->danger()
+                                    ->title("Maksimal {$max} label per cetak")
+                                    ->body('Pilih lebih sedikit lokasi lalu ulangi.')->send();
+
+                                return;
+                            }
+
+                            $livewire->js('window.open('.json_encode(route('locations.label-batch', ['ids' => $records->pluck('id')->all()])).', "_blank")');
+                        }),
                     GuardedDelete::bulkAction(),
                 ]),
             ]);

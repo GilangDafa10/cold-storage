@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Invoice;
+use App\Models\Setting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 
@@ -21,6 +22,7 @@ class InvoicePrintController extends Controller
 
         $pdf = Pdf::loadView('pdf.invoice', [
             'invoice' => $invoice->load(['customer', 'lines']),
+            'lembar' => Setting::current()->lembarFor('invoice'),
         ])
             ->setPaper(config('print.paper'))
             ->setOptions([

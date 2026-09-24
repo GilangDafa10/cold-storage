@@ -26,6 +26,12 @@ class Setting extends Model
         'ppn_rate',
         'dpp_numerator',
         'dpp_denominator',
+        'copies_invoice',
+        'copies_tanda_terima',
+        'copies_surat_jalan',
+        'lembar_labels_invoice',
+        'lembar_labels_tanda_terima',
+        'lembar_labels_surat_jalan',
     ];
 
     protected function casts(): array
@@ -38,6 +44,9 @@ class Setting extends Model
             'ppn_rate' => 'decimal:2',
             'dpp_numerator' => 'integer',
             'dpp_denominator' => 'integer',
+            'copies_invoice' => 'integer',
+            'copies_tanda_terima' => 'integer',
+            'copies_surat_jalan' => 'integer',
         ];
     }
 
@@ -52,5 +61,26 @@ class Setting extends Model
         // Baris yang baru dibuat belum membawa default kolom DB di memori
         // (ppn_rate dll) -- muat ulang supaya form/perhitungan tidak dapat null.
         return $setting->wasRecentlyCreated ? $setting->fresh() : $setting;
+    }
+
+    /**
+     * Daftar lembar untuk satu dokumen: [1 => 'Asli', 2 => 'Arsip', ...].
+     * Jumlah = copies_<dokumen> (min 1, maks 10); label ke-N diambil dari
+     * daftar berkoma, kalau kurang dipakai "Salinan N".
+     *
+     * @param  'invoice'|'tanda_terima'|'surat_jalan'  $dokumen
+     * @return array<int, string>
+     */
+    public function lembarFor(string $dokumen): array
+    {
+        $jumlah = max(1, min(10, (int) ($this->{'copies_'.$dokumen} ?? 1)));
+        $labels = array_values(array_filter(array_map('trim', explode(',', (string) ($this->{'lembar_labels_'.$dokumen} ?? '')))));
+
+        $lembar = [];
+        for ($i = 1; $i <= $jumlah; $i++) {
+            $lembar[$i] = $labels[$i - 1] ?? "Salinan {$i}";
+        }
+
+        return $lembar;
     }
 }
