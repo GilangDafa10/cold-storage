@@ -63,6 +63,16 @@ enum UserRole: string
         return $this === self::SUPERVISOR;
     }
 
+    /**
+     * Revisi Billing C1: membuka kembali (status mundur: Terbit/Lunas ->
+     * Draft/Terbit) invoice hanya untuk Supervisor. Metode sendiri (bukan
+     * pinjam canDelete) supaya maknanya jelas dan bisa diatur terpisah.
+     */
+    public function canReopenInvoice(): bool
+    {
+        return $this === self::SUPERVISOR;
+    }
+
     public function canScanPutaway(): bool
     {
         return in_array($this, [self::ADMIN, self::SUPERVISOR, self::FORKLIFT_DRIVER], true);

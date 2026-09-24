@@ -89,23 +89,41 @@ class LinesRelationManager extends RelationManager
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->color(fn ($state) => $state < 0 ? 'danger' : null),
             ])
+            // Revisi C1: baris hanya bisa ditambah/diubah/dihapus saat invoice
+            // Draft. Action yang tidak visible ditolak Filament walau dipanggil
+            // langsung lewat request.
+            ->description(fn () => $this->isInvoiceDraft()
+                ? null
+                : 'Invoice sudah Terbit/Lunas — baris terkunci. Buka kembali ke Draft (Supervisor) untuk mengubah.')
             ->headerActions([
                 Tables\Actions\CreateAction::make()
                     ->label('Tambah Baris Manual')
+                    ->visible(fn () => $this->isInvoiceDraft())
                     ->after(fn () => $this->recalculate()),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
+                    ->visible(fn () => $this->isInvoiceDraft())
                     ->after(fn () => $this->recalculate()),
                 Tables\Actions\DeleteAction::make()
+                    ->visible(fn () => $this->isInvoiceDraft())
                     ->after(fn () => $this->recalculate()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()
+                        ->visible(fn () => $this->isInvoiceDraft())
                         ->after(fn () => $this->recalculate()),
-                ]),
+                ])->visible(fn () => $this->isInvoiceDraft()),
             ]);
+    }
+
+    protected function isInvoiceDraft(): bool
+    {
+        /** @var Invoice $invoice */
+        $invoice = $this->getOwnerRecord();
+
+        return $invoice->isDraft();
     }
 
     protected function recalculate(): void

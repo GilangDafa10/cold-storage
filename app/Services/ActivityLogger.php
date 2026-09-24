@@ -64,6 +64,7 @@ class ActivityLogger
             'outbound.pick' => 'Scan Pick',
             'outbound.gate_out' => 'Gate-Out',
             'invoicing.generate' => 'Generate Invoice',
+            'invoicing.ubah_status' => 'Ubah Status Invoice',
             default => $aksi,
         };
     }

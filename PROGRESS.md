@@ -1046,6 +1046,10 @@ Migrasi `2026_09_24_050000`: `users.username` (unik, NOT NULL) diisi dari bagian
 
 **B3 (token {tipe}) DIBATALKAN atas keputusan user**: `products.tipe` = "Tipe Potongan" (Fillet/Olahan/…), bukan "HQ 45"; "HQ 45" adalah SKU (`products.kode`, token `{sku}` sudah ada) dan tahun pada tanggal tetap dipertahankan.
 
+## Paket Billing (§9) — C1: baris, diskon, dan status invoice dikunci setelah Draft — 2026-09-24
+
+Rencana paket Billing v2 divalidasi user (lihat analisis di sesi: temuan `tgl_keluar` tidak pernah diisi aplikasi, celah NULL pada unique index C4, kebutuhan cutover data lama, KB8 "lebih awal" = pratinjau saja). **C1 selesai**: `LinesRelationManager` (Tambah/Ubah/Hapus/hapus massal) hanya visible saat invoice Draft (action tersembunyi ditolak Filament walau dipanggil langsung — dites dengan mutasi: pengaman dicabut → tes gagal); diskon `disabled` bila bukan Draft dan diabaikan di sisi simpan (`EditInvoice::mutateFormDataBeforeSave`); status: hanya maju satu langkah (draft→terbit→lunas, melompat draft→lunas ditolak), mundur (buka kembali) hanya `UserRole::canReopenInvoice()` = Supervisor, divalidasi di sisi simpan; perubahan status dicatat `invoicing.ubah_status` di log aktivitas; toggle PPN otomatis & diskon punya guard Draft di closure-nya. Belum dikunci (di luar C1): hapus invoice non-Draft (`InvoicePolicy` → Supervisor), periode/jatuh tempo. Test: `InvoiceLockTest`.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

@@ -20,6 +20,48 @@ class Invoice extends Model
         });
     }
 
+    /** Urutan status maju; indeks dipakai untuk membedakan maju/mundur. */
+    public const STATUS_FLOW = ['draft', 'terbit', 'lunas'];
+
+    public function isDraft(): bool
+    {
+        return $this->status === 'draft';
+    }
+
+    /**
+     * Revisi Billing C1: transisi status yang boleh. Maju satu langkah
+     * (draft -> terbit -> lunas) untuk siapa pun yang boleh mengubah invoice;
+     * mundur (buka kembali) hanya Supervisor; melompat draft -> lunas tidak
+     * boleh. Sama = tidak berubah = boleh.
+     */
+    public function canTransitionTo(string $to, ?User $user): bool
+    {
+        $from = array_search($this->status, self::STATUS_FLOW, true);
+        $target = array_search($to, self::STATUS_FLOW, true);
+
+        if ($from === false || $target === false) {
+            return false;
+        }
+
+        if ($target === $from) {
+            return true;
+        }
+
+        if ($target === $from + 1) {
+            return true;
+        }
+
+        return $target < $from && ($user?->role?->canReopenInvoice() ?? false);
+    }
+
+    /** @return array<string, string> status => label yang boleh dipilih user ini dari status sekarang. */
+    public function statusOptionsFor(?User $user): array
+    {
+        $labels = ['draft' => 'Draft', 'terbit' => 'Terbit', 'lunas' => 'Lunas'];
+
+        return collect($labels)->filter(fn ($label, $status) => $this->canTransitionTo($status, $user))->all();
+    }
+
     /**
      * Format {PREFIX}-{YYMMDD}-{urutan 4 digit, reset harian} -- struktur
      * tanggal+urutan konsisten dengan konvensi InboundOrder/OutboundOrder.

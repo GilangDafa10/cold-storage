@@ -137,8 +137,10 @@ class InvoiceResource extends Resource
                     ->default(0)
                     ->helperText('Nominal Rupiah, dikurangkan dari subtotal. Kosongkan bila tidak ada diskon.')
                     ->live()
+                    // Revisi C1: diskon hanya bisa diubah saat Draft (UI + sisi simpan).
+                    ->disabled(fn (?Invoice $record) => $record && ! $record->isDraft())
                     ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
-                        if ($record) {
+                        if ($record && $record->isDraft()) {
                             $record->update(['diskon' => $state]);
                             $record->recalculateTotals();
                             $set('ppn', (float) $record->fresh()->ppn);
@@ -156,7 +158,7 @@ class InvoiceResource extends Resource
                     ->disabled(fn (?Invoice $record) => $record && $record->status !== 'draft')
                     ->live()
                     ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
-                        if (! $record) {
+                        if (! $record || ! $record->isDraft()) {
                             return;
                         }
 
@@ -185,13 +187,17 @@ class InvoiceResource extends Resource
                 Forms\Components\Placeholder::make('total')
                     ->label('Total')
                     ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->total, 0, ',', '.') : null),
+                // Revisi C1: hanya transisi yang sah -- maju satu langkah;
+                // membuka kembali (mundur) hanya Supervisor. Divalidasi juga
+                // di sisi simpan (EditInvoice), bukan cuma opsi form ini.
                 Forms\Components\Select::make('status')
                     ->label('Status')
-                    ->options([
-                        'draft' => 'Draft',
-                        'terbit' => 'Terbit',
-                        'lunas' => 'Lunas',
-                    ])
+                    ->options(fn (?Invoice $record) => $record
+                        ? $record->statusOptionsFor(auth()->user())
+                        : ['draft' => 'Draft'])
+                    ->helperText(fn (?Invoice $record) => $record && ! $record->isDraft()
+                        ? 'Invoice sudah Terbit/Lunas: baris & diskon terkunci. Membuka kembali (mundur) hanya oleh Supervisor.'
+                        : null)
                     ->required(),
             ]);
     }
