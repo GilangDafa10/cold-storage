@@ -101,6 +101,9 @@ class CageResource extends Resource
                         TextEntry::make('product.deskripsi')->label('Produk'),
                         TextEntry::make('nomor_code')->label('Code')->placeholder('— (belum putaway)'),
                         TextEntry::make('lot_no')->label('Lot Number'),
+                        TextEntry::make('tare_kg')->label('Tare')->suffix(' kg'),
+                        TextEntry::make('tare_alasan')->label('Alasan ubah tare')
+                            ->visible(fn (Cage $record) => filled($record->tare_alasan)),
                         TextEntry::make('expiry_date')->label('Expiry Date')->date('d/m/Y')->placeholder('—'),
                         // Review 2 Y8 (2026-09-07): dulu teks biasa --
                         // penelusuran buntu di sini, harus cari manual di

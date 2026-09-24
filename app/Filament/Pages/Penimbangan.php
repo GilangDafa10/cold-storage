@@ -23,6 +23,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Layar Penimbangan & Buat Cage (screen 10, prd.md §5.2 poin 2-3).
@@ -76,6 +77,29 @@ class Penimbangan extends Page implements HasForms
         }
 
         return app(CageLookupService::class)->findAsset($kode);
+    }
+
+    /** Tare bawaan dari jenis palet aset yang discan (null bila aset tak ditemukan). */
+    protected function defaultTareFor(?string $kode): ?float
+    {
+        $asset = $this->resolveCageAsset($kode);
+
+        return $asset ? (float) $asset->palletType->tare_kg : null;
+    }
+
+    /** Tare efektif: isian manual bila ada, kalau kosong ikut jenis palet. */
+    protected function effectiveTare(?string $kode, mixed $tareInput): ?float
+    {
+        return filled($tareInput) ? (float) $tareInput : $this->defaultTareFor($kode);
+    }
+
+    /** Tare diisi berbeda dari tare jenis palet? (dibandingkan 2 desimal) */
+    protected function isTareOverridden(?string $kode, mixed $tareInput): bool
+    {
+        $default = $this->defaultTareFor($kode);
+
+        return filled($tareInput) && $default !== null
+            && number_format((float) $tareInput, 2, '.', '') !== number_format($default, 2, '.', '');
     }
 
     public function form(Form $form): Form
@@ -135,6 +159,13 @@ class Penimbangan extends Page implements HasForms
                     ->required()
                     ->live(onBlur: true)
                     ->autofocus()
+                    // Revisi B1: ganti cage -> tare & alasan kembali ke bawaan
+                    // jenis palet cage BARU (jangan bawa tare hasil edit cage lain).
+                    ->afterStateUpdated(function ($state, callable $set) {
+                        $default = $this->defaultTareFor($state);
+                        $set('tare_kg', $default);
+                        $set('tare_alasan', null);
+                    })
                     // Revisi A3: aset Rusak/Perbaikan/terisi ditolak di form.
                     ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail) {
                         $asset = $this->resolveCageAsset($value);
@@ -157,6 +188,39 @@ class Penimbangan extends Page implements HasForms
                         return "Jenis Palet: {$asset->palletType->nama} — Tare: {$asset->palletType->tare_kg} kg";
                     }),
 
+                // Revisi B1 (spek 5.2, K3): tare terisi otomatis dari jenis palet
+                // aset yang discan, tapi boleh diubah -- kalau BERBEDA dari
+                // tare jenis palet, ALASAN wajib (min 5 karakter). Kosong =
+                // ikut jenis palet.
+                TextInput::make('tare_kg')
+                    ->label('Tare (kg)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->live(onBlur: true)
+                    ->suffix('kg')
+                    ->helperText(function (Get $get) {
+                        $default = $this->defaultTareFor($get('cage_asset_kode'));
+
+                        return $default === null
+                            ? 'Terisi otomatis dari jenis palet cage yang discan.'
+                            : 'Bawaan jenis palet: '.number_format($default, 2).' kg. Ubah hanya bila perlu — alasan wajib diisi.';
+                    })
+                    ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get) {
+                        $gross = $get('gross_kg');
+
+                        if (filled($value) && filled($gross) && (float) $value >= (float) $gross) {
+                            $fail('Tare harus lebih kecil dari berat kotor.');
+                        }
+                    }]),
+
+                TextInput::make('tare_alasan')
+                    ->label('Alasan ubah tare')
+                    ->maxLength(255)
+                    ->minLength(5)
+                    ->visible(fn (Get $get) => $this->isTareOverridden($get('cage_asset_kode'), $get('tare_kg')))
+                    ->required(fn (Get $get) => $this->isTareOverridden($get('cage_asset_kode'), $get('tare_kg')))
+                    ->helperText('Wajib karena tare berbeda dari jenis palet (minimal 5 karakter).'),
+
                 // Review 3 S3 (2026-09-08): reviewer eksternal foto kotak
                 // ini menampilkan "215,5" (koma). Ditelusuri: ->numeric()
                 // di TextInput cuma set atribut HTML5 `type="number"`
@@ -178,20 +242,26 @@ class Penimbangan extends Page implements HasForms
                     ->minValue(0)
                     ->required()
                     ->live(onBlur: true)
-                    ->suffix('kg'),
+                    ->suffix('kg')
+                    ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get) {
+                        $tare = $this->effectiveTare($get('cage_asset_kode'), $get('tare_kg'));
+
+                        if (filled($value) && $tare !== null && (float) $value <= $tare) {
+                            $fail('Berat kotor harus lebih besar dari tare ('.number_format($tare, 2).' kg).');
+                        }
+                    }]),
 
                 Placeholder::make('net_kg_preview')
                     ->label('Berat Bersih (auto)')
                     ->content(function (Get $get) {
-                        $asset = $this->resolveCageAsset($get('cage_asset_kode'));
-                        $pt = $asset?->palletType;
+                        $tare = $this->effectiveTare($get('cage_asset_kode'), $get('tare_kg'));
                         $gross = (float) ($get('gross_kg') ?? 0);
 
-                        if (! $pt || $gross <= 0) {
+                        if ($tare === null || $gross <= 0) {
                             return '—';
                         }
 
-                        $net = app(TareCalculatorService::class)->netWeight($gross, (float) $pt->tare_kg);
+                        $net = app(TareCalculatorService::class)->netWeight($gross, $tare);
 
                         // Review 3 S3 (2026-09-08): reviewer eksternal
                         // ketemu SATU string ini sendiri sudah tidak
@@ -203,7 +273,7 @@ class Penimbangan extends Page implements HasForms
                         // number_format($x, 2) di ketiganya menyamakan
                         // semua ke 2 desimal, konsisten dengan konvensi kg
                         // yang sudah dominan di PDF/widget lain di app ini.
-                        return number_format($net, 2).' kg (= '.number_format($gross, 2).' − '.number_format((float) $pt->tare_kg, 2).')';
+                        return number_format($net, 2).' kg (= '.number_format($gross, 2).' − '.number_format($tare, 2).')';
                     }),
 
                 TextInput::make('lot_no')
@@ -264,10 +334,30 @@ class Penimbangan extends Page implements HasForms
         }
 
         $palletType = $asset->palletType;
-        $netKg = app(TareCalculatorService::class)->netWeight((float) $state['gross_kg'], (float) $palletType->tare_kg);
+
+        // Revisi B1: validasi tare DIULANG di sisi simpan (bukan hanya rule
+        // form) -- tare efektif, alasan wajib bila beda dari jenis palet,
+        // net harus > 0.
+        $tare = $this->effectiveTare($state['cage_asset_kode'], $state['tare_kg'] ?? null);
+        $tareOverridden = $this->isTareOverridden($state['cage_asset_kode'], $state['tare_kg'] ?? null);
+        $alasan = trim((string) ($state['tare_alasan'] ?? ''));
+
+        if ($tare < 0 || $tare >= (float) $state['gross_kg']) {
+            throw ValidationException::withMessages([
+                'data.tare_kg' => 'Tare harus ≥ 0 dan lebih kecil dari berat kotor.',
+            ]);
+        }
+
+        if ($tareOverridden && mb_strlen($alasan) < 5) {
+            throw ValidationException::withMessages([
+                'data.tare_alasan' => 'Alasan ubah tare wajib diisi (minimal 5 karakter).',
+            ]);
+        }
+
+        $netKg = app(TareCalculatorService::class)->netWeight((float) $state['gross_kg'], $tare);
 
         try {
-            $cage = DB::transaction(function () use ($state, $order, $product, $asset, $palletType, $netKg, $lookup) {
+            $cage = DB::transaction(function () use ($state, $order, $product, $asset, $palletType, $netKg, $lookup, $tare, $tareOverridden, $alasan) {
                 // Lock baris asset di dalam transaksi supaya dua submit
                 // Penimbangan bersamaan untuk cage fisik yang sama tidak
                 // bisa lolos dua-duanya (race condition antara cek
@@ -289,7 +379,8 @@ class Penimbangan extends Page implements HasForms
                     'jumlah_dus_sisa' => $state['jumlah_dus'],
                     'pallet_type_id' => $palletType->id,
                     'gross_kg' => $state['gross_kg'],
-                    'tare_kg' => $palletType->tare_kg,
+                    'tare_kg' => $tare,
+                    'tare_alasan' => $tareOverridden ? $alasan : null,
                     'net_kg' => $netKg,
                     'lot_no' => $state['lot_no'],
                     'expiry_date' => $state['expiry_date'],

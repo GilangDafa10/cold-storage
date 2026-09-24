@@ -23,6 +23,7 @@ class Cage extends Model
         'pallet_type_id',
         'gross_kg',
         'tare_kg',
+        'tare_alasan',
         'net_kg',
         'lot_no',
         'expiry_date',
