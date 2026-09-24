@@ -29,9 +29,12 @@ class LocationImporter extends Importer
                 ->rules(['max:255']),
             ImportColumn::make('level')
                 ->rules(['max:255']),
+            // Revisi A2 (K1): kosong = tidak dibatasi (lokasi baru). Untuk baris
+            // yang SUDAH ada, sel kosong tidak menimpa kapasitas yang ada.
             ImportColumn::make('kapasitas')
                 ->numeric()
-                ->rules(['integer', 'min:1']),
+                ->ignoreBlankState()
+                ->rules(['nullable', 'integer', 'min:1']),
             // Review #1 D-6: nilai kolom di-rename aktif/nonaktif -> normal/blocked.
             ImportColumn::make('status')
                 ->rules(['in:normal,blocked']),

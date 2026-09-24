@@ -24,16 +24,14 @@ class LocationOccupancyExporter extends Exporter
             ExportColumn::make('baris')->label('Baris'),
             ExportColumn::make('level')->label('Level'),
             ExportColumn::make('status')->label('Status Lokasi'),
-            ExportColumn::make('kapasitas')->label('Kapasitas'),
+            ExportColumn::make('kapasitas')->label('Kapasitas')->state(fn (Location $record) => $record->kapasitas ?? 'Tidak dibatasi'),
             ExportColumn::make('occupying_cages_count')->label('Terpakai'),
             ExportColumn::make('kosong')
                 ->label('Kosong')
-                ->state(fn (Location $record) => max(0, $record->kapasitas - $record->occupying_cages_count)),
+                ->state(fn (Location $record) => $record->sisaKapasitas($record->occupying_cages_count) ?? 'Tidak dibatasi'),
             ExportColumn::make('okupansi_persen')
                 ->label('Okupansi (%)')
-                ->state(fn (Location $record) => $record->kapasitas > 0
-                    ? round(($record->occupying_cages_count / $record->kapasitas) * 100)
-                    : 0),
+                ->state(fn (Location $record) => $record->persenOkupansi($record->occupying_cages_count) ?? '-'),
         ];
     }
 

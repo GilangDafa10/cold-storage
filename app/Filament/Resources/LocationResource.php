@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources;
 
-use App\CageStatus;
 use App\Filament\Imports\LocationImporter;
 use App\Filament\Resources\LocationResource\Pages;
 use App\Filament\Support\GuardedDelete;
@@ -69,11 +68,10 @@ class LocationResource extends Resource
                         : 'Isi Kamar dan Level'),
                 Forms\Components\TextInput::make('kapasitas')
                     ->label('Kapasitas (cage)')
-                    ->helperText('Default 1 cage per lokasi kecuali dikonfigurasi lain')
-                    ->required()
+                    ->helperText('Kosongkan = tidak dibatasi (boleh menampung cage berapa pun).')
+                    ->placeholder('Tidak dibatasi')
                     ->numeric()
-                    ->minValue(1)
-                    ->default(1),
+                    ->minValue(1),
                 Forms\Components\Select::make('status')
                     ->label('Blocked?')
                     ->helperText('"Kosong"/"Terisi" dihitung otomatis dari okupansi cage — bukan diisi manual di sini. Tandai "Blocked" cuma untuk lokasi rusak/maintenance yang sengaja dikecualikan dari saran putaway (prd.md §4.4).')
@@ -104,6 +102,7 @@ class LocationResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('kapasitas')
                     ->numeric()
+                    ->placeholder('Tidak dibatasi')
                     ->sortable(),
                 // Review #1 D-6: dulu nampilkan raw status "aktif" untuk
                 // SEMUA lokasi (termasuk yang sudah penuh) — sekarang
@@ -147,19 +146,12 @@ class LocationResource extends Resource
                             return $query->where('status', 'blocked');
                         }
 
-                        // "kosong"/"terisi" dibandingkan terhadap kapasitas
-                        // lewat subquery correlated langsung di WHERE --
-                        // BUKAN referensi ke alias `occupying_cages_count`
-                        // dari withCount() di atas, karena Postgres/MySQL
-                        // sama-sama tidak izinkan alias SELECT dipakai di
-                        // WHERE (beda dari ORDER BY/GROUP BY).
-                        $comparator = $value === 'kosong' ? '<' : '>=';
-
+                        // "kosong"/"terisi" lewat scope Location::hasRoom/isFull
+                        // (subquery correlated di WHERE, bukan alias withCount --
+                        // Postgres/MySQL tidak izinkan alias SELECT di WHERE) yang
+                        // juga menangani kapasitas NULL (tidak dibatasi).
                         return $query->where('status', '!=', 'blocked')
-                            ->whereRaw(
-                                "(select count(*) from cages where cages.location_id = locations.id and cages.status != ?) {$comparator} locations.kapasitas",
-                                [CageStatus::OUT->value]
-                            );
+                            ->{$value === 'kosong' ? 'hasRoom' : 'isFull'}();
                     }),
             ])
             ->headerActions([
@@ -175,11 +167,13 @@ class LocationResource extends Resource
                         Forms\Components\TextInput::make('jumlah_level')
                             ->label('Jumlah Level')->required()->numeric()->integer()->minValue(1)->maxValue(100),
                         Forms\Components\TextInput::make('kapasitas')
-                            ->label('Kapasitas default (cage per lokasi)')->required()->numeric()->integer()->minValue(1)->default(1),
+                            ->label('Kapasitas default (cage per lokasi)')->numeric()->integer()->minValue(1)
+                            ->placeholder('Tidak dibatasi')
+                            ->helperText('Kosongkan = tidak dibatasi.'),
                     ])
                     ->action(function (array $data): void {
                         $hasil = app(LocationBatchGenerator::class)
-                            ->generate($data['kamar'], (int) $data['jumlah_level'], (int) $data['kapasitas']);
+                            ->generate($data['kamar'], (int) $data['jumlah_level'], filled($data['kapasitas'] ?? null) ? (int) $data['kapasitas'] : null);
 
                         Notification::make()
                             ->success()

@@ -55,6 +55,6 @@ class MasterDataResourceCreateTest extends TestCase
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $this->assertDatabaseHas('locations', ['kode' => 'A-L1', 'kapasitas' => 1, 'status' => 'normal']);
+        $this->assertDatabaseHas('locations', ['kode' => 'A-L1', 'kapasitas' => null, 'status' => 'normal']); // A2: kosong = tidak dibatasi
     }
 }

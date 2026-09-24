@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 class LocationBatchGenerator
 {
     /** @return array{created: int, skipped: int, kode: array<int, string>} */
-    public function generate(string $kamar, int $jumlahLevel, int $kapasitas = 1): array
+    public function generate(string $kamar, int $jumlahLevel, ?int $kapasitas = null): array
     {
         $kamar = strtoupper(trim($kamar));
 
@@ -23,8 +23,8 @@ class LocationBatchGenerator
             throw new \InvalidArgumentException('Kode kamar hanya boleh huruf besar dan angka (contoh: 4K).');
         }
 
-        if ($jumlahLevel < 1 || $kapasitas < 1) {
-            throw new \InvalidArgumentException('Jumlah level dan kapasitas minimal 1.');
+        if ($jumlahLevel < 1 || ($kapasitas !== null && $kapasitas < 1)) {
+            throw new \InvalidArgumentException('Jumlah level dan kapasitas (bila diisi) minimal 1.');
         }
 
         return DB::transaction(function () use ($kamar, $jumlahLevel, $kapasitas) {

@@ -105,4 +105,14 @@ class LocationImporterTest extends TestCase
         $this->expectException(ValidationException::class);
         $this->makeImporter()(['kode' => 'C-09-1', 'chamber' => 'C', 'kapasitas' => '1']);
     }
+
+    public function test_blank_kapasitas_creates_unlimited_location_and_does_not_overwrite_existing(): void
+    {
+        $this->makeImporter()(['chamber' => '4K', 'level' => '1', 'kapasitas' => '']);
+        $this->assertNull(Location::where('kode', '4K-L1')->value('kapasitas'));
+
+        Location::create(['kode' => '4K-L2', 'chamber' => '4K', 'level' => '2', 'kapasitas' => 3, 'status' => 'normal']);
+        $this->makeImporter()(['chamber' => '4K', 'level' => '2', 'kapasitas' => '']);
+        $this->assertSame(3, (int) Location::where('kode', '4K-L2')->value('kapasitas'));
+    }
 }

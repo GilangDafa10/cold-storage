@@ -66,6 +66,6 @@ class LocationSuggestionService
         }
 
         return $query->get()
-            ->first(fn (Location $location) => $location->cages_count < $location->kapasitas);
+            ->first(fn (Location $location) => ! $location->isFull($location->cages_count));
     }
 }

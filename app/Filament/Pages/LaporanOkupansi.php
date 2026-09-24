@@ -106,22 +106,21 @@ class LaporanOkupansi extends Page implements HasTable
                     ->formatStateUsing(fn (string $state) => $state === 'blocked' ? 'Blocked' : 'Normal')
                     ->badge()
                     ->color(fn (string $state) => $state === 'blocked' ? 'danger' : 'success'),
-                Tables\Columns\TextColumn::make('kapasitas')->label('Kapasitas')->numeric()->sortable()
+                Tables\Columns\TextColumn::make('kapasitas')->label('Kapasitas')->numeric()->placeholder('Tidak dibatasi')->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('occupying_cages_count')->label('Terpakai')->numeric()->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('kosong')
                     ->label('Kosong')
-                    ->state(fn (Location $record) => max(0, $record->kapasitas - $record->occupying_cages_count))
+                    ->state(fn (Location $record) => $record->sisaKapasitas($record->occupying_cages_count) ?? 'Tidak dibatasi')
                     ->numeric(),
                 Tables\Columns\TextColumn::make('okupansi_persen')
                     ->label('Okupansi')
-                    ->state(fn (Location $record) => $record->kapasitas > 0
-                        ? round(($record->occupying_cages_count / $record->kapasitas) * 100).'%'
-                        : '-')
+                    ->state(fn (Location $record) => ($p = $record->persenOkupansi($record->occupying_cages_count)) !== null ? $p.'%' : '-')
                     ->badge()
                     ->color(fn (Location $record) => match (true) {
-                        $record->occupying_cages_count >= $record->kapasitas => 'danger',
+                        $record->isUnlimited() => 'gray',
+                        $record->isFull($record->occupying_cages_count) => 'danger',
                         $record->occupying_cages_count > 0 => 'warning',
                         default => 'success',
                     }),

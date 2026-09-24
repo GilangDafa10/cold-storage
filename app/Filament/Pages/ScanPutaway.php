@@ -192,7 +192,7 @@ class ScanPutaway extends Page
 
         $occupied = Cage::where('location_id', $location->id)->where('status', '!=', CageStatus::OUT)->count();
 
-        if ($occupied >= $location->kapasitas) {
+        if ($location->isFull($occupied)) {
             $this->feedback('error', "Lokasi {$location->kode} sudah penuh ({$occupied}/{$location->kapasitas}).");
 
             return;
@@ -253,7 +253,7 @@ class ScanPutaway extends Page
                 $freshLocation = Location::where('id', $locationId)->lockForUpdate()->first();
                 $occupied = Cage::where('location_id', $locationId)->where('status', '!=', CageStatus::OUT)->count();
 
-                if (! $freshLocation || $occupied >= $freshLocation->kapasitas) {
+                if (! $freshLocation || $freshLocation->isFull($occupied)) {
                     throw new \RuntimeException('location-full');
                 }
 

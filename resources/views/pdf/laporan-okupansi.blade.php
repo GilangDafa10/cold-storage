@@ -35,10 +35,10 @@
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->baris ?? '-' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->level ?? '-' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ ucfirst($location->status) }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->kapasitas }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->kapasitas ?? 'Tidak dibatasi' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->occupying_cages_count }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ max(0, $location->kapasitas - $location->occupying_cages_count) }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->kapasitas > 0 ? round(($location->occupying_cages_count / $location->kapasitas) * 100) : 0 }}%</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->sisaKapasitas($location->occupying_cages_count) ?? 'Tidak dibatasi' }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ ($p = $location->persenOkupansi($location->occupying_cages_count)) !== null ? $p.'%' : '-' }}</td>
                 </tr>
             @endforeach
         </tbody>

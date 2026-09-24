@@ -46,6 +46,65 @@ class Location extends Model
             ->orderByRaw('LENGTH(level)')->orderBy('level');
     }
 
+    /**
+     * Revisi A2 (K1): kapasitas NULL = tidak dibatasi. SATU sumber kebenaran
+     * -- JANGAN bandingkan `$x >= $location->kapasitas` langsung di tempat
+     * lain: di PHP `3 >= null` bernilai TRUE (lokasi tanpa batas dianggap
+     * penuh), di SQL `count < NULL` bernilai NULL (lokasi hilang dari
+     * filter). Gagalnya diam-diam, makanya semua titik wajib lewat sini.
+     */
+    public function isUnlimited(): bool
+    {
+        return $this->kapasitas === null;
+    }
+
+    public function isFull(?int $occupied): bool
+    {
+        $occupied ??= $this->occupyingCages()->count();
+
+        return $this->kapasitas !== null && $occupied >= $this->kapasitas;
+    }
+
+    /** Sisa slot; null = tidak dibatasi. */
+    public function sisaKapasitas(?int $occupied): ?int
+    {
+        $occupied ??= $this->occupyingCages()->count();
+
+        return $this->kapasitas === null ? null : max(0, $this->kapasitas - $occupied);
+    }
+
+    /** Persen terpakai (bilangan bulat); null = tidak dihitung (tanpa batas / kapasitas 0). */
+    public function persenOkupansi(?int $occupied): ?int
+    {
+        $occupied ??= $this->occupyingCages()->count();
+
+        return ($this->kapasitas === null || $this->kapasitas <= 0)
+            ? null
+            : (int) round(($occupied / $this->kapasitas) * 100);
+    }
+
+    /** SQL: subquery jumlah cage yang menempati (status != OUT), untuk scope di bawah. */
+    private static function occupiedSql(): string
+    {
+        return '(select count(*) from cages where cages.location_id = locations.id and cages.status != ?)';
+    }
+
+    /** Lokasi yang masih bisa menerima cage: tanpa batas ATAU jumlah < kapasitas. */
+    public function scopeHasRoom($query): void
+    {
+        $query->where(function ($q) {
+            $q->whereNull('locations.kapasitas')
+                ->orWhereRaw(self::occupiedSql().' < locations.kapasitas', [CageStatus::OUT->value]);
+        });
+    }
+
+    /** Kebalikan hasRoom: berkapasitas angka DAN sudah penuh (tanpa batas tidak pernah penuh). */
+    public function scopeIsFull($query): void
+    {
+        $query->whereNotNull('locations.kapasitas')
+            ->whereRaw(self::occupiedSql().' >= locations.kapasitas', [CageStatus::OUT->value]);
+    }
+
     public function cages(): HasMany
     {
         return $this->hasMany(Cage::class);
@@ -79,14 +138,19 @@ class Location extends Model
     {
         $locations = static::query()->where('status', '!=', 'blocked')->withCount(['occupyingCages'])->get();
 
-        $totalKapasitas = $locations->sum('kapasitas');
-        $totalTerpakai = $locations->sum('occupying_cages_count');
+        // Lokasi tanpa batas (kapasitas NULL) tidak pernah "penuh" dan
+        // KELUAR dari persen: baik kapasitasnya (penyebut) maupun cage di
+        // dalamnya (pembilang) -- kalau pembilang tetap dihitung, persen
+        // bisa lebih dari 100%.
+        $berBatas = $locations->filter(fn (self $l) => ! $l->isUnlimited());
+        $totalKapasitas = $berBatas->sum('kapasitas');
+        $totalTerpakai = $berBatas->sum('occupying_cages_count');
 
         return [
             'total' => $locations->count(),
             'kosong' => $locations->where('occupying_cages_count', 0)->count(),
-            'penuh' => $locations->filter(fn (self $l) => $l->occupying_cages_count >= $l->kapasitas)->count(),
-            'sebagian' => $locations->filter(fn (self $l) => $l->occupying_cages_count > 0 && $l->occupying_cages_count < $l->kapasitas)->count(),
+            'penuh' => $locations->filter(fn (self $l) => $l->isFull($l->occupying_cages_count))->count(),
+            'sebagian' => $locations->filter(fn (self $l) => $l->occupying_cages_count > 0 && ! $l->isFull($l->occupying_cages_count))->count(),
             'persen' => $totalKapasitas > 0 ? round(($totalTerpakai / $totalKapasitas) * 100, 1) : 0.0,
         ];
     }
@@ -121,7 +185,7 @@ class Location extends Model
 
         $occupied = $this->occupying_cages_count ?? $this->occupyingCages()->count();
 
-        return $occupied >= $this->kapasitas ? 'terisi' : 'kosong';
+        return $this->isFull($occupied) ? 'terisi' : 'kosong';
     }
 
     public static function occupancyStatusLabel(string $status): string
