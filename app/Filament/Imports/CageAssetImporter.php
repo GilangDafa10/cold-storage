@@ -2,6 +2,7 @@
 
 namespace App\Filament\Imports;
 
+use App\CageAssetKondisi;
 use App\Models\CageAsset;
 use App\Models\PalletType;
 use App\Services\CageAssetIdGenerator;
@@ -57,6 +58,19 @@ class CageAssetImporter extends Importer
                     }
 
                     $record->pallet_type_id = PalletType::where('nama', $state)->value('id');
+                }),
+            // Revisi A3: kondisi opsional (Baik/Rusak/Perbaikan). Kosong = Baik
+            // untuk aset baru; untuk aset yang SUDAH ada, sel kosong tidak
+            // mengubah kondisinya, sel berisi memperbaruinya (jalan cepat
+            // menandai banyak cage rusak).
+            ImportColumn::make('kondisi')
+                ->label('Kondisi')
+                ->ignoreBlankState()
+                ->rules(['nullable', 'in:baik,rusak,perbaikan,Baik,Rusak,Perbaikan,BAIK,RUSAK,PERBAIKAN'])
+                ->fillRecordUsing(function (CageAsset $record, ?string $state) {
+                    if (filled($state)) {
+                        $record->kondisi = CageAssetKondisi::from(mb_strtolower(trim($state)));
+                    }
                 }),
         ];
     }

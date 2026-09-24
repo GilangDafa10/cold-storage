@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\CageAssetKondisi;
 use App\Filament\Imports\CageAssetImporter;
 use App\Filament\Resources\CageAssetResource\Pages;
 use App\Filament\Support\GuardedDelete;
@@ -60,6 +61,12 @@ class CageAssetResource extends Resource
                     ->required()
                     ->disabledOn('edit')
                     ->helperText('Kode huruf & tare ikut dari jenis palet ini. Tidak bisa diubah setelah aset dibuat.'),
+                Forms\Components\Select::make('kondisi')
+                    ->label('Kondisi')
+                    ->options(CageAssetKondisi::options())
+                    ->default(CageAssetKondisi::BAIK->value)
+                    ->required()
+                    ->helperText('Hanya kondisi Baik yang bisa dipakai untuk inbound baru. Cage Rusak/Perbaikan yang sedang berisi tetap aman — isinya tidak terpengaruh.'),
                 Forms\Components\TextInput::make('nomor_lama')
                     ->label('Nomor Lama (opsional)')
                     ->helperText('Untuk traceability — nomor Excel/manual lama sebelum migrasi ke sistem ini.')
@@ -91,12 +98,20 @@ class CageAssetResource extends Resource
                     ->state(fn (CageAsset $record) => app(CageLookupService::class)->isAvailable($record) ? 'Tersedia' : 'Terisi')
                     ->badge()
                     ->color(fn (string $state) => $state === 'Tersedia' ? 'success' : 'warning'),
+                Tables\Columns\TextColumn::make('kondisi')
+                    ->label('Kondisi')
+                    ->badge()
+                    ->formatStateUsing(fn (CageAssetKondisi $state) => $state->label())
+                    ->color(fn (CageAssetKondisi $state) => $state->color()),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('kondisi')
+                    ->label('Kondisi')
+                    ->options(CageAssetKondisi::options()),
                 Tables\Filters\SelectFilter::make('pallet_type_id')
                     ->label('Jenis Palet')
                     ->relationship('palletType', 'nama'),

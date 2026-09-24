@@ -1028,6 +1028,14 @@ Migrasi `2026_09_24_050000`: `users.username` (unik, NOT NULL) diisi dari bagian
 
 **Test**: `LoginUsernameTest` (baru); `ColdStorageLoginRedirectTest`, `UserResourceTest` disesuaikan.
 
+## Bagian A — Master Data (A1–A3) — 2026-09-24
+
+**A1 Rename pricing type** (spek 9.2): "Per Palet / Periode 30 Hari" → **Storage - Pallet** (unit Pallet), "Per Kg / Hari" → **Storage - KG Daily** (unit KG, `minimum_hari` 10 bila masih NULL), "Per Kg / Periode 30 Hari" → **Storage - KG Monthly** (unit KG). Migrasi baru `2026_09_24_060000` (id tetap, idempoten, tipe buatan admin tidak disentuh; invoice lama = snapshot teks, tidak berubah). `PricingTypeResource`: `unit` jadi Select (Pallet/KG/Hour; nilai lama di luar daftar tetap tampil), helper `minimum_hari` diperbaiki (sebelumnya masih tertulis "belum aktif" padahal sudah dipakai sejak Gap 1). Seeder + 11 file test disesuaikan.
+
+**A2 Kapasitas lokasi NULL = tidak dibatasi** (K1): kolom `kapasitas` nullable default NULL (migrasi `2026_09_24_070000`, nilai lama tidak diubah). Satu sumber kebenaran di `Location`: `isFull()`, `isUnlimited()`, `sisaKapasitas()`, `persenOkupansi()`, scope `hasRoom`/`isFull` — semua perbandingan langsung diganti (ScanPutaway ×2, LocationSuggestionService, occupancySummary/occupancyStatus, filter LocationResource, LaporanOkupansi, exporter, PDF). Lokasi tanpa batas tidak pernah "terisi"; keluar dari persen okupansi (**penyebut DAN pembilang**, agar tidak >100%); kolom tampil "Tidak dibatasi". Form Lokasi/Generate Massal/Importer: kosong = tidak dibatasi (importer: sel kosong pada lokasi yang sudah ada TIDAK menimpa kapasitas). Label status "Kosong" tidak diubah (asumsi A1 terkunci) — artinya "masih bisa menerima", bukan "tanpa isi". Test per titik: `KapasitasLokasiNullTest`.
+
+**A3 Kondisi Cage Asset** (K2): `cage_assets.kondisi` (Baik/Rusak/Perbaikan, default Baik; enum `CageAssetKondisi`). `CageLookupService::canBeFilled()` dipakai di Penimbangan (rule form + cek ulang di transaksi setelah lock); aset Rusak/Perbaikan ditolak walau kosong. Kondisi boleh diubah saat aset berisi (isi tidak terpengaruh). Daftar Cage Asset: kolom + filter Kondisi (kolom Status Tersedia/Terisi tetap terpisah). Importer: kolom opsional `kondisi` (kosong = Baik untuk aset baru; sel berisi memperbarui aset yang sudah ada). Test: `KondisiCageAssetTest`.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\CageAssetKondisi;
 use App\CageStatus;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -65,5 +66,26 @@ class CageLookupService
     public function isAvailable(CageAsset $asset): bool
     {
         return $this->activeCageForAsset($asset) === null;
+    }
+
+    /**
+     * Apakah asset ini boleh dipakai untuk inbound baru? null = boleh;
+     * selain itu pesan penolakan siap tampil. SATU tempat untuk semua
+     * pengecekan Penimbangan (form + ulang di dalam transaksi) -- aset
+     * Rusak/Perbaikan ditolak walau sedang kosong (revisi A3, spek 4.3b).
+     * `isAvailable()` sendiri TIDAK berubah (tetap = tidak punya isi aktif,
+     * dipakai status Tersedia/Terisi & GateOut).
+     */
+    public function canBeFilled(CageAsset $asset): ?string
+    {
+        if ($asset->kondisi !== CageAssetKondisi::BAIK) {
+            return "Cage {$asset->kode} berkondisi {$asset->kondisi->label()} — tidak bisa dipakai untuk inbound baru. Ubah kondisinya di Master Data → Cage Asset bila sudah baik.";
+        }
+
+        if (! $this->isAvailable($asset)) {
+            return "Cage {$asset->kode} sedang terisi — tidak bisa dipakai untuk inbound baru.";
+        }
+
+        return null;
     }
 }

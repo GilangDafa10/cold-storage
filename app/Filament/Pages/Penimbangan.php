@@ -135,6 +135,14 @@ class Penimbangan extends Page implements HasForms
                     ->required()
                     ->live(onBlur: true)
                     ->autofocus()
+                    // Revisi A3: aset Rusak/Perbaikan/terisi ditolak di form.
+                    ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail) {
+                        $asset = $this->resolveCageAsset($value);
+
+                        if ($asset && ($pesan = app(CageLookupService::class)->canBeFilled($asset))) {
+                            $fail($pesan);
+                        }
+                    }])
                     ->helperText(function (Get $get) {
                         $asset = $this->resolveCageAsset($get('cage_asset_kode'));
 
@@ -142,8 +150,8 @@ class Penimbangan extends Page implements HasForms
                             return $get('cage_asset_kode') ? 'Kode tidak ditemukan.' : 'Jenis palet & tare terisi otomatis dari aset yang discan.';
                         }
 
-                        if (! app(CageLookupService::class)->isAvailable($asset)) {
-                            return "⚠ Cage {$asset->kode} sedang terisi — tidak bisa dipakai untuk inbound baru.";
+                        if ($pesan = app(CageLookupService::class)->canBeFilled($asset)) {
+                            return "⚠ {$pesan}";
                         }
 
                         return "Jenis Palet: {$asset->palletType->nama} — Tare: {$asset->palletType->tare_kg} kg";
@@ -266,8 +274,10 @@ class Penimbangan extends Page implements HasForms
                 // isAvailable() di form dan insert sungguhan di sini).
                 $lockedAsset = CageAsset::whereKey($asset->id)->lockForUpdate()->firstOrFail();
 
-                if (! $lookup->isAvailable($lockedAsset)) {
-                    throw new \RuntimeException('CAGE_ASSET_SUDAH_TERISI');
+                // Cek ULANG di dalam transaksi setelah lock (kondisi/isi bisa
+                // berubah antara validasi form dan simpan).
+                if ($pesan = $lookup->canBeFilled($lockedAsset)) {
+                    throw new \RuntimeException('CAGE_ASSET_TIDAK_BISA|'.$pesan);
                 }
 
                 $newCage = Cage::create([
@@ -319,14 +329,14 @@ class Penimbangan extends Page implements HasForms
                 return $newCage;
             });
         } catch (\RuntimeException $e) {
-            if ($e->getMessage() !== 'CAGE_ASSET_SUDAH_TERISI') {
+            if (! str_starts_with($e->getMessage(), 'CAGE_ASSET_TIDAK_BISA|')) {
                 throw $e;
             }
 
             Notification::make()
                 ->danger()
-                ->title('Cage sedang terisi')
-                ->body("Cage {$asset->kode} sudah punya isi aktif — scan cage lain yang kosong.")
+                ->title('Cage tidak bisa dipakai')
+                ->body(substr($e->getMessage(), strlen('CAGE_ASSET_TIDAK_BISA|')).' Scan cage lain yang kosong dan berkondisi Baik.')
                 ->send();
 
             return;

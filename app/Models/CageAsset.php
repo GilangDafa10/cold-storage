@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\CageAssetKondisi;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,7 +23,19 @@ class CageAsset extends Model
         'barcode',
         'pallet_type_id',
         'nomor_lama',
+        'kondisi',
     ];
+
+    protected $attributes = [
+        'kondisi' => 'baik',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'kondisi' => CageAssetKondisi::class,
+        ];
+    }
 
     /**
      * Format Cage ID permanen: {huruf jenis palet}-{4 digit}, mis. "A-0001".
