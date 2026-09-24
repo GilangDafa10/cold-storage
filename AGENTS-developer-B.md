@@ -51,14 +51,14 @@ Kamu adalah **sisi hilir** — sebagian besar kerja kamu menunggu output dari A.
 | Scan Pick | Cage sudah punya barcode Code128 dari Inbound A | Barcode digenerate saat inbound, bukan saat outbound |
 | Scan Gate-Out | Scan Pick sudah jalan (status `PICKED`) | Urutan status: `STORED → PICKED → OUT` |
 | Partial pick (timbang ulang) | Struktur tabel `cages` dari A sudah fix (net_kg, location_id, tare) | Kamu menulis ulang field yang sama, harus tahu skemanya persis |
-| Invoicing per palet (siklus 30 hari) | Cage `STORED` dengan `tgl_masuk` valid | Periode dihitung dari tanggal masuk cage, data milik A |
+| Invoicing per palet (basis Month) | Cage dengan `tgl_masuk` valid | Bulan penuh rolling dari tanggal masuk cage, data milik A |
 | Invoicing per kg | `stock_movements` kamu sendiri terisi | Ini dependency internal kamu, bukan ke A |
 
 **Urutan kerja internal kamu tidak bisa dibalik**: FIFO → Pick List → Scan Pick → Scan Gate-Out → Partial Pick, karena masing-masing bergantung status hasil langkah sebelumnya (`STORED → PICKED → OUT`).
 
 **Kebalikannya, A menunggu kamu untuk:** pengujian penuh Laporan Aging Stock & Kartu Stock/Movement (dipegang A) — laporan itu baru valid diuji setelah kamu mulai menulis `stock_movements` tipe `OUT` di Fase 2.
 
-**Untuk testing Invoicing lebih awal** (Fase 3 butuh cage yang sudah lewat siklus 30 hari): pakai Factory/seeder dengan `tgl_masuk` mundur (data dummy), jangan menunggu data real 30 hari berjalan sungguhan.
+**Untuk testing Invoicing lebih awal** (Fase 3 butuh cage yang sudah lewat beberapa bulan tagihan): pakai Factory/seeder dengan `tgl_masuk` mundur (data dummy), jangan menunggu data real berbulan-bulan berjalan sungguhan.
 
 ---
 
@@ -80,14 +80,14 @@ Kamu adalah **sisi hilir** — sebagian besar kerja kamu menunggu output dari A.
 
 ### Invoicing
 
-> **[Revisi P0 Item 3, 4, & Gap 2, 2026-09-22, disetujui user]** "Tiga metode tagih tetap" & "siklus 30 hari dari tgl_masuk, BUKAN bulan kalender" (aturan paling awal) sudah dibalik oleh Item 3/4, LALU Gap 2 (verifikasi manual, sore harinya) membalik LAGI sebagian arah Item 3 -- "bulan penuh" ternyata **rolling dari tgl_masuk cage**, BUKAN align ke tanggal 1 kalender seperti keputusan Item 3 semula. Baca poin 11-14 versi TERBARU di bawah. Lihat `.claude/plans/harmonic-sprouting-ember.md` untuk riwayat lengkap kenapa berubah dua kali.
+> **[Paket Billing v2, 2026-09-24 s.d. 2026-09-27, disetujui user — MENGGANTIKAN poin 11-14 & 16-17 versi lama]** Aturan billing FINAL ada di `RULES.md` §7 (10 butir) dan diringkas di poin 11-14 di bawah. Riwayat perubahan: `PROGRESS.md` bagian "Paket Billing (§9)" (C1-C10). Jangan "membetulkan" kode kembali ke siklus 30 hari / bulan kalender / handling-flat — semuanya sudah sengaja diganti.
 
-11. Metode tagih (`rate_cards.pricing_type_id`, FK ke tabel `pricing_types`) **bisa ditambah admin bebas** lewat menu "Jenis Tarif" — bukan lagi 3 nilai enum tetap. `billing_basis` pricing type (`period_based` atau `per_event_per_day`) yang jadi diskriminator mesin hitung, cuma 2 mesin hitung nyata di kode (lihat `App\Services\InvoiceGenerationService`).
-12. **Pricing type `period_based` -- "bulan penuh" dihitung ROLLING dari `tgl_masuk` cage** (mis. masuk 10 Mei → bulan ke-1 = 10 Mei s.d. 9 Juni, `BillingPeriodCalculator::billableMonthsAndDays()`), BUKAN align ke tanggal 1 kalender. Sisa hari setelah bulan-penuh-terakhir ditagih harian (tarif bulanan ÷ 30 tetap, TANPA floor minimum). Kalau customer punya >1 pricing type `period_based` sekaligus, semua baris (bulan + sisa hari, lintas pricing type) **DIGABUNG jadi SATU invoice per customer per bulan kalender** — trigger generate-nya TETAP bulan kalender (`monthRange()`), cuma hitungan JUMLAH per cage-nya yang rolling. Cursor "sudah ditagih sampai tanggal berapa" per cage ada di `cages.tgl_tertagih_sampai` — WAJIB di-update tiap generate supaya tidak dobel/kelewat. Pricing type `per_event_per_day` TETAP dihitung per hari dari `tgl_masuk` cage, sekarang di-floor ke `pricing_types.minimum_hari` (default 10, Gap 1) — `KG × tarif × MAX(hari, minimum_hari)` — dan TETAP invoice terpisah/immediate (tidak ikut digabung).
-13. Tidak ada refund untuk cage keluar di tengah bulan/periode — tetap ditagih sampai tanggal keluar (dibatasi `tgl_keluar`, bukan sampai akhir bulan kalender).
-14. Cage yang mengalami partial pick: sisa dus tetap jalan periodenya dengan `tgl_masuk` asli (konsisten dengan aturan §4 poin 7 di atas) — tetap relevan untuk `billableMonthsAndDays()`.
-16. **Per kg dengan partial pick**: setiap baris `stock_movements` dihitung **sendiri-sendiri** — `berat keluar × (tanggal keluar − tgl_masuk cage) × tarif`. Satu cage yang keluar 3 kali (3× partial pick) menghasilkan **3 baris tagihan berbeda**, bukan digabung jadi satu baris dengan total berat.
-17. Wajib ada laporan "cage yang jatuh tempo periode baru bulan ini" agar admin bisa cek sebelum invoice diterbitkan.
+11. **Pricing type = master data admin** (`pricing_types`, menu "Jenis Tarif"); `billing_basis` = `period_based` (Month) | `per_event_per_day` (Day) | `transaction` (+ kolom `trigger`: inbound/outbound/plug_in/overtime). Bawaan: Storage - Pallet, Storage - KG Daily (minimum_hari 10), Storage - KG Monthly, Inbound - Pallet, Outbound - Pallet, Plug In - Hour, Overtime - Hour. Tipe dipilih **per cage** di Penimbangan (default `customers.default_pricing_type_id`); tarif per customer di `rate_cards` (override per produk didukung). Satu cage ditagih di SATU tipe.
+12. **Mesin hitung**: `App\Services\Billing\BillingCalculator` (murni, tanpa DB) + `BillingInputFactory` (jembatan Eloquent) dipakai `InvoiceGenerationService`. Basis Day: hari inklusif, dihitung per bulan tagihan (baris keluar `kg × MAX(hari, minimum_hari) × tarif`; baris simpan akhir bulan tanpa minimum), tanggal keluar = tanggal gate-out. Basis Month: bulan penuh rolling dari `tgl_masuk` + sisa hari tarif÷30 (`BillingPeriodCalculator::billableMonthsAndDays()`, kursor `cages.tgl_tertagih_sampai`). Basis Transaction: qty × tarif per kejadian (Inbound per cage, Outbound per cage berbeda per order, Plug In/Overtime per jam).
+13. **Satu invoice per customer per bulan** (`billing_month` UNIQUE, `billing_reference`, `tanggal` = akhir bulan). Generate: bulan harus sudah berakhir (KB8), berurutan (R9), invoice Draft ditambah barisnya, Terbit/Lunas tidak pernah diubah dan item terlambat ikut bulan berikutnya (KB7/R10). Layar: pilih Bulan Tagihan, "Generate Semua Customer", "Pratinjau Tagihan" (+ halaman Pratinjau Tagihan Bulan). Anti-dobel: `invoice_lines.ledger_key` UNIQUE + penanda lama.
+14. Tidak ada refund untuk cage yang keluar di tengah bulan; partial pick tidak mengubah `tgl_masuk` (kg sisa dihitung dari riwayat movement). Baris invoice terstruktur (14 kolom §9.6 di Export Excel per invoice); baris/diskon/status terkunci setelah Draft.
+16. **Per kg dengan partial pick**: tiap kejadian keluar (gate-out) = baris sendiri di bulan tagihan tempat gate-out terjadi (satu cage keluar 3x = 3 baris), lihat poin 12. Kg tersimpan di akhir bulan dihitung dari riwayat movement.
+17. Wajib ada **Pratinjau Tagihan Bulan** (halaman `billing-period-due`, dry-run semua customer dengan mesin yang sama dengan Generate) agar admin bisa mengecek sebelum menerbitkan.
 18. Fitur invoicing: tombol Generate Invoice Bulanan (tarik semua stock customer di periode → hitung otomatis), admin bisa tambah baris manual (handling, diskon), nomor invoice otomatis, status `Draft → Terbit → Lunas`, cetak PDF A4 dengan kop perusahaan, laporan piutang sederhana per customer.
 
 ---
@@ -103,8 +103,9 @@ Kamu adalah **sisi hilir** — sebagian besar kerja kamu menunggu output dari A.
 > `.claude/plans/harmonic-sprouting-ember.md` untuk detail lengkap.
 
 ```
-rate_cards (id, customer_id, product_id?, pricing_type_id, tarif, minimum, biaya_handling)
-pricing_types (id, nama, unit, billing_basis, qty_basis, minimum_hari)
+rate_cards (id, customer_id, product_id?, pricing_type_id, tarif, minimum, biaya_handling[tidak dibaca lagi])
+pricing_types (id, nama, unit, billing_basis, trigger?, qty_basis, minimum_hari)
+cages (+ pricing_type_id?, tgl_keluar, tgl_tertagih_sampai)  customers (+ default_pricing_type_id?)
 outbound_orders (id, no, customer_id, tanggal, tujuan, no_kendaraan, status)
 outbound_lines (id, outbound_id, product_id, qty_diminta, uom)
 picks (id, outbound_id, outbound_line_id, cage_id, dus_rencana, dus_aktual, net_kg_keluar,
@@ -114,8 +115,8 @@ stock_movements (id, cage_id, tipe[IN|OUT|ADJUST], dus, net_kg,
                  tanggal, ref_type, ref_id, user_id)
 billing_periods (id, cage_id, periode_ke, tgl_mulai, tgl_selesai,
                  tarif, invoice_id, status)
-invoices (id, no, customer_id, periode_awal, periode_akhir, metode, subtotal, ppn, total, status)
-invoice_lines (id, invoice_id, deskripsi, qty, satuan, tarif, jumlah)
+invoices (id, no, customer_id, billing_month?, billing_reference?, tanggal?, periode_awal, periode_akhir, jatuh_tempo, metode, subtotal, diskon, ppn, ppn_auto/ppn_rate/dpp_*, total, status)  -- UNIQUE(customer_id, billing_month)
+invoice_lines (id, invoice_id, deskripsi, qty, satuan, tarif, jumlah, + kolom terstruktur §9.6: tanggal, referensi, pallet_no, tipe, lokasi, uom, kg, code, pricing_type_id, basis, hari, cage_id, stock_movement_id, jenis_baris, periode_awal/akhir, manual, ledger_key UNIQUE)
 ```
 
 > **[Revisi P0 Item 1 & 2, 2026-09-22, disetujui user]** Identitas fisik
@@ -141,7 +142,7 @@ Kamu **menulis balik** ke tabel `cages` milik Developer A saat partial pick (upd
 - Jangan buat fitur konsolidasi cage sisa (gabung cage partial dengan cage lain SKU/lot sama) — ini pertanyaan terbuka, disarankan **tidak** dikerjakan di v1 kecuali dikonfirmasi pemilik.
 - Jangan buat mode offline untuk scan pick/gate-out. Kalau koneksi putus, cukup pesan error jelas + idempotency check (cegah data tersimpan dobel saat scan ditekan ulang).
 - Jangan hardcode margin/header/nomor dokumen di layout cetak Surat Jalan/Invoice — harus bisa diatur dari halaman setting.
-- Jangan buat prorata untuk bulan penuh yang belum genap (revisi 2026-09-22 Gap 2, dulu "30 hari" lalu sempat "bulan kalender" — sekarang rolling dari tgl_masuk), dan jangan buat mekanisme refund untuk cage yang keluar di tengah periode — ini melanggar aturan bisnis eksplisit di §4.
+- Jangan buat prorata untuk bulan penuh yang belum genap dan jangan buat mekanisme refund untuk cage yang keluar di tengah periode (aturan bisnis §4/`RULES.md` §7). Jangan mengubah invoice Terbit/Lunas dari generate, jangan menghapus `ledger_key`, dan jangan mengganti tanggal keluar dari gate-out ke tanggal pick.
 
 ---
 
@@ -179,10 +180,10 @@ Alur wajib per fitur/layar:
 | Form Request | `php artisan make:request NamaRequest` | `StoreOutboundOrderRequest`, `StorePartialPickRequest` |
 | Policy | `php artisan make:policy NamaPolicy --model=NamaModel` | Akses per role ke Outbound & Invoicing |
 | Seeder | `php artisan make:seeder NamaSeeder` | Data awal rate card default |
-| Factory | `php artisan make:factory NamaFactory` | Data dummy cage dengan `tgl_masuk` mundur, untuk testing siklus 30 hari tanpa nunggu data real |
+| Factory | `php artisan make:factory NamaFactory` | Data dummy cage dengan `tgl_masuk` mundur, untuk testing penagihan bulanan tanpa nunggu data real |
 | Command (artisan custom) | `php artisan make:command NamaCommand` | Scheduled command cek periode billing jatuh tempo |
 | API Resource (transformasi JSON) | `php artisan make:resource NamaResource` | Response scan pick, scan gate-out |
-| Test | `php artisan make:test NamaTest` | Wajib untuk logic periode 30 hari & partial pick — lihat §4 |
+| Test | `php artisan make:test NamaTest` | Wajib untuk logic billing per bulan & partial pick — lihat §4 |
 
 **Boleh write manual langsung** (tidak ada generator resminya): Service class (mis. `FifoService`, `BillingPeriodCalculator`, `PartialPickService`), DTO/ValueObject, Trait/Interface/Helper, file config tambahan, CSS/JS custom, dokumentasi `.md`, penambahan baris di `routes/*.php`.
 
@@ -226,7 +227,7 @@ Aturan tambahan:
 
 - Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan menambah status baru tanpa persetujuan.
 - Saat partial pick: `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama**. (Ini invarian paling sering dilanggar kalau tidak hati-hati — pastikan kode update cage tidak menyentuh kolom `tgl_masuk` sama sekali.) Sejak Revisi P0 Item 1 (2026-09-22) identitas ada di `cage_assets` via `cages.cage_asset_id`, bukan lagi kolom `cage_id`/`barcode` langsung di `cages` — kode update partial pick cukup tidak pernah menulis `cage_asset_id`, invarian otomatis terjaga. Lihat §5.
-- **[Revisi P0 Item 3 Gap 2, 2026-09-22]** "Bulan penuh" `period_based` dihitung **rolling dari `tgl_masuk` cage** (bukan align kalender — versi Item 3 awal sudah dikoreksi), sisa hari ditagih harian tarif÷30. `per_event_per_day` di-floor ke `minimum_hari`. Tetap **tidak diprorata**/refund. Lihat §4 poin 11-14 di atas untuk detail lengkap.
+- **[Aturan Billing FINAL, 2026-09-27]** Lihat `RULES.md` §7 (10 butir) dan §4 poin 11-14 di atas — menggantikan aturan rolling/30-hari sebelumnya.
 - FIFO dihitung per kombinasi `customer_id + product_id`, bukan global.
 - Kalau ada kebutuhan yang tampaknya mengharuskan penyimpangan dari aturan ini, **berhenti dan tanya**, jangan diasumsikan sendiri.
 
@@ -249,8 +250,8 @@ Aturan tambahan:
 - [ ] Scan cage salah → sistem menolak
 - [ ] Scan gate-out → stock berkurang, lokasi kosong
 - [ ] Cetak Surat Jalan sesuai form fisik pemilik
-- [ ] Invoice per palet: cage aktif bulan ini ditagih 1 bulan kalender penuh, dan tertagih lagi otomatis begitu masuk bulan berikutnya (revisi 2026-09-22 — dulu literal "5 Mei ditagih periode 5 Mei–3 Juni")
-- [ ] Invoice per kg: satu cage yang keluar 3 kali menghasilkan 3 baris dengan jumlah hari berbeda
+- [ ] Invoice per palet (basis Month): bulan penuh rolling dari tgl_masuk + sisa hari (tarif÷30); satu invoice per customer per bulan; bulan berikutnya tertagih otomatis lewat Generate berurutan
+- [ ] Invoice per kg (basis Day): satu cage yang keluar 3 kali (gate-out) menghasilkan 3 baris dengan hari berbeda (minimum 10 hari per baris) + baris simpan akhir bulan; fixture spek 9.3a = Rp 1.088.000 (`FixtureEmasSpekTest`)
 
 ---
 
@@ -259,4 +260,4 @@ Aturan tambahan:
 - Laravel 11 + Filament untuk admin panel — pakai resource/form Filament yang sudah ada, jangan bangun UI custom dari nol kalau Filament sudah punya komponennya.
 - Pakai library barcode & PDF yang sudah tersedia di ekosistem Laravel (jangan implementasi generator PDF dari nol).
 - Bahasa aplikasi: Indonesia (kecuali pemilik memutuskan bilingual).
-- Untuk logika periode billing bulan kalender, tulis unit test eksplisit yang menutup batas panjang bulan (28/29 Februari, 30 April, 31 Agustus — lihat `BillingPeriodCalculatorTest`) — jangan hanya andalkan review manual, karena ini logika yang paling gampang salah dan paling kritis untuk billing.
+- Untuk logika billing, tulis unit test eksplisit yang menutup batas panjang bulan (28/29 Februari, 30 April, 31 Agustus — lihat `BillingCalculatorTest` & `BillingPeriodCalculatorTest`) — jangan hanya andalkan review manual, karena ini logika yang paling gampang salah dan paling kritis untuk billing.
