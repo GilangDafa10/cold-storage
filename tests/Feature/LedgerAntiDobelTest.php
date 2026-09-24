@@ -65,7 +65,7 @@ class LedgerAntiDobelTest extends TestCase
 
     private function generate(string $asOf)
     {
-        return app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse($asOf));
+        return app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse($asOf), strict: false);
     }
 
     private function invoiceHeader(): Invoice
@@ -129,52 +129,77 @@ class LedgerAntiDobelTest extends TestCase
         $this->assertSame(2, InvoiceLine::count());
     }
 
-    public function test_source_already_billed_elsewhere_is_skipped_not_a_500_and_side_effects_are_skipped(): void
+    /** Panggil metode protected service (simulasi perlombaan antar proses). */
+    private function panggil(object $service, string $method, mixed ...$args): mixed
+    {
+        $ref = new \ReflectionMethod($service, $method);
+        $ref->setAccessible(true);
+
+        return $ref->invoke($service, ...$args);
+    }
+
+    public function test_stale_plan_hitting_the_database_guard_is_skipped_not_a_500_and_side_effects_are_skipped(): void
     {
         $cage = $this->cage();
         $this->rate('Storage - Pallet');
-        $this->generate('2026-06-15');
-
-        // Simulasikan proses lain yang menagih sumber yang sama SESAAT sebelum
-        // insert: buang semua penanda idempotensi lama (kursor + billing_period)
-        // sehingga perencanaan menghasilkan baris yang SAMA lagi -- hanya
-        // ledger_key di database yang tersisa sebagai penjaga.
-        $cage->update(['tgl_tertagih_sampai' => null]);
-        BillingPeriod::query()->delete();
         $service = app(InvoiceGenerationService::class);
 
-        $hasil = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        // Proses A membuat RENCANA (belum menyimpan) ...
+        $this->panggil($service, 'prepare', $this->customer);
+        $stale = $this->panggil($service, 'planMonth', $this->customer, Carbon::parse('2026-06-01'));
+        $this->assertCount(2, $stale);
 
-        $this->assertCount(0, $hasil, 'semua baris sudah ditagih -> tidak ada invoice kosong');
+        // ... proses B menagih sumber yang sama lebih dulu ...
+        $pertama = $this->generate('2026-06-15');
+        $invoice = $pertama->first();
+        $kursor = $cage->fresh()->tgl_tertagih_sampai->toDateString();
+        $periods = BillingPeriod::count();
+
+        // ... lalu A menyimpan rencana basinya: hanya ledger_key di database yang menahan.
+        $hasil = $this->panggil($service, 'createInvoiceFromPlan', $this->customer, 'Tagihan Bulanan', $stale, Carbon::parse('2026-06-30'), $invoice);
+
+        $this->assertNull($hasil, 'semua baris sudah ditagih -> tidak ada yang ditambahkan');
         $this->assertSame(2, $service->skippedCount);
         $this->assertSame(1, Invoice::count());
         $this->assertSame(2, InvoiceLine::count());
-        $this->assertNull($cage->fresh()->tgl_tertagih_sampai, 'kursor TIDAK maju oleh baris yang dilewati');
-        $this->assertSame(0, BillingPeriod::count());
+        $this->assertSame($kursor, $cage->fresh()->tgl_tertagih_sampai->toDateString(), 'kursor TIDAK maju oleh baris yang dilewati');
+        $this->assertSame($periods, BillingPeriod::count());
     }
 
-    public function test_partially_duplicate_plan_keeps_only_new_lines(): void
+    public function test_partially_duplicate_stale_plan_keeps_only_new_lines(): void
     {
         $cage = $this->cage();
         $this->rate('Storage - Pallet');
-        $this->generate('2026-06-15'); // bulan penuh 5 Mei-4 Jun + sisa 5-30 Jun
-
-        // buang hanya baris sisa (dan penandanya) -> generate ulang harus membuat
-        // sisa lagi, sedangkan bulan penuh (kunci sama) dilewati bila ikut terencana
-        InvoiceLine::where('jenis_baris', 'sewa_sisa_hari')->delete();
-        $cage->update(['tgl_tertagih_sampai' => '2026-05-04']);
-        BillingPeriod::query()->delete();
         $service = app(InvoiceGenerationService::class);
 
-        $hasil = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        $this->panggil($service, 'prepare', $this->customer);
+        $stale = $this->panggil($service, 'planMonth', $this->customer, Carbon::parse('2026-06-01')); // bulan penuh + sisa hari
+        $invoice = $this->generate('2026-06-15')->first();
 
-        $this->assertCount(1, $hasil);
+        // hanya baris sisa yang "hilang" (dan penandanya) -> yang tersimpan tinggal bulan penuh
+        InvoiceLine::where('jenis_baris', 'sewa_sisa_hari')->delete();
+        $cage->update(['tgl_tertagih_sampai' => '2026-06-04']);
+        BillingPeriod::whereDate('tgl_mulai', '2026-06-05')->delete();
+
+        $hasil = $this->panggil($service, 'createInvoiceFromPlan', $this->customer, 'Tagihan Bulanan', $stale, Carbon::parse('2026-06-30'), $invoice->fresh());
+
+        $this->assertNotNull($hasil);
         $this->assertSame(1, $service->skippedCount, 'bulan penuh sudah ditagih');
-        // Billing C7: baris baru DITAMBAHKAN ke invoice Draft bulan itu (bukan invoice baru).
-        $this->assertTrue($service->appendedToExisting);
         $this->assertSame(1, Invoice::count());
-        $this->assertSame(['sewa_bulan_penuh', 'sewa_sisa_hari'], $hasil->first()->lines()->orderBy('id')->pluck('jenis_baris')->all());
+        $this->assertSame(['sewa_bulan_penuh', 'sewa_sisa_hari'], $hasil->lines()->orderBy('id')->pluck('jenis_baris')->all());
         $this->assertSame('2026-06-30', $cage->fresh()->tgl_tertagih_sampai->toDateString());
+    }
+
+    public function test_pending_filter_skips_already_billed_lines_before_they_reach_the_database(): void
+    {
+        $this->cage();
+        $this->rate('Storage - Pallet');
+        $service = app(InvoiceGenerationService::class);
+        $this->generate('2026-06-15');
+
+        $this->panggil($service, 'prepare', $this->customer);
+        $this->assertCount(0, $this->panggil($service, 'planMonth', $this->customer, Carbon::parse('2026-06-01')));
+        $this->assertSame(0, $service->skippedCount);
     }
 
     public function test_daily_line_is_keyed_by_movement(): void

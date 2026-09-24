@@ -7,10 +7,17 @@ use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
+use App\Models\InvoiceLine;
 use App\Models\OutboundOrder;
 use App\Models\PricingType;
 use App\Models\RateCard;
+use App\Models\Setting;
 use App\Models\StockMovement;
+use App\Services\Billing\BillingBlocked;
+use App\Services\Billing\BillingCalculator;
+use App\Services\Billing\BillingInputFactory;
+use App\Services\Billing\BillingLine;
+use App\Services\Billing\BillingRate;
 use App\Services\Billing\LedgerKey;
 use App\Services\Billing\NothingToBill;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -39,77 +46,193 @@ use Illuminate\Support\Facades\DB;
  */
 class InvoiceGenerationService
 {
-    public function __construct(protected BillingPeriodCalculator $calc) {}
+    /** @var Collection<int, RateCard> */
+    protected Collection $rateCards;
+
+    public function __construct(
+        protected BillingPeriodCalculator $calc,
+        protected BillingCalculator $calculator,
+        protected BillingInputFactory $inputs,
+    ) {
+        $this->rateCards = collect();
+    }
 
     /**
-     * @return Collection<int, Invoice> invoice baru yang dibuat -- kosong
-     *                                  kalau tidak ada yang perlu ditagih (semua periode/movement
-     *                                  yang berlaku sudah ditagih sebelumnya).
+     * Billing C8: generate invoice BULANAN untuk SATU customer -- satu invoice
+     * per (customer, bulan tagihan). `$asOf` = tanggal mana pun DALAM bulan
+     * tagihan (default: bulan lalu). Aturan:
+     *  - KB8: bulan yang belum berakhir tidak boleh di-generate (pakai pratinjau);
+     *  - R9 : bulan ditagih BERURUTAN -- bulan sebelumnya yang masih punya
+     *         tagihan tetapi belum punya invoice harus di-generate lebih dulu;
+     *  - R10/KB7: invoice Terbit/Lunas tidak pernah diubah; item baru yang
+     *         ketahuan belakangan otomatis ikut bulan berikutnya;
+     *  - invoice Draft bulan itu: baris baru ditambahkan (idempoten, ledger_key).
+     *
+     *
+     * @param  bool  $strict  false = lewati KB8 & R9 (hanya uji/impor; tidak pernah dipakai layar).
+     * @return Collection<int, Invoice> invoice yang dibuat/diperbarui (kosong bila tidak ada yang perlu ditagih).
+     *
+     * @throws BillingBlocked bulan belum berakhir / ada bulan sebelumnya yang belum di-generate.
      */
-    public function generateForCustomer(Customer $customer, ?Carbon $asOf = null): Collection
+    public function generateForCustomer(Customer $customer, ?Carbon $asOf = null, bool $strict = true): Collection
     {
-        $this->skippedCount = 0;
-        $this->warnings = [];
-        $asOf = ($asOf ?? now())->copy()->startOfDay();
-        $rateCardsByPricingType = $customer->rateCards()->with('pricingType')->get()->groupBy('pricing_type_id');
+        $month = Invoice::billingMonthFor($asOf ?? now()->subMonthNoOverflow());
 
-        $storageTypeIds = $rateCardsByPricingType
-            ->filter(fn (Collection $rcs) => in_array($rcs->first()->pricingType->billing_basis, PricingType::STORAGE_BASES, true))
-            ->keys();
-        $this->singleStorageTypeId = $storageTypeIds->count() === 1 ? (int) $storageTypeIds->first() : null;
-        $this->collectWarnings($customer, $rateCardsByPricingType);
-        $periodBasedGroups = $rateCardsByPricingType->filter(
-            fn (Collection $rateCards) => $rateCards->first()->pricingType->billing_basis === 'period_based'
-        );
-        $perEventGroups = $rateCardsByPricingType->filter(
-            fn (Collection $rcs) => $rcs->first()->pricingType->billing_basis === 'per_event_per_day'
-        );
+        $this->prepare($customer);
 
-        // Billing C7 (R1/R2): SEMUA baris -- sewa bulanan, sewa harian, biaya
-        // transaksi -- dikumpulkan jadi SATU rencana untuk SATU invoice
-        // (customer, bulan tagihan), tidak lagi satu invoice per tipe.
-        $plan = collect();
-
-        if ($periodBasedGroups->isNotEmpty()) {
-            $plan = $plan->concat($this->planCalendarMonthLines($customer, $periodBasedGroups, $asOf));
+        // `$strict = false` HANYA untuk uji/impor data: melewati KB8 & R9. Layar selalu ketat.
+        if ($strict) {
+            $this->guardMonth($customer, $month, preview: false);
         }
 
-        foreach ($perEventGroups as $rateCards) {
-            $plan = $plan->concat($this->planPerKgHariLines($customer, $rateCards, $asOf));
-        }
-
-        // Billing C6: biaya transaksi (Inbound/Outbound/Plug In/Overtime).
-        $plan = $plan->concat($this->planTransactionLines(
-            $customer,
-            $customer->rateCards()->with('pricingType')->get()->filter(fn (RateCard $rc) => $rc->pricingType->billing_basis === PricingType::BASIS_TRANSACTION),
-            $asOf
-        ));
+        $plan = $this->planMonth($customer, $month);
+        $this->warnings = array_values(array_unique($this->warnings));
 
         if ($plan->isEmpty()) {
             return collect();
         }
 
-        $invoice = $this->createOrAppendMonthlyInvoice($customer, $plan, $asOf);
+        $invoice = $this->createOrAppendMonthlyInvoice($customer, $plan, $month);
 
         return $invoice ? collect([$invoice]) : collect();
     }
 
     /**
-     * Billing C7: invoice bulanan (customer, billing_month) -- buat baru; bila
-     * sudah ada dan masih Draft, baris baru DITAMBAHKAN (idempoten lewat
-     * ledger_key); bila sudah Terbit/Lunas TIDAK diubah (R10) -- generate
-     * ditolak dengan peringatan (penanganan "masuk bulan berikutnya", KB7, ada
-     * di C8) dan tidak ada efek samping yang disimpan.
+     * Billing C8 (KB8): PRATINJAU tagihan sebuah bulan -- tanpa menyimpan apa
+     * pun, boleh untuk bulan yang belum berakhir. Mengembalikan baris & total
+     * perkiraan (PPN memakai Pengaturan saat ini) + peringatan + alasan bila
+     * generate sungguhan akan ditolak.
+     *
+     * @return array{lines: array<int, array<string, mixed>>, subtotal: float, dpp: float, ppn: float, total: float, warnings: array<int, string>, blocked: ?string, month: Carbon}
      */
-    protected function createOrAppendMonthlyInvoice(Customer $customer, Collection $plan, Carbon $asOf): ?Invoice
+    public function previewForCustomer(Customer $customer, Carbon $asOf): array
     {
         $month = Invoice::billingMonthFor($asOf);
+        $this->prepare($customer);
+
+        $blocked = null;
+        try {
+            $this->guardMonth($customer, $month, preview: true);
+        } catch (BillingBlocked $e) {
+            $blocked = $e->getMessage();
+        }
+
+        // bulan yang belum berakhir: generate sungguhan akan ditolak, tapi pratinjaunya tetap ditampilkan
+        if ($blocked === null && now()->startOfDay()->lessThanOrEqualTo(Invoice::tanggalTerbitFor($month))) {
+            $blocked = 'Bulan '.$month->translatedFormat('F Y').' belum berakhir — generate sungguhan baru bisa setelah bulan berakhir.';
+        }
+
+        $plan = $blocked && str_contains($blocked, 'di-generate lebih dulu') ? collect() : $this->planMonth($customer, $month);
+        $this->warnings = array_values(array_unique($this->warnings));
+
+        $subtotal = round((float) $plan->sum('jumlah'), 2);
+        $setting = Setting::current();
+        $dpp = round($subtotal * $setting->dpp_numerator / max(1, $setting->dpp_denominator));
+        $ppn = round($dpp * (float) $setting->ppn_rate / 100);
+
+        return [
+            'lines' => $plan->map(fn (array $l) => [
+                'deskripsi' => $l['deskripsi'], 'qty' => $l['qty'], 'satuan' => $l['satuan'], 'tarif' => (float) $l['tarif'], 'jumlah' => (float) $l['jumlah'],
+                'jenis' => $l['struct']['jenis_baris'] ?? null,
+            ])->values()->all(),
+            'subtotal' => $subtotal,
+            'dpp' => $dpp,
+            'ppn' => $ppn,
+            'total' => round($subtotal + $ppn),
+            'warnings' => $this->warnings,
+            'blocked' => $blocked,
+            'month' => $month,
+        ];
+    }
+
+    /** Siapkan status per-customer (peringatan, tipe storage tunggal, rate card). */
+    protected function prepare(Customer $customer): void
+    {
+        $this->skippedCount = 0;
+        $this->warnings = [];
+        $this->appendedToExisting = false;
+        $this->rateCards = $customer->rateCards()->with('pricingType')->get();
+
+        $byType = $this->rateCards->groupBy('pricing_type_id');
+        $storageTypeIds = $byType
+            ->filter(fn (Collection $rcs) => in_array($rcs->first()->pricingType->billing_basis, PricingType::STORAGE_BASES, true))
+            ->keys();
+        $this->singleStorageTypeId = $storageTypeIds->count() === 1 ? (int) $storageTypeIds->first() : null;
+        $this->collectWarnings($customer, $byType);
+    }
+
+    /**
+     * KB8 + R9. Pratinjau melewati KB8 (bulan berjalan boleh dipratinjau) tetapi
+     * tetap memeriksa R9.
+     */
+    protected function guardMonth(Customer $customer, Carbon $month, bool $preview): void
+    {
+        if (! $preview && now()->startOfDay()->lessThanOrEqualTo(Invoice::tanggalTerbitFor($month))) {
+            throw new BillingBlocked('Bulan '.$month->translatedFormat('F Y').' belum berakhir. Generate baru bisa setelah bulan berakhir — gunakan Pratinjau untuk perkiraan.');
+        }
+
+        $blokir = $this->firstBlockingMonth($customer, $month);
+
+        if ($blokir) {
+            throw new BillingBlocked('Bulan '.$blokir->translatedFormat('F Y').' masih punya tagihan yang belum di-generate — di-generate lebih dulu (bulan ditagih berurutan).');
+        }
+    }
+
+    /** R9: bulan paling awal sebelum $month yang belum punya invoice tetapi masih punya tagihan (pending). */
+    protected function firstBlockingMonth(Customer $customer, Carbon $month): ?Carbon
+    {
+        $awal = $this->earliestMonth($customer);
+
+        if (! $awal) {
+            return null;
+        }
+
+        $simpan = $this->warnings; // perencanaan bulan-bulan lalu tidak boleh menggandakan peringatan
+        $m = $awal->copy();
+
+        while ($m->lessThan($month)) {
+            $adaInvoice = Invoice::where('customer_id', $customer->id)->whereDate('billing_month', $m->toDateString())->exists();
+
+            if (! $adaInvoice && $this->planMonth($customer, $m)->isNotEmpty()) {
+                $this->warnings = $simpan;
+
+                return $m;
+            }
+
+            $m->addMonthNoOverflow();
+        }
+
+        $this->warnings = $simpan;
+
+        return null;
+    }
+
+    /** Bulan paling awal yang punya sesuatu untuk ditagih (cage masuk / order) -- batas bawah iterasi bulan. */
+    protected function earliestMonth(Customer $customer): ?Carbon
+    {
+        $tanggal = collect([
+            Cage::where('customer_id', $customer->id)->min('tgl_masuk'),
+            InboundOrder::where('customer_id', $customer->id)->min('tanggal'),
+            OutboundOrder::where('customer_id', $customer->id)->min('tanggal'),
+        ])->filter()->map(fn ($t) => Carbon::parse($t))->min();
+
+        return $tanggal ? Invoice::billingMonthFor($tanggal) : null;
+    }
+
+    /**
+     * Billing C8: invoice bulanan (customer, billing_month) -- buat baru; bila
+     * sudah ada dan masih Draft, baris baru DITAMBAHKAN (idempoten lewat
+     * ledger_key); bila sudah Terbit/Lunas TIDAK diubah (R10): tagihan baru
+     * otomatis ikut bulan berikutnya (KB7), jadi di sini hanya diberi peringatan.
+     */
+    protected function createOrAppendMonthlyInvoice(Customer $customer, Collection $plan, Carbon $month): ?Invoice
+    {
         $this->appendedToExisting = false;
 
         $existing = Invoice::where('customer_id', $customer->id)->whereDate('billing_month', $month->toDateString())->first();
 
         if ($existing && ! $existing->isDraft()) {
-            $this->warnings[] = "Invoice {$existing->no} untuk {$month->translatedFormat('F Y')} sudah ".ucfirst($existing->status).' — tagihan baru bulan ini belum bisa ditambahkan (diproses di bulan berikutnya).';
+            $this->warnings[] = "Invoice {$existing->no} untuk {$month->translatedFormat('F Y')} sudah ".ucfirst($existing->status).' dan tidak diubah — tagihan baru bulan ini otomatis masuk invoice bulan berikutnya.';
 
             return null;
         }
@@ -118,7 +241,7 @@ class InvoiceGenerationService
             $this->appendedToExisting = true;
         }
 
-        return $this->createInvoiceFromPlan($customer, 'Tagihan Bulanan', $plan, $asOf, $existing);
+        return $this->createInvoiceFromPlan($customer, 'Tagihan Bulanan', $plan, Invoice::tanggalTerbitFor($month), $existing);
     }
 
     /**
@@ -224,189 +347,105 @@ class InvoiceGenerationService
     }
 
     /**
-     * Rencana baris untuk SEMUA pricing type period_based sekaligus (dulu
-     * per_palet_periode & per_kg_periode, sekarang bisa pricing type
-     * apapun bikinan admin selama billing_basis='period_based').
+     * Billing C8: rencana baris PENDING untuk bulan tagihan $month -- semua
+     * baris yang belum tercatat di ledger, dari:
+     *  - basis harian : setiap bulan dari masuknya cage s.d. $month (R4), lewat
+     *                   BillingCalculator;
+     *  - basis bulanan: BillingCalculator dengan kursor (R6) s.d. akhir $month;
+     *  - biaya transaksi: kejadian bertanggal <= akhir $month yang belum ditagih.
+     * Item bulan-bulan lalu yang baru ketahuan otomatis ikut (KB7).
      *
-     * Revisi P0 Item 3 Gap 2 (2026-09-22, spec v1.8 §9.4, disetujui user):
-     * "bulan penuh" dihitung ROLLING dari `tgl_masuk` cage (bukan align
-     * kalender lagi) lewat BillingPeriodCalculator::billableMonthsAndDays()
-     * -- per cage per pricing type bisa menghasilkan SAMPAI 2 baris: "N
-     * bulan penuh" (kalau months>0) dan/atau "sisa M hari" (kalau
-     * remainderDays>0, tarif harian = tarif bulanan ÷ 30 tetap, TANPA floor
-     * minimum_hari -- itu aturan Gap 1 khusus pricing type per_event_per_day,
-     * bukan berlaku di sini). Cursor per cage (`cages.tgl_tertagih_sampai`)
-     * di-update di createInvoiceFromPlan() supaya generate berikutnya tahu
-     * mulai dari mana, TIDAK PERNAH menagih hari yang sama dua kali atau
-     * melewatkan hari -- lihat komentar lengkap invarian ini di
-     * billableMonthsAndDays().
-     *
-     * $asOf tetap menentukan BULAN KALENDER yang sedang "ditutup" (cadence
-     * generate-nya, Item 3) -- effectiveEnd per cage = akhir bulan kalender
-     * itu, dibatasi tgl_keluar cage kalau sudah keluar (tidak ada refund,
-     * tetap ditagih penuh sampai tanggal keluar).
-     *
-     * @param  Collection<int, Collection<int, RateCard>>  $rateCardsByPricingType  dikelompokkan per pricing_type_id, SEMUA period_based.
+     * @return Collection<int, array<string, mixed>>
      */
-    protected function planCalendarMonthLines(Customer $customer, Collection $rateCardsByPricingType, Carbon $asOf): Collection
+    protected function planMonth(Customer $customer, Carbon $month): Collection
     {
         $lines = collect();
-        $monthRange = $this->calc->monthRange($asOf->copy()->startOfMonth());
-        $cages = Cage::where('customer_id', $customer->id)->with('product')->get();
+        $storageCards = $this->rateCards->filter(fn (RateCard $rc) => in_array($rc->pricingType->billing_basis, PricingType::STORAGE_BASES, true));
+        $cages = Cage::where('customer_id', $customer->id)->with(['product', 'cageAsset', 'location'])->get();
 
-        foreach ($rateCardsByPricingType as $rateCards) {
-            $pricingType = $rateCards->first()->pricingType;
-            $perKg = $pricingType->qty_basis === 'net_kg';
-
-            foreach ($cages as $cage) {
-                $rateCard = $this->findRateCard($rateCards, $cage);
-
-                if (! $rateCard) {
-                    continue;
-                }
-
-                $effectiveEnd = $cage->tgl_keluar
-                    ? Carbon::parse($cage->tgl_keluar)->min($monthRange['end'])
-                    : $monthRange['end'];
-
-                $billedUntil = $cage->tgl_tertagih_sampai
-                    ? Carbon::parse($cage->tgl_tertagih_sampai)
-                    : $cage->tgl_masuk->copy()->subDay();
-
-                if ($effectiveEnd->lessThanOrEqualTo($billedUntil)) {
-                    continue; // cage belum masuk bulan ini, atau sudah keluar sebelum efektif periode ini.
-                }
-
-                $result = $this->calc->billableMonthsAndDays($cage->tgl_masuk, $billedUntil, $effectiveEnd);
-
-                if ($result['months'] === 0 && $result['remainderDays'] === 0) {
-                    continue;
-                }
-
-                $qtyBase = $perKg ? (float) $cage->net_kg : 1;
-                $cageCursorUpdate = ['cage_id' => $cage->id, 'tgl_tertagih_sampai' => $result['newCursor']];
-
-                if ($result['months'] > 0) {
-                    $jumlah = max(round($qtyBase * (float) $rateCard->tarif * $result['months'], 2), (float) $rateCard->minimum);
-
-                    $lines->push([
-                        'deskripsi' => "Sewa {$cage->cage_id} ({$cage->product->kode}) — {$pricingType->nama} — {$result['months']} bulan penuh ({$result['monthsStart']->format('d/m/Y')}–{$result['monthsEnd']->format('d/m/Y')})",
-                        'qty' => $qtyBase * $result['months'],
-                        'satuan' => $perKg ? 'kg' : 'bulan',
-                        'tarif' => $rateCard->tarif,
-                        'jumlah' => $jumlah,
-                        'billing_period' => [
-                            'cage_id' => $cage->id,
-                            'tgl_mulai' => $result['monthsStart'],
-                            'tgl_selesai' => $result['monthsEnd'],
-                            'tarif' => $rateCard->tarif,
-                        ],
-                        'cage_cursor_update' => $cageCursorUpdate,
-                        'struct' => $this->cageStruct($cage, $pricingType, [
-                            'ledger_key' => LedgerKey::periode($cage->id, 'sewa_bulan_penuh', $result['monthsStart']),
-                            'jenis_baris' => 'sewa_bulan_penuh',
-                            'tanggal' => $result['monthsEnd'],
-                            'kg' => $perKg ? (float) $cage->net_kg : null,
-                            'periode_awal' => $result['monthsStart'],
-                            'periode_akhir' => $result['monthsEnd'],
-                        ]),
-                    ]);
-                }
-
-                if ($result['remainderDays'] > 0) {
-                    $tarifHarian = (float) $rateCard->tarif / 30;
-                    // Sengaja TANPA floor rate_card->minimum di sini --
-                    // sisa hari basis Month bukan "event tagih" tersendiri
-                    // seperti per_event_per_day, cuma ekor dari siklus
-                    // bulanan yang sama; minimum sudah diterapkan di baris
-                    // bulan penuh di atas (kalau ada).
-                    $jumlahRemainder = round($qtyBase * $tarifHarian * $result['remainderDays'], 2);
-
-                    $lines->push([
-                        'deskripsi' => "Sewa {$cage->cage_id} ({$cage->product->kode}) — {$pricingType->nama} — sisa {$result['remainderDays']} hari ({$result['remainderStart']->format('d/m/Y')}–{$result['remainderEnd']->format('d/m/Y')})",
-                        'qty' => $qtyBase * $result['remainderDays'],
-                        'satuan' => $perKg ? 'kg' : 'hari',
-                        'tarif' => $tarifHarian,
-                        'jumlah' => $jumlahRemainder,
-                        'billing_period' => [
-                            'cage_id' => $cage->id,
-                            'tgl_mulai' => $result['remainderStart'],
-                            'tgl_selesai' => $result['remainderEnd'],
-                            'tarif' => $tarifHarian,
-                        ],
-                        'cage_cursor_update' => $cageCursorUpdate,
-                        'struct' => $this->cageStruct($cage, $pricingType, [
-                            'ledger_key' => LedgerKey::periode($cage->id, 'sewa_sisa_hari', $result['remainderStart']),
-                            'jenis_baris' => 'sewa_sisa_hari',
-                            'tanggal' => $result['remainderEnd'],
-                            'kg' => $perKg ? (float) $cage->net_kg : null,
-                            'hari' => $result['remainderDays'],
-                            'periode_awal' => $result['remainderStart'],
-                            'periode_akhir' => $result['remainderEnd'],
-                        ]),
-                    ]);
-                }
-            }
-        }
-
-        return $lines;
-    }
-
-    /**
-     * Rencana baris untuk per_kg_hari: satu baris per stock_movement OUT
-     * yang belum ditagih (AGENTS-developer-B.md §4 poin 16 — TIDAK
-     * diagregasi per cage, satu event pick = satu baris tagihan sendiri).
-     */
-    protected function planPerKgHariLines(Customer $customer, Collection $rateCards, Carbon $asOf): Collection
-    {
-        $lines = collect();
-
-        $movements = StockMovement::query()
-            ->where('tipe', 'OUT')
-            ->whereNull('invoice_line_id')
-            ->whereDate('tanggal', '<=', $asOf)
-            ->whereHas('cage', fn ($q) => $q->where('customer_id', $customer->id))
-            ->with('cage.product')
-            ->get();
-
-        foreach ($movements as $movement) {
-            $cage = $movement->cage;
-            $rateCard = $this->findRateCard($rateCards, $cage);
+        foreach ($cages as $cage) {
+            $rateCard = $this->findRateCard($storageCards, $cage);
 
             if (! $rateCard) {
                 continue;
             }
 
-            // Revisi P0 Item 3 Gap 1 (2026-09-22, spec v1.8 §9.3a): hari
-            // aktual di-floor ke minimum_hari pricing type (default 10 kalau
-            // NULL) SEBELUM dikali kg×tarif -- bukan floor di angka Rupiah
-            // akhir (beda dari rate_cards.minimum yang tetap berlaku
-            // terpisah sebagai floor nominal). Contoh: keluar setelah 3 hari
-            // tetap dihitung sebagai 10 hari (checklist §18 v1.8).
-            $hariAktual = $this->calc->daysStored($cage->tgl_masuk, Carbon::parse($movement->tanggal));
-            $hari = max($hariAktual, $rateCard->pricingType->minimum_hari ?? 10);
-            $jumlah = max(round((float) $movement->net_kg * $hari * (float) $rateCard->tarif, 2), (float) $rateCard->minimum);
+            $type = $rateCard->pricingType;
+            $rate = $this->inputs->rateFrom($rateCard);
+            $input = $this->inputs->fromCage($cage);
 
-            $lines->push([
-                'deskripsi' => "Keluar {$cage->cage_id} ({$cage->product->kode}) — {$movement->net_kg} kg × {$hari} hari (tgl keluar {$movement->tanggal->format('d/m/Y')})",
-                'qty' => (float) $movement->net_kg,
-                'satuan' => 'kg',
-                'tarif' => $rateCard->tarif,
-                'jumlah' => $jumlah,
-                'stock_movement_id' => $movement->id,
-                'struct' => $this->cageStruct($cage, $rateCard->pricingType, [
-                    'ledger_key' => LedgerKey::movement($movement->id, 'sewa_harian'),
-                    'jenis_baris' => 'sewa_harian',
-                    'tanggal' => $movement->tanggal,
-                    'referensi' => $movement->referenceLabel(),
-                    'kg' => (float) $movement->net_kg,
-                    'hari' => $hari,
-                    'stock_movement_id' => $movement->id,
-                ]),
-            ]);
+            $bulanBulan = $rate->basis === BillingRate::BASIS_DAY
+                ? $this->monthsBetween(Invoice::billingMonthFor($cage->tgl_masuk), $month)
+                : [$month];
+
+            foreach ($bulanBulan as $m) {
+                foreach ($this->calculator->calculate($input, $rate, $m) as $bl) {
+                    $lines->push($this->toPlanLine($bl, $cage, $rateCard, $type));
+                }
+            }
         }
 
-        return $lines;
+        $lines = $lines->concat($this->planTransactionLines(
+            $customer,
+            $this->rateCards->filter(fn (RateCard $rc) => $rc->pricingType->billing_basis === PricingType::BASIS_TRANSACTION),
+            Invoice::tanggalTerbitFor($month)
+        ));
+
+        // hanya yang BELUM ada di ledger (baris yang sudah ditagih di invoice mana pun dilewati)
+        $keys = $lines->pluck('struct.ledger_key')->filter()->all();
+        $sudah = $keys === [] ? [] : InvoiceLine::whereIn('ledger_key', $keys)->pluck('ledger_key')->flip();
+
+        return $lines->reject(fn (array $l) => isset($l['struct']['ledger_key']) && isset($sudah[$l['struct']['ledger_key']]))->values();
+    }
+
+    /** @return array<int, Carbon> awal tiap bulan dari $from s.d. $to (inklusif). */
+    protected function monthsBetween(Carbon $from, Carbon $to): array
+    {
+        $out = [];
+        for ($m = $from->copy(); $m->lessThanOrEqualTo($to); $m->addMonthNoOverflow()) {
+            $out[] = $m->copy();
+        }
+
+        return $out;
+    }
+
+    /** Ubah BillingLine (kalkulator murni) menjadi baris rencana yang dipahami createInvoiceFromPlan(). */
+    protected function toPlanLine(BillingLine $bl, Cage $cage, RateCard $rateCard, PricingType $type): array
+    {
+        $key = match ($bl->jenisBaris) {
+            BillingLine::SEWA_HARIAN => LedgerKey::movement((int) $bl->movementId, 'sewa_harian'),
+            default => LedgerKey::periode($cage->id, $bl->jenisBaris, $bl->periodeAwal),
+        };
+
+        $line = [
+            'deskripsi' => $bl->deskripsi,
+            'qty' => $bl->qty,
+            'satuan' => $bl->satuan,
+            'tarif' => $bl->tarif,
+            'jumlah' => $bl->jumlah,
+            'struct' => $this->cageStruct($cage, $type, [
+                'ledger_key' => $key,
+                'jenis_baris' => $bl->jenisBaris,
+                'tanggal' => $bl->tanggal,
+                'referensi' => $bl->referensi,
+                'kg' => $bl->kg,
+                'hari' => $bl->hari,
+                'periode_awal' => $bl->periodeAwal,
+                'periode_akhir' => $bl->periodeAkhir,
+                'stock_movement_id' => $bl->movementId,
+            ]),
+        ];
+
+        if ($bl->jenisBaris === BillingLine::SEWA_HARIAN) {
+            $line['stock_movement_id'] = $bl->movementId; // penanda: movement ini sudah ditagih sewanya
+        }
+
+        if ($bl->newCursor !== null) { // basis bulanan: catat periode & majukan kursor
+            $line['billing_period'] = ['cage_id' => $cage->id, 'tgl_mulai' => $bl->periodeAwal, 'tgl_selesai' => $bl->periodeAkhir, 'tarif' => $bl->tarif];
+            $line['cage_cursor_update'] = ['cage_id' => $cage->id, 'tgl_tertagih_sampai' => $bl->newCursor];
+        }
+
+        return $line;
     }
 
     /**
@@ -612,7 +651,7 @@ class InvoiceGenerationService
     protected function createInvoiceFromPlanOrFail(Customer $customer, string $metode, Collection $plan, Carbon $asOf, ?Invoice $existing = null): Invoice
     {
         return DB::transaction(function () use ($customer, $metode, $plan, $asOf, $existing) {
-            $periodeAwal = $plan->min(fn ($l) => $l['billing_period']['tgl_mulai'] ?? $asOf);
+            $periodeAwal = $plan->min(fn ($l) => $l['billing_period']['tgl_mulai'] ?? Invoice::billingMonthFor($asOf));
 
             if ($existing) {
                 // Billing C7: tambah baris ke invoice Draft bulan ini -- header

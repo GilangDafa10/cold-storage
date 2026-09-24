@@ -378,8 +378,8 @@ class DemoSeeder extends Seeder
         // digenerate di sini -- order1 di atas baru saja membuat satu
         // stock_movement OUT yang belum ditagih, jadi bisa didemo LIVE
         // (klik "Generate Invoice" utk SRF di depan klien).
-        $bnsInvoices = app(InvoiceGenerationService::class)->generateForCustomer($c['bns'], now());
-        $cgsInvoices = app(InvoiceGenerationService::class)->generateForCustomer($c['cgs'], now());
+        $bnsInvoices = app(InvoiceGenerationService::class)->generateForCustomer($c['bns'], now(), strict: false);
+        $cgsInvoices = app(InvoiceGenerationService::class)->generateForCustomer($c['cgs'], now(), strict: false);
 
         // Review 3 P10 (2026-09-08): generateForCustomer() SELALU bikin
         // invoice berstatus 'draft' (memang begitu alurnya -- publish/lunas

@@ -16,5 +16,11 @@ final class ExitEvent
         public readonly float $kg,
         public readonly ?int $movementId = null,
         public readonly ?string $referensi = null,
+        /**
+         * Sudah ditagih dengan rumus LAMA (satu baris "sepanjang masa simpan"
+         * saat keluar, sebelum penagihan per bulan). Kg ini TIDAK ditagih lagi
+         * oleh baris bulanan mana pun (dan tidak dibuatkan baris keluar).
+         */
+        public readonly bool $alreadyBilled = false,
     ) {}
 }

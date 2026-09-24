@@ -4,6 +4,7 @@ namespace App\Services\Billing;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\InvoiceLine;
 use App\Models\Pick;
 use App\Models\RateCard;
 use App\Models\StockMovement;
@@ -36,7 +37,7 @@ class BillingInputFactory
             $tanggal = $this->exitDate($cage, $movement);
 
             if ($tanggal !== null) {
-                $exits[] = new ExitEvent($tanggal, (float) $movement->net_kg, $movement->id, $movement->referenceLabel());
+                $exits[] = new ExitEvent($tanggal, (float) $movement->net_kg, $movement->id, $movement->referenceLabel(), $this->billedByLegacyFormula($movement));
             }
         }
 
@@ -69,6 +70,20 @@ class BillingInputFactory
             pricingTypeId: $type->id,
             pricingTypeNama: $type->nama,
         );
+    }
+
+    /**
+     * Movement OUT yang sudah ditagih rumus lama: baris sewa harian yang
+     * menunjuknya TIDAK punya periode_awal (rumus lama = satu baris sepanjang
+     * masa simpan; baris per-bulan C3+ selalu mengisi periode_awal).
+     */
+    protected function billedByLegacyFormula(StockMovement $movement): bool
+    {
+        if (! $movement->invoice_line_id) {
+            return false;
+        }
+
+        return InvoiceLine::where('id', $movement->invoice_line_id)->whereNull('periode_awal')->exists();
     }
 
     protected function exitDate(Cage $cage, StockMovement $movement): ?Carbon

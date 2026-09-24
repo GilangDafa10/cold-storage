@@ -9,6 +9,7 @@ use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Services\Billing\BillingBlocked;
 use App\Services\InvoiceGenerationService;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -316,6 +317,16 @@ class InvoiceResource extends Resource
                             $service = app(InvoiceGenerationService::class);
                             $invoices = $service->generateForCustomer($customer, Carbon::parse($data['as_of']));
                             $peringatan = $service->warnings;
+                        } catch (BillingBlocked $e) {
+                            // Billing C8: aturan penagihan (bulan belum berakhir / urutan bulan) -- bukan error sistem.
+                            Notification::make()
+                                ->title('Generate ditolak')
+                                ->body($e->getMessage())
+                                ->warning()
+                                ->persistent()
+                                ->send();
+
+                            return;
                         } catch (\Throwable $e) {
                             report($e);
 

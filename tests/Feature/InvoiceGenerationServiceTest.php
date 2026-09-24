@@ -90,7 +90,7 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
 
         $this->assertCount(1, $invoices);
         $invoice = $invoices->first();
@@ -125,7 +125,7 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
 
         $invoice = $invoices->first();
         $this->assertNotNull($invoice->jatuh_tempo);
@@ -150,12 +150,12 @@ class InvoiceGenerationServiceTest extends TestCase
 
         // Run 1 (15 Juni): bulan 1 penuh (5Mei-4Jun) + remainder 5-30Jun
         // (26 hari) -> 2 baris billing_periods.
-        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
         $this->assertSame(2, BillingPeriod::where('cage_id', $cage->id)->count());
 
         // Run 2 (15 Juli) -- harus munculkan tagihan BARU (lanjutan dari
         // cursor 30 Juni), Juni yang sudah tertagih TIDAK boleh dobel.
-        $invoices = $service->generateForCustomer($this->customer, Carbon::parse('2026-07-15'));
+        $invoices = $service->generateForCustomer($this->customer, Carbon::parse('2026-07-15'), strict: false);
 
         $this->assertCount(1, $invoices);
         $this->assertSame(1, $invoices->first()->lines()->count());
@@ -176,8 +176,8 @@ class InvoiceGenerationServiceTest extends TestCase
         ]);
 
         $service = app(InvoiceGenerationService::class);
-        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
-        $invoicesSecondRun = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-28'));
+        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'), strict: false);
+        $invoicesSecondRun = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-28'), strict: false);
 
         $this->assertCount(0, $invoicesSecondRun, 'tidak ada yang perlu ditagih lagi -- bulan Juni sudah tertagih');
         $this->assertSame(1, Invoice::count());
@@ -202,7 +202,7 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
 
         $this->assertCount(1, $invoices);
         $expectedTotal = 150000 + round(150000 / 30 * 6, 2);
@@ -238,7 +238,7 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-09-07'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-09-07'), strict: false);
 
         $this->assertCount(1, $invoices);
         $this->assertSame(1, $invoices->first()->lines()->count(), 'belum sampai 1 bulan penuh (5-20 Mei = 16 hari) -- cuma 1 baris remainder, bukan baris bulan');
@@ -247,7 +247,7 @@ class InvoiceGenerationServiceTest extends TestCase
 
         // Generate LAGI setelahnya harus kosong -- sudah tertagih tuntas
         // sampai tgl_keluar, tidak ada yang tersisa untuk dikejar lagi.
-        $second = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-10-01'));
+        $second = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-10-01'), strict: false);
         $this->assertCount(0, $second);
     }
 
@@ -267,7 +267,7 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
 
         $expectedBulan = 350 * 500; // 1 bulan penuh
         $expectedRemainder = round(350 * (500 / 30) * 26, 2); // 26 hari sisa
@@ -291,7 +291,7 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'))->first();
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false)->first();
 
         $bulanLine = $invoice->lines()->where('deskripsi', 'like', '%bulan penuh%')->firstOrFail();
         $remainderLine = $invoice->lines()->where('deskripsi', 'like', '%sisa%hari%')->firstOrFail();
@@ -333,7 +333,7 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
 
         $this->assertCount(1, $invoices, 'kedua pricing type period_based harus digabung jadi satu invoice, bukan dua');
         $invoice = $invoices->first();
@@ -350,7 +350,7 @@ class InvoiceGenerationServiceTest extends TestCase
 
     public function test_per_kg_hari_produces_one_line_per_pick_event_not_aggregated(): void
     {
-        $cage = $this->makeCage();
+        $cage = $this->makeCage(['net_kg' => 0]);
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
@@ -359,24 +359,26 @@ class InvoiceGenerationServiceTest extends TestCase
             'minimum' => 0,
             'biaya_handling' => 0,
         ]);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
 
-        // Satu cage keluar 3x (prd.md §13 acceptance item) -- masing-masing
-        // net_kg & tanggal keluar beda, jadi jumlah hari beda pula. Movement
-        // pertama (5 hari aktual) DI-FLOOR ke minimum_hari default 10 (Gap 1,
-        // spec v1.8 §9.3a) -- dua movement lain sudah >= 10 hari, tidak
-        // terpengaruh floor.
-        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-10']); // 5 hari aktual -> floor ke 10
-        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-20']); // 15 hari
-        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 10, 'net_kg' => 200, 'tanggal' => '2026-06-01']); // 27 hari
+        // Billing C8 (R3/R4): hari INKLUSIF dan dihitung per bulan tagihan.
+        // Satu cage (masuk 5 Mei, 400 kg) keluar 3x -- tiap keluar = satu baris:
+        //   10 Mei : 100 kg, 5->10 = 6 hari  -> floor 10  -> 100 x 10 x 100 = 100.000
+        //   20 Mei : 100 kg, 5->20 = 16 hari              -> 100 x 16 x 100 = 160.000
+        //    1 Jun : 200 kg, 1->1  = 1 hari   -> floor 10  -> 200 x 10 x 100 = 200.000
+        // + baris "simpan" Mei untuk 200 kg yang masih ada di akhir Mei: 5->31 = 27 hari = 540.000.
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-10']);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-20']);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 10, 'net_kg' => 200, 'tanggal' => '2026-06-01']);
 
-        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
+        $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-03'), strict: false);
 
         $this->assertCount(1, $invoices);
         $invoice = $invoices->first();
-        $this->assertSame(3, $invoice->lines()->count(), 'satu cage keluar 3x harus jadi 3 baris tagihan berbeda (prd.md §13)');
-
-        $jumlahs = $invoice->lines()->pluck('jumlah')->sort()->values();
-        $this->assertEquals([100000.0, 150000.0, 540000.0], $jumlahs->map(fn ($j) => (float) $j)->all());
+        $keluar = $invoice->lines()->where('jenis_baris', 'sewa_harian')->get();
+        $this->assertSame(3, $keluar->count(), 'satu cage keluar 3x harus jadi 3 baris tagihan berbeda (prd.md §13)');
+        $this->assertEquals([100000.0, 160000.0, 200000.0], $keluar->pluck('jumlah')->map(fn ($j) => (float) $j)->sort()->values()->all());
+        $this->assertEquals(540000.0, (float) $invoice->lines()->where('jenis_baris', 'sewa_harian_sisa')->sole()->jumlah);
     }
 
     public function test_per_kg_hari_does_not_rebill_already_invoiced_movement(): void
@@ -394,8 +396,8 @@ class InvoiceGenerationServiceTest extends TestCase
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-10']);
 
         $service = app(InvoiceGenerationService::class);
-        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'));
-        $second = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-10'));
+        $service->generateForCustomer($this->customer, Carbon::parse('2026-06-03'), strict: false);
+        $second = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-10'), strict: false);
 
         $this->assertCount(0, $second);
     }
@@ -423,7 +425,7 @@ class InvoiceGenerationServiceTest extends TestCase
         // hari, bukan 3.
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-04']);
 
-        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-05-10'))->first();
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-05-10'), strict: false)->first();
 
         $this->assertEquals(100 * 10 * 100, (float) $invoice->lines()->first()->jumlah, 'harus pakai minimum 10 hari, bukan 3 hari aktual');
         $this->assertStringContainsString('10 hari', $invoice->lines()->first()->deskripsi);
@@ -441,13 +443,13 @@ class InvoiceGenerationServiceTest extends TestCase
             'biaya_handling' => 0,
         ]);
 
-        // Keluar 15 hari setelah masuk -- sudah melewati minimum 10 hari,
-        // harus pakai hari aktual (15), bukan di-floor turun ke 10.
+        // Masuk 1 Mei, keluar 16 Mei = 16 hari INKLUSIF (KB1) -- sudah melewati
+        // minimum 10 hari, harus pakai hari aktual (16), bukan di-floor turun ke 10.
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-16']);
 
-        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-05-20'))->first();
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-05-20'), strict: false)->first();
 
-        $this->assertEquals(100 * 15 * 100, (float) $invoice->lines()->first()->jumlah);
+        $this->assertEquals(100 * 16 * 100, (float) $invoice->lines()->first()->jumlah);
     }
 
     public function test_per_kg_hari_respects_custom_minimum_hari_set_on_pricing_type(): void
@@ -469,7 +471,7 @@ class InvoiceGenerationServiceTest extends TestCase
         // custom ke 5 (bukan default 10), harus pakai 5.
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-03']);
 
-        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-05-10'))->first();
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-05-10'), strict: false)->first();
 
         $this->assertEquals(100 * 5 * 100, (float) $invoice->lines()->first()->jumlah);
     }

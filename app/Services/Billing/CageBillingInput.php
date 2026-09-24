@@ -31,7 +31,9 @@ final class CageBillingInput
         $keluar = 0.0;
 
         foreach ($this->exits as $exit) {
-            if ($exit->tanggal->copy()->startOfDay()->lessThanOrEqualTo($date->copy()->startOfDay())) {
+            // Kejadian keluar yang sudah ditagih rumus lama dianggap tidak pernah
+            // ada di stok pada tanggal mana pun (masa simpannya sudah lunas ditagih).
+            if ($exit->alreadyBilled || $exit->tanggal->copy()->startOfDay()->lessThanOrEqualTo($date->copy()->startOfDay())) {
                 $keluar += $exit->kg;
             }
         }

@@ -107,7 +107,7 @@ class TransaksiBillingTest extends TestCase
     {
         $service = app(InvoiceGenerationService::class);
 
-        return [$service->generateForCustomer($this->customer, Carbon::parse($asOf)), $service];
+        return [$service->generateForCustomer($this->customer, Carbon::parse($asOf), strict: false), $service];
     }
 
     // ---- Inbound

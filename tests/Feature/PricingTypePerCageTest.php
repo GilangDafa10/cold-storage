@@ -78,7 +78,7 @@ class PricingTypePerCageTest extends TestCase
     private function generate(?Customer $customer = null)
     {
         $service = app(InvoiceGenerationService::class);
-        $invoices = $service->generateForCustomer($customer ?? $this->customer, Carbon::parse('2026-06-15'));
+        $invoices = $service->generateForCustomer($customer ?? $this->customer, Carbon::parse('2026-06-15'), strict: false);
 
         return [$invoices, $service];
     }

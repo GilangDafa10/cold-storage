@@ -131,7 +131,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
             'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
-        app(InvoiceGenerationService::class)->generateForCustomer($this->customer, now());
+        app(InvoiceGenerationService::class)->generateForCustomer($this->customer, now(), strict: false);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
 

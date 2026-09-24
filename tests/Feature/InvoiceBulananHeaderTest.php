@@ -76,7 +76,7 @@ class InvoiceBulananHeaderTest extends TestCase
     {
         $service = app(InvoiceGenerationService::class);
 
-        return [$service->generateForCustomer($this->customer, Carbon::parse($asOf)), $service];
+        return [$service->generateForCustomer($this->customer, Carbon::parse($asOf), strict: false), $service];
     }
 
     public function test_tanggal_terbit_is_last_day_of_month_dynamically(): void

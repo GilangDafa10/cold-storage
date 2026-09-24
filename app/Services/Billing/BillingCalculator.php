@@ -71,6 +71,7 @@ class BillingCalculator
         $lines = [];
 
         $exits = collect($cage->exits)
+            ->reject(fn (ExitEvent $e) => $e->alreadyBilled)
             ->filter(fn (ExitEvent $e) => $e->tanggal->copy()->startOfDay()->betweenIncluded($range['start'], $range['end']))
             ->sortBy(fn (ExitEvent $e) => $e->tanggal->timestamp);
 

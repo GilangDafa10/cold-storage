@@ -76,7 +76,7 @@ class InvoiceLineStrukturTest extends TestCase
 
     private function generate(string $asOf): Collection
     {
-        return app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse($asOf));
+        return app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse($asOf), strict: false);
     }
 
     public function test_monthly_lines_carry_structured_columns(): void
@@ -127,6 +127,7 @@ class InvoiceLineStrukturTest extends TestCase
             'outbound_id' => $order->id,
             'outbound_line_id' => OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 5, 'uom' => 'dus'])->id,
             'cage_id' => $cage->id, 'dus_rencana' => 5,
+            'picked_at' => '2026-05-20 08:00:00', 'gateout_at' => '2026-05-20 10:00:00', // keluar = tanggal GATE-OUT
         ]);
         $movement = StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-20', 'ref_type' => 'pick', 'ref_id' => $pick->id]);
 
@@ -137,7 +138,7 @@ class InvoiceLineStrukturTest extends TestCase
         $this->assertSame($order->no, $line->referensi);
         $this->assertSame('2026-05-20', $line->tanggal->toDateString());
         $this->assertEquals(100.0, (float) $line->kg);
-        $this->assertSame(15, $line->hari);
+        $this->assertSame(16, $line->hari, 'masuk 5 Mei, keluar 20 Mei = 16 hari inklusif (KB1)');
         $this->assertSame('per_event_per_day', $line->basis);
     }
 

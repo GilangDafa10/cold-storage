@@ -131,7 +131,7 @@ class CageTglKeluarTest extends TestCase
         ]);
         $cage = $this->cage(CageStatus::PICKED, 0, ['tgl_masuk' => '2026-05-05', 'tgl_keluar' => '2026-05-20']);
 
-        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-08-31'))->first();
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-08-31'), strict: false)->first();
 
         // keluar 20 Mei: hanya 5-20 Mei (sisa 16 hari), bukan sampai Agustus
         $this->assertSame(1, $invoice->lines()->count());
