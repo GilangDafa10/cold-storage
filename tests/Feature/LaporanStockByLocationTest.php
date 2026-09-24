@@ -3,14 +3,20 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Exports\CageExporter;
 use App\Filament\Pages\LaporanStockByLocation;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
+use App\Models\OutboundLine;
+use App\Models\OutboundOrder;
 use App\Models\PalletType;
+use App\Models\Pick;
 use App\Models\Product;
 use App\Models\User;
+use Filament\Actions\Exports\Models\Export;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -31,9 +37,11 @@ class LaporanStockByLocationTest extends TestCase
 
         unset($overrides['customer'], $overrides['product'], $overrides['location']);
 
+        $kode = 'CG-'.rand(100000, 999999);
+        $cageAsset = CageAsset::create(['kode' => $kode, 'barcode' => $kode, 'pallet_type_id' => $pallet->id]);
+
         $defaults = [
-            'cage_id' => 'CG-'.rand(100000, 999999),
-            'barcode' => 'CG-'.rand(100000, 999999),
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $order->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,
@@ -97,6 +105,81 @@ class LaporanStockByLocationTest extends TestCase
 
         Livewire::test(LaporanStockByLocation::class)
             ->assertTableColumnStateSet('qty_available', 0, $held);
+    }
+
+    protected function allocate(Cage $cage, int $dusRencana, ?string $pickedAt = null): Pick
+    {
+        $order = OutboundOrder::create(['customer_id' => $cage->customer_id, 'tanggal' => now(), 'status' => 'proses']);
+        $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => $dusRencana, 'uom' => 'dus']);
+
+        return Pick::create([
+            'outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id,
+            'dus_rencana' => $dusRencana, 'picked_at' => $pickedAt,
+        ]);
+    }
+
+    public function test_qty_available_subtracts_dus_allocated_to_unscanned_pick_lists(): void
+    {
+        $cage = $this->makeCage(['jumlah_dus_sisa' => 12]);
+        $this->allocate($cage, 5);
+        $this->allocate($cage, 3);
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->assertTableColumnStateSet('jumlah_dus_sisa', 12, $cage)
+            ->assertTableColumnStateSet('qty_available', 4, $cage);
+    }
+
+    public function test_qty_available_does_not_subtract_already_scanned_picks_again(): void
+    {
+        // Pick yang sudah discan sudah menurunkan jumlah_dus_sisa (PartialPickService).
+        $cage = $this->makeCage(['jumlah_dus_sisa' => 12]);
+        $this->allocate($cage, 18, now()->toDateTimeString());
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->assertTableColumnStateSet('qty_available', 12, $cage);
+    }
+
+    public function test_qty_available_is_zero_not_negative_when_over_allocated(): void
+    {
+        $cage = $this->makeCage(['jumlah_dus_sisa' => 5]);
+        $this->allocate($cage, 4);
+        $this->allocate($cage, 4);
+
+        Livewire::test(LaporanStockByLocation::class)
+            ->assertTableColumnStateSet('qty_available', 0, $cage);
+        $this->assertSame(0, $cage->fresh()->qty_available);
+    }
+
+    public function test_qty_available_stays_zero_for_hold_stock_even_without_allocation(): void
+    {
+        $cage = $this->makeCage(['stock_status' => 'Damaged', 'jumlah_dus_sisa' => 9]);
+
+        $this->assertSame(0, $cage->qty_available);
+    }
+
+    public function test_pdf_view_uses_same_qty_available_as_screen(): void
+    {
+        $cage = $this->makeCage(['jumlah_dus_sisa' => 12]);
+        $this->allocate($cage, 5);
+
+        $rows = LaporanStockByLocation::reportQuery()->get();
+        $html = view('pdf.laporan-stock-by-location', ['rows' => $rows])->render();
+
+        $this->assertStringContainsString('>7</td>', $html);
+    }
+
+    public function test_excel_exporter_uses_same_qty_available(): void
+    {
+        $cage = $this->makeCage(['jumlah_dus_sisa' => 12]);
+        $this->allocate($cage, 5);
+
+        $export = Export::create([
+            'file_disk' => 'local', 'file_name' => 't.xlsx', 'exporter' => CageExporter::class,
+            'total_rows' => 1, 'user_id' => auth()->id(),
+        ]);
+        $exporter = new CageExporter($export, ['qty_available' => 'QTY Available'], []);
+
+        $this->assertEquals([7], $exporter($cage->fresh()));
     }
 
     public function test_customer_filter_narrows_results(): void

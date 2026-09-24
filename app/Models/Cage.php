@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\CageStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -96,6 +97,40 @@ class Cage extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
+    }
+
+    /**
+     * Sisa dus yang BENAR-BENAR bisa dijanjikan ke order baru (kolom
+     * "QTY Available" Laporan Stock by Location -- layar, Excel & PDF
+     * semuanya lewat sini, satu sumber hitungan).
+     *
+     * = jumlah_dus_sisa (QTY On Hand) - dus_rencana pick yang BELUM discan.
+     * Pick yang SUDAH discan TIDAK dikurangkan lagi: PartialPickService
+     * sudah menurunkan jumlah_dus_sisa saat scan pick, mengurangkannya
+     * lagi = terpotong dua kali. Stok Hold/Damaged selalu 0. Alokasi yang
+     * melebihi on-hand (FifoService belum memblokir cage yang sudah
+     * dijanjikan ke order lain) ditampilkan 0, bukan negatif.
+     *
+     * Pakai scopeWithAllocatedDus() di query laporan supaya tidak N+1;
+     * tanpa itu jatuh ke query sendiri per record.
+     */
+    public function getQtyAvailableAttribute(): int
+    {
+        if ($this->stock_status !== 'Normal') {
+            return 0;
+        }
+
+        $allocated = array_key_exists('allocated_dus', $this->attributes)
+            ? (int) $this->attributes['allocated_dus']
+            : (int) $this->picks()->whereNull('picked_at')->sum('dus_rencana');
+
+        return max(0, (int) $this->jumlah_dus_sisa - $allocated);
+    }
+
+    /** @param  Builder<Cage>  $query */
+    public function scopeWithAllocatedDus($query): void
+    {
+        $query->withSum(['picks as allocated_dus' => fn ($q) => $q->whereNull('picked_at')], 'dus_rencana');
     }
 
     public function picks(): HasMany

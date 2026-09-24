@@ -974,6 +974,16 @@ Laporan user langsung setelah login & masuk Dashboard: notifikasi error 500 saat
 
 **Test**: `AdminDashboardWidgetsTest` +1 test baru (`test_dashboard_widgets_have_lazy_loading_disabled` — assert `isLazy() === false` untuk semua widget Dashboard, mengunci fix ini supaya tidak diam-diam balik lagi kalau ada yang tambah widget baru tanpa sadar konsekuensinya).
 
+## QTY Available Laporan Stock by Location — rumus diperbaiki — 2026-09-24
+
+Rumus lama `stock_status === 'Normal' ? jumlah_dus_sisa : 0` mencampur status kualitas dengan ketersediaan dan mengabaikan reservasi Pick List (contoh production: B-0002 on-hand 12, dialokasikan 5, tampil 12 padahal 7). Rumus ada di **3 tempat** (kolom layar, `CageExporter` Excel, PDF `laporan-stock-by-location.blade.php`) — sekarang satu sumber: `Cage::getQtyAvailableAttribute()` + scope `withAllocatedDus()` (withSum, tanpa N+1; dipakai `LaporanStockByLocation::reportQuery()` yang juga dipakai Aging Stock).
+
+**Rumus**: `Available = max(0, jumlah_dus_sisa − Σ dus_rencana pick yang BELUM discan)`; Hold/Damaged selalu 0. Pick yang sudah discan **tidak** dikurangkan lagi (PartialPickService sudah menurunkan `jumlah_dus_sisa` saat scan pick — dikurangi lagi = terpotong dua kali; dibuktikan dari data production A-0003). Over-alokasi tampil 0, bukan negatif. Keputusan user: On Hand tetap `jumlah_dus_sisa`, Hold/Damaged tetap 0, over-alokasi 0.
+
+**Diketahui, belum ditangani**: `FifoService` belum memblokir cage yang sudah dijanjikan ke order lain (dua order bisa dijanjikan cage yang sama). Saran: ditangani terpisah.
+
+**Test**: `LaporanStockByLocationTest` +6 (alokasi dikurangkan, pick discan tidak dikurangi lagi, over-alokasi 0, Hold/Damaged 0, PDF & Excel sama dengan layar) + helper `makeCage()` diperbaiki (`cage_asset_id`).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
