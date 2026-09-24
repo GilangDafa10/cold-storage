@@ -104,12 +104,23 @@ class OutboundOrderResource extends Resource
                 // Revisi lanjutan #15 (2026-09-23): lihat komentar lengkap
                 // di InboundOrderResource -- pola sama persis, cuma sisi
                 // Outbound (mis. truk jemput di luar jam kerja).
-                Forms\Components\Toggle::make('pakai_plugin')
-                    ->label('Pakai Plug In')
-                    ->helperText('Container/cage butuh sumber listrik sementara sambil menunggu dimuat.'),
-                Forms\Components\Toggle::make('pakai_overtime')
-                    ->label('Pakai Overtime')
-                    ->helperText('Proses outbound ini dikerjakan di luar jam kerja normal.'),
+                // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
+                // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
+                // (Master Tarif). 0 = tidak dipakai.
+                Forms\Components\TextInput::make('plugin_jam')
+                    ->label('Plug In (jam)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.25)
+                    ->default(0)
+                    ->helperText('Lama sumber listrik sementara dipakai. Contoh: 2,5. Isi 0 bila tidak dipakai.'),
+                Forms\Components\TextInput::make('overtime_jam')
+                    ->label('Overtime (jam)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.25)
+                    ->default(0)
+                    ->helperText('Lama proses outbound di luar jam kerja normal. Isi 0 bila tidak ada.'),
                 Forms\Components\Repeater::make('lines')
                     ->label('Baris SKU')
                     ->relationship()

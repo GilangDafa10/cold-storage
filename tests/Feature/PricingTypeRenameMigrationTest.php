@@ -23,10 +23,15 @@ class PricingTypeRenameMigrationTest extends TestCase
     {
         $this->assertSame(
             ['Storage - Pallet' => 'Pallet', 'Storage - KG Daily' => 'KG', 'Storage - KG Monthly' => 'KG'],
-            PricingType::orderBy('id')->pluck('unit', 'nama')->all(),
+            PricingType::whereIn('billing_basis', PricingType::STORAGE_BASES)->orderBy('id')->pluck('unit', 'nama')->all(),
         );
         $this->assertSame(10, (int) PricingType::where('nama', 'Storage - KG Daily')->value('minimum_hari'));
         $this->assertNull(PricingType::where('nama', 'Storage - Pallet')->value('minimum_hari'));
+        // Billing C6: 4 tipe Transaction bawaan ikut terseed.
+        $this->assertSame(
+            ['Inbound - Pallet' => 'inbound', 'Outbound - Pallet' => 'outbound', 'Plug In - Hour' => 'plug_in', 'Overtime - Hour' => 'overtime'],
+            PricingType::where('billing_basis', 'transaction')->orderBy('id')->pluck('trigger', 'nama')->all(),
+        );
     }
 
     public function test_rename_from_old_names_keeps_ids_is_idempotent_and_spares_custom_types(): void

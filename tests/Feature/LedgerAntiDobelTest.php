@@ -174,19 +174,15 @@ class LedgerAntiDobelTest extends TestCase
         $this->assertSame('2026-06-30', $cage->fresh()->tgl_tertagih_sampai->toDateString());
     }
 
-    public function test_daily_and_handling_lines_are_keyed_by_movement(): void
+    public function test_daily_line_is_keyed_by_movement(): void
     {
         $cage = $this->cage();
-        $this->rate('Storage - KG Daily', 500);
+        $this->rate('Storage - KG Daily');
         $out = StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 1, 'net_kg' => 50, 'tanggal' => '2026-05-20']);
-        $in = StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
 
         $this->generate('2026-06-03');
-        $keys = InvoiceLine::pluck('ledger_key')->all();
 
-        $this->assertContains(LedgerKey::movement($out->id, 'sewa_harian'), $keys);
-        $this->assertContains(LedgerKey::movement($out->id, 'handling_keluar'), $keys);
-        $this->assertContains(LedgerKey::movement($in->id, 'handling_masuk'), $keys);
+        $this->assertContains(LedgerKey::movement($out->id, 'sewa_harian'), InvoiceLine::pluck('ledger_key')->all());
     }
 
     public function test_two_different_movements_of_one_cage_do_not_collide(): void
@@ -204,6 +200,7 @@ class LedgerAntiDobelTest extends TestCase
     public function test_plug_in_and_overtime_keys_are_per_order_and_type(): void
     {
         $this->assertSame('order:inbound:7|plugin', LedgerKey::order('inbound', 7, 'plugin'));
+        $this->assertNotSame(LedgerKey::jamOrder('inbound', 7, 'plugin', 1), LedgerKey::jamOrder('inbound', 7, 'plugin', 2), 'tipe transaksi berbeda = kunci berbeda');
         $this->assertNotSame(LedgerKey::order('inbound', 7, 'plugin'), LedgerKey::order('outbound', 7, 'plugin'));
         $this->assertNotSame(LedgerKey::order('inbound', 7, 'plugin'), LedgerKey::order('inbound', 7, 'overtime'));
     }

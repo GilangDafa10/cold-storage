@@ -172,18 +172,32 @@ class DemoSeeder extends Seeder
 
         RateCard::firstOrCreate(
             ['customer_id' => $c['srf']->id, 'product_id' => null, 'pricing_type_id' => $perKgHari->id],
-            ['tarif' => 150, 'minimum' => 0, 'biaya_handling' => 25000]
+            ['tarif' => 150, 'minimum' => 0, 'biaya_handling' => 0]
         );
 
         RateCard::firstOrCreate(
             ['customer_id' => $c['bns']->id, 'product_id' => null, 'pricing_type_id' => $perPaletPeriode->id],
-            ['tarif' => 275000, 'minimum' => 0, 'biaya_handling' => 50000]
+            ['tarif' => 275000, 'minimum' => 0, 'biaya_handling' => 0]
         );
 
         RateCard::firstOrCreate(
             ['customer_id' => $c['cgs']->id, 'product_id' => null, 'pricing_type_id' => $perKgPeriode->id],
-            ['tarif' => 4500, 'minimum' => 100000, 'biaya_handling' => 30000]
+            ['tarif' => 4500, 'minimum' => 100000, 'biaya_handling' => 0]
         );
+
+        // Billing C6: biaya handling In/Out (dulu rate_cards.biaya_handling) sekarang tarif
+        // bertipe Transaction -- Inbound - Pallet & Outbound - Pallet per customer.
+        $inbound = PricingType::where('nama', 'Inbound - Pallet')->firstOrFail();
+        $outbound = PricingType::where('nama', 'Outbound - Pallet')->firstOrFail();
+
+        foreach ([['srf', 25000], ['bns', 50000], ['cgs', 30000]] as [$kode, $tarif]) {
+            foreach ([$inbound, $outbound] as $tipe) {
+                RateCard::firstOrCreate(
+                    ['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $tipe->id],
+                    ['tarif' => $tarif, 'minimum' => 0, 'biaya_handling' => 0]
+                );
+            }
+        }
 
         // Billing C5 (KB3): pricing type default per customer -- cage yang di-seed
         // sesudahnya mewarisinya (Cage::creating).

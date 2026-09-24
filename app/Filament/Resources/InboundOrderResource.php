@@ -91,12 +91,23 @@ class InboundOrderResource extends Resource
                 // tercentang, baris tagihan "Plug In"/"Overtime" (tarif
                 // dari Master Pelanggan) otomatis muncul saat generate
                 // invoice, flat 1x per order (App\Services\InvoiceGenerationService::planPlugInOvertimeLines()).
-                Forms\Components\Toggle::make('pakai_plugin')
-                    ->label('Pakai Plug In')
-                    ->helperText('Container/cage butuh sumber listrik sementara sambil menunggu diproses.'),
-                Forms\Components\Toggle::make('pakai_overtime')
-                    ->label('Pakai Overtime')
-                    ->helperText('Proses inbound ini dikerjakan di luar jam kerja normal.'),
+                // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
+                // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
+                // (Master Tarif). 0 = tidak dipakai.
+                Forms\Components\TextInput::make('plugin_jam')
+                    ->label('Plug In (jam)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.25)
+                    ->default(0)
+                    ->helperText('Lama sumber listrik sementara dipakai. Contoh: 2,5. Isi 0 bila tidak dipakai.'),
+                Forms\Components\TextInput::make('overtime_jam')
+                    ->label('Overtime (jam)')
+                    ->numeric()
+                    ->minValue(0)
+                    ->step(0.25)
+                    ->default(0)
+                    ->helperText('Lama proses inbound di luar jam kerja normal. Isi 0 bila tidak ada.'),
             ]);
     }
 

@@ -79,7 +79,7 @@ class OutboundOrderResourceTest extends TestCase
      * Filament sungguhan, bukan cuma lewat Model::create() langsung
      * seperti di InvoiceGenerationServiceTest.
      */
-    public function test_pakai_plugin_and_overtime_checkboxes_are_saved(): void
+    public function test_plugin_and_overtime_hours_are_saved_as_decimals(): void
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
@@ -88,16 +88,16 @@ class OutboundOrderResourceTest extends TestCase
             ->fillForm([
                 'customer_id' => $customer->id,
                 'tanggal' => now()->toDateString(),
-                'pakai_plugin' => true,
-                'pakai_overtime' => true,
+                'plugin_jam' => 2.5,
+                'overtime_jam' => 1.25,
                 'lines' => [['product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']],
             ])
             ->call('create')
             ->assertHasNoFormErrors();
 
         $order = OutboundOrder::firstOrFail();
-        $this->assertTrue($order->pakai_plugin);
-        $this->assertTrue($order->pakai_overtime);
+        $this->assertSame('2.50', (string) $order->plugin_jam);
+        $this->assertSame('1.25', (string) $order->overtime_jam);
     }
 
     public function test_table_shows_tanggal_in_dmy_format(): void

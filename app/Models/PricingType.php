@@ -17,10 +17,16 @@ class PricingType extends Model
     /** Basis yang berlaku untuk penagihan storage (bukan biaya transaksi). */
     public const STORAGE_BASES = ['period_based', 'per_event_per_day'];
 
+    /** Billing C6: basis biaya transaksi + pemicunya. */
+    public const BASIS_TRANSACTION = 'transaction';
+
+    public const TRIGGERS = ['inbound', 'outbound', 'plug_in', 'overtime'];
+
     protected $fillable = [
         'nama',
         'unit',
         'billing_basis',
+        'trigger',
         'qty_basis',
         'minimum_hari',
     ];

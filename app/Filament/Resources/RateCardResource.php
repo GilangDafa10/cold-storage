@@ -74,14 +74,11 @@ class RateCardResource extends Resource
                     ->numeric()
                     ->minValue(0)
                     ->required(),
+                // Billing C6: biaya handling In/Out tidak lagi kolom di sini -- buat tarif
+                // bertipe "Inbound - Pallet" / "Outbound - Pallet" (juga Plug In / Overtime,
+                // per jam) lewat pilihan Jenis Tarif di atas.
                 Forms\Components\TextInput::make('minimum')
                     ->label('Minimum Charge (Rp)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->default(0)
-                    ->required(),
-                Forms\Components\TextInput::make('biaya_handling')
-                    ->label('Biaya Handling In/Out (Rp)')
                     ->numeric()
                     ->minValue(0)
                     ->default(0)
@@ -110,9 +107,6 @@ class RateCardResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('minimum')
                     ->label('Minimum')
-                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
-                Tables\Columns\TextColumn::make('biaya_handling')
-                    ->label('Handling')
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
             ])
             ->filters([

@@ -141,20 +141,6 @@ class InvoiceLineStrukturTest extends TestCase
         $this->assertSame('per_event_per_day', $line->basis);
     }
 
-    public function test_handling_and_plug_in_lines_are_typed(): void
-    {
-        $cage = $this->cage();
-        $this->rate('Storage - Pallet', 150000, 25000);
-        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
-
-        $invoices = $this->generate('2026-06-15');
-        $handling = InvoiceLine::where('jenis_baris', 'handling_masuk')->firstOrFail();
-
-        $this->assertSame($cage->id, $handling->cage_id);
-        $this->assertSame('2026-05-05', $handling->tanggal->toDateString());
-        $this->assertSame(1, $invoices->count());
-    }
-
     public function test_manual_line_is_marked_and_source_cage_prefers_cage_id(): void
     {
         $cage = $this->cage();

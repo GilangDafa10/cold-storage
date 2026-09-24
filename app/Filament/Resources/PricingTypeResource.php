@@ -31,6 +31,8 @@ class PricingTypeResource extends Resource
         return [
             'period_based' => 'Berbasis Periode (30 hari)',
             'per_event_per_day' => 'Per Event / Hari',
+            // Billing C6: biaya per kejadian (qty x tarif).
+            'transaction' => 'Transaksi (per kejadian)',
         ];
     }
 
@@ -66,9 +68,23 @@ class PricingTypeResource extends Resource
                     ->required(),
                 Forms\Components\Select::make('billing_basis')
                     ->label('Basis Hitung')
+                    ->live()
+                    ->afterStateUpdated(fn ($state, Forms\Set $set) => $state === 'transaction' ? $set('qty_basis', 'flat') : $set('trigger', null))
                     ->helperText('Menentukan mesin hitung yang dipakai saat generate invoice — bukan formula bebas.')
                     ->options(self::billingBasisOptions())
                     ->required(),
+                // Billing C6: tipe Transaction wajib memilih pemicunya.
+                Forms\Components\Select::make('trigger')
+                    ->label('Pemicu Transaksi')
+                    ->options([
+                        'inbound' => 'Inbound (per cage pada Inbound Order)',
+                        'outbound' => 'Outbound (per cage berbeda pada Outbound Order)',
+                        'plug_in' => 'Plug In (per jam pada order)',
+                        'overtime' => 'Overtime (per jam pada order)',
+                    ])
+                    ->visible(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
+                    ->required(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
+                    ->helperText('Menentukan kejadian yang ditagih. Tarif diisi per customer di Master Tarif; tarif 0 tetap menghasilkan baris.'),
                 Forms\Components\Select::make('qty_basis')
                     ->label('Dasar Kuantitas')
                     ->helperText('Flat = 1 per cage (mis. per palet). Kg = dikalikan berat bersih cage.')

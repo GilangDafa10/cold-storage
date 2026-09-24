@@ -68,7 +68,6 @@ class InvoiceGenerationService
         // period_based sekaligus -- lihat planCalendarMonthLines().
         if ($periodBasedGroups->isNotEmpty()) {
             $plan = $this->planCalendarMonthLines($customer, $periodBasedGroups, $asOf);
-            $plan = $plan->concat($this->planHandlingLines($customer, $periodBasedGroups->flatten(1), $asOf));
 
             if ($plan->isNotEmpty()) {
                 $this->pushIfCreated($invoices, $this->createInvoiceFromPlan($customer, 'Sewa Bulanan', $plan, $asOf));
@@ -77,13 +76,14 @@ class InvoiceGenerationService
 
         // Pricing type per_event_per_day TETAP satu invoice sendiri per
         // pricing type, seperti perilaku lama -- tidak ikut digabung.
-        $perEventGroups = $rateCardsByPricingType->diffKeys($periodBasedGroups);
+        $perEventGroups = $rateCardsByPricingType->filter(
+            fn (Collection $rcs) => $rcs->first()->pricingType->billing_basis === 'per_event_per_day'
+        );
 
         foreach ($perEventGroups as $rateCards) {
             $pricingType = $rateCards->first()->pricingType;
 
             $plan = $this->planPerKgHariLines($customer, $rateCards, $asOf);
-            $plan = $plan->concat($this->planHandlingLines($customer, $rateCards, $asOf));
 
             if ($plan->isEmpty()) {
                 continue;
@@ -97,7 +97,11 @@ class InvoiceGenerationService
         // manapun (murni soal Inbound/Outbound Order yang menandai
         // checkbox-nya), jadi invoice SENDIRI, bukan digabung ke
         // "Sewa Bulanan" atau invoice per_event_per_day manapun.
-        $transactionPlan = $this->planPlugInOvertimeLines($customer, $asOf);
+        $transactionPlan = $this->planTransactionLines(
+            $customer,
+            $customer->rateCards()->with('pricingType')->get()->filter(fn (RateCard $rc) => $rc->pricingType->billing_basis === PricingType::BASIS_TRANSACTION),
+            $asOf
+        );
 
         if ($transactionPlan->isNotEmpty()) {
             $this->pushIfCreated($invoices, $this->createInvoiceFromPlan($customer, 'Biaya Transaksi', $transactionPlan, $asOf));
@@ -400,120 +404,194 @@ class InvoiceGenerationService
     }
 
     /**
-     * Review 2 O8 (2026-09-07, keputusan user: "ya, tagih otomatis"):
-     * biaya handling (rate_cards.biaya_handling, prd.md §17 pertanyaan
-     * #3) -- satu baris per EVENT fisik, bukan per cage/periode:
-     *   - Handling Masuk: sekali per stock_movement tipe IN (ditulis
-     *     Penimbangan saat cage dibuat).
-     *   - Handling Keluar: sekali per stock_movement tipe OUT -- partial
-     *     pick berkali-kali = berkali-kali biaya handling keluar,
-     *     konsisten dengan cara planPerKgHariLines() menghitung "satu
-     *     event pick = satu baris tagihan sendiri", BUKAN diagregasi
-     *     per cage.
-     * Idempoten lewat kolom `handling_invoice_line_id` -- TERPISAH dari
-     * `invoice_line_id` yang sudah dipakai per_kg_hari untuk menandai
-     * baris SEWA pada movement OUT yang sama (satu FK tidak bisa nunjuk
-     * ke dua baris tagihan berbeda pada baris yang sama).
+     * Billing C6 (basis Transaction, R7): biaya per KEJADIAN, qty x tarif --
+     * menggantikan planHandlingLines() (biaya_handling) dan
+     * planPlugInOvertimeLines() (centang + customers.biaya_*). Tarif berasal
+     * dari rate_cards bertipe Transaction (pricing_types.billing_basis =
+     * 'transaction', pemicu inbound/outbound/plug_in/overtime); tarif 0 pada
+     * rate card yang ADA tetap menghasilkan baris; tanpa rate card = tidak
+     * ditagih (Plug In/Overtime dengan jam > 0 tanpa tarif diberi peringatan).
+     *
+     *   Inbound   : satu baris per CAGE pada Inbound Order (qty 1 palet).
+     *   Outbound  : satu baris per CAGE BERBEDA pada Outbound Order (KB5,
+     *               qty 1 palet), dari pick yang sudah discan -- partial pick
+     *               berkali-kali pada cage yang sama dalam satu order = 1 baris.
+     *   Plug In / Overtime : satu baris per order, qty = jam (desimal).
+     *
+     * Anti-dobel: penanda lama (`handling_invoice_line_id` pada movement,
+     * `plugin_/overtime_invoice_line_id` pada order) tetap dihormati dan diisi,
+     * jadi tagihan handling/plug-in yang SUDAH terbit dengan mekanisme lama tidak
+     * ditagih ulang; ditambah ledger_key (C4).
+     *
+     * @param  Collection<int, RateCard>  $transactionCards  rate card bertipe Transaction milik customer
      */
-    protected function planHandlingLines(Customer $customer, Collection $rateCards, Carbon $asOf): Collection
+    protected function planTransactionLines(Customer $customer, Collection $transactionCards, Carbon $asOf): Collection
     {
         $lines = collect();
 
-        foreach (['IN', 'OUT'] as $tipe) {
-            $movements = StockMovement::query()
-                ->where('tipe', $tipe)
-                ->whereNull('handling_invoice_line_id')
+        // (tanpa keluar dini bila tidak ada rate card transaksi: order dengan jam > 0
+        // tetap harus menghasilkan peringatan "belum punya tarif" di bawah.)
+        $byTrigger = $transactionCards->groupBy(fn (RateCard $rc) => $rc->pricingType->trigger);
+
+        // --- Inbound: per cage pada Inbound Order ---
+        foreach ($byTrigger->get('inbound', collect()) as $rateCard) {
+            $type = $rateCard->pricingType;
+
+            $orders = InboundOrder::query()
+                ->where('customer_id', $customer->id)
                 ->whereDate('tanggal', '<=', $asOf)
-                ->whereHas('cage', fn ($q) => $q->where('customer_id', $customer->id))
-                ->with('cage.product')
+                ->with(['cages.product', 'cages.cageAsset', 'cages.location'])
                 ->get();
 
-            foreach ($movements as $movement) {
-                $cage = $movement->cage;
-                $rateCard = $this->findRateCard($rateCards, $cage);
+            foreach ($orders as $order) {
+                foreach ($order->cages as $cage) {
+                    // tarif produk-spesifik menang atas yang berlaku semua produk
+                    $card = $this->findTransactionCard($transactionCards, $type->id, $cage->product_id);
 
-                if (! $rateCard || (float) $rateCard->biaya_handling <= 0) {
+                    if (! $card || $card->id !== $rateCard->id) {
+                        continue;
+                    }
+
+                    $in = StockMovement::where('cage_id', $cage->id)->where('tipe', 'IN')->orderBy('id')->first();
+
+                    if ($in && $in->handling_invoice_line_id) {
+                        continue; // sudah ditagih (mekanisme handling lama)
+                    }
+
+                    $lines->push([
+                        'deskripsi' => "Inbound {$cage->cage_id} ({$cage->product->kode}) — {$order->no}",
+                        'qty' => 1,
+                        'satuan' => 'palet',
+                        'tarif' => $rateCard->tarif,
+                        'jumlah' => round((float) $rateCard->tarif, 2),
+                        'movement_marker_ids' => $in ? [$in->id] : [],
+                        'struct' => $this->cageStruct($cage, $type, [
+                            'ledger_key' => LedgerKey::inboundCage($cage->id, $type->id),
+                            'jenis_baris' => 'inbound',
+                            'tanggal' => $order->tanggal,
+                            'referensi' => $order->no,
+                            'kg' => $in ? (float) $in->net_kg : (float) $cage->net_kg,
+                            'uom' => 'Pallet',
+                        ]),
+                    ]);
+                }
+            }
+        }
+
+        // --- Outbound: per cage berbeda pada Outbound Order (KB5) ---
+        foreach ($byTrigger->get('outbound', collect()) as $rateCard) {
+            $type = $rateCard->pricingType;
+
+            $orders = OutboundOrder::query()
+                ->where('customer_id', $customer->id)
+                ->whereDate('tanggal', '<=', $asOf)
+                ->with(['picks' => fn ($q) => $q->whereNotNull('picked_at')])
+                ->get();
+
+            foreach ($orders as $order) {
+                foreach ($order->picks->groupBy('cage_id') as $cageId => $picks) {
+                    $cage = Cage::with(['product', 'cageAsset', 'location'])->find($cageId);
+
+                    if (! $cage) {
+                        continue;
+                    }
+
+                    $card = $this->findTransactionCard($transactionCards, $type->id, $cage->product_id);
+
+                    if (! $card || $card->id !== $rateCard->id) {
+                        continue;
+                    }
+
+                    $movements = StockMovement::where('cage_id', $cage->id)->where('tipe', 'OUT')
+                        ->where('ref_type', 'pick')->whereIn('ref_id', $picks->pluck('id'))->get();
+
+                    if ($movements->contains(fn ($m) => $m->handling_invoice_line_id)) {
+                        continue; // sudah ditagih (mekanisme handling lama)
+                    }
+
+                    $lines->push([
+                        'deskripsi' => "Outbound {$cage->cage_id} ({$cage->product->kode}) — {$order->no}",
+                        'qty' => 1,
+                        'satuan' => 'palet',
+                        'tarif' => $rateCard->tarif,
+                        'jumlah' => round((float) $rateCard->tarif, 2),
+                        'movement_marker_ids' => $movements->pluck('id')->all(),
+                        'struct' => $this->cageStruct($cage, $type, [
+                            'ledger_key' => LedgerKey::outboundCage($order->id, $cage->id, $type->id),
+                            'jenis_baris' => 'outbound',
+                            'tanggal' => $order->tanggal,
+                            'referensi' => $order->no,
+                            'kg' => (float) $movements->sum('net_kg'),
+                            'uom' => 'Pallet',
+                        ]),
+                    ]);
+                }
+            }
+        }
+
+        // --- Plug In / Overtime: per order, qty = jam ---
+        $jamSpecs = [
+            ['trigger' => 'plug_in', 'jenis' => 'plugin', 'label' => 'Plug In', 'jamKolom' => 'plugin_jam', 'marker' => 'plugin_invoice_line_id'],
+            ['trigger' => 'overtime', 'jenis' => 'overtime', 'label' => 'Overtime', 'jamKolom' => 'overtime_jam', 'marker' => 'overtime_invoice_line_id'],
+        ];
+
+        foreach ($jamSpecs as $spec) {
+            $cards = $byTrigger->get($spec['trigger'], collect())->filter(fn (RateCard $rc) => $rc->product_id === null);
+
+            foreach ([[InboundOrder::class, 'inbound', 'Inbound'], [OutboundOrder::class, 'outbound', 'Outbound']] as [$model, $tipe, $tipeLabel]) {
+                $orders = $model::query()
+                    ->where('customer_id', $customer->id)
+                    ->where($spec['jamKolom'], '>', 0)
+                    ->whereNull($spec['marker'])
+                    ->whereDate('tanggal', '<=', $asOf)
+                    ->get();
+
+                if ($orders->isNotEmpty() && $cards->isEmpty()) {
+                    foreach ($orders as $order) {
+                        $this->warnings[] = "{$spec['label']} pada {$order->no} ({$customer->kode}) belum punya tarif — tidak ditagih. Buat tarif tipe {$spec['label']} di Master Tarif.";
+                    }
+
                     continue;
                 }
 
-                $label = $tipe === 'IN' ? 'Handling Masuk' : 'Handling Keluar';
+                foreach ($cards as $rateCard) {
+                    $type = $rateCard->pricingType;
 
-                $lines->push([
-                    'deskripsi' => "{$label} {$cage->cage_id} ({$cage->product->kode})",
-                    'qty' => 1,
-                    'satuan' => 'kali',
-                    'tarif' => $rateCard->biaya_handling,
-                    'jumlah' => (float) $rateCard->biaya_handling,
-                    'handling_movement_id' => $movement->id,
-                    'struct' => $this->cageStruct($cage, $rateCard->pricingType, [
-                        'ledger_key' => LedgerKey::movement($movement->id, $tipe === 'IN' ? 'handling_masuk' : 'handling_keluar'),
-                        'jenis_baris' => $tipe === 'IN' ? 'handling_masuk' : 'handling_keluar',
-                        'tanggal' => $movement->tanggal,
-                        'referensi' => $movement->referenceLabel(),
-                        'kg' => (float) $movement->net_kg,
-                        'stock_movement_id' => $movement->id,
-                    ]),
-                ]);
+                    foreach ($orders as $order) {
+                        $jam = (float) $order->{$spec['jamKolom']};
+
+                        $lines->push([
+                            'deskripsi' => "{$spec['label']} — {$tipeLabel} {$order->no} (".rtrim(rtrim(number_format($jam, 2, ',', '.'), '0'), ',').' jam)',
+                            'qty' => $jam,
+                            'satuan' => 'jam',
+                            'tarif' => $rateCard->tarif,
+                            'jumlah' => round($jam * (float) $rateCard->tarif, 2),
+                            'order_marker' => ['model' => $model, 'id' => $order->id, 'column' => $spec['marker']],
+                            'struct' => [
+                                'ledger_key' => LedgerKey::jamOrder($tipe, $order->id, $spec['jenis'], $type->id),
+                                'jenis_baris' => $spec['jenis'],
+                                'tanggal' => $order->tanggal,
+                                'referensi' => $order->no,
+                                'uom' => 'Hour',
+                                'pricing_type_id' => $type->id,
+                                'basis' => $type->billing_basis,
+                            ],
+                        ]);
+                    }
+                }
             }
         }
 
         return $lines;
     }
 
-    /**
-     * Revisi lanjutan #15 (2026-09-23, disetujui user): biaya transaksi
-     * otomatis Plug In & Overtime -- flat qty=1 per Inbound/Outbound
-     * Order yang menandai checkbox-nya (BUKAN per movement seperti
-     * Handling Masuk/Keluar di atas). Tarif dari `customers.biaya_plugin`/
-     * `biaya_overtime` (flat per customer, tidak tergantung produk/
-     * pricing type). Idempoten lewat `*_invoice_line_id` per order
-     * (di-update di createInvoiceFromPlan() lewat 'order_marker').
-     */
-    protected function planPlugInOvertimeLines(Customer $customer, Carbon $asOf): Collection
+    /** Rate card Transaction untuk (tipe, produk): override produk menang atas yang berlaku semua produk. */
+    protected function findTransactionCard(Collection $transactionCards, int $pricingTypeId, ?int $productId): ?RateCard
     {
-        $lines = collect();
+        $cards = $transactionCards->filter(fn (RateCard $rc) => (int) $rc->pricing_type_id === $pricingTypeId);
 
-        $specs = [
-            ['model' => InboundOrder::class, 'type' => 'inbound', 'label' => 'Inbound', 'flag' => 'pakai_plugin', 'marker' => 'plugin_invoice_line_id', 'tarifField' => 'biaya_plugin', 'jenis' => 'Plug In'],
-            ['model' => InboundOrder::class, 'type' => 'inbound', 'label' => 'Inbound', 'flag' => 'pakai_overtime', 'marker' => 'overtime_invoice_line_id', 'tarifField' => 'biaya_overtime', 'jenis' => 'Overtime'],
-            ['model' => OutboundOrder::class, 'type' => 'outbound', 'label' => 'Outbound', 'flag' => 'pakai_plugin', 'marker' => 'plugin_invoice_line_id', 'tarifField' => 'biaya_plugin', 'jenis' => 'Plug In'],
-            ['model' => OutboundOrder::class, 'type' => 'outbound', 'label' => 'Outbound', 'flag' => 'pakai_overtime', 'marker' => 'overtime_invoice_line_id', 'tarifField' => 'biaya_overtime', 'jenis' => 'Overtime'],
-        ];
-
-        foreach ($specs as $spec) {
-            $orders = $spec['model']::query()
-                ->where('customer_id', $customer->id)
-                ->where($spec['flag'], true)
-                ->whereNull($spec['marker'])
-                ->whereDate('tanggal', '<=', $asOf)
-                ->get();
-
-            foreach ($orders as $order) {
-                $tarif = (float) $customer->{$spec['tarifField']};
-
-                $lines->push([
-                    'deskripsi' => "{$spec['jenis']} — {$spec['label']} {$order->no}",
-                    'qty' => 1,
-                    'satuan' => 'kali',
-                    'tarif' => $tarif,
-                    'jumlah' => $tarif,
-                    'order_marker' => [
-                        'model' => $spec['model'],
-                        'id' => $order->id,
-                        'column' => $spec['marker'],
-                    ],
-                    'struct' => [
-                        'ledger_key' => LedgerKey::order($spec['type'], $order->id, $spec['jenis'] === 'Plug In' ? 'plugin' : 'overtime'),
-                        'jenis_baris' => $spec['jenis'] === 'Plug In' ? 'plugin' : 'overtime',
-                        'tanggal' => $order->tanggal,
-                        'referensi' => $order->no,
-                        'uom' => 'kali',
-                    ],
-                ]);
-            }
-        }
-
-        return $lines;
+        return $cards->first(fn (RateCard $rc) => $productId !== null && $rc->product_id === $productId)
+            ?? $cards->first(fn (RateCard $rc) => $rc->product_id === null);
     }
 
     protected function createInvoiceFromPlan(Customer $customer, string $metode, Collection $plan, Carbon $asOf): ?Invoice
@@ -585,8 +663,8 @@ class InvoiceGenerationService
                     StockMovement::where('id', $lineData['stock_movement_id'])->update(['invoice_line_id' => $line->id]);
                 }
 
-                if (isset($lineData['handling_movement_id'])) {
-                    StockMovement::where('id', $lineData['handling_movement_id'])->update(['handling_invoice_line_id' => $line->id]);
+                if (! empty($lineData['movement_marker_ids'])) {
+                    StockMovement::whereIn('id', $lineData['movement_marker_ids'])->update(['handling_invoice_line_id' => $line->id]);
                 }
 
                 if (isset($lineData['order_marker'])) {

@@ -41,4 +41,22 @@ final class LedgerKey
     {
         return Carbon::parse($t)->toDateString();
     }
+
+    /** Billing C6: biaya Inbound per cage (per pricing type transaksi). */
+    public static function inboundCage(int $cageId, int $pricingTypeId): string
+    {
+        return 'trx|inbound|cage:'.$cageId.'|pt:'.$pricingTypeId;
+    }
+
+    /** Billing C6: biaya Outbound per (order, cage) -- KB5, cage berbeda dalam satu order. */
+    public static function outboundCage(int $orderId, int $cageId, int $pricingTypeId): string
+    {
+        return 'trx|outbound|order:'.$orderId.'|cage:'.$cageId.'|pt:'.$pricingTypeId;
+    }
+
+    /** Billing C6: Plug In / Overtime per order (jam). */
+    public static function jamOrder(string $model, int $orderId, string $jenis, int $pricingTypeId): string
+    {
+        return 'trx|'.$jenis.'|'.$model.':'.$orderId.'|pt:'.$pricingTypeId;
+    }
 }
