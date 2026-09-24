@@ -26,7 +26,7 @@ class RateCardResourceTest extends TestCase
     public function test_create_rate_card_without_product_applies_to_all_products(): void
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
-        $pricingType = PricingType::where('nama', 'Per Palet / Periode 30 Hari')->firstOrFail();
+        $pricingType = PricingType::where('nama', 'Storage - Pallet')->firstOrFail();
 
         Livewire::test(CreateRateCard::class)
             ->fillForm([
@@ -51,7 +51,7 @@ class RateCardResourceTest extends TestCase
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
-        $pricingType = PricingType::where('nama', 'Per Kg / Hari')->firstOrFail();
+        $pricingType = PricingType::where('nama', 'Storage - KG Daily')->firstOrFail();
 
         Livewire::test(CreateRateCard::class)
             ->fillForm([
@@ -75,7 +75,7 @@ class RateCardResourceTest extends TestCase
     public function test_duplicate_customer_product_pricing_type_is_rejected_by_form_validation(): void
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
-        $pricingType = PricingType::where('nama', 'Per Kg / Periode 30 Hari')->firstOrFail();
+        $pricingType = PricingType::where('nama', 'Storage - KG Monthly')->firstOrFail();
 
         RateCard::create([
             'customer_id' => $customer->id,
@@ -108,7 +108,7 @@ class RateCardResourceTest extends TestCase
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
-        $pricingType = PricingType::where('nama', 'Per Kg / Periode 30 Hari')->firstOrFail();
+        $pricingType = PricingType::where('nama', 'Storage - KG Monthly')->firstOrFail();
 
         RateCard::create([
             'customer_id' => $customer->id,

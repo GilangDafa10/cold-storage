@@ -166,9 +166,9 @@ class DemoSeeder extends Seeder
 
     protected function seedRateCards(array $c): void
     {
-        $perKgHari = PricingType::where('nama', 'Per Kg / Hari')->firstOrFail();
-        $perPaletPeriode = PricingType::where('nama', 'Per Palet / Periode 30 Hari')->firstOrFail();
-        $perKgPeriode = PricingType::where('nama', 'Per Kg / Periode 30 Hari')->firstOrFail();
+        $perKgHari = PricingType::where('nama', 'Storage - KG Daily')->firstOrFail();
+        $perPaletPeriode = PricingType::where('nama', 'Storage - Pallet')->firstOrFail();
+        $perKgPeriode = PricingType::where('nama', 'Storage - KG Monthly')->firstOrFail();
 
         RateCard::firstOrCreate(
             ['customer_id' => $c['srf']->id, 'product_id' => null, 'pricing_type_id' => $perKgHari->id],

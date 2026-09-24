@@ -77,7 +77,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -100,7 +100,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-01-01')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -115,7 +115,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-07-01')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -128,7 +128,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         app(InvoiceGenerationService::class)->generateForCustomer($this->customer, now());
@@ -143,7 +143,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Kg / Hari')->value('id'), 'tarif' => 100, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - KG Daily')->value('id'), 'tarif' => 100, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -178,7 +178,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         ]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $due = Livewire::test(LaporanJatuhTempoPeriode::class)->instance()->dueCages();
@@ -199,7 +199,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
     {
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $response = $this->get(LaporanJatuhTempoPeriode::getUrl());
@@ -220,14 +220,14 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-04')]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $response = $this->get(LaporanJatuhTempoPeriode::getUrl());
 
         $response->assertOk();
         $response->assertSee($cage->cage_id);
-        $response->assertSee('Per Palet / Periode 30 Hari');
+        $response->assertSee('Storage - Pallet');
         $response->assertSee('1 cage');
         // Bungkus <x-filament::section> harus benar-benar dipakai (bukan
         // <table> mentah tanpa kartu lagi seperti versi flat sebelumnya).
@@ -244,7 +244,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
     {
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $response = $this->get(LaporanJatuhTempoPeriode::getUrl());

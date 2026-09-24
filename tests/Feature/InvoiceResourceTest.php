@@ -61,7 +61,7 @@ class InvoiceResourceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'),
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,

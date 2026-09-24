@@ -18,7 +18,7 @@ class InvoiceStatusChartWidgetTest extends TestCase
     {
         return Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => 'Per Palet / Periode 30 Hari',
+            'metode' => 'Storage - Pallet',
             'periode_awal' => now()->toDateString(),
             'periode_akhir' => now()->addMonth()->toDateString(),
             'subtotal' => 100000,

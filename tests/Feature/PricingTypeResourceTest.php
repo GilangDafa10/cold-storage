@@ -25,9 +25,9 @@ class PricingTypeResourceTest extends TestCase
         // Revisi P0 Item 4 (2026-09-22): pengganti App\RateCardMethod --
         // ketiga baris ini WAJIB ada dari migrasi supaya rate_cards lama
         // (yang sebelumnya pakai enum) bisa dibackfill.
-        $this->assertDatabaseHas('pricing_types', ['nama' => 'Per Palet / Periode 30 Hari', 'billing_basis' => 'period_based', 'qty_basis' => 'flat']);
-        $this->assertDatabaseHas('pricing_types', ['nama' => 'Per Kg / Hari', 'billing_basis' => 'per_event_per_day', 'qty_basis' => 'net_kg']);
-        $this->assertDatabaseHas('pricing_types', ['nama' => 'Per Kg / Periode 30 Hari', 'billing_basis' => 'period_based', 'qty_basis' => 'net_kg']);
+        $this->assertDatabaseHas('pricing_types', ['nama' => 'Storage - Pallet', 'billing_basis' => 'period_based', 'qty_basis' => 'flat']);
+        $this->assertDatabaseHas('pricing_types', ['nama' => 'Storage - KG Daily', 'billing_basis' => 'per_event_per_day', 'qty_basis' => 'net_kg']);
+        $this->assertDatabaseHas('pricing_types', ['nama' => 'Storage - KG Monthly', 'billing_basis' => 'period_based', 'qty_basis' => 'net_kg']);
     }
 
     public function test_admin_can_create_a_new_pricing_type_freely(): void
@@ -51,12 +51,12 @@ class PricingTypeResourceTest extends TestCase
 
     public function test_duplicate_nama_is_rejected(): void
     {
-        PricingType::where('nama', 'Per Kg / Hari')->firstOrFail();
+        PricingType::where('nama', 'Storage - KG Daily')->firstOrFail();
 
         Livewire::test(CreatePricingType::class)
             ->fillForm([
-                'nama' => 'Per Kg / Hari',
-                'unit' => 'kg/hari',
+                'nama' => 'Storage - KG Daily',
+                'unit' => 'KG',
                 'billing_basis' => 'per_event_per_day',
                 'qty_basis' => 'net_kg',
             ])

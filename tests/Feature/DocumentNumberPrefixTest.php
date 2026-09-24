@@ -55,7 +55,7 @@ class DocumentNumberPrefixTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => 'Per Palet / Periode 30 Hari',
+            'metode' => 'Storage - Pallet',
             'periode_awal' => now(),
             'periode_akhir' => now(),
             'subtotal' => 0,

@@ -85,7 +85,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -123,7 +123,7 @@ class InvoiceGenerationServiceTest extends TestCase
         $this->makeCage();
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
         ]);
 
         $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'));
@@ -139,7 +139,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -168,7 +168,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -195,7 +195,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -231,7 +231,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -260,7 +260,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Kg / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - KG Monthly'),
             'tarif' => 500,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -284,7 +284,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 1000,
             'minimum' => 200000,
             'biaya_handling' => 0,
@@ -316,7 +316,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => $this->product->id,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -324,7 +324,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => $productB->id,
-            'pricing_type_id' => $this->pricingTypeId('Per Kg / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - KG Monthly'),
             'tarif' => 500,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -351,7 +351,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Kg / Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -382,7 +382,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Kg / Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -410,7 +410,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Kg / Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -432,7 +432,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Kg / Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -449,7 +449,7 @@ class InvoiceGenerationServiceTest extends TestCase
 
     public function test_per_kg_hari_respects_custom_minimum_hari_set_on_pricing_type(): void
     {
-        $pricingType = PricingType::where('nama', 'Per Kg / Hari')->firstOrFail();
+        $pricingType = PricingType::where('nama', 'Storage - KG Daily')->firstOrFail();
         $pricingType->update(['minimum_hari' => 5]);
 
         $cage = $this->makeCage(['tgl_masuk' => Carbon::parse('2026-05-01')]);
@@ -481,7 +481,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 25000,
@@ -512,7 +512,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Kg / Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
             'biaya_handling' => 30000,
@@ -544,7 +544,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 0,
@@ -565,7 +565,7 @@ class InvoiceGenerationServiceTest extends TestCase
         RateCard::create([
             'customer_id' => $this->customer->id,
             'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Per Palet / Periode 30 Hari'),
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
             'biaya_handling' => 25000,

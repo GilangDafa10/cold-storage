@@ -65,14 +65,14 @@ class LocaleFormattingTest extends TestCase
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         RateCard::create([
             'customer_id' => $customer->id,
-            'pricing_type_id' => PricingType::where('nama', 'Per Palet / Periode 30 Hari')->value('id'),
+            'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'),
             'tarif' => 100000,
             'minimum' => 0,
             'biaya_handling' => 0,
         ]);
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => 'Per Palet / Periode 30 Hari',
+            'metode' => 'Storage - Pallet',
             'periode_awal' => '2026-07-27',
             'periode_akhir' => '2026-08-26',
             'subtotal' => 100000,
@@ -107,7 +107,7 @@ class LocaleFormattingTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => 'Per Palet / Periode 30 Hari',
+            'metode' => 'Storage - Pallet',
             'periode_awal' => '2026-07-27',
             'periode_akhir' => '2026-08-26',
             'subtotal' => 100000,

@@ -93,17 +93,17 @@ class AttentionWidgetTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
 
         $older = Invoice::create([
-            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
+            'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
             'periode_awal' => now()->subMonths(2), 'periode_akhir' => now()->subMonth(),
             'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
         ]);
         Invoice::create([
-            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
+            'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
             'subtotal' => 200000, 'ppn' => 0, 'total' => 200000, 'status' => 'draft',
         ]);
         Invoice::create([
-            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
+            'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
             'subtotal' => 300000, 'ppn' => 0, 'total' => 300000, 'status' => 'lunas',
         ]);
@@ -129,13 +129,13 @@ class AttentionWidgetTest extends TestCase
         // periode_akhir LEBIH BARU tapi jatuh_tempo LEBIH DULU -- harus
         // muncul duluan (lebih mendesak ditagih).
         $dueSoonest = Invoice::create([
-            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
+            'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
             'jatuh_tempo' => now()->subDays(20),
             'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
         ]);
         Invoice::create([
-            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
+            'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
             'periode_awal' => now()->subMonths(2), 'periode_akhir' => now()->subMonth(),
             'jatuh_tempo' => now()->subDays(5),
             'subtotal' => 200000, 'ppn' => 0, 'total' => 200000, 'status' => 'terbit',
@@ -169,7 +169,7 @@ class AttentionWidgetTest extends TestCase
 
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $invoice = Invoice::create([
-            'customer_id' => $customer->id, 'metode' => 'Per Palet / Periode 30 Hari',
+            'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
             'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
         ]);

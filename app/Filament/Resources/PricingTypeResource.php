@@ -42,6 +42,12 @@ class PricingTypeResource extends Resource
         ];
     }
 
+    /** @return array<string, string> */
+    public static function unitOptions(): array
+    {
+        return ['Pallet' => 'Pallet', 'KG' => 'KG', 'Hour' => 'Hour'];
+    }
+
     public static function form(Form $form): Form
     {
         return $form
@@ -50,9 +56,13 @@ class PricingTypeResource extends Resource
                     ->label('Nama Jenis Tarif')
                     ->required()
                     ->unique(ignoreRecord: true),
-                Forms\Components\TextInput::make('unit')
+                // Revisi A1 (spek 9.2): unit = Pallet / KG / Hour. Nilai lama
+                // di luar daftar (tipe buatan admin sebelum revisi) tetap
+                // ditampilkan supaya form Ubah tidak kosong.
+                Forms\Components\Select::make('unit')
                     ->label('Unit')
-                    ->placeholder('mis. palet/periode, kg/hari')
+                    ->options(fn (?PricingType $record) => self::unitOptions()
+                        + ($record && $record->unit && ! isset(self::unitOptions()[$record->unit]) ? [$record->unit => $record->unit] : []))
                     ->required(),
                 Forms\Components\Select::make('billing_basis')
                     ->label('Basis Hitung')
@@ -65,8 +75,8 @@ class PricingTypeResource extends Resource
                     ->options(self::qtyBasisOptions())
                     ->required(),
                 Forms\Components\TextInput::make('minimum_hari')
-                    ->label('Minimum Hari (belum aktif)')
-                    ->helperText('Kolom disiapkan untuk fitur mendatang — belum memengaruhi perhitungan invoice saat ini.')
+                    ->label('Minimum Hari')
+                    ->helperText('Berlaku untuk basis harian (per event per hari): hari ditagih = lebih besar dari hari aktual dan angka ini. Kosong = 10.')
                     ->numeric()
                     ->minValue(0)
                     ->nullable(),

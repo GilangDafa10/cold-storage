@@ -114,7 +114,7 @@ class GlobalSearchTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $invoice = Invoice::create([
             'customer_id' => $customer->id,
-            'metode' => 'Per Palet / Periode 30 Hari',
+            'metode' => 'Storage - Pallet',
             'periode_awal' => '2026-07-27',
             'periode_akhir' => '2026-08-26',
             'subtotal' => 100000,
