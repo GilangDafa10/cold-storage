@@ -131,7 +131,52 @@
             }
         },
         init() {
+            this.offline = !navigator.onLine;
             this.startEarlyKeyCapture();
+        },
+        // Revisi B4 (spek 11.4): pesan jelas saat koneksi putus, tanpa
+        // menyimpan dobel. Scan yang belum dikonfirmasi server disimpan di
+        // `pendingScan` (variabel JS terpisah) -- SENGAJA tidak dibiarkan
+        // di kotak input: scanner HID akan menempelkan scan berikutnya di
+        // belakang sisa nilai lama. Konfirmasi = event scan-fed-back dari
+        // server. Server tetap penjaga idempotensi (scan ulang yang sudah
+        // tersimpan ditolak 'sudah diproses'), banner ini hanya memberi tahu.
+        offline: false,
+        pendingScan: null,
+        noResponse: false,
+        responseTimer: null,
+        sendScan(v) {
+            if (!navigator.onLine) {
+                this.offline = true;
+                this.failScan(v);
+                return;
+            }
+            this.pendingScan = v;
+            this.noResponse = false;
+            clearTimeout(this.responseTimer);
+            this.responseTimer = setTimeout(() => {
+                if (this.pendingScan === v) this.noResponse = true;
+            }, 10000);
+            const p = $wire.scan(v);
+            if (p && p.catch) p.catch(() => this.failScan(v));
+        },
+        failScan(v) {
+            this.pendingScan = v;
+            this.noResponse = true;
+            // Guard 1,5 detik jangan menolak scan ulang nilai yang sama.
+            this.lastScanned = null;
+            clearTimeout(this.responseTimer);
+        },
+        confirmed() {
+            this.pendingScan = null;
+            this.noResponse = false;
+            clearTimeout(this.responseTimer);
+        },
+        resend() {
+            const v = this.pendingScan;
+            if (!v) return;
+            this.lastScanned = null;
+            this.sendScan(v);
         },
         cameraOpen: false,
         videoStream: null,
@@ -218,7 +263,7 @@
             // gesture Enter asli, sebelum $wire.scan() melempar kita ke
             // alur async. Lihat komentar ensureAudioContext().
             this.ensureAudioContext();
-            $wire.scan(v);
+            this.sendScan(v);
         },
         async listCameras() {
             try {
@@ -408,7 +453,7 @@
                             this.lastScanned = v;
                             this.lastScannedAt = now;
                             this.beep(true);
-                            $wire.scan(v);
+                            this.sendScan(v);
                         }
                     }
                 } else {
@@ -452,7 +497,7 @@
                     this.detectedAt = now;
                     this.scanning = true;
                     this.beep(true);
-                    $wire.scan(v);
+                    this.sendScan(v);
                     // Kamera tetap terbuka; jeda 1 detik sebelum lanjut scan
                     // berikutnya supaya barcode yang sama tidak terbaca berulang.
                     setTimeout(() => {
@@ -467,10 +512,13 @@
         },
     }"
     @scan-fed-back.window="
+        confirmed();
         beep($event.detail.status === 'success');
         scanning = false;
         setTimeout(() => $refs.scanInput?.focus(), $event.detail.status === 'error' ? 1200 : 300);
     "
+    @offline.window="offline = true"
+    @online.window="offline = false"
 >
     {{--
         Review 2 O1 (2026-09-07): border/background feedback hijau/merah
@@ -526,6 +574,27 @@
             ADA (`mb-4`, `p-6` naik dari `p-4`) + kartu dilebarin sedikit
             paddingnya biar tidak sempit.
         --}}
+        {{-- Revisi B4: banner koneksi. Merah saat offline / belum ada respons
+             server; scan yang menggantung ditampilkan supaya operator tahu
+             persis mana yang belum tersimpan. Warna inline (CSS variable). --}}
+        <div
+            x-show="offline || noResponse"
+            x-cloak
+            role="alert"
+            data-testid="banner-koneksi"
+            style="margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 0.5rem; border: 2px solid rgb(var(--danger-700)); background-color: rgb(var(--danger-50)); color: rgb(var(--danger-700)); font-size: 0.9rem;"
+        >
+            <div style="font-weight: 700;" x-text="offline ? 'Koneksi terputus. Scan belum tersimpan.' : 'Belum ada respons dari server. Scan belum terkonfirmasi.'"></div>
+            <div x-show="pendingScan" x-cloak style="margin-top: 0.25rem;">
+                Scan tertunda: <span class="font-mono" style="font-weight: 700;" x-text="pendingScan"></span>.
+                Jika koneksi sudah pulih, cek dulu status di layar, lalu kirim ulang. Bila ternyata sudah tersimpan, sistem menolak scan dobel.
+            </div>
+            <div x-show="pendingScan" x-cloak style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                <button type="button" x-on:click="resend()" x-bind:disabled="offline" style="min-height: 2.5rem; padding: 0 1rem; border-radius: 0.5rem; font-weight: 600; background-color: rgb(var(--danger-700)); color: #fff;">Kirim ulang</button>
+                <button type="button" x-on:click="confirmed()" style="min-height: 2.5rem; padding: 0 1rem; border-radius: 0.5rem; font-weight: 600; border: 1px solid rgb(var(--danger-700)); background-color: #fff; color: rgb(var(--danger-700));">Abaikan</button>
+            </div>
+        </div>
+
         <label class="block text-base font-semibold mb-4">{{ $label }}</label>
 
         {{--

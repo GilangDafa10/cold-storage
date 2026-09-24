@@ -66,6 +66,34 @@ class BarcodeScanInputComponentTest extends TestCase
         $this->assertSame(1, substr_count($html, 'jsQR(imageData'), 'jsQR hanya boleh jadi cadangan terakhir di dalam decodeCanvas');
     }
 
+    /**
+     * Revisi B4 (spek 11.4): banner koneksi putus. Perilaku JS-nya sendiri
+     * hanya bisa diuji manual di browser (matikan jaringan lalu scan) --
+     * di sini yang dijaga: markup ada, semua jalur kirim lewat sendScan()
+     * (Enter HID, kamera, galeri), nilai tertunda TIDAK dibiarkan di input,
+     * dan konfirmasi dari event server.
+     */
+    public function test_offline_banner_and_single_send_path_exist(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        $this->assertStringContainsString('Koneksi terputus. Scan belum tersimpan.', $html);
+        $this->assertStringContainsString('data-testid="banner-koneksi"', $html);
+        $this->assertStringContainsString('@offline.window="offline = true"', $html);
+        $this->assertStringContainsString('@online.window="offline = false"', $html);
+        $this->assertSame(4, substr_count($html, 'this.sendScan(v);'), 'Enter HID + kamera + galeri + kirim ulang harus lewat sendScan()');
+        $this->assertSame(1, substr_count($html, '$wire.scan(v);'), 'satu-satunya panggilan langsung ada di sendScan()');
+        $this->assertStringContainsString('pendingScan', $html);
+        $this->assertMatchesRegularExpression('/@scan-fed-back\.window="\s*confirmed\(\);/', $html, 'konfirmasi server membersihkan scan tertunda');
+    }
+
+    public function test_failed_send_resets_the_double_scan_guard_so_retry_is_not_blocked(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        $this->assertMatchesRegularExpression('/failScan\(v\) \{.*?this\.lastScanned = null;/s', $html);
+    }
+
     public function test_hid_input_is_primary_and_camera_is_demoted_to_fallback(): void
     {
         // Review #1 3.7 (2026-09-02): input HID/ketik manual jadi cara
@@ -152,11 +180,13 @@ class BarcodeScanInputComponentTest extends TestCase
         $this->assertNotSame('', $submitBody, 'Method submit(el) tidak ketemu di HTML yang dirender.');
 
         $ensurePos = strpos($submitBody, 'this.ensureAudioContext()');
-        $wireScanPos = strpos($submitBody, '$wire.scan(v)');
+        // Revisi B4: submit() kini mengirim lewat this.sendScan(v) (yang SINKRON
+        // memanggil $wire.scan(v)) -- urutan yang dijaga tetap sama.
+        $wireScanPos = strpos($submitBody, 'this.sendScan(v)');
 
         $this->assertNotFalse($ensurePos, 'submit() harus memanggil ensureAudioContext().');
-        $this->assertNotFalse($wireScanPos, 'submit() harus memanggil $wire.scan(v).');
-        $this->assertLessThan($wireScanPos, $ensurePos, 'ensureAudioContext() harus dipanggil SEBELUM $wire.scan() -- supaya masih di dalam user gesture yang sama.');
+        $this->assertNotFalse($wireScanPos, 'submit() harus mengirim lewat this.sendScan(v).');
+        $this->assertLessThan($wireScanPos, $ensurePos, 'ensureAudioContext() harus dipanggil SEBELUM pengiriman scan -- supaya masih di dalam user gesture yang sama.');
     }
 
     /**

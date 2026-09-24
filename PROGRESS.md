@@ -1036,6 +1036,16 @@ Migrasi `2026_09_24_050000`: `users.username` (unik, NOT NULL) diisi dari bagian
 
 **A3 Kondisi Cage Asset** (K2): `cage_assets.kondisi` (Baik/Rusak/Perbaikan, default Baik; enum `CageAssetKondisi`). `CageLookupService::canBeFilled()` dipakai di Penimbangan (rule form + cek ulang di transaksi setelah lock); aset Rusak/Perbaikan ditolak walau kosong. Kondisi boleh diubah saat aset berisi (isi tidak terpengaruh). Daftar Cage Asset: kolom + filter Kondisi (kolom Status Tersedia/Terisi tetap terpisah). Importer: kolom opsional `kondisi` (kosong = Baik untuk aset baru; sel berisi memperbarui aset yang sudah ada). Test: `KondisiCageAssetTest`.
 
+## Bagian B — Inbound (B1, B2, B4; B3 dibatalkan) — 2026-09-24
+
+**B1 Tare manual + alasan wajib** (spek 5.2, K3): Penimbangan punya field Tare (terisi dari jenis palet aset yang discan, ganti cage → kembali ke bawaan cage baru). Bila berbeda dari tare jenis palet (dibanding 2 desimal) muncul "Alasan ubah tare", wajib min 5 karakter; bila sama alasan disembunyikan & disimpan NULL. Validasi tare ≥ 0 dan < berat kotor, diulang di `create()` (sisi server). **Efek samping baik**: berat kotor ≤ tare kini ditolak untuk SEMUA kasus (sebelumnya lolos dengan net 0 karena `max(0, …)`). Migrasi `cages.tare_alasan`; detail Cage menampilkan Tare & Alasan. `PartialPickService` memakai `cage->tare_kg` sehingga tare manual otomatis ikut (dites). Test: `TareManualTest`.
+
+**B2 Pilih lokasi di Scan Putaway** (spek 4.4/5.4): setelah cage discan tampil daftar lokasi tersedia (`LocationSuggestionService::availableLocations`: tidak blocked + `hasRoom`, termasuk kapasitas NULL, urutan natural, filter kamar) sebagai tombol besar; lokasi saran ditandai ★ dan di urutan pertama. `pickLocation()` memakai jalur validasi yang sama dengan scan (`handleLocationScan`) — blocked/penuh tertolak, lokasi selain saran wajib alasan, tap ganda idempoten. Test: `PilihLokasiPutawayTest`. Catatan: styling inline (class Tailwind sembarang tidak ada di CSS bundle; `NoDeadTailwindClassesTest` menangkap `mb-3` saat pengerjaan).
+
+**B4 Pesan koneksi putus** (spek 11.4) di komponen scan bersama (Putaway/Pick/Gate-Out): banner merah "Koneksi terputus. Scan belum tersimpan." saat offline, atau "Belum ada respons dari server" bila tak ada konfirmasi 10 detik / request gagal. Semua jalur kirim (HID, kamera, galeri) lewat `sendScan()`; scan yang belum terkonfirmasi disimpan di variabel `pendingScan` — **sengaja bukan di kotak input** (scanner HID akan menempelkan scan berikutnya di belakang sisa nilai) — dengan tombol Kirim ulang / Abaikan; guard dobel-scan 1,5 dtk direset saat gagal; konfirmasi = event `scan-fed-back`; server tetap penjaga idempotensi. Logika JS diuji dengan simulasi Node (kirim, konfirmasi, offline, kirim ulang, timeout, reject). **Perlu uji manual di browser**: buka Scan Putaway di ponsel, mode pesawat, scan.
+
+**B3 (token {tipe}) DIBATALKAN atas keputusan user**: `products.tipe` = "Tipe Potongan" (Fillet/Olahan/…), bukan "HQ 45"; "HQ 45" adalah SKU (`products.kode`, token `{sku}` sudah ada) dan tahun pada tanggal tetap dipertahankan.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
