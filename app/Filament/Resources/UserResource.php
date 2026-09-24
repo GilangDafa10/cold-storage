@@ -34,10 +34,25 @@ class UserResource extends Resource
                     ->label('Nama')
                     ->required()
                     ->maxLength(255),
-                Forms\Components\TextInput::make('email')
-                    ->label('Email (dipakai untuk login)')
-                    ->email()
+                // Revisi P2-4: login pakai username (huruf kecil).
+                Forms\Components\TextInput::make('username')
+                    ->label('Username (dipakai untuk login)')
                     ->required()
+                    ->maxLength(50)
+                    ->regex('/^[A-Za-z0-9._-]+$/')
+                    ->validationMessages(['regex' => 'Hanya huruf, angka, titik, strip, dan garis bawah (tanpa spasi).'])
+                    ->dehydrateStateUsing(fn (?string $state) => mb_strtolower(trim((string) $state)))
+                    ->rule(fn (?User $record) => function (string $attribute, mixed $value, \Closure $fail) use ($record) {
+                        $exists = User::whereRaw('lower(username) = ?', [mb_strtolower(trim((string) $value))])
+                            ->when($record, fn ($q) => $q->where('id', '!=', $record->id))
+                            ->exists();
+                        if ($exists) {
+                            $fail('Username sudah dipakai.');
+                        }
+                    }),
+                Forms\Components\TextInput::make('email')
+                    ->label('Email (opsional, tidak dipakai login)')
+                    ->email()
                     ->unique(ignoreRecord: true)
                     ->maxLength(255),
                 Forms\Components\Select::make('role')
@@ -64,7 +79,10 @@ class UserResource extends Resource
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nama')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('username')
+                    ->searchable(),
                 Tables\Columns\TextColumn::make('email')
+                    ->placeholder('—')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('role')
                     ->badge()

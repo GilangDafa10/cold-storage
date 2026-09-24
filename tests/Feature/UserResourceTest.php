@@ -27,6 +27,7 @@ class UserResourceTest extends TestCase
         Livewire::test(CreateUser::class)
             ->fillForm([
                 'name' => 'Driver Satu',
+                'username' => 'driver1',
                 'email' => 'driver1@getcore.id',
                 'role' => UserRole::FORKLIFT_DRIVER->value,
                 'password' => 'rahasia123',

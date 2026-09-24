@@ -1020,6 +1020,14 @@ Belum ditangani: tare manual per cage di Penimbangan (spek langkah 2 menyebut "b
 
 **Fix**: satu jalur `decodeCanvas()` — `BarcodeDetector` bawaan browser (`code_128` + `qr_code`, Chrome Android) → ZXing (`@zxing/library`, Code128 + QR, browser tanpa BarcodeDetector) → `jsQR` (cadangan QR). Objek native disimpan di `window` (bukan properti x-data, kena Proxy Alpine → "Illegal invocation"). Loop kamera async dengan flag `decoding` agar frame tak menumpuk. Diverifikasi di Node: konfigurasi ZXing yang sama membaca Code128 `A-0007`, `4K-L1`, `B-05-1`. **Belum diuji dengan kamera fisik** (tidak ada di lingkungan pengembangan) — perlu dicoba di Android Chrome.
 
+## Login dengan Username (P2-4) — 2026-09-24
+
+**Membalik keputusan sadar sebelumnya** ("login email", lihat item Master User & Login di atas) atas permintaan user, sesuai `prd.md` §4: login sekarang **username + password**. Keputusan user: email tetap ada tapi **opsional & tidak dipakai login**; login dengan email **tidak lagi bisa**; username disimpan **huruf kecil** (login tidak peka huruf besar/kecil), hanya `a-z 0-9 . _ -`, unik tanpa peduli huruf besar/kecil.
+
+Migrasi `2026_09_24_050000`: `users.username` (unik, NOT NULL) diisi dari bagian sebelum `@` email (huruf kecil, karakter asing dibuang, bentrok diberi akhiran angka `andi`, `andi2`), `email` jadi nullable. Diuji di database sementara termasuk rollback. Akun production (dicek sebelum deploy): `test`, `admin`, `forklift`, `gate`, `cold` (dari `cold@getcore.id`), tanpa bentrok. `Login.php` mengganti field, kredensial, dan pesan error ke `username`; Master User punya field username (email opsional). Factory/seeder mengisi username.
+
+**Test**: `LoginUsernameTest` (baru); `ColdStorageLoginRedirectTest`, `UserResourceTest` disesuaikan.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

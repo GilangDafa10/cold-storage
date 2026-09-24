@@ -2,7 +2,10 @@
 
 namespace App\Filament\Pages\Auth;
 
+use Filament\Forms\Components\Component;
+use Filament\Forms\Components\TextInput;
 use Filament\Pages\Auth\Login as BaseLogin;
+use Illuminate\Validation\ValidationException;
 
 /**
  * UI redesign (2026-09-03): user minta halaman login diganti dari kotak
@@ -38,5 +41,40 @@ class Login extends BaseLogin
     public function getSubheading(): string
     {
         return 'Masuk untuk mengelola inbound, outbound, dan penagihan gudang.';
+    }
+
+    /**
+     * Revisi P2-4 (spek 3, 2026-09-24): login pakai USERNAME + password
+     * (membalik keputusan sadar "login email" sebelumnya). Username
+     * disimpan huruf kecil, jadi input dinormalisasi supaya login tidak
+     * peka huruf besar/kecil.
+     */
+    protected function getEmailFormComponent(): Component
+    {
+        return TextInput::make('username')
+            ->label('Username')
+            ->required()
+            ->autocomplete('username')
+            ->autofocus()
+            ->extraInputAttributes(['tabindex' => 1]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function getCredentialsFromFormData(array $data): array
+    {
+        return [
+            'username' => mb_strtolower(trim((string) $data['username'])),
+            'password' => $data['password'],
+        ];
+    }
+
+    protected function throwFailureValidationException(): never
+    {
+        throw ValidationException::withMessages([
+            'data.username' => __('filament-panels::pages/auth/login.messages.failed'),
+        ]);
     }
 }

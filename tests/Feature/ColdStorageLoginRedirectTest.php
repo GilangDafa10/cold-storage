@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\Auth\Login;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -42,7 +45,7 @@ class ColdStorageLoginRedirectTest extends TestCase
 
         $response = $this->get('/cold-storage');
 
-        $response->assertRedirect(\Filament\Facades\Filament::getPanel('admin')->getUrl());
+        $response->assertRedirect(Filament::getPanel('admin')->getUrl());
     }
 
     public function test_cold_storage_login_renders_the_login_page_directly_without_redirecting(): void
@@ -60,17 +63,17 @@ class ColdStorageLoginRedirectTest extends TestCase
         // (mis. pindah ke halaman login custom lain), route ini otomatis
         // ikut tanpa perlu diupdate manual di dua tempat.
         $this->assertSame(
-            \Filament\Facades\Filament::getPanel('admin')->getLoginRouteAction(),
-            \App\Filament\Pages\Auth\Login::class,
+            Filament::getPanel('admin')->getLoginRouteAction(),
+            Login::class,
         );
     }
 
     public function test_direct_login_url_actually_authenticates(): void
     {
-        $user = User::factory()->create(['email' => 'direct-login@demo.local']);
+        $user = User::factory()->create(['username' => 'direct-login']);
 
-        \Livewire\Livewire::test(\App\Filament\Pages\Auth\Login::class)
-            ->fillForm(['email' => $user->email, 'password' => 'password'])
+        Livewire::test(Login::class)
+            ->fillForm(['username' => $user->username, 'password' => 'password'])
             ->call('authenticate');
 
         $this->assertAuthenticatedAs($user);

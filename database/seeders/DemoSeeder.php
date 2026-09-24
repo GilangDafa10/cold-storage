@@ -74,18 +74,18 @@ class DemoSeeder extends Seeder
     {
         // cold@getcore.id (Supervisor) sengaja tidak disentuh di sini.
         User::firstOrCreate(
-            ['email' => 'admin@demo.local'],
-            ['name' => 'Rian (Admin)', 'password' => 'demo1234', 'role' => UserRole::ADMIN]
+            ['username' => 'admin'],
+            ['name' => 'Rian (Admin)', 'email' => 'admin@demo.local', 'password' => 'demo1234', 'role' => UserRole::ADMIN]
         );
 
         User::firstOrCreate(
-            ['email' => 'forklift@demo.local'],
-            ['name' => 'Dedi (Forklift Driver)', 'password' => 'demo1234', 'role' => UserRole::FORKLIFT_DRIVER]
+            ['username' => 'forklift'],
+            ['name' => 'Dedi (Forklift Driver)', 'email' => 'forklift@demo.local', 'password' => 'demo1234', 'role' => UserRole::FORKLIFT_DRIVER]
         );
 
         User::firstOrCreate(
-            ['email' => 'gate@demo.local'],
-            ['name' => 'Joko (Gate Security)', 'password' => 'demo1234', 'role' => UserRole::GATE_SECURITY]
+            ['username' => 'gate'],
+            ['name' => 'Joko (Gate Security)', 'email' => 'gate@demo.local', 'password' => 'demo1234', 'role' => UserRole::GATE_SECURITY]
         );
     }
 
