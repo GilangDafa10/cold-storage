@@ -10,5 +10,12 @@
     gambar; teks alternatif (alt) memuat nama yang sama untuk pembaca layar.
 --}}
 <div class="wms-brand-mark">
-    <img src="{{ asset('images/logo-pt-kent.png') }}" alt="{{ filament()->getBrandName() }}" class="wms-brand-mark__img">
+    <div class="wms-brand-mark__logo-wrapper">
+        <img src="{{ asset('images/logo-pt-kent.png') }}" alt="{{ filament()->getBrandName() }}" class="wms-brand-mark__img">
+    </div>
+    <div class="wms-brand-mark__text">
+        <span class="wms-brand-mark__title">PT Kent ColdStorage</span>
+        <span class="wms-brand-mark__subtitle">Jakarta</span>
+    </div>
 </div>
+

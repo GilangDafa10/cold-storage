@@ -61,11 +61,12 @@ class GenericBrandingTest extends TestCase
 
         $this->assertStringContainsString('logo-pt-kent.png', $html);
         $this->assertStringContainsString('wms-brand-mark__img', $html);
-        $this->assertStringContainsString('PT Kent Coldstorage Jakarta', $html);
+        $this->assertStringContainsString('PT Kent Coldstorage', $html);
+        $this->assertStringContainsString('Jakarta', $html);
         $this->assertStringNotContainsString('Warehouse Management System', $html);
         $this->assertStringNotContainsString('Ocean Mega Persada', $html);
-        // logo hijau tua berlatar putih -> kartu putih di atas sidebar navy
-        $this->assertMatchesRegularExpression('/\.wms-brand-mark\s*\{[^}]*background-color:\s*#FFFFFF/i', $html);
+        // logo hijau tua berlatar putih -> kartu putih kecil di atas sidebar navy
+        $this->assertMatchesRegularExpression('/\.wms-brand-mark[^{]*\{[^}]*background-color:\s*#FFFFFF/i', $html);
     }
 
     public function test_old_company_logo_file_stays_deleted(): void

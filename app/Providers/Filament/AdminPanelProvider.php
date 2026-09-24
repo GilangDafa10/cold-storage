@@ -423,20 +423,52 @@ class AdminPanelProvider extends PanelProvider
                         .wms-brand-mark {
                             display: flex;
                             align-items: center;
-                            justify-content: center;
+                            gap: 0.75rem;
                             width: 100%;
-                            padding: 0.5rem;
-                            border-radius: 0.875rem;
+                        }
+
+                        .wms-brand-mark__logo-wrapper {
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            width: 2.75rem;
+                            height: 2.75rem;
+                            padding: 0.25rem;
+                            border-radius: 0.625rem;
                             background-color: #FFFFFF;
                             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+                            flex-shrink: 0;
                         }
 
                         .wms-brand-mark__img {
                             display: block;
-                            height: 6.5rem;
-                            width: auto;
-                            max-width: 100%;
+                            width: 100%;
+                            height: 100%;
                             object-fit: contain;
+                        }
+
+                        .wms-brand-mark__text {
+                            display: flex;
+                            flex-direction: column;
+                            min-width: 0;
+                            line-height: 1.25;
+                        }
+
+                        .wms-brand-mark__title {
+                            font-size: 0.875rem;
+                            font-weight: 700;
+                            color: #F8FAFC;
+                            letter-spacing: -0.01em;
+                            white-space: nowrap;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                        }
+
+                        .wms-brand-mark__subtitle {
+                            font-size: 0.75rem;
+                            font-weight: 500;
+                            color: rgba(148, 178, 209, 0.85);
+                            letter-spacing: 0.02em;
                         }
 
                         /* UI redesign — topbar (2026-09-02, warna diupdate
