@@ -9,6 +9,12 @@
                 <strong>Kepada:</strong><br>
                 {{ $invoice->customer->nama }}<br>
                 {{ $invoice->customer->alamat }}
+                @if ($invoice->customer->npwp)
+                    <br>NPWP: {{ $invoice->customer->npwp }}
+                @endif
+                @if ($companyNpwp = \App\Models\Setting::current()->company_npwp)
+                    <br><span style="color: #555;">NPWP Penerbit: {{ $companyNpwp }}</span>
+                @endif
             </td>
             <td style="width: 50%; vertical-align: top; text-align: right;">
                 <strong>No. Invoice:</strong> {{ $invoice->no }}<br>
@@ -69,8 +75,14 @@
                             <td style="text-align: right;">- Rp {{ number_format($invoice->diskon, 0, ',', '.') }}</td>
                         </tr>
                     @endif
+                    @if ($invoice->ppn_auto && $invoice->dpp !== null)
+                        <tr>
+                            <td>DPP Nilai Lain</td>
+                            <td style="text-align: right;">Rp {{ number_format($invoice->dpp, 0, ',', '.') }}</td>
+                        </tr>
+                    @endif
                     <tr>
-                        <td>PPN</td>
+                        <td>PPN{{ $invoice->ppn_auto ? ' '.rtrim(rtrim(number_format($invoice->ppn_rate, 2, ',', '.'), '0'), ',').'%' : '' }}</td>
                         <td style="text-align: right;">Rp {{ number_format($invoice->ppn, 0, ',', '.') }}</td>
                     </tr>
                     <tr style="font-weight: bold; border-top: 1px solid #333;">

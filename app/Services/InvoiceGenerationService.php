@@ -383,6 +383,8 @@ class InvoiceGenerationService
                 'jatuh_tempo' => $asOf,
                 'metode' => $metode,
                 'status' => 'draft',
+                // PPN otomatis: snapshot tarif & faktor DPP Pengaturan SAAT INI.
+                ...(new Invoice)->snapshotPpnFromSetting(),
             ]);
 
             foreach ($plan as $lineData) {

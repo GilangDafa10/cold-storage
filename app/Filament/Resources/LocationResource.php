@@ -3,17 +3,19 @@
 namespace App\Filament\Resources;
 
 use App\CageStatus;
+use App\Filament\Imports\LocationImporter;
 use App\Filament\Resources\LocationResource\Pages;
-use App\Filament\Resources\LocationResource\RelationManagers;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Location;
+use App\Services\LocationBatchGenerator;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class LocationResource extends Resource
 {
@@ -33,22 +35,37 @@ class LocationResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('kode')
-                    ->label('Kode Lokasi')
-                    ->helperText('Kunci lookup saat scan barcode putaway — wajib unik')
-                    ->required()
-                    ->maxLength(255)
-                    ->unique(ignoreRecord: true),
+                // Revisi P2-5 (spek 4.4): kode dua tingkat Kamar -> Level
+                // ("4K-L1"), disusun OTOMATIS dari kamar + level saat
+                // dibuat -- tidak diketik manual. Saat edit, kode/kamar/
+                // level dikunci: barcode rak fisik sudah terpasang dan
+                // Scan Putaway mencari lokasi lewat kode ini. `baris` tidak
+                // dipakai lagi (kolom tetap ada, nullable, untuk data lama).
                 Forms\Components\TextInput::make('chamber')
-                    ->label('Chamber')
+                    ->label('Kamar')
+                    ->helperText('Huruf besar/angka, contoh: 4K')
                     ->required()
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('baris')
-                    ->label('Baris')
-                    ->maxLength(255),
+                    ->maxLength(50)
+                    ->regex('/^[A-Z0-9]+$/')
+                    ->dehydrateStateUsing(fn (?string $state) => strtoupper((string) $state))
+                    ->live(onBlur: true)
+                    ->disabledOn('edit'),
                 Forms\Components\TextInput::make('level')
                     ->label('Level')
-                    ->maxLength(255),
+                    ->required()
+                    ->numeric()
+                    ->integer()
+                    ->minValue(1)
+                    ->live(onBlur: true)
+                    ->disabledOn('edit'),
+                Forms\Components\TextInput::make('kode')
+                    ->label('Kode Lokasi')
+                    ->helperText('Otomatis dari Kamar + Level (contoh 4K-L1). Kunci lookup saat scan putaway — unik.')
+                    ->disabled()
+                    ->dehydrated(false)
+                    ->placeholder(fn (Get $get) => filled($get('chamber')) && filled($get('level'))
+                        ? Location::composeKode((string) $get('chamber'), $get('level'))
+                        : 'Isi Kamar dan Level'),
                 Forms\Components\TextInput::make('kapasitas')
                     ->label('Kapasitas (cage)')
                     ->helperText('Default 1 cage per lokasi kecuali dikonfigurasi lain')
@@ -80,7 +97,8 @@ class LocationResource extends Resource
                 Tables\Columns\TextColumn::make('chamber')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('baris')
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('level')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('kapasitas')
@@ -144,9 +162,33 @@ class LocationResource extends Resource
                     }),
             ])
             ->headerActions([
+                // Revisi P2-6 (spek 4.4): pilih kamar + jumlah level, semua
+                // kode 4K-L1 ... 4K-Lx dibuat sekaligus (idempoten).
+                Tables\Actions\Action::make('generateMassal')
+                    ->label('Generate Massal')
+                    ->icon('heroicon-o-squares-plus')
+                    ->form([
+                        Forms\Components\TextInput::make('kamar')
+                            ->label('Kamar')->required()->maxLength(50)->regex('/^[A-Za-z0-9]+$/')
+                            ->helperText('Contoh: 4K'),
+                        Forms\Components\TextInput::make('jumlah_level')
+                            ->label('Jumlah Level')->required()->numeric()->integer()->minValue(1)->maxValue(100),
+                        Forms\Components\TextInput::make('kapasitas')
+                            ->label('Kapasitas default (cage per lokasi)')->required()->numeric()->integer()->minValue(1)->default(1),
+                    ])
+                    ->action(function (array $data): void {
+                        $hasil = app(LocationBatchGenerator::class)
+                            ->generate($data['kamar'], (int) $data['jumlah_level'], (int) $data['kapasitas']);
+
+                        Notification::make()
+                            ->success()
+                            ->title($hasil['created'].' lokasi dibuat'.($hasil['skipped'] ? ', '.$hasil['skipped'].' sudah ada (dilewati)' : ''))
+                            ->body($hasil['created'] ? 'Kode: '.$hasil['kode'][0].' s.d. '.end($hasil['kode']) : null)
+                            ->send();
+                    }),
                 Tables\Actions\ImportAction::make()
                     ->label('Import CSV')
-                    ->importer(\App\Filament\Imports\LocationImporter::class),
+                    ->importer(LocationImporter::class),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

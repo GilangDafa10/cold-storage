@@ -53,6 +53,11 @@ class Invoice extends Model
         'ppn',
         'total',
         'status',
+        'ppn_auto',
+        'ppn_rate',
+        'dpp_numerator',
+        'dpp_denominator',
+        'dpp',
     ];
 
     protected function casts(): array
@@ -64,6 +69,9 @@ class Invoice extends Model
             'subtotal' => 'decimal:2',
             'diskon' => 'decimal:2',
             'ppn' => 'decimal:2',
+            'ppn_auto' => 'boolean',
+            'ppn_rate' => 'decimal:2',
+            'dpp' => 'decimal:2',
             'total' => 'decimal:2',
         ];
     }
@@ -115,11 +123,54 @@ class Invoice extends Model
      */
     public function recalculateTotals(): void
     {
-        $subtotal = $this->lines()->sum('jumlah');
+        $subtotal = (float) $this->lines()->sum('jumlah');
+        $basis = $subtotal - (float) $this->diskon;
+
+        if (! $this->ppn_auto) {
+            // PPN manual (invoice lama, atau admin mematikan "Hitung PPN
+            // otomatis" pada draft): perilaku lama persis.
+            $this->update([
+                'subtotal' => $subtotal,
+                'dpp' => null,
+                'total' => $basis + (float) $this->ppn,
+            ]);
+
+            return;
+        }
+
+        // PPN otomatis (spek 9.9): DPP Nilai Lain = faktor x (subtotal -
+        // diskon), PPN = tarif x DPP, semuanya dibulatkan ke rupiah penuh.
+        // Pakai snapshot tarif/faktor milik invoice ini (BUKAN Pengaturan
+        // terkini) supaya invoice lama tidak bergeser saat tarif diubah.
+        $dpp = round($basis * $this->dpp_numerator / max(1, $this->dpp_denominator));
+        $ppn = round($dpp * (float) $this->ppn_rate / 100);
 
         $this->update([
             'subtotal' => $subtotal,
-            'total' => $subtotal - $this->diskon + $this->ppn,
+            'dpp' => $dpp,
+            'ppn' => $ppn,
+            'total' => round($basis + $ppn),
         ]);
+    }
+
+    /** DPP untuk pelaporan: DPP Nilai Lain (PPN otomatis) atau subtotal - diskon (PPN manual lama). */
+    public function dppUntukPajak(): float
+    {
+        return $this->ppn_auto && $this->dpp !== null
+            ? (float) $this->dpp
+            : (float) $this->subtotal - (float) $this->diskon;
+    }
+
+    /** Aktifkan PPN otomatis dengan snapshot tarif/faktor dari Pengaturan saat ini (kalau belum punya snapshot). */
+    public function snapshotPpnFromSetting(): array
+    {
+        $setting = Setting::current();
+
+        return [
+            'ppn_auto' => true,
+            'ppn_rate' => $this->ppn_rate ?? $setting->ppn_rate,
+            'dpp_numerator' => $this->dpp_numerator ?? $setting->dpp_numerator,
+            'dpp_denominator' => $this->dpp_denominator ?? $setting->dpp_denominator,
+        ];
     }
 }

@@ -99,7 +99,9 @@ class InvoiceGenerationServiceTest extends TestCase
         $this->assertSame(2, $invoice->lines()->count());
         $expectedTotal = 150000 + round(150000 / 30 * 26, 2);
         $this->assertEqualsWithDelta($expectedTotal, (float) $invoice->subtotal, 0.01);
-        $this->assertEqualsWithDelta($expectedTotal, (float) $invoice->total, 0.01);
+        // PPN otomatis (P2-3): total = subtotal + round(12% x round(11/12 x subtotal)).
+        $expectedPpn = round(round($expectedTotal * 11 / 12) * 0.12);
+        $this->assertEqualsWithDelta(round($expectedTotal + $expectedPpn), (float) $invoice->total, 0.01);
 
         $bulanPeriod = BillingPeriod::where('cage_id', $cage->id)->whereDate('tgl_mulai', '2026-05-05')->firstOrFail();
         $this->assertTrue($bulanPeriod->tgl_selesai->isSameDay(Carbon::parse('2026-06-04')));

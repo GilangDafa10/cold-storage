@@ -129,7 +129,7 @@ class LaporanOkupansi extends Page implements HasTable
             ->filters([
                 Tables\Filters\SelectFilter::make('chamber')
                     ->label('Chamber')
-                    ->options(fn () => Location::query()->distinct()->orderBy('chamber')->pluck('chamber', 'chamber')),
+                    ->options(fn () => Location::query()->distinct()->pluck('chamber', 'chamber')->sortKeys(SORT_NATURAL)),
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status Lokasi')
                     ->options([

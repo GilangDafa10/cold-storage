@@ -20,6 +20,32 @@ class Location extends Model
         'status',
     ];
 
+    /**
+     * Format kode lokasi dua tingkat Kamar -> Level (revisi P2-5, spek 4.4):
+     * "4K-L1". `baris` tidak dipakai lagi untuk lokasi baru (kolom dibiarkan
+     * nullable supaya data lama aman). Lokasi lama ("A-01-1") tidak
+     * dimigrasi -- barcode rak fisiknya sudah terpasang.
+     */
+    public const KODE_PATTERN = '/^[A-Z0-9]+-L\d+$/';
+
+    public static function composeKode(string $kamar, int|string $level): string
+    {
+        return strtoupper(trim($kamar)).'-L'.(int) $level;
+    }
+
+    /**
+     * Urutan alami kamar -> baris -> level. Kolom-kolom ini string, jadi
+     * ORDER BY biasa mengurutkan "10" sebelum "2" (dan "10K" sebelum "4K"):
+     * panjang dulu, baru nilainya -- benar untuk angka tanpa nol di depan
+     * dan aman untuk nilai non-angka (tidak di-CAST, tidak error di Postgres).
+     */
+    public function scopeNaturalOrder($query): void
+    {
+        $query->orderByRaw('LENGTH(chamber)')->orderBy('chamber')
+            ->orderByRaw('LENGTH(baris)')->orderBy('baris')
+            ->orderByRaw('LENGTH(level)')->orderBy('level');
+    }
+
     public function cages(): HasMany
     {
         return $this->hasMany(Cage::class);

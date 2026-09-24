@@ -71,6 +71,7 @@ class Pengaturan extends Page implements HasForms
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
+            'ppn_rate', 'dpp_numerator', 'dpp_denominator',
         ]));
     }
 
@@ -169,6 +170,27 @@ class Pengaturan extends Page implements HasForms
                             ->label('Prefix Invoice')
                             ->placeholder('INV')
                             ->maxLength(10),
+                    ])->columns(3),
+
+                // Revisi P2-3 (spek 9.9): PPN = tarif x (faktor DPP x
+                // (subtotal - diskon)). Default 12% x 11/12 (efektif 11%).
+                // Faktor disimpan pembilang/penyebut terpisah supaya tidak
+                // ada galat pembulatan. Perubahan hanya berlaku untuk
+                // invoice BARU -- tiap invoice menyimpan snapshot tarifnya.
+                Section::make('PPN Otomatis')
+                    ->description('Berlaku untuk invoice yang dibuat SETELAH disimpan. Invoice yang sudah ada tidak berubah (tarif tersimpan di tiap invoice).')
+                    ->schema([
+                        TextInput::make('ppn_rate')
+                            ->label('Tarif PPN (%)')
+                            ->numeric()->minValue(0)->maxValue(100)->required()->suffix('%'),
+                        TextInput::make('dpp_numerator')
+                            ->label('Faktor DPP — pembilang')
+                            ->numeric()->integer()->minValue(0)->required()
+                            ->helperText('Default 11 (DPP Nilai Lain = 11/12 dari subtotal).'),
+                        TextInput::make('dpp_denominator')
+                            ->label('Faktor DPP — penyebut')
+                            ->numeric()->integer()->minValue(1)->required()
+                            ->helperText('Default 12. Isi 1 dan 1 kalau DPP = subtotal penuh.'),
                     ])->columns(3),
             ])
             ->statePath('data');

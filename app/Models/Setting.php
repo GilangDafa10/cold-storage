@@ -23,6 +23,9 @@ class Setting extends Model
         'doc_prefix_inbound_order',
         'doc_prefix_outbound_order',
         'doc_prefix_invoice',
+        'ppn_rate',
+        'dpp_numerator',
+        'dpp_denominator',
     ];
 
     protected function casts(): array
@@ -32,6 +35,9 @@ class Setting extends Model
             'margin_right_mm' => 'integer',
             'margin_bottom_mm' => 'integer',
             'margin_left_mm' => 'integer',
+            'ppn_rate' => 'decimal:2',
+            'dpp_numerator' => 'integer',
+            'dpp_denominator' => 'integer',
         ];
     }
 
@@ -41,6 +47,10 @@ class Setting extends Model
      */
     public static function current(): self
     {
-        return static::firstOrCreate(['id' => 1]);
+        $setting = static::firstOrCreate(['id' => 1]);
+
+        // Baris yang baru dibuat belum membawa default kolom DB di memori
+        // (ppn_rate dll) -- muat ulang supaya form/perhitungan tidak dapat null.
+        return $setting->wasRecentlyCreated ? $setting->fresh() : $setting;
     }
 }

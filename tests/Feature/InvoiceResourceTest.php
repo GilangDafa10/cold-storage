@@ -370,7 +370,10 @@ class InvoiceResourceTest extends TestCase
 
         $invoice->refresh();
         $this->assertEquals(50000, (float) $invoice->diskon);
-        $this->assertEquals($subtotal - 50000, (float) $invoice->total);
+        // PPN otomatis (P2-3): total = basis + round(12% x round(11/12 x basis)).
+        $basis = $subtotal - 50000;
+        $ppn = round(round($basis * 11 / 12) * 0.12);
+        $this->assertEquals(round($basis + $ppn), (float) $invoice->total);
     }
 
     public function test_print_pdf_shows_diskon_line_only_when_greater_than_zero(): void
@@ -420,6 +423,9 @@ class InvoiceResourceTest extends TestCase
             ]);
 
         $invoice->refresh();
-        $this->assertEquals($originalTotal + 25000, $invoice->total);
+        $basis = (float) $invoice->subtotal;
+        $ppn = round(round($basis * 11 / 12) * 0.12);
+        $this->assertEqualsWithDelta(round($basis + $ppn), (float) $invoice->total, 0.01);
+        $this->assertGreaterThan($originalTotal, (float) $invoice->total);
     }
 }

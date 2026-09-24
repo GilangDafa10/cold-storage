@@ -12,6 +12,7 @@ use App\Models\Invoice;
 use App\Services\InvoiceGenerationService;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Set;
 use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -136,25 +137,47 @@ class InvoiceResource extends Resource
                     ->default(0)
                     ->helperText('Nominal Rupiah, dikurangkan dari subtotal. Kosongkan bila tidak ada diskon.')
                     ->live()
-                    ->afterStateUpdated(function (?Invoice $record, $state) {
+                    ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
                         if ($record) {
                             $record->update(['diskon' => $state]);
                             $record->recalculateTotals();
+                            $set('ppn', (float) $record->fresh()->ppn);
                         }
                     }),
-                // Review 2 O3 (2026-09-07): helper text dulu mengutip
-                // "prd.md §12" (referensi dokumen internal) -- dipindah ke
-                // sini. Keputusan pemilik soal PPN 11% otomatis belum ada
-                // (prd.md §12 pertanyaan #4), jadi field ini isi manual,
-                // TIDAK auto-hitung 11%.
+                // Revisi P2-3 (spek 9.9): PPN otomatis = tarif x DPP Nilai
+                // Lain (faktor x (subtotal - diskon)), snapshot tarif tersimpan
+                // per invoice. Toggle & override manual HANYA untuk draft --
+                // invoice terbit/lunas terkunci (tidak bisa dimatikan/diubah
+                // manual), tapi tetap dihitung ulang memakai snapshot-nya
+                // sendiri kalau barisnya berubah (tidak terpengaruh Pengaturan).
+                Forms\Components\Toggle::make('ppn_auto')
+                    ->label('Hitung PPN otomatis')
+                    ->helperText('Matikan untuk invoice tanpa PPN atau PPN manual (hanya bisa saat Draft).')
+                    ->disabled(fn (?Invoice $record) => $record && $record->status !== 'draft')
+                    ->live()
+                    ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
+                        if (! $record) {
+                            return;
+                        }
+
+                        $record->update($state
+                            ? $record->snapshotPpnFromSetting()
+                            : ['ppn_auto' => false, 'ppn' => 0]);
+                        $record->recalculateTotals();
+                        $set('ppn', (float) $record->fresh()->ppn);
+                    }),
                 Forms\Components\TextInput::make('ppn')
                     ->label('PPN (Rp)')
                     ->numeric()
                     ->default(0)
-                    ->helperText('Kosongkan bila invoice tidak dikenakan PPN.')
+                    ->helperText(fn (?Invoice $record) => $record?->ppn_auto
+                        ? 'Otomatis: '.number_format((float) $record->ppn_rate, 2, ',', '.').'% x DPP Nilai Lain ('.$record->dpp_numerator.'/'.$record->dpp_denominator.' x (subtotal - diskon)), dibulatkan rupiah penuh.'
+                        : 'PPN manual. Kosongkan (0) bila invoice tidak dikenakan PPN.')
+                    ->disabled(fn (?Invoice $record) => $record && ($record->ppn_auto || $record->status !== 'draft'))
+                    ->dehydrated(false)
                     ->live()
                     ->afterStateUpdated(function (?Invoice $record, $state) {
-                        if ($record) {
+                        if ($record && ! $record->ppn_auto && $record->status === 'draft') {
                             $record->update(['ppn' => $state]);
                             $record->recalculateTotals();
                         }

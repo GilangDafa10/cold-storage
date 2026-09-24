@@ -8,6 +8,7 @@ use App\Models\User;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /**
@@ -80,11 +81,28 @@ class LocationImporterTest extends TestCase
     {
         $importer = $this->makeImporter();
         $importer([
-            'kode' => 'B-02-3', 'chamber' => 'B', 'baris' => '02', 'level' => '3',
+            'kode' => '4K-L3', 'chamber' => '4K', 'level' => '3',
             'kapasitas' => '1', 'status' => 'normal',
         ]);
 
         $this->assertEquals(1, Location::count());
-        $this->assertDatabaseHas('locations', ['kode' => 'B-02-3', 'chamber' => 'B']);
+        $this->assertDatabaseHas('locations', ['kode' => '4K-L3', 'chamber' => '4K']);
+    }
+
+    public function test_kode_is_composed_from_kamar_and_level_when_blank(): void
+    {
+        $this->makeImporter()(['chamber' => '4K', 'level' => '2', 'kapasitas' => '1']);
+
+        $this->assertDatabaseHas('locations', ['kode' => '4K-L2', 'chamber' => '4K', 'level' => '2']);
+    }
+
+    public function test_new_kode_in_old_format_is_rejected_but_existing_old_kode_can_still_be_updated(): void
+    {
+        Location::create(['kode' => 'A-01-1', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);
+        $this->makeImporter()(['kode' => 'A-01-1', 'chamber' => 'A', 'kapasitas' => '2']);
+        $this->assertEquals(2, Location::where('kode', 'A-01-1')->value('kapasitas'));
+
+        $this->expectException(ValidationException::class);
+        $this->makeImporter()(['kode' => 'C-09-1', 'chamber' => 'C', 'kapasitas' => '1']);
     }
 }

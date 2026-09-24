@@ -59,9 +59,7 @@ class LocationSuggestionService
             // dikecualikan dari saran, sama seperti sebelumnya.
             ->where('status', '!=', 'blocked')
             ->withCount(['cages' => fn (Builder $q) => $q->where('status', '!=', CageStatus::OUT)])
-            ->orderBy('chamber')
-            ->orderBy('baris')
-            ->orderBy('level');
+            ->naturalOrder();
 
         if ($scope) {
             $scope($query);

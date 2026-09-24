@@ -41,7 +41,7 @@ class EFakturInvoiceExporter extends Exporter
             ExportColumn::make('customer.npwp')->label('NPWP'),
             ExportColumn::make('dpp')
                 ->label('DPP')
-                ->state(fn (Invoice $record) => (float) $record->subtotal - (float) $record->diskon),
+                ->state(fn (Invoice $record) => $record->dppUntukPajak()),
             ExportColumn::make('ppn')
                 ->label('PPN')
                 ->state(fn (Invoice $record) => (float) $record->ppn),

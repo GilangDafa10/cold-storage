@@ -984,6 +984,16 @@ Rumus lama `stock_status === 'Normal' ? jumlah_dus_sisa : 0` mencampur status ku
 
 **Test**: `LaporanStockByLocationTest` +6 (alokasi dikurangkan, pick discan tidak dikurangi lagi, over-alokasi 0, Hold/Damaged 0, PDF & Excel sama dengan layar) + helper `makeCage()` diperbaiki (`cage_asset_id`).
 
+## PPN Otomatis + Format Kode Lokasi + Generate Massal Lokasi (P2-3, P2-5, P2-6) — 2026-09-24
+
+**P2-3 PPN otomatis**: Setting baru `ppn_rate` (default 12%) + faktor DPP `dpp_numerator/dpp_denominator` (default 11/12) di halaman Pengaturan. Rumus: DPP Nilai Lain = (subtotal − diskon) × 11/12; PPN = 12% × DPP; DPP, PPN, total dibulatkan ke rupiah utuh. Nilai disnapshot per invoice saat dibuat (`ppn_auto`, `ppn_rate`, `dpp_*`, `dpp`) sehingga perubahan Setting tidak mengubah invoice lama; invoice lama (`ppn_auto=false`) tetap PPN manual. Toggle Otomatis/Manual hanya bisa diubah saat draft. Export e-Faktur memakai DPP Nilai Lain untuk invoice otomatis. PDF invoice menampilkan NPWP pelanggan/penerbit + baris DPP Nilai Lain. NPWP perusahaan di production masih kosong (perlu diisi di Pengaturan). Menjawab prd §12 #4.
+
+**P2-5 format kode lokasi**: `<kamar>-L<level>` (mis. `4K-L1`), disusun otomatis dari Kamar + Level; kode dikunci saat edit; lokasi lama (`A-01-1`) tidak diubah dan tetap bisa diedit/di-upsert lewat import. Import CSV: kode boleh kosong (disusun otomatis), kode BARU wajib format baru. Urutan lokasi kini natural (L2 sebelum L10, kamar 4K sebelum 10K) di saran putaway & filter Okupansi (bug urutan level/kamar ikut terperbaiki). Tidak ada fitur cetak label rak di aplikasi.
+
+**P2-6 generate massal**: aksi "Generate Massal" di daftar Lokasi (kamar + jumlah level + kapasitas default), idempoten (`insertOrIgnore` pada kode unik; lokasi existing tidak ditimpa, dilaporkan dibuat/dilewati).
+
+**Test**: `PpnOtomatisTest`, `LokasiFormatBaruTest` (baru), `LocationImporterTest`, `MasterDataResourceCreateTest`, `InvoiceResourceTest`, `InvoiceGenerationServiceTest` diperbarui.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
