@@ -260,6 +260,25 @@ class PenagihanBulananTest extends TestCase
         $this->assertEquals(500 * 30 * 20.0, (float) $september->lines->firstWhere('jenis_baris', 'sewa_harian_sisa')->jumlah);
     }
 
+    public function test_legacy_billed_movement_that_is_picked_but_not_yet_gated_out_is_not_billed_as_stored_kg(): void
+    {
+        // Kasus nyata production (A-0003): rumus lama menagih saat di-pick; belum gate-out.
+        $this->rate('Storage - KG Daily', 20);
+        $cage = $this->cage('2026-09-07', 180);
+        $cage->update(['status' => CageStatus::PICKED]);
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => '2026-09-22']);
+        $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 1, 'uom' => 'dus']);
+        $pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1, 'picked_at' => '2026-09-22 08:00:00']);
+        $out = StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 1, 'net_kg' => 180, 'tanggal' => '2026-09-22', 'ref_type' => 'pick', 'ref_id' => $pick->id]);
+        $inv = Invoice::create(['customer_id' => $this->customer->id, 'metode' => 'lama', 'periode_awal' => '2026-09-07', 'periode_akhir' => '2026-09-22', 'subtotal' => 0, 'diskon' => 0, 'ppn' => 0, 'total' => 0, 'status' => 'terbit', 'ppn_auto' => false]);
+        $lama = InvoiceLine::create(['invoice_id' => $inv->id, 'deskripsi' => 'lama', 'qty' => 180, 'satuan' => 'kg', 'tarif' => 20, 'jumlah' => 1, 'jenis_baris' => 'sewa_harian', 'cage_id' => $cage->id, 'stock_movement_id' => $out->id, 'ledger_key' => 'mv:'.$out->id.'|sewa_harian']);
+        $out->update(['invoice_line_id' => $lama->id]);
+
+        $p = app(InvoiceGenerationService::class)->previewForCustomer($this->customer, Carbon::parse('2026-09-15'));
+
+        $this->assertSame([], $p['lines'], '180 kg sudah ditagih rumus lama: tidak boleh muncul lagi sebagai simpan');
+    }
+
     public function test_monthly_basis_legacy_cursor_is_respected(): void
     {
         $this->rate('Storage - Pallet', 150000);

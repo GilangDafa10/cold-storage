@@ -34,10 +34,18 @@ class BillingInputFactory
 
         $exits = [];
         foreach ($outs as $movement) {
+            $legacy = $this->billedByLegacyFormula($movement);
             $tanggal = $this->exitDate($cage, $movement);
 
+            // Sudah ditagih rumus LAMA (saat di-pick) tetapi belum gate-out: tetap
+            // disertakan sebagai kejadian sudah-ditagih supaya kg-nya tidak dihitung
+            // sebagai kg tersimpan (kalau dibuang, kg itu ditagih dua kali).
+            if ($tanggal === null && $legacy) {
+                $tanggal = Carbon::parse($movement->tanggal)->startOfDay();
+            }
+
             if ($tanggal !== null) {
-                $exits[] = new ExitEvent($tanggal, (float) $movement->net_kg, $movement->id, $movement->referenceLabel(), $this->billedByLegacyFormula($movement));
+                $exits[] = new ExitEvent($tanggal, (float) $movement->net_kg, $movement->id, $movement->referenceLabel(), $legacy);
             }
         }
 
