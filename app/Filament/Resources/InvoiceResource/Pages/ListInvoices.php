@@ -21,5 +21,18 @@ class ListInvoices extends ListRecords
      * LaporanJatuhTempoPeriode digabung jadi satu menu sidebar "Invoice"
      * lewat navigasi tab (lihat resources/views/components/invoicing-tabs.blade.php).
      */
+    /**
+     * Billing C8: hasil Pratinjau Tagihan (tidak disimpan) -- ditampilkan sebagai
+     * panel di atas tabel; null = tidak ada pratinjau.
+     *
+     * @var array<string, mixed>|null
+     */
+    public ?array $preview = null;
+
+    public function tutupPratinjau(): void
+    {
+        $this->preview = null;
+    }
+
     protected static string $view = 'filament.resources.invoice-resource.pages.list-invoices';
 }

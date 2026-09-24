@@ -16,6 +16,7 @@ use Filament\Forms\Form;
 use Filament\Forms\Set;
 use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -78,6 +79,22 @@ class InvoiceResource extends Resource
     public static function getGloballySearchableAttributes(): array
     {
         return ['no'];
+    }
+
+    /**
+     * Billing C8: pilihan Bulan Tagihan -- bulan berjalan + 23 bulan ke belakang
+     * (nilai = tanggal 1 bulan itu).
+     *
+     * @return array<string, string>
+     */
+    public static function bulanOptions(): array
+    {
+        $opsi = [];
+        for ($m = now()->startOfMonth(), $i = 0; $i < 24; $i++, $m = $m->copy()->subMonthNoOverflow()) {
+            $opsi[$m->toDateString()] = $m->translatedFormat('F Y');
+        }
+
+        return $opsi;
     }
 
     public static function form(Form $form): Form
@@ -294,10 +311,14 @@ class InvoiceResource extends Resource
                             ->label('Pelanggan')
                             ->options(fn () => Customer::pluck('nama', 'id'))
                             ->required(),
-                        Forms\Components\DatePicker::make('as_of')
-                            ->label('Tanggal Acuan')
-                            ->default(now())
-                            ->required(),
+                        // Billing C8: BULAN TAGIHAN (bukan tanggal acuan). Bulan yang belum
+                        // berakhir ditolak (KB8, pakai Pratinjau) dan bulan harus berurutan (R9).
+                        Forms\Components\Select::make('bulan')
+                            ->label('Bulan Tagihan')
+                            ->options(fn () => self::bulanOptions())
+                            ->default(fn () => now()->subMonthNoOverflow()->startOfMonth()->toDateString())
+                            ->required()
+                            ->helperText('Hanya bulan yang sudah berakhir yang bisa di-generate; bulan ditagih berurutan. Untuk bulan berjalan, gunakan Pratinjau Tagihan.'),
                     ])
                     ->action(function (array $data): void {
                         // Review 2 R1 (2026-09-07): reviewer melaporkan tombol
@@ -315,7 +336,7 @@ class InvoiceResource extends Resource
                         try {
                             $customer = Customer::findOrFail($data['customer_id']);
                             $service = app(InvoiceGenerationService::class);
-                            $invoices = $service->generateForCustomer($customer, Carbon::parse($data['as_of']));
+                            $invoices = $service->generateForCustomer($customer, Carbon::parse($data['bulan']));
                             $peringatan = $service->warnings;
                         } catch (BillingBlocked $e) {
                             // Billing C8: aturan penagihan (bulan belum berakhir / urutan bulan) -- bukan error sistem.
@@ -367,6 +388,95 @@ class InvoiceResource extends Resource
                                 : $invoices->count().' invoice berhasil dibuat')
                             ->success()
                             ->send();
+                    }),
+                // Billing C8: generate SEMUA customer untuk satu bulan tagihan -- tiap
+                // customer diproses sendiri-sendiri; yang ditolak (bulan belum berakhir /
+                // urutan bulan) tidak menghentikan yang lain. Ringkasan per customer.
+                Tables\Actions\Action::make('generateSemua')
+                    ->label('Generate Semua Customer')
+                    ->icon('heroicon-o-rectangle-stack')
+                    ->form([
+                        Forms\Components\Select::make('bulan')
+                            ->label('Bulan Tagihan')
+                            ->options(fn () => self::bulanOptions())
+                            ->default(fn () => now()->subMonthNoOverflow()->startOfMonth()->toDateString())
+                            ->required(),
+                    ])
+                    ->modalDescription('Membuat (atau melengkapi Draft) satu invoice per customer untuk bulan yang dipilih.')
+                    ->action(function (array $data): void {
+                        $bulan = Carbon::parse($data['bulan']);
+                        $service = app(InvoiceGenerationService::class);
+                        $baris = [];
+                        $dibuat = 0;
+                        $ditolak = 0;
+
+                        foreach (Customer::whereHas('rateCards')->orderBy('kode')->get() as $customer) {
+                            try {
+                                $hasil = $service->generateForCustomer($customer, $bulan);
+                            } catch (BillingBlocked $e) {
+                                $ditolak++;
+                                $baris[] = "{$customer->kode}: DITOLAK — ".$e->getMessage();
+
+                                continue;
+                            } catch (\Throwable $e) {
+                                report($e);
+                                $ditolak++;
+                                $baris[] = "{$customer->kode}: GAGAL — ".$e->getMessage();
+
+                                continue;
+                            }
+
+                            if ($hasil->isEmpty()) {
+                                $baris[] = "{$customer->kode}: tidak ada tagihan baru".($service->warnings ? ' ('.count($service->warnings).' peringatan)' : '');
+
+                                continue;
+                            }
+
+                            $dibuat++;
+                            $invoice = $hasil->first();
+                            $baris[] = "{$customer->kode}: {$invoice->no} — {$invoice->lines()->count()} baris, Rp ".number_format((float) $invoice->total, 0, ',', '.').($service->warnings ? ' ('.count($service->warnings).' peringatan)' : '');
+                        }
+
+                        Notification::make()
+                            ->title("Generate {$bulan->translatedFormat('F Y')}: {$dibuat} invoice dibuat/diperbarui, {$ditolak} ditolak")
+                            ->body(implode("\n", $baris))
+                            ->color($ditolak ? 'warning' : 'success')
+                            ->persistent()
+                            ->send();
+                    }),
+                // Billing C8 (KB8): PRATINJAU tagihan sebuah bulan (boleh bulan berjalan) --
+                // tidak menyimpan apa pun; hasilnya tampil sebagai panel di atas tabel.
+                Tables\Actions\Action::make('pratinjau')
+                    ->label('Pratinjau Tagihan')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->form([
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Pelanggan')
+                            ->options(fn () => Customer::pluck('nama', 'id'))
+                            ->required(),
+                        Forms\Components\Select::make('bulan')
+                            ->label('Bulan Tagihan')
+                            ->options(fn () => self::bulanOptions())
+                            ->default(fn () => now()->startOfMonth()->toDateString())
+                            ->required(),
+                    ])
+                    ->modalDescription('Menghitung perkiraan invoice tanpa menyimpan apa pun.')
+                    ->action(function (array $data, ListRecords $livewire): void {
+                        $customer = Customer::findOrFail($data['customer_id']);
+                        $hasil = app(InvoiceGenerationService::class)->previewForCustomer($customer, Carbon::parse($data['bulan']));
+
+                        $livewire->preview = [
+                            'customer' => "{$customer->kode} — {$customer->nama}",
+                            'bulan' => $hasil['month']->translatedFormat('F Y'),
+                            'blocked' => $hasil['blocked'],
+                            'warnings' => $hasil['warnings'],
+                            'lines' => $hasil['lines'],
+                            'subtotal' => $hasil['subtotal'],
+                            'dpp' => $hasil['dpp'],
+                            'ppn' => $hasil['ppn'],
+                            'total' => $hasil['total'],
+                        ];
                     }),
                 // Revisi lanjutan #16 (2026-09-23): export untuk kebutuhan
                 // upload e-Faktur (kolom NPWP/DPP/PPN/No. Invoice/Tanggal,

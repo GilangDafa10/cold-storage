@@ -264,7 +264,7 @@ class PricingTypePerCageTest extends TestCase
         $this->cage(); // tanpa tipe, 2 tipe -> tidak ditagih
 
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: ['customer_id' => $this->customer->id, 'as_of' => '2026-06-15'])
+            ->callTableAction('generate', data: ['customer_id' => $this->customer->id, 'bulan' => '2026-06-01'])
             ->assertNotified('1 cage tidak bisa ditagih');
     }
 

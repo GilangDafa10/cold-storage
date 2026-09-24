@@ -73,7 +73,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $this->assertSame(1, Invoice::count());
@@ -92,7 +92,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
@@ -116,7 +116,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
@@ -158,7 +158,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ])
             ->assertNotified();
 
@@ -188,7 +188,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $customerWithNothingDue->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ])
             ->assertNotified('Tidak ada yang perlu ditagih');
 
@@ -212,7 +212,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
@@ -234,7 +234,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
@@ -257,7 +257,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
@@ -279,7 +279,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
@@ -301,7 +301,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail()->load(['customer', 'lines']);
@@ -332,7 +332,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail()->load(['customer', 'lines']);
@@ -359,7 +359,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
@@ -381,7 +381,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
@@ -404,7 +404,7 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->callTableAction('generate', data: [
                 'customer_id' => $this->customer->id,
-                'as_of' => now()->subMonthNoOverflow()->toDateString(),
+                'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
 
         $invoice = Invoice::firstOrFail();
