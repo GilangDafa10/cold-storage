@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\InvoiceResource\RelationManagers;
 
+use App\Filament\Exports\InvoiceLineExporter;
 use App\Filament\Resources\CageResource;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
@@ -96,8 +97,15 @@ class LinesRelationManager extends RelationManager
                 ? null
                 : 'Invoice sudah Terbit/Lunas — baris terkunci. Buka kembali ke Draft (Supervisor) untuk mengubah.')
             ->headerActions([
+                // Billing C2 (KB9): Excel per baris, 14 kolom spek 9.6 (aman untuk semua status).
+                Tables\Actions\ExportAction::make('exportExcel')
+                    ->label('Export Excel')
+                    ->icon('heroicon-o-table-cells')
+                    ->exporter(InvoiceLineExporter::class),
                 Tables\Actions\CreateAction::make()
                     ->label('Tambah Baris Manual')
+                    // Billing C2: baris manual ditandai (kolom terstruktur lain kosong).
+                    ->mutateFormDataUsing(fn (array $data) => [...$data, 'manual' => true, 'jenis_baris' => 'manual'])
                     ->visible(fn () => $this->isInvoiceDraft())
                     ->after(fn () => $this->recalculate()),
             ])

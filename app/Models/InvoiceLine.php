@@ -15,6 +15,24 @@ class InvoiceLine extends Model
         'satuan',
         'tarif',
         'jumlah',
+        // Billing C2 (spek 9.6) -- baris terstruktur, semua nullable.
+        'tanggal',
+        'referensi',
+        'pallet_no',
+        'tipe',
+        'lokasi',
+        'uom',
+        'kg',
+        'code',
+        'pricing_type_id',
+        'basis',
+        'hari',
+        'cage_id',
+        'stock_movement_id',
+        'jenis_baris',
+        'periode_awal',
+        'periode_akhir',
+        'manual',
     ];
 
     protected function casts(): array
@@ -23,12 +41,28 @@ class InvoiceLine extends Model
             'qty' => 'decimal:2',
             'tarif' => 'decimal:2',
             'jumlah' => 'decimal:2',
+            'kg' => 'decimal:2',
+            'hari' => 'integer',
+            'tanggal' => 'date',
+            'periode_awal' => 'date',
+            'periode_akhir' => 'date',
+            'manual' => 'boolean',
         ];
     }
 
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);
+    }
+
+    public function cage(): BelongsTo
+    {
+        return $this->belongsTo(Cage::class);
+    }
+
+    public function pricingType(): BelongsTo
+    {
+        return $this->belongsTo(PricingType::class);
     }
 
     public function billingPeriod(): HasOne
@@ -56,7 +90,10 @@ class InvoiceLine extends Model
      */
     public function sourceCage(): ?Cage
     {
-        return $this->billingPeriod?->cage
+        // Billing C2: cage_id langsung di baris (baris baru & hasil backfill);
+        // penelusuran lewat billing_period/movement dipertahankan sebagai cadangan.
+        return $this->cage
+            ?? $this->billingPeriod?->cage
             ?? $this->stockMovement?->cage
             ?? $this->handlingStockMovement?->cage;
     }

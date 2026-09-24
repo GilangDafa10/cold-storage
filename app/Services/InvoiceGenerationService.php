@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
 use App\Models\OutboundOrder;
+use App\Models\PricingType;
 use App\Models\RateCard;
 use App\Models\StockMovement;
 use Illuminate\Support\Carbon;
@@ -92,6 +93,30 @@ class InvoiceGenerationService
         }
 
         return $invoices;
+    }
+
+    /**
+     * Billing C2 (spek 9.6): kolom terstruktur baris invoice yang berasal
+     * dari sebuah cage. Ditulis apa adanya ke invoice_lines (snapshot saat
+     * generate: lokasi/code/kg tidak ikut berubah kalau cage berubah lagi).
+     *
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    protected function cageStruct(Cage $cage, PricingType $pricingType, array $extra): array
+    {
+        $cage->loadMissing(['product', 'location', 'cageAsset']);
+
+        return array_merge([
+            'pallet_no' => $cage->cage_id,
+            'tipe' => $cage->product->kode,
+            'lokasi' => $cage->location?->kode,
+            'uom' => $cage->product->uom,
+            'code' => $cage->nomor_code,
+            'pricing_type_id' => $pricingType->id,
+            'basis' => $pricingType->billing_basis,
+            'cage_id' => $cage->id,
+        ], $extra);
     }
 
     /**
@@ -183,6 +208,13 @@ class InvoiceGenerationService
                             'tarif' => $rateCard->tarif,
                         ],
                         'cage_cursor_update' => $cageCursorUpdate,
+                        'struct' => $this->cageStruct($cage, $pricingType, [
+                            'jenis_baris' => 'sewa_bulan_penuh',
+                            'tanggal' => $result['monthsEnd'],
+                            'kg' => $perKg ? (float) $cage->net_kg : null,
+                            'periode_awal' => $result['monthsStart'],
+                            'periode_akhir' => $result['monthsEnd'],
+                        ]),
                     ]);
                 }
 
@@ -208,6 +240,14 @@ class InvoiceGenerationService
                             'tarif' => $tarifHarian,
                         ],
                         'cage_cursor_update' => $cageCursorUpdate,
+                        'struct' => $this->cageStruct($cage, $pricingType, [
+                            'jenis_baris' => 'sewa_sisa_hari',
+                            'tanggal' => $result['remainderEnd'],
+                            'kg' => $perKg ? (float) $cage->net_kg : null,
+                            'hari' => $result['remainderDays'],
+                            'periode_awal' => $result['remainderStart'],
+                            'periode_akhir' => $result['remainderEnd'],
+                        ]),
                     ]);
                 }
             }
@@ -258,6 +298,14 @@ class InvoiceGenerationService
                 'tarif' => $rateCard->tarif,
                 'jumlah' => $jumlah,
                 'stock_movement_id' => $movement->id,
+                'struct' => $this->cageStruct($cage, $rateCard->pricingType, [
+                    'jenis_baris' => 'sewa_harian',
+                    'tanggal' => $movement->tanggal,
+                    'referensi' => $movement->referenceLabel(),
+                    'kg' => (float) $movement->net_kg,
+                    'hari' => $hari,
+                    'stock_movement_id' => $movement->id,
+                ]),
             ]);
         }
 
@@ -310,6 +358,13 @@ class InvoiceGenerationService
                     'tarif' => $rateCard->biaya_handling,
                     'jumlah' => (float) $rateCard->biaya_handling,
                     'handling_movement_id' => $movement->id,
+                    'struct' => $this->cageStruct($cage, $rateCard->pricingType, [
+                        'jenis_baris' => $tipe === 'IN' ? 'handling_masuk' : 'handling_keluar',
+                        'tanggal' => $movement->tanggal,
+                        'referensi' => $movement->referenceLabel(),
+                        'kg' => (float) $movement->net_kg,
+                        'stock_movement_id' => $movement->id,
+                    ]),
                 ]);
             }
         }
@@ -359,6 +414,12 @@ class InvoiceGenerationService
                         'id' => $order->id,
                         'column' => $spec['marker'],
                     ],
+                    'struct' => [
+                        'jenis_baris' => $spec['jenis'] === 'Plug In' ? 'plugin' : 'overtime',
+                        'tanggal' => $order->tanggal,
+                        'referensi' => $order->no,
+                        'uom' => 'kali',
+                    ],
                 ]);
             }
         }
@@ -394,6 +455,7 @@ class InvoiceGenerationService
                     'satuan' => $lineData['satuan'],
                     'tarif' => $lineData['tarif'],
                     'jumlah' => $lineData['jumlah'],
+                    ...($lineData['struct'] ?? []),
                 ]);
 
                 if (isset($lineData['billing_period'])) {
