@@ -77,6 +77,9 @@ class ScanPutaway extends Page
 
     public ?string $reason = null;
 
+    /** Revisi B2: filter kamar untuk daftar pilihan lokasi (null = semua). */
+    public ?string $kamarFilter = null;
+
     /** idle | success | error — prop untuk <x-barcode-scan-input> */
     public string $status = 'idle';
 
@@ -117,6 +120,51 @@ class ScanPutaway extends Page
     public function suggestedLocation(): ?Location
     {
         return $this->suggestedLocationId ? Location::find($this->suggestedLocationId) : null;
+    }
+
+    /**
+     * Revisi B2: lokasi yang bisa dipilih lewat tombol (bukan hanya scan) --
+     * lokasi saran ditaruh paling depan. Tidak memuat lokasi blocked/penuh.
+     */
+    #[Computed]
+    public function availableLocations(): Collection
+    {
+        $locations = app(LocationSuggestionService::class)->availableLocations($this->kamarFilter);
+
+        return $locations->sortBy(fn (Location $l) => $l->id === $this->suggestedLocationId ? 0 : 1)->values();
+    }
+
+    #[Computed]
+    public function availableChambers(): array
+    {
+        return app(LocationSuggestionService::class)->availableChambers();
+    }
+
+    public function setKamarFilter(?string $kamar): void
+    {
+        $this->kamarFilter = filled($kamar) ? $kamar : null;
+    }
+
+    /**
+     * Revisi B2: pilih lokasi lewat tombol -- SATU jalur validasi dengan scan
+     * (handleLocationScan), tanpa menyalin aturan blocked/penuh/alasan.
+     * Hanya berlaku di step 'location' sehingga tap ganda tidak memproses dua kali.
+     */
+    public function pickLocation(int $locationId): void
+    {
+        if ($this->step !== 'location') {
+            return;
+        }
+
+        $location = Location::find($locationId);
+
+        if (! $location) {
+            $this->feedback('error', 'Lokasi tidak ditemukan.');
+
+            return;
+        }
+
+        $this->handleLocationScan($location->kode);
     }
 
     #[Computed]
@@ -315,6 +363,7 @@ class ScanPutaway extends Page
         $this->suggestedLocationId = null;
         $this->scannedLocationId = null;
         $this->reason = null;
+        $this->kamarFilter = null;
 
         if (! $keepMessage) {
             $this->status = 'idle';

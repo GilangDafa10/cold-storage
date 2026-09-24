@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Location;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Saran lokasi kosong untuk putaway (AGENTS-developer-A.md §4.4, prd.md §5.2
@@ -67,5 +68,30 @@ class LocationSuggestionService
 
         return $query->get()
             ->first(fn (Location $location) => ! $location->isFull($location->cages_count));
+    }
+
+    /**
+     * Revisi B2 (spek 4.4/5.4): daftar lokasi yang bisa dipilih driver --
+     * tidak blocked dan masih ada ruang (`hasRoom`, termasuk kapasitas NULL
+     * = tidak dibatasi), urutan natural. `$kamar` menyaring satu chamber.
+     * Setiap lokasi membawa `cages_count` (isi saat ini).
+     *
+     * @return Collection<int, Location>
+     */
+    public function availableLocations(?string $kamar = null)
+    {
+        return Location::query()
+            ->where('status', '!=', 'blocked')
+            ->hasRoom()
+            ->when(filled($kamar), fn (Builder $q) => $q->where('chamber', $kamar))
+            ->withCount(['cages' => fn (Builder $q) => $q->where('status', '!=', CageStatus::OUT)])
+            ->naturalOrder()
+            ->get();
+    }
+
+    /** Daftar kamar (chamber) yang masih punya lokasi tersedia, urutan natural. */
+    public function availableChambers(): array
+    {
+        return $this->availableLocations()->pluck('chamber')->unique()->values()->all();
     }
 }

@@ -49,6 +49,62 @@
                     :message="$message"
                 />
             </div>
+
+            {{-- Revisi B2 (spek 4.4/5.4): selain scan, driver bisa MEMILIH
+                 lokasi dari daftar kamar & level yang masih tersedia (tombol
+                 besar untuk layar mobile/sarung tangan). Semua lewat
+                 pickLocation() -> handleLocationScan(): aturan blocked/
+                 penuh/alasan-bila-bukan-saran TETAP satu jalur. Warna/
+                 ukuran pakai inline style (class Tailwind sembarang tidak
+                 ada di CSS bundle, lihat komentar di atas). --}}
+            @if ($step === 'location')
+                <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200" data-testid="pilih-lokasi">
+                    <p class="flex items-center gap-2 font-medium" style="margin-bottom: 0.75rem;">
+                        <x-heroicon-o-map-pin class="h-5 w-5" style="color: rgb(var(--primary-600));" />
+                        Atau pilih lokasi tersedia
+                    </p>
+
+                    @if (count($this->availableChambers) > 1)
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
+                            @foreach (array_merge([null], $this->availableChambers) as $kamar)
+                                <button
+                                    type="button"
+                                    wire:key="kamar-{{ $kamar ?? 'semua' }}"
+                                    wire:click="setKamarFilter({{ $kamar === null ? 'null' : "'".$kamar."'" }})"
+                                    style="min-height: 2.75rem; padding: 0 1rem; border-radius: 9999px; font-size: 0.9rem; font-weight: 600; border: 1px solid rgb(var(--primary-500)); {{ $kamarFilter === $kamar ? 'background-color: rgb(var(--primary-600)); color: #fff;' : 'background-color: #fff; color: rgb(var(--primary-700));' }}"
+                                >
+                                    {{ $kamar === null ? 'Semua kamar' : 'Kamar '.$kamar }}
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if ($this->availableLocations->isEmpty())
+                        <p class="text-sm text-gray-500">Tidak ada lokasi tersedia{{ $kamarFilter ? ' di kamar '.$kamarFilter : '' }}.</p>
+                    @else
+                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem;">
+                            @foreach ($this->availableLocations as $lokasi)
+                                @php($disarankan = $lokasi->id === $suggestedLocationId)
+                                <button
+                                    type="button"
+                                    wire:key="lokasi-{{ $lokasi->id }}"
+                                    wire:click="pickLocation({{ $lokasi->id }})"
+                                    wire:loading.attr="disabled"
+                                    style="min-height: 4.25rem; padding: 0.5rem; border-radius: 0.75rem; text-align: center; cursor: pointer; {{ $disarankan ? 'border: 2px solid rgb(var(--primary-600)); background-color: rgb(var(--primary-50));' : 'border: 1px solid rgb(var(--gray-300, 209 213 219)); background-color: #fff;' }}"
+                                >
+                                    <div class="font-mono" style="font-size: 1.15rem; font-weight: 700;">{{ $lokasi->kode }}</div>
+                                    <div style="font-size: 0.75rem; color: #555;">
+                                        @if ($disarankan)
+                                            <span style="color: rgb(var(--primary-700)); font-weight: 600;">★ Disarankan · </span>
+                                        @endif
+                                        {{ $lokasi->sisaKapasitas($lokasi->cages_count) === null ? 'Tidak dibatasi' : 'Sisa '.$lokasi->sisaKapasitas($lokasi->cages_count) }}
+                                    </div>
+                                </button>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endif
         @else
             <div class="wms-animate-in rounded-xl border-2 p-4" style="border-color: rgb(var(--warning-400)); background-color: rgb(var(--warning-50));">
                 {{-- Audit sistematis (2026-09-08): mb-3 & mt-0.5 TIDAK ADA di compiled CSS -- diganti mb-4 + inline style. --}}
