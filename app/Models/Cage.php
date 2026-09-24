@@ -13,6 +13,20 @@ class Cage extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        // Billing C2b: `tgl_keluar` = tanggal cage KELUAR dari gudang, dipakai
+        // penagihan (sewa berhenti). Keputusan user: saat GATE-OUT. Satu titik
+        // untuk semua jalur yang membuat cage OUT (gate-out, dan pick terakhir
+        // pada cage PARTIAL yang langsung OUT tanpa gate-out) -- isi sekali,
+        // jangan menimpa nilai yang sudah ada.
+        static::updating(function (Cage $cage) {
+            if ($cage->isDirty('status') && $cage->status === CageStatus::OUT && blank($cage->tgl_keluar)) {
+                $cage->tgl_keluar = now()->toDateString();
+            }
+        });
+    }
+
     protected $fillable = [
         'cage_asset_id',
         'inbound_id',

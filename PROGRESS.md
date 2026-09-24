@@ -1054,6 +1054,10 @@ Rencana paket Billing v2 divalidasi user (lihat analisis di sesi: temuan `tgl_ke
 
 Migrasi `2026_09_25_010000` menambah 17 kolom NULLABLE di `invoice_lines` (tanggal, referensi, pallet_no, tipe, lokasi, uom, kg, code, pricing_type_id, basis, hari, cage_id, stock_movement_id, jenis_baris, periode_awal, periode_akhir, manual) — kolom lama tidak diubah, angka tagihan tidak berubah. `InvoiceGenerationService` mengisi semua jenis baris (`sewa_bulan_penuh`, `sewa_sisa_hari`, `sewa_harian`, `handling_masuk/keluar`, `plugin`, `overtime`) sebagai snapshot saat generate; baris manual ditandai `manual=true`. Baris lama di-backfill lewat penelusuran billing_periods/movement/order (yang tak bersumber = manual). `InvoiceLine::sourceCage()` memakai `cage_id` lebih dulu. Export Excel per invoice (`InvoiceLineExporter`, tombol di tab Baris Tagihan, semua status) — **14 kolom yang dipakai: Tanggal, Referensi, Pallet No, Tipe, Lokasi, UOM, KG, Code, Pricing Type, Basis, Hari, Qty, Tarif, Jumlah — disusun dari daftar field C2, BELUM dicocokkan dengan teks spek §9.6 (tidak ada di repo); mohon konfirmasi urutan/nama kolomnya.** PDF invoice tetap kolom ringkas. Test: `InvoiceLineStrukturTest`.
 
+### C2b — `tgl_keluar` diisi saat cage OUT (gate-out) — 2026-09-25
+
+**Bug lama ditemukan saat validasi rencana Billing**: `cages.tgl_keluar` tidak pernah diisi aplikasi (hanya seeder), padahal dipakai penagihan bulanan (`effectiveEnd`) — cage OUT terus ditagih sewa. Keputusan user: cage dianggap keluar **saat gate-out**. Sekarang satu hook di `Cage::booted()` (`updating`): saat status berubah ke OUT dan `tgl_keluar` kosong → isi hari ini (menutup gate-out cage PICKED DAN pick terakhir pada cage PARTIAL yang langsung OUT tanpa gate-out; tidak menimpa nilai yang ada; PICKED yang belum gate-out tidak terisi — masih menempati lokasi). Migrasi `2026_09_25_020000` mengisi cage OUT lama: tanggal gate-out pick → tanggal movement OUT terakhir → updated_at (idempoten). Test: `CageTglKeluarTest`. Keputusan lain dari validasi: `rate_cards.minimum` dipertahankan (per baris).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`
