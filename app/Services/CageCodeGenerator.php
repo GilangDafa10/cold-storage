@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Cage;
 use App\Models\Setting;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Revisi P3-9: nomor "Code" cage = tanggal.SKU.no palet.lokasi.qty
@@ -13,13 +12,16 @@ use Illuminate\Support\Facades\DB;
  * diketahui saat itu) dan dibekukan -- qty tidak ikut berubah karena partial
  * pick. Format diatur di Pengaturan (template bertoken), bukan hardcode.
  *
- * Nomor palet urut per HARI (berdasarkan tgl_masuk), semua customer/SKU
- * digabung. Harus dipanggil di dalam DB::transaction (kunci advisory Postgres
- * terlepas otomatis di akhir transaksi).
+ * Bagian nomor palet = kode Cage Asset (identitas fisik permanen, sudah
+ * unik) -- revisi user 2026-09-24, menggantikan nomor urut per hari (versi
+ * awal P3-9). Code lama yang sudah terbentuk dengan nomor urut TIDAK
+ * dihitung ulang (dibekukan).
  */
 class CageCodeGenerator
 {
-    public const TOKENS = ['{tgl}', '{sku}', '{no}', '{lokasi}', '{qty}'];
+    // {cage} = kode Cage Asset (nomor palet fisik, mis. A-0007). {no} = alias
+    // {cage} (dipertahankan supaya format lama yang tersimpan tidak rusak).
+    public const TOKENS = ['{tgl}', '{sku}', '{cage}', '{no}', '{lokasi}', '{qty}'];
 
     public function assign(Cage $cage): Cage
     {
@@ -29,28 +31,19 @@ class CageCodeGenerator
 
         $setting = Setting::current();
         $tanggal = Carbon::parse($cage->tgl_masuk ?? now())->startOfDay();
-        $key = $tanggal->toDateString();
-
-        if (DB::getDriverName() === 'pgsql') {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['cage_code:'.$key]);
-        }
-
-        $urut = (int) Cage::whereDate('code_tanggal', $key)->max('code_urut') + 1;
-
-        $cage->loadMissing(['product', 'location']);
+        $cage->loadMissing(['product', 'location', 'cageAsset']);
 
         $code = $this->render($setting, [
             '{tgl}' => $tanggal->format($setting->code_date_format ?: 'j/n/Y'),
             '{sku}' => $cage->product->kode,
-            '{no}' => str_pad((string) $urut, max(1, (int) $setting->code_no_digits), '0', STR_PAD_LEFT),
+            '{cage}' => $cage->cageAsset->kode,
+            '{no}' => $cage->cageAsset->kode,
             '{lokasi}' => $cage->location->chamber,
             '{qty}' => (string) $cage->jumlah_dus_awal,
         ]);
 
         $cage->forceFill([
             'nomor_code' => $code,
-            'code_tanggal' => $key,
-            'code_urut' => $urut,
         ])->save();
 
         return $cage;
@@ -61,7 +54,7 @@ class CageCodeGenerator
      */
     private function render(Setting $setting, array $values): string
     {
-        $format = $setting->code_format ?: '{tgl}.{sku}.{no}.{lokasi}.{qty}';
+        $format = $setting->code_format ?: '{tgl}.{sku}.{cage}.{lokasi}.{qty}';
 
         return strtr($format, $values);
     }
@@ -71,8 +64,8 @@ class CageCodeGenerator
     {
         $format = (string) $format;
 
-        if (! str_contains($format, '{no}')) {
-            return 'Format wajib memuat {no} (nomor palet urut per hari).';
+        if (! str_contains($format, '{cage}') && ! str_contains($format, '{no}')) {
+            return 'Format wajib memuat {cage} (kode cage / nomor palet).';
         }
 
         preg_match_all('/\{[^}]*\}/', $format, $m);

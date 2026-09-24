@@ -34,7 +34,6 @@ class Setting extends Model
         'lembar_labels_surat_jalan',
         'code_format',
         'code_date_format',
-        'code_no_digits',
     ];
 
     protected function casts(): array
@@ -50,7 +49,6 @@ class Setting extends Model
             'copies_invoice' => 'integer',
             'copies_tanda_terima' => 'integer',
             'copies_surat_jalan' => 'integer',
-            'code_no_digits' => 'integer',
         ];
     }
 

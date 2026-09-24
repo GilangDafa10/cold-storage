@@ -75,7 +75,7 @@ class Pengaturan extends Page implements HasForms
             'ppn_rate', 'dpp_numerator', 'dpp_denominator',
             'copies_invoice', 'copies_tanda_terima', 'copies_surat_jalan',
             'lembar_labels_invoice', 'lembar_labels_tanda_terima', 'lembar_labels_surat_jalan',
-            'code_format', 'code_date_format', 'code_no_digits',
+            'code_format', 'code_date_format',
         ]));
     }
 
@@ -219,7 +219,7 @@ class Pengaturan extends Page implements HasForms
 
                 // Revisi P3-9 (spek 5.5): format nomor Code cage.
                 Section::make('Format Nomor Code')
-                    ->description('Dibuat otomatis saat putaway. Token: {tgl} tanggal masuk, {sku} kode produk, {no} nomor palet urut per hari, {lokasi} kamar, {qty} jumlah dus. Contoh: {tgl}.{sku}.{no}.{lokasi}.{qty} → 18/8/2026.HQ 45.001.4K.35. Hanya berlaku untuk Code baru.')
+                    ->description('Dibuat otomatis saat putaway. Token: {tgl} tanggal masuk, {sku} kode produk, {cage} kode cage (nomor palet fisik, mis. A-0007), {lokasi} kamar, {qty} jumlah dus. Contoh: {tgl}.{sku}.{cage}.{lokasi}.{qty} → 18/8/2026.HQ 45.A-0007.4K.35. Hanya berlaku untuk Code baru.')
                     ->schema([
                         TextInput::make('code_format')->label('Format')
                             ->required()->maxLength(100)
@@ -231,9 +231,7 @@ class Pengaturan extends Page implements HasForms
                         TextInput::make('code_date_format')->label('Format tanggal (PHP date)')
                             ->required()->maxLength(20)
                             ->helperText('j/n/Y → 18/8/2026 · d/m/Y → 18/08/2026 · j/n/y → 18/8/26'),
-                        TextInput::make('code_no_digits')->label('Digit nomor palet')
-                            ->numeric()->integer()->minValue(1)->maxValue(6)->required(),
-                    ])->columns(3),
+                    ])->columns(2),
             ])
             ->statePath('data');
     }

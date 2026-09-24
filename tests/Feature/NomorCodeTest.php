@@ -21,7 +21,7 @@ use Tests\TestCase;
 
 /**
  * Revisi P3-9: nomor Code cage tanggal.SKU.no palet.lokasi.qty, dibuat saat
- * putaway, urut per hari (semua customer), dibekukan, format di Setting.
+ * putaway, bagian nomor palet = kode Cage Asset, dibekukan, format di Setting.
  */
 class NomorCodeTest extends TestCase
 {
@@ -73,27 +73,33 @@ class NomorCodeTest extends TestCase
         app(CageCodeGenerator::class)->assign($cage);
     }
 
-    public function test_code_follows_spec_example_with_year(): void
+    public function test_code_uses_cage_asset_kode_in_place_of_sequence(): void
     {
         $cage = $this->cage();
         $this->putaway($cage, $this->loc());
 
-        $this->assertSame('18/8/2026.HQ 45.001.4K.35', $cage->fresh()->nomor_code);
+        $this->assertSame('18/8/2026.HQ 45.T-1.4K.35', $cage->fresh()->nomor_code);
     }
 
-    public function test_sequence_is_per_day_across_customers_and_resets_next_day(): void
+    public function test_no_daily_sequence_is_stored_and_two_cages_get_their_own_asset_kode(): void
     {
-        $other = Customer::create(['kode' => 'C2', 'nama' => 'PT Lain']);
         $a = $this->cage();
-        $b = $this->cage('FQ 67', 10, '2026-08-18', $other);
-        $c = $this->cage('HQ 45', 5, '2026-08-19');
-        foreach ([$a, $b, $c] as $cage) {
-            $this->putaway($cage, $this->loc());
-        }
+        $b = $this->cage('FQ 67', 10);
+        $this->putaway($a, $this->loc());
+        $this->putaway($b, $this->loc());
 
-        $this->assertSame([1, 2, 1], [$a->fresh()->code_urut, $b->fresh()->code_urut, $c->fresh()->code_urut]);
-        $this->assertStringContainsString('.002.', $b->fresh()->nomor_code);
-        $this->assertStringStartsWith('19/8/2026.', $c->fresh()->nomor_code);
+        $this->assertNull($a->fresh()->code_urut);
+        $this->assertStringContainsString('.T-1.', $a->fresh()->nomor_code);
+        $this->assertStringContainsString('.T-2.', $b->fresh()->nomor_code);
+    }
+
+    public function test_legacy_no_token_still_works_as_alias_of_cage(): void
+    {
+        Setting::current()->update(['code_format' => '{no}/{lokasi}']);
+        $cage = $this->cage();
+        $this->putaway($cage, $this->loc());
+
+        $this->assertSame('T-1/4K', $cage->fresh()->nomor_code);
     }
 
     public function test_code_uses_chamber_only_not_level(): void
@@ -118,13 +124,13 @@ class NomorCodeTest extends TestCase
         $this->assertStringEndsWith('.35', $cage->fresh()->nomor_code);
     }
 
-    public function test_format_and_digits_follow_setting(): void
+    public function test_format_and_date_format_follow_setting(): void
     {
-        Setting::current()->update(['code_format' => '{sku}/{no}/{lokasi}', 'code_date_format' => 'd/m/Y', 'code_no_digits' => 4]);
+        Setting::current()->update(['code_format' => '{sku}/{cage}/{tgl}', 'code_date_format' => 'd/m/Y']);
         $cage = $this->cage();
         $this->putaway($cage, $this->loc());
 
-        $this->assertSame('HQ 45/0001/4K', $cage->fresh()->nomor_code);
+        $this->assertSame('HQ 45/T-1/18/08/2026', $cage->fresh()->nomor_code);
     }
 
     public function test_scan_putaway_assigns_code(): void
@@ -138,7 +144,7 @@ class NomorCodeTest extends TestCase
 
         $cage->refresh();
         $this->assertSame(CageStatus::STORED, $cage->status);
-        $this->assertSame('18/8/2026.HQ 45.001.4K.35', $cage->nomor_code);
+        $this->assertSame('18/8/2026.HQ 45.'.$cage->cage_id.'.4K.35', $cage->nomor_code);
     }
 
     public function test_pending_cage_has_no_code_and_tanda_terima_says_so(): void
@@ -152,18 +158,19 @@ class NomorCodeTest extends TestCase
 
     public function test_format_validation(): void
     {
-        $this->assertNull(CageCodeGenerator::formatError('{tgl}.{sku}.{no}.{lokasi}.{qty}'));
-        $this->assertNotNull(CageCodeGenerator::formatError('{tgl}.{sku}'), 'wajib {no}');
-        $this->assertStringContainsString('{foo}', CageCodeGenerator::formatError('{no}.{foo}'));
+        $this->assertNull(CageCodeGenerator::formatError('{tgl}.{sku}.{cage}.{lokasi}.{qty}'));
+        $this->assertNull(CageCodeGenerator::formatError('{tgl}.{no}'), '{no} alias {cage}');
+        $this->assertNotNull(CageCodeGenerator::formatError('{tgl}.{sku}'), 'wajib {cage}');
+        $this->assertStringContainsString('{foo}', CageCodeGenerator::formatError('{cage}.{foo}'));
     }
 
     public function test_pengaturan_saves_valid_and_rejects_invalid_format(): void
     {
         Livewire::test(Pengaturan::class)
-            ->fillForm(['code_format' => '{no}.{sku}', 'code_date_format' => 'd/m/Y', 'code_no_digits' => 2])
+            ->fillForm(['code_format' => '{cage}.{sku}', 'code_date_format' => 'd/m/Y'])
             ->call('save')
             ->assertHasNoFormErrors();
-        $this->assertSame('{no}.{sku}', Setting::current()->code_format);
+        $this->assertSame('{cage}.{sku}', Setting::current()->code_format);
 
         Livewire::test(Pengaturan::class)
             ->fillForm(['code_format' => '{sku}'])
