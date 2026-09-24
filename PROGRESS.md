@@ -1012,6 +1012,12 @@ Belum ditangani: tare manual per cage di Penimbangan (spek langkah 2 menyebut "b
 
 **Test**: `NomorCodeTest` (baru).
 
+## Scan kamera tidak bisa baca Code128 — diperbaiki — 2026-09-24
+
+**Bug**: kamera (live & galeri) di komponen `barcode-scan-input` (dipakai Scan Putaway/Pick/Gate-Out) hanya memakai `jsQR` = **QR saja**. Sejak revisi P0 Item 2 label kembali Code128, jadi label cage & label lokasi rak tak pernah terbaca kamera (diam, tanpa error). HID scanner & ketik manual tidak terpengaruh.
+
+**Fix**: satu jalur `decodeCanvas()` — `BarcodeDetector` bawaan browser (`code_128` + `qr_code`, Chrome Android) → ZXing (`@zxing/library`, Code128 + QR, browser tanpa BarcodeDetector) → `jsQR` (cadangan QR). Objek native disimpan di `window` (bukan properti x-data, kena Proxy Alpine → "Illegal invocation"). Loop kamera async dengan flag `decoding` agar frame tak menumpuk. Diverifikasi di Node: konfigurasi ZXing yang sama membaca Code128 `A-0007`, `4K-L1`, `B-05-1`. **Belum diuji dengan kamera fisik** (tidak ada di lingkungan pengembangan) — perlu dicoba di Android Chrome.
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

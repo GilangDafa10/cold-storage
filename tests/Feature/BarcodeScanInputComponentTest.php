@@ -40,11 +40,30 @@ class BarcodeScanInputComponentTest extends TestCase
         $this->assertStringContainsString('enumerateDevices', $html);
         $this->assertStringContainsString('Ganti kamera belakang', $html);
         $this->assertStringContainsString('Ganti kamera depan', $html);
-        $this->assertStringContainsString('Arahkan QR/barcode ke dalam kotak', $html);
+        $this->assertStringContainsString('Arahkan barcode/QR ke dalam kotak', $html);
         $this->assertStringContainsString('Memproses scan...', $html);
         $this->assertStringContainsString('Pilih dari galeri', $html);
         $this->assertStringContainsString('handleGalleryImage', $html);
         $this->assertStringContainsString('accept="image/*"', $html);
+    }
+
+    /**
+     * Regresi: kamera dulu hanya memakai jsQR (QR saja) sehingga label
+     * Code128 (label cage & lokasi rak) tidak pernah terbaca. Kamera dan
+     * galeri sekarang lewat decodeCanvas() (BarcodeDetector -> ZXing ->
+     * jsQR), bukan jsQR langsung.
+     */
+    public function test_camera_and_gallery_decode_code128_not_only_qr(): void
+    {
+        $html = Blade::render('<x-barcode-scan-input label="Scan test" />');
+
+        // <script> ada di @push('scripts') (tidak ikut Blade::render) -- cek sumbernya.
+        $this->assertStringContainsString('@zxing/library', file_get_contents(resource_path('views/components/barcode-scan-input.blade.php')));
+        $this->assertStringContainsString('BarcodeDetector', $html);
+        $this->assertStringContainsString("'code_128'", $html);
+        $this->assertStringContainsString('BarcodeFormat.CODE_128', $html);
+        $this->assertSame(2, substr_count($html, 'this.decodeCanvas('), 'kamera langsung + galeri harus sama-sama lewat decodeCanvas');
+        $this->assertSame(1, substr_count($html, 'jsQR(imageData'), 'jsQR hanya boleh jadi cadangan terakhir di dalam decodeCanvas');
     }
 
     public function test_hid_input_is_primary_and_camera_is_demoted_to_fallback(): void

@@ -35,6 +35,13 @@
 
 @once
     @push('scripts')
+        {{-- Kamera harus bisa baca Code128 (label cage & lokasi) DAN QR.
+             jsQR HANYA QR -- jangan dijadikan satu-satunya decoder lagi
+             (bug: label Code128 tidak terbaca kamera). Urutan decode di
+             decodeCanvas(): BarcodeDetector bawaan browser (Chrome
+             Android) -> ZXing (1D + QR, browser tanpa BarcodeDetector)
+             -> jsQR (cadangan QR terakhir). --}}
+        <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
     @endpush
 @endonce
@@ -313,6 +320,58 @@
             this.galleryError = null;
             this.$refs.galleryInput.click();
         },
+        // Decode satu canvas -> string atau null. Objek native
+        // (BarcodeDetector/ZXing reader) SENGAJA disimpan di window, BUKAN
+        // di properti x-data: Alpine membungkus properti dengan Proxy dan
+        // memanggil method native lewat Proxy memunculkan 'Illegal
+        // invocation'.
+        async decodeCanvas(canvas) {
+            // 1) BarcodeDetector bawaan browser (Chrome Android): cepat.
+            if ('BarcodeDetector' in window && window.__wmsDetector !== false) {
+                try {
+                    if (!window.__wmsDetector) {
+                        const supported = await BarcodeDetector.getSupportedFormats();
+                        const wanted = ['code_128', 'qr_code'].filter((f) => supported.includes(f));
+                        window.__wmsDetector = wanted.length ? new BarcodeDetector({ formats: wanted }) : false;
+                    }
+                    if (window.__wmsDetector) {
+                        const found = await window.__wmsDetector.detect(canvas);
+                        if (found.length && found[0].rawValue) return found[0].rawValue;
+                    }
+                } catch (e) {
+                    window.__wmsDetector = false;
+                }
+            }
+
+            // 2) ZXing: Code128 + QR.
+            if (window.ZXing) {
+                try {
+                    if (!window.__wmsZxing) {
+                        const hints = new Map();
+                        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.QR_CODE]);
+                        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+                        const reader = new ZXing.MultiFormatReader();
+                        reader.setHints(hints);
+                        window.__wmsZxing = reader;
+                    }
+                    const source = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+                    const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
+                    return window.__wmsZxing.decode(bitmap).getText();
+                } catch (e) {
+                    // NotFoundException = frame ini tidak ada barcode; lanjut.
+                }
+            }
+
+            // 3) jsQR: cadangan QR terakhir.
+            if (window.jsQR) {
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+                if (code && code.data) return code.data;
+            }
+
+            return null;
+        },
         async handleGalleryImage(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -337,15 +396,12 @@
                 canvas.height = img.naturalHeight;
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(imageData.data, canvas.width, canvas.height, {
-                    inversionAttempts: 'attemptBoth',
-                });
+                const decoded = await this.decodeCanvas(canvas);
 
                 URL.revokeObjectURL(imageUrl);
 
-                if (code && code.data) {
-                    const v = code.data.trim();
+                if (decoded) {
+                    const v = decoded.trim();
                     if (v) {
                         const now = Date.now();
                         if (v !== this.lastScanned || (now - this.lastScannedAt) >= 1500) {
@@ -356,7 +412,7 @@
                         }
                     }
                 } else {
-                    this.galleryError = 'Tidak bisa membaca QR/barcode dari gambar ini. Coba foto lebih terang atau lebih dekat.';
+                    this.galleryError = 'Tidak bisa membaca barcode/QR dari gambar ini. Coba foto lebih terang atau lebih dekat.';
                 }
             } catch (err) {
                 this.galleryError = 'Gagal memproses gambar: ' + (err.message || err.name);
@@ -365,6 +421,7 @@
                 event.target.value = '';
             }
         },
+        decoding: false,
         tickCamera() {
             if (!this.cameraOpen || !this.videoStream) return;
 
@@ -372,40 +429,41 @@
             const canvas = this.$refs.canvasEl;
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
-            if (video.readyState === video.HAVE_ENOUGH_DATA) {
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(imageData.data, canvas.width, canvas.height, {
-                    inversionAttempts: 'attemptBoth',
-                });
-
-                if (code && code.data) {
-                    const v = code.data.trim();
-                    if (v) {
-                        const now = Date.now();
-                        if (v !== this.lastScanned || (now - this.lastScannedAt) >= 1500) {
-                            this.lastScanned = v;
-                            this.lastScannedAt = now;
-                            this.detectedValue = v;
-                            this.detectedAt = now;
-                            this.scanning = true;
-                            this.beep(true);
-                            $wire.scan(v);
-                            // Kamera tetap terbuka; jeda 1 detik sebelum lanjut scan
-                            // berikutnya supaya QR yang sama tidak terbaca berulang.
-                            setTimeout(() => {
-                                this.scanning = false;
-                                this.tickCamera();
-                            }, 1000);
-                            return;
-                        }
-                    }
-                }
+            if (video.readyState !== video.HAVE_ENOUGH_DATA || this.decoding) {
+                requestAnimationFrame(() => this.tickCamera());
+                return;
             }
 
-            requestAnimationFrame(() => this.tickCamera());
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // decodeCanvas async -> flag `decoding` mencegah frame menumpuk.
+            this.decoding = true;
+            this.decodeCanvas(canvas).then((decoded) => {
+                this.decoding = false;
+                const v = decoded ? decoded.trim() : '';
+                const now = Date.now();
+
+                if (v && (v !== this.lastScanned || (now - this.lastScannedAt) >= 1500)) {
+                    this.lastScanned = v;
+                    this.lastScannedAt = now;
+                    this.detectedValue = v;
+                    this.detectedAt = now;
+                    this.scanning = true;
+                    this.beep(true);
+                    $wire.scan(v);
+                    // Kamera tetap terbuka; jeda 1 detik sebelum lanjut scan
+                    // berikutnya supaya barcode yang sama tidak terbaca berulang.
+                    setTimeout(() => {
+                        this.scanning = false;
+                        this.tickCamera();
+                    }, 1000);
+                    return;
+                }
+
+                requestAnimationFrame(() => this.tickCamera());
+            });
         },
     }"
     @scan-fed-back.window="
@@ -562,7 +620,7 @@
                     </div>
                     <div class="absolute text-center" style="top: 0.75rem; left: 0; right: 0;">
                         <span class="inline-block text-white text-xs font-medium px-3 py-1 rounded-full" style="background-color: rgba(0, 0, 0, 0.6);">
-                            Arahkan QR/barcode ke dalam kotak
+                            Arahkan barcode/QR ke dalam kotak
                         </span>
                     </div>
                 </div>
@@ -586,7 +644,7 @@
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
-                    <span class="text-sm font-medium">QR terdeteksi</span>
+                    <span class="text-sm font-medium">Barcode terdeteksi</span>
                     <span class="text-xs font-mono mt-1 px-2" x-text="detectedValue"></span>
                 </div>
             </div>
