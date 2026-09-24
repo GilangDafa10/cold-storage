@@ -59,7 +59,7 @@ class PenagihanBulananTest extends TestCase
     {
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', $type)->value('id'),
-            'tarif' => $tarif, 'minimum' => 0, 'biaya_handling' => 0,
+            'tarif' => $tarif, 'minimum' => 0,
         ]);
     }
 

@@ -59,54 +59,6 @@ class BillingPeriodCalculatorTest extends TestCase
         $this->assertTrue($range['end']->isSameDay(Carbon::parse('2026-08-31')));
     }
 
-    public function test_cage_entering_before_month_and_still_active_is_billable(): void
-    {
-        $tglMasuk = Carbon::parse('2026-05-04');
-
-        $this->assertTrue($this->calc->isBillableInMonth($tglMasuk, Carbon::parse('2026-06-15')));
-    }
-
-    public function test_cage_entering_mid_month_is_billed_full_month_not_prorated(): void
-    {
-        // Masuk tanggal 28 -- tetap dapat tagihan 1 bulan PENUH untuk bulan
-        // itu, bukan diprorata cuma 3 hari (semangat "tidak diprorata" dari
-        // aturan lama, dipertahankan dalam bentuk bulan kalender).
-        $tglMasuk = Carbon::parse('2026-06-28');
-
-        $this->assertTrue($this->calc->isBillableInMonth($tglMasuk, Carbon::parse('2026-06-28')));
-    }
-
-    public function test_cage_entering_after_month_end_is_not_billable(): void
-    {
-        $tglMasuk = Carbon::parse('2026-07-01');
-
-        $this->assertFalse($this->calc->isBillableInMonth($tglMasuk, Carbon::parse('2026-06-15')));
-    }
-
-    public function test_cage_leaving_mid_month_is_still_billed_full_month_no_refund(): void
-    {
-        $tglMasuk = Carbon::parse('2026-05-01');
-        $tglKeluar = Carbon::parse('2026-06-10'); // keluar di tengah Juni
-
-        $this->assertTrue($this->calc->isBillableInMonth($tglMasuk, Carbon::parse('2026-06-15'), $tglKeluar));
-    }
-
-    public function test_cage_that_left_before_this_month_started_is_not_billable(): void
-    {
-        $tglMasuk = Carbon::parse('2026-01-01');
-        $tglKeluar = Carbon::parse('2026-05-20'); // keluar Mei, sebelum Juni mulai
-
-        $this->assertFalse($this->calc->isBillableInMonth($tglMasuk, Carbon::parse('2026-06-15'), $tglKeluar));
-    }
-
-    public function test_cage_leaving_on_last_day_of_month_is_still_billable_that_month(): void
-    {
-        $tglMasuk = Carbon::parse('2026-05-01');
-        $tglKeluar = Carbon::parse('2026-06-01'); // keluar tepat awal bulan cek -- masih di dalam rentang
-
-        $this->assertTrue($this->calc->isBillableInMonth($tglMasuk, Carbon::parse('2026-06-15'), $tglKeluar));
-    }
-
     /**
      * Revisi P0 Item 3 Gap 2 (2026-09-22, spec v1.8 §9.4): billableMonthsAndDays()
      * -- rolling month dari tgl_masuk, bukan align kalender.
@@ -228,15 +180,5 @@ class BillingPeriodCalculatorTest extends TestCase
 
         $this->assertSame(1, $result['months']);
         $this->assertSame(0, $result['remainderDays']);
-    }
-
-    public function test_days_stored_matches_literal_formula_same_day_is_zero(): void
-    {
-        // per_event_per_day (dulu per_kg_hari) TIDAK terpengaruh revisi
-        // bulan kalender ini -- daysStored() tidak disentuh sama sekali.
-        $tglMasuk = Carbon::parse('2026-05-05');
-
-        $this->assertSame(0, $this->calc->daysStored($tglMasuk, $tglMasuk));
-        $this->assertSame(5, $this->calc->daysStored($tglMasuk, $tglMasuk->copy()->addDays(5)));
     }
 }

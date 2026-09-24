@@ -46,8 +46,6 @@ class OutboundOrder extends Model
         'tujuan',
         'no_kendaraan',
         'status',
-        'pakai_plugin',
-        'pakai_overtime',
         'plugin_jam',
         'overtime_jam',
         'plugin_invoice_line_id',
@@ -58,8 +56,6 @@ class OutboundOrder extends Model
     {
         return [
             'tanggal' => 'date',
-            'pakai_plugin' => 'boolean',
-            'pakai_overtime' => 'boolean',
             'plugin_jam' => 'decimal:2',
             'overtime_jam' => 'decimal:2',
         ];

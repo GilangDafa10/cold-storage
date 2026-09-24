@@ -20,8 +20,6 @@ class Customer extends Model
         'npwp',
         'pic',
         'telp',
-        'biaya_plugin',
-        'biaya_overtime',
         'fifo_mode',
         'default_pricing_type_id',
     ];
@@ -29,8 +27,6 @@ class Customer extends Model
     protected function casts(): array
     {
         return [
-            'biaya_plugin' => 'decimal:2',
-            'biaya_overtime' => 'decimal:2',
             'fifo_mode' => FifoMode::class,
         ];
     }

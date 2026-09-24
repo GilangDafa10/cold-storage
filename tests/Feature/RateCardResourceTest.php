@@ -35,7 +35,6 @@ class RateCardResourceTest extends TestCase
                 'pricing_type_id' => $pricingType->id,
                 'tarif' => 150000,
                 'minimum' => 150000,
-                'biaya_handling' => 25000,
             ])
             ->call('create')
             ->assertHasNoFormErrors();
@@ -60,7 +59,6 @@ class RateCardResourceTest extends TestCase
                 'pricing_type_id' => $pricingType->id,
                 'tarif' => 500,
                 'minimum' => 0,
-                'biaya_handling' => 0,
             ])
             ->call('create')
             ->assertHasNoFormErrors();
@@ -83,7 +81,6 @@ class RateCardResourceTest extends TestCase
             'pricing_type_id' => $pricingType->id,
             'tarif' => 1000,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         // NULL != NULL secara SQL, jadi ini murni divalidasi form
@@ -96,7 +93,6 @@ class RateCardResourceTest extends TestCase
                 'pricing_type_id' => $pricingType->id,
                 'tarif' => 2000,
                 'minimum' => 0,
-                'biaya_handling' => 0,
             ])
             ->call('create')
             ->assertHasFormErrors(['pricing_type_id' => 'unique']);
@@ -116,7 +112,6 @@ class RateCardResourceTest extends TestCase
             'pricing_type_id' => $pricingType->id,
             'tarif' => 1000,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         // Beda product_id (override khusus SKU1) -- bukan duplikat, harus lolos.
@@ -127,7 +122,6 @@ class RateCardResourceTest extends TestCase
                 'pricing_type_id' => $pricingType->id,
                 'tarif' => 2000,
                 'minimum' => 0,
-                'biaya_handling' => 0,
             ])
             ->call('create')
             ->assertHasNoFormErrors();

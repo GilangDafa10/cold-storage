@@ -55,7 +55,7 @@ class PricingTypePerCageTest extends TestCase
     {
         RateCard::create([
             'customer_id' => ($customer ?? $this->customer)->id, 'product_id' => $productId, 'pricing_type_id' => $this->type($type),
-            'tarif' => $tarif, 'minimum' => 0, 'biaya_handling' => 0,
+            'tarif' => $tarif, 'minimum' => 0,
         ]);
     }
 

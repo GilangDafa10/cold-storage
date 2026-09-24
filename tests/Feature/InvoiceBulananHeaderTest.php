@@ -48,11 +48,11 @@ class InvoiceBulananHeaderTest extends TestCase
         $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU1', 'deskripsi' => 'x', 'uom' => 'dus']);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'),
-            'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'tarif' => 150000, 'minimum' => 0,
         ]);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', 'Inbound - Pallet')->value('id'),
-            'tarif' => 25000, 'minimum' => 0, 'biaya_handling' => 0,
+            'tarif' => 25000, 'minimum' => 0,
         ]);
     }
 

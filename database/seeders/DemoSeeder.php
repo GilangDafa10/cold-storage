@@ -181,17 +181,17 @@ class DemoSeeder extends Seeder
 
         RateCard::firstOrCreate(
             ['customer_id' => $c['srf']->id, 'product_id' => null, 'pricing_type_id' => $perKgHari->id],
-            ['tarif' => 150, 'minimum' => 0, 'biaya_handling' => 0]
+            ['tarif' => 150, 'minimum' => 0]
         );
 
         RateCard::firstOrCreate(
             ['customer_id' => $c['bns']->id, 'product_id' => null, 'pricing_type_id' => $perPaletPeriode->id],
-            ['tarif' => 275000, 'minimum' => 0, 'biaya_handling' => 0]
+            ['tarif' => 275000, 'minimum' => 0]
         );
 
         RateCard::firstOrCreate(
             ['customer_id' => $c['cgs']->id, 'product_id' => null, 'pricing_type_id' => $perKgPeriode->id],
-            ['tarif' => 4500, 'minimum' => 100000, 'biaya_handling' => 0]
+            ['tarif' => 4500, 'minimum' => 100000]
         );
 
         // Billing C6: biaya handling In/Out (dulu rate_cards.biaya_handling) sekarang tarif
@@ -203,7 +203,7 @@ class DemoSeeder extends Seeder
             foreach ([$inbound, $outbound] as $tipe) {
                 RateCard::firstOrCreate(
                     ['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $tipe->id],
-                    ['tarif' => $tarif, 'minimum' => 0, 'biaya_handling' => 0]
+                    ['tarif' => $tarif, 'minimum' => 0]
                 );
             }
         }
@@ -213,12 +213,12 @@ class DemoSeeder extends Seeder
         $overtime = PricingType::where('nama', 'Overtime - Hour')->firstOrFail();
 
         foreach (['srf', 'bns'] as $kode) {
-            RateCard::firstOrCreate(['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $plugIn->id], ['tarif' => 20000, 'minimum' => 0, 'biaya_handling' => 0]);
-            RateCard::firstOrCreate(['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $overtime->id], ['tarif' => 50000, 'minimum' => 0, 'biaya_handling' => 0]);
+            RateCard::firstOrCreate(['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $plugIn->id], ['tarif' => 20000, 'minimum' => 0]);
+            RateCard::firstOrCreate(['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $overtime->id], ['tarif' => 50000, 'minimum' => 0]);
         }
 
-        RateCard::firstOrCreate(['customer_id' => $c['dgs']->id, 'product_id' => null, 'pricing_type_id' => $perPaletPeriode->id], ['tarif' => 200000, 'minimum' => 0, 'biaya_handling' => 0]);
-        RateCard::firstOrCreate(['customer_id' => $c['dgs']->id, 'product_id' => null, 'pricing_type_id' => $perKgPeriode->id], ['tarif' => 3000, 'minimum' => 0, 'biaya_handling' => 0]);
+        RateCard::firstOrCreate(['customer_id' => $c['dgs']->id, 'product_id' => null, 'pricing_type_id' => $perPaletPeriode->id], ['tarif' => 200000, 'minimum' => 0]);
+        RateCard::firstOrCreate(['customer_id' => $c['dgs']->id, 'product_id' => null, 'pricing_type_id' => $perKgPeriode->id], ['tarif' => 3000, 'minimum' => 0]);
 
         // Billing C5 (KB3): pricing type default per customer -- cage yang di-seed
         // sesudahnya mewarisinya (Cage::creating).

@@ -45,29 +45,6 @@ class BillingPeriodCalculator
     }
 
     /**
-     * Apakah cage ini harus ditagih untuk bulan $month -- fisiknya ada di
-     * gudang pada SEBAGIAN ATAU SELURUH bulan itu (masuk sebelum/pada akhir
-     * bulan, DAN belum keluar sebelum awal bulan). Tidak diprorata: masuk
-     * tanggal 28 tetap dapat tagihan 1 bulan penuh untuk bulan itu, sama
-     * seperti yang masuk tanggal 1 -- konsisten dengan "tidak ada refund"
-     * di aturan lama.
-     */
-    public function isBillableInMonth(Carbon $tglMasuk, Carbon $month, ?Carbon $tglKeluar = null): bool
-    {
-        $range = $this->monthRange($month);
-
-        if ($tglMasuk->copy()->startOfDay()->greaterThan($range['end'])) {
-            return false;
-        }
-
-        if ($tglKeluar !== null && $tglKeluar->copy()->startOfDay()->lessThan($range['start'])) {
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
      * Revisi P0 Item 3 Gap 2 (2026-09-22, spec v1.8 §9.4, disetujui user):
      * "bulan penuh" untuk pricing type `period_based` dihitung ROLLING dari
      * `tgl_masuk` cage (mis. masuk 10 Mei -> bulan ke-1 = 10 Mei s.d. 9
@@ -165,18 +142,5 @@ class BillingPeriodCalculator
             'remainderEnd' => $remainderEnd,
             'newCursor' => $cursor,
         ];
-    }
-
-    /**
-     * Jumlah hari simpan dari tgl_masuk sampai tanggal keluar -- dasar
-     * hitungan per_event_per_day (AGENTS-developer-B.md §4 poin 16, literal:
-     * "berat keluar × (tanggal keluar − tgl_masuk cage) × tarif"). Sengaja
-     * selisih polos, TIDAK ditambah 1 -- kalau masuk & keluar hari yang
-     * sama, hasilnya 0 hari (Rp0), persis formula tertulis di spec, bukan
-     * asumsi "minimum 1 hari" yang tidak disebutkan di mana pun.
-     */
-    public function daysStored(Carbon $tglMasuk, Carbon $tglKeluar): int
-    {
-        return $tglMasuk->copy()->startOfDay()->diffInDays($tglKeluar->copy()->startOfDay());
     }
 }

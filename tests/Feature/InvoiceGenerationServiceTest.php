@@ -87,7 +87,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
@@ -122,7 +121,7 @@ class InvoiceGenerationServiceTest extends TestCase
         $this->makeCage();
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'), 'tarif' => 150000, 'minimum' => 0,
         ]);
 
         $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
@@ -143,7 +142,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         $service = app(InvoiceGenerationService::class);
@@ -172,7 +170,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         $service = app(InvoiceGenerationService::class);
@@ -199,7 +196,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
@@ -235,7 +231,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-09-07'), strict: false);
@@ -264,7 +259,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - KG Monthly'),
             'tarif' => 500,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
@@ -288,7 +282,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 1000,
             'minimum' => 200000,
-            'biaya_handling' => 0,
         ]);
 
         $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false)->first();
@@ -322,7 +315,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - Pallet'),
             'tarif' => 150000,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
         RateCard::create([
             'customer_id' => $this->customer->id,
@@ -330,7 +322,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - KG Monthly'),
             'tarif' => 500,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         $invoices = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-06-15'), strict: false);
@@ -357,7 +348,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
 
@@ -390,7 +380,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-10']);
@@ -418,7 +407,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         // Keluar 3 hari setelah masuk (4 Mei) -- harus dihitung sebagai 10
@@ -440,7 +428,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $this->pricingTypeId('Storage - KG Daily'),
             'tarif' => 100,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         // Masuk 1 Mei, keluar 16 Mei = 16 hari INKLUSIF (KB1) -- sudah melewati
@@ -464,7 +451,6 @@ class InvoiceGenerationServiceTest extends TestCase
             'pricing_type_id' => $pricingType->id,
             'tarif' => 100,
             'minimum' => 0,
-            'biaya_handling' => 0,
         ]);
 
         // Keluar 2 hari setelah masuk -- admin sudah set minimum_hari

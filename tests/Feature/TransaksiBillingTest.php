@@ -54,7 +54,7 @@ class TransaksiBillingTest extends TestCase
     {
         return RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => $productId, 'pricing_type_id' => PricingType::where('nama', $type)->value('id'),
-            'tarif' => $tarif, 'minimum' => 0, 'biaya_handling' => 0,
+            'tarif' => $tarif, 'minimum' => 0,
         ]);
     }
 
@@ -269,7 +269,7 @@ class TransaksiBillingTest extends TestCase
     public function test_admin_created_transaction_type_with_a_trigger_is_billed_too(): void
     {
         $tipe = PricingType::create(['nama' => 'Plug In Malam', 'unit' => 'Hour', 'billing_basis' => 'transaction', 'trigger' => 'plug_in', 'qty_basis' => 'flat']);
-        RateCard::create(['customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => $tipe->id, 'tarif' => 35000, 'minimum' => 0, 'biaya_handling' => 0]);
+        RateCard::create(['customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => $tipe->id, 'tarif' => 35000, 'minimum' => 0]);
         $this->inbound(['plugin_jam' => 2]);
 
         [$invoices] = $this->generate();
@@ -280,7 +280,7 @@ class TransaksiBillingTest extends TestCase
 
     public function test_transaction_rate_cards_do_not_disturb_storage_billing(): void
     {
-        RateCard::create(['customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0]);
+        RateCard::create(['customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0]);
         $this->rate('Inbound - Pallet', 25000);
         $order = $this->inbound();
         $this->cage($order)->update(['tgl_masuk' => '2026-05-05']);
@@ -299,7 +299,7 @@ class TransaksiBillingTest extends TestCase
         $storage = PricingType::where('nama', 'Storage - Pallet')->value('id');
         DB::table('rate_cards')->insert(['customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => $storage, 'tarif' => 1, 'minimum' => 0, 'biaya_handling' => 25000, 'created_at' => now(), 'updated_at' => now()]);
         $nol = Customer::create(['kode' => 'C0', 'nama' => 'Nol']);
-        $this->customer->update(['biaya_plugin' => 50000, 'biaya_overtime' => 0]);
+        DB::table('customers')->where('id', $this->customer->id)->update(['biaya_plugin' => 50000, 'biaya_overtime' => 0]); // kolom lama: tidak fillable lagi, diisi lewat SQL
 
         $migration = require database_path('migrations/2026_09_26_030000_migrate_transaction_rates_to_rate_cards.php');
         $migration->up();

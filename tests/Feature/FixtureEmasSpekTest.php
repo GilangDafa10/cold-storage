@@ -55,7 +55,7 @@ class FixtureEmasSpekTest extends TestCase
         $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'HQ 45', 'deskripsi' => 'x', 'uom' => 'dus']);
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Storage - KG Daily')->value('id'), 'tarif' => 20, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - KG Daily')->value('id'), 'tarif' => 20, 'minimum' => 0,
         ]);
     }
 
@@ -155,7 +155,7 @@ class FixtureEmasSpekTest extends TestCase
     {
         $c = Customer::create(['kode' => 'RM', 'nama' => 'PT Rolling']);
         $p = Product::create(['customer_id' => $c->id, 'kode' => 'R1', 'deskripsi' => 'x', 'uom' => 'dus']);
-        RateCard::create(['customer_id' => $c->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0]);
+        RateCard::create(['customer_id' => $c->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0]);
         $pallet = PalletType::firstOrCreate(['nama' => 'P'], ['tare_kg' => 20]);
         $asset = CageAsset::create(['kode' => 'F-RM', 'barcode' => 'F-RM', 'pallet_type_id' => $pallet->id]);
         $order = InboundOrder::create(['customer_id' => $c->id, 'tanggal' => '2026-05-10']);

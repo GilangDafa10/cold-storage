@@ -52,7 +52,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $p = Product::create(['customer_id' => $c->id, 'kode' => "S{$kode}", 'deskripsi' => 'x', 'uom' => 'dus']);
 
         if ($withRate) {
-            RateCard::create(['customer_id' => $c->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', $type)->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0]);
+            RateCard::create(['customer_id' => $c->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', $type)->value('id'), 'tarif' => 150000, 'minimum' => 0]);
         }
 
         if ($masuk) {
@@ -148,7 +148,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
     public function test_warnings_for_cages_that_cannot_be_billed_are_shown(): void
     {
         $c = $this->customer('AAA'); // dua tipe storage, cage tanpa pricing type
-        RateCard::create(['customer_id' => $c->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', 'Storage - KG Monthly')->value('id'), 'tarif' => 500, 'minimum' => 0, 'biaya_handling' => 0]);
+        RateCard::create(['customer_id' => $c->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', 'Storage - KG Monthly')->value('id'), 'tarif' => 500, 'minimum' => 0]);
         $this->cage($c, $c->products()->first(), '2026-09-10');
 
         $this->page()->assertSee('belum punya pricing type')->assertSee('Tidak ada tagihan');

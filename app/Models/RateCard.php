@@ -13,7 +13,6 @@ class RateCard extends Model
         'pricing_type_id',
         'tarif',
         'minimum',
-        'biaya_handling',
     ];
 
     protected function casts(): array
@@ -21,7 +20,6 @@ class RateCard extends Model
         return [
             'tarif' => 'decimal:2',
             'minimum' => 'decimal:2',
-            'biaya_handling' => 'decimal:2',
         ];
     }
 

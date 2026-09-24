@@ -123,7 +123,7 @@ class BillingInputFactoryTest extends TestCase
         $this->pick($cage, 300, '2026-09-05 14:00:00');
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null,
-            'pricing_type_id' => PricingType::where('nama', 'Storage - KG Daily')->value('id'), 'tarif' => 20, 'minimum' => 0, 'biaya_handling' => 0,
+            'pricing_type_id' => PricingType::where('nama', 'Storage - KG Daily')->value('id'), 'tarif' => 20, 'minimum' => 0,
         ]);
         $factory = app(BillingInputFactory::class);
         $rate = $factory->rateFrom(RateCard::with('pricingType')->firstOrFail());

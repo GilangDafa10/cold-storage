@@ -49,7 +49,7 @@ class InvoiceGenerateLayarTest extends TestCase
     {
         $c = Customer::create(['kode' => $kode, 'nama' => "PT {$kode}"]);
         $p = Product::create(['customer_id' => $c->id, 'kode' => "S{$kode}", 'deskripsi' => 'x', 'uom' => 'dus']);
-        RateCard::create(['customer_id' => $c->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', $type)->value('id'), 'tarif' => 150000, 'minimum' => 0, 'biaya_handling' => 0]);
+        RateCard::create(['customer_id' => $c->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', $type)->value('id'), 'tarif' => 150000, 'minimum' => 0]);
 
         $n = ++$this->n;
         $pallet = PalletType::firstOrCreate(['nama' => 'P'], ['tare_kg' => 20]);

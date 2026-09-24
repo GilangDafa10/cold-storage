@@ -55,11 +55,11 @@ class LedgerAntiDobelTest extends TestCase
         ]);
     }
 
-    private function rate(string $type, float $handling = 0): void
+    private function rate(string $type): void
     {
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', $type)->value('id'),
-            'tarif' => 100, 'minimum' => 0, 'biaya_handling' => $handling,
+            'tarif' => 100, 'minimum' => 0,
         ]);
     }
 

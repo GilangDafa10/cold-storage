@@ -66,11 +66,11 @@ class InvoiceLineStrukturTest extends TestCase
         ]);
     }
 
-    private function rate(string $type, float $tarif, float $handling = 0): void
+    private function rate(string $type, float $tarif): void
     {
         RateCard::create([
             'customer_id' => $this->customer->id, 'product_id' => null, 'pricing_type_id' => PricingType::where('nama', $type)->value('id'),
-            'tarif' => $tarif, 'minimum' => 0, 'biaya_handling' => $handling,
+            'tarif' => $tarif, 'minimum' => 0,
         ]);
     }
 
