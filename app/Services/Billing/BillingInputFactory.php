@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Services\Billing;
+
+use App\CageStatus;
+use App\Models\Cage;
+use App\Models\Pick;
+use App\Models\RateCard;
+use App\Models\StockMovement;
+use Illuminate\Support\Carbon;
+
+/**
+ * Jembatan Eloquent -> masukan murni BillingCalculator (satu-satunya bagian
+ * Billing C3 yang membaca DB).
+ *
+ * Tanggal KELUAR sebuah movement OUT = tanggal GATE-OUT pick-nya (keputusan
+ * user), bukan tanggal pick:
+ *  - pick sudah gate-out           -> tanggal gate-out
+ *  - belum gate-out, cage sudah OUT -> cage.tgl_keluar (pick terakhir cage
+ *                                      PARTIAL yang langsung OUT tanpa gate-out)
+ *  - belum gate-out, cage belum OUT -> BELUM keluar (masih menempati gudang;
+ *                                      tetap terhitung sebagai kg tersimpan)
+ *  - movement tanpa rujukan pick    -> tanggal movement (data lama/seeder)
+ */
+class BillingInputFactory
+{
+    public function fromCage(Cage $cage): CageBillingInput
+    {
+        $cage->loadMissing('cageAsset');
+
+        $movements = StockMovement::where('cage_id', $cage->id)->orderBy('id')->get();
+        $outs = $movements->where('tipe', 'OUT');
+
+        $exits = [];
+        foreach ($outs as $movement) {
+            $tanggal = $this->exitDate($cage, $movement);
+
+            if ($tanggal !== null) {
+                $exits[] = new ExitEvent($tanggal, (float) $movement->net_kg, $movement->id, $movement->referenceLabel());
+            }
+        }
+
+        $in = $movements->firstWhere('tipe', 'IN');
+        $initialKg = $in
+            ? (float) $in->net_kg
+            : (float) $cage->net_kg + (float) $outs->sum('net_kg'); // fallback data tanpa movement IN
+
+        return new CageBillingInput(
+            cageId: $cage->id,
+            palletNo: (string) $cage->cage_id,
+            tglMasuk: Carbon::parse($cage->tgl_masuk)->startOfDay(),
+            initialKg: $initialKg,
+            exits: $exits,
+            tglKeluar: $cage->tgl_keluar ? Carbon::parse($cage->tgl_keluar)->startOfDay() : null,
+            cursor: $cage->tgl_tertagih_sampai ? Carbon::parse($cage->tgl_tertagih_sampai)->startOfDay() : null,
+        );
+    }
+
+    public function rateFrom(RateCard $rateCard): BillingRate
+    {
+        $type = $rateCard->pricingType;
+
+        return new BillingRate(
+            basis: $type->billing_basis,
+            tarif: (float) $rateCard->tarif,
+            minimumNominal: (float) $rateCard->minimum,
+            minimumHari: $type->minimum_hari,
+            qtyBasis: $type->qty_basis,
+            pricingTypeId: $type->id,
+            pricingTypeNama: $type->nama,
+        );
+    }
+
+    protected function exitDate(Cage $cage, StockMovement $movement): ?Carbon
+    {
+        if ($movement->ref_type === 'pick' && $movement->ref_id) {
+            $pick = Pick::find($movement->ref_id);
+
+            if ($pick?->gateout_at) {
+                return Carbon::parse($pick->gateout_at)->startOfDay();
+            }
+
+            if ($cage->status === CageStatus::OUT && $cage->tgl_keluar) {
+                return Carbon::parse($cage->tgl_keluar)->startOfDay();
+            }
+
+            return null;
+        }
+
+        return Carbon::parse($movement->tanggal)->startOfDay();
+    }
+}
