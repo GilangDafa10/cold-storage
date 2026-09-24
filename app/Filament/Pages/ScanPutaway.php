@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Location;
 use App\Services\ActivityLogger;
+use App\Services\CageCodeGenerator;
 use App\Services\CageLookupService;
 use App\Services\LocationSuggestionService;
 use Filament\Pages\Page;
@@ -260,6 +261,10 @@ class ScanPutaway extends Page
                     'status' => CageStatus::STORED,
                     'location_id' => $locationId,
                 ]);
+
+                // Revisi P3-9: nomor Code dibuat sekarang (lokasi baru
+                // diketahui di sini), atomic dengan update status.
+                app(CageCodeGenerator::class)->assign($freshCage);
 
                 // Review #1 D-7: status Inbound Order induk dihitung ulang
                 // otomatis begitu cage ini lewat PENDING (lihat

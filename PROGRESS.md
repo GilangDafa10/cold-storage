@@ -1002,6 +1002,16 @@ Rumus lama `stock_status === 'Normal' ? jumlah_dus_sisa : 0` mencampur status ku
 
 **Test**: `LabelLokasiDanRangkapTest` (baru).
 
+## Nomor "Code" Cage (P3-9) — 2026-09-24
+
+Format `tanggal.SKU.no palet.lokasi.qty`, contoh `18/8/2026.HQ 45.001.4K.35`. Keputusan user: tanggal **dengan tahun**; dibuat **setelah putaway** (satu-satunya titik lokasi diketahui; hook di `ScanPutaway::finalizePutaway`, satu transaksi dengan status STORED); qty **dibekukan** (`jumlah_dus_awal`, tidak ikut partial pick); lokasi = **kamar saja** (`chamber`, tanpa level); nomor palet **urut per hari untuk semua customer** (berdasarkan `tgl_masuk`, reset tiap hari); **tidak** dicetak di label cage (label = identitas permanen). "HQ 45" = `products.kode` (SKU).
+
+Implementasi: `App\Services\CageCodeGenerator` (kunci advisory Postgres per tanggal + unique `(code_tanggal, code_urut)` cegah nomor kembar), kolom `cages.nomor_code/code_tanggal/code_urut`, Setting `code_format` (template bertoken `{tgl} {sku} {no} {lokasi} {qty}`, wajib `{no}`, divalidasi), `code_date_format` (default `j/n/Y`), `code_no_digits` (default 3) di Pengaturan → "Format Nomor Code". Hanya berlaku untuk Code baru. Tampil di daftar/detail Cage, Laporan Stock by Location (layar, Excel, PDF), Tanda Terima ("belum putaway" kalau cage masih PENDING). Cage yang sudah STORED sebelum fitur ini **tidak diisi mundur** (kosong).
+
+Belum ditangani: tare manual per cage di Penimbangan (spek langkah 2 menyebut "bisa diubah manual", sistem sekarang selalu otomatis dari jenis palet).
+
+**Test**: `NomorCodeTest` (baru).
+
 ## Referensi Cepat
 
 - Detail aturan bisnis & skema tabel lengkap → `prd.md`

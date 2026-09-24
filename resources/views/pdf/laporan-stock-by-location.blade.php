@@ -12,6 +12,7 @@
                 <th style="border: 1px solid #999; padding: 3px;">QTY On Hand</th>
                 <th style="border: 1px solid #999; padding: 3px;">QTY Available</th>
                 <th style="border: 1px solid #999; padding: 3px;">Cage No.</th>
+                <th style="border: 1px solid #999; padding: 3px;">Code</th>
                 <th style="border: 1px solid #999; padding: 3px;">Location</th>
                 <th style="border: 1px solid #999; padding: 3px;">UOM</th>
                 <th style="border: 1px solid #999; padding: 3px;">Status</th>
@@ -32,6 +33,7 @@
                     <td style="border: 1px solid #ccc; padding: 3px; text-align: right;">{{ $cage->jumlah_dus_sisa }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px; text-align: right;">{{ $cage->qty_available }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->cage_id }}</td>
+                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->nomor_code ?? '-' }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->location->kode ?? '-' }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->product->uom }}</td>
                     <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->stock_status }}</td>

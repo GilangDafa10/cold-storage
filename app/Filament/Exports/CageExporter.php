@@ -28,6 +28,7 @@ class CageExporter extends Exporter
                 ->label('QTY Available')
                 ->state(fn (Cage $record) => $record->qty_available),
             ExportColumn::make('cage_id')->label('Cage/Pallet Number'),
+            ExportColumn::make('nomor_code')->label('Code'),
             ExportColumn::make('location.kode')->label('Location'),
             ExportColumn::make('product.uom')->label('UOM'),
             ExportColumn::make('stock_status')->label('Stock Status'),

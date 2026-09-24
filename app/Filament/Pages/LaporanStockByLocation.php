@@ -128,6 +128,7 @@ class LaporanStockByLocation extends Page implements HasTable
                     ->state(fn (Cage $record) => $record->qty_available),
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage/Pallet Number')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
+                Tables\Columns\TextColumn::make('nomor_code')->label('Code')->placeholder('—'),
                 Tables\Columns\TextColumn::make('location.kode')->label('Location')->sortable(),
                 Tables\Columns\TextColumn::make('product.uom')->label('UOM'),
                 Tables\Columns\TextColumn::make('stock_status')

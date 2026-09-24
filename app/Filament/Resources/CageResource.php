@@ -70,7 +70,7 @@ class CageResource extends Resource
 
     public static function getGloballySearchableAttributes(): array
     {
-        return ['cageAsset.kode', 'cageAsset.barcode', 'lot_no'];
+        return ['cageAsset.kode', 'cageAsset.barcode', 'lot_no', 'nomor_code'];
     }
 
     public static function form(Form $form): Form
@@ -99,6 +99,7 @@ class CageResource extends Resource
                         TextEntry::make('customer.nama')->label('Pelanggan'),
                         TextEntry::make('product.kode')->label('SKU'),
                         TextEntry::make('product.deskripsi')->label('Produk'),
+                        TextEntry::make('nomor_code')->label('Code')->placeholder('— (belum putaway)'),
                         TextEntry::make('lot_no')->label('Lot Number'),
                         TextEntry::make('expiry_date')->label('Expiry Date')->date('d/m/Y')->placeholder('—'),
                         // Review 2 Y8 (2026-09-07): dulu teks biasa --
@@ -138,6 +139,11 @@ class CageResource extends Resource
                     ->label('Cage ID')
                     ->searchable()
                     ->fontFamily('mono'),
+                Tables\Columns\TextColumn::make('nomor_code')
+                    ->label('Code')
+                    ->searchable()
+                    ->placeholder('—')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('customer.nama')
                     ->label('Pelanggan')
                     ->sortable()
