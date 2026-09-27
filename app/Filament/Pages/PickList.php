@@ -293,7 +293,7 @@ class PickList extends Page implements HasTable
                         Forms\Components\Textarea::make('alasan_override')
                             ->label('Alasan Override')
                             ->required()
-                            ->helperText('Wajib diisi — kenapa cage FIFO otomatis diganti manual (prd.md §5.4).'),
+                            ->helperText('Wajib diisi untuk mencatat alasan penggantian cage FIFO secara manual.'),
                     ])
                     ->action(function (Pick $record, array $data): void {
                         $newCage = Cage::findOrFail($data['cage_id']);

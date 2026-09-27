@@ -103,7 +103,7 @@ class LaporanOkupansi extends Page implements HasTable
                 Tables\Columns\TextColumn::make('level')->label('Level'),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status Lokasi')
-                    ->formatStateUsing(fn (string $state) => $state === 'blocked' ? 'Blocked' : 'Normal')
+                    ->formatStateUsing(fn (string $state) => $state === 'blocked' ? 'Diblokir' : 'Normal')
                     ->badge()
                     ->color(fn (string $state) => $state === 'blocked' ? 'danger' : 'success'),
                 Tables\Columns\TextColumn::make('kapasitas')->label('Kapasitas')->numeric()->placeholder('Tidak dibatasi')->sortable()
@@ -133,7 +133,7 @@ class LaporanOkupansi extends Page implements HasTable
                     ->label('Status Lokasi')
                     ->options([
                         'normal' => 'Normal',
-                        'blocked' => 'Blocked',
+                        'blocked' => 'Diblokir',
                     ]),
             ])
             ->headerActions([

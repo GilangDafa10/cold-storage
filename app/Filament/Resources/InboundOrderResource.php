@@ -168,29 +168,14 @@ class InboundOrderResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                // DRAFT — lihat komentar InboundReceiptController, layout
-                // belum diverifikasi ke form fisik asli. Review #1 T-4
-                // (2026-08-31): peringatan ini dulu ikut TERCETAK di dalam
-                // PDF-nya sendiri (sampai ke tangan customer) -- sekarang
-                // dipindah ke sini, requiresConfirmation() sebelum PDF-nya
-                // dibuka, supaya operator gudang yang lihat, bukan customer.
-                Tables\Actions\Action::make('cetakTandaTerima')
-                    ->label('Cetak Tanda Terima')
-                    ->icon('heroicon-o-printer')
-                    ->color('gray')
-                    ->requiresConfirmation()
-                    ->modalHeading('⚠ Layout belum diverifikasi ke form fisik asli')
-                    // Review 2 O5 (2026-09-07): kalau identitas perusahaan
-                    // (Pengaturan) masih kosong, tambahkan barisnya di sini
-                    // -- satu modal konfirmasi digabung, bukan dua modal
-                    // bertumpuk (Filament cuma dukung satu per action).
-                    ->modalDescription(fn () => collect([
-                        'Draft — belum dicocokkan ke form kertas kuning yang sesungguhnya dipakai gudang. Jangan dipakai untuk transaksi resmi sebelum direview.',
-                        CompanyIdentityWarning::isIncomplete() ? CompanyIdentityWarning::modalDescription() : null,
-                    ])->filter()->implode(' '))
-                    ->modalSubmitActionLabel('Tetap Cetak')
-                    ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
-                    ->openUrlInNewTab(),
+                CompanyIdentityWarning::confirmBeforePrint(
+                    Tables\Actions\Action::make('cetakTandaTerima')
+                        ->label('Cetak Tanda Terima')
+                        ->icon('heroicon-o-printer')
+                        ->color('gray')
+                        ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
+                        ->openUrlInNewTab()
+                ),
                 GuardedDelete::action(),
             ])
             ->bulkActions([

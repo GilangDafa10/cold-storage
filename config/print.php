@@ -22,7 +22,7 @@ return [
     */
 
     'company' => [
-        'name' => env('PRINT_COMPANY_NAME', 'Nama Perusahaan'),
+        'name' => env('PRINT_COMPANY_NAME', 'PT KENT JAKARTA'),
         'address' => env('PRINT_COMPANY_ADDRESS', 'Alamat perusahaan belum diisi'),
         'phone' => env('PRINT_COMPANY_PHONE', ''),
         'logo_path' => env('PRINT_COMPANY_LOGO', null), // path absolut, null = tanpa logo

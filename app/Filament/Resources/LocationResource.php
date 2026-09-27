@@ -73,11 +73,11 @@ class LocationResource extends Resource
                     ->numeric()
                     ->minValue(1),
                 Forms\Components\Select::make('status')
-                    ->label('Blocked?')
-                    ->helperText('"Kosong"/"Terisi" dihitung otomatis dari okupansi cage — bukan diisi manual di sini. Tandai "Blocked" cuma untuk lokasi rusak/maintenance yang sengaja dikecualikan dari saran putaway (prd.md §4.4).')
+                    ->label('Status Lokasi')
+                    ->helperText('Status Kosong/Terisi dihitung otomatis. Pilih Diblokir hanya untuk lokasi rusak atau dalam perbaikan.')
                     ->options([
                         'normal' => 'Normal',
-                        'blocked' => 'Blocked',
+                        'blocked' => 'Diblokir',
                     ])
                     ->required()
                     ->default('normal'),
@@ -133,7 +133,7 @@ class LocationResource extends Resource
                     ->options([
                         'kosong' => 'Kosong',
                         'terisi' => 'Terisi',
-                        'blocked' => 'Blocked',
+                        'blocked' => 'Diblokir',
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         $value = $data['value'] ?? null;

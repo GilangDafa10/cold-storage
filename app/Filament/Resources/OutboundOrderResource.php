@@ -229,23 +229,14 @@ class OutboundOrderResource extends Resource
                     ->label('Pick List')
                     ->icon('heroicon-o-clipboard-document-check')
                     ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
-                Tables\Actions\Action::make('cetakSuratJalan')
-                    ->label('Cetak Surat Jalan')
-                    ->icon('heroicon-o-printer')
-                    ->color('gray')
-                    ->requiresConfirmation()
-                    ->modalHeading('Cetak Surat Jalan — DRAFT')
-                    // Review 2 O5 (2026-09-07): kalau identitas perusahaan
-                    // (Pengaturan) masih kosong, tambahkan barisnya di sini
-                    // -- satu modal konfirmasi digabung, bukan dua modal
-                    // bertumpuk (Filament cuma dukung satu per action).
-                    ->modalDescription(fn () => collect([
-                        'Layout Surat Jalan ini belum diverifikasi ke form fisik asli (kertas ungu). Pastikan sudah cocok sebelum dipakai untuk transaksi resmi.',
-                        CompanyIdentityWarning::isIncomplete() ? CompanyIdentityWarning::modalDescription() : null,
-                    ])->filter()->implode(' '))
-                    ->modalSubmitActionLabel('Ya, Lanjutkan Cetak')
-                    ->url(fn (OutboundOrder $record) => route('outbound-orders.delivery-note', $record))
-                    ->openUrlInNewTab(),
+                CompanyIdentityWarning::confirmBeforePrint(
+                    Tables\Actions\Action::make('cetakSuratJalan')
+                        ->label('Cetak Surat Jalan')
+                        ->icon('heroicon-o-printer')
+                        ->color('gray')
+                        ->url(fn (OutboundOrder $record) => route('outbound-orders.delivery-note', $record))
+                        ->openUrlInNewTab()
+                ),
                 Tables\Actions\EditAction::make(),
                 GuardedDelete::action(),
             ])

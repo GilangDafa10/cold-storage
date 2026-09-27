@@ -193,7 +193,7 @@ class Location extends Model
         return match ($status) {
             'kosong' => 'Kosong',
             'terisi' => 'Terisi',
-            'blocked' => 'Blocked',
+            'blocked' => 'Diblokir',
             default => $status,
         };
     }

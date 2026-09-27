@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Resources\LocationResource;
+use App\Filament\Resources\LocationResource\Pages\CreateLocation;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
@@ -58,6 +59,14 @@ class LocationOccupancyStatusTest extends TestCase
             'stock_status' => 'Normal',
             'tgl_masuk' => now(),
         ]);
+    }
+
+    public function test_location_form_uses_client_facing_copy_without_internal_references(): void
+    {
+        Livewire::test(CreateLocation::class)
+            ->assertSee('Status Lokasi')
+            ->assertSee('Diblokir')
+            ->assertDontSee('prd.md');
     }
 
     public function test_empty_normal_location_shows_kosong(): void

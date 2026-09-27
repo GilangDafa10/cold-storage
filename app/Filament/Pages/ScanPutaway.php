@@ -233,7 +233,7 @@ class ScanPutaway extends Page
         // Review #1 D-6: nilai kolom di-rename aktif/nonaktif -> normal/blocked
         // (lihat migration rename_location_status_values_to_normal_blocked).
         if ($location->status === 'blocked') {
-            $this->feedback('error', "Lokasi {$location->kode} sedang blocked (rusak/maintenance), tidak bisa dipakai.");
+            $this->feedback('error', "Lokasi {$location->kode} sedang diblokir karena rusak atau dalam perbaikan, sehingga tidak bisa dipakai.");
 
             return;
         }

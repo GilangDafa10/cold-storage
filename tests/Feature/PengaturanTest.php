@@ -101,7 +101,7 @@ class PengaturanTest extends TestCase
     public function test_blank_fields_fall_back_to_existing_config_not_overridden_to_empty(): void
     {
         config(['print.company.name' => 'Nilai .env Lama']);
-        Setting::current(); // baris ada tapi semua field masih null/kosong
+        Setting::current()->update(['company_name' => null]);
 
         (new AppServiceProvider(app()))->boot();
 

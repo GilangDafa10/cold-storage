@@ -20,6 +20,12 @@ class LabelLokasiDanRangkapTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_printed_documents_use_pt_kent_jakarta_identity(): void
+    {
+        $this->assertSame('PT KENT JAKARTA', config('print.company.name'));
+        $this->assertSame('PT KENT JAKARTA', Setting::current()->company_name);
+    }
+
     private function lokasi(string $kode = '4K-L1'): Location
     {
         [$k, $l] = explode('-L', $kode);
