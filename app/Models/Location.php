@@ -193,7 +193,7 @@ class Location extends Model
         return match ($status) {
             'kosong' => 'Kosong',
             'terisi' => 'Terisi',
-            'blocked' => 'Diblokir',
+            'blocked' => 'Tidak Dapat Digunakan',
             default => $status,
         };
     }

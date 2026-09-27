@@ -64,8 +64,8 @@ class LocationOccupancyStatusTest extends TestCase
     public function test_location_form_uses_client_facing_copy_without_internal_references(): void
     {
         Livewire::test(CreateLocation::class)
-            ->assertSee('Status Lokasi')
-            ->assertSee('Diblokir')
+            ->assertSee('Ketersediaan Lokasi')
+            ->assertSee('Tidak Dapat Digunakan')
             ->assertDontSee('prd.md');
     }
 
