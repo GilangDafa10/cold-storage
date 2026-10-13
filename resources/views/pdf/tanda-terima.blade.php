@@ -46,7 +46,7 @@
             @forelse ($order->cages as $cage)
                 <tr>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->cage_id }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->nomor_code ?? 'belum putaway' }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->nomor_code ?? 'belum diletakkan' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->product->kode }} — {{ $cage->product->deskripsi }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->lot_no }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->expiry_date?->format('d/m/Y') ?? '-' }}</td>

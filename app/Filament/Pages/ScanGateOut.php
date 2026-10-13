@@ -27,9 +27,9 @@ class ScanGateOut extends Page
 
     protected static ?string $navigationGroup = 'Outbound';
 
-    protected static ?string $navigationLabel = 'Scan Gate-Out';
+    protected static ?string $navigationLabel = 'Konfirmasi Keluar Gudang';
 
-    protected static ?string $title = 'Scan Gate-Out';
+    protected static ?string $title = 'Konfirmasi Keluar Gudang';
 
     protected static string $view = 'filament.pages.scan-gate-out';
 
@@ -96,9 +96,9 @@ class ScanGateOut extends Page
             $this->status = 'error';
             $this->message = match ($e->getMessage()) {
                 'not-found' => 'Barcode cage tidak ditemukan.',
-                'already-out' => 'Cage ini sudah gate-out sebelumnya (kemungkinan scan dobel) — tidak diproses ulang.',
-                'not-ready' => 'Cage belum siap gate-out (belum dipick sepenuhnya, atau statusnya tidak sesuai).',
-                default => 'Gagal memproses gate-out, coba lagi.',
+                'already-out' => 'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
+                'not-ready' => 'Cage belum siap keluar gudang (pengambilan belum selesai atau statusnya tidak sesuai).',
+                default => 'Gagal mengonfirmasi keluar gudang, coba lagi.',
             };
             $this->dispatch('scan-fed-back', status: 'error');
 
@@ -114,7 +114,7 @@ class ScanGateOut extends Page
         ]);
 
         $this->status = 'success';
-        $this->message = "Cage {$cage->cage_id} berhasil gate-out. Boleh naik truk.";
+        $this->message = "Cage {$cage->cage_id} berhasil dikonfirmasi keluar gudang dan boleh naik truk.";
         $this->dispatch('scan-fed-back', status: 'success');
     }
 }

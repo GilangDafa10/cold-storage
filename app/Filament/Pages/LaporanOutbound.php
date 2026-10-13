@@ -99,11 +99,11 @@ class LaporanOutbound extends Page implements HasTable
                     ->numeric(2)
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('picked_at')
-                    ->label('Tgl Pick')
+                    ->label('Tgl Pengambilan')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
                 Tables\Columns\IconColumn::make('gateout_at')
-                    ->label('Sudah Gate-Out')
+                    ->label('Sudah Keluar Gudang')
                     ->boolean(),
                 Tables\Columns\TextColumn::make('alasan_override')
                     ->label('Override')
@@ -142,8 +142,8 @@ class LaporanOutbound extends Page implements HasTable
                     ->options(fn () => OutboundOrder::pluck('no', 'id')),
                 Tables\Filters\Filter::make('picked_at')
                     ->form([
-                        DatePicker::make('dari')->label('Tanggal Pick Dari'),
-                        DatePicker::make('sampai')->label('Tanggal Pick Sampai'),
+                        DatePicker::make('dari')->label('Tanggal Pengambilan Dari'),
+                        DatePicker::make('sampai')->label('Tanggal Pengambilan Sampai'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query

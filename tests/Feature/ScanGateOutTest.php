@@ -179,7 +179,7 @@ class ScanGateOutTest extends TestCase
         $component = Livewire::test(ScanGateOut::class);
         $component->call('scan', 'CG-TEST-1')->assertSet('status', 'success');
         $component->call('scan', 'CG-TEST-1')->assertSet('status', 'error');
-        $component->assertSet('message', 'Cage ini sudah gate-out sebelumnya (kemungkinan scan dobel) — tidak diproses ulang.');
+        $component->assertSet('message', 'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.');
     }
 
     /**
@@ -204,7 +204,7 @@ class ScanGateOutTest extends TestCase
         $component->call('scan', 'CG-TEST-1')->assertSet('status', 'error');
         $component->assertSet(
             'message',
-            'Cage ini sudah gate-out sebelumnya (kemungkinan scan dobel) — tidak diproses ulang.',
+            'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
         );
     }
 

@@ -14,8 +14,8 @@
                 <th style="border: 1px solid #999; padding: 4px;">Produk</th>
                 <th style="border: 1px solid #999; padding: 4px;">Dus Keluar</th>
                 <th style="border: 1px solid #999; padding: 4px;">Berat Keluar (kg)</th>
-                <th style="border: 1px solid #999; padding: 4px;">Tgl Pick</th>
-                <th style="border: 1px solid #999; padding: 4px;">Gate-Out</th>
+                <th style="border: 1px solid #999; padding: 4px;">Tgl Pengambilan</th>
+                <th style="border: 1px solid #999; padding: 4px;">Keluar Gudang</th>
             </tr>
         </thead>
         <tbody>

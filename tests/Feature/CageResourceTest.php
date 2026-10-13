@@ -171,4 +171,43 @@ class CageResourceTest extends TestCase
             'pageClass' => EditInboundOrder::class,
         ])->assertCanSeeTableRecords([$cage]);
     }
+
+    public function test_admin_can_add_cage_from_inbound_order_workspace(): void
+    {
+        $user = User::factory()->admin()->create();
+        $this->actingAs($user);
+
+        $customer = Customer::create(['kode' => 'C2', 'nama' => 'PT Workspace']);
+        $product = Product::create([
+            'customer_id' => $customer->id,
+            'kode' => 'SKU-W',
+            'deskripsi' => 'Produk Workspace',
+            'uom' => 'dus',
+        ]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'status' => 'draft']);
+        $pallet = PalletType::create(['nama' => 'Palet Workspace', 'letter_prefix' => 'W', 'tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'W-0001', 'barcode' => 'W-0001', 'pallet_type_id' => $pallet->id]);
+
+        Livewire::test(CagesRelationManager::class, [
+            'ownerRecord' => $order,
+            'pageClass' => EditInboundOrder::class,
+        ])->callTableAction('tambahCage', data: [
+            'product_id' => $product->id,
+            'pricing_type_id' => null,
+            'jumlah_dus' => 12,
+            'cage_asset_kode' => $asset->kode,
+            'tare_kg' => 20,
+            'gross_kg' => 220,
+            'lot_no' => 'LOT-W',
+            'expiry_date' => null,
+            'stock_status' => 'Normal',
+        ])->assertHasNoTableActionErrors();
+
+        $cage = Cage::whereBelongsTo($order, 'inboundOrder')->firstOrFail();
+        $this->assertSame($asset->id, $cage->cage_asset_id);
+        $this->assertSame('200.00', (string) $cage->net_kg);
+        $this->assertSame('proses', $order->fresh()->status);
+        $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'IN']);
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'inbound.buat_cage', 'record_id' => $cage->id]);
+    }
 }

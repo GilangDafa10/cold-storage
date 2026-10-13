@@ -32,8 +32,8 @@ class PickExporter extends Exporter
             ExportColumn::make('dus_rencana')->label('Dus Rencana'),
             ExportColumn::make('dus_aktual')->label('Dus Aktual'),
             ExportColumn::make('net_kg_keluar')->label('Berat Keluar (kg)'),
-            ExportColumn::make('picked_at')->label('Tanggal Pick'),
-            ExportColumn::make('gateout_at')->label('Tanggal Gate-Out'),
+            ExportColumn::make('picked_at')->label('Tanggal Pengambilan'),
+            ExportColumn::make('gateout_at')->label('Tanggal Keluar Gudang'),
             ExportColumn::make('alasan_override')->label('Alasan Override'),
         ];
     }

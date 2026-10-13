@@ -134,7 +134,6 @@ Route::prefix($basePath)->group(function () {
 // bukan $basePath, supaya jalan di semua environment -- path panel
 // Filament memang hardcode sama di semua environment, lihat T-10).
 foreach ([
-    'penimbangan' => 'weighing',
     'laporan-aging-stock' => 'aging-stock-report',
     'laporan-inbound' => 'inbound-report',
     'laporan-movement-log' => 'movement-log',
@@ -147,6 +146,11 @@ foreach ([
 ] as $oldSlug => $newSlug) {
     Route::get("cold-storage/admin/{$oldSlug}", fn () => redirect("cold-storage/admin/{$newSlug}"));
 }
+
+// Epic 1 (2026-10-13): Penimbangan bukan sekadar berganti nama, tetapi
+// sudah menyatu ke workspace Inbound Order. Bookmark slug Indonesia lama
+// langsung menuju daftar order; slug Inggris lama dialihkan oleh Page-nya.
+Route::get('cold-storage/admin/penimbangan', fn () => redirect('cold-storage/admin/inbound-orders'));
 
 // Review 2 Y13 (2026-09-07): 3 halaman di atas DIHAPUS total (Cetak
 // Label Cage digabung ke Daftar Cage; Overview Laporan & Overview

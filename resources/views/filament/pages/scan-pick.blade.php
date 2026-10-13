@@ -19,7 +19,7 @@
 
         @if ($step === 'cage')
             <x-barcode-scan-input
-                label="Scan barcode/QR cage"
+                label="Pindai barcode/QR cage"
                 :status="$status"
                 :message="$message"
             />
@@ -108,9 +108,9 @@
         @if ($outboundOrderId)
             {{-- Sisa pick list yang belum discan, order yang barusan cocok --}}
             <div>
-                <h3 class="text-base font-semibold mb-4">Belum Discan ({{ $this->pendingPicks->count() }})</h3>
+                <h3 class="text-base font-semibold mb-4">Menunggu Pengambilan ({{ $this->pendingPicks->count() }})</h3>
                 @if ($this->pendingPicks->isEmpty())
-                    <p class="text-sm text-gray-500">Semua baris pick list sudah discan.</p>
+                    <p class="text-sm text-gray-500">Semua pengambilan pada pick list sudah dikonfirmasi.</p>
                 @else
                     <div class="overflow-x-auto rounded-lg border border-gray-200">
                         <table class="w-full text-sm">
@@ -146,7 +146,7 @@
                 spesifik).
             --}}
             <div>
-                <h3 class="text-base font-semibold mb-4">Pick List — Menunggu Discan ({{ $this->pendingPicksQueue->count() }})</h3>
+                <h3 class="text-base font-semibold mb-4">Pick List — Menunggu Pengambilan ({{ $this->pendingPicksQueue->count() }})</h3>
                 @if ($this->pendingPicksQueue->isEmpty())
                     <p class="text-sm text-gray-500">Tidak ada pick list yang menunggu saat ini.</p>
                 @else
@@ -173,14 +173,14 @@
                         </table>
                     </div>
                 @endif
-                <p class="text-sm text-gray-500 mt-3">Ambil salah satu cage di atas, lalu scan barcode/QR-nya untuk konfirmasi.</p>
+                <p class="text-sm text-gray-500 mt-3">Ambil salah satu cage di atas, lalu pindai barcode/QR-nya untuk konfirmasi.</p>
             </div>
         @endif
 
         {{-- Riwayat pick sesi ini --}}
         @if ($recentPicks->isNotEmpty())
             <div>
-                <h3 class="text-base font-semibold mb-4">Berhasil Dipick Sesi Ini</h3>
+                <h3 class="text-base font-semibold mb-4">Berhasil Diambil Sesi Ini</h3>
                 <div class="overflow-x-auto rounded-lg border border-gray-200">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50">

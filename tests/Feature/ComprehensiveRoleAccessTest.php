@@ -13,7 +13,6 @@ use App\Filament\Pages\LaporanPiutang;
 use App\Filament\Pages\LaporanStockByLocation;
 use App\Filament\Pages\LogAktivitas;
 use App\Filament\Pages\Pengaturan;
-use App\Filament\Pages\Penimbangan;
 use App\Filament\Pages\PickList;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\CustomerResource;
@@ -86,7 +85,6 @@ class ComprehensiveRoleAccessTest extends TestCase
             'LaporanOutbound' => [LaporanOutbound::class],
             'LaporanStockByLocation' => [LaporanStockByLocation::class],
             'LaporanPiutang' => [LaporanPiutang::class],
-            'Penimbangan' => [Penimbangan::class],
             'PickList' => [PickList::class],
         ];
     }

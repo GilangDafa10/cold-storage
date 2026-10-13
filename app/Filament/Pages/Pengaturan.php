@@ -219,7 +219,7 @@ class Pengaturan extends Page implements HasForms
 
                 // Revisi P3-9 (spek 5.5): format nomor Code cage.
                 Section::make('Format Nomor Code')
-                    ->description('Dibuat otomatis saat putaway. Token: {tgl} tanggal masuk, {sku} kode produk, {cage} kode cage (nomor palet fisik, mis. A-0007), {lokasi} kamar, {qty} jumlah dus. Contoh: {tgl}.{sku}.{cage}.{lokasi}.{qty} → 18/8/2026.HQ 45.A-0007.4K.35. Hanya berlaku untuk Code baru.')
+                    ->description('Dibuat otomatis saat peletakan dikonfirmasi. Token: {tgl} tanggal masuk, {sku} kode produk, {cage} kode cage (nomor palet fisik, mis. A-0007), {lokasi} kamar, {qty} jumlah dus. Contoh: {tgl}.{sku}.{cage}.{lokasi}.{qty} → 18/8/2026.HQ 45.A-0007.4K.35. Hanya berlaku untuk Code baru.')
                     ->schema([
                         TextInput::make('code_format')->label('Format')
                             ->required()->maxLength(100)

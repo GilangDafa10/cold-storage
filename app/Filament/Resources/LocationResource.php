@@ -60,7 +60,7 @@ class LocationResource extends Resource
                     ->disabledOn('edit'),
                 Forms\Components\TextInput::make('kode')
                     ->label('Kode Lokasi')
-                    ->helperText('Otomatis dari Kamar + Level (contoh 4K-L1). Kunci lookup saat scan putaway — unik.')
+                    ->helperText('Otomatis dari Kamar + Level (contoh 4K-L1). Dipakai saat konfirmasi peletakan — unik.')
                     ->disabled()
                     ->dehydrated(false)
                     ->placeholder(fn (Get $get) => filled($get('chamber')) && filled($get('level'))

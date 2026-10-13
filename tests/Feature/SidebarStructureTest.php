@@ -46,6 +46,9 @@ use Tests\TestCase;
  *
  * Revisi P0 Item 1 (2026-09-22): "Cage Asset" ditambah jadi menu ke-20 --
  * juga DISENGAJA, lihat harmonic-sprouting-ember.md.
+ *
+ * Epic 1 (2026-10-13): Penimbangan digabung ke workspace Inbound Order,
+ * sehingga total kembali menjadi 19 tanpa mengurangi kapabilitas.
  */
 class SidebarStructureTest extends TestCase
 {
@@ -62,7 +65,7 @@ class SidebarStructureTest extends TestCase
      * permanen (didaftarkan sekali, dipakai ulang lintas banyak siklus
      * inbound, bukan digenerate ulang tiap inbound lagi).
      */
-    public function test_sidebar_has_exactly_20_menu_items_total(): void
+    public function test_sidebar_has_exactly_19_menu_items_total(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
@@ -70,7 +73,7 @@ class SidebarStructureTest extends TestCase
 
         $total = $groups->sum(fn ($g) => count($g->getItems()));
 
-        $this->assertSame(20, $total, 'Total menu sidebar (semua grup + item tanpa grup) harus persis 20 (18 layar asli + Jenis Tarif + Cage Asset dari revisi P0).');
+        $this->assertSame(19, $total, 'Penimbangan sudah menyatu ke Inbound Order, sehingga sidebar berisi 19 menu.');
     }
 
     /** @return array<string, array{0: ?string, 1: array<int, string>}> */
@@ -78,8 +81,8 @@ class SidebarStructureTest extends TestCase
     {
         return [
             'ungrouped (Home)' => [null, ['Home']],
-            'Inbound' => ['Inbound', ['Penimbangan & Buat Cage', 'Scan Putaway', 'Daftar Cage', 'Inbound Order']],
-            'Outbound' => ['Outbound', ['Scan Gate-Out', 'Scan Pick', 'Outbound Order']],
+            'Inbound' => ['Inbound', ['Konfirmasi Peletakan', 'Daftar Cage', 'Inbound Order']],
+            'Outbound' => ['Outbound', ['Konfirmasi Keluar Gudang', 'Konfirmasi Pengambilan', 'Outbound Order']],
             'Laporan' => ['Laporan', ['Laporan']],
             'Invoicing' => ['Invoicing', ['Invoice']],
             'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'Jenis Tarif', 'User', 'Cage Asset']],

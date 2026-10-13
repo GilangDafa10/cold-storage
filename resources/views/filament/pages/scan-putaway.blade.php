@@ -44,7 +44,7 @@
         @if ($step !== 'confirm-reason')
             <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
                 <x-barcode-scan-input
-                    :label="$step === 'cage' ? 'Scan barcode/QR cage' : 'Scan / ketik barcode/QR lokasi'"
+                    :label="$step === 'cage' ? 'Pindai barcode/QR cage' : 'Pindai / ketik barcode/QR lokasi'"
                     :status="$status"
                     :message="$message"
                 />
@@ -135,7 +135,7 @@
                         Simpan dengan Alasan Ini
                     </x-filament::button>
                     <x-filament::button wire:click="cancelReason" color="gray" outlined icon="heroicon-o-arrow-uturn-left">
-                        Batal, Scan Lokasi Lain
+                        Batal, Pilih Lokasi Lain
                     </x-filament::button>
                 </div>
             </div>
@@ -145,10 +145,10 @@
         <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
             <p class="mb-4 flex items-center gap-2 font-medium">
                 <x-heroicon-o-clock class="h-5 w-5" style="color: rgb(var(--warning-500));" />
-                Menunggu Putaway ({{ $this->pendingCages->count() }})
+                Menunggu Peletakan ({{ $this->pendingCages->count() }})
             </p>
             @if ($this->pendingCages->isEmpty())
-                <p class="text-sm text-gray-500">Tidak ada cage yang menunggu putaway.</p>
+                <p class="text-sm text-gray-500">Tidak ada cage yang menunggu peletakan.</p>
             @else
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
@@ -181,7 +181,7 @@
             <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
                 <p class="mb-4 flex items-center gap-2 font-medium">
                     <x-heroicon-o-check-circle class="h-5 w-5" style="color: rgb(var(--success-500));" />
-                    Berhasil Di-Putaway Sesi Ini
+                    Berhasil Diletakkan Sesi Ini
                 </p>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">

@@ -60,7 +60,7 @@ class PutawayInflowChartWidget extends ChartWidget
 
     public function getDescription(): string
     {
-        return 'Cage yang masuk per hari, dipecah berdasarkan status putaway SEKARANG.';
+        return 'Cage yang masuk per hari, dipecah berdasarkan status peletakan saat ini.';
     }
 
     protected function getType(): string
@@ -87,7 +87,7 @@ class PutawayInflowChartWidget extends ChartWidget
         return [
             'datasets' => [
                 [
-                    'label' => 'Sudah Di-Putaway',
+                    'label' => 'Sudah Diletakkan',
                     'data' => $series['sudahPutaway'],
                     'backgroundColor' => 'rgba(16, 185, 129, 0.85)',
                     'borderColor' => '#10B981',

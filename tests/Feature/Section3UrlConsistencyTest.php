@@ -12,6 +12,7 @@ use App\Filament\Pages\LaporanStockByLocation;
 use App\Filament\Pages\LogAktivitas;
 use App\Filament\Pages\Pengaturan;
 use App\Filament\Pages\Penimbangan;
+use App\Filament\Resources\InboundOrderResource;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\User;
@@ -33,7 +34,6 @@ class Section3UrlConsistencyTest extends TestCase
     public static function pageSlugProvider(): array
     {
         return [
-            'Penimbangan' => [Penimbangan::class, 'penimbangan', 'weighing'],
             'LaporanAgingStock' => [LaporanAgingStock::class, 'laporan-aging-stock', 'aging-stock-report'],
             'LaporanInbound' => [LaporanInbound::class, 'laporan-inbound', 'inbound-report'],
             'LaporanMovementLog' => [LaporanMovementLog::class, 'laporan-movement-log', 'movement-log'],
@@ -44,6 +44,17 @@ class Section3UrlConsistencyTest extends TestCase
             'Pengaturan' => [Pengaturan::class, 'pengaturan', 'settings'],
             'LogAktivitas' => [LogAktivitas::class, 'log-aktivitas', 'activity-log'],
         ];
+    }
+
+    public function test_old_and_canonical_weighing_urls_redirect_to_inbound_workspace(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        $this->assertSame('weighing', Penimbangan::getSlug());
+        $this->get(Penimbangan::getUrl())
+            ->assertRedirect(InboundOrderResource::getUrl('index'));
+        $this->get('cold-storage/admin/penimbangan')
+            ->assertRedirect('cold-storage/admin/inbound-orders');
     }
 
     #[DataProvider('pageSlugProvider')]

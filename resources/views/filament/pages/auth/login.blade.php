@@ -238,7 +238,7 @@
 
         <div class="wms-login-brand__features">
             <span class="wms-login-brand__feature">Inbound</span>
-            <span class="wms-login-brand__feature">Putaway</span>
+            <span class="wms-login-brand__feature">Peletakan</span>
             <span class="wms-login-brand__feature">Outbound</span>
             <span class="wms-login-brand__feature">Invoicing</span>
         </div>

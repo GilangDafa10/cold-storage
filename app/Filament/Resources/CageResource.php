@@ -99,7 +99,7 @@ class CageResource extends Resource
                         TextEntry::make('customer.nama')->label('Pelanggan'),
                         TextEntry::make('product.kode')->label('SKU'),
                         TextEntry::make('product.deskripsi')->label('Produk'),
-                        TextEntry::make('nomor_code')->label('Code')->placeholder('— (belum putaway)'),
+                        TextEntry::make('nomor_code')->label('Code')->placeholder('— (belum diletakkan)'),
                         TextEntry::make('lot_no')->label('Lot Number'),
                         TextEntry::make('pricing_type_id')->label('Pricing Type')
                             ->state(fn (Cage $record) => $record->pricingType?->nama)
@@ -117,7 +117,7 @@ class CageResource extends Resource
                                 ? InboundOrderResource::getUrl('edit', ['record' => $record->inbound_id])
                                 : null)
                             ->openUrlInNewTab(),
-                        TextEntry::make('location.kode')->label('Lokasi Saat Ini')->placeholder('— (belum di-putaway / sudah keluar)'),
+                        TextEntry::make('location.kode')->label('Lokasi Saat Ini')->placeholder('— (belum diletakkan / sudah keluar)'),
                     ])->columns(3),
 
                 InfolistSection::make('Isi & Berat')

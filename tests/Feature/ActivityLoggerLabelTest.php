@@ -27,10 +27,10 @@ class ActivityLoggerLabelTest extends TestCase
         return [
             'inbound.buat_order' => ['inbound.buat_order', 'Buat Inbound Order'],
             'inbound.buat_cage' => ['inbound.buat_cage', 'Buat Cage'],
-            'putaway.scan' => ['putaway.scan', 'Scan Putaway'],
+            'putaway.scan' => ['putaway.scan', 'Konfirmasi Peletakan'],
             'outbound.buat_order' => ['outbound.buat_order', 'Buat Outbound Order'],
-            'outbound.pick' => ['outbound.pick', 'Scan Pick'],
-            'outbound.gate_out' => ['outbound.gate_out', 'Gate-Out'],
+            'outbound.pick' => ['outbound.pick', 'Konfirmasi Pengambilan'],
+            'outbound.gate_out' => ['outbound.gate_out', 'Konfirmasi Keluar Gudang'],
             'invoicing.generate' => ['invoicing.generate', 'Generate Invoice'],
         ];
     }

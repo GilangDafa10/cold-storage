@@ -39,7 +39,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="5" style="border: 1px solid #ccc; padding: 4px; text-align: center;">Belum ada barang yang discan pick untuk order ini.</td>
+                    <td colspan="5" style="border: 1px solid #ccc; padding: 4px; text-align: center;">Belum ada pengambilan barang yang dikonfirmasi untuk order ini.</td>
                 </tr>
             @endforelse
         </tbody>

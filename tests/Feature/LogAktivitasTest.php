@@ -83,7 +83,7 @@ class LogAktivitasTest extends TestCase
         // Filter select-nya render server-side sebagai bagian dari page
         // (bukan lazy-loaded) -- opsi "Scan Putaway" harus muncul, bukan
         // "putaway.scan" mentah.
-        $this->assertStringContainsString('Scan Putaway', $html);
+        $this->assertStringContainsString('Konfirmasi Peletakan', $html);
     }
 
     public function test_user_filter_narrows_results(): void

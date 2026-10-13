@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <div class="space-y-6">
         <x-barcode-scan-input
-            label="Scan barcode/QR cage di pintu keluar"
+            label="Pindai barcode/QR cage di pintu keluar"
             :status="$status"
             :message="$message"
         />
@@ -14,10 +14,10 @@
         <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
             <p class="mb-4 flex items-center gap-2 font-medium">
                 <x-heroicon-o-clock class="h-5 w-5" style="color: rgb(var(--warning-500));" />
-                Siap Gate-Out ({{ $this->pendingGateOuts->count() }})
+                Siap Keluar Gudang ({{ $this->pendingGateOuts->count() }})
             </p>
             @if ($this->pendingGateOuts->isEmpty())
-                <p class="text-sm text-gray-500">Tidak ada cage yang menunggu gate-out.</p>
+                <p class="text-sm text-gray-500">Tidak ada cage yang menunggu keluar gudang.</p>
             @else
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
@@ -27,7 +27,7 @@
                                 <th class="py-2 text-left font-medium text-gray-500">SKU</th>
                                 <th class="py-2 text-left font-medium text-gray-500">Pelanggan</th>
                                 <th class="py-2 text-left font-medium text-gray-500">No. Outbound Order</th>
-                                <th class="py-2 text-left font-medium text-gray-500">Dipick Jam</th>
+                                <th class="py-2 text-left font-medium text-gray-500">Diambil Jam</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
@@ -49,7 +49,7 @@
         @if ($recentGateOuts->isNotEmpty())
             <div>
                 {{-- Audit sistematis (2026-09-08): mb-3 TIDAK ADA di compiled CSS -- diganti mb-4. --}}
-                <h3 class="text-base font-semibold mb-4">Berhasil Gate-Out Sesi Ini</h3>
+                <h3 class="text-base font-semibold mb-4">Berhasil Keluar Gudang Sesi Ini</h3>
                 <div class="overflow-x-auto rounded-lg border border-gray-200">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50">

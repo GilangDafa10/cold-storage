@@ -84,7 +84,7 @@ class InboundOrderResource extends Resource
                     // tetap manual (mis. tandai 'draft').
                     ->disabled(fn (?InboundOrder $record) => $record && $record->cages()->exists())
                     ->helperText(fn (?InboundOrder $record) => $record && $record->cages()->exists()
-                        ? 'Otomatis: mengikuti status cage-cage di order ini (proses selama masih ada cage PENDING, selesai begitu semua sudah di-putaway).'
+                        ? 'Otomatis: mengikuti status cage di order ini (proses selama masih ada cage PENDING, selesai setelah semua peletakan dikonfirmasi).'
                         : null),
                 // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
                 // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer

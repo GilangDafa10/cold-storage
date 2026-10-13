@@ -4,7 +4,10 @@ namespace App\Filament\Resources\InboundOrderResource\RelationManagers;
 
 use App\CageStatus;
 use App\Filament\Resources\CageResource;
+use App\Filament\Support\InboundCageForm;
 use App\Models\Cage;
+use App\Services\CreateInboundCage;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -14,7 +17,8 @@ use Filament\Tables\Table;
  * cage" -- dari edit Inbound Order, sebelum ini tidak ada cara melihat
  * cage apa saja yang sudah dibuat untuk order ini, apalagi cetak ulang
  * labelnya, tanpa pindah ke Laporan Inbound/Stock by Location dulu.
- * Read-only (cage cuma dibuat lewat Penimbangan, bukan dari sini).
+ * Cage baru dibuat langsung dari workspace Inbound Order agar admin dapat
+ * menyelesaikan satu container tanpa berpindah menu.
  */
 class CagesRelationManager extends RelationManager
 {
@@ -51,7 +55,30 @@ class CagesRelationManager extends RelationManager
                         CageStatus::OUT => 'danger',
                     }),
             ])
-            ->headerActions([])
+            ->headerActions([
+                Tables\Actions\Action::make('tambahCage')
+                    ->label('Tambah Cage')
+                    ->icon('heroicon-o-plus')
+                    ->color('primary')
+                    ->slideOver()
+                    ->modalHeading('Tambah Cage')
+                    ->modalDescription(fn (): string => 'Inbound Order '.$this->getOwnerRecord()->no)
+                    ->modalSubmitActionLabel('Simpan Cage')
+                    ->form(fn (): array => InboundCageForm::schema($this->getOwnerRecord()))
+                    ->fillForm(fn (): array => [
+                        'pricing_type_id' => $this->getOwnerRecord()->customer?->default_pricing_type_id,
+                        'stock_status' => 'Normal',
+                    ])
+                    ->action(function (array $data): void {
+                        $cage = app(CreateInboundCage::class)->handle($this->getOwnerRecord(), $data);
+
+                        Notification::make()
+                            ->success()
+                            ->title('Cage berhasil dibuat')
+                            ->body("Cage {$cage->cageAsset->kode} siap dilanjutkan ke Konfirmasi Peletakan.")
+                            ->send();
+                    }),
+            ])
             ->actions([
                 Tables\Actions\Action::make('lihatDetail')
                     ->label('Detail')

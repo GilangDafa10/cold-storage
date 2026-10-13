@@ -56,9 +56,9 @@ class ScanPick extends Page
 
     protected static ?string $navigationGroup = 'Outbound';
 
-    protected static ?string $navigationLabel = 'Scan Pick';
+    protected static ?string $navigationLabel = 'Konfirmasi Pengambilan';
 
-    protected static ?string $title = 'Scan Pick';
+    protected static ?string $title = 'Konfirmasi Pengambilan';
 
     protected static string $view = 'filament.pages.scan-pick';
 
@@ -237,7 +237,7 @@ class ScanPick extends Page
 
         if (! $pick) {
             $this->step = 'cage';
-            $this->feedback('error', 'Cage ini sudah keburu discan di tempat lain untuk order tersebut.');
+            $this->feedback('error', 'Pengambilan cage ini sudah dikonfirmasi di perangkat lain untuk order tersebut.');
 
             return;
         }
@@ -312,9 +312,9 @@ class ScanPick extends Page
             $result = app(PartialPickService::class)->execute($pick, (int) $this->dusAktual, $grossBaruSisa, auth()->user());
         } catch (\RuntimeException $e) {
             $this->feedback('error', match ($e->getMessage()) {
-                'already-picked' => 'Cage ini sudah discan sebelumnya (kemungkinan scan dobel) — tidak diproses ulang.',
+                'already-picked' => 'Pengambilan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
                 'invalid-quantity' => 'Jumlah dus atau berat timbang ulang tidak valid.',
-                default => 'Gagal memproses pick, coba lagi.',
+                default => 'Gagal mengonfirmasi pengambilan, coba lagi.',
             });
             $this->resetFlow(keepMessage: true);
             unset($this->pendingPicks);
@@ -328,7 +328,7 @@ class ScanPick extends Page
             'at' => now(),
         ]);
 
-        $this->feedback('success', "Cage {$result->cage->cage_id}: {$result->dus_aktual} dus berhasil dipick.");
+        $this->feedback('success', "Pengambilan {$result->dus_aktual} dus dari cage {$result->cage->cage_id} berhasil dikonfirmasi.");
         $this->resetFlow(keepMessage: true);
         unset($this->pendingPicks);
     }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\InboundOrderResource;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\OutboundOrderResource\Pages\CreateOutboundOrder;
 use App\Models\ActivityLog;
@@ -31,7 +32,7 @@ class OrderActivityLogTest extends TestCase
 
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
 
-        Livewire::test(CreateInboundOrder::class)
+        $component = Livewire::test(CreateInboundOrder::class)
             ->fillForm([
                 'customer_id' => $customer->id,
                 'tanggal' => now()->toDateString(),
@@ -40,6 +41,7 @@ class OrderActivityLogTest extends TestCase
             ->assertHasNoFormErrors();
 
         $order = InboundOrder::firstOrFail();
+        $component->assertRedirect(InboundOrderResource::getUrl('edit', ['record' => $order]));
         $log = ActivityLog::where('aksi', 'inbound.buat_order')->where('tabel', 'inbound_orders')->where('record_id', $order->id)->first();
 
         $this->assertNotNull($log, 'pembuatan Inbound Order harus tercatat di activity_logs');

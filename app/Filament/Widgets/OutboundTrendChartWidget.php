@@ -52,7 +52,7 @@ class OutboundTrendChartWidget extends ChartWidget
 
     public function getDescription(): string
     {
-        return 'Outbound order dibuat vs pick yang selesai (sudah discan).';
+        return 'Outbound order dibuat dibanding pengambilan yang sudah dikonfirmasi.';
     }
 
     protected function getType(): string
@@ -87,7 +87,7 @@ class OutboundTrendChartWidget extends ChartWidget
                     'maxBarThickness' => 28,
                 ],
                 [
-                    'label' => 'Pick Selesai',
+                    'label' => 'Pengambilan Selesai',
                     'data' => $series['picks'],
                     'backgroundColor' => 'rgba(16, 185, 129, 0.85)',
                     'borderColor' => '#10B981',

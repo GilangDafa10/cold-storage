@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
+use App\Filament\Resources\InboundOrderResource;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\InboundOrder;
@@ -59,6 +60,11 @@ class Penimbangan extends Page implements HasForms
 
     protected static string $view = 'filament.pages.penimbangan';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     public ?array $data = [];
 
     /** Cage yang berhasil dibuat di sesi halaman ini — untuk link cetak label langsung. */
@@ -66,6 +72,15 @@ class Penimbangan extends Page implements HasForms
 
     public function mount(): void
     {
+        // Bookmark lama tetap hidup, tetapi alur operasional sekarang berada
+        // di halaman edit Inbound Order. Kondisi route membuat test komponen
+        // legacy tetap dapat memverifikasi aturan form selama masa transisi.
+        if (request()->routeIs('filament.*.pages.weighing')) {
+            $this->redirect(InboundOrderResource::getUrl('index'), navigate: true);
+
+            return;
+        }
+
         $this->recentCages = collect();
         $this->form->fill();
     }
@@ -490,7 +505,7 @@ class Penimbangan extends Page implements HasForms
         Notification::make()
             ->success()
             ->title('Cage berhasil dibuat')
-            ->body("Cage {$asset->kode} siap lanjut putaway.")
+            ->body("Cage {$asset->kode} siap dilanjutkan ke Konfirmasi Peletakan.")
             ->send();
 
         // Reset field per-cage, pertahankan Inbound Order (biasanya

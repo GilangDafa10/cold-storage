@@ -32,9 +32,9 @@ class ScanPutaway extends Page
     // "Inbound", lihat komentar lengkap di PutawayOverview.php.
     protected static ?string $navigationGroup = 'Inbound';
 
-    protected static ?string $navigationLabel = 'Scan Putaway';
+    protected static ?string $navigationLabel = 'Konfirmasi Peletakan';
 
-    protected static ?string $title = 'Scan Putaway';
+    protected static ?string $title = 'Konfirmasi Peletakan';
 
     protected static string $view = 'filament.pages.scan-putaway';
 
@@ -49,7 +49,7 @@ class ScanPutaway extends Page
 
     public function getSubheading(): string
     {
-        return 'Scan cage, lalu scan lokasi tujuan penyimpanan.';
+        return 'Pindai cage, lalu pindai atau pilih lokasi tujuan penyimpanan.';
     }
 
     /**
@@ -205,7 +205,7 @@ class ScanPutaway extends Page
         }
 
         if ($cage->status !== CageStatus::PENDING) {
-            $this->feedback('error', "Cage {$cage->cage_id} sudah diproses (status: {$cage->status->label()}), tidak bisa di-putaway lagi.");
+            $this->feedback('error', "Peletakan cage {$cage->cage_id} sudah dikonfirmasi (status: {$cage->status->label()}).");
 
             return;
         }
@@ -217,7 +217,7 @@ class ScanPutaway extends Page
         $this->step = 'location';
 
         $suggestionText = $suggestion ? "Lokasi disarankan: {$suggestion->kode}." : 'Tidak ada lokasi kosong tersedia — hubungi admin.';
-        $this->feedback('success', "Cage {$cage->cage_id} ({$cage->product->kode}) ditemukan. {$suggestionText} Scan/pilih lokasi.");
+        $this->feedback('success', "Cage {$cage->cage_id} ({$cage->product->kode}) ditemukan. {$suggestionText} Pindai atau pilih lokasi.");
     }
 
     protected function handleLocationScan(string $value): void
@@ -329,9 +329,9 @@ class ScanPutaway extends Page
             });
         } catch (\RuntimeException $e) {
             $this->feedback('error', match ($e->getMessage()) {
-                'already-processed' => 'Cage ini sudah di-putaway (kemungkinan scan dobel) — tidak disimpan ulang.',
-                'location-full' => 'Lokasi sudah keburu penuh oleh proses lain, scan lokasi lain.',
-                default => 'Gagal menyimpan putaway, coba lagi.',
+                'already-processed' => 'Peletakan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak disimpan ulang.',
+                'location-full' => 'Lokasi sudah penuh oleh proses lain. Pindai atau pilih lokasi lain.',
+                default => 'Gagal mengonfirmasi peletakan, coba lagi.',
             });
             $this->resetFlow(keepMessage: true);
 
@@ -345,7 +345,7 @@ class ScanPutaway extends Page
             'at' => now(),
         ]);
 
-        $this->feedback('success', "Cage {$cage->cage_id} berhasil disimpan di lokasi {$cage->location->kode}.");
+        $this->feedback('success', "Peletakan cage {$cage->cage_id} di lokasi {$cage->location->kode} berhasil dikonfirmasi.");
         $this->resetFlow(keepMessage: true);
     }
 

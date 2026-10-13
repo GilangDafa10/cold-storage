@@ -97,7 +97,7 @@ class StockByCustomerWidgetTest extends TestCase
         Livewire::test(StockByCustomerWidget::class)
             ->assertCanNotSeeTableRecords([$customer])
             ->assertSee('Total Berat di Rak per Pelanggan')
-            ->assertSee('Menunggu Putaway belum termasuk');
+            ->assertSee('Menunggu Peletakan belum termasuk');
     }
 
     /**

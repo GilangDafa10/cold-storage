@@ -84,11 +84,11 @@ class CustomerResource extends Resource
                     ->placeholder('Belum dipilih')
                     ->helperText('Cage baru customer ini otomatis memakai tipe ini di Penimbangan (bisa diganti per cage). Hanya tipe yang sudah punya tarif untuk customer ini yang tampil — atur tarif dulu di Master Tarif.'),
                 Forms\Components\Select::make('fifo_mode')
-                    ->label('Urutan Pick Otomatis')
+                    ->label('Urutan Pengambilan Otomatis')
                     ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $m) => [$m->value => $m->label()]))
                     ->default(FifoMode::FIFO->value)
                     ->required()
-                    ->helperText('Cage PARTIAL (sisa pick sebelumnya) & cage yang sudah lewat expiry tetap mengikuti aturan yang sama di kedua mode -- ini cuma menentukan urutan cage yang MASIH eligible.'),
+                    ->helperText('Cage PARTIAL (sisa pengambilan sebelumnya) dan cage yang sudah lewat expiry tetap mengikuti aturan yang sama di kedua mode — pengaturan ini hanya menentukan urutan cage yang masih eligible.'),
             ]);
     }
 
@@ -110,7 +110,7 @@ class CustomerResource extends Resource
                     ->label('Telepon')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('fifo_mode')
-                    ->label('Urutan Pick')
+                    ->label('Urutan Pengambilan')
                     ->badge()
                     ->formatStateUsing(fn (FifoMode $state) => $state->label())
                     ->color(fn (FifoMode $state) => $state === FifoMode::FEFO ? 'warning' : 'gray'),

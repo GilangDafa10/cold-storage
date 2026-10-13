@@ -17,10 +17,10 @@ enum CageStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::PENDING => 'Menunggu Putaway',
+            self::PENDING => 'Menunggu Peletakan',
             self::STORED => 'Tersimpan',
             self::PARTIAL => 'Sebagian Diambil',
-            self::PICKED => 'Sudah Dipick',
+            self::PICKED => 'Sudah Diambil',
             self::OUT => 'Keluar',
         };
     }

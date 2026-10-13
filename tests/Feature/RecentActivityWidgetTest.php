@@ -27,8 +27,8 @@ class RecentActivityWidgetTest extends TestCase
         // teks yang SUNGGUHAN dirender ke user sekarang.
         Livewire::test(RecentActivityWidget::class)
             ->assertOk()
-            ->assertSee('Scan Putaway')
-            ->assertSeeInOrder(['Scan Putaway', 'Buat Cage']);
+            ->assertSee('Konfirmasi Peletakan')
+            ->assertSeeInOrder(['Konfirmasi Peletakan', 'Buat Cage']);
     }
 
     /**

@@ -21,4 +21,9 @@ class CreateInboundOrder extends CreateRecord
     {
         ActivityLogger::record('inbound.buat_order', 'inbound_orders', $this->record->id);
     }
+
+    protected function getRedirectUrl(): string
+    {
+        return InboundOrderResource::getUrl('edit', ['record' => $this->record]);
+    }
 }

@@ -59,10 +59,10 @@ class ActivityLogger
         return match ($aksi) {
             'inbound.buat_order' => 'Buat Inbound Order',
             'inbound.buat_cage' => 'Buat Cage',
-            'putaway.scan' => 'Scan Putaway',
+            'putaway.scan' => 'Konfirmasi Peletakan',
             'outbound.buat_order' => 'Buat Outbound Order',
-            'outbound.pick' => 'Scan Pick',
-            'outbound.gate_out' => 'Gate-Out',
+            'outbound.pick' => 'Konfirmasi Pengambilan',
+            'outbound.gate_out' => 'Konfirmasi Keluar Gudang',
             'invoicing.generate' => 'Generate Invoice',
             'invoicing.ubah_status' => 'Ubah Status Invoice',
             default => $aksi,
