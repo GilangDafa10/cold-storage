@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\CageStatus;
-use App\FifoMode;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\OutboundLine;
@@ -13,37 +12,16 @@ use App\Models\Product;
 use Illuminate\Support\Collection;
 
 /**
- * FIFO per kombinasi customer_id + product_id (RULES.md §7), dengan cage
- * PARTIAL (sisa dari pick sebelumnya) sebagai prioritas teratas, di atas
- * urutan tgl_masuk (AGENTS-developer-B.md §4 poin 8) -- bukan cuma
- * tgl_masuk polos, cage sisa selalu didahulukan.
- *
- * Revisi lanjutan #2 & #3 (2026-09-23, acceptance checklist §18): cage
- * yang SUDAH lewat expiry TIDAK BOLEH terpilih otomatis di sini sama
- * sekali -- cuma bisa keluar lewat override manual + alasan
- * (App\Filament\Pages\PickList action `override`, TIDAK disentuh di
- * service ini, sengaja tetap mengizinkan pilih cage manapun termasuk
- * yang expired). `expiry_date` NULL dianggap "tidak pernah expired"
- * (kolom ini opsional saat Penimbangan, prd.md tidak mewajibkannya) --
- * cage begitu tetap boleh terpilih otomatis seperti biasa.
- *
- * Revisi lanjutan #4 (2026-09-23): urutan SEKUNDER (setelah PARTIAL-
- * priority) sekarang ikut `customers.fifo_mode` -- FIFO (tgl_masuk,
- * default & perilaku lama, tidak berubah untuk customer manapun yang
- * belum diubah settingnya) atau FEFO (expiry_date terdekat). Item #2 & #3
- * di atas TIDAK terpengaruh mode ini sama sekali -- cage expired tetap
- * selalu dikecualikan, cage PARTIAL tetap selalu didahulukan, di kedua
- * mode.
+ * Mengurutkan stok eligible per customer dan produk berdasarkan kelompok
+ * umur. Kelompok tertua selalu didahulukan; di dalam kelompok, cage yang
+ * paling akhir diletakkan dianggap paling mudah diambil.
  */
 class FifoService
 {
     /**
      * Urutan cage yang tersedia untuk pick, customer+produk tertentu.
-     * PARTIAL dulu (cage sisa), baru STORED -- di antara keduanya,
-     * diurutkan tgl_masuk (mode FIFO) atau expiry_date (mode FEFO)
-     * mengikuti `customers.fifo_mode`. Query yang sama dipakai
-     * generatePickList() dan bisa dipanggil langsung untuk
-     * preview/testing tanpa efek samping.
+     * Mode efektif berasal dari override produk, lalu pengaturan customer.
+     * PARTIAL hanya menjadi pemecah seri setelah kelompok dan placed_at.
      *
      * Cage yang `expiry_date`-nya sudah lewat hari ini DIKECUALIKAN dari
      * daftar ini (item #3, berlaku di KEDUA mode) -- kalau itu bikin
@@ -55,28 +33,89 @@ class FifoService
      */
     public function availableCagesFifoOrder(int $customerId, int $productId): Collection
     {
-        $fifoMode = Customer::find($customerId)?->fifo_mode ?? FifoMode::FIFO;
+        return $this->pickPlan($customerId, $productId)['cages'];
+    }
 
-        return Cage::query()
+    /**
+     * @return array{
+     *     cages: Collection<int, Cage>,
+     *     reasons: array<int, string>,
+     *     blocked: null|array{group_key: string, group_label: string, blocked_dus: int, cage_ids: array<int, int>}
+     * }
+     */
+    public function pickPlan(int $customerId, int $productId): array
+    {
+        $customer = Customer::findOrFail($customerId);
+        $product = Product::findOrFail($productId);
+        $grouping = app(FifoGroupingService::class);
+        $accessibility = app(StackAccessibilityService::class);
+        $mode = $grouping->effectiveMode($customer, $product);
+
+        $candidates = Cage::query()
             ->where('customer_id', $customerId)
             ->where('product_id', $productId)
             ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
+            ->where('jumlah_dus_sisa', '>', 0)
             ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', today()))
-            ->orderByRaw("CASE WHEN status = '".CageStatus::PARTIAL->value."' THEN 0 ELSE 1 END")
-            ->when(
-                $fifoMode === FifoMode::FEFO,
-                // NULLS LAST ditulis eksplisit lewat CASE, bukan
-                // mengandalkan perilaku default urutan NULL tiap driver
-                // DB (Postgres production: NULLS LAST default untuk ASC;
-                // SQLite yang dipakai test suite: NULLS FIRST) -- beda
-                // driver beda hasil kalau dibiarkan implisit, persis kelas
-                // bug yang sama seperti insiden lockForUpdate()+aggregate
-                // sebelumnya (PROGRESS.md, generate massal Cage Asset).
-                fn ($q) => $q->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END')->orderBy('expiry_date'),
-                fn ($q) => $q->orderBy('tgl_masuk'),
-            )
-            ->orderBy('id')
-            ->get();
+            ->with(['customer', 'product', 'inboundOrder', 'location', 'cageAsset'])
+            ->get()
+            ->sort(function (Cage $a, Cage $b) use ($grouping, $mode): int {
+                $groupA = $grouping->metadata($a, $mode);
+                $groupB = $grouping->metadata($b, $mode);
+
+                return ($groupA['order'] <=> $groupB['order']) ?: ($a->id <=> $b->id);
+            })
+            ->values();
+
+        $stacks = $accessibility->buildStacks($candidates);
+        $ordered = collect();
+        $reasons = [];
+        $blocked = null;
+        $removedAtLocation = [];
+
+        $groups = $candidates->groupBy(fn (Cage $cage) => $grouping->metadata($cage, $mode)['key']);
+
+        foreach ($groups as $groupCages) {
+            $remaining = $groupCages->keyBy('id');
+
+            while ($remaining->isNotEmpty()) {
+                $accessible = $remaining->filter(fn (Cage $cage) => $accessibility->isAccessible($cage, $stacks));
+
+                if ($accessible->isEmpty()) {
+                    break;
+                }
+
+                /** @var Cage $next */
+                $next = $accessibility->sortAccessible($accessible)->first();
+                $ordered->push($next);
+                $reasons[$next->id] = $accessibility->selectionReason(
+                    $next,
+                    ($removedAtLocation[$next->location_id] ?? 0) > 0,
+                );
+
+                $accessibility->removeTop($next, $stacks);
+                $removedAtLocation[$next->location_id] = ($removedAtLocation[$next->location_id] ?? 0) + 1;
+                $remaining->forget($next->id);
+            }
+
+            if ($remaining->isNotEmpty()) {
+                $metadata = $grouping->metadata($remaining->first(), $mode);
+                $blocked = [
+                    'group_key' => $metadata['key'],
+                    'group_label' => $metadata['label'],
+                    'blocked_dus' => (int) $remaining->sum('jumlah_dus_sisa'),
+                    'cage_ids' => $remaining->keys()->map(fn ($id) => (int) $id)->values()->all(),
+                ];
+
+                break;
+            }
+        }
+
+        return [
+            'cages' => $ordered->values(),
+            'reasons' => $reasons,
+            'blocked' => $blocked,
+        ];
     }
 
     /**
@@ -131,9 +170,9 @@ class FifoService
      * saat menghitung sisa kebutuhan -- supaya generate ulang tidak
      * dobel-alokasi dus yang sudah benar-benar diambil.
      *
-     * @return array{lines: array<int, array{outbound_line_id: int, target_dus: int, allocated_dus: int, shortage_dus: int}>}
-     *                                                                                                                        shortage_dus > 0 artinya stock cage tidak cukup memenuhi
-     *                                                                                                                        target -- pick list tetap dibuat semaksimal cage yang ada.
+     * @return array{lines: array<int, array{outbound_line_id: int, target_dus: int, allocated_dus: int, shortage_dus: int, fifo_warning: ?string}>}
+     *                                                                                                                                               shortage_dus > 0 artinya stock cage tidak cukup memenuhi
+     *                                                                                                                                               target -- pick list tetap dibuat semaksimal cage yang ada.
      */
     public function generatePickList(OutboundOrder $order): array
     {
@@ -147,11 +186,12 @@ class FifoService
     }
 
     /**
-     * @return array{outbound_line_id: int, target_dus: int, allocated_dus: int, shortage_dus: int}
+     * @return array{outbound_line_id: int, target_dus: int, allocated_dus: int, shortage_dus: int, fifo_warning: ?string}
      */
     protected function generateForLine(OutboundLine $line): array
     {
         $line->picks()->whereNull('picked_at')->delete();
+        $line->update(['fifo_warning' => null]);
 
         $product = $line->product;
         $targetDus = $this->targetDus($product, (float) $line->qty_diminta, $line->uom);
@@ -160,7 +200,9 @@ class FifoService
         $remaining = max(0, $targetDus - $alreadyPicked);
         $allocated = $alreadyPicked;
 
-        foreach ($this->availableCagesFifoOrder($line->outboundOrder->customer_id, $product->id) as $cage) {
+        $plan = $this->pickPlan($line->outboundOrder->customer_id, $product->id);
+
+        foreach ($plan['cages'] as $cage) {
             if ($remaining <= 0) {
                 break;
             }
@@ -176,10 +218,18 @@ class FifoService
                 'outbound_line_id' => $line->id,
                 'cage_id' => $cage->id,
                 'dus_rencana' => $dusFromThisCage,
+                'fifo_selection_reason' => $plan['reasons'][$cage->id],
+                ...app(FifoGroupingService::class)->snapshot($cage),
             ]);
 
             $remaining -= $dusFromThisCage;
             $allocated += $dusFromThisCage;
+        }
+
+        $warning = null;
+        if ($remaining > 0 && $plan['blocked']) {
+            $warning = "Kelompok {$plan['blocked']['group_label']} masih memiliki {$plan['blocked']['blocked_dus']} dus, tetapi cage yang tersisa terhalang. Kelompok yang lebih baru tidak dipilih.";
+            $line->update(['fifo_warning' => $warning]);
         }
 
         return [
@@ -187,6 +237,7 @@ class FifoService
             'target_dus' => $targetDus,
             'allocated_dus' => $allocated,
             'shortage_dus' => max(0, $remaining),
+            'fifo_warning' => $warning,
         ];
     }
 }

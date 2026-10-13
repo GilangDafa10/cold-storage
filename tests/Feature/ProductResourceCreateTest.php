@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\FifoMode;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Models\Customer;
@@ -68,6 +69,24 @@ class ProductResourceCreateTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('products', ['kode' => 'SKU1', 'pallet_denomination' => 40]);
+    }
+
+    public function test_optional_fifo_override_is_saved_via_resource_form(): void
+    {
+        $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'kode' => 'SKU-FIFO',
+                'deskripsi' => 'Produk FIFO Ketat',
+                'uom' => 'dus',
+                'fifo_mode' => FifoMode::STRICT->value,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(FifoMode::STRICT, Product::where('kode', 'SKU-FIFO')->firstOrFail()->fifo_mode);
     }
 
     public function test_create_inbound_order_via_resource_form_works_with_relationship_select(): void

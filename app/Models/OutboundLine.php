@@ -16,6 +16,7 @@ class OutboundLine extends Model
         'product_id',
         'qty_diminta',
         'uom',
+        'fifo_warning',
     ];
 
     protected function casts(): array

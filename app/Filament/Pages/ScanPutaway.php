@@ -308,6 +308,7 @@ class ScanPutaway extends Page
                 $freshCage->update([
                     'status' => CageStatus::STORED,
                     'location_id' => $locationId,
+                    'placed_at' => now(),
                 ]);
 
                 // Revisi P3-9: nomor Code dibuat sekarang (lokasi baru

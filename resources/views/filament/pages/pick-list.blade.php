@@ -70,6 +70,17 @@
                 — Status: {{ ucfirst($this->outboundOrder->status) }}
             </div>
 
+            @if ($this->fifoWarnings->isNotEmpty())
+                <div class="space-y-2" role="alert">
+                    @foreach ($this->fifoWarnings as $line)
+                        <div class="rounded-lg p-4 text-sm" style="border: 1px solid rgb(252 211 77); background: rgb(255 251 235); color: rgb(146 64 14);">
+                            <span class="font-semibold">SKU {{ $line->product->kode }}:</span>
+                            {{ $line->fifo_warning }}
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
             {{ $this->table }}
         @else
             <p class="text-sm text-gray-500">Ketik nomor order atau nama pelanggan untuk cari Outbound Order-nya.</p>

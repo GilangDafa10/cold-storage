@@ -21,7 +21,8 @@ use App\Models\ActivityLog;
  * sisi (A & B) SUDAH terhubung — catatan lama di komentar ini yang
  * bilang sisi B "belum dihubungkan" sudah tidak akurat, diperbaiki di
  * sini supaya tidak dikutip lagi jadi stale claim di tempat lain (sempat
- * kejadian — lihat RecentActivityWidget).
+ * kejadian — lihat RecentActivityWidget). Override Cage Pick List dicatat
+ * sebagai `outbound.override_cage`.
  *
  * **Konvensi penamaan `aksi`**: `{modul}.{kata_kerja}`, huruf kecil,
  * dipisah titik — mis. `inbound.buat_cage`, `putaway.scan`. Konsisten
@@ -46,7 +47,7 @@ class ActivityLogger
      * (`inbound.buat_order`, `putaway.scan`, dst) -- kelas masalah yang
      * sama dengan B9 yang sudah lebih dulu diperbaiki di tempat lain
      * (status enum InboundOrder/OutboundOrder, format*Label() masing-
-     * masing), tinggal diterapkan di sini. Daftar di bawah PERSIS 7 kode
+     * masing), tinggal diterapkan di sini. Daftar di bawah memuat kode
      * yang benar-benar dipakai (lihat docblock class ini di atas untuk
      * daftar lengkap & titik pemanggilannya) -- default fallback tetap
      * menampilkan kode aslinya apa adanya kalau ada kode baru yang belum
@@ -62,6 +63,7 @@ class ActivityLogger
             'putaway.scan' => 'Konfirmasi Peletakan',
             'outbound.buat_order' => 'Buat Outbound Order',
             'outbound.pick' => 'Konfirmasi Pengambilan',
+            'outbound.override_cage' => 'Override Cage Pick List',
             'outbound.gate_out' => 'Konfirmasi Keluar Gudang',
             'invoicing.generate' => 'Generate Invoice',
             'invoicing.ubah_status' => 'Ubah Status Invoice',

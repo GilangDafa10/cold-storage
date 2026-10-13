@@ -70,9 +70,6 @@ class CustomerResource extends Resource
                     ->maxLength(255),
                 // Billing C6: biaya Plug In / Overtime / Handling In-Out sekarang tarif bertipe
                 // Transaction di Master Tarif (per customer), bukan kolom di form ini.
-                // Revisi lanjutan #4 (2026-09-23): urutan pick otomatis
-                // per customer -- FIFO (default, perilaku lama) atau FEFO.
-                // Lihat App\FifoMode & FifoService::availableCagesFifoOrder().
                 // Billing C5 (KB3): default pricing type untuk cage BARU customer ini
                 // (dipilih per cage saat Penimbangan). Hanya tipe storage yang sudah
                 // punya rate card customer ini.
@@ -86,9 +83,9 @@ class CustomerResource extends Resource
                 Forms\Components\Select::make('fifo_mode')
                     ->label('Urutan Pengambilan Otomatis')
                     ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $m) => [$m->value => $m->label()]))
-                    ->default(FifoMode::FIFO->value)
+                    ->default(FifoMode::CALENDAR_WEEK->value)
                     ->required()
-                    ->helperText('Cage PARTIAL (sisa pengambilan sebelumnya) dan cage yang sudah lewat expiry tetap mengikuti aturan yang sama di kedua mode — pengaturan ini hanya menentukan urutan cage yang masih eligible.'),
+                    ->helperText('Default pelanggan. Produk dapat memiliki override sendiri; jika kosong, aturan ini yang digunakan.'),
             ]);
     }
 

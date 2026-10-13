@@ -64,6 +64,7 @@ class ScanPutawayTest extends TestCase
         $this->cage->refresh();
         $this->assertEquals(CageStatus::STORED, $this->cage->status);
         $this->assertEquals($this->suggested->id, $this->cage->location_id);
+        $this->assertNotNull($this->cage->placed_at);
     }
 
     public function test_scan_cage_then_different_location_requires_reason(): void

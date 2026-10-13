@@ -8,12 +8,14 @@ use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Location;
 use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\FifoGroupingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -59,6 +61,11 @@ class PickListTest extends TestCase
         unset($overrides['cage_id'], $overrides['barcode']);
 
         $cageAsset = CageAsset::create(['kode' => $kode, 'barcode' => $barcode, 'pallet_type_id' => $this->palletType->id]);
+        $location = Location::create([
+            'kode' => "PICK-L{$seq}",
+            'chamber' => 'PICK',
+            'level' => (string) $seq,
+        ]);
 
         return Cage::create(array_merge([
             'cage_asset_id' => $cageAsset->id,
@@ -74,6 +81,8 @@ class PickListTest extends TestCase
             'lot_no' => 'LOT1',
             'status' => CageStatus::STORED->value,
             'tgl_masuk' => now()->subDays(5),
+            'location_id' => $location->id,
+            'placed_at' => now(),
         ], $overrides));
     }
 
@@ -104,6 +113,55 @@ class PickListTest extends TestCase
         $pick->refresh();
         $this->assertSame($otherCage->id, $pick->cage_id);
         $this->assertSame('Cage FIFO rusak, dipindah manual', $pick->alasan_override);
+        $this->assertSame('Override manual: Cage FIFO rusak, dipindah manual', $pick->fifo_selection_reason);
+        $this->assertSame(app(FifoGroupingService::class)->snapshot($otherCage), $pick->only([
+            'fifo_mode_snapshot',
+            'fifo_group_key',
+            'fifo_group_label',
+        ]));
+        $this->assertDatabaseHas('activity_logs', [
+            'aksi' => 'outbound.override_cage',
+            'tabel' => 'picks',
+            'record_id' => $pick->id,
+        ]);
+    }
+
+    public function test_generated_group_label_is_visible_in_pick_list(): void
+    {
+        $component = Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->call('generate');
+
+        $pick = Pick::where('outbound_id', $this->order->id)->firstOrFail();
+
+        $this->assertNotNull($pick->fifo_group_label);
+        $this->assertNotNull($pick->fifo_selection_reason);
+        $component->assertSee($pick->fifo_group_label);
+        $component->assertSee($pick->fifo_selection_reason);
+    }
+
+    public function test_blocked_oldest_group_warning_persists_after_reload(): void
+    {
+        $old = Cage::firstOrFail();
+        $old->update([
+            'tgl_masuk' => '2026-10-05',
+            'placed_at' => '2026-10-05 08:00:00',
+        ]);
+        $this->makeCage([
+            'cage_id' => 'CG-BLOCKER',
+            'tgl_masuk' => '2026-10-13',
+            'placed_at' => '2026-10-13 08:00:00',
+            'location_id' => $old->location_id,
+        ]);
+
+        Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->call('generate')
+            ->assertSee('Kelompok yang lebih baru tidak dipilih');
+
+        $this->assertDatabaseCount('picks', 0);
+        $this->assertNotNull(OutboundLine::firstOrFail()->fifo_warning);
+
+        Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->assertSee('Kelompok yang lebih baru tidak dipilih');
     }
 
     public function test_berat_column_shows_estimate_before_pick_and_actual_after(): void

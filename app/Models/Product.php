@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\FifoMode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,7 @@ class Product extends Model
         'berat_per_dus',
         'uom',
         'pallet_denomination',
+        'fifo_mode',
     ];
 
     protected function casts(): array
@@ -26,6 +28,7 @@ class Product extends Model
         return [
             'berat_per_dus' => 'decimal:2',
             'pallet_denomination' => 'integer',
+            'fifo_mode' => FifoMode::class,
         ];
     }
 

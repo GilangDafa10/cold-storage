@@ -18,7 +18,7 @@ class ActivityLoggerLabelTest extends TestCase
     /** @return array<string, array{0: string, 1: string}> */
     public static function knownActionCodesProvider(): array
     {
-        // Ketujuh kode ini PERSIS yang benar-benar dipanggil di app
+        // Kode-kode ini PERSIS yang benar-benar dipanggil di app
         // (dicek langsung via grep ActivityLogger::record, lihat docblock
         // ActivityLogger) -- kalau ada kode baru ditambah nanti tanpa
         // update label(), fallback default-nya (kode aslinya apa adanya)
@@ -30,6 +30,7 @@ class ActivityLoggerLabelTest extends TestCase
             'putaway.scan' => ['putaway.scan', 'Konfirmasi Peletakan'],
             'outbound.buat_order' => ['outbound.buat_order', 'Buat Outbound Order'],
             'outbound.pick' => ['outbound.pick', 'Konfirmasi Pengambilan'],
+            'outbound.override_cage' => ['outbound.override_cage', 'Override Cage Pick List'],
             'outbound.gate_out' => ['outbound.gate_out', 'Konfirmasi Keluar Gudang'],
             'invoicing.generate' => ['invoicing.generate', 'Generate Invoice'],
         ];

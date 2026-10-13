@@ -1,7 +1,7 @@
 # Desain Epic 3 — FIFO dengan Toleransi
 
 Tanggal: 13 Oktober 2026
-Status: Disetujui untuk perencanaan implementasi
+Status: Diimplementasikan
 
 ## Tujuan
 

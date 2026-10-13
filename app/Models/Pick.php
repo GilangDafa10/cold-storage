@@ -24,6 +24,10 @@ class Pick extends Model
         'gateout_by',
         'gateout_at',
         'alasan_override',
+        'fifo_mode_snapshot',
+        'fifo_group_key',
+        'fifo_group_label',
+        'fifo_selection_reason',
     ];
 
     protected function casts(): array

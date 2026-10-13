@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\FifoMode;
 use App\Filament\Resources\ProductResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Product;
@@ -77,6 +78,11 @@ class ProductResource extends Resource
                     ->integer()
                     ->minValue(1)
                     ->suffix('dus/palet'),
+                Forms\Components\Select::make('fifo_mode')
+                    ->label('Override Urutan Pengambilan')
+                    ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $mode) => [$mode->value => $mode->label()]))
+                    ->placeholder('Ikuti pengaturan pelanggan')
+                    ->helperText('Opsional. Jika kosong, produk mengikuti aturan pada Master Pelanggan.'),
             ]);
     }
 
@@ -110,6 +116,12 @@ class ProductResource extends Resource
                     ->suffix(' dus/palet')
                     ->placeholder('—')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('fifo_mode')
+                    ->label('Override Pengambilan')
+                    ->badge()
+                    ->formatStateUsing(fn (?FifoMode $state) => $state?->label() ?? 'Ikuti Pelanggan')
+                    ->placeholder('Ikuti Pelanggan')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
