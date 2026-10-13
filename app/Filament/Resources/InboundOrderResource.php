@@ -27,6 +27,11 @@ class InboundOrderResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Inbound Order';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     // UI redesign — global search topbar (2026-09-02): lihat catatan
     // panjang di CageResource soal kenapa ini perlu di-set eksplisit.
     protected static ?string $recordTitleAttribute = 'no';

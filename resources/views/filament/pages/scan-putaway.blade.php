@@ -1,5 +1,7 @@
 <x-filament-panels::page>
     <div class="space-y-6">
+        <x-inbound-tabs active="putaway" />
+
         {{-- Info cage yang sedang diproses --}}
         @if ($this->scannedCage)
             {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh):

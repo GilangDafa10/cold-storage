@@ -10,6 +10,8 @@ class ListInboundOrders extends ListRecords
 {
     protected static string $resource = InboundOrderResource::class;
 
+    protected static string $view = 'filament.resources.inbound-order-resource.pages.list-inbound-orders';
+
     protected function getHeaderActions(): array
     {
         return [

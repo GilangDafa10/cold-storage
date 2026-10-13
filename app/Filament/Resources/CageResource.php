@@ -51,6 +51,11 @@ class CageResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Cage';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     // UI redesign — global search topbar (2026-09-02): default Filament
     // $recordTitleAttribute null di semua Resource kita (belum pernah
     // di-set), jadi getGloballySearchableAttributes() bawaan selalu balik
