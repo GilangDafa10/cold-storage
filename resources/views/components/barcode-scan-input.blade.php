@@ -41,13 +41,54 @@
              decodeCanvas(): BarcodeDetector bawaan browser (Chrome
              Android) -> ZXing (1D + QR, browser tanpa BarcodeDetector)
              -> jsQR (cadangan QR terakhir). --}}
-        <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+        <script data-navigate-once src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+        <script data-navigate-once src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
     @endpush
 @endonce
 
 <div
     x-data="{
+        destroyed: false,
+        ownedTimers: new Set(),
+        cameraFrame: null,
+        cameraGeneration: 0,
+        galleryUrl: null,
+        later(callback, delay) {
+            if (this.destroyed) return null;
+            const timer = setTimeout(() => {
+                this.ownedTimers.delete(timer);
+                if (!this.destroyed) callback();
+            }, delay);
+            this.ownedTimers.add(timer);
+            return timer;
+        },
+        cancelTimer(timer) {
+            clearTimeout(timer);
+            this.ownedTimers.delete(timer);
+        },
+        nextCameraFrame() {
+            if (this.destroyed || !this.cameraOpen) return;
+            cancelAnimationFrame(this.cameraFrame);
+            this.cameraFrame = requestAnimationFrame(() => {
+                this.cameraFrame = null;
+                if (!this.destroyed) this.tickCamera();
+            });
+        },
+        focusInput() {
+            if (!this.destroyed && !this.cameraOpen) this.$refs.scanInput?.focus();
+        },
+        destroy() {
+            this.destroyed = true;
+            this.stopEarlyKeyCapture();
+            this.earlyCaptureBuffer = '';
+            this.ownedTimers.forEach(timer => clearTimeout(timer));
+            this.ownedTimers.clear();
+            this.closeCamera();
+            if (this.audioCtx) this.audioCtx.close()?.catch(() => {});
+            this.audioCtx = null;
+            if (this.galleryUrl) URL.revokeObjectURL(this.galleryUrl);
+            this.galleryUrl = null;
+        },
         lastScanned: null,
         lastScannedAt: 0,
         earlyCaptureBuffer: '',
@@ -89,6 +130,8 @@
         // membajak ketikan user yang genuinely sedang mengisi field
         // lain).
         startEarlyKeyCapture() {
+            if (this.destroyed) return;
+            this.stopEarlyKeyCapture();
             this.earlyCaptureHandler = (e) => {
                 const active = document.activeElement;
 
@@ -122,7 +165,7 @@
             };
 
             document.addEventListener('keydown', this.earlyCaptureHandler);
-            setTimeout(() => this.stopEarlyKeyCapture(), 5000);
+            this.later(() => this.stopEarlyKeyCapture(), 5000);
         },
         stopEarlyKeyCapture() {
             if (this.earlyCaptureHandler) {
@@ -146,6 +189,7 @@
         noResponse: false,
         responseTimer: null,
         sendScan(v) {
+            if (this.destroyed) return;
             if (!navigator.onLine) {
                 this.offline = true;
                 this.failScan(v);
@@ -153,24 +197,25 @@
             }
             this.pendingScan = v;
             this.noResponse = false;
-            clearTimeout(this.responseTimer);
-            this.responseTimer = setTimeout(() => {
+            this.cancelTimer(this.responseTimer);
+            this.responseTimer = this.later(() => {
                 if (this.pendingScan === v) this.noResponse = true;
             }, 10000);
             const p = $wire.scan(v);
             if (p && p.catch) p.catch(() => this.failScan(v));
         },
         failScan(v) {
+            if (this.destroyed) return;
             this.pendingScan = v;
             this.noResponse = true;
             // Guard 1,5 detik jangan menolak scan ulang nilai yang sama.
             this.lastScanned = null;
-            clearTimeout(this.responseTimer);
+            this.cancelTimer(this.responseTimer);
         },
         confirmed() {
             this.pendingScan = null;
             this.noResponse = false;
-            clearTimeout(this.responseTimer);
+            this.cancelTimer(this.responseTimer);
         },
         resend() {
             const v = this.pendingScan;
@@ -221,6 +266,7 @@
         // handler async, beda dari context yang baru lahir di luar
         // gesture.
         ensureAudioContext() {
+            if (this.destroyed) return null;
             if (!this.audioCtx) {
                 const Ctx = window.AudioContext || window.webkitAudioContext;
                 if (!Ctx) return null;
@@ -246,6 +292,7 @@
             } catch (e) {}
         },
         submit(el) {
+            if (this.destroyed) return;
             const v = el.value.trim();
             el.value = '';
             if (!v) return;
@@ -265,27 +312,41 @@
             this.ensureAudioContext();
             this.sendScan(v);
         },
-        async listCameras() {
+        async listCameras(generation) {
+            let permissionStream = null;
             try {
                 // Pastikan permission kamera sudah diberikan supaya label kamera tersedia.
-                await navigator.mediaDevices.getUserMedia({ video: true });
+                permissionStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                permissionStream.getTracks().forEach(t => t.stop());
+                permissionStream = null;
+                if (this.destroyed || generation !== this.cameraGeneration) return;
                 const devices = await navigator.mediaDevices.enumerateDevices();
+                if (this.destroyed || generation !== this.cameraGeneration) return;
                 this.cameras = devices.filter(d => d.kind === 'videoinput').map((d, i) => ({
                     id: d.deviceId,
                     label: d.label || `Kamera ${i + 1}`,
                     facing: (d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('belakang')) ? 'environment' : 'user'
                 }));
             } catch (err) {
-                this.cameras = [];
+                if (!this.destroyed && generation === this.cameraGeneration) this.cameras = [];
+            } finally {
+                permissionStream?.getTracks().forEach(t => t.stop());
             }
         },
         async openCamera() {
+            if (this.destroyed || this.cameraOpen) return;
+            const generation = ++this.cameraGeneration;
             this.scanError = null;
             this.cameraOpen = true;
-            await this.listCameras();
+            await this.listCameras(generation);
+            if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) return;
             await this.startStream();
         },
         async startStream() {
+            if (this.destroyed || !this.cameraOpen) return;
+            const generation = ++this.cameraGeneration;
+            cancelAnimationFrame(this.cameraFrame);
+            this.decoding = false;
             this.scanning = false;
             if (this.videoStream) {
                 this.videoStream.getTracks().forEach(t => t.stop());
@@ -300,27 +361,40 @@
             }
 
             try {
-                this.videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) {
+                    stream.getTracks().forEach(t => t.stop());
+                    return;
+                }
+                this.videoStream = stream;
                 this.$refs.videoEl.srcObject = this.videoStream;
-                this.$refs.videoEl.play();
+                await this.$refs.videoEl.play();
+                if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) return;
                 this.tickCamera();
             } catch (err) {
+                if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) return;
                 this.scanError = 'Tidak bisa mengakses kamera: ' + (err.message || err.name);
                 // Kalau gagal pakai kamera pilihan, coba fallback ke default.
                 if (this.selectedCameraId) {
                     this.selectedCameraId = null;
                     this.preferredFacing = 'environment';
-                    setTimeout(() => this.startStream(), 300);
+                    this.later(() => {
+                        if (generation === this.cameraGeneration) this.startStream();
+                    }, 300);
                 }
             }
         },
         closeCamera() {
+            ++this.cameraGeneration;
+            cancelAnimationFrame(this.cameraFrame);
+            this.cameraFrame = null;
             this.cameraOpen = false;
             this.scanning = false;
             if (this.videoStream) {
                 this.videoStream.getTracks().forEach(t => t.stop());
                 this.videoStream = null;
             }
+            if (this.$refs.videoEl) this.$refs.videoEl.srcObject = null;
             // Optional chaining (2026-09-08, temuan live-test production):
             // komponen shared ini bisa saja sudah tidak ada lagi di DOM
             // begitu $nextTick jalan -- Livewire component pemanggil
@@ -335,7 +409,7 @@
             // komentar di dalam x-data WAJIB kutip satu, bukan kutip dua
             // -- lihat insiden 2026-09-08 di riwayat commit kalau lupa
             // kenapa.
-            this.$nextTick(() => this.$refs.scanInput?.focus());
+            this.$nextTick(() => this.focusInput());
         },
         switchFacing() {
             // Kalau ada deviceId yang dipilih, cari kamera berlawanan dari daftar.
@@ -362,6 +436,7 @@
             this.startStream();
         },
         triggerGallery() {
+            if (this.destroyed) return;
             this.galleryError = null;
             this.$refs.galleryInput.click();
         },
@@ -418,6 +493,7 @@
             return null;
         },
         async handleGalleryImage(event) {
+            if (this.destroyed || this.galleryDecoding) return;
             const file = event.target.files[0];
             if (!file) return;
 
@@ -425,8 +501,9 @@
             this.galleryError = null;
             this.scanError = null;
 
+            const imageUrl = URL.createObjectURL(file);
+            this.galleryUrl = imageUrl;
             try {
-                const imageUrl = URL.createObjectURL(file);
                 const img = new Image();
                 img.src = imageUrl;
 
@@ -434,6 +511,7 @@
                     img.onload = resolve;
                     img.onerror = reject;
                 });
+                if (this.destroyed) return;
 
                 const canvas = this.$refs.galleryCanvas;
                 const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -443,7 +521,7 @@
 
                 const decoded = await this.decodeCanvas(canvas);
 
-                URL.revokeObjectURL(imageUrl);
+                if (this.destroyed) return;
 
                 if (decoded) {
                     const v = decoded.trim();
@@ -460,22 +538,25 @@
                     this.galleryError = 'Tidak bisa membaca barcode/QR dari gambar ini. Coba foto lebih terang atau lebih dekat.';
                 }
             } catch (err) {
-                this.galleryError = 'Gagal memproses gambar: ' + (err.message || err.name);
+                if (!this.destroyed) this.galleryError = 'Gagal memproses gambar: ' + (err.message || err.name);
             } finally {
+                URL.revokeObjectURL(imageUrl);
+                if (this.galleryUrl === imageUrl) this.galleryUrl = null;
                 this.galleryDecoding = false;
                 event.target.value = '';
             }
         },
         decoding: false,
         tickCamera() {
-            if (!this.cameraOpen || !this.videoStream) return;
+            if (this.destroyed || !this.cameraOpen || !this.videoStream) return;
+            const generation = this.cameraGeneration;
 
             const video = this.$refs.videoEl;
             const canvas = this.$refs.canvasEl;
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
             if (video.readyState !== video.HAVE_ENOUGH_DATA || this.decoding) {
-                requestAnimationFrame(() => this.tickCamera());
+                this.nextCameraFrame();
                 return;
             }
 
@@ -486,6 +567,7 @@
             // decodeCanvas async -> flag `decoding` mencegah frame menumpuk.
             this.decoding = true;
             this.decodeCanvas(canvas).then((decoded) => {
+                if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) return;
                 this.decoding = false;
                 const v = decoded ? decoded.trim() : '';
                 const now = Date.now();
@@ -500,14 +582,19 @@
                     this.sendScan(v);
                     // Kamera tetap terbuka; jeda 1 detik sebelum lanjut scan
                     // berikutnya supaya barcode yang sama tidak terbaca berulang.
-                    setTimeout(() => {
+                    this.later(() => {
+                        if (generation !== this.cameraGeneration) return;
                         this.scanning = false;
                         this.tickCamera();
                     }, 1000);
                     return;
                 }
 
-                requestAnimationFrame(() => this.tickCamera());
+                this.nextCameraFrame();
+            }).catch(() => {
+                if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) return;
+                this.decoding = false;
+                this.nextCameraFrame();
             });
         },
     }"
@@ -515,7 +602,7 @@
         confirmed();
         beep($event.detail.status === 'success');
         scanning = false;
-        setTimeout(() => $refs.scanInput?.focus(), $event.detail.status === 'error' ? 1200 : 300);
+        later(() => focusInput(), $event.detail.status === 'error' ? 1200 : 300);
     "
     @offline.window="offline = true"
     @online.window="offline = false"
@@ -616,9 +703,9 @@
             aria-describedby="barcode-scan-help"
             x-show="!cameraOpen"
             x-ref="scanInput"
-            x-init="$nextTick(() => $refs.scanInput?.focus())"
+            x-init="$nextTick(() => focusInput())"
             @keydown.enter.prevent="submit($event.target)"
-            @blur="setTimeout(() => $refs.scanInput?.focus(), 100)"
+            @blur="later(() => focusInput(), 100)"
             type="text"
             inputmode="text"
             autocomplete="off"

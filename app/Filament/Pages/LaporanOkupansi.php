@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\LocationOccupancyExporter;
 use App\Models\Location;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -39,6 +40,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class LaporanOkupansi extends Page implements HasTable
 {
+    use InteractsWithBoundedPdfExport;
     use InteractsWithTable;
 
     /**
@@ -145,7 +147,9 @@ class LaporanOkupansi extends Page implements HasTable
                     ->label('Export PDF')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
-                        $rows = $this->getFilteredTableQuery()->get();
+                        if (($rows = $this->getBoundedPdfRows()) === null) {
+                            return;
+                        }
 
                         $pdf = Pdf::loadView('pdf.laporan-okupansi', [
                             'rows' => $rows,

@@ -214,11 +214,17 @@
             class="wms-topbar-clock hidden lg:block"
             x-data="{
                 now: new Date(),
+                clockTimer: null,
+                init() {
+                    this.clockTimer = setInterval(() => this.tick(), 1000)
+                },
+                destroy() {
+                    clearInterval(this.clockTimer)
+                },
                 tick() {
                     this.now = new Date()
                 },
             }"
-            x-init="setInterval(() => tick(), 1000)"
         >
             <p class="wms-topbar-clock__time" x-text="now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB'"></p>
             <p class="wms-topbar-clock__date" x-text="now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })"></p>

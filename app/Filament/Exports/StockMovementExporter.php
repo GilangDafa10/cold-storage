@@ -6,6 +6,7 @@ use App\Models\StockMovement;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Kartu Stock / Movement Log (screen 17, prd.md §5.5: "Riwayat tiap cage:
@@ -15,6 +16,12 @@ use Filament\Actions\Exports\Models\Export;
 class StockMovementExporter extends Exporter
 {
     protected static ?string $model = StockMovement::class;
+
+    public static function modifyQuery(Builder $query): Builder
+    {
+        // Eager-load instructions survive Filament's queued query serialization.
+        return $query->with(['inboundReference', 'pickReference.outboundOrder', 'cage.cageAsset']);
+    }
 
     public static function getColumns(): array
     {

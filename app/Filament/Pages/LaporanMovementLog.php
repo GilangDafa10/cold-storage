@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\StockMovementExporter;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -18,6 +19,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 /**
  * Kartu Stock / Movement Log (screen 17, prd.md §5.5: "Riwayat tiap cage:
@@ -49,6 +51,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class LaporanMovementLog extends Page implements HasTable
 {
+    use InteractsWithBoundedPdfExport;
     use InteractsWithTable;
 
     public static function canAccess(): bool
@@ -194,8 +197,8 @@ class LaporanMovementLog extends Page implements HasTable
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
-                            ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->whereDate('tanggal', '>=', $date))
-                            ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->whereDate('tanggal', '<=', $date));
+                            ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->where('tanggal', '>=', $date))
+                            ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->where('tanggal', '<', Carbon::parse($date)->addDay()->toDateString()));
                     }),
             ])
             ->headerActions([
@@ -207,7 +210,9 @@ class LaporanMovementLog extends Page implements HasTable
                     ->label('Export PDF')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
-                        $rows = $this->getFilteredTableQuery()->get();
+                        if (($rows = $this->getBoundedPdfRows()) === null) {
+                            return;
+                        }
 
                         $pdf = Pdf::loadView('pdf.laporan-movement-log', ['rows' => $rows])
                             ->setPaper('a4', 'landscape');

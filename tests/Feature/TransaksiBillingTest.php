@@ -50,6 +50,30 @@ class TransaksiBillingTest extends TestCase
         $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU1', 'deskripsi' => 'x', 'uom' => 'dus']);
     }
 
+    public function test_transaction_date_cutoff_includes_same_day_but_not_next_day(): void
+    {
+        $this->rate('Inbound - Pallet', 25000);
+        $this->rate('Outbound - Pallet', 30000);
+        $this->rate('Plug In - Hour', 20000);
+        $this->rate('Overtime - Hour', 50000);
+        $same = $this->inbound(['tanggal' => '2026-06-30', 'plugin_jam' => 1, 'overtime_jam' => 1]);
+        $next = $this->inbound(['tanggal' => '2026-07-01', 'plugin_jam' => 1, 'overtime_jam' => 1]);
+        $sameCage = $this->cage($same);
+        $nextCage = $this->cage($next);
+        $sameOut = $this->outbound(['tanggal' => '2026-06-30', 'plugin_jam' => 1, 'overtime_jam' => 1]);
+        $nextOut = $this->outbound(['tanggal' => '2026-07-01', 'plugin_jam' => 1, 'overtime_jam' => 1]);
+        $this->pick($sameOut, $sameCage);
+        $this->pick($nextOut, $nextCage);
+
+        $preview = app(InvoiceGenerationService::class)->previewForCustomer($this->customer, Carbon::parse('2026-06-30 23:59:59'));
+        $descriptions = implode(' ', array_column($preview['lines'], 'deskripsi'));
+        $this->assertStringContainsString($same->no, $descriptions);
+        $this->assertStringContainsString($sameOut->no, $descriptions);
+        $this->assertStringNotContainsString($next->no, $descriptions);
+        $this->assertStringNotContainsString($nextOut->no, $descriptions);
+        $this->assertCount(6, $preview['lines']);
+    }
+
     private function rate(string $type, float $tarif, ?int $productId = null): RateCard
     {
         return RateCard::create([

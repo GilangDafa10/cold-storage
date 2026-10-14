@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\PickExporter;
 use App\Filament\Resources\CageResource;
 use App\Models\Customer;
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class LaporanOutbound extends Page implements HasTable
 {
+    use InteractsWithBoundedPdfExport;
     use InteractsWithTable;
 
     public static function canAccess(): bool
@@ -160,7 +162,9 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('Export PDF')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
-                        $rows = $this->getFilteredTableQuery()->get();
+                        if (($rows = $this->getBoundedPdfRows()) === null) {
+                            return;
+                        }
 
                         $pdf = Pdf::loadView('pdf.laporan-outbound', ['rows' => $rows])
                             ->setPaper('a4', 'landscape');

@@ -196,7 +196,10 @@ class InvoiceGenerationService
         $m = $awal->copy();
 
         while ($m->lessThan($month)) {
-            $adaInvoice = Invoice::where('customer_id', $customer->id)->whereDate('billing_month', $m->toDateString())->exists();
+            $adaInvoice = Invoice::where('customer_id', $customer->id)
+                ->where('billing_month', '>=', $m->toDateString())
+                ->where('billing_month', '<', $m->copy()->addDay()->toDateString())
+                ->exists();
 
             if (! $adaInvoice && $this->planMonth($customer, $m)->isNotEmpty()) {
                 $this->warnings = $simpan;
@@ -234,7 +237,10 @@ class InvoiceGenerationService
     {
         $this->appendedToExisting = false;
 
-        $existing = Invoice::where('customer_id', $customer->id)->whereDate('billing_month', $month->toDateString())->first();
+        $existing = Invoice::where('customer_id', $customer->id)
+            ->where('billing_month', '>=', $month->toDateString())
+            ->where('billing_month', '<', $month->copy()->addDay()->toDateString())
+            ->first();
 
         if ($existing && ! $existing->isDraft()) {
             $this->warnings[] = "Invoice {$existing->no} untuk {$month->translatedFormat('F Y')} sudah ".ucfirst($existing->status).' dan tidak diubah — tagihan baru bulan ini otomatis masuk invoice bulan berikutnya.';
@@ -493,7 +499,7 @@ class InvoiceGenerationService
 
             $orders = InboundOrder::query()
                 ->where('customer_id', $customer->id)
-                ->whereDate('tanggal', '<=', $asOf)
+                ->where('tanggal', '<', $asOf->copy()->addDay()->toDateString())
                 ->with(['cages.product', 'cages.cageAsset', 'cages.location'])
                 ->get();
 
@@ -538,7 +544,7 @@ class InvoiceGenerationService
 
             $orders = OutboundOrder::query()
                 ->where('customer_id', $customer->id)
-                ->whereDate('tanggal', '<=', $asOf)
+                ->where('tanggal', '<', $asOf->copy()->addDay()->toDateString())
                 ->with(['picks' => fn ($q) => $q->whereNotNull('picked_at')])
                 ->get();
 
@@ -597,7 +603,7 @@ class InvoiceGenerationService
                     ->where('customer_id', $customer->id)
                     ->where($spec['jamKolom'], '>', 0)
                     ->whereNull($spec['marker'])
-                    ->whereDate('tanggal', '<=', $asOf)
+                    ->where('tanggal', '<', $asOf->copy()->addDay()->toDateString())
                     ->get();
 
                 if ($orders->isNotEmpty() && $cards->isEmpty()) {

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\InvoiceExporter;
 use App\Filament\Resources\InvoiceResource;
 use App\Models\Customer;
@@ -32,6 +33,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class LaporanPiutang extends Page implements HasTable
 {
+    use InteractsWithBoundedPdfExport;
     use InteractsWithTable;
 
     /**
@@ -140,7 +142,9 @@ class LaporanPiutang extends Page implements HasTable
                     ->label('Export PDF')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
-                        $rows = $this->getFilteredTableQuery()->get();
+                        if (($rows = $this->getBoundedPdfRows()) === null) {
+                            return;
+                        }
 
                         $pdf = Pdf::loadView('pdf.laporan-piutang', ['rows' => $rows])
                             ->setPaper('a4', 'portrait');

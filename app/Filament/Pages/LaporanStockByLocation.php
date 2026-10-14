@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
+use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\CageExporter;
 use App\Filament\Resources\CageResource;
 use App\Models\Cage;
@@ -19,6 +20,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 /**
  * Laporan Stock by Location (bagian dari screen 17, prd.md §5.5) — slice
@@ -32,6 +34,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class LaporanStockByLocation extends Page implements HasTable
 {
+    use InteractsWithBoundedPdfExport;
     use InteractsWithTable;
 
     /**
@@ -167,8 +170,8 @@ class LaporanStockByLocation extends Page implements HasTable
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
-                            ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->whereDate('tgl_masuk', '>=', $date))
-                            ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->whereDate('tgl_masuk', '<=', $date));
+                            ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->where('tgl_masuk', '>=', $date))
+                            ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->where('tgl_masuk', '<', Carbon::parse($date)->addDay()->toDateString()));
                     }),
             ])
             ->headerActions([
@@ -180,7 +183,9 @@ class LaporanStockByLocation extends Page implements HasTable
                     ->label('Export PDF')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
-                        $rows = $this->getFilteredTableQuery()->get();
+                        if (($rows = $this->getBoundedPdfRows()) === null) {
+                            return;
+                        }
 
                         $pdf = Pdf::loadView('pdf.laporan-stock-by-location', ['rows' => $rows])
                             ->setPaper('a4', 'landscape');

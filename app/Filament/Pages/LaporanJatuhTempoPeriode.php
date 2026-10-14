@@ -98,7 +98,10 @@ class LaporanJatuhTempoPeriode extends Page
             ->when($this->customerId, fn (Collection $c) => $c->where('id', $this->customerId))
             ->map(function (Customer $customer) use ($service, $bulan) {
                 $preview = $service->previewForCustomer($customer, $bulan);
-                $invoice = Invoice::where('customer_id', $customer->id)->whereDate('billing_month', $bulan->toDateString())->first();
+                $invoice = Invoice::where('customer_id', $customer->id)
+                    ->where('billing_month', '>=', $bulan->toDateString())
+                    ->where('billing_month', '<', $bulan->copy()->addDay()->toDateString())
+                    ->first();
 
                 $blocked = (string) $preview['blocked'];
                 $status = match (true) {

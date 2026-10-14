@@ -46,6 +46,17 @@ class StockMovement extends Model
         return $this->belongsTo(InvoiceLine::class);
     }
 
+    // Separate relations preserve the historical mixed ref_type convention.
+    public function inboundReference(): BelongsTo
+    {
+        return $this->belongsTo(InboundOrder::class, 'ref_id');
+    }
+
+    public function pickReference(): BelongsTo
+    {
+        return $this->belongsTo(Pick::class, 'ref_id');
+    }
+
     /**
      * Label ramah untuk kolom "Referensi" di Kartu Stock/Movement Log.
      * `ref_type` TIDAK konsisten formatnya antara sisi A dan B -- Penimbangan
@@ -69,13 +80,19 @@ class StockMovement extends Model
         }
 
         if (str_contains($this->ref_type, 'InboundOrder')) {
-            $no = InboundOrder::find($this->ref_id)?->no;
+            $order = $this->relationLoaded('inboundReference')
+                ? $this->getRelation('inboundReference')
+                : InboundOrder::find($this->ref_id);
+            $no = $order?->no;
 
             return $no ?? "Inbound Order #{$this->ref_id}";
         }
 
         if ($this->ref_type === 'pick') {
-            $no = Pick::find($this->ref_id)?->outboundOrder?->no;
+            $pick = $this->relationLoaded('pickReference')
+                ? $this->getRelation('pickReference')
+                : Pick::find($this->ref_id);
+            $no = $pick?->outboundOrder?->no;
 
             return $no ?? "Pick #{$this->ref_id}";
         }
@@ -97,8 +114,8 @@ class StockMovement extends Model
      *
      * Method ini resolve SEMUA referensi sekaligus: 1 query `whereIn` untuk
      * semua InboundOrder yang direferensikan + 1 query untuk semua Pick
-     * (berikut `outboundOrder`-nya) -- 2 query TOTAL berapa pun banyaknya
-     * baris, bukan 2 query PER baris. Logic fallback-nya sengaja identik
+     * + 1 query outboundOrder -- maksimal 3 query TOTAL berapa pun banyaknya
+     * baris, bukan query PER baris. Logic fallback-nya sengaja identik
      * persis dengan `referenceLabel()` individual di atas (baris hilang ->
      * fallback ke bentuk lama, tipe tidak dikenal -> "{tipe} #{id}").
      *

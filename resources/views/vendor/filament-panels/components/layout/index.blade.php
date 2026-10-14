@@ -128,8 +128,8 @@
                 class="fi-main-sidebar"
             />
 
-            <script>
-                document.addEventListener('DOMContentLoaded', () => {
+            <script data-navigate-once>
+                document.addEventListener('livewire:navigated', () => {
                     setTimeout(() => {
                         let activeSidebarItem = document.querySelector(
                             '.fi-main-sidebar .fi-sidebar-item.fi-active',
