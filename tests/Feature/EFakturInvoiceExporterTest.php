@@ -94,6 +94,8 @@ class EFakturInvoiceExporterTest extends TestCase
 
     public function test_export_action_excludes_draft_invoices(): void
     {
+        config(['queue.default' => 'database']);
+
         $terbit = $this->makeInvoice(['status' => 'terbit']);
         $lunas = $this->makeInvoice(['status' => 'lunas']);
         $draft = $this->makeInvoice(['status' => 'draft']);
@@ -106,10 +108,13 @@ class EFakturInvoiceExporterTest extends TestCase
 
         $this->assertNotNull($export?->completed_at);
         $this->assertSame(2, $export->total_rows, 'terbit + lunas = 2, draft harus dikecualikan tanpa syarat (bukan cuma lewat filter opsional)');
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => auth()->id()]);
     }
 
     public function test_export_action_runs_without_error_when_customer_has_no_npwp(): void
     {
+        config(['queue.default' => 'database']);
+
         $customer = Customer::create(['kode' => 'NONPWP', 'nama' => 'PT Tanpa NPWP']);
         $this->makeInvoice(['customer' => $customer]);
 
@@ -121,5 +126,6 @@ class EFakturInvoiceExporterTest extends TestCase
 
         $this->assertNotNull($export?->completed_at);
         $this->assertSame(1, $export->successful_rows);
+        $this->assertDatabaseHas('notifications', ['notifiable_id' => auth()->id()]);
     }
 }

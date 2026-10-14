@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Services\InvoiceGenerationService;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -114,18 +116,42 @@ class DemoSeederTest extends TestCase
         $this->assertSame(1.5, (float) $invoice->lines->firstWhere('jenis_baris', 'overtime')->qty);
     }
 
-    public function test_srf_preview_shows_daily_storage_and_plug_in_hours_for_live_demo(): void
+    public static function demoPreviewDates(): array
     {
+        return ['early month' => ['2026-10-14'], 'same month' => ['2026-10-20']];
+    }
+
+    #[DataProvider('demoPreviewDates')]
+    public function test_srf_preview_shows_daily_storage_and_plug_in_hours_for_live_demo(string $date): void
+    {
+        $this->travelTo(Carbon::parse($date.' 10:00:00'));
         User::factory()->supervisor()->create();
         (new DemoSeeder)->run();
 
-        $preview = app(InvoiceGenerationService::class)->previewForCustomer(Customer::where('kode', 'SRF')->firstOrFail(), now());
+        $customer = Customer::where('kode', 'SRF')->firstOrFail();
+        // Di awal bulan, cage demo -15 hari masuk bulan sebelumnya. Selesaikan
+        // tagihan periode itu di fixture agar preview ini bukan skenario R9.
+        app(InvoiceGenerationService::class)->generateForCustomer($customer, now()->subMonthNoOverflow());
+        $preview = app(InvoiceGenerationService::class)->previewForCustomer($customer, now());
 
+        $this->assertStringNotContainsString('di-generate lebih dulu', $preview['blocked'] ?? '');
         $jenis = collect($preview['lines'])->pluck('jenis');
         $this->assertTrue($jenis->contains('plugin'), 'SRF: Plug In 2,5 jam');
         $this->assertTrue($jenis->contains('sewa_harian_sisa'), 'SRF: sewa harian per bulan');
         $plugin = collect($preview['lines'])->firstWhere('jenis', 'plugin');
         $this->assertSame(50000.0, (float) $plugin['jumlah'], '2,5 jam x Rp 20.000');
+    }
+
+    public function test_srf_preview_remains_blocked_when_previous_demo_month_is_unbilled(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-14 10:00:00'));
+        User::factory()->supervisor()->create();
+        (new DemoSeeder)->run();
+
+        $preview = app(InvoiceGenerationService::class)->previewForCustomer(Customer::where('kode', 'SRF')->firstOrFail(), now());
+
+        $this->assertSame([], $preview['lines']);
+        $this->assertStringContainsString('di-generate lebih dulu', $preview['blocked']);
     }
 
     public function test_dgs_cage_without_pricing_type_is_not_billed_and_warns(): void

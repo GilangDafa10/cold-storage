@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use Symfony\Component\Process\Exception\ExceptionInterface;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 /**
@@ -22,9 +25,40 @@ class DeployScriptCachingTest extends TestCase
 {
     public function test_deploy_script_is_valid_bash_syntax(): void
     {
-        exec('bash -n '.escapeshellarg(base_path('deploy/scripts/deploy.sh')).' 2>&1', $output, $exitCode);
+        $finder = new ExecutableFinder;
+        $bash = $finder->find('bash');
+        if (PHP_OS_FAMILY === 'Windows') {
+            // Hindari launcher WSL system32 ketika Git Bash tersedia.
+            $git = $finder->find('git');
+            $candidates = array_merge($git ? [dirname($git).'/../bin/bash.exe', dirname($git).'/bash.exe'] : [], [
+                (getenv('ProgramFiles') ?: 'C:/Program Files').'/Git/bin/bash.exe',
+            ], array_map(fn ($path) => trim($path, '"').'/bash.exe', explode(PATH_SEPARATOR, getenv('PATH') ?: '')));
+            $bash = null;
+            foreach (array_unique($candidates) as $candidate) {
+                if (! is_file($candidate)) {
+                    continue;
+                }
+                $probe = new Process([$candidate, '--version']);
+                try {
+                    $probe->setTimeout(10)->run();
+                } catch (ExceptionInterface) {
+                    continue;
+                }
+                if ($probe->isSuccessful()) {
+                    $bash = $candidate;
+                    break;
+                }
+            }
+            if ($bash === null) {
+                $this->markTestSkipped('Bash tidak dapat digunakan di Windows; syntax check wajib tetap dijalankan pada CI Linux.');
+            }
+        }
 
-        $this->assertSame(0, $exitCode, "deploy.sh punya syntax error bash:\n".implode("\n", $output));
+        $this->assertNotNull($bash, 'Bash harus tersedia pada runner CI untuk memeriksa deploy.sh.');
+        $process = new Process([$bash, '-n', base_path('deploy/scripts/deploy.sh')]);
+        $process->setTimeout(15)->run();
+
+        $this->assertTrue($process->isSuccessful(), "deploy.sh punya syntax error bash:\n".$process->getOutput().$process->getErrorOutput());
     }
 
     public function test_deploy_script_rebuilds_config_route_view_cache_after_clearing_them(): void

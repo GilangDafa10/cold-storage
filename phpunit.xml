@@ -27,6 +27,8 @@
              tests; it's a routing/deployment concern, not something any
              feature test should have to account for. -->
         <env name="APP_URL" value="http://localhost"/>
+        <!-- Identitas fixture cetak tidak boleh mewarisi placeholder .env lokal. -->
+        <env name="PRINT_COMPANY_NAME" value="PT KENT JAKARTA" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

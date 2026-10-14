@@ -165,7 +165,7 @@ class PengaturanTest extends TestCase
 
         $resolved = config('print.company.logo_path');
 
-        $this->assertStringStartsWith('/', $resolved, 'harus path absolut, dompdf baca file langsung dari disk');
+        $this->assertMatchesRegularExpression('~^(?:/|[A-Za-z]:/)~', str_replace('\\', '/', $resolved), 'harus path absolut Unix/Windows, bukan URL atau path relatif');
         $this->assertSame(Storage::disk('public')->path('company-logo/logo-test.png'), $resolved);
         $this->assertFileExists($resolved);
     }
