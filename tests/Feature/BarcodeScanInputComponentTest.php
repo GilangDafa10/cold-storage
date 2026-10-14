@@ -109,7 +109,8 @@ class BarcodeScanInputComponentTest extends TestCase
         $this->assertStringContainsString('$refs.scanInput?.focus()', $html);
         $this->assertStringContainsString('Pakai kamera (cadangan)', $html);
         $this->assertStringContainsString('Tutup kamera', $html);
-        $this->assertStringContainsString('Scan barcode/QR, atau ketik manual lalu Enter', $html);
+        $this->assertStringContainsString('Pindai barcode/QR', $html);
+        $this->assertStringContainsString('ketik kode lalu tekan Enter', $html);
 
         // Tombol kamera tidak lagi pakai styling tombol utama berwarna
         // (bg-primary-*) -- sekarang cuma teks kecil netral.

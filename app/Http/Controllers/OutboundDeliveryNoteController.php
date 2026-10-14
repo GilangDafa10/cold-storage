@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\OutboundOrder;
+use App\Models\Setting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 
@@ -39,6 +40,7 @@ class OutboundDeliveryNoteController extends Controller
                 'customer',
                 'picks' => fn ($query) => $query->whereNotNull('picked_at')->with(['cage', 'outboundLine.product']),
             ]),
+            'lembar' => Setting::current()->lembarFor('surat_jalan'),
         ])
             ->setPaper(config('print.paper'), 'portrait')
             ->setOptions([

@@ -3,6 +3,13 @@
 @section('title', 'Surat Jalan')
 
 @section('content')
+    @php($lembar ??= \App\Models\Setting::current()->lembarFor('surat_jalan'))
+    @foreach ($lembar as $nomor => $label)
+        <div @if (! $loop->first) style="page-break-before: always;" @endif>
+            @unless ($loop->first)
+                @include('pdf.partials.kop', ['judul' => 'Surat Jalan'])
+            @endunless
+            <div style="text-align: right; font-size: 10px; font-weight: bold; margin-bottom: 6px;">Lembar {{ $nomor }} / {{ $label }}</div>
     <table style="width: 100%; font-size: 11px; margin-bottom: 12px;">
         <tr>
             <td style="width: 50%; vertical-align: top;">
@@ -71,4 +78,6 @@
             </td>
         </tr>
     </table>
+        </div>
+    @endforeach
 @endsection

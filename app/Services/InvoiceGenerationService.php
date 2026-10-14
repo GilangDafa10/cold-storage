@@ -134,6 +134,11 @@ class InvoiceGenerationService
             'lines' => $plan->map(fn (array $l) => [
                 'deskripsi' => $l['deskripsi'], 'qty' => $l['qty'], 'satuan' => $l['satuan'], 'tarif' => (float) $l['tarif'], 'jumlah' => (float) $l['jumlah'],
                 'jenis' => $l['struct']['jenis_baris'] ?? null,
+                'cage_id' => $l['struct']['cage_id'] ?? null,
+                'kg' => $l['struct']['kg'] ?? null,
+                'hari' => $l['struct']['hari'] ?? null,
+                'periode_awal' => $l['struct']['periode_awal'] ?? null,
+                'periode_akhir' => $l['struct']['periode_akhir'] ?? null,
             ])->values()->all(),
             'subtotal' => $subtotal,
             'dpp' => $dpp,
@@ -373,6 +378,10 @@ class InvoiceGenerationService
             $type = $rateCard->pricingType;
             $rate = $this->inputs->rateFrom($rateCard);
             $input = $this->inputs->fromCage($cage);
+
+            if ($rate->basis === BillingRate::BASIS_DAY && collect($input->exits)->contains(fn ($exit) => $exit->alreadyBilled)) {
+                $this->warnings[] = "Cage {$cage->cage_id}: ada berat keluar yang sudah ditagih rumus lama. Preview hanya memuat tagihan yang belum tercatat; berat tersebut tidak ditagih ulang.";
+            }
 
             $bulanBulan = $rate->basis === BillingRate::BASIS_DAY
                 ? $this->monthsBetween(Invoice::billingMonthFor($cage->tgl_masuk), $month)

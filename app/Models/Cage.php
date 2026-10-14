@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Support\Facades\DB;
 
 class Cage extends Model
 {
@@ -175,6 +177,49 @@ class Cage extends Model
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    /**
+     * Berat masuk per siklus, bukan saldo net_kg yang berubah saat pick.
+     * Fallback untuk data tanpa IN: saldo sekarang + seluruh OUT tercatat.
+     * Expression ini dipakai juga oleh agregat order, sehingga tidak N+1.
+     */
+    public static function inboundNetKgExpression(): Expression
+    {
+        return DB::raw("(SELECT COALESCE(
+            SUM(CASE WHEN stock_movements.tipe = 'IN' THEN stock_movements.net_kg END),
+            cages.net_kg + COALESCE(SUM(CASE WHEN stock_movements.tipe = 'OUT' THEN stock_movements.net_kg END), 0)
+        ) FROM stock_movements WHERE stock_movements.cage_id = cages.id)");
+    }
+
+    public function scopeWithInboundWeight(Builder $query): void
+    {
+        if ($query->getQuery()->columns === null) {
+            $query->select('cages.*');
+        }
+
+        $query->selectRaw(static::inboundNetKgExpression()->getValue($query->getQuery()->getGrammar()).' as inbound_net_kg');
+    }
+
+    public function getInboundNetKgAttribute($value): float
+    {
+        if ($value !== null) {
+            return (float) $value;
+        }
+
+        return (float) static::query()->withInboundWeight()->whereKey($this->id)->value('inbound_net_kg');
+    }
+
+    public function getInboundGrossKgAttribute(): float
+    {
+        return round($this->inbound_net_kg + (float) $this->tare_kg, 2);
+    }
+
+    public function scopeExpiredStock(Builder $query): void
+    {
+        $query->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED])
+            ->where('jumlah_dus_sisa', '>', 0)
+            ->whereDate('expiry_date', '<', today());
     }
 
     public function billingPeriods(): HasMany

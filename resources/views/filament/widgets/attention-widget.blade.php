@@ -1,12 +1,29 @@
 <x-filament-widgets::widget class="wms-animate-in">
     <x-filament::section
         heading="Perlu Perhatian"
-        description="Cage bermasalah, mendekati expiry, dan invoice terlama belum lunas."
+        description="Stok bermasalah, sudah atau mendekati kedaluwarsa, dan invoice belum lunas."
         icon="heroicon-o-exclamation-triangle"
         icon-color="warning"
     >
         {{-- Audit sistematis (2026-09-08): mb-3 (3 label seksi di bawah) TIDAK ADA di compiled CSS -- diganti mb-4. --}}
         <div class="wms-attention-grid">
+            <div>
+                <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
+                    <x-filament::icon icon="heroicon-o-exclamation-circle" class="h-4 w-4" style="color: rgb(var(--danger-700));" />
+                    Stok Sudah Expired
+                </p>
+                @forelse ($expiredCages as $cage)
+                    <a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage]) }}" class="flex items-center justify-between gap-3 rounded-md px-2 text-sm hover:bg-gray-50" style="min-height: 44px;">
+                        <span><span class="font-mono wms-operational-code">{{ $cage->cage_id }}</span><br><span class="text-gray-600">{{ $cage->product->kode }} · {{ $cage->jumlah_dus_sisa }} dus</span></span>
+                        <span style="color: rgb(var(--danger-700)); white-space: nowrap;">{{ $cage->expiry_date->format('d/m/Y') }}</span>
+                    </a>
+                @empty
+                    <p class="text-sm text-gray-600">Tidak ada stok yang sudah expired.</p>
+                @endforelse
+                @if ($expiredCages->count() === 5)
+                    <p class="text-sm text-gray-600" style="margin-top: 0.5rem;">Menampilkan 5 cage dengan kedaluwarsa terlama.</p>
+                @endif
+            </div>
             <div>
                 <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
                     <x-filament::icon icon="heroicon-o-shield-exclamation" class="h-4 w-4" style="color: rgb(var(--danger-500));" />

@@ -2,14 +2,13 @@
 
 namespace App\Filament\Pages;
 
-use App\CageStatus;
 use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
-use App\Services\ActivityLogger;
 use App\Services\FifoGroupingService;
 use App\Services\FifoService;
+use App\Services\PickOverrideService;
 use App\Services\StackAccessibilityService;
 use Filament\Forms;
 use Filament\Notifications\Notification;
@@ -20,7 +19,6 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
@@ -139,7 +137,26 @@ class PickList extends Page implements HasTable
     {
         $this->outboundOrderId = $orderId;
         $this->orderSearch = '';
+        unset($this->outboundOrder);
         unset($this->fifoWarnings);
+        unset($this->expiryAlternatives);
+    }
+
+    /** Satu lookup per pick saat render, dipakai bersama kartu mobile dan tabel. */
+    #[Computed]
+    public function expiryAlternatives(): array
+    {
+        $alternatives = [];
+        foreach ($this->getTableRecords() as $record) {
+            $alternatives[$record->id] = $record->cage
+                ? app(FifoService::class)->nearestExpiryAlternative(
+                    $record->cage,
+                    $record->outboundLine->outboundOrder->customer_id,
+                    $record->outboundLine->product_id,
+                ) : null;
+        }
+
+        return $alternatives;
     }
 
     #[Computed]
@@ -186,6 +203,7 @@ class PickList extends Page implements HasTable
 
         unset($this->outboundOrder);
         unset($this->fifoWarnings);
+        unset($this->expiryAlternatives);
     }
 
     public function table(Table $table): Table
@@ -217,17 +235,18 @@ class PickList extends Page implements HasTable
                 Tables\Columns\TextColumn::make('fifo_group_label')
                     ->label('Kelompok FIFO')
                     ->badge()
+                    ->placeholder('Kelompok historis belum tersedia')
                     ->wrap(),
                 Tables\Columns\TextColumn::make('fifo_selection_reason')
                     ->label('Alasan Rekomendasi')
                     ->wrap()
-                    ->placeholder('Data lama'),
+                    ->placeholder('Alasan pemilihan asli belum tersedia untuk data lama.'),
                 // Revisi lanjutan #2 & #5 (2026-09-23): expiry cage yang
                 // TERPILIH -- konteks yang wajib kelihatan supaya
                 // peringatan "expiry lebih dekat" di bawah masuk akal
                 // (bandingkan dengan apa).
                 Tables\Columns\TextColumn::make('cage.expiry_date')
-                    ->label('Expiry')
+                    ->label('Kedaluwarsa')
                     ->date('d/m/Y')
                     ->placeholder('—')
                     ->color(fn (Pick $record) => $record->cage && $record->cage->expiry_date && $record->cage->expiry_date->lt(today()) ? 'danger' : null),
@@ -243,11 +262,7 @@ class PickList extends Page implements HasTable
                             return null;
                         }
 
-                        $alternative = app(FifoService::class)->nearestExpiryAlternative(
-                            $record->cage,
-                            $record->outboundLine->outboundOrder->customer_id,
-                            $record->outboundLine->product_id,
-                        );
+                        $alternative = $this->expiryAlternatives[$record->id] ?? null;
 
                         if (! $alternative) {
                             return null;
@@ -280,28 +295,25 @@ class PickList extends Page implements HasTable
                         return '≈ '.number_format($estimasi, 2).' kg';
                     }),
                 Tables\Columns\IconColumn::make('picked_at')
-                    ->label('Sudah Discan')
+                    ->label('Pengambilan Dikonfirmasi')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->boolean(),
                 Tables\Columns\TextColumn::make('alasan_override')
                     ->label('Alasan Override')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->placeholder('—'),
             ])
             ->actions([
                 Tables\Actions\Action::make('override')
-                    ->label('Override Cage')
+                    ->label('Ganti Cage')
                     ->icon('heroicon-o-arrow-path')
                     ->visible(fn (Pick $record) => $record->picked_at === null)
                     ->form([
                         Forms\Components\Select::make('cage_id')
                             ->label('Ganti ke Cage')
                             ->options(function (Pick $record) {
-                                $cages = Cage::query()
-                                    ->where('product_id', $record->outboundLine->product_id)
-                                    ->where('customer_id', $record->outboundLine->outboundOrder->customer_id)
-                                    ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
-                                    ->where('id', '!=', $record->cage_id)
-                                    ->with(['location', 'cageAsset'])
-                                    ->get();
+                                $cages = app(PickOverrideService::class)->candidates($record)->get()
+                                    ->filter(fn (Cage $cage) => $cage->qty_available >= $record->dus_rencana);
                                 $accessibility = app(StackAccessibilityService::class);
                                 $stacks = $accessibility->buildStacks($cages);
 
@@ -331,19 +343,7 @@ class PickList extends Page implements HasTable
                             ->helperText('Wajib diisi untuk mencatat alasan penggantian cage FIFO secara manual.'),
                     ])
                     ->action(function (Pick $record, array $data): void {
-                        $newCage = Cage::findOrFail($data['cage_id']);
-
-                        DB::transaction(function () use ($record, $newCage, $data): void {
-                            $record->update([
-                                'cage_id' => $newCage->id,
-                                'dus_rencana' => min($record->dus_rencana, $newCage->jumlah_dus_sisa),
-                                'alasan_override' => $data['alasan_override'],
-                                'fifo_selection_reason' => 'Override manual: '.$data['alasan_override'],
-                                ...app(FifoGroupingService::class)->snapshot($newCage),
-                            ]);
-
-                            ActivityLogger::record('outbound.override_cage', 'picks', $record->id);
-                        });
+                        app(PickOverrideService::class)->replace($record, (int) $data['cage_id'], $data['alasan_override']);
 
                         Notification::make()->title('Cage berhasil diganti')->success()->send();
                     }),

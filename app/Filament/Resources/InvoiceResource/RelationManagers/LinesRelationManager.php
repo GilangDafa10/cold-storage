@@ -22,6 +22,8 @@ use Filament\Tables\Table;
  */
 class LinesRelationManager extends RelationManager
 {
+    protected static bool $isLazy = false;
+
     protected static string $relationship = 'lines';
 
     protected static ?string $title = 'Baris Tagihan';
@@ -81,6 +83,9 @@ class LinesRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('qty')
                     ->label('Qty')
                     ->numeric(2),
+                Tables\Columns\TextColumn::make('hari')->label('Hari')->numeric()->placeholder('—'),
+                Tables\Columns\TextColumn::make('periode_awal')->label('Periode Awal')->date('d/m/Y')->placeholder('—')->toggleable(),
+                Tables\Columns\TextColumn::make('periode_akhir')->label('Periode Akhir')->date('d/m/Y')->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('satuan'),
                 Tables\Columns\TextColumn::make('tarif')
                     ->label('Tarif')
@@ -94,7 +99,7 @@ class LinesRelationManager extends RelationManager
             // Draft. Action yang tidak visible ditolak Filament walau dipanggil
             // langsung lewat request.
             ->description(fn () => $this->isInvoiceDraft()
-                ? null
+                ? 'Periksa cage sumber, qty, hari/periode, dan tarif sebelum menerbitkan invoice.'
                 : 'Invoice sudah Terbit/Lunas — baris terkunci. Buka kembali ke Draft (Supervisor) untuk mengubah.')
             ->headerActions([
                 // Billing C2 (KB9): Excel per baris, 14 kolom spek 9.6 (aman untuk semua status).

@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -90,6 +91,38 @@ class LaporanInboundTest extends TestCase
             ->filterTable('customer', $customerA->id)
             ->assertCanSeeTableRecords([$orderA])
             ->assertCanNotSeeTableRecords([$orderB]);
+    }
+
+    public function test_inbound_weight_stays_original_after_partial_and_full_pick(): void
+    {
+        $customer = Customer::create(['kode' => 'HISTORY', 'nama' => 'PT Histori']);
+        $order = $this->makeOrderWithCages($customer, 2);
+        $cages = $order->cages;
+        foreach ($cages as $cage) {
+            StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 10, 'net_kg' => 100, 'tanggal' => now()]);
+        }
+        $cages[0]->update(['net_kg' => 30, 'gross_kg' => 50, 'jumlah_dus_sisa' => 3, 'status' => 'PARTIAL']);
+        $cages[1]->update(['net_kg' => 0, 'gross_kg' => 20, 'jumlah_dus_sisa' => 0, 'status' => 'OUT']);
+
+        $this->assertSame(200.0, (float) LaporanInbound::reportQuery()->findOrFail($order->id)->total_berat);
+        $this->assertSame(100.0, $cages[0]->inbound_net_kg);
+        $this->assertSame(120.0, $cages[0]->inbound_gross_kg);
+        Livewire::test(LaporanInbound::class)
+            ->assertTableColumnStateSet('total_berat', 200, LaporanInbound::reportQuery()->findOrFail($order->id));
+    }
+
+    public function test_legacy_weight_without_in_is_reconstructed_per_cage_not_per_order(): void
+    {
+        $customer = Customer::create(['kode' => 'LEGACY', 'nama' => 'PT Lama']);
+        $order = $this->makeOrderWithCages($customer, 2);
+        [$withIn, $withoutIn] = $order->cages->all();
+        StockMovement::create(['cage_id' => $withIn->id, 'tipe' => 'IN', 'dus' => 10, 'net_kg' => 100, 'tanggal' => now()]);
+        StockMovement::create(['cage_id' => $withoutIn->id, 'tipe' => 'OUT', 'dus' => 7, 'net_kg' => 70, 'tanggal' => now()]);
+        $withoutIn->update(['net_kg' => 30, 'jumlah_dus_sisa' => 3]);
+
+        $this->assertSame(200.0, (float) LaporanInbound::reportQuery()->findOrFail($order->id)->total_berat);
+        $this->assertSame(100.0, $withoutIn->inbound_net_kg);
+        $this->assertSame(100.0, Cage::withInboundWeight()->findOrFail($withoutIn->id)->inbound_net_kg);
     }
 
     public function test_date_filter_narrows_results(): void

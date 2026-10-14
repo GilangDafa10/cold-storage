@@ -94,6 +94,32 @@ class BillingInputFactory
         return InvoiceLine::where('id', $movement->invoice_line_id)->whereNull('periode_awal')->exists();
     }
 
+    /** Jejak read-only untuk investigasi angka preview versus histori/ledger. */
+    public function auditMovements(Cage $cage): array
+    {
+        return $cage->stockMovements()->with('invoiceLine.invoice')->orderBy('id')->get()
+            ->map(function (StockMovement $movement) use ($cage): array {
+                $pick = $movement->ref_type === 'pick' && $movement->ref_id ? Pick::find($movement->ref_id) : null;
+
+                return [
+                    'id' => $movement->id,
+                    'tipe' => $movement->tipe,
+                    'kg' => (float) $movement->net_kg,
+                    'tanggal_movement' => $movement->tanggal?->toDateString(),
+                    'ref_type' => $movement->ref_type,
+                    'ref_id' => $movement->ref_id,
+                    'picked_at' => $pick?->picked_at?->toDateTimeString(),
+                    'gateout_at' => $pick?->gateout_at?->toDateTimeString(),
+                    'tanggal_keluar_billing' => $movement->tipe === 'OUT' ? $this->exitDate($cage, $movement)?->toDateString() : null,
+                    'legacy_billed' => $movement->tipe === 'OUT' && $this->billedByLegacyFormula($movement),
+                    'invoice_line_id' => $movement->invoice_line_id,
+                    'invoice_no' => $movement->invoiceLine?->invoice?->no,
+                    'invoice_status' => $movement->invoiceLine?->invoice?->status,
+                    'periode_awal' => $movement->invoiceLine?->periode_awal?->toDateString(),
+                ];
+            })->all();
+    }
+
     protected function exitDate(Cage $cage, StockMovement $movement): ?Carbon
     {
         if ($movement->ref_type === 'pick' && $movement->ref_id) {

@@ -10,6 +10,7 @@ use App\Models\Location;
 use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -119,6 +120,18 @@ class OperationalOverviewWidgetTest extends TestCase
         $this->assertStringContainsString('Posisi saat ini', $html);
     }
 
+    public function test_weight_received_uses_history_and_expired_stock_is_separate_from_near_expiry(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $cage = $this->makeCage(['net_kg' => 30, 'expiry_date' => today()->subDay(), 'status' => 'PARTIAL']);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'net_kg' => 250, 'dus' => 25, 'tanggal' => today()]);
+        $stats = Livewire::test(OperationalOverviewWidget::class, ['filters' => ['period' => 'today']])->instance()->computeStats();
+
+        $this->assertSame(250.0, $stats['berat_masuk']['current']);
+        $this->assertSame(1, $stats['sudah_expired']);
+        $this->assertSame(0, $stats['mendekati_expiry']);
+    }
+
     public function test_hidden_from_forklift_driver_and_gate_security(): void
     {
         $this->assertFalse(
@@ -197,10 +210,10 @@ class OperationalOverviewWidgetTest extends TestCase
 
         $html = Livewire::test(OperationalOverviewWidget::class)->html();
 
-        // 7 stat (5 lama + Berat Masuk & Berat Keluar per 2026-09-04),
+        // 8 stat, termasuk stok yang sudah expired,
         // semuanya punya icon (badge kotak berwarna).
-        $this->assertSame(7, substr_count($html, 'wms-stat-icon-badge'));
-        $this->assertSame(7, substr_count($html, 'wms-stat-accent'));
+        $this->assertSame(8, substr_count($html, 'wms-stat-icon-badge'));
+        $this->assertSame(8, substr_count($html, 'wms-stat-accent'));
 
         // Garis aksen "Total Cage Tersimpan" (->color('primary')) --
         // variable yang DIDEKLARASIKAN (--c-500:var(--primary-500))

@@ -595,7 +595,7 @@
             </div>
         </div>
 
-        <label class="block text-base font-semibold mb-4">{{ $label }}</label>
+        <label for="barcode-scan-input" class="block text-base font-semibold mb-4">{{ $label }}</label>
 
         {{--
             Review 2 R3 (2026-09-07): x-init dulu langsung
@@ -612,6 +612,8 @@
         --}}
         {{-- Input HID / fallback manual -- CARA UTAMA, fokus otomatis --}}
         <input
+            id="barcode-scan-input"
+            aria-describedby="barcode-scan-help"
             x-show="!cameraOpen"
             x-ref="scanInput"
             x-init="$nextTick(() => $refs.scanInput?.focus())"
@@ -621,9 +623,10 @@
             inputmode="text"
             autocomplete="off"
             autocapitalize="off"
-            placeholder="Scan barcode/QR, atau ketik manual lalu Enter"
+            placeholder="Pindai barcode/QR"
             class="w-full text-lg font-mono px-4 py-3 rounded-md border-gray-300 wms-focus-ring-primary"
         >
+        <p id="barcode-scan-help" class="text-sm text-gray-600" style="margin-top: 0.75rem;">Gunakan scanner. Untuk input manual, ketik kode lalu tekan Enter.</p>
 
         {{-- Kamera & galeri -- OPSI CADANGAN, sengaja kecil & netral warnanya
              (bukan tombol utama) supaya tidak menyaingi input di atas. --}}
@@ -631,7 +634,7 @@
             <button
                 type="button"
                 @click="openCamera()"
-                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 wms-hover-text-gray-700"
+                class="wms-scan-secondary-action inline-flex items-center gap-1.5 font-medium wms-hover-text-gray-700"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -653,7 +656,7 @@
                 type="button"
                 @click="triggerGallery"
                 :disabled="galleryDecoding"
-                class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 wms-hover-text-gray-700 wms-disabled-opacity-60"
+                class="wms-scan-secondary-action inline-flex items-center gap-1.5 font-medium wms-hover-text-gray-700 wms-disabled-opacity-60"
             >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />

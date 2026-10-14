@@ -16,6 +16,7 @@ use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -231,6 +232,18 @@ class DashboardPeriodFilterTest extends TestCase
         // rentang pakai endOfDay(), bukan midnight.
         $this->assertSame(75.25, $series['keluar'][5]);
         $this->assertSame(75.25, array_sum($series['keluar']));
+    }
+
+    public function test_received_weight_chart_stays_historical_after_partial_pick(): void
+    {
+        $cage = $this->makeCage(['tgl_masuk' => '2026-09-02', 'net_kg' => 30, 'status' => CageStatus::PARTIAL]);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 25, 'net_kg' => 250, 'tanggal' => '2026-09-02']);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 22, 'net_kg' => 220, 'tanggal' => '2026-09-04']);
+
+        $series = $this->seriesFor('7d');
+        $this->assertSame(250.0, $series['masuk'][4]);
+        $this->assertSame(250.0, $this->statsFor('7d')['berat_masuk']['current']);
+        $this->assertSame(30.0, (float) $cage->fresh()->net_kg);
     }
 
     public function test_today_period_omits_sparklines_because_a_single_point_is_not_a_trend(): void

@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Exports\InboundOrderExporter;
+use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -69,7 +70,7 @@ class LaporanInbound extends Page implements HasTable
         return InboundOrder::query()
             ->withCount('cages')
             ->withSum('cages as total_dus', 'jumlah_dus_awal')
-            ->withSum('cages as total_berat', 'net_kg')
+            ->withSum('cages as total_berat', Cage::inboundNetKgExpression())
             ->with('customer');
     }
 
@@ -80,10 +81,13 @@ class LaporanInbound extends Page implements HasTable
             ->columns([
                 Tables\Columns\TextColumn::make('no')->label('No. Order')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
-                Tables\Columns\TextColumn::make('supplier')->label('Supplier'),
+                Tables\Columns\TextColumn::make('total_berat')->label('Berat Masuk (kg)')->numeric(2)
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('total_dus')->label('Dus Masuk')->numeric()
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('cages_count')->label('Jumlah Cage')->numeric()
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
-                Tables\Columns\TextColumn::make('container_no')->label('No. Container'),
-                Tables\Columns\TextColumn::make('asn_no')->label('No. ASN'),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
                     // Review #1 3.3: dulu tampil mentah, sama seperti
@@ -95,14 +99,12 @@ class LaporanInbound extends Page implements HasTable
                         'selesai' => 'success',
                         default => 'gray',
                     }),
-                Tables\Columns\TextColumn::make('cages_count')->label('Jumlah Cage')->numeric()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('total_dus')->label('Total Dus')->numeric()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
-                Tables\Columns\TextColumn::make('total_berat')->label('Total Berat Bersih (kg)')->numeric(2)
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('supplier')->label('Supplier')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('container_no')->label('No. Container')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('asn_no')->label('No. ASN')->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->description('Total berat berasal dari histori penerimaan. Gunakan Kolom untuk detail supplier, container, dan ASN.')
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
                     ->label('Pelanggan')

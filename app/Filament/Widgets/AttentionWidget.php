@@ -64,11 +64,20 @@ class AttentionWidget extends Widget
     /** @var Collection<int, Cage> */
     public Collection $nearExpiryCages;
 
+    /** @var Collection<int, Cage> */
+    public Collection $expiredCages;
+
     /** @var Collection<int, Invoice> */
     public Collection $oldestUnpaidInvoices;
 
     public function mount(): void
     {
+        $this->expiredCages = Cage::expiredStock()
+            ->with(['customer', 'product'])
+            ->orderBy('expiry_date')
+            ->limit(5)
+            ->get();
+
         // Status "aktif" (masih di gudang) -- sama definisi dengan
         // LaporanStockByLocation::reportQuery()/OperationalOverviewWidget,
         // OUT dikecualikan (sudah keluar, bukan urusan gudang lagi).

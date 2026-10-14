@@ -113,7 +113,7 @@
                     <p class="text-sm text-gray-500">Semua pengambilan pada pick list sudah dikonfirmasi.</p>
                 @else
                     <div class="overflow-x-auto rounded-lg border border-gray-200">
-                        <table class="w-full text-sm">
+                        <table class="w-full text-sm wms-scan-table">
                             <thead class="bg-gray-50">
                                 <tr>
                                     <th class="px-4 py-2 text-left font-medium">Cage ID</th>
@@ -125,9 +125,9 @@
                             <tbody class="divide-y divide-gray-200">
                                 @foreach ($this->pendingPicks as $p)
                                     <tr>
-                                        <td class="px-4 py-2 font-mono">{{ $p->cage->cage_id }}</td>
-                                        <td class="px-4 py-2">{{ $p->cage->product->kode }}</td>
-                                        <td class="px-4 py-2">{{ $p->cage->location?->kode ?? '—' }}</td>
+                                        <td class="px-4 py-2 font-mono wms-operational-code">{{ $p->cage->cage_id }}</td>
+                                        <td class="px-4 py-2 wms-operational-code">{{ $p->cage->product->kode }}</td>
+                                        <td class="px-4 py-2 wms-operational-code">{{ $p->cage->location?->kode ?? '—' }}</td>
                                         <td class="px-4 py-2">{{ $p->dus_rencana }}</td>
                                     </tr>
                                 @endforeach
@@ -151,7 +151,7 @@
                     <p class="text-sm text-gray-500">Tidak ada pick list yang menunggu saat ini.</p>
                 @else
                     <div class="overflow-x-auto rounded-lg border border-gray-200">
-                        <table class="w-full text-sm">
+                        <table class="w-full text-sm wms-scan-table">
                             <thead class="bg-gray-50">
                                 <tr>
                                     <th class="px-4 py-2 text-left font-medium">Cage ID</th>
@@ -163,9 +163,9 @@
                             <tbody class="divide-y divide-gray-200">
                                 @foreach ($this->pendingPicksQueue as $p)
                                     <tr>
-                                        <td class="px-4 py-2 font-mono">{{ $p->cage->cage_id }}</td>
-                                        <td class="px-4 py-2">{{ $p->cage->product->kode }}</td>
-                                        <td class="px-4 py-2">{{ $p->cage->location?->kode ?? '—' }}</td>
+                                        <td class="px-4 py-2 font-mono wms-operational-code">{{ $p->cage->cage_id }}</td>
+                                        <td class="px-4 py-2 wms-operational-code">{{ $p->cage->product->kode }}</td>
+                                        <td class="px-4 py-2 wms-operational-code">{{ $p->cage->location?->kode ?? '—' }}</td>
                                         <td class="px-4 py-2">{{ $p->dus_rencana }}</td>
                                     </tr>
                                 @endforeach
@@ -182,19 +182,19 @@
             <div>
                 <h3 class="text-base font-semibold mb-4">Berhasil Diambil Sesi Ini</h3>
                 <div class="overflow-x-auto rounded-lg border border-gray-200">
-                    <table class="w-full text-sm">
+                    <table class="w-full text-sm wms-scan-table">
                         <thead class="bg-gray-50">
                             <tr>
                                 <th class="px-4 py-2 text-left font-medium">Cage ID</th>
                                 <th class="px-4 py-2 text-left font-medium">Dus Aktual</th>
-                                <th class="px-4 py-2 text-left font-medium">Net Kg Keluar</th>
+                                <th class="px-4 py-2 text-left font-medium">Berat Keluar (kg)</th>
                                 <th class="px-4 py-2 text-left font-medium">Jam</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
                             @foreach ($recentPicks as $row)
                                 <tr>
-                                    <td class="px-4 py-2 font-mono">{{ $row['cage']->cage_id }}</td>
+                                    <td class="px-4 py-2 font-mono wms-operational-code">{{ $row['cage']->cage_id }}</td>
                                     <td class="px-4 py-2">{{ $row['pick']->dus_aktual }}</td>
                                     <td class="px-4 py-2">{{ $row['pick']->net_kg_keluar }}</td>
                                     <td class="px-4 py-2">{{ $row['at']->format('H:i:s') }}</td>

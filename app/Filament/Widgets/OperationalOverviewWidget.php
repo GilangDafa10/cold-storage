@@ -90,19 +90,19 @@ class OperationalOverviewWidget extends StatsOverviewWidget
                 ->whereNotNull('expiry_date')
                 ->whereBetween('expiry_date', [today(), today()->addDays(static::EXPIRY_WARNING_DAYS)])
                 ->count(),
+            'sudah_expired' => Cage::expiredStock()->count(),
             // Pembanding "periode sebelumnya" (dulu selalu "vs kemarin"):
             // angka sendirian tidak ada konteks (12 itu bagus atau jelek?).
             // Pembandingnya ikut panjang periode yang dipilih -- 7 hari
             // dibandingkan ke 7 hari sebelumnya, bukan ke kemarin.
             'inbound' => $this->countWithComparison(InboundOrder::query(), 'tanggal'),
             'outbound' => $this->countWithComparison(OutboundOrder::query(), 'tanggal'),
-            // Berat masuk = net_kg cage yang tanggal masuknya di periode
-            // ini (satu cage ditimbang sekali saat inbound, jadi tidak
-            // ada risiko dobel hitung). Berat keluar = net_kg_keluar dari
+            // Berat masuk = riwayat IN per siklus cage pada periode ini.
+            // Saldo cage berubah saat partial pick. Berat keluar = net_kg_keluar dari
             // picks -- definisi yang SAMA PERSIS dengan "Berat Keluar
             // Hari Ini" di OutboundOverviewStatsWidget, bukan definisi
             // kedua yang beda sendiri.
-            'berat_masuk' => $this->sumWithComparison(Cage::query(), 'tgl_masuk', 'net_kg'),
+            'berat_masuk' => $this->sumWithComparison(Cage::query(), 'tgl_masuk', Cage::inboundNetKgExpression()),
             'berat_keluar' => $this->sumWithComparison(Pick::query(), 'picked_at', 'net_kg_keluar'),
         ];
     }
@@ -153,7 +153,7 @@ class OperationalOverviewWidget extends StatsOverviewWidget
 
             Stat::make("Berat Masuk {$suffix}", number_format($stats['berat_masuk']['current'], 2).' kg')
                 ->icon('heroicon-o-scale')
-                ->chart($this->sparkline($this->bucketSums(Cage::query(), 'tgl_masuk', 'net_kg')))
+                ->chart($this->sparkline($this->bucketSums(Cage::query()->select('tgl_masuk')->withInboundWeight(), 'tgl_masuk', 'inbound_net_kg')))
                 ->description($this->deltaDescription($stats['berat_masuk']['current'], $stats['berat_masuk']['previous'], 'kg'))
                 ->descriptionIcon($this->deltaIcon($stats['berat_masuk']['current'], $stats['berat_masuk']['previous']))
                 ->color('info'),
@@ -169,6 +169,11 @@ class OperationalOverviewWidget extends StatsOverviewWidget
                 ->icon('heroicon-o-exclamation-triangle')
                 ->description('Dalam '.static::EXPIRY_WARNING_DAYS.' hari ke depan')
                 ->color($stats['mendekati_expiry'] > 0 ? 'warning' : 'success'),
+
+            Stat::make('Stok Sudah Expired', $stats['sudah_expired'])
+                ->icon('heroicon-o-exclamation-circle')
+                ->description('Lewat tanggal kedaluwarsa, masih bersaldo')
+                ->color($stats['sudah_expired'] > 0 ? 'danger' : 'success'),
         ];
     }
 }

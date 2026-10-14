@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
+use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -21,6 +23,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -246,6 +249,14 @@ class AdminPanelProvider extends PanelProvider
                     </script>
                     HTML,
             )
+            ->renderHook(
+                PanelsRenderHook::PAGE_START,
+                fn (): string => Blade::render('<x-inbound-tabs active="orders" />'),
+                scopes: [
+                    EditInboundOrder::class,
+                    CreateInboundOrder::class,
+                ],
+            )
             // UI redesign lanjutan (2026-09-02): user minta background
             // sidebar dibedakan dari background halaman utama -- secara
             // default Filament v3 SENGAJA membuat sidebar `lg:bg-transparent`
@@ -262,6 +273,69 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::HEAD_END,
                 fn (): string => <<<'HTML'
                     <style>
+                        /* Audit 14/10: operational navigation and handheld content. */
+                        .wms-inbound-nav { max-width: 44rem; }
+                        .wms-inbound-nav .fi-tabs {
+                            display: grid;
+                            grid-template-columns: repeat(var(--inbound-tab-count), minmax(0, 1fr));
+                            width: 100%;
+                        }
+                        .wms-inbound-nav .fi-tabs-item {
+                            min-height: 44px;
+                            padding: 0.5rem;
+                            justify-content: center;
+                            border-bottom: 2px solid transparent;
+                        }
+                        .wms-inbound-nav .fi-tabs-item[aria-current="page"] {
+                            background: rgb(var(--primary-50));
+                            border-bottom-color: rgb(var(--primary-700));
+                        }
+                        .wms-inbound-nav .fi-tabs-item-label { white-space: normal; text-align: center; }
+                        .wms-tab-desktop { display: none; }
+                        .wms-tab-mobile { display: inline; }
+                        .wms-pick-mobile { display: grid; gap: 1rem; }
+                        .wms-pick-card {
+                            border: 1px solid rgb(var(--gray-200));
+                            border-radius: 0.75rem;
+                            padding: 1rem;
+                            background: #fff;
+                        }
+                        .wms-pick-card-header { display: flex; gap: 1rem; justify-content: space-between; align-items: start; }
+                        .wms-pick-card-code { font-size: 1rem; font-weight: 700; color: rgb(var(--primary-700)); }
+                        .wms-pick-card-qty { text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+                        .wms-pick-card-qty strong { display: block; font-size: 1.25rem; }
+                        .wms-pick-card-detail { display: grid; gap: 0.75rem; margin: 1rem 0; font-size: 0.875rem; }
+                        .wms-pick-card-detail dt { color: rgb(var(--gray-600)); margin-bottom: 0.125rem; }
+                        .wms-pick-card-detail dd { margin: 0; overflow-wrap: anywhere; }
+                        .wms-pick-card-detail .wms-pick-group { font-weight: 600; }
+                        .wms-pick-card-action { min-height: 44px; }
+                        .wms-pick-table .fi-ta-content { display: none; }
+                        .wms-operational-code { white-space: nowrap; }
+                        .wms-scan-secondary-action {
+                            min-height: 44px;
+                            padding: 0.5rem 0.75rem;
+                            border: 1px solid rgb(var(--gray-300));
+                            border-radius: 0.5rem;
+                            font-size: 0.875rem;
+                            color: rgb(var(--gray-700));
+                        }
+                        .wms-scan-table th, .wms-scan-table td { padding: 0.625rem 0.5rem; }
+                        @media (min-width: 640px) {
+                            .wms-tab-desktop { display: inline; }
+                            .wms-tab-mobile { display: none; }
+                            .wms-inbound-nav .fi-tabs-item { padding: 0.625rem 1rem; }
+                            .wms-scan-table th, .wms-scan-table td { padding: 0.5rem 1rem; }
+                        }
+                        @media (min-width: 768px) {
+                            .wms-pick-mobile { display: none; }
+                            .wms-pick-table .fi-ta-content { display: block; }
+                        }
+                        @media (max-width: 767px) {
+                            .fi-ta .fi-ta-actions-cell, .fi-ta .fi-ta-actions-header-cell {
+                                position: static;
+                                box-shadow: none;
+                            }
+                        }
                         /* Catatan: begitu ->darkMode(false) di atas, class
                            `html.dark` tidak akan pernah lagi ditambahkan
                            Filament ke elemen manapun -- semua rule
@@ -306,6 +380,10 @@ class AdminPanelProvider extends PanelProvider
                            PDF handover). */
                         .fi-sidebar-item-label {
                             color: rgba(226, 232, 240, 0.82) !important;
+                            white-space: normal;
+                            overflow: visible;
+                            text-overflow: clip;
+                            line-height: 1.4;
                         }
 
                         .fi-sidebar-item-icon {
@@ -825,7 +903,7 @@ class AdminPanelProvider extends PanelProvider
 
                         @media (min-width: 1024px) {
                             .wms-attention-grid {
-                                grid-template-columns: repeat(3, minmax(0, 1fr));
+                                grid-template-columns: repeat(2, minmax(0, 1fr));
                             }
                         }
 

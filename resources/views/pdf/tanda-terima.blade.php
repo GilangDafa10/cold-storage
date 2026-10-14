@@ -3,6 +3,13 @@
 @section('title', 'Tanda Terima Barang')
 
 @section('content')
+    @php($lembar ??= \App\Models\Setting::current()->lembarFor('tanda_terima'))
+    @foreach ($lembar as $nomor => $label)
+        <div @if (! $loop->first) style="page-break-before: always;" @endif>
+            @unless ($loop->first)
+                @include('pdf.partials.kop', ['judul' => 'Tanda Terima Barang'])
+            @endunless
+            <div style="text-align: right; font-size: 10px; font-weight: bold; margin-bottom: 6px;">Lembar {{ $nomor }} / {{ $label }}</div>
     {{--
         Review #1 T-4 (2026-08-31): banner DRAFT dulu ikut tercetak DI DALAM
         PDF ini -- niatnya jujur soal status layout, tapi begitu tercetak di
@@ -46,13 +53,13 @@
             @forelse ($order->cages as $cage)
                 <tr>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->cage_id }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->nomor_code ?? 'belum diletakkan' }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->nomor_code ?? ($cage->status === \App\CageStatus::PENDING ? 'belum diletakkan' : 'Code belum tersedia') }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->product->kode }} — {{ $cage->product->deskripsi }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->lot_no }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->expiry_date?->format('d/m/Y') ?? '-' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $cage->jumlah_dus_awal }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $cage->gross_kg }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $cage->net_kg }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($cage->inbound_gross_kg, 2) }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($cage->inbound_net_kg, 2) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->stock_status }}</td>
                 </tr>
             @empty
@@ -63,10 +70,10 @@
         </tbody>
         <tfoot>
             <tr style="font-weight: bold;">
-                <td colspan="4" style="border: 1px solid #999; padding: 4px; text-align: right;">Total</td>
+                <td colspan="5" style="border: 1px solid #999; padding: 4px; text-align: right;">Total</td>
                 <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ $order->cages->sum('jumlah_dus_awal') }}</td>
-                <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ number_format($order->cages->sum('gross_kg'), 2) }}</td>
-                <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ number_format($order->cages->sum('net_kg'), 2) }}</td>
+                <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ number_format($order->cages->sum('inbound_gross_kg'), 2) }}</td>
+                <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ number_format($order->cages->sum('inbound_net_kg'), 2) }}</td>
                 <td style="border: 1px solid #999; padding: 4px;"></td>
             </tr>
         </tfoot>
@@ -91,4 +98,6 @@
             </td>
         </tr>
     </table>
+        </div>
+    @endforeach
 @endsection

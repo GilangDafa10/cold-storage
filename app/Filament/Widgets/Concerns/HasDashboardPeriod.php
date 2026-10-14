@@ -4,6 +4,7 @@ namespace App\Filament\Widgets\Concerns;
 
 use App\DashboardPeriod;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -121,7 +122,7 @@ trait HasDashboardPeriod
      * @param  Builder<*>  $query
      * @return array{current: float, previous: float}
      */
-    protected function sumWithComparison(Builder $query, string $dateColumn, string $sumColumn): array
+    protected function sumWithComparison(Builder $query, string $dateColumn, string|Expression $sumColumn): array
     {
         $period = $this->period();
 

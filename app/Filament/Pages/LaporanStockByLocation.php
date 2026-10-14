@@ -119,20 +119,18 @@ class LaporanStockByLocation extends Page implements HasTable
         return $table
             ->query(fn () => static::reportQuery())
             ->columns([
-                Tables\Columns\TextColumn::make('product.kode')->label('Product')->searchable(),
-                Tables\Columns\TextColumn::make('product.deskripsi')->label('Description'),
-                Tables\Columns\TextColumn::make('product.pallet_denomination')->label('Pallet Denomination')->placeholder('—'),
-                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('QTY On Hand')->numeric()->sortable(),
-                Tables\Columns\TextColumn::make('qty_available')
-                    ->label('QTY Available')
-                    ->state(fn (Cage $record) => $record->qty_available),
-                Tables\Columns\TextColumn::make('cage_id')->label('Cage/Pallet Number')->fontFamily('mono')
+                Tables\Columns\TextColumn::make('product.kode')->label('SKU')->searchable(),
+                Tables\Columns\TextColumn::make('cage_id')->label('Cage')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
-                Tables\Columns\TextColumn::make('nomor_code')->label('Code')->placeholder('—'),
-                Tables\Columns\TextColumn::make('location.kode')->label('Location')->sortable(),
-                Tables\Columns\TextColumn::make('product.uom')->label('UOM'),
+                Tables\Columns\TextColumn::make('location.kode')->label('Lokasi')->sortable(),
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2)->sortable()
+                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Dus Sisa')->numeric()->sortable(),
+                Tables\Columns\TextColumn::make('qty_available')
+                    ->label('Dus Tersedia')
+                    ->state(fn (Cage $record) => $record->qty_available),
                 Tables\Columns\TextColumn::make('stock_status')
-                    ->label('Stock Status')
+                    ->label('Status Stok')
                     ->badge()
                     ->color(fn (string $state) => match ($state) {
                         'Normal' => 'success',
@@ -140,17 +138,18 @@ class LaporanStockByLocation extends Page implements HasTable
                         'Damaged' => 'danger',
                         default => 'gray',
                     }),
-                Tables\Columns\TextColumn::make('lot_no')->label('Lot Number'),
-                Tables\Columns\TextColumn::make('expiry_date')->label('Expiry Date')->date('d/m/Y'),
-                Tables\Columns\TextColumn::make('inboundOrder.tanggal')->label('Document Date')->date('d/m/Y'),
-                Tables\Columns\TextColumn::make('inboundOrder.asn_no')->label('ASN No'),
-                // Review 3 S3 -- 2 desimal eksplisit biar konsisten dengan
-                // number_format($x, 2) di PDF/widget lain (lihat komentar
-                // lengkap di AppServiceProvider::boot()).
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric(2)->sortable()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
+                Tables\Columns\TextColumn::make('expiry_date')->label('Kedaluwarsa')->date('d/m/Y')->toggleable(),
+                Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->wrap()->sortable()->toggleable(),
+                Tables\Columns\TextColumn::make('product.deskripsi')->label('Deskripsi')->wrap()->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('product.pallet_denomination')->label('Isi Palet (dus)')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('nomor_code')->label('Code')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('product.uom')->label('Satuan')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('lot_no')->label('Nomor Lot')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('inboundOrder.tanggal')->label('Tanggal Dokumen')->date('d/m/Y')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('inboundOrder.asn_no')->label('No. ASN')->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->description('Berat dan dus menunjukkan saldo saat ini. Gunakan Kolom untuk menampilkan detail tambahan.')
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
                     ->label('Pelanggan')

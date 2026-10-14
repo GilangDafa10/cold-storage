@@ -22,28 +22,46 @@ use Filament\Tables\Table;
  */
 class CagesRelationManager extends RelationManager
 {
+    protected static bool $isLazy = false;
+
     protected static string $relationship = 'cages';
 
-    protected static ?string $title = 'Cage';
+    protected static ?string $title = 'Hasil Penimbangan';
 
     public function table(Table $table): Table
     {
         return $table
             ->recordTitleAttribute('cage_id')
-            ->modifyQueryUsing(fn ($query) => $query->with('cageAsset'))
+            ->description(function (): string {
+                $cages = $this->getOwnerRecord()->cages()->withInboundWeight()->get();
+
+                return 'Total penimbangan: '.$cages->count().' cage · '.$cages->sum('jumlah_dus_awal').' dus · '
+                    .number_format($cages->sum('inbound_net_kg'), 2, ',', '.').' kg bersih masuk.';
+            })
+            ->modifyQueryUsing(fn ($query) => $query->withInboundWeight()->with('cageAsset'))
             ->columns([
                 Tables\Columns\TextColumn::make('cage_id')
                     ->label('Cage ID')
                     ->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('product.kode')
                     ->label('SKU'),
+                Tables\Columns\TextColumn::make('jumlah_dus_awal')
+                    ->label('Dus Masuk')->numeric(),
+                Tables\Columns\TextColumn::make('inbound_gross_kg')
+                    ->label('Kotor (kg)')->numeric(2),
+                Tables\Columns\TextColumn::make('tare_kg')
+                    ->label('Tare (kg)')->numeric(2),
+                Tables\Columns\TextColumn::make('inbound_net_kg')
+                    ->label('Bersih Masuk (kg)')->numeric(2),
                 Tables\Columns\TextColumn::make('lot_no')
-                    ->label('Lot Number'),
+                    ->label('Nomor Lot')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('location.kode')
                     ->label('Lokasi')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('jumlah_dus_sisa')
                     ->label('Dus Sisa')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->numeric(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\InboundOrder;
+use App\Models\Setting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 
@@ -33,8 +34,9 @@ class InboundReceiptController extends Controller
         abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
 
         $pdf = Pdf::loadView('pdf.tanda-terima', [
-            'order' => $inboundOrder->load(['customer', 'cages.product']),
-        ])->setPaper('a4', 'portrait');
+            'order' => $inboundOrder->load(['customer', 'cages' => fn ($query) => $query->withInboundWeight()->with(['product', 'cageAsset'])]),
+            'lembar' => Setting::current()->lembarFor('tanda_terima'),
+        ])->setPaper(config('print.paper'), 'portrait');
 
         return $pdf->stream("tanda-terima-{$inboundOrder->no}.pdf");
     }

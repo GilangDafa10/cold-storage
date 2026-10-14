@@ -100,19 +100,19 @@ class CageResource extends Resource
                                 CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
                                 CageStatus::OUT => 'danger',
                             }),
-                        TextEntry::make('stock_status')->label('Status Stock'),
+                        TextEntry::make('stock_status')->label('Status Stok'),
                         TextEntry::make('customer.nama')->label('Pelanggan'),
                         TextEntry::make('product.kode')->label('SKU'),
                         TextEntry::make('product.deskripsi')->label('Produk'),
-                        TextEntry::make('nomor_code')->label('Code')->placeholder('— (belum diletakkan)'),
-                        TextEntry::make('lot_no')->label('Lot Number'),
-                        TextEntry::make('pricing_type_id')->label('Pricing Type')
+                        TextEntry::make('nomor_code')->label('Code')->placeholder(fn (Cage $record) => $record->status === CageStatus::PENDING ? '— (menunggu peletakan)' : 'Code belum tersedia'),
+                        TextEntry::make('lot_no')->label('Nomor Lot'),
+                        TextEntry::make('pricing_type_id')->label('Jenis Tarif')
                             ->state(fn (Cage $record) => $record->pricingType?->nama)
                             ->placeholder('— (belum dipilih, tidak ditagih)'),
                         TextEntry::make('tare_kg')->label('Tare')->suffix(' kg'),
                         TextEntry::make('tare_alasan')->label('Alasan ubah tare')
                             ->visible(fn (Cage $record) => filled($record->tare_alasan)),
-                        TextEntry::make('expiry_date')->label('Expiry Date')->date('d/m/Y')->placeholder('—'),
+                        TextEntry::make('expiry_date')->label('Tanggal Kedaluwarsa')->date('d/m/Y')->placeholder('—'),
                         // Review 2 Y8 (2026-09-07): dulu teks biasa --
                         // penelusuran buntu di sini, harus cari manual di
                         // menu Inbound Order.
@@ -122,7 +122,11 @@ class CageResource extends Resource
                                 ? InboundOrderResource::getUrl('edit', ['record' => $record->inbound_id])
                                 : null)
                             ->openUrlInNewTab(),
-                        TextEntry::make('location.kode')->label('Lokasi Saat Ini')->placeholder('— (belum diletakkan / sudah keluar)'),
+                        TextEntry::make('location.kode')->label('Lokasi Saat Ini')->placeholder(fn (Cage $record) => match ($record->status) {
+                            CageStatus::PENDING => '— (menunggu peletakan)',
+                            CageStatus::OUT => '— (sudah keluar)',
+                            default => 'Lokasi belum tersedia',
+                        }),
                     ])->columns(3),
 
                 InfolistSection::make('Isi & Berat')
@@ -163,7 +167,7 @@ class CageResource extends Resource
                     ->label('SKU')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('lot_no')
-                    ->label('Lot Number')
+                    ->label('Nomor Lot')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('location.kode')
                     ->label('Lokasi')

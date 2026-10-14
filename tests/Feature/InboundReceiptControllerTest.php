@@ -7,6 +7,8 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
+use App\Models\Setting;
+use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -67,6 +69,30 @@ class InboundReceiptControllerTest extends TestCase
         $response = $this->get(route('inbound-orders.receipt', $order));
 
         $response->assertForbidden();
+    }
+
+    public function test_receipt_copies_follow_settings_and_reprint_uses_inbound_weight(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $order = $this->makeOrderWithCage();
+        $cage = $order->cages()->firstOrFail();
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 10, 'net_kg' => 100, 'tanggal' => today()]);
+        $cage->update(['net_kg' => 30, 'gross_kg' => 50, 'jumlah_dus_sisa' => 3, 'status' => 'PARTIAL']);
+        Setting::current()->update(['copies_tanda_terima' => 2, 'lembar_labels_tanda_terima' => 'Customer,Arsip']);
+
+        $html = view('pdf.tanda-terima', ['order' => $order->load(['customer', 'cages' => fn ($q) => $q->withInboundWeight()->with('product')])])->render();
+        $this->assertStringContainsString('Lembar 1 / Customer', $html);
+        $this->assertStringContainsString('Lembar 2 / Arsip', $html);
+        $this->assertStringContainsString('100.00', $html);
+        $this->assertStringContainsString('120.00', $html);
+        $this->assertStringContainsString('Code belum tersedia', $html);
+        $this->assertStringNotContainsString('30.00', $html);
+        $response = $this->get(route('inbound-orders.receipt', $order))->assertOk();
+        $this->assertSame(2, preg_match_all('#/Type\s*/Page[^s]#', $response->getContent()));
+
+        Setting::current()->update(['copies_tanda_terima' => 1]);
+        $response = $this->get(route('inbound-orders.receipt', $order))->assertOk();
+        $this->assertSame(1, preg_match_all('#/Type\s*/Page[^s]#', $response->getContent()));
     }
 
     // Tidak ada test "guest ditolak" di sini -- ditemukan (bukan diasumsikan)

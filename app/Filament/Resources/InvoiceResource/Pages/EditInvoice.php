@@ -14,6 +14,11 @@ class EditInvoice extends EditRecord
 
     protected ?string $statusSebelum = null;
 
+    public function getSubheading(): ?string
+    {
+        return 'Rincian qty, hari, periode, dan tarif tersedia pada Baris Tagihan di bawah.';
+    }
+
     /**
      * Revisi C1: aturan DITEGAKKAN di sisi simpan -- request yang dimanipulasi
      * (opsi form di-bypass) tetap ditolak: transisi status tidak sah, dan

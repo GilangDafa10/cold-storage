@@ -201,7 +201,7 @@ class Pengaturan extends Page implements HasForms
                 // Saat ini hanya Invoice yang memakainya; Tanda Terima &
                 // Surat Jalan menunggu template final (P3-10).
                 Section::make('Rangkap Dokumen')
-                    ->description('Jumlah lembar per cetak dan label tiap lembar (dipisah koma, urut Lembar 1, 2, ...). Saat ini berlaku untuk Invoice; Tanda Terima & Surat Jalan menyusul setelah template final.')
+                    ->description('Jumlah lembar per cetak dan label tiap lembar (dipisah koma, urut Lembar 1, 2, ...). Berlaku untuk Invoice, Tanda Terima, dan Surat Jalan.')
                     ->schema([
                         TextInput::make('copies_invoice')->label('Rangkap Invoice')
                             ->numeric()->integer()->minValue(1)->maxValue(10)->required(),

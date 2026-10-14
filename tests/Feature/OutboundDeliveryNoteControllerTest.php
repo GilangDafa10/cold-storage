@@ -11,6 +11,7 @@ use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -84,5 +85,22 @@ class OutboundDeliveryNoteControllerTest extends TestCase
         $response = $this->get(route('outbound-orders.delivery-note', $order));
 
         $response->assertForbidden();
+    }
+
+    public function test_delivery_note_copies_and_labels_follow_settings(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $order = $this->makeOrderWithPick();
+        Setting::current()->update(['copies_surat_jalan' => 3, 'lembar_labels_surat_jalan' => 'Customer,Sopir']);
+        $html = view('pdf.surat-jalan', ['order' => $order->load(['customer', 'picks.cage', 'picks.outboundLine.product'])])->render();
+        foreach (['Lembar 1 / Customer', 'Lembar 2 / Sopir', 'Lembar 3 / Salinan 3'] as $label) {
+            $this->assertStringContainsString($label, $html);
+        }
+        $response = $this->get(route('outbound-orders.delivery-note', $order))->assertOk();
+        $this->assertSame(3, preg_match_all('#/Type\s*/Page[^s]#', $response->getContent()));
+
+        Setting::current()->update(['copies_surat_jalan' => 1]);
+        $response = $this->get(route('outbound-orders.delivery-note', $order))->assertOk();
+        $this->assertSame(1, preg_match_all('#/Type\s*/Page[^s]#', $response->getContent()));
     }
 }

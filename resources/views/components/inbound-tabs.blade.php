@@ -4,18 +4,21 @@
     $role = auth()->user()?->role;
     $canAccessBackOffice = $role?->canAccessBackOffice() ?? false;
     $canScanPutaway = $role?->canScanPutaway() ?? false;
+    $tabCount = ($canAccessBackOffice ? 2 : 0) + ($canScanPutaway ? 1 : 0);
 @endphp
 
-<div data-testid="inbound-tabs" style="overflow-x: auto; padding-bottom: 0.25rem;">
+<nav data-testid="inbound-tabs" class="wms-inbound-nav" aria-label="Navigasi inbound" style="--inbound-tab-count: {{ max(1, $tabCount) }};">
     <x-filament::tabs contained>
         @if ($canAccessBackOffice)
             <x-filament::tabs.item
                 tag="a"
                 :href="\App\Filament\Resources\InboundOrderResource::getUrl('index')"
                 :active="$active === 'orders'"
+                :aria-current="$active === 'orders' ? 'page' : null"
                 wire:navigate
             >
-                Inbound Order &amp; Penimbangan
+                <span class="wms-tab-desktop">Inbound Order &amp; Penimbangan</span>
+                <span class="wms-tab-mobile">Order &amp; Timbang</span>
             </x-filament::tabs.item>
         @endif
 
@@ -24,9 +27,11 @@
                 tag="a"
                 :href="\App\Filament\Pages\ScanPutaway::getUrl()"
                 :active="$active === 'putaway'"
+                :aria-current="$active === 'putaway' ? 'page' : null"
                 wire:navigate
             >
-                Konfirmasi Peletakan
+                <span class="wms-tab-desktop">Konfirmasi Peletakan</span>
+                <span class="wms-tab-mobile">Peletakan</span>
             </x-filament::tabs.item>
         @endif
 
@@ -41,4 +46,4 @@
             </x-filament::tabs.item>
         @endif
     </x-filament::tabs>
-</div>
+</nav>

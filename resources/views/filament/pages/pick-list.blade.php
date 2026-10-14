@@ -81,7 +81,37 @@
                 </div>
             @endif
 
-            {{ $this->table }}
+            <div class="wms-pick-mobile">
+                @forelse ($this->getTableRecords() as $pick)
+                    <article class="wms-pick-card" wire:key="mobile-pick-{{ $pick->id }}" aria-label="Cage {{ $pick->cage->cage_id }}">
+                        <div class="wms-pick-card-header">
+                            <div>
+                                <a class="wms-pick-card-code font-mono" href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $pick->cage]) }}" target="_blank" rel="noopener">{{ $pick->cage->cage_id }}</a>
+                                <div class="text-sm wms-operational-code">SKU {{ $pick->outboundLine->product->kode }}</div>
+                            </div>
+                            <div class="wms-pick-card-qty"><strong>{{ $pick->dus_rencana }} dus</strong><span class="text-sm text-gray-600">Rencana pengambilan</span></div>
+                        </div>
+                        <dl class="wms-pick-card-detail">
+                            <div><dt>Lokasi · sisa cage</dt><dd>{{ $pick->cage->location?->kode ?? 'Belum tersedia' }} · {{ $pick->cage->jumlah_dus_sisa }} dus</dd></div>
+                            <div><dt>Kelompok FIFO</dt><dd class="wms-pick-group">{{ $pick->fifo_group_label ?? 'Kelompok historis belum tersedia' }}</dd></div>
+                            <div><dt>Alasan rekomendasi</dt><dd>{{ $pick->fifo_selection_reason ?? 'Alasan pemilihan asli belum tersedia untuk data lama.' }}</dd></div>
+                            <div><dt>Kedaluwarsa · berat keluar</dt><dd @if ($pick->cage->expiry_date?->lt(today())) style="color: rgb(var(--danger-700));" @endif>{{ $pick->cage->expiry_date?->lt(today()) ? 'Sudah expired · ' : '' }}{{ $pick->cage->expiry_date?->format('d/m/Y') ?? 'Tidak diisi' }} · {{ $pick->net_kg_keluar !== null ? number_format((float) $pick->net_kg_keluar, 2).' kg' : '≈ '.number_format($pick->dus_rencana * (float) $pick->outboundLine->product->berat_per_dus, 2).' kg' }}</dd></div>
+                        </dl>
+                        @php($expiryAlternative = $this->expiryAlternatives[$pick->id] ?? null)
+                        @if ($expiryAlternative)
+                            <p class="text-sm" style="margin-bottom: 0.75rem; color: rgb(var(--warning-800));">Cage {{ $expiryAlternative->cage_id }} kedaluwarsa lebih dekat ({{ $expiryAlternative->expiry_date->format('d/m/Y') }}).</p>
+                        @endif
+                        @if ($pick->picked_at === null)
+                            <x-filament::button class="wms-pick-card-action" color="gray" outlined icon="heroicon-o-arrow-path" wire:click="mountTableAction('override', '{{ $pick->id }}')">Ganti Cage</x-filament::button>
+                        @else
+                            <span class="text-sm" style="color: rgb(var(--success-700));">Pengambilan dikonfirmasi</span>
+                        @endif
+                    </article>
+                @empty
+                    <p class="text-sm text-gray-600">Belum ada cage pada pick list order ini.</p>
+                @endforelse
+            </div>
+            <div class="wms-pick-table">{{ $this->table }}</div>
         @else
             <p class="text-sm text-gray-500">Ketik nomor order atau nama pelanggan untuk cari Outbound Order-nya.</p>
         @endif

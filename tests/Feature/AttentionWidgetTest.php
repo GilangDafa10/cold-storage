@@ -86,6 +86,19 @@ class AttentionWidgetTest extends TestCase
         $this->assertSame($soon->id, $cages->first()->id);
     }
 
+    public function test_expired_stock_list_excludes_empty_out_pending_and_expiring_today(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $expired = $this->makeCage(['expiry_date' => today()->subDay(), 'stock_status' => 'Hold']);
+        $this->makeCage(['expiry_date' => today()]);
+        $this->makeCage(['expiry_date' => today()->subDay(), 'status' => CageStatus::OUT]);
+        $this->makeCage(['expiry_date' => today()->subDay(), 'status' => CageStatus::PENDING]);
+        $this->makeCage(['expiry_date' => today()->subDay(), 'jumlah_dus_sisa' => 0]);
+
+        $cages = Livewire::test(AttentionWidget::class)->get('expiredCages');
+        $this->assertSame([$expired->id], $cages->pluck('id')->all());
+    }
+
     public function test_lists_oldest_unpaid_terbit_invoices_excluding_draft_and_lunas(): void
     {
         $this->actingAs(User::factory()->create());
@@ -236,6 +249,6 @@ class AttentionWidgetTest extends TestCase
         $response->assertOk();
         $response->assertSee('.wms-attention-grid', false);
         $response->assertSee('@media (min-width: 1024px)', false);
-        $response->assertSee('grid-template-columns: repeat(3, minmax(0, 1fr))', false);
+        $response->assertSee('grid-template-columns: repeat(2, minmax(0, 1fr))', false);
     }
 }

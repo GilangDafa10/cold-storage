@@ -32,7 +32,7 @@ class InboundCageForm
                 ->helperText('Hanya menampilkan SKU milik customer order ini.'),
 
             Select::make('pricing_type_id')
-                ->label('Pricing Type (tagihan storage)')
+                ->label('Jenis Tarif Penyimpanan')
                 ->options(fn () => $order->customer->storagePricingTypes()->pluck('nama', 'id')->all())
                 ->required(fn () => $order->customer->storagePricingTypes()->isNotEmpty())
                 ->placeholder('Pilih tipe tagihan')
@@ -118,10 +118,10 @@ class InboundCageForm
                     return number_format($net, 2).' kg (= '.number_format($gross, 2).' − '.number_format($tare, 2).')';
                 }),
 
-            TextInput::make('lot_no')->label('Lot Number')->required()->maxLength(255),
-            DatePicker::make('expiry_date')->label('Expiry Date'),
+            TextInput::make('lot_no')->label('Nomor Lot')->required()->maxLength(255),
+            DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa'),
             Select::make('stock_status')
-                ->label('Status Stock')
+                ->label('Status Stok')
                 ->options(['Normal' => 'Normal', 'Hold' => 'Hold', 'Damaged' => 'Damaged'])
                 ->default('Normal')->required(),
         ];
