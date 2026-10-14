@@ -7,6 +7,27 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Server lokal Cold Storage dengan OPcache
+
+Hentikan server lokal lama terlebih dahulu, lalu jalankan dari root proyek:
+
+```sh
+composer serve:fast
+```
+
+Buka `http://localhost:8000/cold-storage/admin`. Launcher mengaktifkan OPcache
+hanya untuk proses server ini, tanpa mengubah `php.ini` global. Perubahan kode
+PHP tetap diperiksa setiap request. Ctrl+C menghentikan server di terminal tersebut.
+
+Gunakan `composer serve:fast -- --port=8010` untuk port alternatif, atau tambahkan
+`--check` untuk memeriksa kesiapan tanpa memulai server. OPcache harus tersedia
+pada PHP lokal; launcher memberi pesan jika ekstensi tidak dapat diaktifkan.
+
+Perintah ini hanya menjalankan server web development, bukan queue atau Vite.
+`php artisan serve` dan `composer dev` yang lama tetap tersedia, tetapi tidak
+otomatis memakai launcher cepat. Lihat [spesifikasi dan petunjuk lengkap](docs/superpowers/specs/2026-10-14-local-navigation-performance-design.md).
+Jangan gunakan server built-in ini untuk deployment production.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
