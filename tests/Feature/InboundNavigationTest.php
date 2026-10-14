@@ -9,9 +9,14 @@ use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\InboundOrderResource;
 use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
 use App\Models\User;
+use App\UserRole;
+use DOMDocument;
+use DOMNodeList;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboundNavigationTest extends TestCase
@@ -85,5 +90,98 @@ class InboundNavigationTest extends TestCase
         auth()->logout();
         $this->actingAs(User::factory()->forkliftDriver()->create());
         $this->get(InboundHub::getUrl())->assertRedirect(ScanPutaway::getUrl());
+    }
+
+    #[DataProvider('backOfficeTabProvider')]
+    public function test_rendered_inbound_tabs_have_valid_states_on_each_page(UserRole $role, string $active): void
+    {
+        $this->actingAs(User::factory()->create(['role' => $role]));
+        $urls = [
+            'orders' => InboundOrderResource::getUrl('index'),
+            'putaway' => ScanPutaway::getUrl(),
+            'cages' => CageResource::getUrl('index'),
+        ];
+
+        $response = $this->get($urls[$active])->assertOk();
+
+        $this->assertInboundTabStates($response->getContent(), array_values($urls), $urls[$active]);
+    }
+
+    public static function backOfficeTabProvider(): array
+    {
+        $cases = [];
+        foreach ([UserRole::ADMIN, UserRole::SUPERVISOR] as $role) {
+            foreach (['orders', 'putaway', 'cages'] as $active) {
+                $cases[$role->value.' '.$active] = [$role, $active];
+            }
+        }
+
+        return $cases;
+    }
+
+    public function test_driver_has_one_active_putaway_tab_and_cannot_open_back_office_routes(): void
+    {
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $url = ScanPutaway::getUrl();
+
+        $response = $this->get($url)->assertOk();
+        $this->assertInboundTabStates($response->getContent(), [$url], $url);
+        $this->get(InboundOrderResource::getUrl('index'))->assertForbidden();
+        $this->get(CageResource::getUrl('index'))->assertForbidden();
+    }
+
+    public function test_gate_security_cannot_open_inbound_routes(): void
+    {
+        $this->actingAs(User::factory()->gateSecurity()->create());
+
+        foreach ([InboundHub::getUrl(), InboundOrderResource::getUrl('index'), ScanPutaway::getUrl(), CageResource::getUrl('index')] as $url) {
+            $this->get($url)->assertForbidden();
+        }
+    }
+
+    private function assertInboundTabStates(string $html, array $expectedUrls, string $activeUrl): void
+    {
+        $tabs = $this->inboundTabs($html);
+        $this->assertCount(count($expectedUrls), $tabs);
+        $actualUrls = [];
+        $selectedCount = 0;
+        $currentCount = 0;
+
+        foreach ($tabs as $tab) {
+            $url = $tab->getAttribute('href');
+            $actualUrls[] = $url;
+            $isActive = $url === $activeUrl;
+            $this->assertSame($isActive ? 'true' : 'false', $tab->getAttribute('aria-selected'), $url);
+            $this->assertSame($isActive, $tab->hasAttribute('aria-current'), $url);
+            if ($isActive) {
+                $this->assertSame('page', $tab->getAttribute('aria-current'));
+            }
+            $this->assertSame($isActive, in_array('fi-active', explode(' ', $tab->getAttribute('class')), true));
+            $this->assertTrue($tab->hasAttribute('wire:navigate'));
+            $selectedCount += $tab->getAttribute('aria-selected') === 'true' ? 1 : 0;
+            $currentCount += $tab->hasAttribute('aria-current') ? 1 : 0;
+        }
+
+        $this->assertSame($expectedUrls, $actualUrls);
+        $this->assertSame(1, $selectedCount);
+        $this->assertSame(1, $currentCount);
+    }
+
+    private function inboundTabs(string $html): DOMNodeList
+    {
+        $dom = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        try {
+            $dom->loadHTML($html);
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+
+        $xpath = new DOMXPath($dom);
+        $nav = $xpath->query('//nav[@data-testid="inbound-tabs"]');
+        $this->assertCount(1, $nav);
+
+        return $xpath->query('.//a[@role="tab"]', $nav->item(0));
     }
 }

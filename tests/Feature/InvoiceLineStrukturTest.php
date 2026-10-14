@@ -87,7 +87,7 @@ class InvoiceLineStrukturTest extends TestCase
         $lines = $this->generate('2026-06-15')->first()->lines()->orderBy('id')->get();
 
         $this->assertCount(2, $lines);
-        [$bulan, $sisa] = [$lines[0], $lines[1]];
+        [$bulan, $sisa] = [$lines[0]->fresh(), $lines[1]->fresh()];
 
         $this->assertSame('sewa_bulan_penuh', $bulan->jenis_baris);
         $this->assertSame('sewa_sisa_hari', $sisa->jenis_baris);
@@ -105,7 +105,10 @@ class InvoiceLineStrukturTest extends TestCase
         }
         $this->assertSame('2026-05-05', $bulan->periode_awal->toDateString());
         $this->assertSame('2026-06-04', $bulan->periode_akhir->toDateString());
+        $this->assertSame('2026-06-05', $sisa->periode_awal->toDateString());
         $this->assertSame('2026-06-30', $sisa->periode_akhir->toDateString());
+        $this->assertInvoicePeriodInTable($bulan->invoice, $bulan, '05/05/2026', '04/06/2026');
+        $this->assertInvoicePeriodInTable($sisa->invoice, $sisa, '05/06/2026', '30/06/2026');
     }
 
     public function test_numbers_are_unchanged_by_the_structured_columns(): void
@@ -156,10 +159,78 @@ class InvoiceLineStrukturTest extends TestCase
         $this->assertTrue($manual->manual);
         $this->assertNull($manual->cage_id);
         $this->assertNull($manual->sourceCage());
+        $this->assertNull($manual->periode_awal);
+        $this->assertNull($manual->periode_akhir);
 
         $auto = $invoice->lines()->where('manual', false)->first();
         $auto->billingPeriod?->delete(); // tanpa billing_period pun tetap ketemu lewat cage_id
         $this->assertSame($cage->id, $auto->fresh()->sourceCage()?->id);
+    }
+
+    public function test_new_daily_storage_periods_are_persisted_and_displayed_using_gateout_date(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-03 12:00:00'));
+        $cage = $this->cage();
+        $this->rate('Storage - KG Daily', 100);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 20, 'net_kg' => 400, 'tanggal' => '2026-05-05']);
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => '2026-05-18']);
+        $pick = Pick::create([
+            'outbound_id' => $order->id,
+            'outbound_line_id' => OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 5, 'uom' => 'dus'])->id,
+            'cage_id' => $cage->id, 'dus_rencana' => 5,
+            'picked_at' => '2026-05-18 08:00:00', 'gateout_at' => '2026-05-20 10:00:00',
+        ]);
+        $movement = StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 5, 'net_kg' => 100, 'tanggal' => '2026-05-18', 'ref_type' => 'pick', 'ref_id' => $pick->id]);
+        $cage->update(['jumlah_dus_sisa' => 15, 'net_kg' => 300, 'gross_kg' => 320, 'status' => CageStatus::PARTIAL]);
+
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse('2026-05-01'))->sole();
+        $this->assertSame(2, $invoice->lines()->count());
+        $exit = $invoice->lines()->where('jenis_baris', 'sewa_harian')->firstOrFail()->fresh();
+        $remaining = $invoice->lines()->where('jenis_baris', 'sewa_harian_sisa')->firstOrFail()->fresh();
+
+        $this->assertSame('2026-05-05', $exit->periode_awal->toDateString());
+        $this->assertSame('2026-05-20', $exit->periode_akhir->toDateString());
+        $this->assertSame($movement->id, $exit->stock_movement_id);
+        $this->assertSame(16, $exit->hari);
+        $this->assertEquals(160000, (float) $exit->jumlah);
+        $this->assertSame('2026-05-05', $remaining->periode_awal->toDateString());
+        $this->assertSame('2026-05-31', $remaining->periode_akhir->toDateString());
+        $this->assertSame(27, $remaining->hari);
+        $this->assertEquals(300, (float) $remaining->kg);
+        $this->assertEquals(810000, (float) $remaining->jumlah);
+        $this->assertInvoicePeriodInTable($invoice, $exit, '05/05/2026', '20/05/2026');
+        $this->assertInvoicePeriodInTable($invoice, $remaining, '05/05/2026', '31/05/2026');
+    }
+
+    public function test_new_daily_storage_period_respects_the_next_calendar_month(): void
+    {
+        $this->travelTo(Carbon::parse('2026-07-03 12:00:00'));
+        $this->cage();
+        $this->rate('Storage - KG Daily', 100);
+        $service = app(InvoiceGenerationService::class);
+        $service->generateForCustomer($this->customer, Carbon::parse('2026-05-01'));
+
+        $invoice = $service->generateForCustomer($this->customer, Carbon::parse('2026-06-01'))->sole();
+        $line = $invoice->lines()->sole()->fresh();
+
+        $this->assertSame('sewa_harian_sisa', $line->jenis_baris);
+        $this->assertSame('2026-06-01', $line->periode_awal->toDateString());
+        $this->assertSame('2026-06-30', $line->periode_akhir->toDateString());
+        $this->assertSame(30, $line->hari);
+        $this->assertEquals(1200000, (float) $line->jumlah);
+        $this->assertInvoicePeriodInTable($invoice, $line, '01/06/2026', '30/06/2026');
+    }
+
+    private function assertInvoicePeriodInTable(Invoice $invoice, InvoiceLine $line, string $start, string $end): void
+    {
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class])
+            ->assertCanSeeTableRecords([$line])
+            ->assertTableColumnVisible('periode_awal')
+            ->assertTableColumnVisible('periode_akhir')
+            ->assertTableColumnFormattedStateSet('periode_awal', $start, $line)
+            ->assertTableColumnFormattedStateSet('periode_akhir', $end, $line)
+            ->assertSee($start)
+            ->assertSee($end);
     }
 
     public function test_export_has_the_14_columns_and_values(): void

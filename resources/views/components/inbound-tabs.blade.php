@@ -14,6 +14,7 @@
                 tag="a"
                 :href="\App\Filament\Resources\InboundOrderResource::getUrl('index')"
                 :active="$active === 'orders'"
+                :aria-selected="$active === 'orders' ? 'true' : 'false'"
                 :aria-current="$active === 'orders' ? 'page' : null"
                 wire:navigate
             >
@@ -27,6 +28,7 @@
                 tag="a"
                 :href="\App\Filament\Pages\ScanPutaway::getUrl()"
                 :active="$active === 'putaway'"
+                :aria-selected="$active === 'putaway' ? 'true' : 'false'"
                 :aria-current="$active === 'putaway' ? 'page' : null"
                 wire:navigate
             >
@@ -40,6 +42,8 @@
                 tag="a"
                 :href="\App\Filament\Resources\CageResource::getUrl('index')"
                 :active="$active === 'cages'"
+                :aria-selected="$active === 'cages' ? 'true' : 'false'"
+                :aria-current="$active === 'cages' ? 'page' : null"
                 wire:navigate
             >
                 Daftar Cage
