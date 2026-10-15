@@ -17,11 +17,17 @@ class StockMovementsRelationManager extends RelationManager
 {
     protected static string $relationship = 'stockMovements';
 
-    protected static ?string $title = 'Riwayat Movement';
+    protected static ?string $title = 'Riwayat Pergerakan';
 
     public function table(Table $table): Table
     {
         return $table
+            ->heading('Riwayat pergerakan stok')
+            ->description('Transaksi masuk dan keluar pada siklus isi cage ini, sesuai tanggal pencatatan stok.')
+            ->modifyQueryUsing(fn ($query) => $query->with(['user', 'inboundReference', 'pickReference.outboundOrder']))
+            ->emptyStateHeading('Belum ada pergerakan tercatat')
+            ->emptyStateDescription('Riwayat akan tampil setelah transaksi stok dicatat melalui proses operasional.')
+            ->emptyStateIcon('heroicon-o-arrows-right-left')
             ->recordTitleAttribute('id')
             ->columns([
                 Tables\Columns\TextColumn::make('tanggal')
@@ -33,17 +39,19 @@ class StockMovementsRelationManager extends RelationManager
                     ->color(fn (string $state) => $state === 'IN' ? 'success' : 'danger')
                     ->formatStateUsing(fn (string $state) => $state === 'IN' ? 'Masuk' : 'Keluar'),
                 Tables\Columns\TextColumn::make('dus')
-                    ->label('Jml Dus')
-                    ->numeric(),
+                    ->label('Jumlah Dus')
+                    ->numeric()->alignEnd(),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg')
                     ->label('Berat (kg)')
-                    ->numeric(2),
+                    ->numeric(2)->alignEnd(),
                 Tables\Columns\TextColumn::make('referensi')
                     ->label('Referensi')
+                    ->wrap()
                     ->state(fn (StockMovement $record) => $record->referenceLabel() ?? '-'),
                 Tables\Columns\TextColumn::make('user.name')
-                    ->label('User')
+                    ->label('Pengguna')
+                    ->wrap()
                     ->placeholder('—'),
             ])
             ->defaultSort('tanggal', 'desc')

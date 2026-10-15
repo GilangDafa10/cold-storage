@@ -9,6 +9,37 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Revisi khusus Log Aktivitas & Cage — 2026-10-16 (Bersama)
+
+- [x] Log Aktivitas: konteks penelusuran/jumlah hasil seluruh filter dan
+  halaman, pencarian nama pengguna/kode aksi/tabel, filter searchable,
+  kondisi kosong, serta modal rincian waktu/pengguna/aksi/sumber/ID/kode asli.
+  Tetap hanya Supervisor/Owner, tanpa tindakan tambah/ubah/hapus catatan.
+- [x] Daftar Cage: ringkasan seluruh hasil untuk lima status dan total
+  (teruji lintas pagination/filter/pencarian), konteks siklus isi versus
+  identitas cage fisik, filter searchable, tabel angka rapi, kondisi kosong,
+  dan tautan detail/label. Tidak menambah halaman create/edit/delete.
+- [x] Detail Cage: tiga kelompok identitas/produk, saldo/penimbangan,
+  lokasi/dokumen; ringkasan status menjelaskan PENDING/STORED/PARTIAL/PICKED/
+  OUT tanpa mengubah state machine. Lokasi tercatat dibedakan dari okupansi
+  aktual setelah keluar; jenis tarif kosong tidak lagi mengklaim pasti tidak
+  ditagih (mengikuti fallback pelanggan yang sudah ada). Tare ditampilkan
+  sekali dengan presisi dua desimal. Navigasi native/hook tetap dipertahankan.
+- [x] Riwayat Pergerakan: judul/konteks/empty state, angka rata kanan,
+  referensi/pengguna membungkus dan eager load referensi, tetap baca saja.
+  Seluruh penulisan stok, log, billing, serta template PDF/cetak tetap.
+- [x] Validasi: 143 test / 292 assertion lulus; pemeriksaan akhir 20 test /
+  78 assertion (overlap), build Vite, 3 suite frontend, Pint, diff check.
+  Browser: 28 state desktop 1440px/mobile 390px tanpa overflow/pageerror,
+  termasuk lima status detail, pergerakan kosong/berisi, pencarian/filter,
+  modal audit tanpa submit, kode aksi tidak dikenal, dan tautan label aset.
+  Pengujian memakai SQLite terpisah; data production tidak diubah.
+
+- [x] Deployment in-place selesai: config/route/view cache dibangun ulang,
+  health lokal dan URL publik HTTP 200; aset `admin-Bh8pHvO3.css` terverifikasi
+  dari production. Proses PM2 tetap berjalan. Perubahan deploy.sh yang sudah
+  ada sebelum pekerjaan ini dipertahankan di luar commit UI.
+
 ## Revisi khusus Master Data — 2026-10-16 (Bersama)
 
 - [x] Delapan master: Pelanggan, Produk, Lokasi, Cage Asset, Jenis Palet,

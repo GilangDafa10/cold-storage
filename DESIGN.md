@@ -313,3 +313,13 @@ kanan, nama panjang membungkus; detail tambahan tetap tersedia melalui Kolom.
 Ubah terlihat langsung, sementara cetak/hapus berada pada menu bernama aksesibel.
 Modal impor dan generate memakai header/footer sticky dengan deskripsi efek
 proses. Binding form, generator, importer, hak akses, dan dokumen cetak tetap.
+
+### Log Aktivitas & Cage — 2026-10-16
+
+`pages/cage-activity.css` menambah scope `wms-cage-screen` dan
+`wms-activity-screen`. Daftar Cage menampilkan enam kartu hasil filter;
+detail dikelompokkan ke identitas/produk, saldo/penimbangan, dan lokasi/dokumen,
+dengan konteks status siklus isi. Saldo mobile tersusun dua kolom. Riwayat
+stok tetap berupa tabel baca saja. Log Aktivitas menyediakan jumlah hasil,
+filter searchable, konteks audit dan modal rincian baca saja. Native render
+hooks, navigasi, role, label dokumen dan aturan operasional dipertahankan.

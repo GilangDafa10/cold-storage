@@ -88,7 +88,9 @@ class CageResource extends Resource
     {
         return $infolist
             ->schema([
-                InfolistSection::make('Identitas')
+                InfolistSection::make('Identitas & produk')
+                    ->description('Identitas cage fisik dan barang dalam siklus penerimaan ini.')
+                    ->columnSpanFull()
                     ->schema([
                         TextEntry::make('cage_id')->label('Cage ID')->fontFamily('mono'),
                         TextEntry::make('status')
@@ -100,67 +102,87 @@ class CageResource extends Resource
                                 CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
                                 CageStatus::OUT => 'danger',
                             }),
-                        TextEntry::make('stock_status')->label('Status Stok'),
+                        TextEntry::make('stock_status')->label('Kondisi Stok')->badge()->color(fn (string $state) => match ($state) {
+                            'Normal' => 'success', 'Hold' => 'warning', 'Damaged' => 'danger', default => 'gray'
+                        }),
                         TextEntry::make('customer.nama')->label('Pelanggan'),
                         TextEntry::make('product.kode')->label('SKU'),
                         TextEntry::make('product.deskripsi')->label('Produk'),
-                        TextEntry::make('nomor_code')->label('Code')->placeholder(fn (Cage $record) => $record->status === CageStatus::PENDING ? '— (menunggu peletakan)' : 'Code belum tersedia'),
                         TextEntry::make('lot_no')->label('Nomor Lot'),
+                        TextEntry::make('nomor_code')->label('Code')->placeholder(fn (Cage $record) => $record->status === CageStatus::PENDING ? '— (menunggu peletakan)' : 'Code belum tersedia'),
                         TextEntry::make('pricing_type_id')->label('Jenis Tarif')
                             ->state(fn (Cage $record) => $record->pricingType?->nama)
-                            ->placeholder('— (belum dipilih, tidak ditagih)'),
-                        TextEntry::make('tare_kg')->label('Tare')->suffix(' kg'),
+                            ->placeholder('Belum dipilih — mengikuti aturan pelanggan bila tersedia'),
+                    ])->columns(['default' => 1, 'md' => 3]),
+
+                InfolistSection::make('Saldo & penimbangan')
+                    ->description('Saldo dan berat yang tercatat saat ini. Jumlah awal tetap tersedia sebagai pembanding.')
+                    ->columnSpanFull()
+                    ->schema([
+                        TextEntry::make('jumlah_dus_awal')->label('Jumlah Dus Awal')->numeric(),
+                        TextEntry::make('jumlah_dus_sisa')->label('Jumlah Dus Sisa')->numeric(),
+                        TextEntry::make('net_kg')->label('Berat Bersih (kg)')->numeric(2),
+                        TextEntry::make('gross_kg')->label('Berat Kotor (kg)')->numeric(2),
+                        TextEntry::make('tare_kg')->label('Tare (kg)')->numeric(2),
+                        TextEntry::make('palletType.nama')->label('Jenis Palet'),
                         TextEntry::make('tare_alasan')->label('Alasan ubah tare')
-                            ->visible(fn (Cage $record) => filled($record->tare_alasan)),
-                        TextEntry::make('expiry_date')->label('Tanggal Kedaluwarsa')->date('d/m/Y')->placeholder('—'),
-                        // Review 2 Y8 (2026-09-07): dulu teks biasa --
-                        // penelusuran buntu di sini, harus cari manual di
-                        // menu Inbound Order.
+                            ->visible(fn (Cage $record) => filled($record->tare_alasan))
+                            ->columnSpanFull(),
+                    ])->columns(['default' => 2, 'md' => 3]),
+
+                InfolistSection::make('Lokasi & dokumen')
+                    ->description('Tanggal serta dokumen sumber siklus ini. Lokasi tercatat dapat tetap muncul sebagai riwayat setelah cage keluar.')
+                    ->columnSpanFull()
+                    ->schema([
                         TextEntry::make('inboundOrder.no')
                             ->label('No. Inbound Order')
                             ->url(fn (Cage $record) => $record->inbound_id
                                 ? InboundOrderResource::getUrl('edit', ['record' => $record->inbound_id])
                                 : null)
                             ->openUrlInNewTab(),
-                        TextEntry::make('location.kode')->label('Lokasi Saat Ini')->placeholder(fn (Cage $record) => match ($record->status) {
+                        TextEntry::make('location.kode')->label('Lokasi Tercatat')->placeholder(fn (Cage $record) => match ($record->status) {
                             CageStatus::PENDING => '— (menunggu peletakan)',
                             CageStatus::OUT => '— (sudah keluar)',
                             default => 'Lokasi belum tersedia',
                         }),
-                    ])->columns(3),
-
-                InfolistSection::make('Isi & Berat')
-                    ->schema([
-                        TextEntry::make('palletType.nama')->label('Jenis Palet'),
-                        TextEntry::make('jumlah_dus_awal')->label('Jumlah Dus Awal'),
-                        TextEntry::make('jumlah_dus_sisa')->label('Jumlah Dus Sisa'),
-                        TextEntry::make('gross_kg')->label('Berat Kotor (kg)')->numeric(2),
-                        TextEntry::make('tare_kg')->label('Tare (kg)')->numeric(2),
-                        TextEntry::make('net_kg')->label('Berat Bersih (kg)')->numeric(2),
                         TextEntry::make('tgl_masuk')->label('Tanggal Masuk')->date('d/m/Y'),
                         TextEntry::make('tgl_keluar')->label('Tanggal Keluar')->date('d/m/Y')->placeholder('— (masih di gudang)'),
-                    ])->columns(4),
+                        TextEntry::make('expiry_date')->label('Tanggal Kedaluwarsa')->date('d/m/Y')->placeholder('—'),
+                    ])->columns(['default' => 1, 'md' => 3]),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Isi cage & status penyimpanan')
+            ->description('Catatan mencakup seluruh siklus isi. Cage fisik yang dipakai ulang dapat muncul pada beberapa catatan.')
+            ->emptyStateHeading('Tidak ada cage sesuai pilihan')
+            ->emptyStateDescription('Ubah pencarian atau filter untuk melihat catatan cage lainnya.')
+            ->emptyStateIcon('heroicon-o-archive-box')
+            ->searchPlaceholder('Cari cage, Code, pelanggan, SKU, atau lot')
+            ->filtersFormWidth('2xl')
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 // Revisi P0 Item 1 (2026-09-22): dot-notation ke cage_assets
                 // (bukan lagi accessor 'cage_id') -- ->searchable() butuh
                 // kolom DB sungguhan, accessor tidak cukup untuk itu.
                 Tables\Columns\TextColumn::make('cageAsset.kode')
                     ->label('Cage ID')
+                    ->weight('semibold')
                     ->searchable()
                     ->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('nomor_code')
                     ->label('Code')
+                    ->wrap()
                     ->searchable()
                     ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('customer.nama')
                     ->label('Pelanggan')
+                    ->wrap()
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('product.kode')
@@ -174,12 +196,12 @@ class CageResource extends Resource
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('jumlah_dus_sisa')
                     ->label('Dus Sisa')
-                    ->numeric()
+                    ->numeric()->alignEnd()
                     ->sortable(),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg')
                     ->label('Berat Bersih (kg)')
-                    ->numeric(2)
+                    ->numeric(2)->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tgl_masuk')
                     ->label('Tanggal Masuk')
@@ -197,9 +219,11 @@ class CageResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
+                    ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('inbound_id')
+                    ->searchable()
                     ->label('Inbound Order')
                     ->options(fn () => InboundOrder::pluck('no', 'id')),
                 Tables\Filters\SelectFilter::make('status')
@@ -208,13 +232,14 @@ class CageResource extends Resource
                     )),
             ])
             ->actions([
-                Tables\Actions\ViewAction::make(),
+                Tables\Actions\ViewAction::make()->label('Detail')->color('gray'),
                 // Revisi P0 Item 1 (2026-09-22): mengarah ke label
                 // CageAsset (aset permanen) -- reprint tag rusak/hilang,
                 // bukan lagi cetak rutin per-inbound.
                 CompanyIdentityWarning::confirmBeforePrint(
                     Tables\Actions\Action::make('cetakLabel')
                         ->label('Cetak Label')
+                        ->color('gray')
                         ->icon('heroicon-o-printer')
                         ->visible(fn (Cage $record) => $record->cage_asset_id !== null)
                         ->url(fn (Cage $record) => route('cage-assets.label', $record->cage_asset_id))

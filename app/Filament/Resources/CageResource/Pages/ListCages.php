@@ -2,14 +2,38 @@
 
 namespace App\Filament\Resources\CageResource\Pages;
 
+use App\CageStatus;
 use App\Filament\Resources\CageResource;
 use Filament\Resources\Pages\ListRecords;
+use Livewire\Attributes\Computed;
 
 class ListCages extends ListRecords
 {
-    protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen'];
+    protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen wms-cage-screen'];
 
     protected static string $resource = CageResource::class;
 
     protected static string $view = 'filament.resources.cage-resource.pages.list-cages';
+
+    public function getTitle(): string
+    {
+        return 'Daftar Cage';
+    }
+
+    public function getSubheading(): string
+    {
+        return 'Telusuri isi cage, lokasi tercatat, dan tahap penyimpanannya dari masuk hingga keluar gudang.';
+    }
+
+    /** Counts include all matching cycles, not only the current table page. */
+    #[Computed]
+    public function statusSummary(): array
+    {
+        $query = $this->getFilteredTableQuery()->reorder()->toBase()->selectRaw('COUNT(*) as total');
+        foreach (CageStatus::cases() as $status) {
+            $query->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as '.strtolower($status->value), [$status->value]);
+        }
+
+        return array_map(fn ($value) => (int) $value, (array) $query->first());
+    }
 }

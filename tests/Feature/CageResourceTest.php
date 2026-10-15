@@ -210,4 +210,31 @@ class CageResourceTest extends TestCase
         $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'IN']);
         $this->assertDatabaseHas('activity_logs', ['aksi' => 'inbound.buat_cage', 'record_id' => $cage->id]);
     }
+
+    public function test_status_summary_follows_filters_search_and_all_table_pages(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $first = $this->makeCage();
+        for ($i = 1; $i < 13; $i++) {
+            $this->makeCage([
+                'customer' => $first->customer,
+                'product' => $first->product,
+                'status' => $i < 11 ? CageStatus::STORED : CageStatus::OUT,
+            ]);
+        }
+
+        $page = Livewire::test(ListCages::class)->set('tableRecordsPerPage', 10);
+        $this->assertSame(13, $page->instance()->statusSummary['total']);
+        $this->assertSame(11, $page->instance()->statusSummary['stored']);
+        $this->assertSame(2, $page->instance()->statusSummary['out']);
+
+        $page->filterTable('status', CageStatus::OUT->value);
+        $this->assertSame(2, $page->instance()->statusSummary['total']);
+        $this->assertSame(0, $page->instance()->statusSummary['stored']);
+
+        $page->resetTableFilters()->searchTable($first->cage_id);
+        $this->assertSame(1, $page->instance()->statusSummary['total']);
+        $page->searchTable('TIDAK-ADA-CAGE');
+        $this->assertSame(0, $page->instance()->statusSummary['total']);
+    }
 }

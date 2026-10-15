@@ -100,4 +100,24 @@ class LogAktivitasTest extends TestCase
             ->assertCanSeeTableRecords([$logA])
             ->assertCanNotSeeTableRecords([$logB]);
     }
+
+    public function test_activity_detail_modal_preserves_the_original_log(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $log = ActivityLog::create([
+            'user_id' => auth()->id(), 'aksi' => 'putaway.scan',
+            'tabel' => 'cages', 'record_id' => 42, 'waktu' => now(),
+        ]);
+        $before = $log->fresh()->getAttributes();
+
+        Livewire::test(LogAktivitas::class)
+            ->mountTableAction('detail', $log)
+            ->assertSuccessful()
+            ->assertSee('Rincian aktivitas')
+            ->assertSee('Konfirmasi Peletakan')
+            ->assertSee('putaway.scan');
+
+        $this->assertDatabaseCount('activity_logs', 1);
+        $this->assertSame($before, $log->fresh()->getAttributes());
+    }
 }
