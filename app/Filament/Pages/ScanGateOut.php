@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Exceptions\ExpiredStockException;
 use App\Models\Pick;
 use App\Services\GateOutService;
 use Filament\Pages\Page;
@@ -73,7 +74,7 @@ class ScanGateOut extends Page
         return Pick::query()
             ->whereNotNull('picked_at')
             ->whereNull('gateout_at')
-            ->with(['cage.product', 'cage.customer', 'outboundOrder'])
+            ->with(['cage.product', 'cage.customer', 'cage.cageAsset', 'outboundOrder'])
             ->orderBy('picked_at')
             ->limit(20)
             ->get();
@@ -94,7 +95,7 @@ class ScanGateOut extends Page
             $pick = app(GateOutService::class)->execute($value, auth()->user());
         } catch (\RuntimeException $e) {
             $this->status = 'error';
-            $this->message = match ($e->getMessage()) {
+            $this->message = $e instanceof ExpiredStockException ? $e->userMessage : match ($e->getMessage()) {
                 'not-found' => 'Barcode cage tidak ditemukan.',
                 'already-out' => 'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
                 'not-ready' => 'Cage belum siap keluar gudang (pengambilan belum selesai atau statusnya tidak sesuai).',

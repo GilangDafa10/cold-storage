@@ -79,6 +79,16 @@ if ($start !== '') {
 
 try {
     $result = match ($mode) {
+        'expire' => (function () use ($recordId) {
+            $cage = Cage::findOrFail($recordId);
+
+            return app(StockReservationService::class)->run($cage->customer_id, function () use ($cage) {
+                $fresh = Cage::query()->lockForUpdate()->findOrFail($cage->id);
+                $fresh->update(['expiry_date' => today()->subDay()]);
+
+                return $fresh->toArray();
+            });
+        })(),
         'edit' => (function () use ($recordId, $targetId) {
             $order = OutboundOrder::findOrFail($recordId);
             $rows = $order->lines()->orderBy('id')->get()->mapWithKeys(fn ($line) => ['record-'.$line->id => $line->only(['id', 'product_id', 'qty_diminta', 'uom'])])->all();
@@ -96,7 +106,7 @@ try {
 } catch (ValidationException $error) {
     fwrite(STDOUT, json_encode(['status' => 'rejected', 'errors' => $error->errors()], JSON_THROW_ON_ERROR)."\n");
 } catch (RuntimeException $error) {
-    if (! in_array($error->getMessage(), ['stock-reserved', 'stock-context-changed'], true)) {
+    if (! in_array($error->getMessage(), ['stock-reserved', 'stock-expired', 'stock-context-changed'], true)) {
         throw $error;
     }
     fwrite(STDOUT, json_encode(['status' => 'rejected', 'message' => $error->getMessage()], JSON_THROW_ON_ERROR)."\n");

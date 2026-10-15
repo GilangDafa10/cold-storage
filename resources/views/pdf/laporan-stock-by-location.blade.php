@@ -3,48 +3,47 @@
 @section('title', 'Laporan Stock by Location')
 
 @section('content')
-    <table style="width: 100%; border-collapse: collapse; font-size: 8px;">
+    <p style="font-size: 9px; line-height: 1.5;">{{ \App\Services\StockEligibilityService::REPORT_DEFINITION }}</p>
+    <style>
+        .stock-table { width: 100%; border-collapse: collapse; font-size: 9px; table-layout: fixed; }
+        .stock-table th, .stock-table td { border: 1px solid #999; padding: 4px; vertical-align: top; overflow-wrap: anywhere; word-wrap: break-word; }
+        .stock-table th { background: #eee; }
+        .stock-table .number { text-align: right; }
+        .stock-table .detail { font-size: 8px; color: #444; background: #f7f7f7; }
+        .stock-table .expired { color: #9b1c1c; }
+    </style>
+    <table class="stock-table">
         <thead>
-            <tr style="background: #eee;">
-                <th style="border: 1px solid #999; padding: 3px;">Product</th>
-                <th style="border: 1px solid #999; padding: 3px;">Description</th>
-                <th style="border: 1px solid #999; padding: 3px;">Pallet</th>
-                <th style="border: 1px solid #999; padding: 3px;">QTY On Hand</th>
-                <th style="border: 1px solid #999; padding: 3px;">QTY Available</th>
-                <th style="border: 1px solid #999; padding: 3px;">Cage No.</th>
-                <th style="border: 1px solid #999; padding: 3px;">Code</th>
-                <th style="border: 1px solid #999; padding: 3px;">Location</th>
-                <th style="border: 1px solid #999; padding: 3px;">UOM</th>
-                <th style="border: 1px solid #999; padding: 3px;">Status</th>
-                <th style="border: 1px solid #999; padding: 3px;">Lot</th>
-                <th style="border: 1px solid #999; padding: 3px;">Expiry</th>
-                <th style="border: 1px solid #999; padding: 3px;">Doc. Date</th>
-                <th style="border: 1px solid #999; padding: 3px;">ASN No</th>
-                <th style="border: 1px solid #999; padding: 3px;">Berat Bersih</th>
-                <th style="border: 1px solid #999; padding: 3px;">Pelanggan</th>
+            <tr>
+                <th>SKU</th><th>Cage</th><th>Lokasi</th><th>Berat Sisa kg</th>
+                <th>Saldo Fisik Tercatat dus</th><th>Direservasi dus</th><th>Bebas Reservasi dus</th>
+                <th>Syarat Dasar Auto-pick dus</th><th>Kondisi</th><th>Expiry</th><th>Status Expiry</th><th>Pelanggan</th>
             </tr>
         </thead>
-        <tbody>
-            @foreach ($rows as $cage)
+        @foreach ($rows as $cage)
+            @php
+                $eligibility = app(\App\Services\StockEligibilityService::class);
+                $qty = $eligibility->quantities($cage);
+            @endphp
+            <tbody>
                 <tr>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->product->kode }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->product->deskripsi }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->product->pallet_denomination ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px; text-align: right;">{{ $cage->jumlah_dus_sisa }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px; text-align: right;">{{ $cage->qty_available }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->cage_id }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->nomor_code ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->location->kode ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->product->uom }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->stock_status }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->lot_no }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->expiry_date?->format('d/m/Y') ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->inboundOrder->tanggal?->format('d/m/Y') ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->inboundOrder->asn_no ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px; text-align: right;">{{ $cage->net_kg }}</td>
-                    <td style="border: 1px solid #ccc; padding: 3px;">{{ $cage->customer->nama }}</td>
+                    <td>{{ $cage->product->kode }}</td><td>{{ $cage->cage_id }}</td>
+                    <td>{{ $cage->location->kode ?? '-' }}</td><td class="number">{{ $cage->net_kg }}</td>
+                    <td class="number">{{ $qty['physical_dus'] }}</td><td class="number">{{ $qty['reserved_dus'] }}</td>
+                    <td class="number">{{ $qty['unreserved_dus'] }}</td><td class="number">{{ $qty['auto_pickable_dus'] }}</td>
+                    <td>{{ $cage->stock_status }}</td><td>{{ $cage->expiry_date?->format('d/m/Y') ?? '-' }}</td>
+                    <td @class(['expired' => $eligibility->isExpired($cage)])>{{ $eligibility->expiryLabel($cage) }}</td>
+                    <td>{{ $cage->customer->nama }}</td>
                 </tr>
-            @endforeach
-        </tbody>
+                <tr>
+                    <td colspan="12" class="detail">
+                        Deskripsi: {{ $cage->product->deskripsi }}; Isi palet: {{ $cage->product->pallet_denomination ?? '-' }};
+                        Code: {{ $cage->nomor_code ?? '-' }}; UOM: {{ $cage->product->uom }}; Lot: {{ $cage->lot_no }};
+                        Tanggal dokumen: {{ $cage->inboundOrder->tanggal?->format('d/m/Y') ?? '-' }};
+                        ASN: {{ $cage->inboundOrder->asn_no ?? '-' }}
+                    </td>
+                </tr>
+            </tbody>
+        @endforeach
     </table>
 @endsection

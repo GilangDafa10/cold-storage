@@ -291,12 +291,9 @@ class PickListTest extends TestCase
     }
 
     /**
-     * Revisi lanjutan #3 (2026-09-23): cage yang sudah lewat expiry
-     * SENGAJA tetap muncul di dropdown Override (satu-satunya jalan
-     * resmi cage kedaluwarsa boleh keluar), tapi ditandai jelas supaya
-     * admin tidak salah pilih tanpa sadar konsekuensinya.
+     * Kebijakan B F01/F02 menggantikan pengecualian expired lama.
      */
-    public function test_override_dropdown_marks_expired_cage_clearly(): void
+    public function test_override_dropdown_excludes_expired_and_rejects_a_direct_expired_id(): void
     {
         $expired = $this->makeCage(['cage_id' => 'CG-EXPIRED', 'expiry_date' => now()->subDay()]);
 
@@ -305,19 +302,17 @@ class PickListTest extends TestCase
 
         $pick = Pick::where('outbound_id', $this->order->id)->firstOrFail();
 
-        // Modal-nya benar-benar dirender -- label opsi harus menandai
-        // jelas kalau cage itu sudah expired, bukan cuma tanggal polos.
+        // Kandidat harus dikeluarkan dari opsi, bukan hanya diberi peringatan.
         $component->mountTableAction('override', $pick)
-            ->assertSee('⚠ EXPIRED');
+            ->assertDontSee('CG-EXPIRED');
 
-        // Override dulu ke cage EXPIRED (satu-satunya jalan resmi
-        // mengeluarkannya) -- harus tetap BERHASIL, bukan ditolak sistem.
+        $beforeCageId = $pick->cage_id;
         $component->setTableActionData([
             'cage_id' => $expired->id,
             'alasan_override' => 'Stock lain habis, keluarkan yang sudah expired atas persetujuan QC',
-        ])->callMountedTableAction();
+        ])->callMountedTableAction()->assertHasTableActionErrors(['cage_id']);
 
         $pick->refresh();
-        $this->assertSame($expired->id, $pick->cage_id);
+        $this->assertSame($beforeCageId, $pick->cage_id);
     }
 }

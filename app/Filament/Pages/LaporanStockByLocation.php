@@ -10,6 +10,7 @@ use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Product;
+use App\Services\StockEligibilityService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\DatePicker;
@@ -128,12 +129,15 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('location.kode')->label('Lokasi')->sortable(),
                 Tables\Columns\TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2)->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Dus Sisa')->numeric()->sortable(),
-                Tables\Columns\TextColumn::make('qty_available')
-                    ->label('Dus Tersedia')
-                    ->state(fn (Cage $record) => $record->qty_available),
+                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Saldo Fisik Tercatat (dus)')->numeric()->sortable(),
+                Tables\Columns\TextColumn::make('reserved_dus')->label('Direservasi (dus)')
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['reserved_dus'])->numeric(),
+                Tables\Columns\TextColumn::make('unreserved_dus')->label('Bebas Reservasi (dus)')
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_dus'])->numeric(),
+                Tables\Columns\TextColumn::make('auto_pickable_dus')->label('Syarat Dasar Auto-pick (dus)')
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['auto_pickable_dus'])->numeric(),
                 Tables\Columns\TextColumn::make('stock_status')
-                    ->label('Status Stok')
+                    ->label('Kondisi Stok')
                     ->badge()
                     ->color(fn (string $state) => match ($state) {
                         'Normal' => 'success',
@@ -142,6 +146,9 @@ class LaporanStockByLocation extends Page implements HasTable
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('expiry_date')->label('Kedaluwarsa')->date('d/m/Y')->toggleable(),
+                Tables\Columns\TextColumn::make('expiry_status')->label('Status Expiry')->wrap()
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->expiryLabel($record))
+                    ->color(fn (Cage $record) => app(StockEligibilityService::class)->isExpired($record) ? 'danger' : null),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->wrap()->sortable()->toggleable(),
                 Tables\Columns\TextColumn::make('product.deskripsi')->label('Deskripsi')->wrap()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('product.pallet_denomination')->label('Isi Palet (dus)')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
@@ -151,7 +158,7 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('inboundOrder.tanggal')->label('Tanggal Dokumen')->date('d/m/Y')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('inboundOrder.asn_no')->label('No. ASN')->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->description('Berat dan dus menunjukkan saldo saat ini. Gunakan Kolom untuk menampilkan detail tambahan.')
+            ->description(StockEligibilityService::REPORT_DEFINITION)
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')

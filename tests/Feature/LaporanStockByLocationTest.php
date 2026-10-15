@@ -99,12 +99,13 @@ class LaporanStockByLocationTest extends TestCase
             ->assertTableColumnStateSet('product.pallet_denomination', 48, $cage);
     }
 
-    public function test_qty_available_is_zero_when_stock_status_not_normal(): void
+    public function test_unreserved_balance_is_distinct_from_auto_pick_eligibility_for_hold_stock(): void
     {
         $held = $this->makeCage(['stock_status' => 'Hold', 'jumlah_dus_sisa' => 7]);
 
         Livewire::test(LaporanStockByLocation::class)
-            ->assertTableColumnStateSet('qty_available', 0, $held);
+            ->assertTableColumnStateSet('unreserved_dus', 7, $held)
+            ->assertTableColumnStateSet('auto_pickable_dus', 0, $held);
     }
 
     protected function allocate(Cage $cage, int $dusRencana, ?string $pickedAt = null): Pick
@@ -126,7 +127,7 @@ class LaporanStockByLocationTest extends TestCase
 
         Livewire::test(LaporanStockByLocation::class)
             ->assertTableColumnStateSet('jumlah_dus_sisa', 12, $cage)
-            ->assertTableColumnStateSet('qty_available', 4, $cage);
+            ->assertTableColumnStateSet('unreserved_dus', 4, $cage);
     }
 
     public function test_qty_available_does_not_subtract_already_scanned_picks_again(): void
@@ -136,7 +137,7 @@ class LaporanStockByLocationTest extends TestCase
         $this->allocate($cage, 18, now()->toDateTimeString());
 
         Livewire::test(LaporanStockByLocation::class)
-            ->assertTableColumnStateSet('qty_available', 12, $cage);
+            ->assertTableColumnStateSet('unreserved_dus', 12, $cage);
     }
 
     public function test_qty_available_is_zero_not_negative_when_over_allocated(): void
@@ -146,7 +147,7 @@ class LaporanStockByLocationTest extends TestCase
         $this->allocate($cage, 4);
 
         Livewire::test(LaporanStockByLocation::class)
-            ->assertTableColumnStateSet('qty_available', 0, $cage);
+            ->assertTableColumnStateSet('unreserved_dus', 0, $cage);
         $this->assertSame(0, $cage->fresh()->qty_available);
     }
 
@@ -177,7 +178,7 @@ class LaporanStockByLocationTest extends TestCase
             'file_disk' => 'local', 'file_name' => 't.xlsx', 'exporter' => CageExporter::class,
             'total_rows' => 1, 'user_id' => auth()->id(),
         ]);
-        $exporter = new CageExporter($export, ['qty_available' => 'QTY Available'], []);
+        $exporter = new CageExporter($export, ['unreserved_dus' => 'Bebas Reservasi (dus)'], []);
 
         $this->assertEquals([7], $exporter($cage->fresh()));
     }

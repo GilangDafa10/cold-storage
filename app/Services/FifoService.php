@@ -41,7 +41,8 @@ class FifoService
      * @return array{
      *     cages: Collection<int, Cage>,
      *     reasons: array<int, string>,
-     *     blocked: null|array{group_key: string, group_label: string, blocked_dus: int, cage_ids: array<int, int>}
+     *     blocked: null|array{group_key: string, group_label: string, blocked_dus: int, cage_ids: array<int, int>},
+     *     diagnostics: array<string, int>
      * }
      */
     public function pickPlan(int $customerId, int $productId): array
@@ -49,8 +50,10 @@ class FifoService
         return $this->buildPickPlan($customerId, $productId);
     }
 
-    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false): array
+    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null): array
     {
+        $onDate ??= today()->toDateString();
+        $eligibility = app(StockEligibilityService::class);
         $customer = Customer::findOrFail($customerId);
         $product = Product::findOrFail($productId);
         $grouping = app(FifoGroupingService::class);
@@ -61,9 +64,7 @@ class FifoService
             ->where('customer_id', $customerId)
             ->where('product_id', $productId)
             ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
-            ->where('stock_status', 'Normal')
             ->where('jumlah_dus_sisa', '>', 0)
-            ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', today()))
             ->with(['customer', 'product', 'inboundOrder', 'location', 'cageAsset'])
             ->orderBy('id');
 
@@ -73,9 +74,34 @@ class FifoService
 
         $candidates = $query->get();
         $reserved = app(StockReservationService::class)->pendingDus($candidates->modelKeys(), lock: $lock);
-        $candidates = $candidates
-            ->each(fn (Cage $cage) => $cage->setAttribute('allocated_dus', $reserved[$cage->id] ?? 0))
-            ->filter(fn (Cage $cage) => $cage->qty_available > 0)
+        $diagnostics = array_fill_keys([
+            'physical_dus', 'reserved_dus', 'unreserved_dus', 'hold_dus', 'damaged_dus',
+            'other_ineligible_dus', 'expired_dus', 'eligible_dus', 'excess_reserved_dus',
+            'plannable_dus', 'blocked_dus', 'fifo_deferred_dus',
+        ], 0);
+        $eligible = collect();
+        foreach ($candidates as $cage) {
+            $cage->setAttribute('allocated_dus', $reserved[$cage->id] ?? 0);
+            $qty = $eligibility->quantities($cage, $onDate);
+            $diagnostics['physical_dus'] += $qty['physical_dus'];
+            $diagnostics['reserved_dus'] += min($qty['physical_dus'], $qty['reserved_dus']);
+            $diagnostics['unreserved_dus'] += $qty['unreserved_dus'];
+            $diagnostics['excess_reserved_dus'] += $qty['excess_reserved_dus'];
+            // Partition the FREE part only; reserved expired/held stock must
+            // never be counted a second time as an exclusion.
+            $bucket = match (true) {
+                $cage->stock_status === 'Hold' => 'hold_dus',
+                $cage->stock_status === 'Damaged' => 'damaged_dus',
+                $cage->stock_status !== 'Normal' => 'other_ineligible_dus',
+                $eligibility->isExpired($cage, $onDate) => 'expired_dus',
+                default => 'eligible_dus',
+            };
+            $diagnostics[$bucket] += $qty['unreserved_dus'];
+            if ($qty['auto_pickable_dus'] > 0) {
+                $eligible->push($cage);
+            }
+        }
+        $candidates = $eligible
             ->sort(function (Cage $a, Cage $b) use ($grouping, $mode): int {
                 $groupA = $grouping->metadata($a, $mode);
                 $groupB = $grouping->metadata($b, $mode);
@@ -132,10 +158,15 @@ class FifoService
             }
         }
 
+        $diagnostics['plannable_dus'] = (int) $ordered->sum(fn (Cage $cage) => $cage->qty_available);
+        $diagnostics['blocked_dus'] = $blocked['blocked_dus'] ?? 0;
+        $diagnostics['fifo_deferred_dus'] = max(0, $diagnostics['eligible_dus'] - $diagnostics['plannable_dus'] - $diagnostics['blocked_dus']);
+
         return [
             'cages' => $ordered->values(),
             'reasons' => $reasons,
             'blocked' => $blocked,
+            'diagnostics' => $diagnostics,
         ];
     }
 
@@ -191,9 +222,10 @@ class FifoService
      * saat menghitung sisa kebutuhan -- supaya generate ulang tidak
      * dobel-alokasi dus yang sudah benar-benar diambil.
      *
-     * @return array{lines: array<int, array{outbound_line_id: int, target_dus: int, allocated_dus: int, shortage_dus: int, fifo_warning: ?string}>}
-     *                                                                                                                                               shortage_dus > 0 artinya stock cage tidak cukup memenuhi
-     *                                                                                                                                               target -- pick list tetap dibuat semaksimal cage yang ada.
+     * shortage_dus > 0 means allocation cannot fulfil the request, with a
+     * disjoint diagnostic breakdown of reservations and excluded free stock.
+     *
+     * @return array{lines: array<int, array{outbound_line_id: int, product_code: string, target_dus: int, allocated_dus: int, shortage_dus: int, fifo_warning: ?string, diagnostics: array<string, int>}>}
      */
     public function generatePickList(OutboundOrder $order): array
     {
@@ -212,9 +244,10 @@ class FifoService
             $freshOrder->picks()->whereNull('picked_at')->delete();
             $summary = [];
 
+            $onDate = today()->toDateString();
             foreach ($lines as $line) {
                 $line->setRelation('outboundOrder', $freshOrder);
-                $summary[] = $this->generateForLine($line);
+                $summary[] = $this->generateForLine($line, $onDate);
             }
 
             if ($freshOrder->status === 'draft') {
@@ -226,9 +259,9 @@ class FifoService
     }
 
     /**
-     * @return array{outbound_line_id: int, target_dus: int, allocated_dus: int, shortage_dus: int, fifo_warning: ?string}
+     * @return array{outbound_line_id: int, product_code: string, target_dus: int, allocated_dus: int, shortage_dus: int, fifo_warning: ?string, diagnostics: array<string, int>}
      */
-    protected function generateForLine(OutboundLine $line): array
+    protected function generateForLine(OutboundLine $line, ?string $onDate = null): array
     {
         $line->update(['fifo_warning' => null]);
 
@@ -239,7 +272,7 @@ class FifoService
         $remaining = max(0, $targetDus - $alreadyPicked);
         $allocated = $alreadyPicked;
 
-        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $product->id, lock: true);
+        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $product->id, lock: true, onDate: $onDate);
 
         foreach ($plan['cages'] as $cage) {
             if ($remaining <= 0) {
@@ -273,10 +306,12 @@ class FifoService
 
         return [
             'outbound_line_id' => $line->id,
+            'product_code' => $product->kode,
             'target_dus' => $targetDus,
             'allocated_dus' => $allocated,
             'shortage_dus' => max(0, $remaining),
             'fifo_warning' => $warning,
+            'diagnostics' => $plan['diagnostics'],
         ];
     }
 }

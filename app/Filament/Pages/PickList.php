@@ -19,6 +19,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
@@ -198,8 +199,10 @@ class PickList extends Page implements HasTable
 
         if ($totalShortage > 0) {
             Notification::make()
-                ->title('Pick List dibuat, tapi stock tidak cukup')
-                ->body("Kurang {$totalShortage} dus dari total kebutuhan — cage yang tersedia sudah dialokasikan semua.")
+                ->title('Pick List dibuat, tetapi alokasi belum mencukupi')
+                ->body(collect($result['lines'])->filter(fn (array $line) => $line['shortage_dus'] > 0)
+                    ->map(fn (array $line) => '<p>'.e($this->shortageDescription($line)).'</p>')->implode(''))
+                ->persistent()
                 ->warning()
                 ->send();
         } else {
@@ -326,17 +329,12 @@ class PickList extends Page implements HasTable
                                 $stacks = $accessibility->buildStacks($cages);
 
                                 return $cages
-                                    // Revisi lanjutan #3 (2026-09-23): cage yang
-                                    // sudah lewat expiry SENGAJA TETAP MUNCUL di
-                                    // sini (override manual + alasan itu memang
-                                    // satu-satunya jalan resmi cage kedaluwarsa
-                                    // boleh keluar) -- tapi ditandai jelas "⚠
-                                    // EXPIRED" supaya admin tidak salah pilih
-                                    // tanpa sadar konsekuensinya.
+                                    // Kebijakan B F01/F02: expired tidak boleh
+                                    // dipilih, termasuk lewat override manual.
                                     ->mapWithKeys(function (Cage $c) use ($accessibility, $stacks) {
                                         $expiryLabel = $c->expiry_date
-                                            ? ($c->expiry_date->lt(today()) ? "⚠ EXPIRED {$c->expiry_date->format('d/m/Y')}" : "exp {$c->expiry_date->format('d/m/Y')}")
-                                            : 'exp —';
+                                            ? "expiry {$c->expiry_date->format('d/m/Y')}"
+                                            : 'expiry tidak tercatat';
 
                                         $group = app(FifoGroupingService::class)->metadata($c);
                                         $accessLabel = $accessibility->accessibilityLabel($c, $stacks);
@@ -344,6 +342,7 @@ class PickList extends Page implements HasTable
                                         return [$c->id => "{$c->cage_id} ({$group['label']}, {$accessLabel}, sisa {$c->jumlah_dus_sisa} dus, masuk {$c->tgl_masuk->format('d/m/Y')}, {$expiryLabel})"];
                                     });
                             })
+                            ->helperText('Hanya cage belum kedaluwarsa yang dapat dipilih. Alasan override tidak membolehkan pengeluaran stok kedaluwarsa.')
                             ->required(),
                         Forms\Components\Textarea::make('alasan_override')
                             ->label('Alasan Override')
@@ -351,10 +350,46 @@ class PickList extends Page implements HasTable
                             ->helperText('Wajib diisi untuk mencatat alasan penggantian cage FIFO secara manual.'),
                     ])
                     ->action(function (Pick $record, array $data): void {
-                        app(PickOverrideService::class)->replace($record, (int) $data['cage_id'], $data['alasan_override']);
+                        try {
+                            app(PickOverrideService::class)->replace($record, (int) $data['cage_id'], $data['alasan_override']);
+                        } catch (ValidationException $error) {
+                            $path = $this->getMountedTableActionForm()->getStatePath();
+                            throw ValidationException::withMessages(collect($error->errors())
+                                ->mapWithKeys(fn ($messages, $field) => ["{$path}.{$field}" => $messages])->all());
+                        }
 
                         Notification::make()->title('Cage berhasil diganti')->success()->send();
                     }),
             ]);
+    }
+
+    protected function shortageDescription(array $line): string
+    {
+        $d = $line['diagnostics'];
+        $parts = ["SKU {$line['product_code']} (baris {$line['outbound_line_id']}) kurang {$line['shortage_dus']} dus. Saldo fisik tercatat {$d['physical_dus']} dus; bebas reservasi {$d['unreserved_dus']} dus."];
+        if ($d['physical_dus'] === 0) {
+            $parts[] = 'Tidak ada saldo pada cage STORED/PARTIAL untuk SKU ini.';
+        }
+        foreach ([
+            'reserved_dus' => 'dus sudah direservasi pick pending lain.',
+            'hold_dus' => 'dus bebas reservasi berstatus Hold.',
+            'damaged_dus' => 'dus bebas reservasi berstatus Damaged.',
+            'other_ineligible_dus' => 'dus bebas reservasi tidak berstatus Normal.',
+            'expired_dus' => 'dus bebas reservasi kedaluwarsa sehingga tidak boleh dialokasikan.',
+            'blocked_dus' => 'dus memenuhi syarat dasar tetapi terhalang tumpukan, tanpa lokasi, atau lokasi tidak dapat digunakan.',
+            'fifo_deferred_dus' => 'dus pada kelompok lebih baru ditahan sampai kelompok tertua dapat diselesaikan.',
+        ] as $key => $message) {
+            if ($d[$key] > 0) {
+                $parts[] = "{$d[$key]} {$message}";
+            }
+        }
+        if ($d['excess_reserved_dus'] > 0) {
+            $parts[] = "Anomali: reservasi melebihi saldo sebesar {$d['excess_reserved_dus']} dus. Hubungi admin; saldo bebas ditampilkan minimum 0.";
+        }
+        if ($line['fifo_warning']) {
+            $parts[] = $line['fifo_warning'];
+        }
+
+        return implode(' ', $parts);
     }
 }

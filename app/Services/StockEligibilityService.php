@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Services;
+
+use App\CageStatus;
+use App\Exceptions\ExpiredStockException;
+use App\Models\Cage;
+use Illuminate\Database\Eloquent\Builder;
+
+class StockEligibilityService
+{
+    public const REPORT_DEFINITION = 'Saldo fisik tercatat adalah saldo sistem setelah pengambilan, bukan sensus barang menunggu keluar. Bebas reservasi = saldo dikurangi pick pending, tanpa menilai kondisi atau expiry. Syarat dasar auto-pick: STORED/PARTIAL, Normal, belum kedaluwarsa, dan bebas reservasi. Urutan FIFO dan akses tumpukan tetap menentukan pilihan akhir. Tanggal expiry kosong berarti tidak tercatat, bukan jaminan mutu.';
+
+    public function isExpired(Cage $cage, ?string $onDate = null): bool
+    {
+        return $cage->expiry_date !== null && $cage->expiry_date->toDateString() < ($onDate ?? today()->toDateString());
+    }
+
+    public function excludeExpired(Builder $query, ?string $onDate = null): Builder
+    {
+        $onDate ??= today()->toDateString();
+
+        return $query->where(fn (Builder $q) => $q->whereNull('expiry_date')->orWhere('expiry_date', '>=', $onDate));
+    }
+
+    public function expiryLabel(Cage $cage, ?string $onDate = null): string
+    {
+        return $cage->expiry_date === null ? 'Tanggal tidak tercatat'
+            : ($this->isExpired($cage, $onDate) ? 'Kedaluwarsa' : 'Belum lewat');
+    }
+
+    public function expiredMessage(Cage $cage): string
+    {
+        return "Cage {$cage->cage_id} kedaluwarsa pada {$cage->expiry_date?->format('d/m/Y')}. Pengambilan dan keluar gudang dilarang, termasuk melalui override. Hubungi admin untuk meninjau pick list; transaksi yang sudah tercatat tidak dibatalkan otomatis.";
+    }
+
+    /** Call only with the current cage, after acquiring the stock transaction lock. */
+    public function assertNotExpired(Cage $cage, ?string $onDate = null): void
+    {
+        if ($this->isExpired($cage, $onDate)) {
+            throw new ExpiredStockException($this->expiredMessage($cage));
+        }
+    }
+
+    /** Eligibility at confirmation; the reservation check remains in the locked operation. */
+    public function pickBlockReason(Cage $cage): ?string
+    {
+        if ($this->isExpired($cage)) {
+            return $this->expiredMessage($cage);
+        }
+        if ($cage->stock_status !== 'Normal') {
+            return 'Pengambilan ditolak karena stok cage tidak berstatus Normal (Hold/Damaged). Hubungi admin untuk meninjau pick list.';
+        }
+        if (! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true) || $cage->jumlah_dus_sisa <= 0) {
+            return 'Cage tidak lagi memiliki saldo yang dapat diambil. Pindai ulang dan hubungi admin untuk meninjau pick list.';
+        }
+
+        return null;
+    }
+
+    /**
+     * No per-row query when callers preload withAllocatedDus(). A fallback is
+     * loaded once on the model, so multiple metrics do not query repeatedly.
+     *
+     * @return array{physical_dus:int, reserved_dus:int, unreserved_dus:int, auto_pickable_dus:int, excess_reserved_dus:int}
+     */
+    public function quantities(Cage $cage, ?string $onDate = null): array
+    {
+        if (! array_key_exists('allocated_dus', $cage->getAttributes())) {
+            $cage->loadSum(['picks as allocated_dus' => fn ($q) => $q->whereNull('picked_at')], 'dus_rencana');
+        }
+        $physical = max(0, (int) $cage->jumlah_dus_sisa);
+        $reserved = max(0, (int) $cage->allocated_dus);
+        $free = max(0, $physical - $reserved);
+        $eligible = in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
+            && $cage->stock_status === 'Normal' && ! $this->isExpired($cage, $onDate);
+
+        return [
+            'physical_dus' => $physical,
+            'reserved_dus' => $reserved,
+            'unreserved_dus' => $free,
+            'auto_pickable_dus' => $eligible ? $free : 0,
+            'excess_reserved_dus' => max(0, $reserved - $physical),
+        ];
+    }
+}

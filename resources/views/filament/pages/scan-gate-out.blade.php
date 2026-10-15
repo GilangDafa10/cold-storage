@@ -14,7 +14,7 @@
         <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
             <p class="mb-4 flex items-center gap-2 font-medium">
                 <x-heroicon-o-clock class="h-5 w-5" style="color: rgb(var(--warning-500));" />
-                Siap Keluar Gudang ({{ $this->pendingGateOuts->count() }})
+                Menunggu Konfirmasi Keluar Gudang ({{ $this->pendingGateOuts->count() }})
             </p>
             @if ($this->pendingGateOuts->isEmpty())
                 <p class="text-sm text-gray-500">Tidak ada cage yang menunggu keluar gudang.</p>
@@ -28,6 +28,7 @@
                                 <th class="py-2 text-left font-medium text-gray-500">Pelanggan</th>
                                 <th class="py-2 text-left font-medium text-gray-500">No. Outbound Order</th>
                                 <th class="py-2 text-left font-medium text-gray-500">Diambil Jam</th>
+                                <th class="py-2 text-left font-medium text-gray-500">Expiry</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
@@ -38,6 +39,7 @@
                                     <td class="py-2">{{ $pick->cage->customer->nama }}</td>
                                     <td class="py-2">{{ $pick->outboundOrder->no }}</td>
                                     <td class="py-2">{{ $pick->picked_at->format('H:i:s') }}</td>
+                                    <td class="py-2">@include('filament.partials.cage-expiry', ['cage' => $pick->cage])</td>
                                 </tr>
                             @endforeach
                         </tbody>

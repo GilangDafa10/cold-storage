@@ -36,7 +36,7 @@ class PartialPickService
      *                           'invalid-quantity' | 'stock-not-pickable' |
      *                           'invalid-weight' | 'remaining-weight-zero' |
      *                           'remaining-weight-not-reduced' |
-     *                           'stock-reserved' | 'stock-busy' | 'stock-context-changed'
+     *                           'stock-reserved' | 'stock-expired' | 'stock-busy' | 'stock-context-changed'
      *                           -- ditangkap & ditampilkan pemanggil
      *                           sebagai feedback merah, bukan exception mentah ke user.
      */
@@ -70,6 +70,8 @@ class PartialPickService
             if ($cage->customer_id !== $customerId) {
                 throw new \RuntimeException('stock-context-changed');
             }
+
+            app(StockEligibilityService::class)->assertNotExpired($cage);
 
             // QC dapat mengubah status setelah pick list/layar scan dimuat.
             // Gunakan status terkini di bawah lock sebelum mengubah transaksi.

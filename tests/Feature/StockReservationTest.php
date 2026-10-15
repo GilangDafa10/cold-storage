@@ -180,13 +180,13 @@ class StockReservationTest extends TestCase
         {
             private int $calls = 0;
 
-            protected function generateForLine(OutboundLine $line): array
+            protected function generateForLine(OutboundLine $line, ?string $onDate = null): array
             {
                 if (++$this->calls === 2) {
                     throw new \RuntimeException('forced-failure');
                 }
 
-                return parent::generateForLine($line);
+                return parent::generateForLine($line, $onDate);
             }
         };
 

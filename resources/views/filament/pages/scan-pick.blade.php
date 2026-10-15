@@ -11,9 +11,16 @@
         @if ($this->scannedPick)
             {{-- Info cage yang sedang diproses --}}
             <div class="rounded-lg border border-gray-200 p-4 bg-gray-50">
-                <div class="text-sm text-gray-500">Sedang diproses</div>
+                <h2 class="text-base font-semibold">{{ $this->pickBlockReason ? 'Pengambilan tidak diizinkan' : 'Cage yang dipindai' }}</h2>
                 <div class="font-mono text-lg font-bold">{{ $this->scannedPick->cage->cage_id }}</div>
                 <div class="text-sm">{{ $this->scannedPick->cage->product->kode }} — rencana {{ $this->scannedPick->dus_rencana }} dus, sisa di cage {{ $this->scannedPick->cage->jumlah_dus_sisa }} dus</div>
+                @include('filament.partials.cage-expiry', ['cage' => $this->scannedPick->cage])
+                @if ($this->pickBlockReason)
+                    <p role="alert" class="mt-3 text-sm font-medium" style="color: rgb(var(--danger-700));">{{ $this->pickBlockReason }}</p>
+                @endif
+                <x-filament::button wire:click="cancelScan" color="gray" outlined class="mt-3">
+                    Batal dan pindai ulang
+                </x-filament::button>
             </div>
         @endif
 
@@ -69,10 +76,10 @@
                     max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}"
                     class="border block w-full rounded-lg border-gray-300 text-lg font-mono px-3 py-2 shadow-sm"
                 >
-                <x-filament::button wire:click="confirmDus">
+                <x-filament::button wire:click="confirmDus" :disabled="$this->pickBlockReason !== null">
                     Konfirmasi Jumlah
                 </x-filament::button>
-                @if ($message)
+                @if ($message && $message !== $this->pickBlockReason)
                     <p class="text-sm text-danger-600">{{ $message }}</p>
                 @endif
             </div>
@@ -92,14 +99,14 @@
                     class="border block w-full rounded-lg border-gray-300 text-lg font-mono px-3 py-2 shadow-sm"
                 >
                 <div class="flex gap-2">
-                    <x-filament::button wire:click="confirmReweigh" color="warning">
+                    <x-filament::button wire:click="confirmReweigh" color="warning" :disabled="$this->pickBlockReason !== null">
                         Simpan Hasil Timbang Ulang
                     </x-filament::button>
                     <x-filament::button wire:click="cancelReweigh" color="gray" outlined>
                         Batal
                     </x-filament::button>
                 </div>
-                @if ($message)
+                @if ($message && $message !== $this->pickBlockReason)
                     <p class="text-sm text-danger-600">{{ $message }}</p>
                 @endif
             </div>
@@ -120,6 +127,7 @@
                                     <th class="px-4 py-2 text-left font-medium">SKU</th>
                                     <th class="px-4 py-2 text-left font-medium">Lokasi</th>
                                     <th class="px-4 py-2 text-left font-medium">Dus Rencana</th>
+                                    <th class="px-4 py-2 text-left font-medium">Expiry dan Kondisi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200">
@@ -129,6 +137,7 @@
                                         <td class="px-4 py-2 wms-operational-code">{{ $p->cage->product->kode }}</td>
                                         <td class="px-4 py-2 wms-operational-code">{{ $p->cage->location?->kode ?? '—' }}</td>
                                         <td class="px-4 py-2">{{ $p->dus_rencana }}</td>
+                                        <td class="px-4 py-2">@include('filament.partials.cage-expiry', ['cage' => $p->cage])</td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -158,6 +167,7 @@
                                     <th class="px-4 py-2 text-left font-medium">SKU</th>
                                     <th class="px-4 py-2 text-left font-medium">Lokasi</th>
                                     <th class="px-4 py-2 text-left font-medium">Dus Rencana</th>
+                                    <th class="px-4 py-2 text-left font-medium">Expiry dan Kondisi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200">
@@ -167,13 +177,14 @@
                                         <td class="px-4 py-2 wms-operational-code">{{ $p->cage->product->kode }}</td>
                                         <td class="px-4 py-2 wms-operational-code">{{ $p->cage->location?->kode ?? '—' }}</td>
                                         <td class="px-4 py-2">{{ $p->dus_rencana }}</td>
+                                        <td class="px-4 py-2">@include('filament.partials.cage-expiry', ['cage' => $p->cage])</td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
                 @endif
-                <p class="text-sm text-gray-500 mt-3">Ambil salah satu cage di atas, lalu pindai barcode/QR-nya untuk konfirmasi.</p>
+                <p class="text-sm text-gray-500 mt-3">Periksa expiry dan kondisi sebelum mengambil cage. Cage kedaluwarsa, Hold, atau Damaged tidak boleh diambil. Pindai cage yang memenuhi syarat untuk konfirmasi.</p>
             </div>
         @endif
 

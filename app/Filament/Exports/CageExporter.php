@@ -3,13 +3,20 @@
 namespace App\Filament\Exports;
 
 use App\Models\Cage;
+use App\Services\StockEligibilityService;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
+use Illuminate\Database\Eloquent\Builder;
 
 class CageExporter extends Exporter
 {
     protected static ?string $model = Cage::class;
+
+    public static function modifyQuery(Builder $query): Builder
+    {
+        return $query->withAllocatedDus()->with(['product', 'customer', 'location', 'inboundOrder', 'cageAsset']);
+    }
 
     /**
      * Kolom mengikuti prd.md §5.5 tabel "Stock by Location" + kolom umur
@@ -23,9 +30,16 @@ class CageExporter extends Exporter
             ExportColumn::make('product.kode')->label('Product'),
             ExportColumn::make('product.deskripsi')->label('Description'),
             ExportColumn::make('product.pallet_denomination')->label('Pallet Denomination'),
-            ExportColumn::make('jumlah_dus_sisa')->label('QTY On Hand'),
-            ExportColumn::make('qty_available')
-                ->label('QTY Available')
+            ExportColumn::make('jumlah_dus_sisa')->label('Saldo Fisik Tercatat (dus)'),
+            ExportColumn::make('reserved_dus')->label('Direservasi (dus)')
+                ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['reserved_dus']),
+            ExportColumn::make('unreserved_dus')->label('Bebas Reservasi (dus)')
+                ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_dus']),
+            ExportColumn::make('auto_pickable_dus')->label('Syarat Dasar Auto-pick (dus)')
+                ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['auto_pickable_dus']),
+            // Keep the old key for jobs already queued before this revision.
+            ExportColumn::make('qty_available')->enabledByDefault(false)
+                ->label('Saldo bebas Normal lama (belum menyaring expiry)')
                 ->state(fn (Cage $record) => $record->qty_available),
             ExportColumn::make('cage_id')->label('Cage/Pallet Number'),
             ExportColumn::make('nomor_code')->label('Code'),
@@ -34,6 +48,10 @@ class CageExporter extends Exporter
             ExportColumn::make('stock_status')->label('Stock Status'),
             ExportColumn::make('lot_no')->label('Lot Number'),
             ExportColumn::make('expiry_date')->label('Expiry Date'),
+            ExportColumn::make('expiry_status')->label('Status Expiry')
+                ->state(fn (Cage $record) => app(StockEligibilityService::class)->expiryLabel($record)),
+            ExportColumn::make('stock_definition')->label('Definisi Stok')
+                ->state(fn () => StockEligibilityService::REPORT_DEFINITION),
             ExportColumn::make('inboundOrder.tanggal')->label('Document Date'),
             ExportColumn::make('inboundOrder.asn_no')->label('ASN No'),
             ExportColumn::make('net_kg')->label('Berat Bersih'),

@@ -2,9 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Exceptions\ExpiredStockException;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Services\PartialPickService;
+use App\Services\StockEligibilityService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -119,7 +121,7 @@ class ScanPick extends Page
 
         return Pick::where('outbound_id', $this->outboundOrderId)
             ->whereNull('picked_at')
-            ->with(['cage.product', 'cage.location'])
+            ->with(['cage.product', 'cage.location', 'cage.cageAsset'])
             ->orderBy('id')
             ->get();
     }
@@ -147,7 +149,7 @@ class ScanPick extends Page
         return Pick::query()
             ->whereNull('picked_at')
             ->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
-            ->with(['cage.product', 'cage.location'])
+            ->with(['cage.product', 'cage.location', 'cage.cageAsset'])
             ->orderBy('id')
             ->limit(20)
             ->get();
@@ -156,7 +158,21 @@ class ScanPick extends Page
     #[Computed]
     public function scannedPick(): ?Pick
     {
-        return $this->scannedPickId ? Pick::with(['cage.product'])->find($this->scannedPickId) : null;
+        return $this->scannedPickId ? Pick::with(['cage.product', 'cage.cageAsset'])->find($this->scannedPickId) : null;
+    }
+
+    #[Computed]
+    public function pickBlockReason(): ?string
+    {
+        $cage = $this->scannedPick?->cage;
+
+        return $cage ? app(StockEligibilityService::class)->pickBlockReason($cage) : 'Pick list sudah berubah. Pindai ulang cage dan coba lagi.';
+    }
+
+    public function cancelScan(): void
+    {
+        $this->resetFlow();
+        $this->feedback('idle', null);
     }
 
     /**
@@ -191,7 +207,7 @@ class ScanPick extends Page
             ->whereNull('picked_at')
             ->whereHas('cage.cageAsset', fn ($q) => $q->where('kode', $value)->orWhere('barcode', $value))
             ->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
-            ->with(['cage.product', 'cage.location', 'outboundOrder'])
+            ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'outboundOrder'])
             ->get();
 
         if ($matches->isEmpty()) {
@@ -229,7 +245,7 @@ class ScanPick extends Page
         // tempat lain sebelum dipilih di sini). Guard SESUNGGUHNYA tetap
         // di PartialPickService lewat lockForUpdate.
         $pick = Pick::whereNull('picked_at')
-            ->with(['cage.product', 'cage.location', 'outboundOrder'])
+            ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'outboundOrder'])
             ->find($pickId);
 
         $this->ambiguousPicks = [];
@@ -254,17 +270,32 @@ class ScanPick extends Page
         $orderNo = $pick->outboundOrder->no ?? $this->outboundOrder?->no;
 
         $this->scannedPickId = $pick->id;
+        unset($this->scannedPick, $this->pickBlockReason);
         $this->dusAktual = $pick->dus_rencana;
         $this->step = 'confirm-dus';
+        if ($reason = $this->pickBlockReason) {
+            $this->feedback('error', $reason);
+
+            return;
+        }
         $this->feedback('success', "Cage {$pick->cage->cage_id} cocok ({$orderNo}). Rencana ambil {$pick->dus_rencana} dus (sisa di cage: {$pick->cage->jumlah_dus_sisa} dus).");
     }
 
     public function confirmDus(): void
     {
+        unset($this->scannedPick, $this->pickBlockReason);
         $pick = $this->scannedPick;
 
         if (! $pick) {
             $this->feedback('error', 'Pick list sudah berubah. Pindai ulang cage dan coba lagi.');
+            $this->resetFlow(keepMessage: true);
+            unset($this->pendingPicks);
+
+            return;
+        }
+
+        if ($reason = $this->pickBlockReason) {
+            $this->feedback('error', $reason);
             $this->resetFlow(keepMessage: true);
             unset($this->pendingPicks);
 
@@ -328,7 +359,7 @@ class ScanPick extends Page
         try {
             $result = app(PartialPickService::class)->execute($pick, (int) $this->dusAktual, $grossBaruSisa, auth()->user());
         } catch (\RuntimeException $e) {
-            $this->feedback('error', match ($e->getMessage()) {
+            $this->feedback('error', $e instanceof ExpiredStockException ? $e->userMessage : match ($e->getMessage()) {
                 'already-picked' => 'Pengambilan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
                 'invalid-quantity' => 'Jumlah dus atau berat timbang ulang tidak valid.',
                 'invalid-weight' => 'Berat kotor sisa cage harus berupa angka valid dan tidak negatif. Periksa hasil timbang ulang termasuk tare cage.',
@@ -375,6 +406,7 @@ class ScanPick extends Page
     {
         $this->step = 'cage';
         $this->scannedPickId = null;
+        unset($this->scannedPick, $this->pickBlockReason);
         $this->dusAktual = null;
         $this->grossBaru = null;
         $this->ambiguousPicks = [];

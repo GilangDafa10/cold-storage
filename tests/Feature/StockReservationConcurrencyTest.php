@@ -172,7 +172,9 @@ class StockReservationConcurrencyTest extends TestCase
             $asset = $cage->cageAsset->replicate();
             $asset->fill(['kode' => $cage->cage_id.'-SOURCE', 'barcode' => $cage->barcode.'-SOURCE'])->save();
             $source = $cage->replicate();
-            $source->fill(['cage_asset_id' => $asset->id, 'location_id' => null, 'expiry_date' => today()->subDay()])->save();
+            $source->fill(['cage_asset_id' => $asset->id, 'location_id' => null,
+                'expiry_date' => $secondMode === 'gateout' ? today()->addDay() : today()->subDay(),
+            ])->save();
             $pick = Pick::create(['outbound_id' => $orderB->id, 'outbound_line_id' => $orderB->lines()->value('id'), 'cage_id' => $source->id, 'dus_rencana' => 8]);
             if ($secondMode === 'gateout') {
                 $source->update(['status' => CageStatus::PICKED, 'jumlah_dus_sisa' => 0, 'gross_kg' => 0, 'net_kg' => 0]);
@@ -343,6 +345,78 @@ class StockReservationConcurrencyTest extends TestCase
         $this->release($barrier);
         $this->assertSame('ok', $this->workerResult($worker)['status']);
         $this->assertSame(10, (int) $cage->picks()->whereNull('picked_at')->sum('dus_rencana'));
+    }
+
+    public static function expiryMutations(): array
+    {
+        return [['pick'], ['override'], ['gateout'], ['generate']];
+    }
+
+    #[DataProvider('expiryMutations')]
+    public function test_current_expiry_is_rechecked_after_waiting_for_a_real_mysql_transaction(string $mode): void
+    {
+        [$user, $cage, $order] = $this->fixture();
+        $source = $cage;
+        if ($mode === 'override') {
+            $asset = CageAsset::create(['kode' => $cage->cage_id.'-S', 'barcode' => $cage->barcode.'-S', 'pallet_type_id' => $cage->pallet_type_id]);
+            $source = $cage->replicate();
+            $source->fill(['cage_asset_id' => $asset->id, 'stock_status' => 'Normal'])->save();
+        }
+        $pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $order->lines()->value('id'), 'cage_id' => $source->id, 'dus_rencana' => 8]);
+        if ($mode === 'gateout') {
+            $cage->update(['status' => CageStatus::PICKED, 'jumlah_dus_sisa' => 0, 'gross_kg' => 0, 'net_kg' => 0]);
+            $pick->update(['picked_at' => now(), 'picked_by' => $user->id, 'dus_aktual' => 10, 'net_kg_keluar' => 100]);
+        }
+        $pickBefore = $pick->fresh()->getAttributes();
+        $balanceBefore = $source->fresh()->jumlah_dus_sisa;
+        $movementCount = DB::table('stock_movements')->count();
+        $release = $this->barrier();
+        $startA = $this->barrier();
+        $startB = $this->barrier();
+        $first = $this->worker('expire', $cage->id, 0, $user, $release, $startA);
+        $second = $this->worker($mode, match ($mode) {
+            'pick', 'override' => $pick->id,
+            'gateout' => $cage->id,
+            default => $order->id,
+        }, $mode === 'override' ? $cage->id : 10, $user, start: $startB);
+        $first->start();
+        $second->start();
+        $this->assertTrue($this->awaitOutput($first, 'READY:'), $first->getErrorOutput());
+        $this->assertTrue($this->awaitOutput($second, 'READY:'), $second->getErrorOutput());
+        preg_match('/READY:(\d+)/', $second->getOutput(), $match);
+        $this->release($startA);
+        $this->assertTrue($this->awaitOutput($first, 'LOCKED'), $first->getErrorOutput());
+        $this->release($startB);
+        $deadline = microtime(true) + 10;
+        do {
+            $waiting = (int) DB::selectOne('SELECT COUNT(*) AS n FROM performance_schema.data_lock_waits w
+                JOIN performance_schema.data_locks l ON l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
+                JOIN performance_schema.threads t ON t.THREAD_ID = w.REQUESTING_THREAD_ID
+                WHERE t.PROCESSLIST_ID = ? AND l.OBJECT_SCHEMA = ? AND l.OBJECT_NAME = ?',
+                [(int) $match[1], getenv('F07_TEST_MYSQL_DATABASE'), 'customers'])->n > 0;
+            if (! $waiting) {
+                usleep(10000);
+            }
+        } while (! $waiting && microtime(true) < $deadline && $second->isRunning());
+        $this->assertTrue($waiting, 'Mutasi stok harus menunggu transaksi perubahan tanggal.');
+        $this->release($release);
+        $this->assertSame('ok', $this->workerResult($first)['status']);
+        $result = $this->workerResult($second);
+        $this->assertSame($mode === 'generate' ? 'ok' : 'rejected', $result['status']);
+        $this->assertSame($balanceBefore, $source->fresh()->jumlah_dus_sisa);
+        $this->assertSame($movementCount, DB::table('stock_movements')->count());
+        if ($mode === 'generate') {
+            $this->assertSame(0, $result['result']['lines'][0]['allocated_dus']);
+            $this->assertSame(10, $result['result']['lines'][0]['diagnostics']['expired_dus']);
+            $this->assertNull($pick->fresh());
+        } else {
+            $this->assertSame($pickBefore, $pick->fresh()->getAttributes());
+            if ($mode === 'override') {
+                $this->assertStringContainsString('kedaluwarsa', $result['errors']['cage_id'][0]);
+            } else {
+                $this->assertSame('stock-expired', $result['message']);
+            }
+        }
     }
 
     public function test_a_different_customer_is_not_blocked_by_the_customer_coordination_lock(): void

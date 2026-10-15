@@ -14,7 +14,7 @@ class PickOverrideService
 {
     public function candidates(Pick $pick): Builder
     {
-        return Cage::query()
+        return app(StockEligibilityService::class)->excludeExpired(Cage::query())
             ->where('customer_id', $pick->outboundOrder->customer_id)
             ->where('product_id', $pick->outboundLine->product_id)
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])
@@ -70,6 +70,12 @@ class PickOverrideService
                     || max(0, $candidate->jumlah_dus_sisa - ($reserved[$candidate->id] ?? 0)) < $freshPick->dus_rencana) {
                     throw ValidationException::withMessages([
                         'cage_id' => 'Cage harus milik customer dan SKU yang sama, stok Normal, belum keluar, dan qty tersedia cukup setelah reservasi.',
+                    ]);
+                }
+
+                if (app(StockEligibilityService::class)->isExpired($candidate)) {
+                    throw ValidationException::withMessages([
+                        'cage_id' => app(StockEligibilityService::class)->expiredMessage($candidate),
                     ]);
                 }
 

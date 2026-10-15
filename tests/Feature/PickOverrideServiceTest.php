@@ -82,16 +82,16 @@ class PickOverrideServiceTest extends TestCase
         $this->assertRejected($pick, $candidate);
     }
 
-    public function test_reservations_are_rechecked_and_expired_manual_override_remains_allowed_with_reason(): void
+    public function test_reservations_are_rechecked_and_valid_manual_override_remains_allowed_with_reason(): void
     {
         [$pick, $candidate] = $this->fixture();
-        $candidate->update(['expiry_date' => today()->subDay()]);
+        $candidate->update(['expiry_date' => today()]);
         $reservation = $pick->replicate();
         $reservation->fill(['cage_id' => $candidate->id, 'dus_rencana' => 6])->save();
         $this->assertRejected($pick, $candidate);
         $reservation->update(['dus_rencana' => 5]);
 
-        app(PickOverrideService::class)->replace($pick, $candidate->id, 'Persetujuan QC untuk expired');
+        app(PickOverrideService::class)->replace($pick, $candidate->id, 'Cage yang masih memenuhi syarat');
         $this->assertSame($candidate->id, $pick->fresh()->cage_id);
         $this->assertSame(5, $pick->fresh()->dus_rencana);
         $this->assertNotNull($pick->fresh()->fifo_group_label);

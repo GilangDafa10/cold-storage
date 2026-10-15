@@ -31,7 +31,7 @@ class GateOutService
 {
     /**
      * @throws \RuntimeException dengan message: 'not-found' | 'not-ready' |
-     *                           'already-out' | 'stock-busy' | 'stock-context-changed'
+     *                           'already-out' | 'stock-expired' | 'stock-busy' | 'stock-context-changed'
      */
     public function execute(string $barcode, User $user): Pick
     {
@@ -111,6 +111,8 @@ class GateOutService
 
                 throw new \RuntimeException($alreadyGatedOutPick ? 'already-out' : 'not-ready');
             }
+
+            app(StockEligibilityService::class)->assertNotExpired($cage);
 
             $pick->update([
                 'gateout_by' => $user->id,
