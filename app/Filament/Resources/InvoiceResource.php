@@ -148,7 +148,7 @@ class InvoiceResource extends Resource
                     ]),
                 Forms\Components\Section::make('Ringkasan tagihan')
                     ->columnSpanFull()
-                    ->description('Subtotal, diskon, pajak, dan total invoice.')
+                    ->description('Diskon dan pengaturan PPN pada Draft langsung memperbarui perhitungan. Status dan tanggal disimpan melalui tombol Simpan.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         // Review #1 T-6: Subtotal dulu tidak ditampilkan -- read-only
@@ -221,6 +221,7 @@ class InvoiceResource extends Resource
                             }),
                         Forms\Components\Placeholder::make('total')
                             ->label('Total')
+                            ->extraAttributes(['class' => 'wms-invoice-total-field'])
                             ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->total, 0, ',', '.') : null),
                     ]),
                 Forms\Components\Section::make('Status invoice')
@@ -247,13 +248,18 @@ class InvoiceResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('id', 'desc')
+            ->emptyStateHeading('Belum ada invoice sesuai pilihan')
+            ->emptyStateDescription('Gunakan pratinjau untuk memeriksa tagihan, lalu generate invoice untuk bulan yang sudah berakhir.')
             ->columns([
                 Tables\Columns\TextColumn::make('no')
                     ->label('No. Invoice')
                     ->weight('bold')
+                    ->description(fn (Invoice $record): string => $record->billing_month?->translatedFormat('F Y') ?? 'Tagihan historis')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')
                     ->label('Pelanggan')
+                    ->wrap()
                     ->sortable()
                     ->searchable(),
                 // Billing C7: referensi tagihan bulanan & tanggal terbit (invoice lama: "—" / tanggal dibuat).
@@ -268,6 +274,7 @@ class InvoiceResource extends Resource
                     ->sortable(query: fn ($query, string $direction) => $query->orderByRaw('coalesce(tanggal, created_at) '.$direction)),
                 Tables\Columns\TextColumn::make('metode')
                     ->label('Metode')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     // Revisi P0 Item 4 (2026-09-22): Invoice::metode sekarang
                     // diisi langsung dari PricingType::nama saat generate
                     // (lihat InvoiceGenerationService::generateForCustomer) --
@@ -291,10 +298,12 @@ class InvoiceResource extends Resource
                 // (blast radius nol ke perhitungan invoice).
                 Tables\Columns\TextColumn::make('periode_awal')
                     ->label('Periode Transaksi')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->date()
                     ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),
                 Tables\Columns\TextColumn::make('total')
                     ->label('Total')
+                    ->alignEnd()
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
@@ -330,10 +339,17 @@ class InvoiceResource extends Resource
                 Tables\Actions\Action::make('generate')
                     ->label('Generate Invoice Bulanan')
                     ->icon('heroicon-o-bolt')
+                    ->modalHeading('Generate Invoice Bulanan')
+                    ->modalWidth('2xl')
+                    ->modalDescription('Pilih satu pelanggan dan bulan yang sudah berakhir. Invoice Draft yang sudah ada akan dilengkapi; invoice Terbit/Lunas tetap terkunci.')
+                    ->modalSubmitActionLabel('Generate invoice')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->form([
                         Forms\Components\Select::make('customer_id')
                             ->label('Pelanggan')
                             ->options(fn () => Customer::pluck('nama', 'id'))
+                            ->searchable()
                             ->required(),
                         // Billing C8: BULAN TAGIHAN (bukan tanggal acuan). Bulan yang belum
                         // berakhir ditolak (KB8, pakai Pratinjau) dan bulan harus berurutan (R9).
@@ -419,6 +435,12 @@ class InvoiceResource extends Resource
                 Tables\Actions\Action::make('generateSemua')
                     ->label('Generate Semua Customer')
                     ->icon('heroicon-o-rectangle-stack')
+                    ->color('gray')
+                    ->modalHeading('Generate Semua Customer')
+                    ->modalWidth('xl')
+                    ->modalSubmitActionLabel('Generate semua pelanggan')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->form([
                         Forms\Components\Select::make('bulan')
                             ->label('Bulan Tagihan')
@@ -474,6 +496,11 @@ class InvoiceResource extends Resource
                     ->label('Pratinjau Tagihan')
                     ->icon('heroicon-o-eye')
                     ->color('gray')
+                    ->modalHeading('Pratinjau Tagihan')
+                    ->modalWidth('2xl')
+                    ->modalSubmitActionLabel('Lihat pratinjau')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->form([
                         Forms\Components\Select::make('customer_id')
                             ->label('Pelanggan')
@@ -511,6 +538,11 @@ class InvoiceResource extends Resource
                 // walau admin lupa set filter status dulu.
                 Tables\Actions\ExportAction::make('exportEFaktur')
                     ->label('Export e-Faktur')
+                    ->color('gray')
+                    ->modalHeading('Export e-Faktur')
+                    ->modalDescription('Export mencakup invoice Terbit dan Lunas. Invoice Draft dikecualikan dari data pajak.')
+                    ->modalSubmitActionLabel('Export e-Faktur')
+                    ->stickyModalHeader()
                     ->icon('heroicon-o-document-arrow-down')
                     ->exporter(EFakturInvoiceExporter::class)
                     ->modifyQueryUsing(fn ($query) => $query->where('status', '!=', 'draft')),
@@ -519,6 +551,7 @@ class InvoiceResource extends Resource
                 CompanyIdentityWarning::confirmBeforePrint(
                     Tables\Actions\Action::make('cetak')
                         ->label('Cetak PDF')
+                        ->color('gray')
                         ->icon('heroicon-o-printer')
                         ->url(fn (Invoice $record) => route('invoices.print', $record))
                         ->openUrlInNewTab()

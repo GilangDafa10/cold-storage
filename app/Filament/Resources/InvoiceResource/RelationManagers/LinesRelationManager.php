@@ -11,6 +11,7 @@ use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Livewire\Attributes\On;
 
 /**
  * Baris tagihan invoice — sebagian besar dibuat otomatis oleh
@@ -32,29 +33,41 @@ class LinesRelationManager extends RelationManager
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('deskripsi')
-                    ->label('Deskripsi')
-                    ->required()
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('qty')
-                    ->label('Qty')
-                    ->numeric()
-                    ->required()
-                    ->default(1),
-                Forms\Components\TextInput::make('satuan')
-                    ->label('Satuan')
-                    ->required()
-                    ->default('item'),
-                Forms\Components\TextInput::make('tarif')
-                    ->label('Tarif (Rp)')
-                    ->numeric()
-                    ->prefix('Rp')
-                    ->required(),
-                Forms\Components\TextInput::make('jumlah')
-                    ->label('Jumlah (Rp) — negatif untuk diskon')
-                    ->numeric()
-                    ->prefix('Rp')
-                    ->required(),
+                Forms\Components\Section::make('Rincian baris')
+                    ->columnSpanFull()
+                    ->description('Jelaskan layanan atau penyesuaian yang ditagihkan.')
+                    ->schema([
+                        Forms\Components\TextInput::make('deskripsi')
+                            ->label('Deskripsi')
+                            ->required()
+                            ->maxLength(255),
+                    ]),
+                Forms\Components\Section::make('Jumlah & nominal')
+                    ->columnSpanFull()
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->description('Isi qty, tarif, dan nilai akhir baris sesuai perhitungan tagihan.')
+                    ->schema([
+                        Forms\Components\TextInput::make('qty')
+                            ->label('Qty')
+                            ->numeric()
+                            ->required()
+                            ->default(1),
+                        Forms\Components\TextInput::make('satuan')
+                            ->label('Satuan')
+                            ->required()
+                            ->default('item'),
+                        Forms\Components\TextInput::make('tarif')
+                            ->label('Tarif (Rp)')
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->required(),
+                        Forms\Components\TextInput::make('jumlah')
+                            ->label('Jumlah baris (Rp)')
+                            ->helperText('Nilai akhir baris; dapat negatif untuk penyesuaian. Diskon invoice diatur terpisah pada Ringkasan tagihan.')
+                            ->numeric()
+                            ->prefix('Rp')
+                            ->required(),
+                    ]),
             ]);
     }
 
@@ -62,6 +75,8 @@ class LinesRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('deskripsi')
+            ->emptyStateHeading('Belum ada baris tagihan')
+            ->emptyStateDescription('Baris dibuat saat generate invoice. Tambahkan baris manual hanya untuk layanan atau penyesuaian yang diperlukan.')
             ->columns([
                 Tables\Columns\TextColumn::make('deskripsi')
                     ->wrap(),
@@ -89,9 +104,12 @@ class LinesRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('satuan'),
                 Tables\Columns\TextColumn::make('tarif')
                     ->label('Tarif')
+                    ->alignEnd()
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
                 Tables\Columns\TextColumn::make('jumlah')
                     ->label('Jumlah')
+                    ->alignEnd()
+                    ->weight('semibold')
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->color(fn ($state) => $state < 0 ? 'danger' : null),
             ])
@@ -105,10 +123,19 @@ class LinesRelationManager extends RelationManager
                 // Billing C2 (KB9): Excel per baris, 14 kolom spek 9.6 (aman untuk semua status).
                 Tables\Actions\ExportAction::make('exportExcel')
                     ->label('Export Excel')
+                    ->color('gray')
+                    ->modalHeading('Export Baris Tagihan')
+                    ->modalDescription('Unduh rincian qty, periode, tarif, dan nominal baris pada invoice ini.')
+                    ->stickyModalHeader()
                     ->icon('heroicon-o-table-cells')
                     ->exporter(InvoiceLineExporter::class),
                 Tables\Actions\CreateAction::make()
                     ->label('Tambah Baris Manual')
+                    ->modalHeading('Tambah Baris Manual')
+                    ->modalDescription('Baris manual ditambahkan ke invoice Draft dan langsung memperbarui total tagihan.')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     // Billing C2: baris manual ditandai (kolom terstruktur lain kosong).
                     ->mutateFormDataUsing(fn (array $data) => [...$data, 'manual' => true, 'jenis_baris' => 'manual'])
                     ->visible(fn () => $this->isInvoiceDraft())
@@ -116,6 +143,10 @@ class LinesRelationManager extends RelationManager
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
+                    ->modalHeading('Edit baris tagihan')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->visible(fn () => $this->isInvoiceDraft())
                     ->after(fn () => $this->recalculate()),
                 Tables\Actions\DeleteAction::make()
@@ -144,5 +175,14 @@ class LinesRelationManager extends RelationManager
         /** @var Invoice $invoice */
         $invoice = $this->getOwnerRecord();
         $invoice->recalculateTotals();
+        $this->dispatch('invoice-lines-updated', invoiceId: $invoice->getKey());
+    }
+
+    #[On('invoice-status-updated')]
+    public function refreshInvoiceLock(int $invoiceId): void
+    {
+        if ($invoiceId === $this->getOwnerRecord()->getKey()) {
+            $this->ownerRecord = $this->getOwnerRecord()->fresh();
+        }
     }
 }

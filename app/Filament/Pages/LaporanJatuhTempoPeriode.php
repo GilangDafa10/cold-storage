@@ -28,6 +28,13 @@ use Livewire\Attributes\Computed;
  */
 class LaporanJatuhTempoPeriode extends Page
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-invoice-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Periksa perkiraan baris tagihan baru, status penagihan, dan kendala tiap pelanggan sebelum generate.';
+    }
+
     public static function canAccess(): bool
     {
         return auth()->user()?->role?->canAccessBackOffice() ?? false;

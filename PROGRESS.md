@@ -9,6 +9,23 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Revisi khusus Invoice — 2026-10-15 (Bersama)
+
+- [x] Daftar invoice: ringkasan status mengikuti seluruh hasil filter/pencarian,
+  modal generate tunggal/massal/pratinjau/e-Faktur, kolom ringkas, kondisi kosong.
+- [x] Edit invoice: konteks pelanggan/bulan/status/total, penjelasan penguncian,
+  form baris berkelompok, dan sinkronisasi total serta lock antar komponen
+  tanpa menghapus tanggal jatuh tempo yang belum disimpan. Mesin billing tetap.
+- [x] Pratinjau Tagihan Bulan: filter berlabel, status siap/terhalang/peringatan,
+  invoice terkait, rincian tabel desktop/kartu mobile, dan total baris baru.
+- [x] Verifikasi: 215 test / 1.030 assertion; batch role/lock tambahan 113 test /
+  313 assertion; pemeriksaan terakhir 17 test / 220 assertion. Batch overlap.
+  Build Vite, 3 suite frontend, Pint dan diff check lulus. Browser: 42 state
+  utama dan 11 tambahan desktop 1440px/mobile 390px tanpa overflow/pageerror;
+  transaksi hanya di SQLite preview terpisah. Aset akhir admin-CRLw5r0c.css.
+- [x] Implementasi dan validasi selesai; deployment cache digabung dengan
+  penyelesaian modul Laporan berikutnya. Template PDF tidak diubah.
+
 ## Revisi khusus Outbound dan deployment — 2026-10-15 (Bersama)
 
 - [x] Outbound Order: deskripsi halaman daftar/tambah/edit, aksi utama Pick

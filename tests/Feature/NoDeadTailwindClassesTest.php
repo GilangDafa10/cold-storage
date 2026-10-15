@@ -87,10 +87,8 @@ class NoDeadTailwindClassesTest extends TestCase
             $relPath = str_replace(DIRECTORY_SEPARATOR, '/', $relPath);
             $content = file_get_contents($path);
 
-            // Class statis saja -- (?<!:) menolak :class="[...]" (Alpine/
-            // Livewire dynamic array binding, sintaks PHP di dalamnya,
-            // bukan daftar utility class polos).
-            if (! preg_match_all('/(?<!:)\bclass="([^"]*)"/', $content, $matches)) {
+            // Only the actual class attribute, not :class or :page-class bindings.
+            if (! preg_match_all('/(?<![\w:-])class="([^"]*)"/', $content, $matches)) {
                 continue;
             }
 

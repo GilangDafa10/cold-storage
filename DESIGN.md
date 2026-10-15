@@ -276,3 +276,11 @@ without customer identities. Gate-out uses the same composition and distinguishe
 its pending queue from session history. Warehouse status colors keep their
 semantic meaning, and every current scanner action remains available.
 
+
+### Invoice — 2026-10-15
+
+Scope `wms-invoice-screen` memakai token Home: kartu status pada daftar,
+konteks pelanggan/bulan dan alur Draft–Terbit–Lunas pada edit, serta rincian
+pratinjau desktop/mobile. Total dan lock disinkronkan lewat event Livewire;
+form belum disimpan tetap dipertahankan. Ekspor memakai modal konsisten.
+Dokumen PDF dan perhitungan billing tetap mengikuti implementasi sebelumnya.

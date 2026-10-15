@@ -7,9 +7,14 @@ use App\Services\ActivityLogger;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\On;
 
 class EditInvoice extends EditRecord
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-invoice-screen'];
+
+    protected static string $view = 'filament.resources.invoice-resource.pages.edit-invoice';
+
     protected static string $resource = InvoiceResource::class;
 
     protected ?string $statusSebelum = null;
@@ -46,12 +51,31 @@ class EditInvoice extends EditRecord
     {
         if ($this->statusSebelum !== null && $this->statusSebelum !== $this->getRecord()->status) {
             ActivityLogger::record('invoicing.ubah_status', 'invoices', $this->getRecord()->id);
+            $this->dispatch('invoice-status-updated', invoiceId: $this->getRecord()->getKey());
         }
+    }
+
+    #[On('invoice-lines-updated')]
+    public function refreshInvoiceSummary(int $invoiceId): void
+    {
+        if ($invoiceId !== $this->getRecord()->getKey()) {
+            return;
+        }
+
+        // Refresh monetary displays without discarding unsaved dates or status.
+        $this->record = $this->getRecord()->fresh();
+        $this->form->model($this->record);
+        $this->data['ppn'] = (float) $this->getRecord()->ppn;
     }
 
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('daftarInvoice')
+                ->label('Daftar Invoice')
+                ->icon('heroicon-o-arrow-left')
+                ->color('gray')
+                ->url(InvoiceResource::getUrl()),
             Actions\DeleteAction::make(),
         ];
     }
