@@ -11,6 +11,13 @@ class CreateLocation extends CreateRecord
 {
     protected static string $resource = LocationResource::class;
 
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Tambahkan lokasi dan lengkapi informasi yang diperlukan.';
+    }
+
     /** Kode disusun otomatis dari Kamar + Level (revisi P2-5), tidak pernah diketik manual. */
     protected function mutateFormDataBeforeCreate(array $data): array
     {

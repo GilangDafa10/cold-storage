@@ -29,7 +29,7 @@ class PricingTypeResource extends Resource
     public static function billingBasisOptions(): array
     {
         return [
-            'period_based' => 'Berbasis Periode (30 hari)',
+            'period_based' => 'Berbasis Periode (Bulanan)',
             'per_event_per_day' => 'Per Event / Hari',
             // Billing C6: biaya per kejadian (qty x tarif).
             'transaction' => 'Transaksi (per kejadian)',
@@ -81,7 +81,7 @@ class PricingTypeResource extends Resource
                             ->label('Basis Hitung')
                             ->live()
                             ->afterStateUpdated(fn ($state, Forms\Set $set) => $state === 'transaction' ? $set('qty_basis', 'flat') : $set('trigger', null))
-                            ->helperText('Menentukan mesin hitung yang dipakai saat generate invoice — bukan formula bebas.')
+                            ->helperText('Pilih penagihan bulanan, harian, atau berdasarkan kejadian layanan.')
                             ->options(self::billingBasisOptions())
                             ->required(),
                         // Billing C6: tipe Transaction wajib memilih pemicunya.
@@ -114,8 +114,17 @@ class PricingTypeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Daftar jenis tarif')
+            ->emptyStateHeading('Tidak ada jenis tarif sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Jenis Tarif.')
+            ->emptyStateIcon('heroicon-o-folder-open')
+            ->searchPlaceholder('Cari jenis tarif')
+            ->filtersFormWidth('lg')
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('nama')
+                    ->wrap()
                     ->label('Nama')
                     ->searchable()
                     ->sortable(),
@@ -130,8 +139,10 @@ class PricingTypeResource extends Resource
                     ->counts('rateCards'),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\DeleteAction::make(),
+                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

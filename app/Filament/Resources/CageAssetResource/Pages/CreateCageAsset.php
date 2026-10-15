@@ -11,6 +11,13 @@ class CreateCageAsset extends CreateRecord
 {
     protected static string $resource = CageAssetResource::class;
 
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Tambahkan cage asset dan lengkapi informasi yang diperlukan.';
+    }
+
     /**
      * Kode & barcode SELALU digenerate di sini (tidak pernah dari input
      * form) — konsisten dengan Cage ID lama yang juga tidak pernah diisi

@@ -10,10 +10,19 @@ class ListRateCards extends ListRecords
 {
     protected static string $resource = RateCardResource::class;
 
+    protected static string $view = 'filament.resources.master-data.list-records';
+
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Kelola nominal layanan berdasarkan pelanggan, produk, dan jenis tarif.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make(),
+            Actions\CreateAction::make()->label('Tambah Tarif'),
         ];
     }
 }

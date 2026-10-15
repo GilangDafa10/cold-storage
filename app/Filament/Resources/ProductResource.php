@@ -101,30 +101,43 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Daftar produk')
+            ->emptyStateHeading('Tidak ada produk sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Produk.')
+            ->emptyStateIcon('heroicon-o-folder-open')
+            ->searchPlaceholder('Cari produk')
+            ->filtersFormWidth('lg')
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('customer.nama')
+                    ->wrap()
                     ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('kode')
+                    ->weight('semibold')
                     ->label('Kode')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('deskripsi')
+                    ->wrap()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('brand')
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('tipe')
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('berat_per_dus')
-                    ->numeric(2)
+                    ->numeric(2)->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('uom')
                     ->label('UOM')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('pallet_denomination')
                     ->label('Pallet Denomination')
-                    ->numeric()
+                    ->numeric()->alignEnd()
                     ->suffix(' dus/palet')
                     ->placeholder('—')
                     ->sortable(),
@@ -135,11 +148,11 @@ class ProductResource extends Resource
                     ->placeholder('Ikuti Pelanggan')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -147,8 +160,10 @@ class ProductResource extends Resource
                 //
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                GuardedDelete::action(),
+                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
+                Tables\Actions\ActionGroup::make([
+                    GuardedDelete::action(),
+                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

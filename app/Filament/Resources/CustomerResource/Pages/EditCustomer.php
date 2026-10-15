@@ -10,6 +10,13 @@ class EditCustomer extends EditRecord
 {
     protected static string $resource = CustomerResource::class;
 
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Perbarui informasi pelanggan, lalu simpan perubahan.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [

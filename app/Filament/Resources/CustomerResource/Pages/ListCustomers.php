@@ -10,10 +10,19 @@ class ListCustomers extends ListRecords
 {
     protected static string $resource = CustomerResource::class;
 
+    protected static string $view = 'filament.resources.master-data.list-records';
+
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Kelola identitas pelanggan, kontak, dan aturan pengambilan bawaan.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make(),
+            Actions\CreateAction::make()->label('Tambah Pelanggan'),
         ];
     }
 }

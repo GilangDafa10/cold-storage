@@ -93,11 +93,20 @@ class LocationResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Daftar lokasi')
+            ->emptyStateHeading('Tidak ada lokasi sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Lokasi.')
+            ->emptyStateIcon('heroicon-o-folder-open')
+            ->searchPlaceholder('Cari lokasi')
+            ->filtersFormWidth('lg')
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             // Review #1 D-6: butuh hitungan cage yang menempati untuk
             // menentukan kosong/terisi — lihat Location::occupancyStatus().
             ->modifyQueryUsing(fn (Builder $query) => $query->withCount('occupyingCages'))
             ->columns([
                 Tables\Columns\TextColumn::make('kode')
+                    ->weight('semibold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('chamber')
                     ->searchable(),
@@ -107,7 +116,7 @@ class LocationResource extends Resource
                 Tables\Columns\TextColumn::make('level')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('kapasitas')
-                    ->numeric()
+                    ->numeric()->alignEnd()
                     ->placeholder('Tidak dibatasi')
                     ->sortable(),
                 // Review #1 D-6: dulu nampilkan raw status "aktif" untuk
@@ -125,11 +134,11 @@ class LocationResource extends Resource
                         default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -165,6 +174,13 @@ class LocationResource extends Resource
                 // kode 4K-L1 ... 4K-Lx dibuat sekaligus (idempoten).
                 Tables\Actions\Action::make('generateMassal')
                     ->label('Generate Massal')
+                    ->color('gray')
+                    ->modalHeading('Generate lokasi massal')
+                    ->modalDescription('Buat lokasi untuk satu kamar sekaligus. Kode yang sudah terdaftar akan dilewati.')
+                    ->modalSubmitActionLabel('Generate lokasi')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->icon('heroicon-o-squares-plus')
                     ->form([
                         Forms\Components\TextInput::make('kamar')
@@ -189,16 +205,24 @@ class LocationResource extends Resource
                     }),
                 Tables\Actions\ImportAction::make()
                     ->label('Import CSV')
+                    ->color('gray')
+                    ->modalHeading('Import CSV — Lokasi')
+                    ->modalDescription('Unggah CSV dan cocokkan kolomnya. Lokasi yang sudah ada diperbarui berdasarkan kode; kapasitas kosong mempertahankan kapasitas lama.')
+                    ->modalWidth('3xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->importer(LocationImporter::class),
             ])
             ->actions([
-                Tables\Actions\Action::make('cetakLabel')
-                    ->label('Cetak Label')
-                    ->icon('heroicon-o-printer')
-                    ->url(fn (Location $record) => route('locations.label', $record))
-                    ->openUrlInNewTab(),
-                Tables\Actions\EditAction::make(),
-                GuardedDelete::action(),
+                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('cetakLabel')
+                        ->label('Cetak Label')
+                        ->icon('heroicon-o-printer')
+                        ->url(fn (Location $record) => route('locations.label', $record))
+                        ->openUrlInNewTab(),
+                    GuardedDelete::action(),
+                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

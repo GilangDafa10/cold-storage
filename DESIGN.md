@@ -303,3 +303,13 @@ empat di desktop. Footer simpan sticky menampilkan dirty state dan proses
 simpan. Tab aktif dipertahankan di URL serta digeser ke area terlihat.
 Textarea alamat memakai binding Livewire langsung agar stabil saat hidden,
 validasi, dan reload; fungsi upload logo serta penyimpanan tetap native.
+
+### Master Data — 2026-10-16
+
+Delapan resource memakai scope `wms-master-screen` pada daftar/tambah/edit.
+View daftar bersama mempertahankan hook native dan menambah navigasi sesuai
+hak akses serta panel jumlah hasil/cakupan data. Kode diperjelas, angka rata
+kanan, nama panjang membungkus; detail tambahan tetap tersedia melalui Kolom.
+Ubah terlihat langsung, sementara cetak/hapus berada pada menu bernama aksesibel.
+Modal impor dan generate memakai header/footer sticky dengan deskripsi efek
+proses. Binding form, generator, importer, hak akses, dan dokumen cetak tetap.

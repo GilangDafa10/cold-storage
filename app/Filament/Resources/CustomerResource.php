@@ -110,14 +110,25 @@ class CustomerResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Daftar pelanggan')
+            ->emptyStateHeading('Tidak ada pelanggan sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Pelanggan.')
+            ->emptyStateIcon('heroicon-o-folder-open')
+            ->searchPlaceholder('Cari pelanggan')
+            ->filtersFormWidth('lg')
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('kode')
+                    ->weight('semibold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('nama')
+                    ->wrap()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('npwp')
                     ->label('NPWP')
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('pic')
                     ->label('PIC')
                     ->searchable(),
@@ -130,11 +141,11 @@ class CustomerResource extends Resource
                     ->formatStateUsing(fn (FifoMode $state) => $state->label())
                     ->color(fn (FifoMode $state) => $state === FifoMode::FEFO ? 'warning' : 'gray'),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -142,8 +153,10 @@ class CustomerResource extends Resource
                 //
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                GuardedDelete::action(),
+                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
+                Tables\Actions\ActionGroup::make([
+                    GuardedDelete::action(),
+                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

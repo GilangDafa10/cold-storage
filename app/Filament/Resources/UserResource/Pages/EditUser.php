@@ -10,6 +10,13 @@ class EditUser extends EditRecord
 {
     protected static string $resource = UserResource::class;
 
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Perbarui informasi user, lalu simpan perubahan.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [

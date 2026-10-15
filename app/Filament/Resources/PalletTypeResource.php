@@ -59,7 +59,7 @@ class PalletTypeResource extends Resource
                             ->nullable(),
                         Forms\Components\TextInput::make('tare_kg')
                             ->label('Berat Tare (kg)')
-                            ->helperText('Dipakai untuk auto-deduct saat penimbangan cage: net_kg = gross_kg - tare_kg')
+                            ->helperText('Berat kosong palet akan dikurangkan dari hasil timbang bruto.')
                             ->required()
                             ->numeric()
                             ->suffix('kg'),
@@ -70,8 +70,17 @@ class PalletTypeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Daftar jenis palet')
+            ->emptyStateHeading('Tidak ada jenis palet sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Jenis Palet.')
+            ->emptyStateIcon('heroicon-o-folder-open')
+            ->searchPlaceholder('Cari jenis palet')
+            ->filtersFormWidth('lg')
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('nama')
+                    ->wrap()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('letter_prefix')
                     ->label('Kode Huruf')
@@ -85,14 +94,14 @@ class PalletTypeResource extends Resource
                 // pemisah desimal koma vs titik-nya).
                 Tables\Columns\TextColumn::make('tare_kg')
                     ->label('Berat Tare (kg)')
-                    ->numeric(2)
+                    ->numeric(2)->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -100,8 +109,10 @@ class PalletTypeResource extends Resource
                 //
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                GuardedDelete::action(),
+                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
+                Tables\Actions\ActionGroup::make([
+                    GuardedDelete::action(),
+                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

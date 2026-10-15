@@ -73,6 +73,7 @@ class UserResource extends Resource
                             ->default(UserRole::ADMIN->value),
                         Forms\Components\TextInput::make('password')
                             ->label('Password')
+                            ->helperText(fn (string $operation) => $operation === 'edit' ? 'Kosongkan untuk mempertahankan password saat ini.' : 'Password digunakan bersama username untuk login.')
                             ->password()
                             ->revealable()
                             ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
@@ -87,8 +88,17 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Daftar user')
+            ->emptyStateHeading('Tidak ada user sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah User.')
+            ->emptyStateIcon('heroicon-o-folder-open')
+            ->searchPlaceholder('Cari user')
+            ->filtersFormWidth('lg')
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
+                    ->wrap()
                     ->label('Nama')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('username')
@@ -100,7 +110,7 @@ class UserResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (UserRole $state) => $state->label()),
                 Tables\Columns\TextColumn::make('created_at')
-                    ->dateTime()
+                    ->dateTime('d/m/Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -109,8 +119,10 @@ class UserResource extends Resource
                     ->options(collect(UserRole::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()])),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\DeleteAction::make(),
+                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

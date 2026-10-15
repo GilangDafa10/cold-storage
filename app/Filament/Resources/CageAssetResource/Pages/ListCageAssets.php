@@ -9,6 +9,15 @@ class ListCageAssets extends ListRecords
 {
     protected static string $resource = CageAssetResource::class;
 
+    protected static string $view = 'filament.resources.master-data.list-records';
+
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Kelola identitas cage fisik, kondisi aset, dan label barcode.';
+    }
+
     protected function getHeaderActions(): array
     {
         // Kosong -- header actions (Generate Massal + Create) sudah

@@ -10,6 +10,13 @@ class EditPalletType extends EditRecord
 {
     protected static string $resource = PalletTypeResource::class;
 
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Perbarui informasi jenis palet, lalu simpan perubahan.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [

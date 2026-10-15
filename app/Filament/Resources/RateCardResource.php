@@ -43,7 +43,8 @@ class RateCardResource extends Resource
                             ->searchable()
                             ->required(),
                         Forms\Components\Select::make('product_id')
-                            ->label('Produk (opsional — kosongkan untuk berlaku semua produk customer ini)')
+                            ->label('Produk (opsional)')
+                            ->helperText('Kosongkan agar tarif berlaku untuk semua produk pelanggan ini.')
                             ->options(function (Forms\Get $get) {
                                 $customerId = $get('customer_id');
 
@@ -101,8 +102,17 @@ class RateCardResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->heading('Daftar tarif')
+            ->emptyStateHeading('Tidak ada tarif sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Tarif.')
+            ->emptyStateIcon('heroicon-o-folder-open')
+            ->searchPlaceholder('Cari tarif')
+            ->filtersFormWidth('lg')
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('customer.nama')
+                    ->wrap()
                     ->label('Pelanggan')
                     ->searchable()
                     ->sortable(),
@@ -115,10 +125,13 @@ class RateCardResource extends Resource
                     ->badge(),
                 Tables\Columns\TextColumn::make('tarif')
                     ->label('Tarif')
+                    ->alignEnd()
+                    ->weight('semibold')
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->sortable(),
                 Tables\Columns\TextColumn::make('minimum')
                     ->label('Minimum')
+                    ->alignEnd()
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
             ])
             ->filters([
@@ -130,8 +143,10 @@ class RateCardResource extends Resource
                     ->options(fn () => PricingType::query()->pluck('nama', 'id')),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\DeleteAction::make(),
+                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

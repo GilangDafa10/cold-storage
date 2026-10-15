@@ -9,6 +9,38 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Revisi khusus Master Data — 2026-10-16 (Bersama)
+
+- [x] Delapan master: Pelanggan, Produk, Lokasi, Cage Asset, Jenis Palet,
+  Jenis Tarif, Tarif, dan User. Daftar memakai view bersama dengan seluruh
+  hook/tabs native; navigasi hanya menampilkan resource yang boleh diakses,
+  tab aktif terlihat otomatis pada mobile. Ringkasan menghitung seluruh
+  hasil pencarian/filter, bukan hanya halaman aktif.
+- [x] Daftar, tambah, dan edit (24 halaman) mendapat scope UI dan deskripsi
+  yang konsisten. Tabel: judul/kondisi kosong/pencarian berlabel, angka rata
+  kanan, nama panjang membungkus, tanggal Indonesia, serta kolom tambahan
+  opsional. Ubah tetap terlihat; cetak/hapus dikelompokkan dalam menu dengan
+  nama aksesibel. Seluruh guard/konfirmasi/aturan hapus tetap native.
+- [x] Modal generate lokasi/cage dan impor CSV/nomor lama memakai ukuran,
+  deskripsi, header/footer sticky yang konsisten. Semua field form, aturan
+  validasi, generator kode/barcode, importer dan layanan bisnis dipertahankan.
+  Penjelasan tare/password/produk opsional diperjelas; label basis periode
+  ditulis Bulanan agar sesuai perhitungan yang sudah ada. PDF tidak diubah.
+- [x] Verifikasi: 138 test / 337 assertion; tambahan cetak/sidebar/presentasi
+  48 test / 184 assertion; setelah perapian menu, 17 test / 93 assertion
+  (batch overlap). Build Vite, 3 suite frontend, Pint dan diff check lulus.
+  Browser: 88 state desktop 1440px/mobile 390px tanpa overflow/pageerror,
+  termasuk daftar/kosong/menu/tambah/edit/modal impor/generate; navigasi Admin
+  teruji tidak menampilkan Tarif/User. Pemeriksaan transaksi tambahan (8 state):
+  tambah/edit/alamat pelanggan, generate lokasi, lokasi duplikat dilewati,
+  dan generate cage dengan pintasan label. Seluruh transaksi hanya SQLite
+  preview terpisah, tidak memakai database production.
+
+- [x] Deployment in-place selesai: config/route/view cache dibangun ulang,
+  health lokal dan URL publik HTTP 200; aset `admin-BZBcZVEj.css` terverifikasi
+  dari production. Proses PM2 tetap berjalan. Perubahan deploy.sh yang sudah
+  ada sebelum pekerjaan ini dipertahankan di luar commit UI.
+
 ## Revisi khusus Pengaturan — 2026-10-15 (Bersama)
 
 - [x] Form Pengaturan dibagi ke empat tab: Perusahaan, Cetak Dokumen,

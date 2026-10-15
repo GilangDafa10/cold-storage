@@ -10,10 +10,19 @@ class ListProducts extends ListRecords
 {
     protected static string $resource = ProductResource::class;
 
+    protected static string $view = 'filament.resources.master-data.list-records';
+
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Kelola SKU, satuan, berat per dus, dan aturan pengambilan produk.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make(),
+            Actions\CreateAction::make()->label('Tambah Produk'),
         ];
     }
 }
