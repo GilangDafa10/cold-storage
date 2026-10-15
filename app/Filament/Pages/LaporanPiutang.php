@@ -68,6 +68,13 @@ class LaporanPiutang extends Page implements HasTable
 
     protected static string $view = 'filament.pages.laporan-piutang';
 
+    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Pantau invoice yang sudah terbit dan prioritaskan tindak lanjut pembayaran.';
+    }
+
     public static function reportQuery(): Builder
     {
         return Invoice::query()
@@ -78,6 +85,14 @@ class LaporanPiutang extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            ->heading('Invoice belum lunas')
+            ->emptyStateHeading('Tidak ada data sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass')
+            ->searchPlaceholder('Cari di laporan')
+            ->filtersFormWidth('2xl')
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
             ->query(fn () => static::reportQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('no')
@@ -86,6 +101,7 @@ class LaporanPiutang extends Page implements HasTable
                     ->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')
                     ->label('Pelanggan')
+                    ->wrap()
                     ->sortable()
                     ->searchable(),
                 // Billing C9: invoice bulanan -- referensi tagihan & tanggal TERBIT
@@ -104,6 +120,8 @@ class LaporanPiutang extends Page implements HasTable
                     ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),
                 Tables\Columns\TextColumn::make('total')
                     ->label('Total')
+                    ->alignEnd()
+                    ->weight('semibold')
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total Piutang')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))),
@@ -130,16 +148,24 @@ class LaporanPiutang extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
+                    ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
             ])
             ->headerActions([
                 Tables\Actions\ExportAction::make()
                     ->label('Export Excel')
+                    ->modalHeading('Export invoice belum lunas')
+                    ->modalDescription('Ekspor seluruh hasil pencarian dan filter, termasuk data pada halaman tabel lainnya. File tersedia melalui notifikasi setelah selesai diproses.')
+                    ->modalSubmitActionLabel('Mulai export')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->exporter(InvoiceExporter::class)
                     ->formats([ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
+                    ->color('gray')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
                         if (($rows = $this->getBoundedPdfRows()) === null) {

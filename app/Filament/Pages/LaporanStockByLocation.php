@@ -71,6 +71,13 @@ class LaporanStockByLocation extends Page implements HasTable
 
     protected static string $view = 'filament.pages.laporan-stock-by-location';
 
+    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Pantau saldo fisik, reservasi, dan kondisi stok pada lokasi penyimpanan.';
+    }
+
     /**
      * Review 3 P5 (2026-09-08): sidebar kehilangan status aktif ("active
      * sidebar items: NONE") begitu pindah ke salah satu dari 6 tab
@@ -121,21 +128,29 @@ class LaporanStockByLocation extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            ->heading('Stok per lokasi')
+            ->emptyStateHeading('Tidak ada data sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass')
+            ->searchPlaceholder('Cari di laporan')
+            ->filtersFormWidth('2xl')
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
             ->query(fn () => static::reportQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('product.kode')->label('SKU')->searchable(),
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('location.kode')->label('Lokasi')->sortable(),
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2)->sortable()
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2)->alignEnd()->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Saldo Fisik Tercatat (dus)')->numeric()->sortable(),
+                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Saldo Fisik Tercatat (dus)')->numeric()->alignEnd()->sortable(),
                 Tables\Columns\TextColumn::make('reserved_dus')->label('Direservasi (dus)')
-                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['reserved_dus'])->numeric(),
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['reserved_dus'])->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('unreserved_dus')->label('Bebas Reservasi (dus)')
-                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_dus'])->numeric(),
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_dus'])->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('auto_pickable_dus')->label('Syarat Dasar Auto-pick (dus)')
-                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['auto_pickable_dus'])->numeric(),
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['auto_pickable_dus'])->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('stock_status')
                     ->label('Kondisi Stok')
                     ->badge()
@@ -162,12 +177,15 @@ class LaporanStockByLocation extends Page implements HasTable
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
+                    ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('product_id')
+                    ->searchable()
                     ->label('Produk')
                     ->options(fn () => Product::pluck('kode', 'id')),
                 Tables\Filters\SelectFilter::make('location_id')
+                    ->searchable()
                     ->label('Lokasi')
                     ->options(fn () => Location::pluck('kode', 'id')),
                 Tables\Filters\Filter::make('tgl_masuk')
@@ -184,10 +202,17 @@ class LaporanStockByLocation extends Page implements HasTable
             ->headerActions([
                 Tables\Actions\ExportAction::make()
                     ->label('Export Excel')
+                    ->modalHeading('Export stok per lokasi')
+                    ->modalDescription('Ekspor seluruh hasil pencarian dan filter, termasuk data pada halaman tabel lainnya. File tersedia melalui notifikasi setelah selesai diproses.')
+                    ->modalSubmitActionLabel('Mulai export')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->exporter(CageExporter::class)
                     ->formats([ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
+                    ->color('gray')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
                         if (($rows = $this->getBoundedPdfRows()) === null) {

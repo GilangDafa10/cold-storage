@@ -80,6 +80,13 @@ class LaporanMovementLog extends Page implements HasTable
 
     protected static string $view = 'filament.pages.laporan-movement-log';
 
+    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Telusuri stok masuk dan keluar beserta pengguna serta dokumen referensinya.';
+    }
+
     /** @var array<int, ?string>|null Lazy, diisi referenceLabelCache() di bawah. */
     protected ?array $referenceLabelCache = null;
 
@@ -122,6 +129,14 @@ class LaporanMovementLog extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            ->heading('Riwayat pergerakan')
+            ->emptyStateHeading('Tidak ada data sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass')
+            ->searchPlaceholder('Cari di laporan')
+            ->filtersFormWidth('2xl')
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
             ->query(fn () => static::reportQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
@@ -142,13 +157,13 @@ class LaporanMovementLog extends Page implements HasTable
                         'OUT' => 'danger',
                         default => 'gray',
                     }),
-                Tables\Columns\TextColumn::make('dus')->label('Jumlah Dus')->numeric()
+                Tables\Columns\TextColumn::make('dus')->label('Jumlah Dus')->numeric()->alignEnd()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 // Review 3 S3 (2026-09-08): reviewer eksternal lihat kolom
                 // ini menampilkan "195,5" -- 2 desimal eksplisit (lihat
                 // AppServiceProvider::boot() untuk fix pemisah desimal koma
                 // vs titik-nya).
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat (kg)')->numeric(2)
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat (kg)')->numeric(2)->alignEnd()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('user.name')->label('User')->placeholder('—'),
                 Tables\Columns\TextColumn::make('referensi')
@@ -162,6 +177,7 @@ class LaporanMovementLog extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
+                    ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id'))
                     ->query(fn (Builder $query, array $data) => $query->when(
@@ -172,6 +188,7 @@ class LaporanMovementLog extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('product')
+                    ->searchable()
                     ->label('Produk')
                     ->options(fn () => Product::pluck('kode', 'id'))
                     ->query(fn (Builder $query, array $data) => $query->when(
@@ -182,6 +199,7 @@ class LaporanMovementLog extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('cage_id')
+                    ->searchable()
                     ->label('Cage')
                     ->options(fn () => Cage::with('cageAsset')->get()->mapWithKeys(fn (Cage $cage) => [$cage->id => $cage->cage_id])),
                 Tables\Filters\SelectFilter::make('tipe')
@@ -204,10 +222,17 @@ class LaporanMovementLog extends Page implements HasTable
             ->headerActions([
                 Tables\Actions\ExportAction::make()
                     ->label('Export Excel')
+                    ->modalHeading('Export riwayat pergerakan')
+                    ->modalDescription('Ekspor seluruh hasil pencarian dan filter, termasuk data pada halaman tabel lainnya. File tersedia melalui notifikasi setelah selesai diproses.')
+                    ->modalSubmitActionLabel('Mulai export')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->exporter(StockMovementExporter::class)
                     ->formats([ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
+                    ->color('gray')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
                         if (($rows = $this->getBoundedPdfRows()) === null) {

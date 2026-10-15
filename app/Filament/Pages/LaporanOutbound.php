@@ -60,6 +60,13 @@ class LaporanOutbound extends Page implements HasTable
 
     protected static string $view = 'filament.pages.laporan-outbound';
 
+    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Telusuri pengambilan barang dan periksa apakah barang sudah keluar gudang.';
+    }
+
     public static function reportQuery(): Builder
     {
         return Pick::query()
@@ -70,6 +77,14 @@ class LaporanOutbound extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            ->heading('Riwayat pengambilan')
+            ->emptyStateHeading('Tidak ada data sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass')
+            ->searchPlaceholder('Cari di laporan')
+            ->filtersFormWidth('2xl')
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
             ->query(fn () => static::reportQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('outboundOrder.no')
@@ -78,6 +93,7 @@ class LaporanOutbound extends Page implements HasTable
                     ->sortable(),
                 Tables\Columns\TextColumn::make('outboundOrder.customer.nama')
                     ->label('Pelanggan')
+                    ->wrap()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('outboundOrder.tujuan')
                     ->label('Tujuan'),
@@ -93,12 +109,12 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('Produk'),
                 Tables\Columns\TextColumn::make('dus_aktual')
                     ->label('Dus Keluar')
-                    ->numeric()
+                    ->numeric()->alignEnd()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg_keluar')
                     ->label('Berat Keluar (kg)')
-                    ->numeric(2)
+                    ->numeric(2)->alignEnd()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('picked_at')
                     ->label('Tgl Pengambilan')
@@ -114,6 +130,7 @@ class LaporanOutbound extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_filter')
+                    ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id'))
                     // Parameter closure WAJIB bernama $query (bukan $q) --
@@ -130,6 +147,7 @@ class LaporanOutbound extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('product_filter')
+                    ->searchable()
                     ->label('Produk')
                     ->options(fn () => Product::pluck('kode', 'id'))
                     ->query(fn (Builder $query, array $data) => $query->when(
@@ -140,6 +158,7 @@ class LaporanOutbound extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('outbound_id')
+                    ->searchable()
                     ->label('Outbound Order')
                     ->options(fn () => OutboundOrder::pluck('no', 'id')),
                 Tables\Filters\Filter::make('picked_at')
@@ -156,10 +175,17 @@ class LaporanOutbound extends Page implements HasTable
             ->headerActions([
                 Tables\Actions\ExportAction::make()
                     ->label('Export Excel')
+                    ->modalHeading('Export riwayat pengambilan')
+                    ->modalDescription('Ekspor seluruh hasil pencarian dan filter, termasuk data pada halaman tabel lainnya. File tersedia melalui notifikasi setelah selesai diproses.')
+                    ->modalSubmitActionLabel('Mulai export')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->exporter(PickExporter::class)
                     ->formats([ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
+                    ->color('gray')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
                         if (($rows = $this->getBoundedPdfRows()) === null) {

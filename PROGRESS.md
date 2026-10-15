@@ -9,6 +9,32 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Revisi khusus Laporan dan deployment — 2026-10-15 (Bersama)
+
+- [x] Tujuh laporan: Stock by Location, Inbound, Outbound, Aging Stock,
+  Okupansi, Movement Log, dan Piutang mengikuti token Home. Konteks data
+  menjelaskan arti satu baris dan cakupan tiap laporan; jumlah hasil mencakup
+  seluruh halaman dan mengikuti filter/pencarian, memakai count native tabel.
+- [x] Navigasi tab dapat digeser dan otomatis memperlihatkan tab aktif di
+  mobile; status aktif tersedia bagi pembaca layar. Tabel memiliki judul,
+  kondisi kosong, penjajaran angka, filter dua kolom desktop/satu kolom
+  mobile, pencarian pilihan pelanggan/produk/lokasi, serta modal ekspor
+  dengan header/footer sticky. PDF, query bisnis, dan pembatasan akses tetap.
+- [x] Okupansi membedakan jumlah lokasi hasil filter dan ringkasan GLOBAL
+  seluruh lokasi aktif; lokasi blocked tetap dapat ditampilkan di tabel.
+- [x] Validasi: 143 test / 515 assertion; tambahan ekspor/stok 30 test /
+  263 assertion; setelah perapian tab, 26 test / 107 assertion (batch overlap).
+  Build Vite, 3 suite frontend, Pint dan diff check lulus. Browser: 56 state
+  desktop 1440px/mobile 390px, unduhan PDF berhasil, tanpa overflow/pageerror;
+  pemeriksaan tambahan memastikan tiga tab terakhir terlihat saat aktif dan
+  filter pelanggan searchable benar-benar memperbarui jumlah hasil. Seluruh
+  transaksi pengujian memakai SQLite terpisah, bukan database production.
+- [x] Deployment in-place Invoice + Laporan: config/route/view cache dibangun
+  ulang, health lokal dan URL publik HTTP 200. Aset `admin-DqbX-UR4.css`.
+  PHP melayani request dengan opcache CLI nonaktif, sehingga PM2 tidak perlu
+  direstart; proses production tetap berjalan. Perubahan deploy.sh yang sudah
+  ada sebelum pekerjaan ini tetap dipertahankan di luar commit UI.
+
 ## Revisi khusus Invoice — 2026-10-15 (Bersama)
 
 - [x] Daftar invoice: ringkasan status mengikuti seluruh hasil filter/pencarian,
@@ -23,8 +49,8 @@ Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum m
   Build Vite, 3 suite frontend, Pint dan diff check lulus. Browser: 42 state
   utama dan 11 tambahan desktop 1440px/mobile 390px tanpa overflow/pageerror;
   transaksi hanya di SQLite preview terpisah. Aset akhir admin-CRLw5r0c.css.
-- [x] Implementasi dan validasi selesai; deployment cache digabung dengan
-  penyelesaian modul Laporan berikutnya. Template PDF tidak diubah.
+- [x] Implementasi dan validasi selesai; deployment cache selesai bersama
+  modul Laporan (lihat catatan di atas). Template PDF tidak diubah.
 
 ## Revisi khusus Outbound dan deployment — 2026-10-15 (Bersama)
 

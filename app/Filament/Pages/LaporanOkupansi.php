@@ -77,6 +77,13 @@ class LaporanOkupansi extends Page implements HasTable
 
     protected static string $view = 'filament.pages.laporan-okupansi';
 
+    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Tinjau pemakaian kapasitas dan ketersediaan lokasi penyimpanan.';
+    }
+
     public static function reportQuery(): Builder
     {
         return Location::query()->withCount(['occupyingCages']);
@@ -97,6 +104,14 @@ class LaporanOkupansi extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            ->heading('Kapasitas lokasi')
+            ->emptyStateHeading('Tidak ada data sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass')
+            ->searchPlaceholder('Cari di laporan')
+            ->filtersFormWidth('2xl')
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
             ->query(fn () => static::reportQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('kode')->label('Kode Lokasi')->searchable()->sortable(),
@@ -108,14 +123,14 @@ class LaporanOkupansi extends Page implements HasTable
                     ->formatStateUsing(fn (string $state) => $state === 'blocked' ? 'Tidak Dapat Digunakan' : 'Dapat Digunakan')
                     ->badge()
                     ->color(fn (string $state) => $state === 'blocked' ? 'danger' : 'success'),
-                Tables\Columns\TextColumn::make('kapasitas')->label('Kapasitas')->numeric()->placeholder('Tidak dibatasi')->sortable()
+                Tables\Columns\TextColumn::make('kapasitas')->label('Kapasitas')->numeric()->alignEnd()->placeholder('Tidak dibatasi')->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('occupying_cages_count')->label('Terpakai')->numeric()->sortable()
+                Tables\Columns\TextColumn::make('occupying_cages_count')->label('Terpakai')->numeric()->alignEnd()->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('kosong')
                     ->label('Kosong')
                     ->state(fn (Location $record) => $record->sisaKapasitas($record->occupying_cages_count) ?? 'Tidak dibatasi')
-                    ->numeric(),
+                    ->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('okupansi_persen')
                     ->label('Okupansi')
                     ->state(fn (Location $record) => ($p = $record->persenOkupansi($record->occupying_cages_count)) !== null ? $p.'%' : '-')
@@ -141,10 +156,17 @@ class LaporanOkupansi extends Page implements HasTable
             ->headerActions([
                 Tables\Actions\ExportAction::make()
                     ->label('Export Excel')
+                    ->modalHeading('Export kapasitas lokasi')
+                    ->modalDescription('Ekspor seluruh hasil pencarian dan filter, termasuk data pada halaman tabel lainnya. File tersedia melalui notifikasi setelah selesai diproses.')
+                    ->modalSubmitActionLabel('Mulai export')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->exporter(LocationOccupancyExporter::class)
                     ->formats([ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
+                    ->color('gray')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
                         if (($rows = $this->getBoundedPdfRows()) === null) {

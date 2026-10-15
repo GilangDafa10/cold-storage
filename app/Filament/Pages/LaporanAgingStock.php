@@ -67,9 +67,24 @@ class LaporanAgingStock extends Page implements HasTable
 
     protected static string $view = 'filament.pages.laporan-aging-stock';
 
+    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Prioritaskan pemeriksaan stok berdasarkan lama penyimpanan.';
+    }
+
     public function table(Table $table): Table
     {
         return $table
+            ->heading('Umur simpan stok')
+            ->emptyStateHeading('Tidak ada data sesuai pilihan')
+            ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
+            ->emptyStateIcon('heroicon-o-document-magnifying-glass')
+            ->searchPlaceholder('Cari di laporan')
+            ->filtersFormWidth('2xl')
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
             ->query(fn () => LaporanStockByLocation::reportQuery())
             ->columns([
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage Number')->fontFamily('mono')
@@ -87,28 +102,38 @@ class LaporanAgingStock extends Page implements HasTable
                         $state >= 20 => 'warning',
                         default => 'success',
                     }),
-                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Jml Dus')->numeric(),
+                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Jml Dus')->numeric()->alignEnd(),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric(2),
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric(2)->alignEnd(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
+                    ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('product_id')
+                    ->searchable()
                     ->label('Produk')
                     ->options(fn () => Product::pluck('kode', 'id')),
                 Tables\Filters\SelectFilter::make('location_id')
+                    ->searchable()
                     ->label('Lokasi')
                     ->options(fn () => Location::pluck('kode', 'id')),
             ])
             ->headerActions([
                 Tables\Actions\ExportAction::make()
                     ->label('Export Excel')
+                    ->modalHeading('Export umur simpan stok')
+                    ->modalDescription('Ekspor seluruh hasil pencarian dan filter, termasuk data pada halaman tabel lainnya. File tersedia melalui notifikasi setelah selesai diproses.')
+                    ->modalSubmitActionLabel('Mulai export')
+                    ->modalWidth('2xl')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->exporter(CageExporter::class)
                     ->formats([ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
+                    ->color('gray')
                     ->icon('heroicon-o-document-arrow-down')
                     ->action(function () {
                         if (($rows = $this->getBoundedPdfRows()) === null) {

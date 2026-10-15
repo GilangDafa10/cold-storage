@@ -1,0 +1,24 @@
+/* Report pages share Home's tokens while retaining native table/export behavior. */
+.wms-reports-screen .wms-report-navigation { min-width: 0; max-width: 100%; }
+.wms-reports-screen .wms-report-navigation .fi-tabs { overflow-x: auto; justify-content: flex-start; scrollbar-width: thin; scrollbar-color: var(--wms-scrollbar) transparent; }
+.wms-report-context { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr); gap: var(--wms-space-5); }
+.wms-report-context > div { min-width: 0; border: 1px solid var(--wms-line); border-radius: var(--wms-radius-panel); padding: var(--wms-space-5); background: var(--wms-panel); }
+.wms-report-context .wms-report-result { background: var(--wms-surface-highlight); border-color: var(--wms-highlight-border); }
+.wms-report-eyebrow { display: block; color: var(--wms-text-subtle); font-size: var(--wms-text-sm); font-weight: 600; margin-bottom: var(--wms-space-2); }
+.wms-report-result strong { color: var(--wms-purple-ink); font-size: var(--wms-title-lg); font-weight: 600; letter-spacing: -0.035em; line-height: 1.3; }
+.wms-report-result span:not(.wms-report-eyebrow) { font-size: var(--wms-text-md); color: var(--wms-text-subtle); }
+.wms-report-context p { color: var(--wms-text-strong); font-size: var(--wms-text-base); line-height: 1.7; margin: 0; }
+.wms-report-result p { margin-top: var(--wms-space-2); color: var(--wms-muted); font-size: var(--wms-text-sm); }
+.wms-report-hint { display: block; color: var(--wms-muted); font-size: var(--wms-text-sm); line-height: 1.7; margin-top: var(--wms-space-3); }
+.wms-report-section-heading h2 { font-size: var(--wms-heading-sm); color: var(--wms-ink); font-weight: 600; }
+.wms-report-section-heading p { color: var(--wms-muted); font-size: var(--wms-text-base); line-height: 1.7; margin-top: var(--wms-space-1); }
+.wms-reports-screen .wms-report-summary .fi-section { border-color: var(--wms-line); }
+.wms-reports-screen .fi-ta-header { align-items: flex-start; gap: var(--wms-space-4); }
+.wms-reports-screen .fi-ta-header-actions { flex-wrap: wrap; }
+.wms-reports-screen .fi-ta-filter-indicators { font-size: var(--wms-text-sm); }
+@media (max-width: 767px) {
+    .wms-report-context { grid-template-columns: minmax(0, 1fr); gap: var(--wms-space-3); }
+    .wms-report-context > div { padding: var(--wms-space-4); }
+    .wms-reports-screen .fi-ta-header { flex-direction: column; align-items: stretch; }
+    .wms-reports-screen .fi-ta-header-actions { justify-content: flex-start; }
+}

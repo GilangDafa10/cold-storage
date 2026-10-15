@@ -284,3 +284,12 @@ konteks pelanggan/bulan dan alur Draft–Terbit–Lunas pada edit, serta rincian
 pratinjau desktop/mobile. Total dan lock disinkronkan lewat event Livewire;
 form belum disimpan tetap dipertahankan. Ekspor memakai modal konsisten.
 Dokumen PDF dan perhitungan billing tetap mengikuti implementasi sebelumnya.
+
+### Laporan — 2026-10-15
+
+Tujuh halaman memakai scope `wms-reports-screen`: navigasi tab dengan tab aktif
+terlihat otomatis di layar sempit, kartu jumlah hasil dan cakupan data,
+judul tabel, filter responsif, kondisi kosong, serta modal ekspor konsisten.
+Angka mengikuti seluruh hasil filter/pencarian, termasuk halaman berikutnya.
+Ringkasan Okupansi tetap global dan diberi label eksplisit. Tabel lebar dapat
+digeser horizontal di dalam panel; format PDF dan rumus data tidak berubah.

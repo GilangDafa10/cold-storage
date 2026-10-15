@@ -5,35 +5,15 @@
 <x-filament-panels::page>
     <x-laporan-tabs active="okupansi" />
 
-    {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh): "Kosong"
-         & "Terisi Sebagian" di bawah SEBELUMNYA tidak berwarna sama sekali
-         (rendering warna teks default/hitam) -- text-success-600/400 &
-         text-warning-600/400 class Tailwind yang tidak ada di compiled CSS
-         Filament (lihat catatan panjang di AdminPanelProvider::renderHook()).
-         "Penuh" kebetulan tetap merah (text-danger-600 KEBETULAN ada di
-         compiled CSS-nya) -- itu yang bikin bug ini kepakai lama tanpa
-         ketauan, cuma 2 dari 3 warna yang kelihatan salah. Diganti inline
-         style pakai CSS variable warna asli. --}}
+    @include('filament.partials.report-context', [
+        'unit' => 'lokasi',
+        'scope' => 'Tabel mengikuti filter. Ringkasan keseluruhan di bawah mencakup seluruh lokasi aktif, tanpa mengikuti filter tabel.',
+    ])
 
-    {{-- Ringkasan cuma menghitung lokasi aktif (lihat komentar
-         LaporanOkupansi::getOccupancySummary()) --}}
-    {{--
-        User lapor (2026-09-08): 5 kartu ini tampil SATU KOLOM PENUH
-        bertumpuk ke bawah (banyak ruang kosong), bukan sejajar satu
-        baris. `grid grid-cols-2 md:grid-cols-5` sebelumnya kelihatan
-        benar di kode, TAPI `grid-cols-2` & `md:grid-cols-5` TERNYATA
-        TIDAK ADA di compiled CSS Filament (dicek literal ke
-        public/css/filament/filament/app.css -- pola bug yang sama
-        persis sudah didokumentasikan panjang lebar di
-        AdminPanelProvider) -- yang ADA cuma `.grid{display:grid}`
-        (base-nya doang, tanpa grid-template-columns apa pun), jadi
-        browser otomatis jadikan SATU kolom implisit. Diganti inline
-        style (grid-template-columns langsung, bukan bergantung utility
-        class yang bisa ada/tidak ada tanpa diketahui) -- auto-fit +
-        minmax supaya kartu-kartu ini sejajar dalam satu baris di layar
-        lebar, otomatis turun jumlah kolomnya di layar sempit tanpa
-        perlu breakpoint manual.
-    --}}
+    <div class="wms-report-section-heading">
+        <h2>Ringkasan seluruh lokasi aktif</h2>
+        <p>Tidak mengikuti pencarian atau filter tabel. Lokasi yang tidak dapat digunakan dikecualikan.</p>
+    </div>
     <div class="wms-report-summary">
         <x-filament::section>
             <div class="text-sm text-gray-500">Total Lokasi Aktif</div>
