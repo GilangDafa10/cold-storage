@@ -1,0 +1,228 @@
+---
+name: "PT Kent Coldstorage Jakarta"
+description: "Implemented light logistics workspace for Home and shared panel navigation."
+colors:
+  primary: "#7543f5"
+  primary-ink: "#6030ce"
+  selected: "#eee8ff"
+  canvas: "#f6f7fa"
+  panel: "#ffffff"
+  ink: "#20212a"
+  muted: "#667085"
+  line: "#e7e8ef"
+  sidebar: "#f0f1f5"
+  navigation-text: "#505465"
+  navigation-hover: "#e8e9f0"
+  field: "#f8f9fb"
+  attention: "#faf9ff"
+typography:
+  headline:
+    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: "-0.035em"
+  metric:
+    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: "-0.035em"
+  title:
+    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 600
+    lineHeight: 1.5
+  body:
+    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: 1.6
+  label:
+    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: 1.5
+  caption:
+    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.6875rem"
+    lineHeight: 1.5
+rounded:
+  control: "0.5rem"
+  navigation: "0.625rem"
+  segmented: "0.75rem"
+  panel: "1rem"
+spacing:
+  inset: "0.25rem"
+  small: "0.5rem"
+  control-gap: "0.625rem"
+  compact: "0.75rem"
+  base: "1rem"
+  stat: "1.125rem"
+  panel: "1.25rem"
+  section: "1.5rem"
+  wide: "2rem"
+components:
+  period-selected:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.panel}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 0.75rem"
+  period-idle:
+    backgroundColor: "transparent"
+    textColor: "{colors.navigation-text}"
+    rounded: "{rounded.control}"
+    padding: "0.5rem 0.75rem"
+  search:
+    backgroundColor: "{colors.field}"
+    rounded: "{rounded.navigation}"
+  navigation-active:
+    backgroundColor: "{colors.selected}"
+    textColor: "{colors.primary-ink}"
+    rounded: "{rounded.navigation}"
+    padding: "0.5rem"
+  panel:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.panel}"
+    padding: "{spacing.panel}"
+  statistic:
+    backgroundColor: "transparent"
+    padding: "{spacing.stat}"
+  attention-panel:
+    backgroundColor: "{colors.attention}"
+    rounded: "{rounded.panel}"
+    padding: "{spacing.panel}"
+---
+
+# Design System: PT Kent Coldstorage Jakarta
+
+## Overview
+
+**Creative North Star: "Light logistics workspace"**
+
+The implemented Home and shared shell follow the user's logistics dashboard video: cool light surfaces, a restrained purple accent, compact operational facts, and a slim collapsible navigation rail. Fine borders and clear typography carry the hierarchy.
+
+This record covers Home plus the shared header/sidebar. It does not claim that legacy transaction forms or the login page were redesigned. Preserve the existing company logo and Indonesian interface; the design must retain the distinction between period-based activity and current stock snapshots.
+
+**Key Characteristics:**
+
+- Cool canvas, white panels, purple selection.
+- Compact sans-serif labels and tabular operational numbers.
+- Flat panels with fine borders and rounded outer corners.
+- Native collapsible rail on desktop and drawer on smaller screens.
+
+## Colors
+
+The palette combines a purple identity with cool neutrals; operational status colors keep their existing semantic meaning.
+
+### Primary
+
+- **Logistics Purple** (`primary`): selected period buttons, keyboard outlines, caret, and primary visual identity.
+- **Deep Purple Ink** (`primary-ink`): active navigation labels/icons and the current breadcrumb.
+- **Selected Lavender** (`selected`): the active navigation surface.
+
+### Neutral
+
+- **Cool Canvas** (`canvas`): the panel workspace behind Home content.
+- **Panel White** (`panel`): cards, header, period-control container, and logo backing.
+- **Operational Ink** (`ink`): headings and primary information.
+- **Muted Slate** (`muted`): subtitles and explanatory text.
+- **Fine Divider** (`line`): panel outlines, summary cell dividers, and shell boundaries.
+- **Rail Grey** (`sidebar`): sidebar and sidebar header.
+- **Navigation Slate** (`navigation-text`) and **Navigation Hover** (`navigation-hover`): idle navigation text and hover feedback.
+- **Field Mist** (`field`): global search surface and Home table headers.
+- **Attention Wash** (`attention`): the softly tinted attention container.
+
+Filament retains Emerald success, Amber warning, Red danger, Cyan info, and Slate neutral scales. Chart series and status indicators may use those semantic colors; they are not additional brand accents.
+
+**The Meaning Before Accent Rule.** Keep status and chart-series distinctions meaningful; purple identifies selection and the workspace rather than replacing every operational color.
+
+## Typography
+
+**Display and Body Font:** Plus Jakarta Sans, with the native sans-serif fallback stack.
+
+The same family serves headings, controls, and data. Weight and size establish hierarchy without a separate display face. All shell descendants use tabular numerals; existing operational identifiers can retain their monospaced treatment.
+
+### Hierarchy
+
+- **Headline:** the Home title; the frontmatter desktop size becomes (1.75rem) below (768px).
+- **Metric:** summary values; the frontmatter desktop size becomes (1.5rem) below (768px).
+- **Title:** card/table headings. The analytics group heading is (1rem), weight (600), line-height (1.5).
+- **Body:** explanatory copy. Navigation shares the compact size but uses line-height (1.45).
+- **Label:** summary labels; period controls use this size with weight (600).
+- **Caption:** metric descriptions and compact shell metadata.
+
+**The Comparable Numbers Rule.** Use tabular numerals for operational values so scanning and comparison remain stable.
+
+## Layout
+
+The shared panel fills the available content width. Desktop navigation uses a compact rail (4.5rem) or expanded sidebar (15rem); Filament owns its persistence, groups, dropdowns, and role filtering. The header is (4rem) high.
+
+Content gutters are (1rem) below (768px), (1.25rem) from (768px), and (2rem) from (1024px). Home separates content groups by the `section` spacing token. Card headers use vertical `stat` and horizontal `panel` spacing; card bodies use `panel` spacing, with horizontal `base` spacing below (768px).
+
+Home summary cells form two columns below (1024px), four above it. Analysis panels stack at small widths, use two columns from (768px), and allow a three-column primary grid from (1280px), where goods flow spans two columns. Attention content uses one, two, then four columns at the small, (1024px), and (1280px) ranges. These are Home compositions, not mandatory layouts for every future page.
+
+Below (1024px), navigation becomes a drawer of width `min(20rem, 85vw)` and the clock is hidden. Below (768px), the period filter moves to its own row and user-menu text/chevron hide while the trigger remains available. Navigation targets retain a minimum height (2.75rem). Home tables scroll inside their container with a minimum table width (36rem); they must not widen the viewport.
+
+## Elevation & Depth
+
+Home panels, summary cells, period controls, sidebar, and header are flat with no box shadow. White surfaces against the cool canvas, fine borders, and the lavender attention wash distinguish regions. Inherited Filament overlay behavior remains native; the shared existing sticky table-action edge shadow is a functional scroll cue, not the resting Home card style.
+
+**The Flat Panel Rule.** Use tonal surfaces and fine borders for resting Home panels; keep their shadows off.
+
+Keyboard focus uses a purple outline (2px) with an offset (3px), including the visible label for the hidden period radio. Reduced-motion preferences remove sidebar and main-container transitions.
+
+## Shapes
+
+Panels use the large outer radius; summary cells meet with square internal corners inside the rounded summary container. Navigation, logo backing, search, and user-menu triggers share the navigation radius. Period choices use the control radius inside a segmented container with an inset gap and padding. Borders are (1px) throughout the Home panel and shell boundaries.
+
+## Components
+
+### Period buttons
+
+Compact text controls inside a white bordered segmented group. Selected options are purple with white text; idle options are transparent with navigation-slate text. Each option has a minimum height (2.25rem), uses the native required radio state, and shows the shared keyboard outline. Keep selected and idle variants distinct; this pattern records Home's period filter rather than restyling all transaction actions.
+
+### Search
+
+The shared global-search input sits on the field surface with a fine border and the navigation radius. Use compact text and the existing inline magnifying-glass SVG. Retain native search semantics and the shared caret/focus treatment.
+
+### Navigation
+
+Idle labels/icons are muted. Hover uses the neutral navigation wash; the active item uses selected lavender with deep purple text/icons and weight (600). Expanded labels can wrap. Compact groups remain native icon dropdowns, with native tooltips and persisted open state. The existing logo stays legible on its white backing.
+
+### Cards / Containers
+
+White, fine-bordered panels use the panel radius and no shadow. Headers use a compact semibold title and muted description. Charts inherit the container height; keep chart content flexible rather than fixing the entire page width.
+
+### Summary cells
+
+Cells share one bordered outer container. A small unfilled icon accompanies the label; a larger tabular metric leads the content, with a short description below. Internal dividers replace separate floating cards. Existing sparklines remain faint (opacity 0.25).
+
+### Attention container
+
+Use the light attention surface and its implemented lavender border (#e8e2f6). Preserve semantic warning/error/success indicators and actionable rows. Row links maintain a minimum height (2.75rem); hover uses the existing light lavender wash (#f0eafa).
+
+### Tables
+
+Home tables share the rounded fine-border container, compact labels, pale header surface, and internal horizontal scrolling. Preserve native pagination and existing action behavior.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** use the recorded cool canvas, white surfaces, and purple selection across Home and the shared shell.
+- **Do** retain native Filament navigation state, role filtering, focus behavior, and responsive drawer controls.
+- **Do** preserve tabular numbers and explain whether a value is a period result or a current snapshot.
+- **Do** keep the original company logo on its white backing.
+- **Do** allow dense data tables to scroll within their panel.
+
+### Don't:
+
+- **Don't** extend this Home documentation into an unrequested redesign of transaction forms or login.
+- **Don't** replace meaningful operational status colors with the brand accent.
+- **Don't** add resting shadows to Home cards or replace the slim rail with a permanently wide dark sidebar.
+- **Don't** treat synthesized sidecar tonal ramps as additional approved shipping colors.
+
+<!-- Evidence: public/css/wms/admin-shell.css; app/Providers/Filament/AdminPanelProvider.php; app/Filament/Pages/Dashboard.php; resources/views/filament/pages/dashboard.blade.php. Sidecar tonal ramps are generated previews only; component snippets expand the implemented CSS and native Filament primitives without a framework runtime. -->
+

@@ -26,6 +26,8 @@ use Livewire\Attributes\Computed;
  */
 class ScanPutaway extends Page
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen wms-putaway-screen'];
+
     protected static ?string $navigationIcon = 'heroicon-o-qr-code';
 
     // Sidebar consolidation (2026-09-04) -- group "Putaway" digabung ke

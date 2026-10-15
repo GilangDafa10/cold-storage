@@ -9,6 +9,8 @@ use Filament\Resources\Pages\ViewRecord;
 
 class ViewCage extends ViewRecord
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen'];
+
     protected static string $resource = CageResource::class;
 
     protected function getHeaderActions(): array

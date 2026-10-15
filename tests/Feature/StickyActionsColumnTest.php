@@ -15,11 +15,11 @@ use Tests\TestCase;
  * -- reviewer ukur langsung: tabel butuh 1424px, area konten cuma 1150px.
  * Fix: `.fi-ta-actions-cell` (class Filament sendiri untuk <td> kolom aksi,
  * dicek langsung ke vendor/filament/tables) dibuat sticky ke tepi kanan
- * lewat CSS global di AdminPanelProvider -- berlaku ke SEMUA tabel lebar di
+ * lewat CSS panel di resources/css/wms/compatibility.css -- berlaku ke SEMUA tabel lebar di
  * app ini, bukan cuma 2 yang diukur reviewer.
  *
- * Test ini pastikan (a) CSS rule-nya benar-benar ada di <head> setiap
- * halaman panel, dan (b) selector-nya BUKAN cuma harapan -- class
+ * Test ini pastikan (a) stylesheet hasil build yang dimuat setiap
+ * halaman panel memuat rule-nya, dan (b) selector-nya BUKAN cuma harapan -- class
  * `fi-ta-actions-cell` benar-benar muncul di tabel sungguhan (Outbound
  * Order, yang persis diukur reviewer).
  */
@@ -33,23 +33,25 @@ class StickyActionsColumnTest extends TestCase
 
         $html = $this->get('/cold-storage/admin')->assertOk()->getContent();
 
-        $this->assertStringContainsString('.fi-ta-actions-cell {', $html);
-        $this->assertStringContainsString('position: sticky;', $html);
-        $this->assertStringContainsString('right: 0;', $html);
+        $this->assertStringContainsString('build/assets/admin-', $html);
+        $css = $this->compiledPanelCss();
+        $this->assertStringContainsString('.fi-ta-actions-cell', $css);
+        $this->assertMatchesRegularExpression('/position:\s*sticky/', $css);
+        $this->assertMatchesRegularExpression('/right:\s*0[;}]/', $css);
 
         // Bayangan sisi kiri -- INI bagian dari fix-nya, bukan kosmetik:
         // tanda visual bahwa tabel masih berlanjut ke kanan, yang menurut
         // reviewer sebelumnya tidak ada sama sekali.
-        $this->assertStringContainsString('box-shadow: -8px 0 8px -8px', $html);
+        $this->assertMatchesRegularExpression('/box-shadow:\s*-8px 0 8px -8px/', $css);
 
         // Warna sticky harus ikut berubah saat baris di-hover -- kalau
         // tidak, kolom sticky akan terlihat "terpotong" beda warna dari
         // sisa baris pas di-hover.
-        $this->assertStringContainsString('tr:hover .fi-ta-actions-cell', $html);
+        $this->assertStringContainsString('tr:hover .fi-ta-actions-cell', $css);
 
         // Header kolom aksi juga sticky -- supaya header & body-nya tetap
         // sejajar saat tabel discroll horizontal.
-        $this->assertStringContainsString('.fi-ta-actions-header-cell {', $html);
+        $this->assertStringContainsString('.fi-ta-actions-header-cell', $css);
     }
 
     public function test_outbound_order_table_actually_renders_the_targeted_css_class(): void

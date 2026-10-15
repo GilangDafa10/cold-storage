@@ -141,6 +141,24 @@ class SidebarStructureTest extends TestCase
         );
     }
 
+    public function test_collapsed_groups_have_icons_and_accessible_dropdown_names(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $html = $this->get('/cold-storage/admin')->assertOk()->getContent();
+
+        foreach (filament()->getNavigation() as $group) {
+            if (! $group->getLabel()) {
+                continue;
+            }
+
+            $this->assertNotNull($group->getIcon());
+            $this->assertStringContainsString('aria-label="'.$group->getLabel().'"', $html);
+        }
+
+        $this->assertStringContainsString('x-trap.inert.noscroll=', $html);
+        $this->assertStringContainsString('x-on:keydown.escape.window=', $html);
+    }
+
     /**
      * "Pick List" & "Cetak Label Cage" fungsinya masih ada (row
      * action/gabungan Daftar Cage), tapi tidak lagi berdiri sendiri di

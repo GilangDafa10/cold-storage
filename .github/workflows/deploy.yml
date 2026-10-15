@@ -29,6 +29,18 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Verify frontend assets and lifecycle
+        run: npm run verify:frontend
+
       - name: Prepare testing environment
         run: |
           cp .env.example .env

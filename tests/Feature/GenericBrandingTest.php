@@ -65,8 +65,12 @@ class GenericBrandingTest extends TestCase
         $this->assertStringContainsString('Jakarta', $html);
         $this->assertStringNotContainsString('Warehouse Management System', $html);
         $this->assertStringNotContainsString('Ocean Mega Persada', $html);
-        // logo hijau tua berlatar putih -> kartu putih kecil di atas sidebar navy
-        $this->assertMatchesRegularExpression('/\.wms-brand-mark[^{]*\{[^}]*background-color:\s*#FFFFFF/i', $html);
+        // The theme is built once; the Vite manifest owns its versioned filename.
+        $this->assertStringContainsString('build/assets/admin-', $html);
+        $this->assertMatchesRegularExpression(
+            '/\.wms-brand-mark__logo-wrapper\s*\{[^}]*background-color:\s*var\(--wms-panel\)/i',
+            $this->compiledPanelCss(),
+        );
     }
 
     public function test_old_company_logo_file_stays_deleted(): void

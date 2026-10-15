@@ -9,6 +9,46 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Pembaruan UI Home dan shell — 2026-10-15 (Bersama)
+
+- [x] Redesign Home, header, sidebar sesuai video yang disetujui pengguna:
+  tema terang/ungu, rail ikon 4.5rem dan sidebar 15rem, dropdown kelompok
+  berlabel aksesibel, drawer mobile dengan tombol tutup/Escape/focus trap.
+  Listener breakpoint dilepas saat teardown SPA. Dua belas widget dan
+  delapan indikator tetap memakai sumber data/aturan periode yang sama;
+  Perlu Perhatian dinaikkan sebelum analitik pendukung. Styling scanner,
+  session recovery, izin role, dan proses transaksi tidak diubah.
+- [x] Test terkait: 157 lulus / 496 assertion. Regresi SQLite setelah
+  menghapus class dekoratif `fi-dashboard-page`: 1.057 lulus, 4 warning,
+  18 skipped, 4.882 assertion, 276,07 detik; nol failure/error. Warning
+  berasal dari probe port lokal `LocalDevelopmentServerTest`; 18 test
+  konkurensi MySQL memang dilewati saat memakai SQLite. Ini bukan klaim
+  bahwa pengujian MySQL dijalankan ulang. View test dipisahkan ke direktori
+  `storage/framework/testing-views` agar tidak bertabrakan dengan server.
+- [x] Build Vite berhasil. Pint pada file PHP yang diubah berhasil;
+  scan `--dirty` awal terhambat ACL direktori sementara video sehingga
+  formatter dijalankan dengan daftar file eksplisit.
+  Regresi JavaScript scanner lifecycle, clock, dan session recovery:
+  19 test lulus tanpa failure/skip. Build akhir dan Pint --test diulang
+  setelah source final, keduanya berhasil.
+- [x] Browser lokal: desktop 1440px, ponsel 390px, panel 650px; tidak ada
+  overflow halaman, filter 7/30/7 hari reaktif, rail expand/collapse,
+  dropdown Master Data, tutup drawer/Escape, Home–Inbound–Home via SPA
+  berjalan. Tiga tab Inbound tetap tersedia. Console JavaScript tanpa error.
+  Screenshot grafik lengkap diperiksa; tangkapan panjang diambil per bagian
+  karena full-page capture browser menimbulkan artefak resize canvas.
+- [x] Review visual terpisah menyatakan **ship**, tanpa perbaikan material;
+  tujuh screenshot desktop/mobile/panel serta state navigasi dinyatakan
+  valid. Reviewer generik menggantikan peran khusus yang tidak terpasang.
+  Ringkasan verifikasi lokal: `.impeccable/review/verification.md`.
+- [x] Dokumentasi desain aktual selesai: `DESIGN.md` dan
+  `.impeccable/design.json` (schema v2, tujuh contoh komponen mandiri),
+  divalidasi dari source final. Batas dokumentasi hanya Home/shared shell;
+  bukan aturan desain ulang halaman transaksi atau login.
+  Tidak ada deploy, restart server pengguna, migration, atau perubahan data
+  production. Percobaan full test pertama yang tersangkut pada subprocess
+  server sementara sudah dihentikan secara terarah; server port 8000 tetap.
+
 ---
 
 ## Fase 0 — Pondasi Bersama

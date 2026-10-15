@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\CageStatus;
+use App\Filament\Pages\ScanPutaway;
+use App\Filament\Resources\CageResource;
+use App\Models\Cage;
+use App\Models\CageAsset;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class PutawayPresentationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+    }
+
+    private function fixture(): array
+    {
+        $customer = Customer::create(['kode' => 'UI-P', 'nama' => 'Pelanggan UI']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-UI', 'deskripsi' => 'Produk UI', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet UI', 'tare_kg' => 20]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $asset = CageAsset::create(['kode' => 'UI-P-001', 'barcode' => 'UI-P-001', 'pallet_type_id' => $pallet->id]);
+        $cage = Cage::create([
+            'cage_asset_id' => $asset->id, 'inbound_id' => $order->id,
+            'customer_id' => $customer->id, 'product_id' => $product->id,
+            'pallet_type_id' => $pallet->id, 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10,
+            'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100, 'lot_no' => 'UI-P',
+            'status' => CageStatus::PENDING, 'stock_status' => 'Normal', 'tgl_masuk' => now()->toDateString(),
+        ]);
+        $suggested = Location::create(['kode' => 'A-01-1', 'chamber' => 'A', 'baris' => '01', 'level' => '1']);
+        $other = Location::create(['kode' => 'B-01-1', 'chamber' => 'B', 'baris' => '01', 'level' => '1']);
+
+        return [$cage, $suggested, $other];
+    }
+
+    public function test_driver_sees_the_new_layout_without_back_office_tabs(): void
+    {
+        [$cage] = $this->fixture();
+
+        $this->get(ScanPutaway::getUrl())->assertOk()
+            ->assertSee('wms-putaway-screen', false)
+            ->assertSee('wms-putaway-workspace', false)
+            ->assertSee('Pindai barcode/QR cage')
+            ->assertSee('Menunggu Peletakan (1)')
+            ->assertSee($cage->cage_id)->assertSee('SKU-UI');
+
+        Livewire::test(ScanPutaway::class)
+            ->assertDontSee('Inbound Order &amp; Penimbangan', false)
+            ->assertDontSee('Daftar Cage');
+    }
+
+    public function test_scanning_cage_shows_summary_and_original_location_controls_without_saving(): void
+    {
+        [$cage, $suggested] = $this->fixture();
+
+        Livewire::test(ScanPutaway::class)
+            ->call('scan', $cage->cage_id)
+            ->assertSet('step', 'location')
+            ->assertSee('Cage '.$cage->cage_id)
+            ->assertSee('10 dus')->assertSee($suggested->kode)
+            ->assertSee('Pindai / ketik barcode/QR lokasi')
+            ->assertSee('Atau pilih lokasi tersedia')
+            ->assertSee('Filter kamar')
+            ->assertSee('Lokasi sesuai saran langsung tersimpan.');
+
+        $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
+        $this->assertNull($cage->fresh()->location_id);
+    }
+
+    public function test_reason_error_is_visible_and_cancelling_keeps_the_scanned_cage(): void
+    {
+        [$cage, , $other] = $this->fixture();
+
+        Livewire::test(ScanPutaway::class)
+            ->call('scan', $cage->cage_id)->call('scan', $other->kode)
+            ->assertSet('step', 'confirm-reason')
+            ->assertSee('Konfirmasi lokasi berbeda')
+            ->assertSee('Alasan perubahan lokasi')
+            ->assertDontSeeHtml('id="barcode-scan-input"')
+            ->call('confirmReason')
+            ->assertSee('Alasan wajib diisi kalau lokasi beda dari saran.')
+            ->call('cancelReason')
+            ->assertSet('step', 'location')->assertSet('scannedCageId', $cage->id)
+            ->assertSee('Pindai / ketik barcode/QR lokasi');
+
+        $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
+    }
+
+    public function test_success_preserves_recent_history_and_link_to_cage_detail(): void
+    {
+        [$cage, $suggested] = $this->fixture();
+
+        Livewire::test(ScanPutaway::class)
+            ->call('scan', $cage->cage_id)->call('pickLocation', $suggested->id)
+            ->assertSet('step', 'cage')->assertSet('status', 'success')
+            ->assertSee('Berhasil Diletakkan Sesi Ini')
+            ->assertSeeHtml(CageResource::getUrl('view', ['record' => $cage]))
+            ->assertSee('Tidak ada cage yang menunggu peletakan.');
+
+        $this->assertSame(CageStatus::STORED, $cage->fresh()->status);
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'putaway.scan', 'record_id' => $cage->id]);
+    }
+
+    public function test_empty_queue_and_scan_errors_keep_the_primary_scan_input_available(): void
+    {
+        Livewire::test(ScanPutaway::class)
+            ->assertSee('Tidak ada cage yang menunggu peletakan.')
+            ->call('scan', 'UI-NOT-FOUND')
+            ->assertSet('step', 'cage')->assertSee('Barcode cage tidak ditemukan.')
+            ->assertSeeHtml('id="barcode-scan-input"');
+    }
+}

@@ -1,0 +1,83 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const source = (path) => readFileSync(resolve(root, path), 'utf8');
+const cssRoot = resolve(root, 'resources/css/wms');
+const entry = 'resources/css/wms/admin.css';
+
+function stylesheetGraph(path = resolve(root, entry), seen = new Set()) {
+    const file = realpathSync(path);
+    assert.ok(!relative(cssRoot, file).startsWith('..'), `Import escapes the panel stylesheet directory: ${file}`);
+    assert.ok(!seen.has(file), `Duplicate or circular stylesheet import: ${file}`);
+    seen.add(file);
+    const css = readFileSync(file, 'utf8');
+    const imports = [...css.matchAll(/@import\s+['"]([^'"]+)['"]\s*;/g)];
+    return [{ file, css }, ...imports.flatMap((match) => stylesheetGraph(resolve(dirname(file), match[1]), seen))];
+}
+
+test('panel has one explicit stylesheet graph, without a second Tailwind runtime', () => {
+    const graph = stylesheetGraph();
+    assert.equal(graph.length, 11);
+    for (const { file, css } of graph) {
+        assert.doesNotMatch(css, /@(?:tailwind|source|theme)\b/, file);
+        assert.doesNotMatch(css, /@import\s+['"](?:tailwindcss|https?:)/, file);
+    }
+    const imports = graph.slice(1).map(({ file }) => relative(cssRoot, file).replaceAll('\\', '/'));
+    assert.deepEqual(imports, [
+        'compatibility.css', 'tokens.css', 'shell.css', 'pages/dashboard.css', 'pages/inbound.css',
+        'patterns/inbound-navigation.css', 'patterns/inbound-tables.css', 'patterns/inbound-forms.css',
+        'pages/inbound-cage-drawer.css', 'pages/putaway.css',
+    ]);
+});
+
+test('all shared design tokens are defined; only the logo URL is runtime-provided', () => {
+    const css = stylesheetGraph().map(({ css }) => css).join('\n');
+    const definitions = new Set([...css.matchAll(/(--wms-[\w-]+)\s*:/g)].map((match) => match[1]));
+    definitions.add('--wms-brand-logo');
+    for (const match of css.matchAll(/var\((--wms-[\w-]+)/g)) {
+        assert.ok(definitions.has(match[1]), `Undefined token ${match[1]}`);
+    }
+    const view = source('resources/views/filament/partials/admin-shell-theme.blade.php');
+    assert.match(view, /@vite\('resources\/css\/wms\/admin\.css'\)/);
+    assert.match(view, /--wms-brand-logo: url\("\{\{ asset\('images\/logo-pt-kent\.png'\)/);
+    assert.doesNotMatch(view, /filemtime|css\/wms\/.*\.css\?v=/);
+    assert.doesNotMatch(source('app/Providers/Filament/AdminPanelProvider.php'), /<style>/);
+    assert.ok(!existsSync(resolve(root, 'public/css/wms/admin-shell.css')));
+    assert.ok(!existsSync(resolve(root, 'public/css/wms/inbound.css')));
+});
+
+test('production manifest contains the complete, independently built panel stylesheet', () => {
+    const manifest = JSON.parse(source('public/build/manifest.json'));
+    assert.ok(manifest[entry]?.isEntry, 'Run npm run build before the asset tests.');
+    assert.match(manifest[entry].file, /\.css$/);
+    const css = source('public/build/' + manifest[entry].file);
+    for (const selector of ['.wms-dashboard', '.wms-putaway', '.wms-inbound-screen', '.fi-ta-actions-cell']) {
+        assert.ok(css.includes(selector), `Missing compiled selector ${selector}`);
+    }
+    assert.ok(!css.includes('@import'), 'Local imports must be bundled, not fetched separately.');
+    assert.doesNotMatch(css, /\.flex\s*\{\s*display:flex/);
+});
+
+test('warning action token preserves accessible normal and hover contrast', () => {
+    const tokens = source('resources/css/wms/tokens.css');
+    const luminance = (hex) => {
+        const rgb = hex.match(/[\da-f]{2}/gi).map((value) => parseInt(value, 16) / 255)
+            .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
+    };
+    for (const token of ['warning-action', 'warning-ink']) {
+        const color = tokens.match(new RegExp(`--wms-${token}:\\s*(#[\\da-f]{6})`, 'i'))?.[1];
+        assert.ok(color, `Missing semantic token ${token}`);
+        assert.ok(1.05 / (luminance(color) + 0.05) >= 4.5, `${token} must contrast with white text`);
+    }
+});
+
+test('CI builds and verifies frontend assets before the PHP suite', () => {
+    const workflow = source('.github/workflows/deploy.yml');
+    assert.ok(workflow.includes('npm ci'));
+    assert.ok(workflow.indexOf('npm run verify:frontend') < workflow.indexOf('run: php artisan test'));
+});

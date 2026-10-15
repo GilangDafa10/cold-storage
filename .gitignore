@@ -28,5 +28,7 @@ Homestead.yaml
 Thumbs.db
 *.pdf
 /output
-/tests/js/
 /docs/superpowers/
+/.impeccable/
+/storage/framework/testing-views/
+/tmp/

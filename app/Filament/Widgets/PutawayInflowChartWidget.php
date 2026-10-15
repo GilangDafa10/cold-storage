@@ -44,7 +44,7 @@ class PutawayInflowChartWidget extends ChartWidget
 
     use HasDashboardPeriod;
 
-    protected int|string|array $columnSpan = 2;
+    protected int|string|array $columnSpan = 1;
 
     protected static ?string $maxHeight = '320px';
 

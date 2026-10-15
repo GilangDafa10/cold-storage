@@ -1,0 +1,295 @@
+/* Audit 14/10: operational navigation and handheld content. */
+.wms-inbound-nav { max-width: 44rem; }
+.wms-inbound-nav .fi-tabs {
+    display: grid;
+    grid-template-columns: repeat(var(--inbound-tab-count), minmax(0, 1fr));
+    width: 100%;
+}
+.wms-inbound-nav .fi-tabs-item {
+    min-height: 44px;
+    padding: var(--wms-space-2);
+    justify-content: center;
+    border-bottom: 2px solid transparent;
+}
+.wms-inbound-nav .fi-tabs-item[aria-current="page"] {
+    background: rgb(var(--primary-50));
+    border-bottom-color: rgb(var(--primary-700));
+}
+.wms-inbound-nav .fi-tabs-item-label { white-space: normal; text-align: center; }
+.wms-tab-desktop { display: none; }
+.wms-tab-mobile { display: inline; }
+.wms-pick-mobile { display: grid; gap: var(--wms-space-4); }
+.wms-pick-card {
+    border: 1px solid rgb(var(--gray-200));
+    border-radius: var(--wms-radius-md);
+    padding: var(--wms-space-4);
+    background: var(--wms-panel);
+}
+.wms-pick-card-header { display: flex; gap: var(--wms-space-4); justify-content: space-between; align-items: start; }
+.wms-pick-card-code { font-size: var(--wms-heading-sm); font-weight: 700; color: rgb(var(--primary-700)); }
+.wms-pick-card-qty { text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.wms-pick-card-qty strong { display: block; font-size: var(--wms-heading-lg); }
+.wms-pick-card-detail { display: grid; gap: var(--wms-space-3); margin: var(--wms-space-4) 0; font-size: var(--wms-text-md); }
+.wms-pick-card-detail dt { color: rgb(var(--gray-600)); margin-bottom: 0.125rem; }
+.wms-pick-card-detail dd { margin: 0; overflow-wrap: anywhere; }
+.wms-pick-card-detail .wms-pick-group { font-weight: 600; }
+.wms-pick-card-action { min-height: 44px; }
+.wms-pick-table .fi-ta-content { display: none; }
+.wms-operational-code { white-space: nowrap; }
+.wms-scan-secondary-action {
+    min-height: 44px;
+    padding: var(--wms-space-2) var(--wms-space-3);
+    border: 1px solid rgb(var(--gray-300));
+    border-radius: var(--wms-radius-sm);
+    font-size: var(--wms-text-md);
+    color: rgb(var(--gray-700));
+}
+.wms-scan-table th, .wms-scan-table td { padding: 0.625rem var(--wms-space-2); }
+@media (min-width: 640px) {
+    .wms-tab-desktop { display: inline; }
+    .wms-tab-mobile { display: none; }
+    .wms-inbound-nav .fi-tabs-item { padding: 0.625rem var(--wms-space-4); }
+    .wms-scan-table th, .wms-scan-table td { padding: var(--wms-space-2) var(--wms-space-4); }
+}
+@media (min-width: 768px) {
+    .wms-pick-mobile { display: none; }
+    .wms-pick-table .fi-ta-content { display: block; }
+}
+@media (max-width: 767px) {
+    .fi-ta .fi-ta-actions-cell, .fi-ta .fi-ta-actions-header-cell {
+        position: static;
+        box-shadow: none;
+    }
+}
+
+/* Bug ditemukan & diperbaiki (2026-09-02, sweep
+   menyeluruh seluruh aplikasi): panel ini TIDAK
+   punya build Tailwind sendiri yang men-scan file
+   blade kita -- CSS yang dimuat (vendor/filament/filament/dist/theme.css)
+   di-compile dari SOURCE FILAMENT SENDIRI saat
+   mereka build package-nya. Class Tailwind literal
+   yang kita tulis di blade kita (mis. bg-danger-500,
+   text-warning-600, h-2) TIDAK otomatis dapat CSS
+   kecuali KEBETULAN persis sama dengan class yang
+   Filament sendiri pakai di komponennya -- kalau
+   tidak, HTML-nya tetap ada tapi TIDAK ADA gaya
+   sama sekali (silent no-op, bukan error). Beberapa
+   halaman (scan-putaway, putaway-overview,
+   laporan-okupansi, laporan-inbound) kena ini --
+   dipindah ke inline style pakai CSS variable warna
+   yang Filament SUNGGUHAN selalu inject
+   (--primary-500 dkk, lihat ->colors() di atas),
+   bukan utility class yang bergantung compiled CSS
+   bundle. `.wms-reason-option` di bawah untuk kasus
+   yang butuh state `:checked` (radio alasan
+   override di scan-putaway) -- CSS native
+   `:has()`, tidak butuh Alpine/JS tambahan. */
+.wms-reason-option:has(:checked) {
+    border-color: rgb(var(--warning-500));
+    background-color: rgb(var(--warning-100));
+}
+
+/* Bug ditemukan & diperbaiki (2026-09-02, sweep
+   menyeluruh): SEMUA 6 halaman Overview pakai
+   class `hover:ring-primary-500` di kartu quick-
+   link -- class itu JUGA tidak ada di compiled
+   CSS (sama akar masalah dengan catatan di atas),
+   jadi efek hover ring oranye di kartu-kartu itu
+   TIDAK PERNAH nyala sejak awal dibuat. Base
+   `.ring-1` Filament SUDAH mereferensi variable
+   `--tw-ring-color` bawaan Tailwind (dicek
+   langsung di compiled CSS-nya) -- cukup override
+   variable itu saja saat hover, tidak perlu
+   utility class baru buat box-shadow-nya sendiri.
+   Class di blade diganti `wms-hover-ring-primary`
+   (nama polos, bukan sintaks Tailwind `hover:`,
+   supaya jelas ini rule CSS kita sendiri). */
+.wms-hover-ring-primary:hover {
+    --tw-ring-color: rgb(var(--primary-500));
+}
+
+/* Bug ditemukan & diperbaiki (2026-09-08, UI
+   redesign Laporan Jatuh Tempo Periode): varian
+   "underline saat hover" (link Cage ID di tabel)
+   TIDAK ADA di compiled CSS -- dicek literal,
+   nol match, sama pola persis seperti
+   `hover:ring-primary-500` di atas. Bare
+   `underline` (tanpa varian hover) MEMANG ada,
+   tapi itu bikin link selalu bergaris bawah,
+   bukan cuma saat hover. Class polos (bukan
+   sintaks Tailwind hover-colon) supaya reusable
+   di halaman lain yang butuh pola sama. */
+.wms-hover-underline:hover {
+    text-decoration: underline;
+}
+
+/* Bug ditemukan & diperbaiki (2026-09-08, audit
+   sistematis seluruh halaman app -- bukan cuma
+   satu halaman yang dilaporkan user, tapi sweep
+   penuh semua file blade custom): barcode-scan-input.blade.php
+   (opsi kamera/galeri, tombol ganti kamera/tutup
+   kamera) pakai varian hover/disabled yang rupanya
+   SUDAH RUSAK dari awal DUA cara sekaligus -- (1)
+   varian hover-colon/disabled-colon-nya sendiri
+   tidak ada di compiled CSS (sama pola seperti
+   semua bug lain di sini), DAN (2) di beberapa
+   tempat malah nyambung tanpa spasi dengan sisa
+   class dark-mode lama yang harusnya sudah
+   dihapus total sejak ->darkMode(false) (mis.
+   "hover:text-gray-700:text-gray-200" -- satu
+   token tidak valid, bukan dua class terpisah).
+   Class polos di bawah ini gantinya. */
+/* 'gray' di app ini di-set ke Slate (lihat ->colors()
+   di atas), bukan gray Tailwind default -- pakai
+   CSS variable --gray-*, bukan RGB hardcode,
+   supaya konsisten kalau palet gray-nya diganti
+   lagi nanti. */
+.wms-hover-text-gray-700:hover {
+    color: rgb(var(--gray-700));
+}
+
+.wms-hover-bg-gray-200:hover {
+    background-color: rgb(var(--gray-200));
+}
+
+.wms-disabled-opacity-60:disabled {
+    opacity: 0.6;
+}
+
+/* Bug ditemukan & diperbaiki (2026-09-02, sweep
+   menyeluruh): `focus:ring-primary-500` di
+   barcode-scan-input.blade.php (input HID/manual
+   utama scan cage/lokasi, DIPAKAI DI SEMUA halaman
+   Scan -- Putaway/Pick/Gate-Out) juga tidak ada di
+   compiled CSS -- ring fokus oranye tidak pernah
+   nyala. Beda dari `.wms-hover-ring-primary` di
+   atas (yang numpang di --tw-ring-color milik
+   `.ring-1` Filament yang sudah ada), di sini
+   dibuat mandiri (box-shadow sendiri, tidak
+   bergantung utility ring lain ada atau tidak --
+   salah satu titik pakai, select kamera, bahkan
+   TIDAK PUNYA utility ring/width apa pun sebagai
+   dasar). */
+.wms-focus-ring-primary:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgb(var(--primary-500));
+}
+
+/* Bug ditemukan & diperbaiki (2026-09-02, sweep
+   menyeluruh): `bg-primary-50` (tint krem-oranye
+   muda buat kotak ikon) dipakai di 3 file
+   (master-data-overview, scan-pick, scan-putaway)
+   -- class itu juga tidak ada di compiled CSS,
+   sama akar masalah. Satu class dipakai bareng
+   daripada inline style berulang di tiap file. */
+.wms-bg-primary-tint {
+    background-color: rgb(var(--primary-50));
+}
+
+/* Bug ditemukan & diperbaiki (2026-09-08, laporan
+   user: kartu Laporan Okupansi bertumpuk satu
+   kolom penuh alih-alih sejajar): widget
+   attention-widget.blade.php (dashboard Home)
+   pakai `grid-cols-1 gap-6 lg:grid-cols-3` --
+   `lg:grid-cols-3` TIDAK ADA di compiled CSS
+   (dicek literal, nol match, sama akar masalah
+   persis seperti bug Laporan Okupansi di atas)
+   -- 3 kolom kontennya TIDAK PERNAH sejajar di
+   layar lebar, selalu bertumpuk 1 kolom. Beda
+   dari kartu stat Laporan Okupansi (jumlahnya
+   bisa berubah, auto-fit lebih cocok), 3 seksi di
+   sini TETAP 3 -- butuh breakpoint media query
+   sungguhan (bukan bisa lewat inline style
+   attribute polos), jadi ditaruh di sini sebagai
+   class bersama, bukan Tailwind utility yang bisa
+   ada/tidak ada tanpa diketahui.
+
+   PENTING: JANGAN kutip judul/teks widget yang
+   punya guard akses role (mis. heading widget
+   back-office) literal di komentar manapun DI
+   SINI -- `<style>` HEAD_END ini dirender ke
+   SETIAP halaman panel apa pun rolenya (bukan
+   cuma saat widget-nya sendiri lolos guard
+   akses), jadi teks apa pun yang ditulis literal
+   di sini otomatis "bocor" ke HTML forklift/gate
+   juga. Ketauan dari ComprehensiveRoleAccessTest
+   gagal (assertDontSee widget heading) begitu
+   versi awal komentar ini pernah menyebutnya
+   literal. */
+.wms-attention-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--wms-space-6);
+}
+
+@media (min-width: 1024px) {
+    .wms-attention-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Review 3 P3 (2026-09-08): reviewer eksternal ukur
+   langsung di Outbound Order -- tabel butuh 1424px,
+   area konten cuma 1150px, tombol Pick List/Cetak
+   Surat Jalan/Ubah/Hapus jatuh 242px di luar tepi
+   kanan jendela, TANPA scrollbar terlihat atau
+   bayangan/tanda apa pun bahwa tabel masih
+   berlanjut ke kanan -- user harus MENEBAK untuk
+   geser tabel. Sama di Daftar Cage (Lihat/Cetak
+   Label tersembunyi).
+
+   Filament v3 TIDAK punya opsi "sticky actions
+   column" bawaan (dicek ke source
+   vendor/filament/tables) -- kolom aksi cuma <td
+   class="fi-ta-actions-cell"> polos, ikut discroll
+   horizontal bareng kolom lain. Global (BUKAN per
+   resource) supaya SEMUA tabel lebar di app ini
+   (Inbound Order, Invoice, User, dst -- bukan cuma
+   2 yang diukur reviewer) otomatis ikut terlindungi
+   tanpa perlu diulang manual satu-satu.
+
+   `position: sticky; right: 0` -- container tabel
+   (`.fi-ta-content`) sudah overflow-x-auto bawaan
+   Filament (dicek langsung), jadi sticky nempel ke
+   tepi kanan VIEWPORT SCROLL yang terlihat, bukan ke
+   tepi tabel yang sesungguhnya. Background solid
+   WAJIB (tanpa itu, kolom sticky "tembus pandang" --
+   konten kolom lain yang discroll akan terlihat
+   menimpa lewat baground transparan) -- putih dicek
+   SAMA PERSIS dengan bg-white baris tabel default
+   Filament (vendor/filament/tables/.../index.blade.php,
+   class fi-ta-record). `tr:hover .fi-ta-actions-cell`
+   (bukan duplikasi logic hover Tailwind manapun --
+   ini native CSS :hover pseudo-class di elemen
+   <tr> yang sama, otomatis nyala BARENGAN dengan
+   kapan pun Tailwind hover:bg-gray-50 milik
+   Filament sendiri nyala) supaya warna kolom sticky
+   tetap konsisten dengan baris saat di-hover, tidak
+   terlihat "terpotong" beda warna dari sisa baris.
+
+   box-shadow di sisi KIRI kolom sticky -- ini bagian
+   dari fix-nya, bukan cuma kosmetik: PERSIS tanda
+   visual yang reviewer bilang tidak ada sama sekali
+   ("tidak ada... bayangan/tanda bahwa tabel masih
+   berlanjut ke kanan") -- begitu ada baris yang
+   discroll (konten di baliknya bergerak), bayangan
+   ini jadi sinyal "ada konten lain di balik sini"
+   tanpa perlu scrollbar terlihat sama sekali. */
+.fi-ta-actions-cell {
+    position: sticky;
+    right: 0;
+    z-index: 4;
+    background-color: var(--wms-panel);
+    box-shadow: -8px 0 8px -8px rgba(0, 0, 0, 0.15);
+}
+
+tr:hover .fi-ta-actions-cell {
+    background-color: rgb(var(--gray-50));
+}
+
+.fi-ta-actions-header-cell {
+    position: sticky;
+    right: 0;
+    z-index: 4;
+    background-color: rgb(var(--gray-50));
+}

@@ -223,8 +223,8 @@ class AttentionWidgetTest extends TestCase
      * Mendekati Expiry, Invoice Belum Lunas) tidak pernah sejajar di
      * layar lebar -- selalu bertumpuk 1 kolom. Diganti class custom
      * `wms-attention-grid` (aturan grid-template-columns sungguhan,
-     * didefinisikan di AdminPanelProvider render hook, termasuk media
-     * query @media (min-width: 1024px) supaya 3 kolom cuma aktif di
+     * didefinisikan di resources/css/wms/compatibility.css, termasuk media
+     * query @media (min-width: 1024px) supaya beberapa kolom cuma aktif di
      * layar lebar). Widget sendiri cuma bisa dites pakai CLASS-nya
      * (aturan CSS-nya didaftarkan di level Panel, bukan widget --
      * dicek terpisah via full page request ke Dashboard, satu-satunya
@@ -247,8 +247,10 @@ class AttentionWidgetTest extends TestCase
         $response = $this->get(Dashboard::getUrl());
 
         $response->assertOk();
-        $response->assertSee('.wms-attention-grid', false);
-        $response->assertSee('@media (min-width: 1024px)', false);
-        $response->assertSee('grid-template-columns: repeat(2, minmax(0, 1fr))', false);
+        $response->assertSee('build/assets/admin-', false);
+        $css = $this->compiledPanelCss();
+        $this->assertStringContainsString('.wms-attention-grid', $css);
+        $this->assertMatchesRegularExpression('/@media\s*\(min-width:\s*1024px\)/', $css);
+        $this->assertMatchesRegularExpression('/grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/', $css);
     }
 }

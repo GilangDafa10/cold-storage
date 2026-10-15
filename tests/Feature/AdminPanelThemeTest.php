@@ -20,4 +20,12 @@ class AdminPanelThemeTest extends TestCase
     {
         $this->assertFalse(filament()->hasDarkMode());
     }
+
+    public function test_desktop_sidebar_supports_a_compact_native_rail(): void
+    {
+        $this->assertTrue(filament()->isSidebarCollapsibleOnDesktop());
+        $this->assertFalse(filament()->isSidebarFullyCollapsibleOnDesktop());
+        $this->assertSame('4.5rem', filament()->getCollapsedSidebarWidth());
+        $this->assertSame('15rem', filament()->getSidebarWidth());
+    }
 }

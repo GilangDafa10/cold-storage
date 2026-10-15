@@ -35,7 +35,7 @@ class MobileSidebarDefaultClosedTest extends TestCase
         $script = $this->scriptTag($html);
         $this->assertNotSame('', $script, 'Script pre-seed localStorage isOpen harus ada di <head> halaman login juga -- satu layout dasar yang sama dengan halaman admin lainnya.');
 
-        $this->assertStringContainsString("window.innerWidth < 1024", $script, 'Breakpoint harus sama persis dengan breakpoint `lg` yang dipakai Filament sendiri untuk overlay drawer (lihat class lg:hidden di layout).');
+        $this->assertStringNotContainsString('window.innerWidth', $script, 'Kunjungan baru memakai rail desktop atau drawer mobile tertutup, tanpa menimpa preferensi tersimpan.');
         $this->assertStringContainsString("localStorage.getItem('isOpen') === null", $script, 'Cuma boleh nimpa kalau BELUM PERNAH ada preferensi tersimpan -- jangan timpa paksa pilihan user yang sudah ada.');
         $this->assertStringContainsString("localStorage.setItem('isOpen', 'false')", $script, 'Harus set ke tertutup (false), bukan sekadar dibaca.');
     }

@@ -9,6 +9,7 @@ use App\Models\Cage;
 use App\Services\CreateInboundCage;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Enums\MaxWidth;
 use Filament\Tables;
 use Filament\Tables\Table;
 
@@ -79,6 +80,10 @@ class CagesRelationManager extends RelationManager
                     ->icon('heroicon-o-plus')
                     ->color('primary')
                     ->slideOver()
+                    ->modalWidth(MaxWidth::TwoExtraLarge)
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
+                    ->extraModalWindowAttributes(['class' => 'wms-inbound-cage-drawer'])
                     ->modalHeading('Tambah Cage')
                     ->modalDescription(fn (): string => 'Inbound Order '.$this->getOwnerRecord()->no)
                     ->modalSubmitActionLabel('Simpan Cage')

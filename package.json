@@ -4,6 +4,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
+        "test:frontend": "node scripts/test-frontend.mjs",
+        "verify:frontend": "npm run build && npm run test:frontend",
         "dev": "vite"
     },
     "devDependencies": {

@@ -4,10 +4,9 @@
     (keputusan generik 2026-09-04/08 SENGAJA dibalik oleh permintaan eksplisit
     ini -- user mengirim logo & meminta nama sesuai gambar).
 
-    Logo hijau tua berlatar putih sedangkan sidebar navy gelap, jadi logo
-    ditaruh di KARTU PUTIH membulat (class wms-brand-mark, gayanya di render
-    hook HEAD_END AdminPanelProvider). Nama perusahaan sudah ada di dalam
-    gambar; teks alternatif (alt) memuat nama yang sama untuk pembaca layar.
+    Logo tetap memakai latar putih. Tema shell terang dan ukuran logo
+    didefinisikan di resources/css/wms/shell.css. Teks alternatif
+    mempertahankan nama perusahaan untuk pembaca layar.
 --}}
 <div class="wms-brand-mark">
     <div class="wms-brand-mark__logo-wrapper">

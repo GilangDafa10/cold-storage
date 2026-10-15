@@ -42,7 +42,7 @@ class InboundTrendChartWidget extends ChartWidget
 
     use HasDashboardPeriod;
 
-    protected int|string|array $columnSpan = 2;
+    protected int|string|array $columnSpan = 1;
 
     protected static ?string $maxHeight = '320px';
 
@@ -89,8 +89,8 @@ class InboundTrendChartWidget extends ChartWidget
                     'data' => $series['orders'],
                     // Warna disamakan dengan palet panel (AdminPanelProvider::colors()),
                     // sama pola dengan GoodsFlowChartWidget.
-                    'backgroundColor' => 'rgba(10, 92, 168, 0.85)',
-                    'borderColor' => '#0A5CA8',
+                    'backgroundColor' => 'rgba(117, 67, 245, 0.85)',
+                    'borderColor' => '#7543F5',
                     'borderRadius' => 6,
                     'maxBarThickness' => 28,
                 ],

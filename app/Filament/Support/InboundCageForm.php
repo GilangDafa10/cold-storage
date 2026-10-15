@@ -9,6 +9,7 @@ use App\Services\CageLookupService;
 use App\Services\TareCalculatorService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Get;
@@ -21,109 +22,128 @@ class InboundCageForm
         $order->loadMissing('customer');
 
         return [
-            Select::make('product_id')
-                ->label('SKU / Produk')
-                ->options(fn () => Product::query()
-                    ->where('customer_id', $order->customer_id)
-                    ->get()
-                    ->mapWithKeys(fn (Product $product) => [$product->id => "{$product->kode} — {$product->deskripsi}"]))
-                ->searchable()
-                ->required()
-                ->helperText('Hanya menampilkan SKU milik customer order ini.'),
+            Section::make('Produk & cage')
+                ->description('Pilih isi cage dan pindai identitas aset permanen.')
+                ->columns(['default' => 1, 'sm' => 2])
+                ->schema([
+                    Select::make('product_id')
+                        ->columnSpanFull()
+                        ->label('SKU / Produk')
+                        ->options(fn () => Product::query()
+                            ->where('customer_id', $order->customer_id)
+                            ->get()
+                            ->mapWithKeys(fn (Product $product) => [$product->id => "{$product->kode} — {$product->deskripsi}"]))
+                        ->searchable()
+                        ->required()
+                        ->helperText('Hanya menampilkan SKU milik customer order ini.'),
 
-            Select::make('pricing_type_id')
-                ->label('Jenis Tarif Penyimpanan')
-                ->options(fn () => $order->customer->storagePricingTypes()->pluck('nama', 'id')->all())
-                ->required(fn () => $order->customer->storagePricingTypes()->isNotEmpty())
-                ->placeholder('Pilih tipe tagihan')
-                ->helperText($order->customer->storagePricingTypes()->isNotEmpty()
-                    ? 'Default dari customer; ganti bila cage ini memakai tipe lain.'
-                    : '⚠ Customer ini belum punya tarif storage — cage belum dapat ditagih.'),
+                    Select::make('pricing_type_id')
+                        ->label('Jenis Tarif Penyimpanan')
+                        ->options(fn () => $order->customer->storagePricingTypes()->pluck('nama', 'id')->all())
+                        ->required(fn () => $order->customer->storagePricingTypes()->isNotEmpty())
+                        ->placeholder('Pilih tipe tagihan')
+                        ->helperText($order->customer->storagePricingTypes()->isNotEmpty()
+                            ? 'Default dari customer; ganti bila cage ini memakai tipe lain.'
+                            : '⚠ Customer ini belum punya tarif storage — cage belum dapat ditagih.'),
 
-            TextInput::make('jumlah_dus')
-                ->label('Jumlah Dus')
-                ->numeric()->integer()->minValue(1)->required(),
+                    TextInput::make('jumlah_dus')
+                        ->label('Jumlah Dus')
+                        ->numeric()->integer()->minValue(1)->required(),
 
-            TextInput::make('cage_asset_kode')
-                ->label('Scan / Ketik Kode Cage')
-                ->placeholder('Contoh: A-0001')
-                ->required()
-                ->live(onBlur: true)
-                ->autofocus()
-                ->afterStateUpdated(function ($state, callable $set): void {
-                    $set('tare_kg', self::defaultTareFor($state));
-                    $set('tare_alasan', null);
-                })
-                ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail): void {
-                    $asset = self::resolveAsset($value);
-                    if ($asset && ($message = app(CageLookupService::class)->canBeFilled($asset))) {
-                        $fail($message);
-                    }
-                }])
-                ->helperText(function (Get $get): string {
-                    $asset = self::resolveAsset($get('cage_asset_kode'));
-                    if (! $asset) {
-                        return $get('cage_asset_kode') ? 'Kode tidak ditemukan.' : 'Jenis palet dan tare terisi otomatis dari aset.';
-                    }
-                    if ($message = app(CageLookupService::class)->canBeFilled($asset)) {
-                        return "⚠ {$message}";
-                    }
+                    TextInput::make('cage_asset_kode')
+                        ->columnSpanFull()
+                        ->label('Scan / Ketik Kode Cage')
+                        ->placeholder('Contoh: A-0001')
+                        ->required()
+                        ->live(onBlur: true)
+                        ->autofocus()
+                        ->afterStateUpdated(function ($state, callable $set): void {
+                            $set('tare_kg', self::defaultTareFor($state));
+                            $set('tare_alasan', null);
+                        })
+                        ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                            $asset = self::resolveAsset($value);
+                            if ($asset && ($message = app(CageLookupService::class)->canBeFilled($asset))) {
+                                $fail($message);
+                            }
+                        }])
+                        ->helperText(function (Get $get): string {
+                            $asset = self::resolveAsset($get('cage_asset_kode'));
+                            if (! $asset) {
+                                return $get('cage_asset_kode') ? 'Kode tidak ditemukan.' : 'Jenis palet dan tare terisi otomatis dari aset.';
+                            }
+                            if ($message = app(CageLookupService::class)->canBeFilled($asset)) {
+                                return "⚠ {$message}";
+                            }
 
-                    return "Jenis Palet: {$asset->palletType->nama} — Tare: {$asset->palletType->tare_kg} kg";
-                }),
+                            return "Jenis Palet: {$asset->palletType->nama} — Tare: {$asset->palletType->tare_kg} kg";
+                        }),
+                ]),
 
-            TextInput::make('tare_kg')
-                ->label('Tare (kg)')
-                ->numeric()->minValue(0)->live(onBlur: true)->suffix('kg')
-                ->helperText(function (Get $get): string {
-                    $default = self::defaultTareFor($get('cage_asset_kode'));
+            Section::make('Penimbangan')
+                ->description('Berat bersih dihitung otomatis dari berat kotor dikurangi tare.')
+                ->columns(['default' => 1, 'sm' => 2])
+                ->schema([
+                    TextInput::make('tare_kg')
+                        ->label('Tare (kg)')
+                        ->numeric()->minValue(0)->live(onBlur: true)->suffix('kg')
+                        ->helperText(function (Get $get): string {
+                            $default = self::defaultTareFor($get('cage_asset_kode'));
 
-                    return $default === null
-                        ? 'Terisi otomatis dari jenis palet cage yang discan.'
-                        : 'Bawaan jenis palet: '.number_format($default, 2).' kg. Ubah hanya bila perlu.';
-                })
-                ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
-                    if (filled($value) && filled($get('gross_kg')) && (float) $value >= (float) $get('gross_kg')) {
-                        $fail('Tare harus lebih kecil dari berat kotor.');
-                    }
-                }]),
+                            return $default === null
+                                ? 'Terisi otomatis dari jenis palet cage yang discan.'
+                                : 'Bawaan jenis palet: '.number_format($default, 2).' kg. Ubah hanya bila perlu.';
+                        })
+                        ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                            if (filled($value) && filled($get('gross_kg')) && (float) $value >= (float) $get('gross_kg')) {
+                                $fail('Tare harus lebih kecil dari berat kotor.');
+                            }
+                        }]),
 
-            TextInput::make('tare_alasan')
-                ->label('Alasan ubah tare')
-                ->maxLength(255)->minLength(5)
-                ->visible(fn (Get $get) => self::isTareOverridden($get('cage_asset_kode'), $get('tare_kg')))
-                ->required(fn (Get $get) => self::isTareOverridden($get('cage_asset_kode'), $get('tare_kg')))
-                ->helperText('Wajib karena tare berbeda dari jenis palet (minimal 5 karakter).'),
+                    TextInput::make('tare_alasan')
+                        ->columnSpanFull()
+                        ->label('Alasan ubah tare')
+                        ->maxLength(255)->minLength(5)
+                        ->visible(fn (Get $get) => self::isTareOverridden($get('cage_asset_kode'), $get('tare_kg')))
+                        ->required(fn (Get $get) => self::isTareOverridden($get('cage_asset_kode'), $get('tare_kg')))
+                        ->helperText('Wajib karena tare berbeda dari jenis palet (minimal 5 karakter).'),
 
-            TextInput::make('gross_kg')
-                ->label('Berat Kotor (kg)')
-                ->numeric()->minValue(0)->required()->live(onBlur: true)->suffix('kg')
-                ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
-                    $tare = self::effectiveTare($get('cage_asset_kode'), $get('tare_kg'));
-                    if (filled($value) && $tare !== null && (float) $value <= $tare) {
-                        $fail('Berat kotor harus lebih besar dari tare ('.number_format($tare, 2).' kg).');
-                    }
-                }]),
+                    TextInput::make('gross_kg')
+                        ->label('Berat Kotor (kg)')
+                        ->numeric()->minValue(0)->required()->live(onBlur: true)->suffix('kg')
+                        ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                            $tare = self::effectiveTare($get('cage_asset_kode'), $get('tare_kg'));
+                            if (filled($value) && $tare !== null && (float) $value <= $tare) {
+                                $fail('Berat kotor harus lebih besar dari tare ('.number_format($tare, 2).' kg).');
+                            }
+                        }]),
 
-            Placeholder::make('net_kg_preview')
-                ->label('Berat Bersih (auto)')
-                ->content(function (Get $get): string {
-                    $tare = self::effectiveTare($get('cage_asset_kode'), $get('tare_kg'));
-                    $gross = (float) ($get('gross_kg') ?? 0);
-                    if ($tare === null || $gross <= 0) {
-                        return '—';
-                    }
-                    $net = app(TareCalculatorService::class)->netWeight($gross, $tare);
+                    Placeholder::make('net_kg_preview')
+                        ->columnSpanFull()
+                        ->extraAttributes(['class' => 'wms-inbound-net-preview'])
+                        ->label('Berat Bersih (auto)')
+                        ->content(function (Get $get): string {
+                            $tare = self::effectiveTare($get('cage_asset_kode'), $get('tare_kg'));
+                            $gross = (float) ($get('gross_kg') ?? 0);
+                            if ($tare === null || $gross <= 0) {
+                                return '—';
+                            }
+                            $net = app(TareCalculatorService::class)->netWeight($gross, $tare);
 
-                    return number_format($net, 2).' kg (= '.number_format($gross, 2).' − '.number_format($tare, 2).')';
-                }),
+                            return number_format($net, 2).' kg (= '.number_format($gross, 2).' − '.number_format($tare, 2).')';
+                        }),
+                ]),
 
-            TextInput::make('lot_no')->label('Nomor Lot')->required()->maxLength(255),
-            DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa'),
-            Select::make('stock_status')
-                ->label('Status Stok')
-                ->options(['Normal' => 'Normal', 'Hold' => 'Hold', 'Damaged' => 'Damaged'])
-                ->default('Normal')->required(),
+            Section::make('Lot & kondisi barang')
+                ->columns(['default' => 1, 'sm' => 2])
+                ->schema([
+                    TextInput::make('lot_no')->label('Nomor Lot')->required()->maxLength(255),
+                    DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa'),
+                    Select::make('stock_status')
+                        ->label('Status Stok')
+                        ->options(['Normal' => 'Normal', 'Hold' => 'Hold', 'Damaged' => 'Damaged'])
+                        ->default('Normal')->required(),
+                ]),
         ];
     }
 

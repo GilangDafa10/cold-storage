@@ -91,9 +91,9 @@ class RevenueChartWidget extends ChartWidget
                     'label' => 'Total Invoice (Rp)',
                     'data' => $totals,
                     // Rebrand (2026-09-03): sama persis dengan 'primary'
-                    // baru di AdminPanelProvider::colors() (#0A5CA8).
-                    'backgroundColor' => 'rgba(10, 92, 168, 0.85)',
-                    'borderColor' => '#0A5CA8',
+                    // baru di AdminPanelProvider::colors() (#7543F5).
+                    'backgroundColor' => 'rgba(117, 67, 245, 0.85)',
+                    'borderColor' => '#7543F5',
                     'borderRadius' => 6,
                     'maxBarThickness' => 28,
                 ],

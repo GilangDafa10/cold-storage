@@ -50,7 +50,7 @@ class NoDeadTailwindClassesTest extends TestCase
     {
         $cssPath = public_path('css/filament/filament/app.css');
         $this->assertFileExists($cssPath, 'Compiled Filament CSS bundle tidak ketemu -- jalankan build/publish dulu sebelum test ini.');
-        $css = file_get_contents($cssPath);
+        $css = file_get_contents($cssPath).$this->compiledPanelCss();
 
         $viewsDir = resource_path('views');
         $rii = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($viewsDir));
@@ -118,7 +118,7 @@ class NoDeadTailwindClassesTest extends TestCase
         $this->assertEmpty(
             $failures,
             "Class Tailwind berikut dipakai di blade tapi TIDAK ADA di compiled CSS Filament (silent no-op -- HTML-nya render, CSS-nya tidak):\n".implode("\n", $failures)
-            ."\n\nPerbaikan: cek dulu apakah class-nya benar-benar ada (grep ke public/css/filament/filament/app.css) sebelum dipakai. Kalau tidak ada, pakai inline style atau class custom wms-* (didaftarkan di AdminPanelProvider render hook)."
+            ."\n\nPerbaikan: cek CSS bawaan Filament dan hasil build panel. Untuk styling custom, gunakan modul CSS wms di resources/css/wms, lalu jalankan npm run build."
         );
     }
 

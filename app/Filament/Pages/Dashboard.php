@@ -35,6 +35,8 @@ class Dashboard extends BaseDashboard
     // terjemahan vendor.
     protected static ?string $title = 'Home';
 
+    protected static string $view = 'filament.pages.dashboard';
+
     public function getSubheading(): string
     {
         return 'Ringkasan operasional cold storage — '.$this->period()->rangeLabel().'.';
@@ -94,7 +96,7 @@ class Dashboard extends BaseDashboard
      */
     public function getColumns(): int|string|array
     {
-        return 3;
+        return ['default' => 1, 'md' => 2, 'xl' => 3];
     }
 
     /**
@@ -115,45 +117,26 @@ class Dashboard extends BaseDashboard
      */
     public function getWidgets(): array
     {
+        return array_merge(...array_values($this->getWidgetGroups()));
+    }
+
+    /** @return array<string, array<class-string<Widget>>> */
+    public function getWidgetGroups(): array
+    {
         return [
-            OperationalOverviewWidget::class,
-            // "Home dibagusin lagi" (2026-09-04): dua grafik sungguhan
-            // di baris yang sama -- tren arus barang (ikut periode) &
-            // sebaran status cage (snapshot). Sebelumnya Home tidak
-            // punya grafik apa pun selain sparkline mini di dalam kartu
-            // angka.
-            GoodsFlowChartWidget::class,
-            CageStatusChartWidget::class,
-            // Review 2 Y13 (2026-09-07): 6 halaman "Overview" per grup
-            // navigasi (Inbound/Putaway/Outbound/Invoicing/Master
-            // Data/Laporan) dihapus -- tidak ada di daftar 18 layar
-            // spec, dan isinya cuma kartu link ke menu yang SUDAH
-            // kelihatan di sidebar saat itu juga (lihat PROGRESS.md,
-            // Review 2 Y13). 4 dari 6 halaman itu (Inbound/Putaway/
-            // Outbound/Invoicing) baru saja dipoles besar-besaran 3 hari
-            // sebelumnya (commit 00887d4, 2026-09-04) dengan chart tren
-            // baru yang sebelumnya TIDAK ADA di mana pun -- supaya kerja
-            // itu tidak hilang percuma, ke-6 chart (bukan kartu
-            // angka/tabel insight satu-off punya masing-masing halaman,
-            // itu SENGAJA tidak ikut dipindah karena Home sudah punya
-            // AttentionWidget/StockByCustomerWidget yang tumpang tindih
-            // isinya) dipindah ke sini. MasterDataOverview & LaporanOverview
-            // TIDAK menyumbang apa pun ke sini -- keduanya cuma hitungan
-            // yang sudah 100% tercakup OperationalOverviewWidget di atas,
-            // tidak ada chart/widget reusable milik mereka.
-            InboundTrendChartWidget::class,
-            OccupancyChartWidget::class,
-            OutboundTrendChartWidget::class,
-            InvoiceStatusChartWidget::class,
-            PutawayInflowChartWidget::class,
-            RevenueChartWidget::class,
-            // Insight batch (2026-09-02): dua widget -- "Perlu
-            // Perhatian" (cage Hold/Damaged, mendekati expiry, invoice
-            // terlama belum lunas) & cuplikan aktivitas terbaru. Lihat
-            // docblock masing-masing widget untuk detail & batasan data.
-            AttentionWidget::class,
-            StockByCustomerWidget::class,
-            RecentActivityWidget::class,
+            'summary' => [OperationalOverviewWidget::class],
+            'primary' => [GoodsFlowChartWidget::class, CageStatusChartWidget::class],
+            'attention' => [AttentionWidget::class],
+            'trends' => [
+                InboundTrendChartWidget::class,
+                OccupancyChartWidget::class,
+                OutboundTrendChartWidget::class,
+                InvoiceStatusChartWidget::class,
+                PutawayInflowChartWidget::class,
+                RevenueChartWidget::class,
+            ],
+            'stock' => [StockByCustomerWidget::class],
+            'activity' => [RecentActivityWidget::class],
         ];
     }
 }

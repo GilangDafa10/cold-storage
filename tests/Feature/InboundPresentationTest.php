@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\ScanPutaway;
+use App\Filament\Resources\CageResource;
+use App\Filament\Resources\InboundOrderResource;
+use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
+use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
+use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
+use App\Filament\Resources\InboundOrderResource\RelationManagers\CagesRelationManager;
+use App\Models\Cage;
+use App\Models\CageAsset;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\User;
+use Filament\Support\Enums\MaxWidth;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class InboundPresentationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actingAs(User::factory()->supervisor()->create());
+    }
+
+    public function test_inbound_presentation_is_scoped_without_restyling_home(): void
+    {
+        $customer = Customer::create(['kode' => 'UI', 'nama' => 'Pelanggan UI']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+
+        foreach ([
+            InboundOrderResource::getUrl('index'),
+            InboundOrderResource::getUrl('create'),
+            InboundOrderResource::getUrl('edit', ['record' => $order]),
+            CageResource::getUrl('index'),
+            ScanPutaway::getUrl(),
+        ] as $url) {
+            $this->get($url)->assertOk()->assertSee('wms-inbound-screen', false);
+        }
+
+        $this->get(Dashboard::getUrl())->assertOk()->assertDontSee('wms-inbound-screen', false);
+    }
+
+    public function test_grouped_order_form_keeps_the_original_state_and_redirect_to_weighing(): void
+    {
+        $customer = Customer::create(['kode' => 'UI', 'nama' => 'Pelanggan UI']);
+
+        Livewire::test(CreateInboundOrder::class)
+            ->assertSee('Informasi order')->assertSee('Layanan tambahan')
+            ->fillForm([
+                'customer_id' => $customer->id,
+                'supplier' => 'Supplier UI',
+                'tanggal' => '2026-10-15',
+                'container_no' => 'CONT-UI',
+                'asn_no' => 'ASN-UI',
+                'estimasi_jumlah' => 50,
+                'status' => 'draft',
+                'plugin_jam' => 2.5,
+                'overtime_jam' => 1.25,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(InboundOrderResource::getUrl('edit', ['record' => InboundOrder::firstOrFail()]));
+
+        $this->assertDatabaseHas('inbound_orders', [
+            'customer_id' => $customer->id,
+            'container_no' => 'CONT-UI',
+            'plugin_jam' => 2.5,
+            'overtime_jam' => 1.25,
+        ]);
+    }
+
+    public function test_secondary_row_actions_remain_available_inside_the_compact_menu(): void
+    {
+        $customer = Customer::create(['kode' => 'UI', 'nama' => 'Pelanggan UI']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+
+        Livewire::test(ListInboundOrders::class)
+            ->assertSee('aria-label="Aksi lainnya"', false)
+            ->assertTableActionExists('edit')
+            ->assertTableActionExists('cetakTandaTerima')
+            ->assertTableActionExists('delete')
+            ->assertTableActionHasUrl('cetakTandaTerima', route('inbound-orders.receipt', $order), $order);
+    }
+
+    public function test_grouped_cage_drawer_keeps_tare_validation_and_records_the_same_weights(): void
+    {
+        $customer = Customer::create(['kode' => 'UI', 'nama' => 'Pelanggan UI']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'UI', 'deskripsi' => 'Produk UI', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet UI', 'letter_prefix' => 'U', 'tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'U-0001', 'barcode' => 'U-0001', 'pallet_type_id' => $pallet->id]);
+        $page = Livewire::test(CagesRelationManager::class, ['ownerRecord' => $order, 'pageClass' => EditInboundOrder::class]);
+        $action = $page->instance()->getTable()->getHeaderActions()[0];
+
+        $this->assertTrue($action->isModalSlideOver());
+        $this->assertTrue($action->isModalFooterSticky());
+        $this->assertTrue($action->isModalHeaderSticky());
+        $this->assertSame(MaxWidth::TwoExtraLarge, $action->getModalWidth());
+
+        $data = [
+            'product_id' => $product->id, 'pricing_type_id' => null,
+            'jumlah_dus' => 10, 'cage_asset_kode' => $asset->kode,
+            'gross_kg' => 120, 'tare_kg' => 25, 'tare_alasan' => '',
+            'lot_no' => 'LOT-UI', 'stock_status' => 'Normal',
+        ];
+
+        $page->callTableAction('tambahCage', data: $data)
+            ->assertHasTableActionErrors(['tare_alasan' => 'required'])
+            ->assertSee('Produk & cage')->assertSee('Lot & kondisi barang');
+        $this->assertSame(0, Cage::count());
+
+        $page->callTableAction('tambahCage', data: array_replace($data, ['tare_alasan' => 'Hasil timbang aktual']))
+            ->assertHasNoTableActionErrors();
+
+        $cage = Cage::firstOrFail();
+        $this->assertSame('95.00', (string) $cage->net_kg);
+        $this->assertSame('25.00', (string) $cage->tare_kg);
+        $this->assertSame('Hasil timbang aktual', $cage->tare_alasan);
+        $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'IN']);
+        $this->get(CageResource::getUrl('view', ['record' => $cage]))
+            ->assertOk()->assertSee('wms-inbound-screen', false);
+    }
+}

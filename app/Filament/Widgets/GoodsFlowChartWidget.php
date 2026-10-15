@@ -61,7 +61,7 @@ class GoodsFlowChartWidget extends ChartWidget
 
     protected static ?int $sort = -2;
 
-    protected int|string|array $columnSpan = 2;
+    protected int|string|array $columnSpan = ['default' => 1, 'xl' => 2];
 
     protected static ?string $maxHeight = '320px';
 
@@ -107,13 +107,13 @@ class GoodsFlowChartWidget extends ChartWidget
                     'label' => 'Berat Masuk (kg)',
                     'data' => $series['masuk'],
                     // Warna DISAMAKAN dengan palet panel (lihat
-                    // AdminPanelProvider::colors()): primary #0A5CA8 &
+                    // AdminPanelProvider::colors()): primary #7543F5 &
                     // success Emerald-500 rgb(16,185,129). Ditulis
                     // literal di sini karena Chart.js butuh warna
                     // sungguhan di payload JS, bukan CSS variable --
                     // sama pola dengan RevenueChartWidget yang sudah ada.
-                    'backgroundColor' => 'rgba(10, 92, 168, 0.85)',
-                    'borderColor' => '#0A5CA8',
+                    'backgroundColor' => 'rgba(117, 67, 245, 0.85)',
+                    'borderColor' => '#7543F5',
                     'borderRadius' => 6,
                     'maxBarThickness' => 28,
                 ],

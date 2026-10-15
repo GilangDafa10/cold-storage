@@ -92,13 +92,13 @@ class AdminDashboardWidgetsTest extends TestCase
             OperationalOverviewWidget::class,
             GoodsFlowChartWidget::class,
             CageStatusChartWidget::class,
+            AttentionWidget::class,
             InboundTrendChartWidget::class,
             OccupancyChartWidget::class,
             OutboundTrendChartWidget::class,
             InvoiceStatusChartWidget::class,
             PutawayInflowChartWidget::class,
             RevenueChartWidget::class,
-            AttentionWidget::class,
             StockByCustomerWidget::class,
             RecentActivityWidget::class,
         ], $widgets);
@@ -126,5 +126,29 @@ class AdminDashboardWidgetsTest extends TestCase
                 "{$widgetClass} harus \$isLazy = false -- lazy loading memicu error 500 __lazyLoad di production (2026-09-23).",
             );
         }
+    }
+
+    public function test_home_groups_preserve_every_widget_once_and_show_attention_before_trends(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $dashboard = new Dashboard;
+        $widgets = $dashboard->getWidgets();
+
+        $this->assertCount(12, $widgets);
+        $this->assertSame($widgets, array_values(array_unique($widgets)));
+        $this->assertSame(
+            ['summary', 'primary', 'attention', 'trends', 'stock', 'activity'],
+            array_keys($dashboard->getWidgetGroups()),
+        );
+        $this->assertSame(['default' => 1, 'md' => 2, 'xl' => 3], $dashboard->getColumns());
+
+        $this->get('/cold-storage/admin')->assertOk()->assertSeeInOrder([
+            'wms-dashboard-summary',
+            'wms-dashboard-primary',
+            'wms-dashboard-attention',
+            'wms-dashboard-trends',
+            'wms-dashboard-stock',
+            'wms-dashboard-activity',
+        ], false);
     }
 }

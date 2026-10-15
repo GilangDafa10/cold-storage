@@ -45,69 +45,80 @@ class InboundOrderResource extends Resource
     {
         return $form
             ->schema([
-                // 'no' sengaja tidak ada di sini — auto-generate di
-                // InboundOrder::booted() (format IN-YYMMDD-NNNN), bukan
-                // input manual. Muncul lagi otomatis di form Edit karena
-                // sudah terisi di record.
-                Forms\Components\Select::make('customer_id')
-                    ->label('Pelanggan')
-                    ->relationship('customer', 'nama')
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-                Forms\Components\TextInput::make('supplier')
-                    ->label('Supplier')
-                    ->maxLength(255),
-                Forms\Components\DatePicker::make('tanggal')
-                    ->label('Tanggal')
-                    ->required()
-                    ->default(now()),
-                Forms\Components\TextInput::make('container_no')
-                    ->label('No. Container/Lot')
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('asn_no')
-                    ->label('No. ASN')
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('estimasi_jumlah')
-                    ->label('Estimasi Jumlah')
-                    ->numeric()
-                    ->minValue(0),
-                Forms\Components\Select::make('status')
-                    ->label('Status')
-                    ->options([
-                        'draft' => 'Draft',
-                        'proses' => 'Proses',
-                        'selesai' => 'Selesai',
-                    ])
-                    ->required()
-                    ->default('draft')
-                    // Review #1 D-7: begitu order punya cage, status
-                    // dihitung otomatis dari status cage-nya (lihat
-                    // App\Models\InboundOrder::syncStatusFromCages) —
-                    // tidak boleh diinjak manual lagi supaya bisa jadi
-                    // pegangan. Sebelum cage pertama dibuat, field ini
-                    // tetap manual (mis. tandai 'draft').
-                    ->disabled(fn (?InboundOrder $record) => $record && $record->cages()->exists())
-                    ->helperText(fn (?InboundOrder $record) => $record && $record->cages()->exists()
-                        ? 'Otomatis: mengikuti status cage di order ini (proses selama masih ada cage PENDING, selesai setelah semua peletakan dikonfirmasi).'
-                        : null),
-                // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
-                // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
-                // (Master Tarif). 0 = tidak dipakai.
-                Forms\Components\TextInput::make('plugin_jam')
-                    ->label('Plug In (jam)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->step(0.25)
-                    ->default(0)
-                    ->helperText('Lama sumber listrik sementara dipakai. Contoh: 2,5. Isi 0 bila tidak dipakai.'),
-                Forms\Components\TextInput::make('overtime_jam')
-                    ->label('Overtime (jam)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->step(0.25)
-                    ->default(0)
-                    ->helperText('Lama proses inbound di luar jam kerja normal. Isi 0 bila tidak ada.'),
+                Forms\Components\Section::make('Informasi order')
+                    ->description('Data pelanggan, pengiriman, dan dokumen inbound.')
+                    ->columns(['default' => 1, 'md' => 2, 'xl' => 3])
+                    ->schema([
+                        // 'no' sengaja tidak ada di sini — auto-generate di
+                        // InboundOrder::booted() (format IN-YYMMDD-NNNN), bukan
+                        // input manual. Muncul lagi otomatis di form Edit karena
+                        // sudah terisi di record.
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Pelanggan')
+                            ->relationship('customer', 'nama')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        Forms\Components\TextInput::make('supplier')
+                            ->label('Supplier')
+                            ->maxLength(255),
+                        Forms\Components\DatePicker::make('tanggal')
+                            ->label('Tanggal')
+                            ->required()
+                            ->default(now()),
+                        Forms\Components\TextInput::make('container_no')
+                            ->label('No. Container/Lot')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('asn_no')
+                            ->label('No. ASN')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('estimasi_jumlah')
+                            ->label('Estimasi Jumlah')
+                            ->numeric()
+                            ->minValue(0),
+                        Forms\Components\Select::make('status')
+                            ->label('Status')
+                            ->columnSpanFull()
+                            ->options([
+                                'draft' => 'Draft',
+                                'proses' => 'Proses',
+                                'selesai' => 'Selesai',
+                            ])
+                            ->required()
+                            ->default('draft')
+                            // Review #1 D-7: begitu order punya cage, status
+                            // dihitung otomatis dari status cage-nya (lihat
+                            // App\Models\InboundOrder::syncStatusFromCages) —
+                            // tidak boleh diinjak manual lagi supaya bisa jadi
+                            // pegangan. Sebelum cage pertama dibuat, field ini
+                            // tetap manual (mis. tandai 'draft').
+                            ->disabled(fn (?InboundOrder $record) => $record && $record->cages()->exists())
+                            ->helperText(fn (?InboundOrder $record) => $record && $record->cages()->exists()
+                                ? 'Otomatis: mengikuti status cage di order ini (proses selama masih ada cage PENDING, selesai setelah semua peletakan dikonfirmasi).'
+                                : null),
+                    ]),
+                Forms\Components\Section::make('Layanan tambahan')
+                    ->description('Isi durasi layanan yang digunakan untuk order ini.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
+                        // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
+                        // (Master Tarif). 0 = tidak dipakai.
+                        Forms\Components\TextInput::make('plugin_jam')
+                            ->label('Plug In (jam)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.25)
+                            ->default(0)
+                            ->helperText('Lama sumber listrik sementara dipakai. Contoh: 2,5. Isi 0 bila tidak dipakai.'),
+                        Forms\Components\TextInput::make('overtime_jam')
+                            ->label('Overtime (jam)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.25)
+                            ->default(0)
+                            ->helperText('Lama proses inbound di luar jam kerja normal. Isi 0 bila tidak ada.'),
+                    ]),
             ]);
     }
 
@@ -173,15 +184,20 @@ class InboundOrderResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                CompanyIdentityWarning::confirmBeforePrint(
-                    Tables\Actions\Action::make('cetakTandaTerima')
-                        ->label('Cetak Tanda Terima')
-                        ->icon('heroicon-o-printer')
-                        ->color('gray')
-                        ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
-                        ->openUrlInNewTab()
-                ),
-                GuardedDelete::action(),
+                Tables\Actions\ActionGroup::make([
+                    CompanyIdentityWarning::confirmBeforePrint(
+                        Tables\Actions\Action::make('cetakTandaTerima')
+                            ->label('Cetak Tanda Terima')
+                            ->icon('heroicon-o-printer')
+                            ->color('gray')
+                            ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
+                            ->openUrlInNewTab()
+                    ),
+                    GuardedDelete::action(),
+                ])
+                    ->label('Aksi lainnya')
+                    ->tooltip('Aksi lainnya')
+                    ->extraAttributes(['aria-label' => 'Aksi lainnya']),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

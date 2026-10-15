@@ -7,6 +7,19 @@ use Illuminate\Support\Facades\DB;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function compiledPanelCss(): string
+    {
+        $manifestPath = public_path('build/manifest.json');
+        $this->assertFileExists($manifestPath, 'Jalankan npm run build sebelum menguji aset panel.');
+        $manifest = json_decode(file_get_contents($manifestPath), true, flags: JSON_THROW_ON_ERROR);
+        $entry = $manifest['resources/css/wms/admin.css'] ?? null;
+        $this->assertNotNull($entry, 'Entry CSS panel belum dibangun. Jalankan npm run build.');
+        $path = public_path('build/'.$entry['file']);
+        $this->assertFileExists($path);
+
+        return file_get_contents($path);
+    }
+
     /**
      * ExportCompletion menandai export selesai SEBELUM mengantrekan database
      * notification. Jadi completed_at saja bukan tanda seluruh chain selesai.

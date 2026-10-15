@@ -1,4 +1,8 @@
 {{--
+    2026-10-15: shared shell also closes the mobile drawer on breakpoint
+    changes/Escape, removes its listener on SPA teardown, and traps focus
+    only while the handheld drawer is open. Filament still owns navigation.
+
     Override sitewide (2026-09-03) dari
     vendor/filament/filament/resources/views/components/layout/index.blade.php
     -- HANYA SATU baris yang diubah (ditandai di bawah, ":livewire" baru
@@ -34,6 +38,24 @@
     {{-- The sidebar is after the page content in the markup to fix issues with page content overlapping dropdown content from the sidebar. --}}
     <div
         class="fi-layout flex min-h-screen w-full flex-row-reverse overflow-x-clip"
+        x-data="{
+            isMobile: window.innerWidth < 1024,
+            mediaQuery: null,
+            viewportListener: null,
+            init() {
+                this.mediaQuery = window.matchMedia('(max-width: 1023px)')
+                this.viewportListener = (event) => {
+                    this.isMobile = event.matches
+                    if (this.isMobile) this.$store.sidebar.close()
+                }
+                this.mediaQuery.addEventListener('change', this.viewportListener)
+                if (this.isMobile) this.$store.sidebar.close()
+            },
+            destroy() {
+                this.mediaQuery?.removeEventListener('change', this.viewportListener)
+            },
+        }"
+        x-on:keydown.escape.window="if (isMobile) $store.sidebar.close()"
     >
         <div
             @if (filament()->isSidebarCollapsibleOnDesktop())
@@ -126,6 +148,8 @@
             <x-filament-panels::sidebar
                 :navigation="$navigation"
                 class="fi-main-sidebar"
+                aria-label="Navigasi utama"
+                x-trap.inert.noscroll="$store.sidebar.isOpen && isMobile"
             />
 
             <script data-navigate-once>

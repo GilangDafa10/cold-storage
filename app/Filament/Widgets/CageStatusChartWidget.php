@@ -98,10 +98,10 @@ class CageStatusChartWidget extends ChartWidget
                     'data' => array_values($counts),
                     // Warna diambil dari palet panel (AdminPanelProvider::colors()),
                     // BUKAN warna bebas: Amber-500 (warning, "masih
-                    // antre"), primary #0A5CA8 (tersimpan/normal),
+                    // antre"), primary #7543F5 (tersimpan/normal),
                     // Cyan-500 (info, sebagian diambil), Emerald-500
                     // (success, sudah dipick & siap keluar).
-                    'backgroundColor' => ['#F59E0B', '#0A5CA8', '#06B6D4', '#10B981'],
+                    'backgroundColor' => ['#F59E0B', '#7543F5', '#06B6D4', '#10B981'],
                     'borderColor' => '#FFFFFF',
                     'borderWidth' => 2,
                     'hoverOffset' => 6,

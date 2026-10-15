@@ -8,6 +8,8 @@ use Filament\Resources\Pages\CreateRecord;
 
 class CreateInboundOrder extends CreateRecord
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen'];
+
     protected static string $resource = InboundOrderResource::class;
 
     /**
