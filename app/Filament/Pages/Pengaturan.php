@@ -6,6 +6,8 @@ use App\Models\Setting;
 use App\Services\CageCodeGenerator;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Section;
+use Filament\Forms\Components\Tabs;
+use Filament\Forms\Components\Tabs\Tab;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -64,6 +66,13 @@ class Pengaturan extends Page implements HasForms
 
     protected static string $view = 'filament.pages.pengaturan';
 
+    protected array $extraBodyAttributes = ['class' => 'wms-settings-screen'];
+
+    public function getSubheading(): string
+    {
+        return 'Kelola identitas perusahaan, dokumen cetak, penomoran, dan tarif PPN dari satu tempat.';
+    }
+
     public ?array $data = [];
 
     public function mount(): void
@@ -83,155 +92,173 @@ class Pengaturan extends Page implements HasForms
     {
         return $form
             ->schema([
-                Section::make('Identitas Perusahaan')
-                    ->description('Tercetak di kop semua dokumen: Label Cage, Tanda Terima, Surat Jalan, Invoice.')
-                    ->schema([
-                        TextInput::make('company_name')
-                            ->label('Nama Perusahaan')
-                            ->maxLength(255),
-                        Textarea::make('company_address')
-                            ->label('Alamat')
-                            ->rows(2),
-                        TextInput::make('company_npwp')
-                            ->label('NPWP')
-                            ->maxLength(255),
-                        TextInput::make('company_phone')
-                            ->label('Telepon')
-                            ->tel()
-                            ->maxLength(255),
-                        // Review 2 O11 (2026-09-07): dulu TextInput path/URL
-                        // mentah (pemilik non-teknis tidak bisa masukin logo
-                        // sendiri) -- sekarang upload file betulan. Disimpan
-                        // sebagai path RELATIF terhadap disk 'public' (bukan
-                        // path absolut) -- portable lintas environment (dev
-                        // vs production checkout beda root filesystem, DB-nya
-                        // SAMA/shared, jadi path absolut yang disimpan salah
-                        // satu environment akan salah di environment lain).
-                        // Diresolve ke path absolut SAAT DIBACA untuk dompdf,
-                        // bukan saat disimpan -- lihat
-                        // AppServiceProvider::applySettingsOverridesToPrintConfig().
-                        // Route upload/preview Livewire perlu di-override
-                        // untuk subpath produksi juga (lihat AppServiceProvider
-                        // boot()) & storage:link WAJIB ada (lihat deploy.sh) --
-                        // dua hal yang belum pernah dikerjakan sebelum ini,
-                        // persis risiko yang disebut helper text lama.
-                        FileUpload::make('company_logo_path')
-                            ->label('Logo Perusahaan')
-                            ->image()
-                            ->imageEditor()
-                            ->disk('public')
-                            ->directory('company-logo')
-                            ->maxSize(2048)
-                            ->helperText('PNG/JPG, maks 2MB. Kosongkan kalau belum ada logo — dokumen tetap tercetak tanpa logo.'),
-                    ])->columns(2),
+                Tabs::make('Kategori pengaturan')
+                    ->id('settings-tabs')
+                    ->persistTabInQueryString('pengaturan')
+                    ->contained(false)
+                    ->extraAlpineAttributes([
+                        'x-effect' => "tab; \$nextTick(() => {
+                            const list = \$el.querySelector('.fi-tabs');
+                            const active = list?.querySelector('.fi-tabs-item.fi-active');
+                            if (list && active) list.scrollLeft += active.getBoundingClientRect().left - list.getBoundingClientRect().left - 12;
+                        })",
+                    ])
+                    ->tabs([
+                        Tab::make('Perusahaan')
+                            ->id('perusahaan')
+                            ->icon('heroicon-o-building-office')
+                            ->schema([
+                                Section::make('Identitas Perusahaan')
+                                    ->description('Tercetak di kop semua dokumen: Label Cage, Tanda Terima, Surat Jalan, Invoice.')
+                                    ->schema([
+                                        TextInput::make('company_name')
+                                            ->label('Nama Perusahaan')
+                                            ->helperText('Gunakan nama yang akan tampil pada kop dokumen.')
+                                            ->maxLength(255),
+                                        Textarea::make('company_address')
+                                            ->view('filament.forms.settings-address')
+                                            ->label('Alamat')
+                                            ->rows(3),
+                                        TextInput::make('company_npwp')
+                                            ->label('NPWP')
+                                            ->maxLength(255),
+                                        TextInput::make('company_phone')
+                                            ->label('Telepon')
+                                            ->tel()
+                                            ->maxLength(255),
+                                        // Review 2 O11 (2026-09-07): dulu TextInput path/URL
+                                        // mentah (pemilik non-teknis tidak bisa masukin logo
+                                        // sendiri) -- sekarang upload file betulan. Disimpan
+                                        // sebagai path RELATIF terhadap disk 'public' (bukan
+                                        // path absolut) -- portable lintas environment (dev
+                                        // vs production checkout beda root filesystem, DB-nya
+                                        // SAMA/shared, jadi path absolut yang disimpan salah
+                                        // satu environment akan salah di environment lain).
+                                        // Diresolve ke path absolut SAAT DIBACA untuk dompdf,
+                                        // bukan saat disimpan -- lihat
+                                        // AppServiceProvider::applySettingsOverridesToPrintConfig().
+                                        // Route upload/preview Livewire perlu di-override
+                                        // untuk subpath produksi juga (lihat AppServiceProvider
+                                        // boot()) & storage:link WAJIB ada (lihat deploy.sh) --
+                                        // dua hal yang belum pernah dikerjakan sebelum ini,
+                                        // persis risiko yang disebut helper text lama.
+                                        FileUpload::make('company_logo_path')
+                                            ->label('Logo Perusahaan')
+                                            ->columnSpanFull()
+                                            ->image()
+                                            ->imageEditor()
+                                            ->disk('public')
+                                            ->directory('company-logo')
+                                            ->maxSize(2048)
+                                            ->helperText('PNG/JPG, maks 2MB. Kosongkan kalau belum ada logo — dokumen tetap tercetak tanpa logo.'),
+                                    ])->columns(2),
+                            ]),
+                        Tab::make('Cetak Dokumen')
+                            ->id('cetak')
+                            ->icon('heroicon-o-printer')
+                            ->schema([
+                                Section::make('Margin Cetak (mm)')
+                                    ->description('Atur jarak isi dari tepi kertas A4. Label Cage memakai ukuran stiker tersendiri. Kosongkan untuk menggunakan nilai bawaan yang tertera pada kolom.')
+                                    // Review 3 S12 (2026-09-08): keempat field ini dulu
+                                    // kosong TANPA nilai apa pun ditampilkan -- padahal
+                                    // kalau kosong, aplikasi TIDAK PERNAH benar-benar
+                                    // "tanpa margin": AppServiceProvider::boot() (baca
+                                    // config('print.margin.*') di sini) fallback diam-diam
+                                    // ke default config/print.php (env PRINT_MARGIN_TOP
+                                    // dkk) begitu field DB kosong (array_filter buang value
+                                    // yang blank() sebelum di-config() ulang) -- jadi
+                                    // margin aktif SUNGGUHAN selalu ada, cuma tidak
+                                    // terlihat di form ini sama sekali. Placeholder di
+                                    // bawah ambil dari SUMBER YANG SAMA PERSIS
+                                    // (config('print.margin.*'), bukan angka hardcode
+                                    // terpisah yang bisa basi kalau .env berubah) supaya
+                                    // admin lihat angka yang BENAR-BENAR aktif sekarang,
+                                    // bukan cuma placeholder generik.
+                                    ->schema([
+                                        TextInput::make('margin_top_mm')->label('Atas')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.top')),
+                                        TextInput::make('margin_right_mm')->label('Kanan')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.right')),
+                                        TextInput::make('margin_bottom_mm')->label('Bawah')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.bottom')),
+                                        TextInput::make('margin_left_mm')->label('Kiri')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.left')),
+                                    ])->columns(['default' => 2, 'md' => 4]),
 
-                // Review 2 O3: deskripsi section ini dulu menyebut
-                // "lihat config/print.php" (referensi file kode) -- catatan
-                // itu dipindah ke sini. Margin ini hasil override tabel
-                // `settings` terhadap default di config/print.php.
-                Section::make('Margin Cetak (mm)')
-                    ->description('Dipakai untuk layout dokumen A4 (Tanda Terima, Surat Jalan, Invoice) — tidak berlaku untuk Label Cage (ukurannya beda, sticker bukan A4).')
-                    // Review 3 S12 (2026-09-08): keempat field ini dulu
-                    // kosong TANPA nilai apa pun ditampilkan -- padahal
-                    // kalau kosong, aplikasi TIDAK PERNAH benar-benar
-                    // "tanpa margin": AppServiceProvider::boot() (baca
-                    // config('print.margin.*') di sini) fallback diam-diam
-                    // ke default config/print.php (env PRINT_MARGIN_TOP
-                    // dkk) begitu field DB kosong (array_filter buang value
-                    // yang blank() sebelum di-config() ulang) -- jadi
-                    // margin aktif SUNGGUHAN selalu ada, cuma tidak
-                    // terlihat di form ini sama sekali. Placeholder di
-                    // bawah ambil dari SUMBER YANG SAMA PERSIS
-                    // (config('print.margin.*'), bukan angka hardcode
-                    // terpisah yang bisa basi kalau .env berubah) supaya
-                    // admin lihat angka yang BENAR-BENAR aktif sekarang,
-                    // bukan cuma placeholder generik.
-                    ->schema([
-                        TextInput::make('margin_top_mm')->label('Atas')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.top')),
-                        TextInput::make('margin_right_mm')->label('Kanan')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.right')),
-                        TextInput::make('margin_bottom_mm')->label('Bawah')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.bottom')),
-                        TextInput::make('margin_left_mm')->label('Kiri')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.left')),
-                    ])->columns(4),
+                                Section::make('Rangkap Dokumen')
+                                    ->description('Jumlah lembar per cetak dan label tiap lembar (dipisah koma, urut Lembar 1, 2, ...). Berlaku untuk Invoice, Tanda Terima, dan Surat Jalan.')
+                                    ->schema([
+                                        TextInput::make('copies_invoice')->label('Rangkap Invoice')
+                                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
+                                        TextInput::make('lembar_labels_invoice')->label('Label lembar Invoice')
+                                            ->placeholder('Asli,Arsip')->maxLength(100)->required(),
+                                        TextInput::make('copies_tanda_terima')->label('Rangkap Tanda Terima')
+                                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
+                                        TextInput::make('lembar_labels_tanda_terima')->label('Label lembar Tanda Terima')
+                                            ->placeholder('Arsip,Customer,Sopir')->maxLength(100)->required(),
+                                        TextInput::make('copies_surat_jalan')->label('Rangkap Surat Jalan')
+                                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
+                                        TextInput::make('lembar_labels_surat_jalan')->label('Label lembar Surat Jalan')
+                                            ->placeholder('Arsip,Customer,Sopir')->maxLength(100)->required(),
+                                    ])->columns(2),
+                            ]),
+                        Tab::make('Penomoran')
+                            ->id('penomoran')
+                            ->icon('heroicon-o-hashtag')
+                            ->schema([
+                                Section::make('Format Nomor Dokumen')
+                                    ->description('Mengubah awalan nomor untuk dokumen baru. Nomor dokumen yang sudah ada tetap. Kosongkan untuk memakai awalan bawaan.')
+                                    ->schema([
+                                        TextInput::make('doc_prefix_inbound_order')
+                                            ->helperText('Contoh format: IN-260907-0001')
+                                            ->label('Prefix Inbound Order')
+                                            ->placeholder('IN')
+                                            ->maxLength(10),
+                                        TextInput::make('doc_prefix_outbound_order')
+                                            ->helperText('Contoh format: OUT-260907-0001')
+                                            ->label('Prefix Outbound Order')
+                                            ->placeholder('OUT')
+                                            ->maxLength(10),
+                                        TextInput::make('doc_prefix_invoice')
+                                            ->helperText('Contoh format: INV-260907-0001')
+                                            ->label('Prefix Invoice')
+                                            ->placeholder('INV')
+                                            ->maxLength(10),
+                                    ])->columns(3),
 
-                // Review 2 Y4 (2026-09-07): prefix nomor dokumen -- format
-                // tanggal+urutan hariannya SENGAJA tetap (mis. "IN-260907-0001"),
-                // yang bisa diubah cuma bagian prefix di depan ("IN").
-                // Cage ID TIDAK ada di sini -- formatnya dikunci, dipakai
-                // sebagai isi barcode yang discan Scan Putaway/Pick/Gate-Out
-                // (lihat App\Services\CageIdGenerator).
-                Section::make('Format Nomor Dokumen')
-                    ->description('Prefix nomor otomatis (contoh: "IN" pada IN-260907-0001). Kosongkan untuk pakai default.')
-                    ->schema([
-                        TextInput::make('doc_prefix_inbound_order')
-                            ->label('Prefix Inbound Order')
-                            ->placeholder('IN')
-                            ->maxLength(10),
-                        TextInput::make('doc_prefix_outbound_order')
-                            ->label('Prefix Outbound Order')
-                            ->placeholder('OUT')
-                            ->maxLength(10),
-                        TextInput::make('doc_prefix_invoice')
-                            ->label('Prefix Invoice')
-                            ->placeholder('INV')
-                            ->maxLength(10),
-                    ])->columns(3),
-
-                // Revisi P2-3 (spek 9.9): PPN = tarif x (faktor DPP x
-                // (subtotal - diskon)). Default 12% x 11/12 (efektif 11%).
-                // Faktor disimpan pembilang/penyebut terpisah supaya tidak
-                // ada galat pembulatan. Perubahan hanya berlaku untuk
-                // invoice BARU -- tiap invoice menyimpan snapshot tarifnya.
-                Section::make('PPN Otomatis')
-                    ->description('Berlaku untuk invoice yang dibuat SETELAH disimpan. Invoice yang sudah ada tidak berubah (tarif tersimpan di tiap invoice).')
-                    ->schema([
-                        TextInput::make('ppn_rate')
-                            ->label('Tarif PPN (%)')
-                            ->numeric()->minValue(0)->maxValue(100)->required()->suffix('%'),
-                        TextInput::make('dpp_numerator')
-                            ->label('Faktor DPP — pembilang')
-                            ->numeric()->integer()->minValue(0)->required()
-                            ->helperText('Default 11 (DPP Nilai Lain = 11/12 dari subtotal).'),
-                        TextInput::make('dpp_denominator')
-                            ->label('Faktor DPP — penyebut')
-                            ->numeric()->integer()->minValue(1)->required()
-                            ->helperText('Default 12. Isi 1 dan 1 kalau DPP = subtotal penuh.'),
-                    ])->columns(3),
-
-                // Revisi P3-7 (spek 10): jumlah rangkap & label lembar.
-                // Saat ini hanya Invoice yang memakainya; Tanda Terima &
-                // Surat Jalan menunggu template final (P3-10).
-                Section::make('Rangkap Dokumen')
-                    ->description('Jumlah lembar per cetak dan label tiap lembar (dipisah koma, urut Lembar 1, 2, ...). Berlaku untuk Invoice, Tanda Terima, dan Surat Jalan.')
-                    ->schema([
-                        TextInput::make('copies_invoice')->label('Rangkap Invoice')
-                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
-                        TextInput::make('lembar_labels_invoice')->label('Label lembar Invoice')
-                            ->placeholder('Asli,Arsip')->maxLength(100)->required(),
-                        TextInput::make('copies_tanda_terima')->label('Rangkap Tanda Terima')
-                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
-                        TextInput::make('lembar_labels_tanda_terima')->label('Label lembar Tanda Terima')
-                            ->placeholder('Arsip,Customer,Sopir')->maxLength(100)->required(),
-                        TextInput::make('copies_surat_jalan')->label('Rangkap Surat Jalan')
-                            ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
-                        TextInput::make('lembar_labels_surat_jalan')->label('Label lembar Surat Jalan')
-                            ->placeholder('Arsip,Customer,Sopir')->maxLength(100)->required(),
-                    ])->columns(2),
-
-                // Revisi P3-9 (spek 5.5): format nomor Code cage.
-                Section::make('Format Nomor Code')
-                    ->description('Dibuat otomatis saat peletakan dikonfirmasi. Token: {tgl} tanggal masuk, {sku} kode produk, {cage} kode cage (nomor palet fisik, mis. A-0007), {lokasi} kamar, {qty} jumlah dus. Contoh: {tgl}.{sku}.{cage}.{lokasi}.{qty} → 18/8/2026.HQ 45.A-0007.4K.35. Hanya berlaku untuk Code baru.')
-                    ->schema([
-                        TextInput::make('code_format')->label('Format')
-                            ->required()->maxLength(100)
-                            ->rules([fn () => function (string $attribute, $value, \Closure $fail) {
-                                if ($error = CageCodeGenerator::formatError($value)) {
-                                    $fail($error);
-                                }
-                            }]),
-                        TextInput::make('code_date_format')->label('Format tanggal (PHP date)')
-                            ->required()->maxLength(20)
-                            ->helperText('j/n/Y → 18/8/2026 · d/m/Y → 18/08/2026 · j/n/y → 18/8/26'),
-                    ])->columns(2),
+                                Section::make('Format Nomor Code')
+                                    ->description('Code dibentuk saat peletakan dikonfirmasi. Perubahan hanya berlaku untuk Code baru; kode cage fisik dan barcode tetap.')
+                                    ->schema([
+                                        TextInput::make('code_format')->label('Format')
+                                            ->helperText('Token: {tgl} tanggal masuk · {sku} produk · {cage} kode cage fisik · {lokasi} kamar · {qty} jumlah dus. Contoh: {tgl}.{sku}.{cage}.{lokasi}.{qty}')
+                                            ->required()->maxLength(100)
+                                            ->rules([fn () => function (string $attribute, $value, \Closure $fail) {
+                                                if ($error = CageCodeGenerator::formatError($value)) {
+                                                    $fail($error);
+                                                }
+                                            }]),
+                                        TextInput::make('code_date_format')->label('Format Tanggal')
+                                            ->required()->maxLength(20)
+                                            ->helperText('j/n/Y → 18/8/2026 · d/m/Y → 18/08/2026 · j/n/y → 18/8/26'),
+                                    ])->columns(2),
+                            ]),
+                        Tab::make('PPN')
+                            ->id('ppn')
+                            ->icon('heroicon-o-calculator')
+                            ->schema([
+                                Section::make('PPN Otomatis')
+                                    ->description('Berlaku untuk invoice yang dibuat SETELAH disimpan. Invoice yang sudah ada tidak berubah (tarif tersimpan di tiap invoice).')
+                                    ->schema([
+                                        TextInput::make('ppn_rate')
+                                            ->label('Tarif PPN (%)')
+                                            ->numeric()->minValue(0)->maxValue(100)->required()->suffix('%'),
+                                        TextInput::make('dpp_numerator')
+                                            ->label('Faktor DPP — pembilang')
+                                            ->numeric()->integer()->minValue(0)->required()
+                                            ->helperText('Default 11 (DPP Nilai Lain = 11/12 dari subtotal).'),
+                                        TextInput::make('dpp_denominator')
+                                            ->label('Faktor DPP — penyebut')
+                                            ->numeric()->integer()->minValue(1)->required()
+                                            ->helperText('Default 12. Isi 1 dan 1 kalau DPP = subtotal penuh.'),
+                                    ])->columns(3),
+                            ]),
+                    ]),
             ])
             ->statePath('data');
     }
@@ -243,7 +270,7 @@ class Pengaturan extends Page implements HasForms
         Notification::make()
             ->success()
             ->title('Pengaturan disimpan')
-            ->body('Dokumen yang dicetak setelah ini akan pakai nilai baru.')
+            ->body('Identitas dan pengaturan cetak berlaku pada dokumen berikutnya. Tarif PPN berlaku untuk invoice baru.')
             ->send();
     }
 }

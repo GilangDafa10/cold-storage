@@ -293,3 +293,13 @@ judul tabel, filter responsif, kondisi kosong, serta modal ekspor konsisten.
 Angka mengikuti seluruh hasil filter/pencarian, termasuk halaman berikutnya.
 Ringkasan Okupansi tetap global dan diberi label eksplisit. Tabel lebar dapat
 digeser horizontal di dalam panel; format PDF dan rumus data tidak berubah.
+
+### Pengaturan — 2026-10-15
+
+Scope `wms-settings-screen` mengelompokkan enam section ke empat tab native
+Filament tanpa menambah state path: Perusahaan, Cetak Dokumen, Penomoran,
+dan PPN. Panel memakai token Home; margin tersusun dua kolom di mobile dan
+empat di desktop. Footer simpan sticky menampilkan dirty state dan proses
+simpan. Tab aktif dipertahankan di URL serta digeser ke area terlihat.
+Textarea alamat memakai binding Livewire langsung agar stabil saat hidden,
+validasi, dan reload; fungsi upload logo serta penyimpanan tetap native.

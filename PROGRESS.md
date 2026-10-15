@@ -9,6 +9,32 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Revisi khusus Pengaturan — 2026-10-15 (Bersama)
+
+- [x] Form Pengaturan dibagi ke empat tab: Perusahaan, Cetak Dokumen,
+  Penomoran, dan PPN. Seluruh 23 nama field, state path, aturan validasi,
+  penyimpanan, upload logo, dan pembatasan Supervisor/Owner dipertahankan.
+- [x] Tampilan mengikuti token Home: kartu konteks, tab dengan ikon dan tab
+  aktif terlihat otomatis pada mobile, panel form responsif, tombol simpan
+  sticky, indikator perubahan belum disimpan, dan feedback proses simpan.
+  Satu tombol menyimpan semua kategori; error pada tab lain membukanya.
+- [x] Alamat memakai view textarea sederhana yang dihasilkan make:view,
+  tetap terhubung langsung ke Livewire. Mengatasi error pemuatan komponen
+  textarea native saat tersembunyi pada tab/reload; tidak memakai autosize.
+  Penjelasan margin, prefix, token Code, serta dampak tarif invoice diperjelas.
+  Format PDF, rumus pajak dan snapshot invoice lama tidak diubah.
+- [x] Verifikasi: 130 test / 245 assertion lulus (pengaturan, upload,
+  penomoran, Code, PPN, rangkap, aset, dan akses per role); build Vite,
+  3 suite frontend, Pint dan diff check lulus. Browser: 16 state desktop
+  1440px/mobile 390px tanpa overflow/pageerror, termasuk simpan lintas tab,
+  alamat, validasi tab tersembunyi, indikator dirty, dan reload tab aktif.
+  Seluruh transaksi browser hanya memakai SQLite preview terpisah.
+
+- [x] Deployment in-place selesai: config/route/view cache dibangun ulang,
+  health lokal dan URL publik HTTP 200, aset `admin-B-RddHvf.css` terverifikasi
+  dari production. Proses PM2 tetap berjalan; perubahan deploy.sh yang sudah
+  ada sebelum revisi tetap di luar commit UI.
+
 ## Revisi khusus Laporan dan deployment — 2026-10-15 (Bersama)
 
 - [x] Tujuh laporan: Stock by Location, Inbound, Outbound, Aging Stock,
