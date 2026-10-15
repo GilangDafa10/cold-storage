@@ -1,220 +1,102 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
-        {{--
-            Redesign (2026-09-03) -- dropdown "Pilih Outbound Order" (yang
-            nampilin nomor order + NAMA CUSTOMER semua order aktif ke siapa
-            pun buka layar ini, termasuk Forklift Driver) dihapus. Scan
-            barcode cage sekarang jadi langkah pertama & satu-satunya --
-            lihat App\Filament\Pages\ScanPick untuk alasan lengkap & cara
-            sistem mencari pick list yang cocok sendiri.
-        --}}
-        @if ($this->scannedPick)
-            {{-- Info cage yang sedang diproses --}}
-            <div class="rounded-lg border border-gray-200 p-4 bg-gray-50">
-                <h2 class="text-base font-semibold">{{ $this->pickBlockReason ? 'Pengambilan tidak diizinkan' : 'Cage yang dipindai' }}</h2>
-                <div class="font-mono text-lg font-bold">{{ $this->scannedPick->cage->cage_id }}</div>
-                <div class="text-sm">{{ $this->scannedPick->cage->product->kode }} — rencana {{ $this->scannedPick->dus_rencana }} dus, sisa di cage {{ $this->scannedPick->cage->jumlah_dus_sisa }} dus</div>
-                @include('filament.partials.cage-expiry', ['cage' => $this->scannedPick->cage])
-                @if ($this->pickBlockReason)
-                    <p role="alert" class="mt-3 text-sm font-medium" style="color: rgb(var(--danger-700));">{{ $this->pickBlockReason }}</p>
+    <div class="wms-outbound-stack wms-scan-workspace">
+        <ol class="wms-outbound-steps" aria-label="Tahap pengambilan">
+            <li class="wms-outbound-step" @if (in_array($step, ['cage', 'disambiguate'])) aria-current="step" @endif><span>1</span>Pindai cage</li>
+            <li class="wms-outbound-step" @if ($step === 'confirm-dus') aria-current="step" @endif><span>2</span>Konfirmasi jumlah</li>
+            <li class="wms-outbound-step" @if ($step === 'reweigh') aria-current="step" @endif><span>3</span>Timbang sisa bila parsial</li>
+        </ol>
+        <div class="wms-outbound-scanner-grid">
+            <div class="wms-outbound-stack">
+                @if ($pick = $this->scannedPick)
+                    <section class="wms-workspace-panel wms-outbound-stack" aria-label="Cage yang sedang diproses">
+                        <div>
+                            <p class="wms-outbound-eyebrow">{{ $this->pickBlockReason ? 'Pengambilan tidak diizinkan' : 'Cage yang dipindai' }}</p>
+                            <h2 class="wms-outbound-cage">{{ $pick->cage->cage_id }}</h2>
+                        </div>
+                        <dl class="wms-outbound-meta">
+                            <div><dt>SKU</dt><dd>{{ $pick->cage->product->kode }}</dd></div>
+                            <div><dt>Dus rencana</dt><dd>{{ $pick->dus_rencana }}</dd></div>
+                            <div><dt>Sisa di cage</dt><dd>{{ $pick->cage->jumlah_dus_sisa }} dus</dd></div>
+                        </dl>
+                        @include('filament.partials.cage-expiry', ['cage' => $pick->cage])
+                        @if ($this->pickBlockReason)
+                            <p class="wms-outbound-error" role="alert">{{ $this->pickBlockReason }}</p>
+                        @endif
+                        <x-filament::button wire:click="cancelScan" color="gray" outlined>Batal dan pindai ulang</x-filament::button>
+                    </section>
                 @endif
-                <x-filament::button wire:click="cancelScan" color="gray" outlined class="mt-3">
-                    Batal dan pindai ulang
-                </x-filament::button>
-            </div>
-        @endif
 
-        @if ($step === 'cage')
-            <x-barcode-scan-input
-                label="Pindai barcode/QR cage"
-                :status="$status"
-                :message="$message"
-            />
-        @elseif ($step === 'disambiguate')
-            {{--
-                Kasus langka: cage yang discan cocok ke lebih dari satu
-                order yang belum discan sekaligus (lihat docblock
-                App\Filament\Pages\ScanPick) -- cuma NOMOR ORDER yang
-                ditampilkan, TIDAK ADA nama customer sama sekali di sini.
-            --}}
-            <div class="rounded-lg border-2 border-primary-500 wms-bg-primary-tint p-4 space-y-3">
-                <p class="text-sm font-medium">
-                    Cage ini ada di lebih dari satu pick list order yang masih aktif — pilih order yang sesuai dengan tugas Anda:
-                </p>
-                <div class="flex flex-wrap gap-2">
-                    @foreach ($ambiguousPicks as $candidate)
-                        <x-filament::button
-                            wire:click="chooseAmbiguousPick({{ $candidate['pick_id'] }})"
-                            color="gray"
-                            outlined
-                        >
-                            {{ $candidate['order_no'] }}
-                        </x-filament::button>
+                @if ($step === 'cage')
+                    <section class="wms-workspace-panel wms-outbound-scan-panel">
+                        <div><h2 class="wms-outbound-title">Pindai cage pengambilan</h2><p class="wms-outbound-note">Cocokkan cage dengan tugas pengambilan sebelum mengonfirmasi jumlah.</p></div>
+                        <x-barcode-scan-input label="Pindai barcode/QR cage" :status="$status" :message="$message" />
+                    </section>
+                @elseif ($step === 'disambiguate')
+                    <section class="wms-workspace-panel wms-outbound-stack">
+                        <div><h2 class="wms-outbound-title">Pilih order pengambilan</h2><p class="wms-outbound-note">Cage ini ada di lebih dari satu pick list order yang masih aktif — pilih order yang sesuai dengan tugas Anda:</p></div>
+                        <div class="wms-outbound-actions">
+                            @foreach ($ambiguousPicks as $candidate)
+                                <x-filament::button wire:click="chooseAmbiguousPick({{ $candidate['pick_id'] }})" wire:key="candidate-{{ $candidate['pick_id'] }}" color="gray" outlined>{{ $candidate['order_no'] }}</x-filament::button>
+                            @endforeach
+                            <x-filament::button wire:click="cancelScan" color="gray">Batal dan pindai ulang</x-filament::button>
+                        </div>
+                    </section>
+                @elseif ($step === 'confirm-dus')
+                    <section class="wms-workspace-panel wms-outbound-stack" data-outbound-step="quantity">
+                        <div><h2 class="wms-outbound-title">Konfirmasi jumlah pengambilan</h2><p class="wms-outbound-note" id="pick-dus-help">Isi jumlah yang benar-benar diambil. Pengambilan parsial dilanjutkan dengan timbang ulang sisa cage.</p></div>
+                        <label for="pick-dus-actual" class="wms-workspace-label">Jumlah dus aktual diambil</label>
+                        <div class="wms-outbound-quantity"><input type="number" id="pick-dus-actual" wire:model="dusAktual" min="1" max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}" aria-describedby="pick-dus-help" x-init="$nextTick(() => $el.focus())"><span>dus</span></div>
+                        @if ($message && $message !== $this->pickBlockReason)
+                            <p class="wms-outbound-error" role="alert">{{ $message }}</p>
+                        @endif
+                        <div class="wms-outbound-actions"><x-filament::button wire:click="confirmDus" wire:loading.attr="disabled" wire:target="confirmDus" :disabled="$this->pickBlockReason !== null" icon="heroicon-o-check">Konfirmasi Jumlah</x-filament::button></div>
+                    </section>
+                @elseif ($step === 'reweigh')
+                    <section class="wms-workspace-panel wms-outbound-stack" data-outbound-step="reweigh">
+                        <div><h2 class="wms-outbound-title">Timbang ulang sisa cage</h2><p class="wms-outbound-note">Catat berat aktual sisa barang agar saldo stok tetap sesuai hasil penimbangan.</p></div>
+                        <p class="wms-outbound-notice">Partial pick — cage sisa ({{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus) wajib ditimbang ulang.</p>
+                        <label for="pick-gross-remaining" class="wms-workspace-label">Berat kotor (gross) sisa cage — kg</label>
+                        <div class="wms-outbound-quantity"><input type="number" step="0.01" id="pick-gross-remaining" wire:model="grossBaru" x-init="$nextTick(() => $el.focus())"><span>kg</span></div>
+                        @if ($message && $message !== $this->pickBlockReason)
+                            <p class="wms-outbound-error" role="alert">{{ $message }}</p>
+                        @endif
+                        <div class="wms-outbound-actions">
+                            <x-filament::button wire:click="confirmReweigh" wire:loading.attr="disabled" wire:target="confirmReweigh" :disabled="$this->pickBlockReason !== null" icon="heroicon-o-check">Simpan Hasil Timbang Ulang</x-filament::button>
+                            <x-filament::button wire:click="cancelReweigh" color="gray" outlined>Batal</x-filament::button>
+                        </div>
+                    </section>
+                @endif
+            </div>
+            @php($queue = $outboundOrderId ? $this->pendingPicks : $this->pendingPicksQueue)
+            <section class="wms-workspace-panel wms-outbound-stack">
+                <div>
+                    <h2 class="wms-outbound-title">{{ $outboundOrderId ? 'Menunggu Pengambilan' : 'Pick List — Menunggu Pengambilan' }} ({{ $queue->count() }})</h2>
+                    <p class="wms-outbound-note">{{ $outboundOrderId ? 'Cage pada order yang sedang diproses.' : 'Maksimal 20 baris pengambilan yang menunggu, dari order yang sedang diproses.' }}</p>
+                </div>
+                @if ($queue->isEmpty())
+                    <div class="wms-outbound-empty"><x-heroicon-o-check-circle /><p class="wms-outbound-title">{{ $outboundOrderId ? 'Semua pengambilan pada pick list sudah dikonfirmasi.' : 'Tidak ada pick list yang menunggu saat ini.' }}</p></div>
+                @else
+                    @include('filament.partials.outbound-pick-queue', ['queue' => $queue])
+                @endif
+                <p class="wms-outbound-note">Periksa expiry dan kondisi sebelum mengambil cage. Cage kedaluwarsa, Hold, atau Damaged tidak boleh diambil. Pindai cage yang memenuhi syarat untuk konfirmasi.</p>
+            </section>
+        </div>
+        @if ($recentPicks->isNotEmpty())
+            <section class="wms-workspace-panel wms-outbound-stack">
+                <div class="wms-outbound-heading"><h2 class="wms-outbound-title">Berhasil Diambil Sesi Ini</h2><span class="wms-outbound-success"><x-heroicon-o-check-circle />{{ $recentPicks->count() }} pengambilan</span></div>
+                <div class="wms-outbound-mobile">
+                    @foreach ($recentPicks as $row)
+                        <article class="wms-outbound-queue-card"><strong class="wms-outbound-cage">{{ $row['cage']->cage_id }}</strong><dl><div><dt>Dus aktual</dt><dd>{{ $row['pick']->dus_aktual }}</dd></div><div><dt>Berat keluar</dt><dd>{{ $row['pick']->net_kg_keluar }} kg</dd></div><div><dt>Jam</dt><dd>{{ $row['at']->format('H:i:s') }}</dd></div></dl></article>
                     @endforeach
                 </div>
-            </div>
-        @elseif ($step === 'confirm-dus')
-            <div class="rounded-lg border-2 border-primary-500 wms-bg-primary-tint p-4 space-y-3">
-                <label class="block text-sm font-medium">Jumlah dus aktual diambil</label>
-                {{--
-                    Audit sistematis (2026-09-08): class "fi-input" di sini
-                    (dan di input reweigh di bawah) TIDAK PERNAH benar-benar
-                    class Filament -- nama Filament yang asli untuk input
-                    teks adalah "fi-fo-text-input" (dicek langsung ke
-                    vendor/filament/forms/.../text-input.blade.php), jadi
-                    "fi-input" sejak awal tidak melakukan apa-apa. Dampak
-                    nyata: border-gray-300 di sini cuma nyetel WARNA border,
-                    tanpa class "border" terpisah untuk LEBAR-nya, input ini
-                    TIDAK PERNAH kelihatan ada garis tepi sama sekali.
-                    Ditambahkan "border" (dikonfirmasi ada di compiled CSS)
-                    + padding/shadow yang cocok dengan input Filament asli.
-                --}}
-                <input
-                    type="number"
-                    wire:model="dusAktual"
-                    min="1"
-                    max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}"
-                    class="border block w-full rounded-lg border-gray-300 text-lg font-mono px-3 py-2 shadow-sm"
-                >
-                <x-filament::button wire:click="confirmDus" :disabled="$this->pickBlockReason !== null">
-                    Konfirmasi Jumlah
-                </x-filament::button>
-                @if ($message && $message !== $this->pickBlockReason)
-                    <p class="text-sm text-danger-600">{{ $message }}</p>
-                @endif
-            </div>
-        @elseif ($step === 'reweigh')
-            {{-- Bug ditemukan & diperbaiki (2026-09-02, sweep menyeluruh): border-warning-500
-                 & bg-warning-50 tidak ada di compiled CSS Filament (lihat catatan
-                 panjang di AdminPanelProvider::renderHook()) -- diganti inline style. --}}
-            <div class="rounded-lg border-2 p-4 space-y-3" style="border-color: rgb(var(--warning-500)); background-color: rgb(var(--warning-50));">
-                <p class="text-sm font-medium">
-                    Partial pick — cage sisa ({{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus) wajib ditimbang ulang.
-                </p>
-                <label class="block text-sm font-medium">Berat kotor (gross) sisa cage — kg</label>
-                <input
-                    type="number"
-                    step="0.01"
-                    wire:model="grossBaru"
-                    class="border block w-full rounded-lg border-gray-300 text-lg font-mono px-3 py-2 shadow-sm"
-                >
-                <div class="flex gap-2">
-                    <x-filament::button wire:click="confirmReweigh" color="warning" :disabled="$this->pickBlockReason !== null">
-                        Simpan Hasil Timbang Ulang
-                    </x-filament::button>
-                    <x-filament::button wire:click="cancelReweigh" color="gray" outlined>
-                        Batal
-                    </x-filament::button>
+                <div class="wms-outbound-desktop wms-workspace-scroll">
+                    <table class="wms-workspace-table"><caption class="sr-only">Riwayat pengambilan sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">Dus Aktual</th><th scope="col">Berat Keluar (kg)</th><th scope="col">Jam</th></tr></thead><tbody>
+                        @foreach ($recentPicks as $row)
+                            <tr><td>{{ $row['cage']->cage_id }}</td><td class="wms-number">{{ $row['pick']->dus_aktual }}</td><td class="wms-number">{{ $row['pick']->net_kg_keluar }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
+                        @endforeach
+                    </tbody></table>
                 </div>
-                @if ($message && $message !== $this->pickBlockReason)
-                    <p class="text-sm text-danger-600">{{ $message }}</p>
-                @endif
-            </div>
-        @endif
-
-        @if ($outboundOrderId)
-            {{-- Sisa pick list yang belum discan, order yang barusan cocok --}}
-            <div>
-                <h3 class="text-base font-semibold mb-4">Menunggu Pengambilan ({{ $this->pendingPicks->count() }})</h3>
-                @if ($this->pendingPicks->isEmpty())
-                    <p class="text-sm text-gray-500">Semua pengambilan pada pick list sudah dikonfirmasi.</p>
-                @else
-                    <div class="overflow-x-auto rounded-lg border border-gray-200">
-                        <table class="w-full text-sm wms-scan-table">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-4 py-2 text-left font-medium">Cage ID</th>
-                                    <th class="px-4 py-2 text-left font-medium">SKU</th>
-                                    <th class="px-4 py-2 text-left font-medium">Lokasi</th>
-                                    <th class="px-4 py-2 text-left font-medium">Dus Rencana</th>
-                                    <th class="px-4 py-2 text-left font-medium">Expiry dan Kondisi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-200">
-                                @foreach ($this->pendingPicks as $p)
-                                    <tr>
-                                        <td class="px-4 py-2 font-mono wms-operational-code">{{ $p->cage->cage_id }}</td>
-                                        <td class="px-4 py-2 wms-operational-code">{{ $p->cage->product->kode }}</td>
-                                        <td class="px-4 py-2 wms-operational-code">{{ $p->cage->location?->kode ?? '—' }}</td>
-                                        <td class="px-4 py-2">{{ $p->dus_rencana }}</td>
-                                        <td class="px-4 py-2">@include('filament.partials.cage-expiry', ['cage' => $p->cage])</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
-        @else
-            {{--
-                Review 2 O6 (2026-09-07): pick list lintas order sekarang
-                kelihatan SEBELUM scan apa pun (spec §7.4) -- lihat
-                App\Filament\Pages\ScanPick::pendingPicksQueue() untuk
-                kenapa TIDAK ada nama customer/no. order di sini (beda
-                dari tabel "Belum Discan" di atas yang sudah tahu 1 order
-                spesifik).
-            --}}
-            <div>
-                <h3 class="text-base font-semibold mb-4">Pick List — Menunggu Pengambilan ({{ $this->pendingPicksQueue->count() }})</h3>
-                @if ($this->pendingPicksQueue->isEmpty())
-                    <p class="text-sm text-gray-500">Tidak ada pick list yang menunggu saat ini.</p>
-                @else
-                    <div class="overflow-x-auto rounded-lg border border-gray-200">
-                        <table class="w-full text-sm wms-scan-table">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-4 py-2 text-left font-medium">Cage ID</th>
-                                    <th class="px-4 py-2 text-left font-medium">SKU</th>
-                                    <th class="px-4 py-2 text-left font-medium">Lokasi</th>
-                                    <th class="px-4 py-2 text-left font-medium">Dus Rencana</th>
-                                    <th class="px-4 py-2 text-left font-medium">Expiry dan Kondisi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-200">
-                                @foreach ($this->pendingPicksQueue as $p)
-                                    <tr>
-                                        <td class="px-4 py-2 font-mono wms-operational-code">{{ $p->cage->cage_id }}</td>
-                                        <td class="px-4 py-2 wms-operational-code">{{ $p->cage->product->kode }}</td>
-                                        <td class="px-4 py-2 wms-operational-code">{{ $p->cage->location?->kode ?? '—' }}</td>
-                                        <td class="px-4 py-2">{{ $p->dus_rencana }}</td>
-                                        <td class="px-4 py-2">@include('filament.partials.cage-expiry', ['cage' => $p->cage])</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-                <p class="text-sm text-gray-500 mt-3">Periksa expiry dan kondisi sebelum mengambil cage. Cage kedaluwarsa, Hold, atau Damaged tidak boleh diambil. Pindai cage yang memenuhi syarat untuk konfirmasi.</p>
-            </div>
-        @endif
-
-        {{-- Riwayat pick sesi ini --}}
-        @if ($recentPicks->isNotEmpty())
-            <div>
-                <h3 class="text-base font-semibold mb-4">Berhasil Diambil Sesi Ini</h3>
-                <div class="overflow-x-auto rounded-lg border border-gray-200">
-                    <table class="w-full text-sm wms-scan-table">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-2 text-left font-medium">Cage ID</th>
-                                <th class="px-4 py-2 text-left font-medium">Dus Aktual</th>
-                                <th class="px-4 py-2 text-left font-medium">Berat Keluar (kg)</th>
-                                <th class="px-4 py-2 text-left font-medium">Jam</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200">
-                            @foreach ($recentPicks as $row)
-                                <tr>
-                                    <td class="px-4 py-2 font-mono wms-operational-code">{{ $row['cage']->cage_id }}</td>
-                                    <td class="px-4 py-2">{{ $row['pick']->dus_aktual }}</td>
-                                    <td class="px-4 py-2">{{ $row['pick']->net_kg_keluar }}</td>
-                                    <td class="px-4 py-2">{{ $row['at']->format('H:i:s') }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            </section>
         @endif
     </div>
 </x-filament-panels::page>

@@ -34,7 +34,7 @@
         lebar, otomatis turun jumlah kolomnya di layar sempit tanpa
         perlu breakpoint manual.
     --}}
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
+    <div class="wms-report-summary">
         <x-filament::section>
             <div class="text-sm text-gray-500">Total Lokasi Aktif</div>
             <div class="text-2xl font-bold">{{ $summary['total'] }}</div>

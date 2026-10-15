@@ -24,6 +24,8 @@ use Livewire\Attributes\Computed;
  */
 class ScanGateOut extends Page
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
+
     protected static ?string $navigationIcon = 'heroicon-o-qr-code';
 
     protected static ?string $navigationGroup = 'Outbound';

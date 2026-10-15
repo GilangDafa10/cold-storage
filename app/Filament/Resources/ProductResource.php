@@ -39,50 +39,62 @@ class ProductResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\Select::make('customer_id')
-                    ->label('Pelanggan')
-                    ->relationship('customer', 'nama')
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-                Forms\Components\TextInput::make('kode')
-                    ->label('Kode Produk / SKU')
-                    ->required()
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('deskripsi')
-                    ->label('Deskripsi')
-                    ->required()
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('brand')
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('tipe')
-                    ->label('Tipe Potongan')
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('berat_per_dus')
-                    ->label('Berat / Dus (kg)')
-                    ->numeric()
-                    ->suffix('kg'),
-                Forms\Components\TextInput::make('uom')
-                    ->label('UOM')
-                    ->required()
-                    ->maxLength(255)
-                    ->default('dus'),
-                // Review 2 O3 (2026-09-07): helper text dulu mengutip
-                // "prd.md §8.1" (referensi dokumen internal) -- dipindah ke
-                // sini. Kolom ini sumber angka "Pallet Denomination" di
-                // Laporan Stock by Location & Aging Stock.
-                Forms\Components\TextInput::make('pallet_denomination')
-                    ->label('Pallet Denomination')
-                    ->helperText('Jumlah dus standar dalam satu palet untuk produk ini.')
-                    ->numeric()
-                    ->integer()
-                    ->minValue(1)
-                    ->suffix('dus/palet'),
-                Forms\Components\Select::make('fifo_mode')
-                    ->label('Override Urutan Pengambilan')
-                    ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $mode) => [$mode->value => $mode->label()]))
-                    ->placeholder('Ikuti pengaturan pelanggan')
-                    ->helperText('Opsional. Jika kosong, produk mengikuti aturan pada Master Pelanggan.'),
+                Forms\Components\Section::make('Identitas produk')
+                    ->columnSpanFull()
+                    ->description('Pelanggan pemilik dan informasi SKU.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Pelanggan')
+                            ->relationship('customer', 'nama')
+                            ->searchable()
+                            ->preload()
+                            ->required(),
+                        Forms\Components\TextInput::make('kode')
+                            ->label('Kode Produk / SKU')
+                            ->required()
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('deskripsi')
+                            ->label('Deskripsi')
+                            ->required()
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('brand')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('tipe')
+                            ->label('Tipe Potongan')
+                            ->maxLength(255),
+                    ]),
+                Forms\Components\Section::make('Satuan & pengambilan')
+                    ->columnSpanFull()
+                    ->description('Berat, satuan, dan aturan pengambilan produk.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\TextInput::make('berat_per_dus')
+                            ->label('Berat / Dus (kg)')
+                            ->numeric()
+                            ->suffix('kg'),
+                        Forms\Components\TextInput::make('uom')
+                            ->label('UOM')
+                            ->required()
+                            ->maxLength(255)
+                            ->default('dus'),
+                        // Review 2 O3 (2026-09-07): helper text dulu mengutip
+                        // "prd.md §8.1" (referensi dokumen internal) -- dipindah ke
+                        // sini. Kolom ini sumber angka "Pallet Denomination" di
+                        // Laporan Stock by Location & Aging Stock.
+                        Forms\Components\TextInput::make('pallet_denomination')
+                            ->label('Pallet Denomination')
+                            ->helperText('Jumlah dus standar dalam satu palet untuk produk ini.')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->suffix('dus/palet'),
+                        Forms\Components\Select::make('fifo_mode')
+                            ->label('Override Urutan Pengambilan')
+                            ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $mode) => [$mode->value => $mode->label()]))
+                            ->placeholder('Ikuti pengaturan pelanggan')
+                            ->helperText('Opsional. Jika kosong, produk mengikuti aturan pada Master Pelanggan.'),
+                    ]),
             ]);
     }
 

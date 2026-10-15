@@ -1,80 +1,53 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
-        <x-barcode-scan-input
-            label="Pindai barcode/QR cage di pintu keluar"
-            :status="$status"
-            :message="$message"
-        />
-
-        {{-- Review 3 S15 (2026-09-08): antrian cage yang siap gate-out --
-             pola sama persis dengan "Menunggu Putaway" di Scan Putaway &
-             "Pick List — Menunggu Discan" di Scan Pick, supaya petugas
-             gate juga punya cara melihat apa yang seharusnya keluar hari
-             ini, bukan cuma kotak scan kosong. --}}
-        <div class="wms-animate-in rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200">
-            <p class="mb-4 flex items-center gap-2 font-medium">
-                <x-heroicon-o-clock class="h-5 w-5" style="color: rgb(var(--warning-500));" />
-                Menunggu Konfirmasi Keluar Gudang ({{ $this->pendingGateOuts->count() }})
-            </p>
-            @if ($this->pendingGateOuts->isEmpty())
-                <p class="text-sm text-gray-500">Tidak ada cage yang menunggu keluar gudang.</p>
-            @else
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr class="border-b border-gray-200">
-                                <th class="py-2 text-left font-medium text-gray-500">Cage ID</th>
-                                <th class="py-2 text-left font-medium text-gray-500">SKU</th>
-                                <th class="py-2 text-left font-medium text-gray-500">Pelanggan</th>
-                                <th class="py-2 text-left font-medium text-gray-500">No. Outbound Order</th>
-                                <th class="py-2 text-left font-medium text-gray-500">Diambil Jam</th>
-                                <th class="py-2 text-left font-medium text-gray-500">Expiry</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200">
+    <div class="wms-outbound-stack wms-scan-workspace">
+        <div class="wms-outbound-scanner-grid">
+            <section class="wms-workspace-panel wms-outbound-scan-panel">
+                <div><p class="wms-outbound-eyebrow">Pemeriksaan pintu keluar</p><h2 class="wms-outbound-title">Verifikasi cage sebelum naik truk</h2><p class="wms-outbound-note">Pindai cage yang pengambilannya sudah dikonfirmasi. Scan yang sah langsung mencatat barang keluar gudang.</p></div>
+                <x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" />
+                <p class="wms-outbound-note">Jika cage ditolak, periksa pesan hasil pemindaian dan selesaikan kendalanya sebelum memindai ulang.</p>
+            </section>
+            <section class="wms-workspace-panel wms-outbound-stack">
+                <div><h2 class="wms-outbound-title">Menunggu Konfirmasi Keluar Gudang ({{ $this->pendingGateOuts->count() }})</h2><p class="wms-outbound-note">Maksimal 20 cage yang paling lama menunggu sejak pengambilan dikonfirmasi.</p></div>
+                @if ($this->pendingGateOuts->isEmpty())
+                    <div class="wms-outbound-empty"><x-heroicon-o-check-circle /><p class="wms-outbound-title">Tidak ada cage yang menunggu keluar gudang.</p><p class="wms-outbound-note">Cage muncul di sini setelah pengambilannya selesai dikonfirmasi.</p></div>
+                @else
+                    <div class="wms-outbound-mobile">
+                        @foreach ($this->pendingGateOuts as $pick)
+                            <article class="wms-outbound-queue-card" wire:key="gate-mobile-{{ $pick->id }}">
+                                <div class="wms-outbound-heading"><strong class="wms-outbound-cage">{{ $pick->cage->cage_id }}</strong><x-filament::badge color="primary">Siap verifikasi</x-filament::badge></div>
+                                <dl><div><dt>SKU</dt><dd>{{ $pick->cage->product->kode }}</dd></div><div><dt>Diambil jam</dt><dd>{{ $pick->picked_at->format('H:i:s') }}</dd></div><div><dt>Pelanggan</dt><dd>{{ $pick->cage->customer->nama }}</dd></div><div><dt>Outbound order</dt><dd>{{ $pick->outboundOrder->no }}</dd></div></dl>
+                                @include('filament.partials.cage-expiry', ['cage' => $pick->cage])
+                            </article>
+                        @endforeach
+                    </div>
+                    <div class="wms-outbound-desktop wms-workspace-scroll">
+                        <table class="wms-workspace-table"><caption class="sr-only">Cage yang siap dikonfirmasi keluar gudang</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">SKU</th><th scope="col">Pelanggan</th><th scope="col">No. Outbound Order</th><th scope="col">Diambil Jam</th><th scope="col">Expiry</th></tr></thead><tbody>
                             @foreach ($this->pendingGateOuts as $pick)
-                                <tr>
-                                    <td class="py-2 font-mono">{{ $pick->cage->cage_id }}</td>
-                                    <td class="py-2">{{ $pick->cage->product->kode }}</td>
-                                    <td class="py-2">{{ $pick->cage->customer->nama }}</td>
-                                    <td class="py-2">{{ $pick->outboundOrder->no }}</td>
-                                    <td class="py-2">{{ $pick->picked_at->format('H:i:s') }}</td>
-                                    <td class="py-2">@include('filament.partials.cage-expiry', ['cage' => $pick->cage])</td>
-                                </tr>
+                                <tr wire:key="gate-desktop-{{ $pick->id }}"><td>{{ $pick->cage->cage_id }}</td><td>{{ $pick->cage->product->kode }}</td><td>{{ $pick->cage->customer->nama }}</td><td>{{ $pick->outboundOrder->no }}</td><td>{{ $pick->picked_at->format('H:i:s') }}</td><td>@include('filament.partials.cage-expiry', ['cage' => $pick->cage])</td></tr>
                             @endforeach
-                        </tbody>
-                    </table>
+                        </tbody></table>
+                    </div>
+                @endif
+            </section>
+        </div>
+        <section class="wms-workspace-panel wms-outbound-stack">
+            <div class="wms-outbound-heading"><div><h2 class="wms-outbound-title">Berhasil Keluar Gudang Sesi Ini</h2><p class="wms-outbound-note">Riwayat konfirmasi pada sesi halaman ini.</p></div><span class="wms-outbound-success"><x-heroicon-o-check-circle />{{ $recentGateOuts->count() }} konfirmasi</span></div>
+            @if ($recentGateOuts->isEmpty())
+                <div class="wms-outbound-empty"><x-heroicon-o-truck /><p class="wms-outbound-note">Belum ada konfirmasi keluar pada sesi ini.</p></div>
+            @else
+                <div class="wms-outbound-mobile">
+                    @foreach ($recentGateOuts as $row)
+                        <article class="wms-outbound-queue-card"><div class="wms-outbound-heading"><strong class="wms-outbound-cage">{{ $row['cage']->cage_id }}</strong><span class="wms-outbound-success">Sudah keluar</span></div><dl><div><dt>SKU</dt><dd>{{ $row['cage']->product->kode }}</dd></div><div><dt>Jam</dt><dd>{{ $row['at']->format('H:i:s') }}</dd></div><div><dt>Pelanggan</dt><dd>{{ $row['cage']->customer->nama }}</dd></div></dl></article>
+                    @endforeach
+                </div>
+                <div class="wms-outbound-desktop wms-workspace-scroll">
+                    <table class="wms-workspace-table"><caption class="sr-only">Riwayat konfirmasi keluar gudang sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">SKU</th><th scope="col">Pelanggan</th><th scope="col">Jam</th></tr></thead><tbody>
+                        @foreach ($recentGateOuts as $row)
+                            <tr><td>{{ $row['cage']->cage_id }}</td><td>{{ $row['cage']->product->kode }}</td><td>{{ $row['cage']->customer->nama }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
+                        @endforeach
+                    </tbody></table>
                 </div>
             @endif
-        </div>
-
-        @if ($recentGateOuts->isNotEmpty())
-            <div>
-                {{-- Audit sistematis (2026-09-08): mb-3 TIDAK ADA di compiled CSS -- diganti mb-4. --}}
-                <h3 class="text-base font-semibold mb-4">Berhasil Keluar Gudang Sesi Ini</h3>
-                <div class="overflow-x-auto rounded-lg border border-gray-200">
-                    <table class="w-full text-sm">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-4 py-2 text-left font-medium">Cage ID</th>
-                                <th class="px-4 py-2 text-left font-medium">SKU</th>
-                                <th class="px-4 py-2 text-left font-medium">Pelanggan</th>
-                                <th class="px-4 py-2 text-left font-medium">Jam</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200">
-                            @foreach ($recentGateOuts as $row)
-                                <tr>
-                                    <td class="px-4 py-2 font-mono">{{ $row['cage']->cage_id }}</td>
-                                    <td class="px-4 py-2">{{ $row['cage']->product->kode }}</td>
-                                    <td class="px-4 py-2">{{ $row['cage']->customer->nama }}</td>
-                                    <td class="px-4 py-2">{{ $row['at']->format('H:i:s') }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        @endif
+        </section>
     </div>
 </x-filament-panels::page>

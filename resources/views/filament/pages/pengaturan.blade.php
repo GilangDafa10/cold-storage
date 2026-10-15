@@ -12,7 +12,7 @@
             di kanan-bawah form), bukan cuma nempel di bawah field
             terakhir.
         --}}
-        <div class="flex justify-end mt-6 pt-6" style="border-top: 1px solid rgba(28, 25, 23, 0.08);">
+        <div class="wms-workspace-actions">
             <x-filament::button type="submit">
                 Simpan
             </x-filament::button>

@@ -1,0 +1,91 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages;
+use App\Filament\Resources;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class WorkspacePresentationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_resource_lists_and_grouped_create_forms_render_in_the_workspace(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        foreach ([
+            Resources\OutboundOrderResource::class,
+            Resources\CustomerResource::class,
+            Resources\ProductResource::class,
+            Resources\PalletTypeResource::class,
+            Resources\LocationResource::class,
+            Resources\CageAssetResource::class,
+            Resources\PricingTypeResource::class,
+            Resources\RateCardResource::class,
+            Resources\UserResource::class,
+        ] as $resource) {
+            foreach (['index', 'create'] as $page) {
+                $this->get($resource::getUrl($page))->assertOk()
+                    ->assertSee('wms-workspace-screen', false);
+            }
+        }
+
+        $this->get(Resources\InvoiceResource::getUrl())->assertOk()
+            ->assertSee('wms-workspace-screen', false);
+    }
+
+    public function test_reports_and_settings_share_the_workspace_without_changing_home(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        foreach ([
+            Pages\LaporanStockByLocation::class,
+            Pages\LaporanInbound::class,
+            Pages\LaporanOutbound::class,
+            Pages\LaporanAgingStock::class,
+            Pages\LaporanOkupansi::class,
+            Pages\LaporanMovementLog::class,
+            Pages\LaporanPiutang::class,
+            Pages\LaporanJatuhTempoPeriode::class,
+            Pages\Pengaturan::class,
+            Pages\LogAktivitas::class,
+            Pages\PickList::class,
+        ] as $page) {
+            $this->get($page::getUrl())->assertOk()
+                ->assertSee('wms-workspace-screen', false);
+        }
+
+        $this->get(Pages\Dashboard::getUrl())->assertOk()
+            ->assertDontSee('wms-workspace-screen', false);
+    }
+
+    public function test_scanner_workspaces_keep_role_specific_content_and_the_shared_scan_input(): void
+    {
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $this->get(Pages\ScanPick::getUrl())->assertOk()
+            ->assertSee('wms-scan-workspace', false)
+            ->assertSee('id="barcode-scan-input"', false)
+            ->assertDontSee('Generate Pick List');
+
+        $this->get(Pages\ScanGateOut::getUrl())->assertForbidden();
+
+        $this->actingAs(User::factory()->gateSecurity()->create());
+        $this->get(Pages\ScanGateOut::getUrl())->assertOk()
+            ->assertSee('wms-scan-workspace', false)
+            ->assertSee('id="barcode-scan-input"', false);
+        $this->get(Pages\ScanPick::getUrl())->assertForbidden();
+    }
+
+    public function test_login_keeps_the_authentication_form_and_mobile_brand_identity(): void
+    {
+        $this->get('/cold-storage/login')->assertOk()
+            ->assertSee('wms-login-form__brand', false)
+            ->assertSee('logo-pt-kent.png', false)
+            ->assertSee('wire:submit="authenticate"', false)
+            ->assertSee('data.username', false)
+            ->assertDontSee('wms-workspace-screen', false);
+    }
+}

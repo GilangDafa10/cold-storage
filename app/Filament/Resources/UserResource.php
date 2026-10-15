@@ -30,45 +30,57 @@ class UserResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('name')
-                    ->label('Nama')
-                    ->required()
-                    ->maxLength(255),
-                // Revisi P2-4: login pakai username (huruf kecil).
-                Forms\Components\TextInput::make('username')
-                    ->label('Username (dipakai untuk login)')
-                    ->required()
-                    ->maxLength(50)
-                    ->regex('/^[A-Za-z0-9._-]+$/')
-                    ->validationMessages(['regex' => 'Hanya huruf, angka, titik, strip, dan garis bawah (tanpa spasi).'])
-                    ->dehydrateStateUsing(fn (?string $state) => mb_strtolower(trim((string) $state)))
-                    ->rule(fn (?User $record) => function (string $attribute, mixed $value, \Closure $fail) use ($record) {
-                        $exists = User::whereRaw('lower(username) = ?', [mb_strtolower(trim((string) $value))])
-                            ->when($record, fn ($q) => $q->where('id', '!=', $record->id))
-                            ->exists();
-                        if ($exists) {
-                            $fail('Username sudah dipakai.');
-                        }
-                    }),
-                Forms\Components\TextInput::make('email')
-                    ->label('Email (opsional, tidak dipakai login)')
-                    ->email()
-                    ->unique(ignoreRecord: true)
-                    ->maxLength(255),
-                Forms\Components\Select::make('role')
-                    ->label('Role')
-                    ->options(collect(UserRole::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()]))
-                    ->required()
-                    ->default(UserRole::ADMIN->value),
-                Forms\Components\TextInput::make('password')
-                    ->label('Password')
-                    ->password()
-                    ->revealable()
-                    ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
-                    // Kosongkan saat edit = password tidak berubah.
-                    ->dehydrated(fn (?string $state): bool => filled($state))
-                    ->required(fn (string $operation): bool => $operation === 'create')
-                    ->maxLength(255),
+                Forms\Components\Section::make('Identitas pengguna')
+                    ->columnSpanFull()
+                    ->description('Nama, username, dan alamat email pengguna.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\TextInput::make('name')
+                            ->label('Nama')
+                            ->required()
+                            ->maxLength(255),
+                        // Revisi P2-4: login pakai username (huruf kecil).
+                        Forms\Components\TextInput::make('username')
+                            ->label('Username (dipakai untuk login)')
+                            ->required()
+                            ->maxLength(50)
+                            ->regex('/^[A-Za-z0-9._-]+$/')
+                            ->validationMessages(['regex' => 'Hanya huruf, angka, titik, strip, dan garis bawah (tanpa spasi).'])
+                            ->dehydrateStateUsing(fn (?string $state) => mb_strtolower(trim((string) $state)))
+                            ->rule(fn (?User $record) => function (string $attribute, mixed $value, \Closure $fail) use ($record) {
+                                $exists = User::whereRaw('lower(username) = ?', [mb_strtolower(trim((string) $value))])
+                                    ->when($record, fn ($q) => $q->where('id', '!=', $record->id))
+                                    ->exists();
+                                if ($exists) {
+                                    $fail('Username sudah dipakai.');
+                                }
+                            }),
+                        Forms\Components\TextInput::make('email')
+                            ->label('Email (opsional, tidak dipakai login)')
+                            ->email()
+                            ->unique(ignoreRecord: true)
+                            ->maxLength(255),
+                    ]),
+                Forms\Components\Section::make('Akses akun')
+                    ->columnSpanFull()
+                    ->description('Peran pengguna dan kata sandi akun.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\Select::make('role')
+                            ->label('Role')
+                            ->options(collect(UserRole::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()]))
+                            ->required()
+                            ->default(UserRole::ADMIN->value),
+                        Forms\Components\TextInput::make('password')
+                            ->label('Password')
+                            ->password()
+                            ->revealable()
+                            ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
+                            // Kosongkan saat edit = password tidak berubah.
+                            ->dehydrated(fn (?string $state): bool => filled($state))
+                            ->required(fn (string $operation): bool => $operation === 'create')
+                            ->maxLength(255),
+                    ]),
             ]);
     }
 

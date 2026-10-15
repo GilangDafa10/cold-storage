@@ -9,6 +9,94 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Revisi khusus Outbound dan deployment — 2026-10-15 (Bersama)
+
+- [x] Outbound Order: deskripsi halaman daftar/tambah/edit, aksi utama Pick
+  List, menu cetak/hapus yang ringkas, kolom opsional, urutan tanggal, dan
+  pintasan Pick List dari halaman edit. Form berkelompok dari revisi
+  sebelumnya dipertahankan. Tidak ada perubahan guard edit atau aturan stok.
+- [x] Pick List: pencarian inline berlabel dan hasil kosong, ringkasan order,
+  jumlah dus serta jumlah baris menunggu/siap keluar/sudah keluar untuk
+  SELURUH order (bukan hanya halaman tabel), badge tahap, peringatan FIFO,
+  dan modal penggantian cage dengan header/footer sticky. Alasan rekomendasi
+  tetap tersedia lewat kolom opsional dan kartu mobile. Pagination mobile
+  tetap tersedia untuk banyak halaman; toolbar tabel yang tidak relevan
+  disembunyikan ketika seluruh alokasi sudah terlihat dalam satu halaman.
+- [x] Konfirmasi Pengambilan: indikator tiga tahap, ringkasan cage,
+  disambiguasi order, kondisi Hold/expired, input jumlah dan timbang ulang,
+  validasi, antrean kartu mobile/tabel desktop, serta riwayat sukses.
+  Identitas pelanggan tetap tidak tampil bagi driver. Konfirmasi Keluar
+  Gudang: panel verifikasi, antrean responsif dengan batas 20 yang dijelaskan,
+  kondisi kosong, feedback scanner, dan riwayat sesi. Komponen scanner dan
+  layanan FIFO/reservasi/partial pick/gate-out tidak diubah.
+- [x] CSS khusus `pages/outbound.css` memakai token Home dan scope
+  `wms-outbound-screen`; tidak menambah dependency. Test baru dari generator:
+  `OutboundPresentationTest` (aksi, agregat lintas halaman/switch order,
+  partial pick tanpa simpan prematur, privacy driver, dan gate-out nyata).
+- [x] Verifikasi: 222 test terkait lulus / 1.130 assertion; 30 test shell/aset
+  tambahan lulus / 124 assertion; setelah perapian pagination, 17 test terkait
+  lulus / 82 assertion dan 4 test presentasi terakhir lulus / 27 assertion.
+  Batch memiliki overlap. Build Vite, tiga suite frontend, Pint, dan
+  `git diff --check` lulus.
+- [x] Browser: 33 pemeriksaan state desktop 1440px/mobile 390px tanpa
+  overflow atau pageerror. Termasuk menu aksi, form, pencarian kosong/hasil,
+  modal override, antrean, Hold, expired, pilihan order ganda, jumlah tidak
+  valid, timbang ulang/batal, partial pick sukses, antrean gate, dan gate-out
+  sukses. Seluruh transaksi browser memakai SQLite preview terpisah.
+  Bukti: `/tmp/cold-outbound-review/results.json` dan screenshot di foldernya.
+- [x] Deploy in-place: aset dibangun, config/route/view cache production
+  dibangun ulang, `/up` lulus, login publik HTTP 200. CSS publik final
+  `admin-COew6LFk.css` diverifikasi berisi selector Outbound. Konfigurasi
+  kritis (DB, key, URL, sesi, queue, cache) dibandingkan sebelum rebuild dan
+  tidak berbeda; path runtime diperbarui ke `/home/cold-storage`.
+  PM2 milik `faisal` tidak direstart karena sesi `gilang` tidak memiliki akses
+  pemilik proses; PHP built-in dengan OPcache CLI nonaktif memuat source dan
+  cache terbaru setiap request. Tidak ada fetch/merge, migration, commit,
+  atau push yang menimpa perubahan lain. Backup source/aset sebelum revisi:
+  `/tmp/cold-outbound-before`; backup cache deployment disimpan privat `/tmp`.
+
+## Revisi UI halaman lanjutan — 2026-10-15 (Bersama)
+
+- [x] Dikerjakan langsung di `/home/cold-storage`, sesuai izin pengguna.
+  Pola terang/ungu dari commit `70d223d` diperluas ke Outbound, Invoicing,
+  delapan Master Data, seluruh Laporan, Pengaturan, Log Aktivitas, dan
+  Login. Layout memberi scope `wms-workspace-screen` pada halaman panel
+  selain Home; CSS halaman Inbound tetap berlaku.
+- [x] Sepuluh resource form dikelompokkan dalam Section responsif tanpa
+  state path baru. Binding relatif produk/customer, repeater Outbound,
+  validasi, penguncian invoice/order, dan izin role dipertahankan.
+  Pick List, Konfirmasi Pengambilan, dan Konfirmasi Keluar Gudang memakai
+  panel/tabel konsisten. Input jumlah dan timbang ulang mendapat label
+  eksplisit; komponen scanner bersama tidak diubah.
+- [x] Pratinjau Tagihan memakai filter dan kartu pelanggan konsisten;
+  ringkasan Okupansi memakai grid responsif di CSS Vite. Login memakai
+  foto gudang yang ada, kartu putih, aksen ungu, dan identitas perusahaan
+  yang tetap terlihat di mobile. Form/hook autentikasi Filament tetap.
+- [x] Pengujian PHP dijalankan dalam tiga batch dengan overlap:
+  214 lulus / 1.013 assertion (transaksi, master, role, scanner, aset),
+  31 lulus / 132 assertion (sidebar, branding, sticky actions, audit CSS),
+  115 lulus / 624 assertion (laporan, presentasi, master, dashboard, aset).
+  Test layout Okupansi diperbarui untuk memeriksa class dan compiled CSS,
+  menggantikan ekspektasi inline style lama. Semua batch final tanpa
+  failure. Database test memakai SQLite in-memory dan cache view `/tmp`.
+- [x] Build Vite berhasil; tiga suite frontend lulus, termasuk lifecycle
+  scanner/session recovery dan graph CSS. Pint lulus pada seluruh PHP
+  yang diubah; `git diff --check` bersih. Executable dependency lokal
+  kehilangan bit eksekusi saat reset izin: build dijalankan melalui Node
+  dengan salinan binary esbuild executable di `/tmp`, tanpa mengubah
+  dependency atau package script.
+- [x] Browser Chromium: 20 halaman pada 1440px dan 390px (40 pemeriksaan)
+  seluruhnya HTTP 200, tanpa overflow viewport atau pageerror JavaScript.
+  Login desktop/mobile diperiksa. Interaksi Generate Pick List, scan ke
+  konfirmasi jumlah, partial pick ke timbang ulang, batal timbang ulang,
+  dan drawer mobile/Escape lulus menggunakan SQLite preview terpisah.
+  Bukti lokal: `/tmp/cold-ui-review/results.json`, `interactions.json`,
+  dan screenshot dalam direktori yang sama.
+- [x] URL live `/cold-storage/login` mengembalikan HTTP 200, markup login
+  baru, dan CSS `admin-Z06AiWrG.css`. Tidak ada migration, perubahan data
+  production, commit, atau push pada pengerjaan ini. Perubahan deploy
+  script yang sudah ada sebelum sesi dipertahankan.
+
 ## Pembaruan UI Home dan shell — 2026-10-15 (Bersama)
 
 - [x] Redesign Home, header, sidebar sesuai video yang disetujui pengguna:

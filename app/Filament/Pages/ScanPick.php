@@ -53,6 +53,8 @@ use Livewire\Attributes\Url;
  */
 class ScanPick extends Page
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
+
     protected static ?string $navigationIcon = 'heroicon-o-qr-code';
 
     protected static ?string $navigationGroup = 'Outbound';

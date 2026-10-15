@@ -29,35 +29,41 @@ class PalletTypeResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('nama')
-                    ->label('Nama Jenis Palet')
-                    ->required()
-                    ->maxLength(255)
-                    ->unique(ignoreRecord: true),
-                // Revisi P0 Item 1 (2026-09-22): kode huruf untuk format
-                // Cage ID permanen "{huruf}-{4 digit}" (mis. A-0001) --
-                // exclude I/O/Q (tertukar 1/0), keputusan eksplisit user.
-                // Nullable secara skema (pallet type lama belum punya),
-                // tapi WAJIB diisi sebelum CageAssetIdGenerator bisa
-                // generate aset untuk jenis palet ini.
-                Forms\Components\TextInput::make('letter_prefix')
-                    ->label('Kode Huruf Cage')
-                    ->helperText('Satu huruf A-Z (kecuali I, O, Q — tertukar dengan angka 1/0). Dipakai di format Cage ID permanen, mis. "A-0001".')
-                    ->maxLength(1)
-                    ->regex('/^[A-HJ-NP-Z]$/')
-                    ->validationMessages([
-                        'regex' => 'Huruf A-Z, kecuali I, O, Q.',
-                    ])
-                    ->formatStateUsing(fn (?string $state) => $state ? strtoupper($state) : $state)
-                    ->dehydrateStateUsing(fn (?string $state) => $state ? strtoupper($state) : $state)
-                    ->unique(ignoreRecord: true)
-                    ->nullable(),
-                Forms\Components\TextInput::make('tare_kg')
-                    ->label('Berat Tare (kg)')
-                    ->helperText('Dipakai untuk auto-deduct saat penimbangan cage: net_kg = gross_kg - tare_kg')
-                    ->required()
-                    ->numeric()
-                    ->suffix('kg'),
+                Forms\Components\Section::make('Informasi jenis palet')
+                    ->columnSpanFull()
+                    ->description('Identitas palet, awalan kode, dan berat kosong.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\TextInput::make('nama')
+                            ->label('Nama Jenis Palet')
+                            ->required()
+                            ->maxLength(255)
+                            ->unique(ignoreRecord: true),
+                        // Revisi P0 Item 1 (2026-09-22): kode huruf untuk format
+                        // Cage ID permanen "{huruf}-{4 digit}" (mis. A-0001) --
+                        // exclude I/O/Q (tertukar 1/0), keputusan eksplisit user.
+                        // Nullable secara skema (pallet type lama belum punya),
+                        // tapi WAJIB diisi sebelum CageAssetIdGenerator bisa
+                        // generate aset untuk jenis palet ini.
+                        Forms\Components\TextInput::make('letter_prefix')
+                            ->label('Kode Huruf Cage')
+                            ->helperText('Satu huruf A-Z (kecuali I, O, Q — tertukar dengan angka 1/0). Dipakai di format Cage ID permanen, mis. "A-0001".')
+                            ->maxLength(1)
+                            ->regex('/^[A-HJ-NP-Z]$/')
+                            ->validationMessages([
+                                'regex' => 'Huruf A-Z, kecuali I, O, Q.',
+                            ])
+                            ->formatStateUsing(fn (?string $state) => $state ? strtoupper($state) : $state)
+                            ->dehydrateStateUsing(fn (?string $state) => $state ? strtoupper($state) : $state)
+                            ->unique(ignoreRecord: true)
+                            ->nullable(),
+                        Forms\Components\TextInput::make('tare_kg')
+                            ->label('Berat Tare (kg)')
+                            ->helperText('Dipakai untuk auto-deduct saat penimbangan cage: net_kg = gross_kg - tare_kg')
+                            ->required()
+                            ->numeric()
+                            ->suffix('kg'),
+                    ]),
             ]);
     }
 

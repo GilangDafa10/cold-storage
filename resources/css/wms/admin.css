@@ -3,6 +3,8 @@
 @import './compatibility.css';
 @import './tokens.css';
 @import './shell.css';
+@import './pages/workspace.css';
+@import './pages/login.css';
 @import './pages/dashboard.css';
 @import './pages/inbound.css';
 @import './patterns/inbound-navigation.css';
@@ -10,3 +12,4 @@
 @import './patterns/inbound-forms.css';
 @import './pages/inbound-cage-drawer.css';
 @import './pages/putaway.css';
+@import './pages/outbound.css';

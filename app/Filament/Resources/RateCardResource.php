@@ -32,57 +32,69 @@ class RateCardResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\Select::make('customer_id')
-                    ->label('Pelanggan')
-                    ->options(fn () => Customer::query()->pluck('nama', 'id'))
-                    ->searchable()
-                    ->required(),
-                Forms\Components\Select::make('product_id')
-                    ->label('Produk (opsional — kosongkan untuk berlaku semua produk customer ini)')
-                    ->options(function (Forms\Get $get) {
-                        $customerId = $get('customer_id');
+                Forms\Components\Section::make('Cakupan tarif')
+                    ->columnSpanFull()
+                    ->description('Pelanggan, produk, dan jenis layanan yang menggunakan tarif.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Pelanggan')
+                            ->options(fn () => Customer::query()->pluck('nama', 'id'))
+                            ->searchable()
+                            ->required(),
+                        Forms\Components\Select::make('product_id')
+                            ->label('Produk (opsional — kosongkan untuk berlaku semua produk customer ini)')
+                            ->options(function (Forms\Get $get) {
+                                $customerId = $get('customer_id');
 
-                        return $customerId
-                            ? Product::query()->where('customer_id', $customerId)->pluck('kode', 'id')
-                            : [];
-                    })
-                    ->searchable()
-                    ->nullable(),
-                Forms\Components\Select::make('pricing_type_id')
-                    ->label('Jenis Tarif')
-                    ->relationship('pricingType', 'nama')
-                    ->searchable()
-                    ->required()
-                    ->unique(
-                        table: 'rate_cards',
-                        ignoreRecord: true,
-                        modifyRuleUsing: function (Unique $rule, Forms\Get $get) {
-                            $productId = $get('product_id');
+                                return $customerId
+                                    ? Product::query()->where('customer_id', $customerId)->pluck('kode', 'id')
+                                    : [];
+                            })
+                            ->searchable()
+                            ->nullable(),
+                        Forms\Components\Select::make('pricing_type_id')
+                            ->label('Jenis Tarif')
+                            ->relationship('pricingType', 'nama')
+                            ->searchable()
+                            ->required()
+                            ->unique(
+                                table: 'rate_cards',
+                                ignoreRecord: true,
+                                modifyRuleUsing: function (Unique $rule, Forms\Get $get) {
+                                    $productId = $get('product_id');
 
-                            return $rule
-                                ->where('customer_id', $get('customer_id'))
-                                ->where(fn ($query) => $productId
-                                    ? $query->where('product_id', $productId)
-                                    : $query->whereNull('product_id'));
-                        },
-                    )
-                    ->validationMessages([
-                        'unique' => 'Pelanggan ini sudah punya tarif dengan jenis tarif & produk yang sama.',
+                                    return $rule
+                                        ->where('customer_id', $get('customer_id'))
+                                        ->where(fn ($query) => $productId
+                                            ? $query->where('product_id', $productId)
+                                            : $query->whereNull('product_id'));
+                                },
+                            )
+                            ->validationMessages([
+                                'unique' => 'Pelanggan ini sudah punya tarif dengan jenis tarif & produk yang sama.',
+                            ]),
                     ]),
-                Forms\Components\TextInput::make('tarif')
-                    ->label('Tarif (Rp)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->required(),
-                // Billing C6: biaya handling In/Out tidak lagi kolom di sini -- buat tarif
-                // bertipe "Inbound - Pallet" / "Outbound - Pallet" (juga Plug In / Overtime,
-                // per jam) lewat pilihan Jenis Tarif di atas.
-                Forms\Components\TextInput::make('minimum')
-                    ->label('Minimum Charge (Rp)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->default(0)
-                    ->required(),
+                Forms\Components\Section::make('Nilai tarif')
+                    ->columnSpanFull()
+                    ->description('Tarif layanan dan minimum nominal tagihan.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\TextInput::make('tarif')
+                            ->label('Tarif (Rp)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->required(),
+                        // Billing C6: biaya handling In/Out tidak lagi kolom di sini -- buat tarif
+                        // bertipe "Inbound - Pallet" / "Outbound - Pallet" (juga Plug In / Overtime,
+                        // per jam) lewat pilihan Jenis Tarif di atas.
+                        Forms\Components\TextInput::make('minimum')
+                            ->label('Minimum Charge (Rp)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->required(),
+                    ]),
             ]);
     }
 

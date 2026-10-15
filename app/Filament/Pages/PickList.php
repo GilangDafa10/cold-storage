@@ -59,6 +59,8 @@ use Livewire\Attributes\Url;
  */
 class PickList extends Page implements HasTable
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
+
     use InteractsWithTable;
 
     /**
@@ -102,6 +104,33 @@ class PickList extends Page implements HasTable
 
     public string $orderSearch = '';
 
+    public function getSubheading(): string
+    {
+        return 'Tinjau alokasi FIFO, lokasi cage, dan progres pengambilan untuk satu outbound order.';
+    }
+
+    /** Counts cover the entire order, not just the visible table page. */
+    #[Computed]
+    public function allocationSummary(): array
+    {
+        if (! $this->outboundOrderId) {
+            return ['dus' => 0, 'pending' => 0, 'ready' => 0, 'out' => 0];
+        }
+
+        $summary = Pick::query()->where('outbound_id', $this->outboundOrderId)
+            ->selectRaw('COUNT(*) as allocation_count, COALESCE(SUM(dus_rencana), 0) as planned_dus')
+            ->selectRaw('COALESCE(SUM(CASE WHEN picked_at IS NOT NULL THEN 1 ELSE 0 END), 0) as picked_count')
+            ->selectRaw('COALESCE(SUM(CASE WHEN gateout_at IS NOT NULL THEN 1 ELSE 0 END), 0) as out_count')
+            ->first();
+
+        return [
+            'dus' => (int) $summary->planned_dus,
+            'pending' => (int) $summary->allocation_count - (int) $summary->picked_count,
+            'ready' => (int) $summary->picked_count - (int) $summary->out_count,
+            'out' => (int) $summary->out_count,
+        ];
+    }
+
     #[Computed]
     public function outboundOrder(): ?OutboundOrder
     {
@@ -136,6 +165,7 @@ class PickList extends Page implements HasTable
 
     public function selectOrder(?int $orderId): void
     {
+        unset($this->allocationSummary);
         $this->outboundOrderId = $orderId;
         $this->orderSearch = '';
         unset($this->outboundOrder);
@@ -175,6 +205,7 @@ class PickList extends Page implements HasTable
 
     public function generate(): void
     {
+        unset($this->allocationSummary);
         $order = $this->outboundOrder;
 
         if (! $order) {
@@ -220,6 +251,8 @@ class PickList extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            ->emptyStateHeading('Belum ada alokasi cage')
+            ->emptyStateDescription('Klik Generate Pick List untuk menyusun alokasi dari stok yang memenuhi aturan FIFO.')
             ->query(fn () => Pick::query()
                 ->when(
                     $this->outboundOrderId,
@@ -250,6 +283,7 @@ class PickList extends Page implements HasTable
                     ->wrap(),
                 Tables\Columns\TextColumn::make('fifo_selection_reason')
                     ->label('Alasan Rekomendasi')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->wrap()
                     ->placeholder('Alasan pemilihan asli belum tersedia untuk data lama.'),
                 // Revisi lanjutan #2 & #5 (2026-09-23): expiry cage yang
@@ -309,6 +343,11 @@ class PickList extends Page implements HasTable
                     ->label('Pengambilan Dikonfirmasi')
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->boolean(),
+                Tables\Columns\TextColumn::make('progress')
+                    ->label('Tahap')
+                    ->state(fn (Pick $record): string => $record->gateout_at ? 'Sudah keluar' : ($record->picked_at ? 'Siap keluar' : 'Menunggu diambil'))
+                    ->badge()
+                    ->color(fn (Pick $record): string => $record->gateout_at ? 'success' : ($record->picked_at ? 'primary' : 'warning')),
                 Tables\Columns\TextColumn::make('alasan_override')
                     ->label('Alasan Override')
                     ->toggleable(isToggledHiddenByDefault: true)
@@ -317,6 +356,11 @@ class PickList extends Page implements HasTable
             ->actions([
                 Tables\Actions\Action::make('override')
                     ->label('Ganti Cage')
+                    ->modalHeading('Ganti cage pengambilan')
+                    ->modalDescription('Pilih cage pengganti yang memenuhi syarat dan catat alasan perubahan alokasi.')
+                    ->modalSubmitActionLabel('Simpan penggantian')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->icon('heroicon-o-arrow-path')
                     ->visible(fn (Pick $record) => $record->picked_at === null)
                     ->form([

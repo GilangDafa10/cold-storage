@@ -1,6 +1,6 @@
 ---
 name: "PT Kent Coldstorage Jakarta"
-description: "Implemented light logistics workspace for Home and shared panel navigation."
+description: "Light logistics workspace for Home, operations, master data, reports, settings, and login."
 colors:
   primary: "#7543f5"
   primary-ink: "#6030ce"
@@ -103,7 +103,7 @@ components:
 
 The implemented Home and shared shell follow the user's logistics dashboard video: cool light surfaces, a restrained purple accent, compact operational facts, and a slim collapsible navigation rail. Fine borders and clear typography carry the hierarchy.
 
-This record covers Home plus the shared header/sidebar. It does not claim that legacy transaction forms or the login page were redesigned. Preserve the existing company logo and Indonesian interface; the design must retain the distinction between period-based activity and current stock snapshots.
+The original Home and shared header/sidebar design now also supplies the visual vocabulary for transaction forms, master data, reports, settings, and login. Preserve the existing company logo and Indonesian interface; the design must retain the distinction between period-based activity and current stock snapshots.
 
 **Key Characteristics:**
 
@@ -219,10 +219,60 @@ Home tables share the rounded fine-border container, compact labels, pale header
 
 ### Don't:
 
-- **Don't** extend this Home documentation into an unrequested redesign of transaction forms or login.
+- **Don't** change transaction behavior, validation, or role permissions when extending these presentation patterns.
 - **Don't** replace meaningful operational status colors with the brand accent.
 - **Don't** add resting shadows to Home cards or replace the slim rail with a permanently wide dark sidebar.
 - **Don't** treat synthesized sidecar tonal ramps as additional approved shipping colors.
 
 <!-- Evidence: public/css/wms/admin-shell.css; app/Providers/Filament/AdminPanelProvider.php; app/Filament/Pages/Dashboard.php; resources/views/filament/pages/dashboard.blade.php. Sidecar tonal ramps are generated previews only; component snippets expand the implemented CSS and native Filament primitives without a framework runtime. -->
+
+## Transaction and supporting pages — 15 October 2026
+
+The authenticated layout adds `wms-workspace-screen` outside Home. Its scoped
+stylesheet (`resources/css/wms/pages/workspace.css`) applies the same white
+panels, fine borders, control sizes, typography, and purple focus treatment to
+resource tables, forms, report tabs, settings, and cage details. Home retains
+its own composition; the existing Inbound-specific rules remain available.
+Tables scroll within their containers rather than widening the viewport.
+
+Outbound forms separate order information, additional services, and SKU lines.
+Invoice forms separate identity, dates, financial summary, and status. All
+eight master-data resources group fields into named sections without adding
+state paths, so relative field dependencies and relationship repeaters retain
+their original bindings. Sections stack on small screens; fields use two
+columns from the medium breakpoint and Outbound SKU rows use three.
+
+Pick List, picking confirmation, and gate-out use the same panel and table
+surfaces. Number-entry labels have explicit input associations. The shared
+scanner implementation, feedback, state transitions, and camera handling are
+unchanged. Status colors retain their operational meaning.
+
+Report and invoicing tabs use the shared selected treatment. Occupancy uses a
+compiled responsive summary grid. Monthly billing preview has matching filter
+controls, customer cards, and internally scrolling line-item tables. Settings
+uses a consistent form action bar.
+
+Login uses `resources/css/wms/pages/login.css`: the existing warehouse photo
+and company identity on the left, a white login card on the light canvas on
+the right. Below 960px, the form stands alone with its own visible company
+logo and name. Authentication, remember-me, password visibility, validation,
+and rate limiting remain Filament components. The photo URL stays runtime
+generated through `asset()` to preserve deployment under `/cold-storage`.
+
+## Outbound-specific compositions
+
+`pages/outbound.css` extends the shared vocabulary only on pages carrying
+`wms-outbound-screen`. Outbound Order keeps Pick List and Edit visible, with
+print/delete in the secondary action menu. Pick List separates order context,
+whole-order allocation counts, warnings, and the allocation table/cards. Counts
+refer to allocation rows rather than unique cages. Long selection reasons
+remain available in optional desktop columns and mobile cards.
+
+Picking uses an explicit scan / quantity / optional remainder-weighing sequence.
+Desktop places the active task beside its queue; mobile stacks the task before
+queue cards. Blocked stock and invalid inputs remain visible with their original
+messages. Driver queues show operational cage/SKU/location/quantity information
+without customer identities. Gate-out uses the same composition and distinguishes
+its pending queue from session history. Warehouse status colors keep their
+semantic meaning, and every current scanner action remains available.
 

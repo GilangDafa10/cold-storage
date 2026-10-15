@@ -35,52 +35,58 @@ class LocationResource extends Resource
     {
         return $form
             ->schema([
-                // Revisi P2-5 (spek 4.4): kode dua tingkat Kamar -> Level
-                // ("4K-L1"), disusun OTOMATIS dari kamar + level saat
-                // dibuat -- tidak diketik manual. Saat edit, kode/kamar/
-                // level dikunci: barcode rak fisik sudah terpasang dan
-                // Scan Putaway mencari lokasi lewat kode ini. `baris` tidak
-                // dipakai lagi (kolom tetap ada, nullable, untuk data lama).
-                Forms\Components\TextInput::make('chamber')
-                    ->label('Kamar')
-                    ->helperText('Huruf besar/angka, contoh: 4K')
-                    ->required()
-                    ->maxLength(50)
-                    ->regex('/^[A-Z0-9]+$/')
-                    ->dehydrateStateUsing(fn (?string $state) => strtoupper((string) $state))
-                    ->live(onBlur: true)
-                    ->disabledOn('edit'),
-                Forms\Components\TextInput::make('level')
-                    ->label('Level')
-                    ->required()
-                    ->numeric()
-                    ->integer()
-                    ->minValue(1)
-                    ->live(onBlur: true)
-                    ->disabledOn('edit'),
-                Forms\Components\TextInput::make('kode')
-                    ->label('Kode Lokasi')
-                    ->helperText('Otomatis dari Kamar + Level (contoh 4K-L1). Dipakai saat konfirmasi peletakan — unik.')
-                    ->disabled()
-                    ->dehydrated(false)
-                    ->placeholder(fn (Get $get) => filled($get('chamber')) && filled($get('level'))
-                        ? Location::composeKode((string) $get('chamber'), $get('level'))
-                        : 'Isi Kamar dan Level'),
-                Forms\Components\TextInput::make('kapasitas')
-                    ->label('Kapasitas (cage)')
-                    ->helperText('Kosongkan = tidak dibatasi (boleh menampung cage berapa pun).')
-                    ->placeholder('Tidak dibatasi')
-                    ->numeric()
-                    ->minValue(1),
-                Forms\Components\Select::make('status')
-                    ->label('Ketersediaan Lokasi')
-                    ->helperText('Status Kosong/Terisi dihitung otomatis. Pilih Tidak Dapat Digunakan untuk lokasi rusak atau dalam perbaikan.')
-                    ->options([
-                        'normal' => 'Dapat Digunakan',
-                        'blocked' => 'Tidak Dapat Digunakan',
-                    ])
-                    ->required()
-                    ->default('normal'),
+                Forms\Components\Section::make('Lokasi penyimpanan')
+                    ->columnSpanFull()
+                    ->description('Kode lokasi, kapasitas, dan status ketersediaan.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        // Revisi P2-5 (spek 4.4): kode dua tingkat Kamar -> Level
+                        // ("4K-L1"), disusun OTOMATIS dari kamar + level saat
+                        // dibuat -- tidak diketik manual. Saat edit, kode/kamar/
+                        // level dikunci: barcode rak fisik sudah terpasang dan
+                        // Scan Putaway mencari lokasi lewat kode ini. `baris` tidak
+                        // dipakai lagi (kolom tetap ada, nullable, untuk data lama).
+                        Forms\Components\TextInput::make('chamber')
+                            ->label('Kamar')
+                            ->helperText('Huruf besar/angka, contoh: 4K')
+                            ->required()
+                            ->maxLength(50)
+                            ->regex('/^[A-Z0-9]+$/')
+                            ->dehydrateStateUsing(fn (?string $state) => strtoupper((string) $state))
+                            ->live(onBlur: true)
+                            ->disabledOn('edit'),
+                        Forms\Components\TextInput::make('level')
+                            ->label('Level')
+                            ->required()
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->live(onBlur: true)
+                            ->disabledOn('edit'),
+                        Forms\Components\TextInput::make('kode')
+                            ->label('Kode Lokasi')
+                            ->helperText('Otomatis dari Kamar + Level (contoh 4K-L1). Dipakai saat konfirmasi peletakan — unik.')
+                            ->disabled()
+                            ->dehydrated(false)
+                            ->placeholder(fn (Get $get) => filled($get('chamber')) && filled($get('level'))
+                                ? Location::composeKode((string) $get('chamber'), $get('level'))
+                                : 'Isi Kamar dan Level'),
+                        Forms\Components\TextInput::make('kapasitas')
+                            ->label('Kapasitas (cage)')
+                            ->helperText('Kosongkan = tidak dibatasi (boleh menampung cage berapa pun).')
+                            ->placeholder('Tidak dibatasi')
+                            ->numeric()
+                            ->minValue(1),
+                        Forms\Components\Select::make('status')
+                            ->label('Ketersediaan Lokasi')
+                            ->helperText('Status Kosong/Terisi dihitung otomatis. Pilih Tidak Dapat Digunakan untuk lokasi rusak atau dalam perbaikan.')
+                            ->options([
+                                'normal' => 'Dapat Digunakan',
+                                'blocked' => 'Tidak Dapat Digunakan',
+                            ])
+                            ->required()
+                            ->default('normal'),
+                    ]),
             ]);
     }
 

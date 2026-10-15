@@ -27,18 +27,18 @@
             </x-filament::badge>
         </x-slot>
 
-        <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
-            <label style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; font-weight: 600;">
+        <div class="wms-workspace-toolbar wms-billing-filters">
+            <label class="wms-workspace-label">
                 Bulan Tagihan
-                <select wire:model.live="bulan" style="min-height: 2.5rem; padding: 0 0.75rem; border-radius: 0.5rem; border: 1px solid #d1d5db; background: #fff; font-weight: 400;">
+                <select wire:model.live="bulan" class="wms-workspace-control">
                     @foreach ($this->bulanOptions as $nilai => $label)
                         <option value="{{ $nilai }}">{{ $label }}</option>
                     @endforeach
                 </select>
             </label>
-            <label style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem; font-weight: 600;">
+            <label class="wms-workspace-label">
                 Pelanggan
-                <select wire:model.live="customerId" style="min-height: 2.5rem; padding: 0 0.75rem; border-radius: 0.5rem; border: 1px solid #d1d5db; background: #fff; font-weight: 400;">
+                <select wire:model.live="customerId" class="wms-workspace-control">
                     <option value="">Semua pelanggan</option>
                     @foreach ($this->customers as $customer)
                         <option value="{{ $customer->id }}">{{ $customer->kode }} — {{ $customer->nama }}</option>
@@ -53,10 +53,10 @@
                 <p class="text-sm font-medium text-gray-700">Belum ada customer dengan tarif.</p>
             </div>
         @else
-            <div style="display: flex; flex-direction: column; gap: 0.75rem;" data-testid="pratinjau-rows">
+            <div class="wms-billing-rows" data-testid="pratinjau-rows">
                 @foreach ($this->rows as $row)
                     @php($p = $row['preview'])
-                    <div wire:key="row-{{ $row['customer']->id }}" style="border: 1px solid #e5e7eb; border-radius: 0.75rem; padding: 0.9rem 1rem;">
+                    <div wire:key="row-{{ $row['customer']->id }}" class="wms-billing-row">
                         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;">
                             <div>
                                 <span style="font-weight: 700;">{{ $row['customer']->kode }}</span>
@@ -90,25 +90,25 @@
                                 <summary style="cursor: pointer; font-size: 0.85rem; font-weight: 600; color: rgb(var(--primary-600));">
                                     {{ count($p['lines']) }} baris · subtotal Rp {{ number_format($p['subtotal'], 0, ',', '.') }} · PPN Rp {{ number_format($p['ppn'], 0, ',', '.') }}
                                 </summary>
-                                <div style="overflow-x: auto; margin-top: 0.5rem;">
-                                    <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem;">
+                                <div class="wms-workspace-scroll">
+                                    <table class="wms-workspace-table">
                                         <thead>
-                                            <tr style="background: #f3f4f6; text-align: left;">
-                                                <th style="padding: 5px 8px;">Deskripsi</th>
-                                                <th style="padding: 5px 8px; text-align: right;">Qty</th>
-                                                <th style="padding: 5px 8px;">Satuan</th>
-                                                <th style="padding: 5px 8px; text-align: right;">Tarif</th>
-                                                <th style="padding: 5px 8px; text-align: right;">Jumlah</th>
+                                            <tr >
+                                                <th>Deskripsi</th>
+                                                <th class="wms-number">Qty</th>
+                                                <th>Satuan</th>
+                                                <th class="wms-number">Tarif</th>
+                                                <th class="wms-number">Jumlah</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($p['lines'] as $baris)
-                                                <tr style="border-top: 1px solid #e5e7eb;">
-                                                    <td style="padding: 5px 8px;">{{ $baris['deskripsi'] }}</td>
-                                                    <td style="padding: 5px 8px; text-align: right;">{{ number_format($baris['qty'], 2, ',', '.') }}</td>
-                                                    <td style="padding: 5px 8px;">{{ $baris['satuan'] }}</td>
-                                                    <td style="padding: 5px 8px; text-align: right;">Rp {{ number_format($baris['tarif'], 0, ',', '.') }}</td>
-                                                    <td style="padding: 5px 8px; text-align: right;">Rp {{ number_format($baris['jumlah'], 0, ',', '.') }}</td>
+                                                <tr >
+                                                    <td>{{ $baris['deskripsi'] }}</td>
+                                                    <td class="wms-number">{{ number_format($baris['qty'], 2, ',', '.') }}</td>
+                                                    <td>{{ $baris['satuan'] }}</td>
+                                                    <td class="wms-number">Rp {{ number_format($baris['tarif'], 0, ',', '.') }}</td>
+                                                    <td class="wms-number">Rp {{ number_format($baris['jumlah'], 0, ',', '.') }}</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>

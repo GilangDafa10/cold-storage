@@ -54,48 +54,60 @@ class PricingTypeResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('nama')
-                    ->label('Nama Jenis Tarif')
-                    ->required()
-                    ->unique(ignoreRecord: true),
-                // Revisi A1 (spek 9.2): unit = Pallet / KG / Hour. Nilai lama
-                // di luar daftar (tipe buatan admin sebelum revisi) tetap
-                // ditampilkan supaya form Ubah tidak kosong.
-                Forms\Components\Select::make('unit')
-                    ->label('Unit')
-                    ->options(fn (?PricingType $record) => self::unitOptions()
-                        + ($record && $record->unit && ! isset(self::unitOptions()[$record->unit]) ? [$record->unit => $record->unit] : []))
-                    ->required(),
-                Forms\Components\Select::make('billing_basis')
-                    ->label('Basis Hitung')
-                    ->live()
-                    ->afterStateUpdated(fn ($state, Forms\Set $set) => $state === 'transaction' ? $set('qty_basis', 'flat') : $set('trigger', null))
-                    ->helperText('Menentukan mesin hitung yang dipakai saat generate invoice — bukan formula bebas.')
-                    ->options(self::billingBasisOptions())
-                    ->required(),
-                // Billing C6: tipe Transaction wajib memilih pemicunya.
-                Forms\Components\Select::make('trigger')
-                    ->label('Pemicu Transaksi')
-                    ->options([
-                        'inbound' => 'Inbound (per cage pada Inbound Order)',
-                        'outbound' => 'Outbound (per cage berbeda pada Outbound Order)',
-                        'plug_in' => 'Plug In (per jam pada order)',
-                        'overtime' => 'Overtime (per jam pada order)',
-                    ])
-                    ->visible(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
-                    ->required(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
-                    ->helperText('Menentukan kejadian yang ditagih. Tarif diisi per customer di Master Tarif; tarif 0 tetap menghasilkan baris.'),
-                Forms\Components\Select::make('qty_basis')
-                    ->label('Dasar Kuantitas')
-                    ->helperText('Flat = 1 per cage (mis. per palet). Kg = dikalikan berat bersih cage.')
-                    ->options(self::qtyBasisOptions())
-                    ->required(),
-                Forms\Components\TextInput::make('minimum_hari')
-                    ->label('Minimum Hari')
-                    ->helperText('Berlaku untuk basis harian (per event per hari): hari ditagih = lebih besar dari hari aktual dan angka ini. Kosong = 10.')
-                    ->numeric()
-                    ->minValue(0)
-                    ->nullable(),
+                Forms\Components\Section::make('Identitas jenis tarif')
+                    ->columnSpanFull()
+                    ->description('Nama dan satuan layanan yang ditagihkan.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\TextInput::make('nama')
+                            ->label('Nama Jenis Tarif')
+                            ->required()
+                            ->unique(ignoreRecord: true),
+                        // Revisi A1 (spek 9.2): unit = Pallet / KG / Hour. Nilai lama
+                        // di luar daftar (tipe buatan admin sebelum revisi) tetap
+                        // ditampilkan supaya form Ubah tidak kosong.
+                        Forms\Components\Select::make('unit')
+                            ->label('Unit')
+                            ->options(fn (?PricingType $record) => self::unitOptions()
+                                + ($record && $record->unit && ! isset(self::unitOptions()[$record->unit]) ? [$record->unit => $record->unit] : []))
+                            ->required(),
+                    ]),
+                Forms\Components\Section::make('Aturan penagihan')
+                    ->columnSpanFull()
+                    ->description('Basis perhitungan dan pemicu biaya layanan.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\Select::make('billing_basis')
+                            ->label('Basis Hitung')
+                            ->live()
+                            ->afterStateUpdated(fn ($state, Forms\Set $set) => $state === 'transaction' ? $set('qty_basis', 'flat') : $set('trigger', null))
+                            ->helperText('Menentukan mesin hitung yang dipakai saat generate invoice — bukan formula bebas.')
+                            ->options(self::billingBasisOptions())
+                            ->required(),
+                        // Billing C6: tipe Transaction wajib memilih pemicunya.
+                        Forms\Components\Select::make('trigger')
+                            ->label('Pemicu Transaksi')
+                            ->options([
+                                'inbound' => 'Inbound (per cage pada Inbound Order)',
+                                'outbound' => 'Outbound (per cage berbeda pada Outbound Order)',
+                                'plug_in' => 'Plug In (per jam pada order)',
+                                'overtime' => 'Overtime (per jam pada order)',
+                            ])
+                            ->visible(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
+                            ->required(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
+                            ->helperText('Menentukan kejadian yang ditagih. Tarif diisi per customer di Master Tarif; tarif 0 tetap menghasilkan baris.'),
+                        Forms\Components\Select::make('qty_basis')
+                            ->label('Dasar Kuantitas')
+                            ->helperText('Flat = 1 per cage (mis. per palet). Kg = dikalikan berat bersih cage.')
+                            ->options(self::qtyBasisOptions())
+                            ->required(),
+                        Forms\Components\TextInput::make('minimum_hari')
+                            ->label('Minimum Hari')
+                            ->helperText('Berlaku untuk basis harian (per event per hari): hari ditagih = lebih besar dari hari aktual dan angka ini. Kosong = 10.')
+                            ->numeric()
+                            ->minValue(0)
+                            ->nullable(),
+                    ]),
             ]);
     }
 

@@ -75,101 +75,123 @@ class OutboundOrderResource extends Resource
     {
         return $form
             ->schema([
-                // 'no' auto-generate di OutboundOrder::booted() (format
-                // OUT-YYMMDD-NNNN), sama pola dengan InboundOrder.
-                Forms\Components\Select::make('customer_id')
-                    ->label('Pelanggan')
-                    ->relationship('customer', 'nama')
-                    ->searchable()
-                    ->preload()
-                    ->required()
-                    ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
-                    ->helperText(fn (?OutboundOrder $record): ?string => $record?->hasConfirmedPicks()
-                        ? 'Customer dan baris SKU terkunci karena pengambilan sudah dikonfirmasi. Tujuan dan nomor kendaraan masih dapat diperbaiki.' : null)
-                    ->live(),
-                Forms\Components\DatePicker::make('tanggal')
-                    ->label('Tanggal')
-                    ->required()
-                    ->default(now()),
-                Forms\Components\TextInput::make('tujuan')
-                    ->label('Tujuan')
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('no_kendaraan')
-                    ->label('No. Kendaraan')
-                    ->maxLength(255),
-                Forms\Components\Select::make('status')
-                    ->label('Status')
-                    ->options([
-                        'draft' => 'Draft',
-                        'proses' => 'Proses',
-                        'selesai' => 'Selesai',
-                    ])
-                    ->required()
-                    ->default('draft'),
-                // Revisi lanjutan #15 (2026-09-23): lihat komentar lengkap
-                // di InboundOrderResource -- pola sama persis, cuma sisi
-                // Outbound (mis. truk jemput di luar jam kerja).
-                // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
-                // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
-                // (Master Tarif). 0 = tidak dipakai.
-                Forms\Components\TextInput::make('plugin_jam')
-                    ->label('Plug In (jam)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->step(0.25)
-                    ->default(0)
-                    ->helperText('Lama sumber listrik sementara dipakai. Contoh: 2,5. Isi 0 bila tidak dipakai.'),
-                Forms\Components\TextInput::make('overtime_jam')
-                    ->label('Overtime (jam)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->step(0.25)
-                    ->default(0)
-                    ->helperText('Lama proses outbound di luar jam kerja normal. Isi 0 bila tidak ada.'),
-                Forms\Components\Repeater::make('lines')
-                    ->label('Baris SKU')
-                    ->relationship()
-                    ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
+                Forms\Components\Section::make('Informasi order')
+                    ->columnSpanFull()
+                    ->description('Pelanggan, jadwal, dan tujuan pengiriman.')
+                    ->columns(['default' => 1, 'md' => 2])
                     ->schema([
-                        // Review 2 Y7 (2026-09-07): dulu cuma tampil kode
-                        // ("AYM-01"), sementara Penimbangan (layar A) sudah
-                        // tampil "AYM-01 — Ayam Fillet Beku" -- disamakan ke
-                        // versi yang lebih informatif itu (pola persis sama).
-                        Forms\Components\Select::make('product_id')
-                            ->label('Produk')
-                            ->options(function (Forms\Get $get) {
-                                $customerId = $get('../../customer_id');
-
-                                return $customerId
-                                    ? Product::query()->where('customer_id', $customerId)->get()
-                                        ->mapWithKeys(fn (Product $p) => [$p->id => "{$p->kode} — {$p->deskripsi}"])
-                                    : [];
-                            })
-                            // Render label server-side saat terkunci, tanpa
-                            // menunggu Choices/permintaan label Livewire.
-                            ->searchable(fn (Forms\Components\Select $component): bool => ! $component->isDisabled())
-                            ->required(),
-                        Forms\Components\TextInput::make('qty_diminta')
-                            ->label('Jumlah')
+                        // 'no' auto-generate di OutboundOrder::booted() (format
+                        // OUT-YYMMDD-NNNN), sama pola dengan InboundOrder.
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Pelanggan')
+                            ->relationship('customer', 'nama')
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
+                            ->helperText(fn (?OutboundOrder $record): ?string => $record?->hasConfirmedPicks()
+                                ? 'Customer dan baris SKU terkunci karena pengambilan sudah dikonfirmasi. Tujuan dan nomor kendaraan masih dapat diperbaiki.' : null)
+                            ->live(),
+                        Forms\Components\DatePicker::make('tanggal')
+                            ->label('Tanggal')
+                            ->required()
+                            ->default(now()),
+                        Forms\Components\TextInput::make('tujuan')
+                            ->label('Tujuan')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('no_kendaraan')
+                            ->label('No. Kendaraan')
+                            ->maxLength(255),
+                        Forms\Components\Select::make('status')
+                            ->label('Status')
+                            ->options([
+                                'draft' => 'Draft',
+                                'proses' => 'Proses',
+                                'selesai' => 'Selesai',
+                            ])
+                            ->required()
+                            ->default('draft'),
+                    ]),
+                Forms\Components\Section::make('Layanan tambahan')
+                    ->columnSpanFull()
+                    ->description('Durasi layanan tambahan untuk order ini.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        // Revisi lanjutan #15 (2026-09-23): lihat komentar lengkap
+                        // di InboundOrderResource -- pola sama persis, cuma sisi
+                        // Outbound (mis. truk jemput di luar jam kerja).
+                        // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
+                        // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
+                        // (Master Tarif). 0 = tidak dipakai.
+                        Forms\Components\TextInput::make('plugin_jam')
+                            ->label('Plug In (jam)')
                             ->numeric()
-                            ->minValue(0.01)
-                            ->required(),
-                        Forms\Components\Select::make('uom')
-                            ->label('Satuan')
-                            ->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])
-                            ->default('dus')
-                            ->required(),
-                    ])
-                    ->columns(3)
-                    ->minItems(1)
-                    ->required()
-                    ->addActionLabel('Tambah Baris SKU'),
+                            ->minValue(0)
+                            ->step(0.25)
+                            ->default(0)
+                            ->helperText('Lama sumber listrik sementara dipakai. Contoh: 2,5. Isi 0 bila tidak dipakai.'),
+                        Forms\Components\TextInput::make('overtime_jam')
+                            ->label('Overtime (jam)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.25)
+                            ->default(0)
+                            ->helperText('Lama proses outbound di luar jam kerja normal. Isi 0 bila tidak ada.'),
+                    ]),
+                Forms\Components\Section::make('Produk yang dipesan')
+                    ->columnSpanFull()
+                    ->description('SKU, jumlah, dan satuan barang yang akan dikeluarkan.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\Repeater::make('lines')
+                            ->columnSpanFull()
+                            ->label('Baris SKU')
+                            ->relationship()
+                            ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
+                            ->schema([
+                                // Review 2 Y7 (2026-09-07): dulu cuma tampil kode
+                                // ("AYM-01"), sementara Penimbangan (layar A) sudah
+                                // tampil "AYM-01 — Ayam Fillet Beku" -- disamakan ke
+                                // versi yang lebih informatif itu (pola persis sama).
+                                Forms\Components\Select::make('product_id')
+                                    ->label('Produk')
+                                    ->options(function (Forms\Get $get) {
+                                        $customerId = $get('../../customer_id');
+
+                                        return $customerId
+                                            ? Product::query()->where('customer_id', $customerId)->get()
+                                                ->mapWithKeys(fn (Product $p) => [$p->id => "{$p->kode} — {$p->deskripsi}"])
+                                            : [];
+                                    })
+                                    // Render label server-side saat terkunci, tanpa
+                                    // menunggu Choices/permintaan label Livewire.
+                                    ->searchable(fn (Forms\Components\Select $component): bool => ! $component->isDisabled())
+                                    ->required(),
+                                Forms\Components\TextInput::make('qty_diminta')
+                                    ->label('Jumlah')
+                                    ->numeric()
+                                    ->minValue(0.01)
+                                    ->required(),
+                                Forms\Components\Select::make('uom')
+                                    ->label('Satuan')
+                                    ->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])
+                                    ->default('dus')
+                                    ->required(),
+                            ])
+                            ->columns(['default' => 1, 'md' => 3])
+                            ->minItems(1)
+                            ->required()
+                            ->addActionLabel('Tambah Baris SKU'),
+                    ]),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('tanggal', 'desc')
+            ->emptyStateHeading('Belum ada outbound order')
+            ->emptyStateDescription('Buat order untuk menentukan pelanggan, tujuan, dan barang yang akan dikirim.')
             ->columns([
                 Tables\Columns\TextColumn::make('no')
                     ->label('No. Order')
@@ -177,6 +199,7 @@ class OutboundOrderResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')
                     ->label('Pelanggan')
+                    ->wrap()
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tanggal')
@@ -189,12 +212,16 @@ class OutboundOrderResource extends Resource
                     ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tujuan')
+                    ->limit(32)
+                    ->tooltip(fn (OutboundOrder $record): ?string => $record->tujuan)
+                    ->toggleable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('no_kendaraan')
                     ->label('No. Kendaraan')
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->searchable(),
                 Tables\Columns\TextColumn::make('lines_count')
-                    ->label('Jml Baris')
+                    ->label('Baris SKU')
                     ->counts('lines')
                     ->numeric(),
                 Tables\Columns\TextColumn::make('status')
@@ -235,18 +262,25 @@ class OutboundOrderResource extends Resource
             ->actions([
                 Tables\Actions\Action::make('pickList')
                     ->label('Pick List')
+                    ->button()
+                    ->outlined()
                     ->icon('heroicon-o-clipboard-document-check')
                     ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
-                CompanyIdentityWarning::confirmBeforePrint(
-                    Tables\Actions\Action::make('cetakSuratJalan')
-                        ->label('Cetak Surat Jalan')
-                        ->icon('heroicon-o-printer')
-                        ->color('gray')
-                        ->url(fn (OutboundOrder $record) => route('outbound-orders.delivery-note', $record))
-                        ->openUrlInNewTab()
-                ),
                 Tables\Actions\EditAction::make(),
-                GuardedDelete::action(),
+                Tables\Actions\ActionGroup::make([
+                    CompanyIdentityWarning::confirmBeforePrint(
+                        Tables\Actions\Action::make('cetakSuratJalan')
+                            ->label('Cetak Surat Jalan')
+                            ->icon('heroicon-o-printer')
+                            ->color('gray')
+                            ->url(fn (OutboundOrder $record) => route('outbound-orders.delivery-note', $record))
+                            ->openUrlInNewTab()
+                    ),
+                    GuardedDelete::action(),
+                ])
+                    ->label('Aksi lainnya')
+                    ->tooltip('Aksi lainnya')
+                    ->extraAttributes(['aria-label' => 'Aksi lainnya']),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

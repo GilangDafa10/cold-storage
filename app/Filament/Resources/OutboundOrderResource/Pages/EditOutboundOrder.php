@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\OutboundOrderResource\Pages;
 
+use App\Filament\Pages\PickList;
 use App\Filament\Resources\OutboundOrderResource;
 use App\Services\OutboundOrderEditService;
 use Filament\Actions;
@@ -13,7 +14,14 @@ use Illuminate\Validation\ValidationException;
 
 class EditOutboundOrder extends EditRecord
 {
+    protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
+
     protected static string $resource = OutboundOrderResource::class;
+
+    public function getSubheading(): string
+    {
+        return 'Periksa detail pengiriman. Pelanggan dan baris SKU terkunci setelah pengambilan dikonfirmasi.';
+    }
 
     public function save(bool $shouldRedirect = true, bool $shouldSendSavedNotification = true): void
     {
@@ -52,6 +60,10 @@ class EditOutboundOrder extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('pickList')
+                ->label('Buka Pick List')
+                ->icon('heroicon-o-clipboard-document-check')
+                ->url(fn () => PickList::getUrl(['outboundOrderId' => $this->getRecord()->id])),
             Actions\DeleteAction::make(),
         ];
     }

@@ -101,122 +101,146 @@ class InvoiceResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\Placeholder::make('no')
-                    ->label('No. Invoice')
-                    ->content(fn (?Invoice $record) => $record?->no),
-                // Review #1 T-6 (2026-09-02): dulu tidak ditampilkan sama
-                // sekali di form -- read-only (bukan Select) karena metode
-                // dipatok saat generate dari rate_cards pelanggan, mengubahnya
-                // di sini akan membuat metode form tidak sinkron dengan cara
-                // baris-baris invoice_lines sudah dihitung.
-                Forms\Components\Placeholder::make('metode')
-                    ->label('Metode')
-                    ->content(fn (?Invoice $record) => $record?->metode),
-                Forms\Components\Select::make('customer_id')
-                    ->label('Pelanggan')
-                    ->relationship('customer', 'nama')
-                    ->disabled()
-                    ->dehydrated(),
-                Forms\Components\DatePicker::make('periode_awal')
-                    ->label('Periode Awal')
-                    ->required(),
-                Forms\Components\DatePicker::make('periode_akhir')
-                    ->label('Periode Akhir')
-                    ->required(),
-                // Review 3 P2 (2026-09-08): field baru -- tanggal jatuh
-                // tempo PEMBAYARAN, beda dari periode_akhir (akhir periode
-                // BILLING yang ditagih). Default-nya sama dengan periode_akhir
-                // (InvoiceGenerationService, zero grace period yang
-                // diasumsikan) -- admin bisa ubah manual di sini kalau
-                // kesepakatan pembayaran dengan customer beda. Dipakai
-                // Laporan Piutang buat hitung umur piutang (lihat
-                // Invoice::umurPiutangHari()), TIDAK PERNAH lagi negatif.
-                Forms\Components\DatePicker::make('jatuh_tempo')
-                    ->label('Tanggal Jatuh Tempo')
-                    ->helperText('Dipakai Laporan Piutang untuk hitung umur piutang. Default sama dengan Periode Akhir, bisa diubah kalau kesepakatan pembayaran dengan pelanggan ini beda.'),
-                // Review #1 T-6: Subtotal dulu tidak ditampilkan -- read-only
-                // (dihitung Invoice::recalculateTotals() dari SUM(invoice_lines.jumlah),
-                // bukan field yang diisi manual).
-                Forms\Components\Placeholder::make('subtotal')
-                    ->label('Subtotal')
-                    ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->subtotal, 0, ',', '.') : null),
-                // Review 2 O9 (2026-09-07, keputusan user: nominal Rp):
-                // prd.md §9.2 "Admin bisa tambah baris manual ... dan beri
-                // diskon" -- field diskon-nya sendiri belum pernah ada
-                // sebelum ini (bisa diakali baris manual bernilai negatif,
-                // tapi itu bukan yang diminta & rawan salah input).
-                // Dikurangkan dari subtotal SEBELUM ppn (lihat
-                // Invoice::recalculateTotals()). Pola sama persis field
-                // ppn di bawah (live + afterStateUpdated).
-                Forms\Components\TextInput::make('diskon')
-                    ->label('Diskon (Rp)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->default(0)
-                    ->helperText('Nominal Rupiah, dikurangkan dari subtotal. Kosongkan bila tidak ada diskon.')
-                    ->live()
-                    // Revisi C1: diskon hanya bisa diubah saat Draft (UI + sisi simpan).
-                    ->disabled(fn (?Invoice $record) => $record && ! $record->isDraft())
-                    ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
-                        if ($record && $record->isDraft()) {
-                            $record->update(['diskon' => $state]);
-                            $record->recalculateTotals();
-                            $set('ppn', (float) $record->fresh()->ppn);
-                        }
-                    }),
-                // Revisi P2-3 (spek 9.9): PPN otomatis = tarif x DPP Nilai
-                // Lain (faktor x (subtotal - diskon)), snapshot tarif tersimpan
-                // per invoice. Toggle & override manual HANYA untuk draft --
-                // invoice terbit/lunas terkunci (tidak bisa dimatikan/diubah
-                // manual), tapi tetap dihitung ulang memakai snapshot-nya
-                // sendiri kalau barisnya berubah (tidak terpengaruh Pengaturan).
-                Forms\Components\Toggle::make('ppn_auto')
-                    ->label('Hitung PPN otomatis')
-                    ->helperText('Matikan untuk invoice tanpa PPN atau PPN manual (hanya bisa saat Draft).')
-                    ->disabled(fn (?Invoice $record) => $record && $record->status !== 'draft')
-                    ->live()
-                    ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
-                        if (! $record || ! $record->isDraft()) {
-                            return;
-                        }
+                Forms\Components\Section::make('Identitas invoice')
+                    ->columnSpanFull()
+                    ->description('Nomor tagihan dan pelanggan yang ditagih.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\Placeholder::make('no')
+                            ->label('No. Invoice')
+                            ->content(fn (?Invoice $record) => $record?->no),
+                        // Review #1 T-6 (2026-09-02): dulu tidak ditampilkan sama
+                        // sekali di form -- read-only (bukan Select) karena metode
+                        // dipatok saat generate dari rate_cards pelanggan, mengubahnya
+                        // di sini akan membuat metode form tidak sinkron dengan cara
+                        // baris-baris invoice_lines sudah dihitung.
+                        Forms\Components\Placeholder::make('metode')
+                            ->label('Metode')
+                            ->content(fn (?Invoice $record) => $record?->metode),
+                        Forms\Components\Select::make('customer_id')
+                            ->label('Pelanggan')
+                            ->relationship('customer', 'nama')
+                            ->disabled()
+                            ->dehydrated(),
+                    ]),
+                Forms\Components\Section::make('Periode & jatuh tempo')
+                    ->columnSpanFull()
+                    ->description('Periode pencatatan dan batas waktu pembayaran.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\DatePicker::make('periode_awal')
+                            ->label('Periode Awal')
+                            ->required(),
+                        Forms\Components\DatePicker::make('periode_akhir')
+                            ->label('Periode Akhir')
+                            ->required(),
+                        // Review 3 P2 (2026-09-08): field baru -- tanggal jatuh
+                        // tempo PEMBAYARAN, beda dari periode_akhir (akhir periode
+                        // BILLING yang ditagih). Default-nya sama dengan periode_akhir
+                        // (InvoiceGenerationService, zero grace period yang
+                        // diasumsikan) -- admin bisa ubah manual di sini kalau
+                        // kesepakatan pembayaran dengan customer beda. Dipakai
+                        // Laporan Piutang buat hitung umur piutang (lihat
+                        // Invoice::umurPiutangHari()), TIDAK PERNAH lagi negatif.
+                        Forms\Components\DatePicker::make('jatuh_tempo')
+                            ->label('Tanggal Jatuh Tempo')
+                            ->helperText('Dipakai Laporan Piutang untuk hitung umur piutang. Default sama dengan Periode Akhir, bisa diubah kalau kesepakatan pembayaran dengan pelanggan ini beda.'),
+                    ]),
+                Forms\Components\Section::make('Ringkasan tagihan')
+                    ->columnSpanFull()
+                    ->description('Subtotal, diskon, pajak, dan total invoice.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        // Review #1 T-6: Subtotal dulu tidak ditampilkan -- read-only
+                        // (dihitung Invoice::recalculateTotals() dari SUM(invoice_lines.jumlah),
+                        // bukan field yang diisi manual).
+                        Forms\Components\Placeholder::make('subtotal')
+                            ->label('Subtotal')
+                            ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->subtotal, 0, ',', '.') : null),
+                        // Review 2 O9 (2026-09-07, keputusan user: nominal Rp):
+                        // prd.md §9.2 "Admin bisa tambah baris manual ... dan beri
+                        // diskon" -- field diskon-nya sendiri belum pernah ada
+                        // sebelum ini (bisa diakali baris manual bernilai negatif,
+                        // tapi itu bukan yang diminta & rawan salah input).
+                        // Dikurangkan dari subtotal SEBELUM ppn (lihat
+                        // Invoice::recalculateTotals()). Pola sama persis field
+                        // ppn di bawah (live + afterStateUpdated).
+                        Forms\Components\TextInput::make('diskon')
+                            ->label('Diskon (Rp)')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->helperText('Nominal Rupiah, dikurangkan dari subtotal. Kosongkan bila tidak ada diskon.')
+                            ->live()
+                            // Revisi C1: diskon hanya bisa diubah saat Draft (UI + sisi simpan).
+                            ->disabled(fn (?Invoice $record) => $record && ! $record->isDraft())
+                            ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
+                                if ($record && $record->isDraft()) {
+                                    $record->update(['diskon' => $state]);
+                                    $record->recalculateTotals();
+                                    $set('ppn', (float) $record->fresh()->ppn);
+                                }
+                            }),
+                        // Revisi P2-3 (spek 9.9): PPN otomatis = tarif x DPP Nilai
+                        // Lain (faktor x (subtotal - diskon)), snapshot tarif tersimpan
+                        // per invoice. Toggle & override manual HANYA untuk draft --
+                        // invoice terbit/lunas terkunci (tidak bisa dimatikan/diubah
+                        // manual), tapi tetap dihitung ulang memakai snapshot-nya
+                        // sendiri kalau barisnya berubah (tidak terpengaruh Pengaturan).
+                        Forms\Components\Toggle::make('ppn_auto')
+                            ->label('Hitung PPN otomatis')
+                            ->helperText('Matikan untuk invoice tanpa PPN atau PPN manual (hanya bisa saat Draft).')
+                            ->disabled(fn (?Invoice $record) => $record && $record->status !== 'draft')
+                            ->live()
+                            ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
+                                if (! $record || ! $record->isDraft()) {
+                                    return;
+                                }
 
-                        $record->update($state
-                            ? $record->snapshotPpnFromSetting()
-                            : ['ppn_auto' => false, 'ppn' => 0]);
-                        $record->recalculateTotals();
-                        $set('ppn', (float) $record->fresh()->ppn);
-                    }),
-                Forms\Components\TextInput::make('ppn')
-                    ->label('PPN (Rp)')
-                    ->numeric()
-                    ->default(0)
-                    ->helperText(fn (?Invoice $record) => $record?->ppn_auto
-                        ? 'Otomatis: '.number_format((float) $record->ppn_rate, 2, ',', '.').'% x DPP Nilai Lain ('.$record->dpp_numerator.'/'.$record->dpp_denominator.' x (subtotal - diskon)), dibulatkan rupiah penuh.'
-                        : 'PPN manual. Kosongkan (0) bila invoice tidak dikenakan PPN.')
-                    ->disabled(fn (?Invoice $record) => $record && ($record->ppn_auto || $record->status !== 'draft'))
-                    ->dehydrated(false)
-                    ->live()
-                    ->afterStateUpdated(function (?Invoice $record, $state) {
-                        if ($record && ! $record->ppn_auto && $record->status === 'draft') {
-                            $record->update(['ppn' => $state]);
-                            $record->recalculateTotals();
-                        }
-                    }),
-                Forms\Components\Placeholder::make('total')
-                    ->label('Total')
-                    ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->total, 0, ',', '.') : null),
-                // Revisi C1: hanya transisi yang sah -- maju satu langkah;
-                // membuka kembali (mundur) hanya Supervisor. Divalidasi juga
-                // di sisi simpan (EditInvoice), bukan cuma opsi form ini.
-                Forms\Components\Select::make('status')
-                    ->label('Status')
-                    ->options(fn (?Invoice $record) => $record
-                        ? $record->statusOptionsFor(auth()->user())
-                        : ['draft' => 'Draft'])
-                    ->helperText(fn (?Invoice $record) => $record && ! $record->isDraft()
-                        ? 'Invoice sudah Terbit/Lunas: baris & diskon terkunci. Membuka kembali (mundur) hanya oleh Supervisor.'
-                        : null)
-                    ->required(),
+                                $record->update($state
+                                    ? $record->snapshotPpnFromSetting()
+                                    : ['ppn_auto' => false, 'ppn' => 0]);
+                                $record->recalculateTotals();
+                                $set('ppn', (float) $record->fresh()->ppn);
+                            }),
+                        Forms\Components\TextInput::make('ppn')
+                            ->label('PPN (Rp)')
+                            ->numeric()
+                            ->default(0)
+                            ->helperText(fn (?Invoice $record) => $record?->ppn_auto
+                                ? 'Otomatis: '.number_format((float) $record->ppn_rate, 2, ',', '.').'% x DPP Nilai Lain ('.$record->dpp_numerator.'/'.$record->dpp_denominator.' x (subtotal - diskon)), dibulatkan rupiah penuh.'
+                                : 'PPN manual. Kosongkan (0) bila invoice tidak dikenakan PPN.')
+                            ->disabled(fn (?Invoice $record) => $record && ($record->ppn_auto || $record->status !== 'draft'))
+                            ->dehydrated(false)
+                            ->live()
+                            ->afterStateUpdated(function (?Invoice $record, $state) {
+                                if ($record && ! $record->ppn_auto && $record->status === 'draft') {
+                                    $record->update(['ppn' => $state]);
+                                    $record->recalculateTotals();
+                                }
+                            }),
+                        Forms\Components\Placeholder::make('total')
+                            ->label('Total')
+                            ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->total, 0, ',', '.') : null),
+                    ]),
+                Forms\Components\Section::make('Status invoice')
+                    ->columnSpanFull()
+                    ->description('Kelola status sesuai hak akses dan tahap penagihan.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        // Revisi C1: hanya transisi yang sah -- maju satu langkah;
+                        // membuka kembali (mundur) hanya Supervisor. Divalidasi juga
+                        // di sisi simpan (EditInvoice), bukan cuma opsi form ini.
+                        Forms\Components\Select::make('status')
+                            ->label('Status')
+                            ->options(fn (?Invoice $record) => $record
+                                ? $record->statusOptionsFor(auth()->user())
+                                : ['draft' => 'Draft'])
+                            ->helperText(fn (?Invoice $record) => $record && ! $record->isDraft()
+                                ? 'Invoice sudah Terbit/Lunas: baris & diskon terkunci. Membuka kembali (mundur) hanya oleh Supervisor.'
+                                : null)
+                            ->required(),
+                    ]),
             ]);
     }
 

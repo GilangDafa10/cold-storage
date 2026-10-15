@@ -45,32 +45,38 @@ class CageAssetResource extends Resource
     {
         return $form
             ->schema([
-                // Kode & barcode SENGAJA tidak ada di form -- selalu
-                // digenerate otomatis (CageAssetIdGenerator), tidak pernah
-                // diketik manual (konsisten dengan Cage ID lama yang juga
-                // tidak pernah diinput manual).
-                Forms\Components\Select::make('pallet_type_id')
-                    ->label('Jenis Palet')
-                    ->relationship('palletType', 'nama')
-                    ->getOptionLabelFromRecordUsing(fn (PalletType $pt) => $pt->letter_prefix
-                        ? "{$pt->nama} (kode: {$pt->letter_prefix}, tare {$pt->tare_kg} kg)"
-                        : "{$pt->nama} — BELUM ada kode huruf, isi dulu di Master Jenis Palet"
-                    )
-                    ->disableOptionWhen(fn (PalletType $pt) => ! $pt->letter_prefix)
-                    ->searchable()
-                    ->required()
-                    ->disabledOn('edit')
-                    ->helperText('Kode huruf & tare ikut dari jenis palet ini. Tidak bisa diubah setelah aset dibuat.'),
-                Forms\Components\Select::make('kondisi')
-                    ->label('Kondisi')
-                    ->options(CageAssetKondisi::options())
-                    ->default(CageAssetKondisi::BAIK->value)
-                    ->required()
-                    ->helperText('Hanya kondisi Baik yang bisa dipakai untuk inbound baru. Cage Rusak/Perbaikan yang sedang berisi tetap aman — isinya tidak terpengaruh.'),
-                Forms\Components\TextInput::make('nomor_lama')
-                    ->label('Nomor Lama (opsional)')
-                    ->helperText('Untuk traceability — nomor Excel/manual lama sebelum migrasi ke sistem ini.')
-                    ->maxLength(255),
+                Forms\Components\Section::make('Identitas cage')
+                    ->columnSpanFull()
+                    ->description('Jenis palet, kondisi fisik, dan nomor referensi aset.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        // Kode & barcode SENGAJA tidak ada di form -- selalu
+                        // digenerate otomatis (CageAssetIdGenerator), tidak pernah
+                        // diketik manual (konsisten dengan Cage ID lama yang juga
+                        // tidak pernah diinput manual).
+                        Forms\Components\Select::make('pallet_type_id')
+                            ->label('Jenis Palet')
+                            ->relationship('palletType', 'nama')
+                            ->getOptionLabelFromRecordUsing(fn (PalletType $pt) => $pt->letter_prefix
+                                ? "{$pt->nama} (kode: {$pt->letter_prefix}, tare {$pt->tare_kg} kg)"
+                                : "{$pt->nama} — BELUM ada kode huruf, isi dulu di Master Jenis Palet"
+                            )
+                            ->disableOptionWhen(fn (PalletType $pt) => ! $pt->letter_prefix)
+                            ->searchable()
+                            ->required()
+                            ->disabledOn('edit')
+                            ->helperText('Kode huruf & tare ikut dari jenis palet ini. Tidak bisa diubah setelah aset dibuat.'),
+                        Forms\Components\Select::make('kondisi')
+                            ->label('Kondisi')
+                            ->options(CageAssetKondisi::options())
+                            ->default(CageAssetKondisi::BAIK->value)
+                            ->required()
+                            ->helperText('Hanya kondisi Baik yang bisa dipakai untuk inbound baru. Cage Rusak/Perbaikan yang sedang berisi tetap aman — isinya tidak terpengaruh.'),
+                        Forms\Components\TextInput::make('nomor_lama')
+                            ->label('Nomor Lama (opsional)')
+                            ->helperText('Untuk traceability — nomor Excel/manual lama sebelum migrasi ke sistem ini.')
+                            ->maxLength(255),
+                    ]),
             ]);
     }
 

@@ -47,45 +47,63 @@ class CustomerResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('kode')
-                    ->label('Kode Customer')
-                    ->required()
-                    ->maxLength(255)
-                    ->unique(ignoreRecord: true),
-                Forms\Components\TextInput::make('nama')
-                    ->label('Nama')
-                    ->required()
-                    ->maxLength(255),
-                Forms\Components\Textarea::make('alamat')
-                    ->columnSpanFull(),
-                Forms\Components\TextInput::make('npwp')
-                    ->label('NPWP')
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('pic')
-                    ->label('PIC')
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('telp')
-                    ->label('Telepon')
-                    ->tel()
-                    ->maxLength(255),
-                // Billing C6: biaya Plug In / Overtime / Handling In-Out sekarang tarif bertipe
-                // Transaction di Master Tarif (per customer), bukan kolom di form ini.
-                // Billing C5 (KB3): default pricing type untuk cage BARU customer ini
-                // (dipilih per cage saat Penimbangan). Hanya tipe storage yang sudah
-                // punya rate card customer ini.
-                Forms\Components\Select::make('default_pricing_type_id')
-                    ->label('Pricing Type Default (Storage)')
-                    ->options(fn (?Customer $record) => $record
-                        ? $record->storagePricingTypes()->pluck('nama', 'id')->all()
-                        : [])
-                    ->placeholder('Belum dipilih')
-                    ->helperText('Cage baru customer ini otomatis memakai tipe ini di Penimbangan (bisa diganti per cage). Hanya tipe yang sudah punya tarif untuk customer ini yang tampil — atur tarif dulu di Master Tarif.'),
-                Forms\Components\Select::make('fifo_mode')
-                    ->label('Urutan Pengambilan Otomatis')
-                    ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $m) => [$m->value => $m->label()]))
-                    ->default(FifoMode::CALENDAR_WEEK->value)
-                    ->required()
-                    ->helperText('Default pelanggan. Produk dapat memiliki override sendiri; jika kosong, aturan ini yang digunakan.'),
+                Forms\Components\Section::make('Identitas pelanggan')
+                    ->columnSpanFull()
+                    ->description('Kode, nama, alamat, dan identitas perpajakan.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\TextInput::make('kode')
+                            ->label('Kode Customer')
+                            ->required()
+                            ->maxLength(255)
+                            ->unique(ignoreRecord: true),
+                        Forms\Components\TextInput::make('nama')
+                            ->label('Nama')
+                            ->required()
+                            ->maxLength(255),
+                        Forms\Components\Textarea::make('alamat')
+                            ->columnSpanFull(),
+                        Forms\Components\TextInput::make('npwp')
+                            ->label('NPWP')
+                            ->maxLength(255),
+                    ]),
+                Forms\Components\Section::make('Kontak pelanggan')
+                    ->columnSpanFull()
+                    ->description('Penanggung jawab dan nomor yang dapat dihubungi.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Forms\Components\TextInput::make('pic')
+                            ->label('PIC')
+                            ->maxLength(255),
+                        Forms\Components\TextInput::make('telp')
+                            ->label('Telepon')
+                            ->tel()
+                            ->maxLength(255),
+                    ]),
+                Forms\Components\Section::make('Aturan operasional')
+                    ->columnSpanFull()
+                    ->description('Tarif bawaan dan urutan pengambilan barang.')
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        // Billing C6: biaya Plug In / Overtime / Handling In-Out sekarang tarif bertipe
+                        // Transaction di Master Tarif (per customer), bukan kolom di form ini.
+                        // Billing C5 (KB3): default pricing type untuk cage BARU customer ini
+                        // (dipilih per cage saat Penimbangan). Hanya tipe storage yang sudah
+                        // punya rate card customer ini.
+                        Forms\Components\Select::make('default_pricing_type_id')
+                            ->label('Pricing Type Default (Storage)')
+                            ->options(fn (?Customer $record) => $record
+                                ? $record->storagePricingTypes()->pluck('nama', 'id')->all()
+                                : [])
+                            ->placeholder('Belum dipilih')
+                            ->helperText('Cage baru customer ini otomatis memakai tipe ini di Penimbangan (bisa diganti per cage). Hanya tipe yang sudah punya tarif untuk customer ini yang tampil — atur tarif dulu di Master Tarif.'),
+                        Forms\Components\Select::make('fifo_mode')
+                            ->label('Urutan Pengambilan Otomatis')
+                            ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $m) => [$m->value => $m->label()]))
+                            ->default(FifoMode::CALENDAR_WEEK->value)
+                            ->required()
+                            ->helperText('Default pelanggan. Produk dapat memiliki override sendiri; jika kosong, aturan ini yang digunakan.'),
+                    ]),
             ]);
     }
 

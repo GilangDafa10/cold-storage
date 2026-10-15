@@ -139,15 +139,19 @@ class LaporanOkupansiTest extends TestCase
      * (dicek literal ke public/css/filament/filament/app.css) -- yang
      * ADA cuma `.grid{display:grid}` TANPA grid-template-columns apa
      * pun, jadi browser otomatis satu kolom implisit. Diganti inline
-     * style (grid-template-columns langsung). Test ini pastikan pola
-     * lama tidak balik lagi & style baru benar-benar ada di HTML.
+     * style, lalu dipindah ke CSS panel yang dibangun Vite. Pastikan
+     * class ringkasan memiliki grid responsif di aset yang benar-benar dimuat.
      */
-    public function test_summary_cards_use_working_inline_grid_not_dead_tailwind_classes(): void
+    public function test_summary_cards_use_the_compiled_responsive_grid(): void
     {
         $response = $this->get(LaporanOkupansi::getUrl());
 
         $response->assertOk();
-        $response->assertSee('grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))', false);
+        $response->assertSee('class="wms-report-summary"', false);
+        $this->assertMatchesRegularExpression(
+            '/\.wms-report-summary\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,11rem\),1fr\)\)/',
+            $this->compiledPanelCss(),
+        );
         $response->assertDontSee('grid grid-cols-2 gap-4 md:grid-cols-5', false);
     }
 
