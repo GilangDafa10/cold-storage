@@ -68,9 +68,9 @@ class AdminPanelProvider extends PanelProvider
             // markup + palet warnanya (sama persis dengan ->colors() di
             // bawah, bukan warna baru).
             ->login(Login::class)
-            // Video reference (2026-10-15): purple identity; semantic colors stay unchanged.
+            // PT Kent logo green is the brand accent; semantic status colors stay unchanged.
             ->colors([
-                'primary' => Color::hex('#7543F5'),
+                'primary' => Color::hex('#064635'),
                 'success' => Color::Emerald,
                 'warning' => Color::Amber,
                 'danger' => Color::Red,

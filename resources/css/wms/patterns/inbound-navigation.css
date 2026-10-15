@@ -1,9 +1,9 @@
 .wms-inbound-screen .wms-inbound-nav { max-width: none; }
 .wms-inbound-screen .wms-inbound-nav .fi-tabs { justify-content: start; grid-template-columns: repeat(var(--inbound-tab-count), minmax(0, 1fr)); gap: var(--wms-space-1); padding: var(--wms-space-1); background: var(--wms-panel); border: 1px solid var(--wms-line); border-radius: var(--wms-radius-md); box-shadow: none; }
 .wms-inbound-screen .wms-inbound-nav .fi-tabs-item { border: 0; border-radius: var(--wms-radius-control); color: var(--wms-text-subtle); background: transparent; }
-.wms-inbound-screen .wms-inbound-nav .fi-tabs-item:hover { background: #f5f3fa; }
-.wms-inbound-screen .wms-inbound-nav .fi-tabs-item.fi-active { background: var(--wms-selected); color: var(--wms-purple-ink); }
-.wms-inbound-screen .wms-inbound-nav .fi-tabs-item.fi-active .fi-tabs-item-label { color: var(--wms-purple-ink); }
+.wms-inbound-screen .wms-inbound-nav .fi-tabs-item:hover { background: var(--wms-highlight-hover); }
+.wms-inbound-screen .wms-inbound-nav .fi-tabs-item.fi-active { background: var(--wms-selected); color: var(--wms-brand-ink); }
+.wms-inbound-screen .wms-inbound-nav .fi-tabs-item.fi-active .fi-tabs-item-label { color: var(--wms-brand-ink); }
 .wms-inbound-screen .wms-inbound-nav .fi-tabs-item-label { font-size: var(--wms-text-base); line-height: 1.5; }
 
 @media (min-width: 1024px) {

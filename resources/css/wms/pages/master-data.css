@@ -5,7 +5,7 @@
 .wms-master-overview > div { min-width: 0; padding: var(--wms-space-5); border: 1px solid var(--wms-line); border-radius: var(--wms-radius-panel); background: var(--wms-panel); }
 .wms-master-overview .wms-master-count { background: var(--wms-surface-highlight); border-color: var(--wms-highlight-border); }
 .wms-master-count > span, .wms-master-context h2 { display: block; color: var(--wms-text-subtle); font-size: var(--wms-text-sm); font-weight: 600; margin-bottom: var(--wms-space-2); }
-.wms-master-count strong { color: var(--wms-purple-ink); font-size: var(--wms-title-lg); font-weight: 600; line-height: 1.3; letter-spacing: -0.035em; }
+.wms-master-count strong { color: var(--wms-brand-ink); font-size: var(--wms-title-lg); font-weight: 600; line-height: 1.3; letter-spacing: -0.035em; }
 .wms-master-overview p { color: var(--wms-text-strong); font-size: var(--wms-text-base); line-height: 1.7; }
 .wms-master-count p { margin-top: var(--wms-space-2); color: var(--wms-muted); font-size: var(--wms-text-sm); }
 .wms-master-screen .fi-ta-header-actions { flex-wrap: wrap; gap: var(--wms-space-2); }

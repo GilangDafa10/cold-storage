@@ -35,7 +35,7 @@ Tidak ada fitur AI assistant, mode offline, atau integrasi perangkat baru.
 
 Nama PT Kent Coldstorage Jakarta dan logo public/images/logo-pt-kent.png
 dipertahankan. Pengguna menyetujui referensi video untuk Home, header, dan
-sidebar: tampilan terang, sidebar ramping/collapsible, aksen ungu, responsif.
+sidebar: tampilan terang, sidebar ramping/collapsible, aksen hijau sesuai logo PT Kent, responsif.
 Pola visual ini juga diterapkan ke halaman transaksi, Master Data, Laporan,
 Pengaturan, dan Login pada revisi lanjutan 15 Oktober 2026. Aturan bisnis dan
 hak akses dipertahankan.

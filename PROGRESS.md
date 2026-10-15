@@ -9,6 +9,27 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Identitas hijau sesuai logo — 2026-10-16 (Bersama)
+
+- [x] Atas konfirmasi user, aksen ungu diganti hijau tua `#064635` yang
+  selaras logo PT Kent, dengan ink `#04392b` dan latar aktif hijau muda.
+  Token warna bernama brand menggantikan token purple pada seluruh CSS
+  Home, transaksi, laporan, pengaturan, master data, Cage dan aktivitas.
+- [x] Warna primer Filament, fokus input, menu/tab aktif, grafik yang semula
+  ungu, panel foto Login, serta tombol pemulihan sesi ikut diperbarui.
+  Warna danger/warning/success/info dan seri grafik pembanding tetap.
+  Layout, alur operasional, data, serta template cetak tidak diubah.
+- [x] Build Vite, 3 suite frontend, 85 test PHP / 344 assertion, Pint dan
+  diff check lulus. Test frontend memverifikasi kontras tombol brand/warning
+  dan teks pada latar aktif minimal 4,5:1. Browser: 64 pemeriksaan di 1440px/
+  390px mencakup Login, fokus, Home/grafik dan seluruh modul; token primer
+  hijau serta status merah/kuning/sukses diverifikasi di setiap halaman,
+  tanpa overflow/pageerror. Preview memakai SQLite terpisah.
+- [x] Deployment in-place selesai: config/route/view cache dibangun ulang,
+  health lokal dan URL publik HTTP 200; aset `admin-BQI_eMod.css` dan palet
+  primer hijau terverifikasi dari production. PM2 tetap berjalan; perubahan
+  deploy.sh yang sudah ada tetap di luar commit UI.
+
 ## Revisi khusus Log Aktivitas & Cage — 2026-10-16 (Bersama)
 
 - [x] Log Aktivitas: konteks penelusuran/jumlah hasil seluruh filter dan

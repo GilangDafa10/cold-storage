@@ -2,9 +2,9 @@
 name: "PT Kent Coldstorage Jakarta"
 description: "Light logistics workspace for Home, operations, master data, reports, settings, and login."
 colors:
-  primary: "#7543f5"
-  primary-ink: "#6030ce"
-  selected: "#eee8ff"
+  primary: "#064635"
+  primary-ink: "#04392b"
+  selected: "#e7f3ec"
   canvas: "#f6f7fa"
   panel: "#ffffff"
   ink: "#20212a"
@@ -14,7 +14,7 @@ colors:
   navigation-text: "#505465"
   navigation-hover: "#e8e9f0"
   field: "#f8f9fb"
-  attention: "#faf9ff"
+  attention: "#f5faf7"
 typography:
   headline:
     fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
@@ -101,25 +101,25 @@ components:
 
 **Creative North Star: "Light logistics workspace"**
 
-The implemented Home and shared shell follow the user's logistics dashboard video: cool light surfaces, a restrained purple accent, compact operational facts, and a slim collapsible navigation rail. Fine borders and clear typography carry the hierarchy.
+The implemented Home and shared shell follow the user's logistics dashboard video: cool light surfaces, a restrained logo-green accent, compact operational facts, and a slim collapsible navigation rail. Fine borders and clear typography carry the hierarchy.
 
 The original Home and shared header/sidebar design now also supplies the visual vocabulary for transaction forms, master data, reports, settings, and login. Preserve the existing company logo and Indonesian interface; the design must retain the distinction between period-based activity and current stock snapshots.
 
 **Key Characteristics:**
 
-- Cool canvas, white panels, purple selection.
+- Cool canvas, white panels, green selection.
 - Compact sans-serif labels and tabular operational numbers.
 - Flat panels with fine borders and rounded outer corners.
 - Native collapsible rail on desktop and drawer on smaller screens.
 
 ## Colors
 
-The palette combines a purple identity with cool neutrals; operational status colors keep their existing semantic meaning.
+The palette combines a logo-green identity with cool neutrals; operational status colors keep their existing semantic meaning.
 
 ### Primary
 
-- **Logistics Purple** (`primary`): selected period buttons, keyboard outlines, caret, and primary visual identity.
-- **Deep Purple Ink** (`primary-ink`): active navigation labels/icons and the current breadcrumb.
+- **PT Kent Green** (`primary`): selected period buttons, keyboard outlines, caret, and primary visual identity.
+- **Deep Green Ink** (`primary-ink`): active navigation labels/icons and the current breadcrumb.
 - **Selected Lavender** (`selected`): the active navigation surface.
 
 ### Neutral
@@ -136,7 +136,7 @@ The palette combines a purple identity with cool neutrals; operational status co
 
 Filament retains Emerald success, Amber warning, Red danger, Cyan info, and Slate neutral scales. Chart series and status indicators may use those semantic colors; they are not additional brand accents.
 
-**The Meaning Before Accent Rule.** Keep status and chart-series distinctions meaningful; purple identifies selection and the workspace rather than replacing every operational color.
+**The Meaning Before Accent Rule.** Keep status and chart-series distinctions meaningful; green identifies selection and the workspace rather than replacing every operational color.
 
 ## Typography
 
@@ -167,11 +167,11 @@ Below (1024px), navigation becomes a drawer of width `min(20rem, 85vw)` and the 
 
 ## Elevation & Depth
 
-Home panels, summary cells, period controls, sidebar, and header are flat with no box shadow. White surfaces against the cool canvas, fine borders, and the lavender attention wash distinguish regions. Inherited Filament overlay behavior remains native; the shared existing sticky table-action edge shadow is a functional scroll cue, not the resting Home card style.
+Home panels, summary cells, period controls, sidebar, and header are flat with no box shadow. White surfaces against the cool canvas, fine borders, and the pale green attention wash distinguish regions. Inherited Filament overlay behavior remains native; the shared existing sticky table-action edge shadow is a functional scroll cue, not the resting Home card style.
 
 **The Flat Panel Rule.** Use tonal surfaces and fine borders for resting Home panels; keep their shadows off.
 
-Keyboard focus uses a purple outline (2px) with an offset (3px), including the visible label for the hidden period radio. Reduced-motion preferences remove sidebar and main-container transitions.
+Keyboard focus uses a green outline (2px) with an offset (3px), including the visible label for the hidden period radio. Reduced-motion preferences remove sidebar and main-container transitions.
 
 ## Shapes
 
@@ -181,7 +181,7 @@ Panels use the large outer radius; summary cells meet with square internal corne
 
 ### Period buttons
 
-Compact text controls inside a white bordered segmented group. Selected options are purple with white text; idle options are transparent with navigation-slate text. Each option has a minimum height (2.25rem), uses the native required radio state, and shows the shared keyboard outline. Keep selected and idle variants distinct; this pattern records Home's period filter rather than restyling all transaction actions.
+Compact text controls inside a white bordered segmented group. Selected options are green with white text; idle options are transparent with navigation-slate text. Each option has a minimum height (2.25rem), uses the native required radio state, and shows the shared keyboard outline. Keep selected and idle variants distinct; this pattern records Home's period filter rather than restyling all transaction actions.
 
 ### Search
 
@@ -189,7 +189,7 @@ The shared global-search input sits on the field surface with a fine border and 
 
 ### Navigation
 
-Idle labels/icons are muted. Hover uses the neutral navigation wash; the active item uses selected lavender with deep purple text/icons and weight (600). Expanded labels can wrap. Compact groups remain native icon dropdowns, with native tooltips and persisted open state. The existing logo stays legible on its white backing.
+Idle labels/icons are muted. Hover uses the neutral navigation wash; the active item uses selected pale green with deep green text/icons and weight (600). Expanded labels can wrap. Compact groups remain native icon dropdowns, with native tooltips and persisted open state. The existing logo stays legible on its white backing.
 
 ### Cards / Containers
 
@@ -201,7 +201,7 @@ Cells share one bordered outer container. A small unfilled icon accompanies the 
 
 ### Attention container
 
-Use the light attention surface and its implemented lavender border (#e8e2f6). Preserve semantic warning/error/success indicators and actionable rows. Row links maintain a minimum height (2.75rem); hover uses the existing light lavender wash (#f0eafa).
+Use the light attention surface and its implemented pale green border (#d8e8df). Preserve semantic warning/error/success indicators and actionable rows. Row links maintain a minimum height (2.75rem); hover uses the existing light green wash (#edf5f0).
 
 ### Tables
 
@@ -211,7 +211,7 @@ Home tables share the rounded fine-border container, compact labels, pale header
 
 ### Do:
 
-- **Do** use the recorded cool canvas, white surfaces, and purple selection across Home and the shared shell.
+- **Do** use the recorded cool canvas, white surfaces, and green selection across Home and the shared shell.
 - **Do** retain native Filament navigation state, role filtering, focus behavior, and responsive drawer controls.
 - **Do** preserve tabular numbers and explain whether a value is a period result or a current snapshot.
 - **Do** keep the original company logo on its white backing.
@@ -230,7 +230,7 @@ Home tables share the rounded fine-border container, compact labels, pale header
 
 The authenticated layout adds `wms-workspace-screen` outside Home. Its scoped
 stylesheet (`resources/css/wms/pages/workspace.css`) applies the same white
-panels, fine borders, control sizes, typography, and purple focus treatment to
+panels, fine borders, control sizes, typography, and green focus treatment to
 resource tables, forms, report tabs, settings, and cage details. Home retains
 its own composition; the existing Inbound-specific rules remain available.
 Tables scroll within their containers rather than widening the viewport.
@@ -323,3 +323,12 @@ dengan konteks status siklus isi. Saldo mobile tersusun dua kolom. Riwayat
 stok tetap berupa tabel baca saja. Log Aktivitas menyediakan jumlah hasil,
 filter searchable, konteks audit dan modal rincian baca saja. Native render
 hooks, navigasi, role, label dokumen dan aturan operasional dipertahankan.
+
+### Brand green — 2026-10-16
+
+User confirmed replacing the purple identity with the logo's dark forest
+green. Primary `#064635`, ink `#04392b`, and pale selected surfaces now apply
+through semantic brand tokens and Filament's primary palette, including Login
+and chart series previously using the primary purple. Layout and operational
+status colors are preserved. White action text and selected navigation text
+retain at least 4.5:1 contrast.

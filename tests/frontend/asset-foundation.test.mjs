@@ -62,18 +62,21 @@ test('production manifest contains the complete, independently built panel style
     assert.doesNotMatch(css, /\.flex\s*\{\s*display:flex/);
 });
 
-test('warning action token preserves accessible normal and hover contrast', () => {
+test('brand and warning tokens preserve accessible action and selected-text contrast', () => {
     const tokens = source('resources/css/wms/tokens.css');
     const luminance = (hex) => {
         const rgb = hex.match(/[\da-f]{2}/gi).map((value) => parseInt(value, 16) / 255)
             .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
         return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
     };
-    for (const token of ['warning-action', 'warning-ink']) {
+    for (const token of ['warning-action', 'warning-ink', 'brand', 'brand-ink']) {
         const color = tokens.match(new RegExp(`--wms-${token}:\\s*(#[\\da-f]{6})`, 'i'))?.[1];
         assert.ok(color, `Missing semantic token ${token}`);
         assert.ok(1.05 / (luminance(color) + 0.05) >= 4.5, `${token} must contrast with white text`);
     }
+    const tokenColor = (name) => tokens.match(new RegExp(`--wms-${name}:\\s*(#[\\da-f]{6})`, 'i'))?.[1];
+    assert.ok((luminance(tokenColor('selected')) + 0.05) / (luminance(tokenColor('brand-ink')) + 0.05) >= 4.5,
+        'Selected navigation text must contrast with its green background');
 });
 
 test('CI builds and verifies frontend assets before the PHP suite', () => {

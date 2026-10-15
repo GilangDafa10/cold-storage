@@ -1,10 +1,10 @@
 /* Settings keep the same field bindings; layout is scoped to this page. */
 .wms-settings-notice { display: flex; align-items: flex-start; gap: var(--wms-space-4); padding: var(--wms-space-5); border: 1px solid var(--wms-highlight-border); border-radius: var(--wms-radius-panel); background: var(--wms-surface-highlight); }
-.wms-settings-notice > svg { width: 1.5rem; height: 1.5rem; flex-shrink: 0; color: var(--wms-purple); }
+.wms-settings-notice > svg { width: 1.5rem; height: 1.5rem; flex-shrink: 0; color: var(--wms-brand); }
 .wms-settings-notice > div { flex: 1; min-width: 0; }
 .wms-settings-notice h2 { font-size: var(--wms-text-md); font-weight: 600; color: var(--wms-ink); }
 .wms-settings-notice p { margin-top: var(--wms-space-1); color: var(--wms-text-subtle); font-size: var(--wms-text-base); line-height: 1.7; }
-.wms-settings-role { padding: var(--wms-space-1) var(--wms-space-3); border-radius: var(--wms-radius-sm); background: var(--wms-selected); color: var(--wms-purple-ink); font-size: var(--wms-text-sm); font-weight: 500; white-space: nowrap; }
+.wms-settings-role { padding: var(--wms-space-1) var(--wms-space-3); border-radius: var(--wms-radius-sm); background: var(--wms-selected); color: var(--wms-brand-ink); font-size: var(--wms-text-sm); font-weight: 500; white-space: nowrap; }
 .wms-settings-form { min-width: 0; }
 .wms-settings-screen .fi-fo-tabs > .fi-tabs { width: 100%; justify-content: flex-start; margin-inline: 0; padding: var(--wms-space-2); gap: var(--wms-space-2); }
 .wms-settings-screen .fi-fo-tabs > .fi-tabs .fi-tabs-item { flex-shrink: 0; }

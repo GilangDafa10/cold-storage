@@ -89,8 +89,8 @@ class InboundTrendChartWidget extends ChartWidget
                     'data' => $series['orders'],
                     // Warna disamakan dengan palet panel (AdminPanelProvider::colors()),
                     // sama pola dengan GoodsFlowChartWidget.
-                    'backgroundColor' => 'rgba(117, 67, 245, 0.85)',
-                    'borderColor' => '#7543F5',
+                    'backgroundColor' => 'rgba(6, 70, 53, 0.85)',
+                    'borderColor' => '#064635',
                     'borderRadius' => 6,
                     'maxBarThickness' => 28,
                 ],

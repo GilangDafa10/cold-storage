@@ -7,7 +7,7 @@
 .wms-invoice-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--wms-space-4); }
 .wms-invoice-title { margin: 0; color: var(--wms-ink); font-size: var(--wms-heading-md); font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
 .wms-invoice-note { margin: 0.375rem 0 0; color: var(--wms-muted); font-size: var(--wms-text-base); line-height: 1.7; }
-.wms-invoice-eyebrow { margin: 0 0 0.375rem; color: var(--wms-purple-ink); font-size: var(--wms-text-sm); font-weight: 600; }
+.wms-invoice-eyebrow { margin: 0 0 0.375rem; color: var(--wms-brand-ink); font-size: var(--wms-text-sm); font-weight: 600; }
 .wms-invoice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wms-space-3); }
 .wms-invoice-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--wms-line); border-radius: var(--wms-radius-panel); background: var(--wms-panel); overflow: hidden; }
 .wms-invoice-stat { padding: var(--wms-space-5); border-inline-end: 1px solid var(--wms-line); min-width: 0; }
@@ -19,11 +19,11 @@
 .wms-invoice-meta dd { margin: 0; color: var(--wms-text-strong); font-size: var(--wms-text-md); font-weight: 600; overflow-wrap: anywhere; }
 .wms-invoice-status-path { display: flex; flex-wrap: wrap; gap: var(--wms-space-2); margin: 0; padding: 0; list-style: none; }
 .wms-invoice-status-path li { padding: 0.5rem 0.875rem; border-radius: var(--wms-radius-control); border: 1px solid var(--wms-line); color: var(--wms-muted); font-size: var(--wms-text-base); }
-.wms-invoice-status-path li[aria-current="step"] { border-color: var(--wms-highlight-border); background: var(--wms-selected); color: var(--wms-purple-ink); font-weight: 600; }
+.wms-invoice-status-path li[aria-current="step"] { border-color: var(--wms-highlight-border); background: var(--wms-selected); color: var(--wms-brand-ink); font-weight: 600; }
 .wms-invoice-notice { display: flex; align-items: flex-start; gap: var(--wms-space-3); padding: var(--wms-space-4); border: 1px solid var(--wms-warning-border); border-radius: var(--wms-radius-md); color: var(--wms-warning-ink); background: var(--wms-warning-surface); font-size: var(--wms-text-base); line-height: 1.7; }
 .wms-invoice-notice svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; margin-top: 0.125rem; }
 .wms-invoice-notice p { margin: 0; }
-.wms-invoice-locked { border-color: var(--wms-highlight-border); color: var(--wms-purple-ink); background: var(--wms-selected-soft); }
+.wms-invoice-locked { border-color: var(--wms-highlight-border); color: var(--wms-brand-ink); background: var(--wms-selected-soft); }
 .wms-invoice-blocked { border-color: var(--wms-danger-soft); color: var(--wms-danger); background: var(--wms-panel); }
 .wms-invoice-empty { display: grid; justify-items: center; gap: var(--wms-space-3); padding: 2rem var(--wms-space-4); border: 1px dashed var(--wms-control-border); border-radius: var(--wms-radius-md); background: var(--wms-surface-muted); text-align: center; }
 .wms-invoice-empty svg { width: 2rem; height: 2rem; color: var(--wms-icon); }
@@ -35,8 +35,8 @@
 .wms-invoice-totals dd { margin: 0; color: var(--wms-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .wms-invoice-totals > div:last-child { padding-top: var(--wms-space-3); border-top: 1px solid var(--wms-line); }
 .wms-invoice-total-field { padding: var(--wms-space-4); border: 1px solid var(--wms-highlight-border); border-radius: var(--wms-radius-md); background: var(--wms-selected-soft); font-size: var(--wms-heading-md); font-weight: 600; }
-.wms-invoice-summary { display: list-item; list-style-position: inside; padding: 0.875rem 0; color: var(--wms-purple-ink); font-size: var(--wms-text-base); font-weight: 600; line-height: 1.6; cursor: pointer; }
-.wms-invoice-summary:focus-visible { outline: 2px solid var(--wms-purple); outline-offset: 3px; border-radius: var(--wms-radius-control); }
+.wms-invoice-summary { display: list-item; list-style-position: inside; padding: 0.875rem 0; color: var(--wms-brand-ink); font-size: var(--wms-text-base); font-weight: 600; line-height: 1.6; cursor: pointer; }
+.wms-invoice-summary:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 3px; border-radius: var(--wms-radius-control); }
 .wms-invoice-desktop { min-width: 0; }
 .wms-invoice-mobile { display: none; }
 .wms-invoice-line-card { display: grid; gap: var(--wms-space-3); padding: var(--wms-space-4); border: 1px solid var(--wms-line); border-radius: var(--wms-radius-md); background: var(--wms-panel); }

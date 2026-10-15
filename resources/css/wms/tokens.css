@@ -1,15 +1,15 @@
-/* Shared visual vocabulary. Values preserve the approved panel appearance. */
+/* Shared visual vocabulary. Brand green follows the PT Kent logo; semantic status colors stay independent. */
 :root {
     --wms-canvas: #f6f7fa;
     --wms-panel: #ffffff;
     --wms-ink: #20212a;
     --wms-muted: #667085;
     --wms-line: #e7e8ef;
-    --wms-purple: #7543f5;
-    --wms-purple-ink: #6030ce;
-    --wms-selected: #eee8ff;
-    --wms-selection: #ddd0ff;
-    --wms-selection-ink: #30204d;
+    --wms-brand: #064635;
+    --wms-brand-ink: #04392b;
+    --wms-selected: #e7f3ec;
+    --wms-selection: #cbe4d5;
+    --wms-selection-ink: #153b2a;
     --wms-sidebar: #f0f1f5;
     --wms-group-label: #565968;
     --wms-icon: #737789;
@@ -20,15 +20,15 @@
     --wms-text-strong: #343746;
     --wms-control-hover: #f1f2f6;
     --wms-surface-muted: #f8f9fb;
-    --wms-surface-highlight: #faf9ff;
-    --wms-highlight-border: #e8e2f6;
-    --wms-highlight-hover: #f0eafa;
+    --wms-surface-highlight: #f5faf7;
+    --wms-highlight-border: #d8e8df;
+    --wms-highlight-hover: #edf5f0;
     --wms-control-border: #d7d9e3;
-    --wms-focus-soft: #e8dfff;
+    --wms-focus-soft: #d1e8db;
     --wms-danger: #dc2626;
     --wms-danger-soft: #fecaca;
-    --wms-selected-soft: #f4f0ff;
-    --wms-selected-ink: #513099;
+    --wms-selected-soft: #f0f7f3;
+    --wms-selected-ink: #164a35;
     --wms-positive-ink: #166534;
     --wms-scan-border: #989dab;
     --wms-warning-border: #e5c675;

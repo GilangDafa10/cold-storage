@@ -25,14 +25,14 @@
         min-height: 44px;
         padding: 0.5rem 1rem;
         border-radius: 0.5rem;
-        background: #0A5CA8;
+        background: var(--wms-brand, #064635);
         color: #FFFFFF;
         font-weight: 600;
         text-decoration: none;
     }
-    #wms-session-expired a:hover { background: #084A87; }
+    #wms-session-expired a:hover { background: var(--wms-brand-ink, #04392b); }
     #wms-session-expired:focus-visible,
-    #wms-session-expired a:focus-visible { outline: 2px solid #0A5CA8; outline-offset: 3px; }
+    #wms-session-expired a:focus-visible { outline: 2px solid var(--wms-brand, #064635); outline-offset: 3px; }
 </style>
 <aside id="wms-session-expired" role="alert" aria-live="assertive" aria-atomic="true" tabindex="-1" hidden>
     <div class="wms-session-content">
