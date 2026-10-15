@@ -98,6 +98,7 @@ class ScanGateOut extends Page
                 'not-found' => 'Barcode cage tidak ditemukan.',
                 'already-out' => 'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
                 'not-ready' => 'Cage belum siap keluar gudang (pengambilan belum selesai atau statusnya tidak sesuai).',
+                'stock-busy', 'stock-context-changed' => 'Data stok sedang diproses atau berubah. Pindai ulang cage dan coba lagi.',
                 default => 'Gagal mengonfirmasi keluar gudang, coba lagi.',
             };
             $this->dispatch('scan-fed-back', status: 'error');

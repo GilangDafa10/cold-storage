@@ -66,6 +66,8 @@ class LaporanOutboundTest extends TestCase
 
     public function test_only_picked_rows_appear_not_pending(): void
     {
+        // Seluruh baris ditetapkan sebelum pengambilan pertama (F-09).
+        $pendingLine = OutboundLine::create(['outbound_id' => $this->order->id, 'product_id' => $this->product->id, 'qty_diminta' => 20, 'uom' => 'dus']);
         $this->makePick();
         // Pick belum discan (picked_at null) -- tidak boleh muncul.
         $palletType = PalletType::create(['nama' => 'Pending', 'tare_kg' => 20]);
@@ -76,8 +78,7 @@ class LaporanOutboundTest extends TestCase
             'jumlah_dus_sisa' => 20, 'pallet_type_id' => $palletType->id, 'gross_kg' => 420, 'tare_kg' => 20,
             'net_kg' => 400, 'lot_no' => 'LOT1', 'status' => CageStatus::STORED->value, 'tgl_masuk' => now(),
         ]);
-        $line = OutboundLine::create(['outbound_id' => $this->order->id, 'product_id' => $this->product->id, 'qty_diminta' => 20, 'uom' => 'dus']);
-        Pick::create(['outbound_id' => $this->order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 20]);
+        Pick::create(['outbound_id' => $this->order->id, 'outbound_line_id' => $pendingLine->id, 'cage_id' => $cage->id, 'dus_rencana' => 20]);
 
         Livewire::test(LaporanOutbound::class)
             ->assertCanSeeTableRecords(Pick::whereNotNull('picked_at')->get())

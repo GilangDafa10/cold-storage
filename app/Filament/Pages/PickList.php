@@ -180,10 +180,18 @@ class PickList extends Page implements HasTable
             return;
         }
 
-        $result = app(FifoService::class)->generatePickList($order);
+        try {
+            $result = app(FifoService::class)->generatePickList($order);
+        } catch (\RuntimeException $exception) {
+            if (! in_array($exception->getMessage(), ['stock-busy', 'stock-context-changed'], true)) {
+                throw $exception;
+            }
 
-        if ($order->status === 'draft') {
-            $order->update(['status' => 'proses']);
+            Notification::make()->title('Pick List belum diperbarui')
+                ->body('Data stok sedang diproses atau berubah. Muat ulang halaman dan coba lagi.')
+                ->danger()->send();
+
+            return;
         }
 
         $totalShortage = collect($result['lines'])->sum('shortage_dus');

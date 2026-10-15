@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\ScanPick;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -14,10 +15,12 @@ use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\FifoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ScanPickTest extends TestCase
@@ -177,6 +180,100 @@ class ScanPickTest extends TestCase
         $this->assertNull(Pick::where('cage_id', $this->cage->id)->first()->picked_at);
     }
 
+    public static function invalidReweighInputs(): array
+    {
+        return [
+            'missing' => [null, 'wajib diisi'],
+            'negative' => [-1.0, 'angka valid'],
+            'zero gross' => [0.0, 'masih ada dus tersisa'],
+            'below tare' => [10.0, 'masih ada dus tersisa'],
+            'equal to tare' => [20.0, 'masih ada dus tersisa'],
+            'rounds to zero net' => [20.004, 'masih ada dus tersisa'],
+            'unchanged weight' => [420.0, 'lebih kecil dari berat sebelum pengambilan'],
+            'rounds to unchanged weight' => [419.999, 'lebih kecil dari berat sebelum pengambilan'],
+            'increased weight' => [450.0, 'lebih kecil dari berat sebelum pengambilan'],
+        ];
+    }
+
+    #[DataProvider('invalidReweighInputs')]
+    public function test_reweigh_error_preserves_form_and_allows_correction_without_rescanning(?float $gross, string $message): void
+    {
+        $pick = Pick::where('cage_id', $this->cage->id)->firstOrFail();
+        $cageBefore = $this->cage->fresh()->getAttributes();
+        $pickBefore = $pick->getAttributes();
+        $orderBefore = $this->order->fresh()->getAttributes();
+        $movementCount = StockMovement::count();
+        $logCount = ActivityLog::count();
+
+        $component = Livewire::test(ScanPick::class)
+            ->call('scan', 'CG-TEST-1')
+            ->call('confirmDus')
+            ->assertSet('step', 'reweigh')
+            ->set('grossBaru', $gross)
+            ->call('confirmReweigh')
+            ->assertSet('status', 'error')
+            ->assertSet('step', 'reweigh')
+            ->assertSet('scannedPickId', $pick->id)
+            ->assertSet('dusAktual', 12)
+            ->assertSet('grossBaru', $gross)
+            ->assertSee($message)
+            ->assertDispatched('scan-fed-back', status: 'error');
+
+        $this->assertSame($cageBefore, $this->cage->fresh()->getAttributes());
+        $this->assertSame($pickBefore, $pick->fresh()->getAttributes());
+        $this->assertSame($orderBefore, $this->order->fresh()->getAttributes());
+        $this->assertSame($movementCount, StockMovement::count());
+        $this->assertSame($logCount, ActivityLog::count());
+        $this->assertTrue($component->get('recentPicks')->isEmpty());
+
+        $component->set('grossBaru', 190)->call('confirmReweigh')
+            ->assertSet('status', 'success')->assertSet('step', 'cage')
+            ->assertSet('scannedPickId', null);
+        $this->assertSame(8, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertEquals(230, $pick->fresh()->net_kg_keluar);
+        $this->assertSame($movementCount + 1, StockMovement::count());
+
+        // Pengulangan request setelah sukses tidak boleh membuat movement kedua.
+        $component->call('confirmReweigh');
+        $this->assertSame($movementCount + 1, StockMovement::count());
+    }
+
+    public function test_cancel_reweigh_after_weight_error_returns_to_quantity_confirmation(): void
+    {
+        Livewire::test(ScanPick::class)
+            ->call('scan', 'CG-TEST-1')->call('confirmDus')
+            ->set('grossBaru', 450)->call('confirmReweigh')
+            ->assertSet('step', 'reweigh')
+            ->call('cancelReweigh')
+            ->assertSet('step', 'confirm-dus')
+            ->assertSet('grossBaru', null)
+            ->assertSet('message', null);
+
+        $this->assertNull(Pick::firstOrFail()->picked_at);
+        $this->assertSame(20, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_reweigh_rechecks_latest_weight_and_invalidates_only_weight_input(): void
+    {
+        $pick = Pick::firstOrFail();
+        $component = Livewire::test(ScanPick::class)
+            ->call('scan', 'CG-TEST-1')->call('confirmDus');
+
+        $this->cage->update(['gross_kg' => 170, 'net_kg' => 150]);
+        $component->set('grossBaru', 190)->call('confirmReweigh')
+            ->assertSet('status', 'error')->assertSet('step', 'reweigh')
+            ->assertSet('scannedPickId', $pick->id)
+            ->assertSee('lebih kecil dari berat sebelum pengambilan');
+        $this->assertNull($pick->fresh()->picked_at);
+        $this->assertEquals(150, $this->cage->fresh()->net_kg);
+        $this->assertDatabaseCount('stock_movements', 0);
+
+        $component->set('grossBaru', 100)->call('confirmReweigh')->assertSet('status', 'success');
+        $this->assertEquals(70, $pick->fresh()->net_kg_keluar);
+        $this->assertEquals(80, $this->cage->fresh()->net_kg);
+    }
+
     public function test_dus_aktual_exceeding_sisa_is_rejected_before_reaching_service(): void
     {
         Livewire::test(ScanPick::class, ['outboundOrderId' => $this->order->id])
@@ -233,5 +330,57 @@ class ScanPickTest extends TestCase
             ->assertSet('status', 'success')
             ->assertSet('outboundOrderId', $secondOrder->id)
             ->assertSet('scannedPickId', $secondPick->id);
+    }
+
+    public static function nonNormalConfirmationCases(): array
+    {
+        return [
+            'Hold full' => ['Hold', true],
+            'Hold partial' => ['Hold', false],
+            'Damaged full' => ['Damaged', true],
+            'Damaged partial' => ['Damaged', false],
+        ];
+    }
+
+    #[DataProvider('nonNormalConfirmationCases')]
+    public function test_stock_status_changed_after_scan_rejects_confirmation_and_retains_pending_pick(string $stockStatus, bool $fullPick): void
+    {
+        $pick = Pick::where('cage_id', $this->cage->id)->firstOrFail();
+        $component = Livewire::test(ScanPick::class)
+            ->call('scan', 'CG-TEST-1')
+            ->assertSet('step', 'confirm-dus')
+            ->set('dusAktual', $fullPick ? 20 : 12);
+
+        if (! $fullPick) {
+            $component->call('confirmDus')->assertSet('step', 'reweigh');
+        }
+
+        $this->cage->update(['stock_status' => $stockStatus]);
+        $cageBefore = $this->cage->fresh()->getAttributes();
+        $pickBefore = $pick->getAttributes();
+        $orderBefore = $this->order->fresh()->getAttributes();
+        $movementCount = StockMovement::count();
+        $logCount = ActivityLog::count();
+
+        if ($fullPick) {
+            $component->call('confirmDus');
+        } else {
+            $component->set('grossBaru', 190)->call('confirmReweigh');
+        }
+
+        $component
+            ->assertSet('status', 'error')
+            ->assertSet('step', 'cage')
+            ->assertSet('scannedPickId', null)
+            ->assertSet('message', 'Pengambilan ditolak karena stok cage tidak berstatus Normal (Hold/Damaged). Hubungi admin untuk meninjau pick list.')
+            ->assertDispatched('scan-fed-back', status: 'error');
+
+        $this->assertSame($cageBefore, $this->cage->fresh()->getAttributes());
+        $this->assertSame($pickBefore, $pick->fresh()->getAttributes());
+        $this->assertSame($orderBefore, $this->order->fresh()->getAttributes());
+        $this->assertSame($movementCount, StockMovement::count());
+        $this->assertSame($logCount, ActivityLog::count());
+        $this->assertTrue($component->get('recentPicks')->isEmpty());
+        $this->assertSame([$pick->id], $component->get('pendingPicksQueue')->pluck('id')->all());
     }
 }

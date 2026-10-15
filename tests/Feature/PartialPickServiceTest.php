@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Models\ActivityLog;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -16,6 +18,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\PartialPickService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PartialPickServiceTest extends TestCase
@@ -41,10 +44,10 @@ class PartialPickServiceTest extends TestCase
         $palletType = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
         $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
         $originalTglMasuk = now()->subDays(10)->startOfDay();
+        $cageAsset = CageAsset::create(['kode' => 'CG-TEST-1', 'barcode' => 'CG-TEST-1', 'pallet_type_id' => $palletType->id]);
 
         $cage = Cage::create(array_merge([
-            'cage_id' => 'CG-TEST-1',
-            'barcode' => 'CG-TEST-1',
+            'cage_asset_id' => $cageAsset->id,
             'inbound_id' => $inbound->id,
             'product_id' => $product->id,
             'customer_id' => $customer->id,
@@ -103,6 +106,8 @@ class PartialPickServiceTest extends TestCase
         $cage = $pick->cage;
         $originalCageId = $cage->cage_id;
         $originalBarcode = $cage->barcode;
+        $this->assertSame('CG-TEST-1', $originalCageId);
+        $this->assertSame('CG-TEST-1', $originalBarcode);
 
         // Ambil 12 dari 20 dus, sisa ditimbang ulang: gross baru 190kg
         // (tare 20kg -> net sisa 170kg). Net keluar = 400 - 170 = 230kg.
@@ -152,13 +157,13 @@ class PartialPickServiceTest extends TestCase
         (new PartialPickService)->execute($pick1, 5, 340, $this->user); // ambil 5, sisa gross 340 (net 320)
 
         $order = $pick1->outboundOrder;
-        $line2 = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 5, 'uom' => 'dus']);
-        $pick2 = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line2->id, 'cage_id' => $cage->id, 'dus_rencana' => 5]);
+        // Beberapa pengambilan memenuhi baris awal yang sama; tidak menambah
+        // kebutuhan order setelah pengambilan dimulai (F-09).
+        $pick2 = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $pick1->outbound_line_id, 'cage_id' => $cage->id, 'dus_rencana' => 5]);
 
         (new PartialPickService)->execute($pick2, 5, 220, $this->user); // ambil 5 lagi, sisa gross 220 (net 200)
 
-        $line3 = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 10, 'uom' => 'dus']);
-        $pick3 = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line3->id, 'cage_id' => $cage->id, 'dus_rencana' => 10]);
+        $pick3 = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $pick1->outbound_line_id, 'cage_id' => $cage->id, 'dus_rencana' => 10]);
 
         (new PartialPickService)->execute($pick3, 10, null, $this->user); // habiskan sisa 10 dus terakhir
 
@@ -198,8 +203,193 @@ class PartialPickServiceTest extends TestCase
         $pick = $this->makeCageAndPick();
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('invalid-quantity');
+        $this->expectExceptionMessage('invalid-weight');
 
         (new PartialPickService)->execute($pick, 5, null, $this->user);
+    }
+
+    public static function invalidRemainingWeights(): array
+    {
+        $weights = [
+            'missing' => [null, 'invalid-weight'],
+            'negative' => [-1.0, 'invalid-weight'],
+            'zero gross' => [0.0, 'remaining-weight-zero'],
+            'below tare' => [10.0, 'remaining-weight-zero'],
+            'equal to tare' => [20.0, 'remaining-weight-zero'],
+            'rounds to zero net' => [20.004, 'remaining-weight-zero'],
+            'unchanged net' => [120.0, 'remaining-weight-not-reduced'],
+            'rounds to unchanged net' => [119.999, 'remaining-weight-not-reduced'],
+            'audit negative outgoing weight' => [150.0, 'remaining-weight-not-reduced'],
+            'positive infinity' => [INF, 'invalid-weight'],
+            'negative infinity' => [-INF, 'invalid-weight'],
+            'not a number' => [NAN, 'invalid-weight'],
+        ];
+        $cases = [];
+        foreach ([CageStatus::STORED, CageStatus::PARTIAL] as $status) {
+            foreach ($weights as $name => [$gross, $error]) {
+                $cases[$status->value.' '.$name] = [$status, $gross, $error];
+            }
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('invalidRemainingWeights')]
+    public function test_invalid_partial_weight_preserves_all_transaction_state(CageStatus $status, ?float $gross, string $error): void
+    {
+        $pick = $this->makeCageAndPick(['gross_kg' => 120, 'net_kg' => 100, 'status' => $status]);
+        Pick::create([
+            'outbound_id' => $pick->outbound_id,
+            'outbound_line_id' => $pick->outbound_line_id,
+            'cage_id' => $pick->cage_id,
+            'dus_rencana' => 5,
+        ]);
+
+        $this->assertWeightRejectionPreservesState($pick, $gross, $error);
+    }
+
+    protected function assertWeightRejectionPreservesState(Pick $pick, ?float $gross, string $error): void
+    {
+        $cageBefore = $pick->cage->fresh()->getAttributes();
+        $picksBefore = Pick::orderBy('id')->get()->map->getAttributes()->all();
+        $orderBefore = $pick->outboundOrder->fresh()->getAttributes();
+        $reservedBefore = $pick->cage->picks()->whereNull('picked_at')->sum('dus_rencana');
+        $movementsBefore = StockMovement::orderBy('id')->get()->map->getAttributes()->all();
+        $logsBefore = ActivityLog::orderBy('id')->get()->map->getAttributes()->all();
+        $rejection = null;
+
+        try {
+            (new PartialPickService)->execute($pick, 5, $gross, $this->user);
+        } catch (\RuntimeException $exception) {
+            $rejection = $exception->getMessage();
+        }
+
+        $this->assertSame($error, $rejection);
+        $this->assertSame($cageBefore, $pick->cage->fresh()->getAttributes());
+        $this->assertSame($picksBefore, Pick::orderBy('id')->get()->map->getAttributes()->all());
+        $this->assertSame($orderBefore, $pick->outboundOrder->fresh()->getAttributes());
+        $this->assertSame($reservedBefore, $pick->cage->picks()->whereNull('picked_at')->sum('dus_rencana'));
+        $this->assertSame($movementsBefore, StockMovement::orderBy('id')->get()->map->getAttributes()->all());
+        $this->assertSame($logsBefore, ActivityLog::orderBy('id')->get()->map->getAttributes()->all());
+        $this->assertNull($pick->fresh()->picked_at);
+    }
+
+    public static function validRemainingWeights(): array
+    {
+        return [
+            'minimum remaining net' => [20.01, 0.01, 99.99],
+            'normal weight' => [70.0, 50.0, 50.0],
+            'minimum outgoing net' => [119.99, 99.99, 0.01],
+            'rounds up to minimum net' => [20.006, 0.01, 99.99],
+            'rounds below old net' => [119.994, 99.99, 0.01],
+        ];
+    }
+
+    #[DataProvider('validRemainingWeights')]
+    public function test_valid_partial_weight_keeps_existing_formula_and_cage_identity(float $gross, float $netSisa, float $netKeluar): void
+    {
+        $pick = $this->makeCageAndPick(['gross_kg' => 120, 'net_kg' => 100]);
+        $before = $pick->cage;
+        $result = (new PartialPickService)->execute($pick, 5, $gross, $this->user);
+        $after = $before->fresh();
+
+        $this->assertEquals($netSisa, $after->net_kg);
+        $this->assertEquals($netSisa, $result->net_kg_sisa);
+        $this->assertEquals($netKeluar, $result->net_kg_keluar);
+        $this->assertSame(15, $after->jumlah_dus_sisa);
+        $this->assertSame(CageStatus::PARTIAL, $after->status);
+        foreach (['cage_asset_id', 'tgl_masuk', 'tare_kg', 'location_id'] as $attribute) {
+            $this->assertEquals($before->$attribute, $after->$attribute);
+        }
+        $this->assertSame('CG-TEST-1', $after->cage_id);
+        $this->assertSame('CG-TEST-1', $after->barcode);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertDatabaseHas('stock_movements', ['ref_id' => $pick->id, 'tipe' => 'OUT', 'net_kg' => $netKeluar]);
+    }
+
+    public function test_partial_weight_uses_saved_manual_tare_not_master_default(): void
+    {
+        $pick = $this->makeCageAndPick(['gross_kg' => 130, 'tare_kg' => 30, 'net_kg' => 100]);
+        $this->assertEquals(20, $pick->cage->palletType->tare_kg);
+
+        $result = (new PartialPickService)->execute($pick, 5, 80, $this->user);
+
+        $this->assertEquals(50, $result->net_kg_sisa);
+        $this->assertEquals(50, $result->net_kg_keluar);
+        $this->assertEquals(30, $pick->cage->fresh()->tare_kg);
+    }
+
+    public function test_partial_weight_validates_current_locked_weight_not_loaded_snapshot(): void
+    {
+        $pick = $this->makeCageAndPick(['gross_kg' => 120, 'net_kg' => 100]);
+        $pick->load('cage');
+        Cage::whereKey($pick->cage_id)->update(['gross_kg' => 100, 'net_kg' => 80]);
+        $this->assertEquals(100, $pick->cage->net_kg);
+
+        $this->assertWeightRejectionPreservesState($pick, 110, 'remaining-weight-not-reduced');
+    }
+
+    public function test_next_partial_pick_cannot_increase_weight_back_towards_inbound_weight(): void
+    {
+        $first = $this->makeCageAndPick(['gross_kg' => 120, 'net_kg' => 100]);
+        (new PartialPickService)->execute($first, 5, 70, $this->user);
+        $next = Pick::create([
+            'outbound_id' => $first->outbound_id,
+            'outbound_line_id' => $first->outbound_line_id,
+            'cage_id' => $first->cage_id,
+            'dus_rencana' => 5,
+        ]);
+
+        $this->assertWeightRejectionPreservesState($next, 80, 'remaining-weight-not-reduced');
+        $this->assertDatabaseCount('stock_movements', 1);
+    }
+
+    public static function nonNormalPickCases(): array
+    {
+        $cases = [];
+
+        foreach (['Hold', 'Damaged'] as $stockStatus) {
+            foreach ([CageStatus::STORED, CageStatus::PARTIAL] as $status) {
+                $cases["{$stockStatus} {$status->value} full"] = [$stockStatus, $status, 20, null];
+                $cases["{$stockStatus} {$status->value} partial"] = [$stockStatus, $status, 12, 190.0];
+            }
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('nonNormalPickCases')]
+    public function test_current_non_normal_stock_rejects_stale_pick_without_any_transaction_changes(string $stockStatus, CageStatus $status, int $dusAktual, ?float $grossSisa): void
+    {
+        $pick = $this->makeCageAndPick(['status' => $status]);
+        $pick->load(['cage.cageAsset', 'outboundOrder']);
+        $this->assertSame('Normal', $pick->cage->stock_status);
+
+        // Simulasikan QC mengubah status setelah layar/relasi pick dimuat.
+        Cage::whereKey($pick->cage_id)->update(['stock_status' => $stockStatus]);
+        $this->assertSame('Normal', $pick->cage->stock_status, 'Objek lama sengaja tetap memuat status sebelum perubahan QC');
+
+        $cageBefore = $pick->cage->fresh()->getAttributes();
+        $pickBefore = $pick->fresh()->getAttributes();
+        $orderBefore = $pick->outboundOrder->fresh()->getAttributes();
+        $allocatedBefore = $pick->cage->picks()->whereNull('picked_at')->sum('dus_rencana');
+        $movementCount = StockMovement::count();
+        $logCount = ActivityLog::count();
+
+        $rejection = null;
+        try {
+            (new PartialPickService)->execute($pick, $dusAktual, $grossSisa, $this->user);
+        } catch (\RuntimeException $exception) {
+            $rejection = $exception->getMessage();
+        }
+
+        $this->assertSame('stock-not-pickable', $rejection, 'Pengambilan stok Hold/Damaged harus ditolak');
+        $this->assertSame($cageBefore, $pick->cage->fresh()->getAttributes());
+        $this->assertSame($pickBefore, $pick->fresh()->getAttributes());
+        $this->assertSame($orderBefore, $pick->outboundOrder->fresh()->getAttributes());
+        $this->assertSame($allocatedBefore, $pick->cage->picks()->whereNull('picked_at')->sum('dus_rencana'));
+        $this->assertSame($movementCount, StockMovement::count());
+        $this->assertSame($logCount, ActivityLog::count());
+        $this->assertDatabaseHas('picks', ['id' => $pick->id, 'picked_at' => null, 'dus_rencana' => 20]);
     }
 }

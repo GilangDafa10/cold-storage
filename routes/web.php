@@ -82,7 +82,7 @@ Route::get('cold-storage', function () {
 Route::get(
     'cold-storage/login',
     Filament::getPanel('admin')->getLoginRouteAction()
-)->middleware(Filament::getPanel('admin')->getMiddleware());
+)->middleware(Filament::getPanel('admin')->getMiddleware())->name('cold-storage.login');
 
 Route::prefix($basePath)->group(function () {
     // Cetak Label Cage Asset (screen 11, revisi P0 Item 1 & 2, 2026-09-22)

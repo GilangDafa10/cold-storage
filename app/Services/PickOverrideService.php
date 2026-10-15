@@ -4,9 +4,10 @@ namespace App\Services;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\OutboundLine;
+use App\Models\OutboundOrder;
 use App\Models\Pick;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PickOverrideService
@@ -32,35 +33,62 @@ class PickOverrideService
             throw ValidationException::withMessages(['alasan_override' => 'Alasan override wajib diisi.']);
         }
 
-        return DB::transaction(function () use ($pick, $cageId, $reason): Pick {
-            $freshPick = Pick::query()->lockForUpdate()->findOrFail($pick->id);
-            if ($freshPick->picked_at !== null || $freshPick->gateout_at !== null) {
-                throw ValidationException::withMessages(['cage_id' => 'Pick sudah dikonfirmasi dan tidak dapat diganti.']);
-            }
+        $context = Pick::query()->with('outboundOrder:id,customer_id')->find($pick->id);
+        if (! $context) {
+            throw ValidationException::withMessages(['cage_id' => 'Pick list sudah berubah. Muat ulang halaman dan coba lagi.']);
+        }
 
-            // Hitung reservasi setelah lock cage diperoleh, agar tidak memakai
-            // hasil subquery lama saat request lain selesai sambil menunggu lock.
-            $candidate = Cage::query()->lockForUpdate()->find($cageId);
-            if (! $candidate || $candidate->id === $freshPick->cage_id
-                || $candidate->customer_id !== $freshPick->outboundOrder->customer_id
-                || $candidate->product_id !== $freshPick->outboundLine->product_id
-                || ! in_array($candidate->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
-                || $candidate->stock_status !== 'Normal'
-                || $candidate->qty_available < $freshPick->dus_rencana) {
-                throw ValidationException::withMessages([
-                    'cage_id' => 'Cage harus milik customer dan SKU yang sama, stok Normal, belum keluar, dan qty tersedia cukup setelah reservasi.',
+        try {
+            return app(StockReservationService::class)->run($context->outboundOrder->customer_id, function () use ($pick, $cageId, $reason, $context): Pick {
+                $freshPick = Pick::query()->lockForUpdate()->find($pick->id);
+                if (! $freshPick) {
+                    throw new \RuntimeException('stock-context-changed');
+                }
+                if ($freshPick->picked_at !== null || $freshPick->gateout_at !== null) {
+                    throw ValidationException::withMessages(['cage_id' => 'Pick sudah dikonfirmasi dan tidak dapat diganti.']);
+                }
+
+                $order = OutboundOrder::query()->lockForUpdate()->findOrFail($freshPick->outbound_id);
+                $line = OutboundLine::query()->lockForUpdate()->findOrFail($freshPick->outbound_line_id);
+                if ($order->customer_id !== $context->outboundOrder->customer_id) {
+                    throw new \RuntimeException('stock-context-changed');
+                }
+                $freshPick->setRelation('outboundOrder', $order);
+                $freshPick->setRelation('outboundLine', $line);
+
+                // Hitung reservasi setelah lock cage diperoleh, agar tidak memakai
+                // hasil subquery lama saat request lain selesai sambil menunggu lock.
+                $candidate = Cage::query()->lockForUpdate()->find($cageId);
+                $reserved = $candidate && $candidate->customer_id === $order->customer_id && $candidate->product_id === $line->product_id
+                    ? app(StockReservationService::class)->pendingDus([$candidate->id], lock: true)
+                    : [];
+                if (! $candidate || $candidate->id === $freshPick->cage_id
+                    || $candidate->customer_id !== $freshPick->outboundOrder->customer_id
+                    || $candidate->product_id !== $freshPick->outboundLine->product_id
+                    || ! in_array($candidate->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
+                    || $candidate->stock_status !== 'Normal'
+                    || max(0, $candidate->jumlah_dus_sisa - ($reserved[$candidate->id] ?? 0)) < $freshPick->dus_rencana) {
+                    throw ValidationException::withMessages([
+                        'cage_id' => 'Cage harus milik customer dan SKU yang sama, stok Normal, belum keluar, dan qty tersedia cukup setelah reservasi.',
+                    ]);
+                }
+
+                $freshPick->update([
+                    'cage_id' => $candidate->id,
+                    'alasan_override' => $reason,
+                    'fifo_selection_reason' => 'Override manual: '.$reason,
+                    ...app(FifoGroupingService::class)->snapshot($candidate),
                 ]);
+                ActivityLogger::record('outbound.override_cage', 'picks', $freshPick->id);
+
+                return $freshPick;
+            });
+        } catch (\RuntimeException $exception) {
+            if (! in_array($exception->getMessage(), ['stock-busy', 'stock-context-changed'], true)) {
+                throw $exception;
             }
 
-            $freshPick->update([
-                'cage_id' => $candidate->id,
-                'alasan_override' => $reason,
-                'fifo_selection_reason' => 'Override manual: '.$reason,
-                ...app(FifoGroupingService::class)->snapshot($candidate),
-            ]);
-            ActivityLogger::record('outbound.override_cage', 'picks', $freshPick->id);
-
-            return $freshPick;
-        }, 3);
+            throw ValidationException::withMessages(['cage_id' => 'Data stok sedang diproses atau berubah. Muat ulang pick list dan coba lagi.']);
+        }
     }
 }

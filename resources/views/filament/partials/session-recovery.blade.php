@@ -1,0 +1,44 @@
+<style>
+    #wms-session-expired {
+        position: fixed;
+        inset-inline: 1rem;
+        bottom: 1rem;
+        z-index: 100;
+        max-width: 48rem;
+        margin-inline: auto;
+        padding: 1rem;
+        border: 1px solid #F59E0B;
+        border-radius: 0.75rem;
+        background: #FFFBEB;
+        color: #78350F;
+        box-shadow: 0 4px 16px rgb(15 23 42 / 16%);
+        font-size: 1rem;
+        line-height: 1.5;
+    }
+    #wms-session-expired[hidden] { display: none; }
+    #wms-session-expired .wms-session-content { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+    #wms-session-expired p { flex: 1 1 20rem; }
+    #wms-session-expired a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0.5rem 1rem;
+        border-radius: 0.5rem;
+        background: #0A5CA8;
+        color: #FFFFFF;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    #wms-session-expired a:hover { background: #084A87; }
+    #wms-session-expired:focus-visible,
+    #wms-session-expired a:focus-visible { outline: 2px solid #0A5CA8; outline-offset: 3px; }
+</style>
+<aside id="wms-session-expired" role="alert" aria-live="assertive" aria-atomic="true" tabindex="-1" hidden>
+    <div class="wms-session-content">
+        <p>Sesi Anda telah berakhir. Masuk kembali untuk melanjutkan. Perubahan yang belum disimpan perlu diisi ulang. Permintaan ini tidak akan dikirim ulang otomatis.</p>
+        {{-- GET biasa: tidak memakai Livewire atau wire:navigate yang kedaluwarsa. --}}
+        <a href="{{ route('cold-storage.login', absolute: false) }}">Masuk kembali</a>
+    </div>
+</aside>
+@vite('resources/js/session-recovery.js')

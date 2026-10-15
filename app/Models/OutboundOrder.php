@@ -7,16 +7,34 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class OutboundOrder extends Model
 {
     use HasFactory;
+
+    public const STOCK_LOCK_MESSAGE = 'Customer dan baris SKU terkunci karena pengambilan sudah dikonfirmasi. Muat ulang halaman. Buat outbound baru untuk kebutuhan barang tambahan.';
+
+    public function hasConfirmedPicks(): bool
+    {
+        return $this->exists && $this->picks()->whereNotNull('picked_at')->exists();
+    }
 
     protected static function booted(): void
     {
         static::creating(function (OutboundOrder $order) {
             if (empty($order->no)) {
                 $order->no = static::nextOrderNumber();
+            }
+        });
+        static::updating(function (OutboundOrder $order) {
+            if ($order->isDirty('customer_id') && $order->hasConfirmedPicks()) {
+                throw ValidationException::withMessages(['data.customer_id' => self::STOCK_LOCK_MESSAGE]);
+            }
+        });
+        static::deleting(function (OutboundOrder $order) {
+            if ($order->hasConfirmedPicks()) {
+                throw ValidationException::withMessages(['data.lines' => self::STOCK_LOCK_MESSAGE]);
             }
         });
     }

@@ -22,6 +22,7 @@ class FifoService
      * Urutan cage yang tersedia untuk pick, customer+produk tertentu.
      * Mode efektif berasal dari override produk, lalu pengaturan customer.
      * PARTIAL hanya menjadi pemecah seri setelah kelompok dan placed_at.
+     * Hanya sisa dus yang belum direservasi pick pending yang tersedia.
      *
      * Cage yang `expiry_date`-nya sudah lewat hari ini DIKECUALIKAN dari
      * daftar ini (item #3, berlaku di KEDUA mode) -- kalau itu bikin
@@ -45,20 +46,36 @@ class FifoService
      */
     public function pickPlan(int $customerId, int $productId): array
     {
+        return $this->buildPickPlan($customerId, $productId);
+    }
+
+    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false): array
+    {
         $customer = Customer::findOrFail($customerId);
         $product = Product::findOrFail($productId);
         $grouping = app(FifoGroupingService::class);
         $accessibility = app(StackAccessibilityService::class);
         $mode = $grouping->effectiveMode($customer, $product);
 
-        $candidates = Cage::query()
+        $query = Cage::query()
             ->where('customer_id', $customerId)
             ->where('product_id', $productId)
             ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
+            ->where('stock_status', 'Normal')
             ->where('jumlah_dus_sisa', '>', 0)
             ->where(fn ($q) => $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>=', today()))
             ->with(['customer', 'product', 'inboundOrder', 'location', 'cageAsset'])
-            ->get()
+            ->orderBy('id');
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        $candidates = $query->get();
+        $reserved = app(StockReservationService::class)->pendingDus($candidates->modelKeys(), lock: $lock);
+        $candidates = $candidates
+            ->each(fn (Cage $cage) => $cage->setAttribute('allocated_dus', $reserved[$cage->id] ?? 0))
+            ->filter(fn (Cage $cage) => $cage->qty_available > 0)
             ->sort(function (Cage $a, Cage $b) use ($grouping, $mode): int {
                 $groupA = $grouping->metadata($a, $mode);
                 $groupB = $grouping->metadata($b, $mode);
@@ -93,8 +110,12 @@ class FifoService
                     ($removedAtLocation[$next->location_id] ?? 0) > 0,
                 );
 
-                $accessibility->removeTop($next, $stacks);
-                $removedAtLocation[$next->location_id] = ($removedAtLocation[$next->location_id] ?? 0) + 1;
+                // Alokasi hanya stok bebas. Bagian yang dijanjikan ke pick
+                // lain masih berada di cage dan tetap menghalangi bawahnya.
+                if ((int) $next->allocated_dus === 0) {
+                    $accessibility->removeTop($next, $stacks);
+                    $removedAtLocation[$next->location_id] = ($removedAtLocation[$next->location_id] ?? 0) + 1;
+                }
                 $remaining->forget($next->id);
             }
 
@@ -103,7 +124,7 @@ class FifoService
                 $blocked = [
                     'group_key' => $metadata['key'],
                     'group_label' => $metadata['label'],
-                    'blocked_dus' => (int) $remaining->sum('jumlah_dus_sisa'),
+                    'blocked_dus' => (int) $remaining->sum(fn (Cage $cage) => $cage->qty_available),
                     'cage_ids' => $remaining->keys()->map(fn ($id) => (int) $id)->values()->all(),
                 ];
 
@@ -176,13 +197,32 @@ class FifoService
      */
     public function generatePickList(OutboundOrder $order): array
     {
-        $summary = [];
+        $context = OutboundOrder::query()->findOrFail($order->id, ['id', 'customer_id']);
 
-        foreach ($order->lines()->with('product')->get() as $line) {
-            $summary[] = $this->generateForLine($line);
-        }
+        return app(StockReservationService::class)->run($context->customer_id, function () use ($context) {
+            $freshOrder = OutboundOrder::query()->lockForUpdate()->findOrFail($context->id);
+            if ($freshOrder->customer_id !== $context->customer_id) {
+                throw new \RuntimeException('stock-context-changed');
+            }
 
-        return ['lines' => $summary];
+            $lines = $freshOrder->lines()->with('product')->orderBy('id')->lockForUpdate()->get();
+            $freshOrder->picks()->orderBy('id')->lockForUpdate()->get();
+            // Lepas SEMUA alokasi pending order ini sebelum memproses baris
+            // pertama, agar alokasi lama baris berikutnya tidak terhitung lagi.
+            $freshOrder->picks()->whereNull('picked_at')->delete();
+            $summary = [];
+
+            foreach ($lines as $line) {
+                $line->setRelation('outboundOrder', $freshOrder);
+                $summary[] = $this->generateForLine($line);
+            }
+
+            if ($freshOrder->status === 'draft') {
+                $freshOrder->update(['status' => 'proses']);
+            }
+
+            return ['lines' => $summary];
+        });
     }
 
     /**
@@ -190,24 +230,23 @@ class FifoService
      */
     protected function generateForLine(OutboundLine $line): array
     {
-        $line->picks()->whereNull('picked_at')->delete();
         $line->update(['fifo_warning' => null]);
 
         $product = $line->product;
         $targetDus = $this->targetDus($product, (float) $line->qty_diminta, $line->uom);
 
-        $alreadyPicked = (int) $line->picks()->whereNotNull('picked_at')->sum('dus_aktual');
+        $alreadyPicked = (int) $line->picks()->whereNotNull('picked_at')->lockForUpdate()->get()->sum('dus_aktual');
         $remaining = max(0, $targetDus - $alreadyPicked);
         $allocated = $alreadyPicked;
 
-        $plan = $this->pickPlan($line->outboundOrder->customer_id, $product->id);
+        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $product->id, lock: true);
 
         foreach ($plan['cages'] as $cage) {
             if ($remaining <= 0) {
                 break;
             }
 
-            $dusFromThisCage = min($remaining, $cage->jumlah_dus_sisa);
+            $dusFromThisCage = min($remaining, $cage->qty_available);
 
             if ($dusFromThisCage <= 0) {
                 continue;

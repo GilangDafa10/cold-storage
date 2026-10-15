@@ -56,6 +56,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->spa()
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.partials.session-recovery'))
             ->path('cold-storage/admin')
             // UI redesign (2026-09-03): halaman login default Filament
             // (kartu putih terpusat) diganti custom split-screen sesuai

@@ -17,6 +17,7 @@ use App\Models\Product;
 use App\Services\FifoGroupingService;
 use App\Services\FifoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class FifoServiceTest extends TestCase
@@ -202,14 +203,14 @@ class FifoServiceTest extends TestCase
 
         $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 5, 'uom' => 'dus']);
+        // Seluruh kebutuhan sudah ditetapkan sebelum pengambilan (F-09).
+        OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 3, 'uom' => 'dus']);
 
         (new FifoService)->generatePickList($order->fresh());
         $existingPick = Pick::where('outbound_id', $order->id)->firstOrFail();
         $existingPick->update(['dus_aktual' => 5, 'net_kg_keluar' => 100, 'picked_at' => now()]);
 
-        // Tambah baris SKU baru lalu generate ulang -- pick yang sudah
-        // discan tidak boleh hilang.
-        OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 3, 'uom' => 'dus']);
+        // Generate ulang kebutuhan tersisa -- pick terkonfirmasi tidak hilang.
         (new FifoService)->generatePickList($order->fresh());
 
         $this->assertDatabaseHas('picks', ['id' => $existingPick->id, 'dus_aktual' => 5]);
@@ -676,5 +677,83 @@ class FifoServiceTest extends TestCase
         $this->assertCount(0, $plan['cages']);
         $this->assertSame([$old->id], $plan['blocked']['cage_ids']);
         $this->assertNotContains($new->id, $plan['blocked']['cage_ids']);
+    }
+
+    public static function nonNormalStockCases(): array
+    {
+        return [
+            'Hold STORED' => ['Hold', CageStatus::STORED],
+            'Hold PARTIAL' => ['Hold', CageStatus::PARTIAL],
+            'Damaged STORED' => ['Damaged', CageStatus::STORED],
+            'Damaged PARTIAL' => ['Damaged', CageStatus::PARTIAL],
+        ];
+    }
+
+    #[DataProvider('nonNormalStockCases')]
+    public function test_non_normal_stock_is_excluded_from_candidates_and_generated_picks(string $stockStatus, CageStatus $status): void
+    {
+        $excluded = $this->makeCage([
+            'stock_status' => $stockStatus,
+            'status' => $status,
+            'tgl_masuk' => now()->subDays(20),
+        ]);
+        $normal = $this->makeCage(['stock_status' => 'Normal']);
+        $service = new FifoService;
+
+        $this->assertSame([$normal->id], $service->availableCagesFifoOrder($this->customer->id, $this->product->id)->pluck('id')->all());
+
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
+        OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 25, 'uom' => 'dus']);
+
+        $result = $service->generatePickList($order);
+
+        $this->assertSame(20, $result['lines'][0]['allocated_dus']);
+        $this->assertSame(5, $result['lines'][0]['shortage_dus']);
+        $this->assertSame([$normal->id], $order->picks()->pluck('cage_id')->all());
+        $this->assertDatabaseMissing('picks', ['cage_id' => $excluded->id]);
+    }
+
+    #[DataProvider('nonNormalStockCases')]
+    public function test_nearest_expiry_alternative_excludes_non_normal_stock(string $stockStatus, CageStatus $status): void
+    {
+        $selected = $this->makeCage(['expiry_date' => today()->addDays(30)]);
+        $this->makeCage([
+            'stock_status' => $stockStatus,
+            'status' => $status,
+            'expiry_date' => today()->addDay(),
+        ]);
+        $normalAlternative = $this->makeCage(['expiry_date' => today()->addDays(5)]);
+
+        $alternative = (new FifoService)->nearestExpiryAlternative($selected, $this->customer->id, $this->product->id);
+
+        $this->assertSame($normalAlternative->id, $alternative?->id);
+
+        $normalAlternative->update(['stock_status' => $stockStatus]);
+
+        $this->assertNull((new FifoService)->nearestExpiryAlternative($selected, $this->customer->id, $this->product->id));
+    }
+
+    #[DataProvider('nonNormalStockCases')]
+    public function test_non_normal_stock_still_blocks_normal_stock_below_and_prevents_newer_group_selection(string $stockStatus, CageStatus $status): void
+    {
+        $this->customer->update(['fifo_mode' => FifoMode::STRICT]);
+        $old = $this->makeCage(['tgl_masuk' => '2026-10-01', 'placed_at' => '2026-10-01 08:00:00']);
+        $blocker = $this->makeCage([
+            'stock_status' => $stockStatus,
+            'status' => $status,
+            'tgl_masuk' => '2026-10-01',
+            'placed_at' => '2026-10-01 09:00:00',
+            'location_id' => $old->location_id,
+        ]);
+        $newer = $this->makeCage(['tgl_masuk' => '2026-10-02']);
+        $oldAccessible = $this->makeCage(['tgl_masuk' => '2026-10-01', 'jumlah_dus_sisa' => 5]);
+
+        $plan = (new FifoService)->pickPlan($this->customer->id, $this->product->id);
+
+        $this->assertSame([$oldAccessible->id], $plan['cages']->pluck('id')->all());
+        $this->assertSame([$old->id], $plan['blocked']['cage_ids']);
+        $this->assertSame(20, $plan['blocked']['blocked_dus']);
+        $this->assertNotContains($blocker->id, $plan['cages']->pluck('id')->all());
+        $this->assertNotContains($newer->id, $plan['cages']->pluck('id')->all());
     }
 }

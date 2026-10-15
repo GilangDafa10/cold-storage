@@ -43,9 +43,8 @@ use Livewire\Attributes\Url;
  * cocok dengan cage yang barusan mereka scan sendiri.
  *
  * Satu cage YANG SAMA secara teori bisa nyangkut di pick list lebih dari
- * satu order sekaligus yang belum discan -- FifoService::availableCagesFifoOrder()
- * saat ini tidak mengecualikan cage yang sudah "dijanjikan" ke picks order
- * lain yang belum discan. Auto-pilih salah satu berisiko salah order/FIFO/
+ * satu order sekaligus yang belum discan -- alokasi sebagian bisa dibagi
+ * antarorder selama totalnya tidak melebihi stok. Auto-pilih salah satu berisiko salah order/FIFO/
  * billing, jadi kalau ini kejadian (jarang), step 'disambiguate' menampilkan
  * cuma NOMOR ORDER dari yang benar-benar match cage tsb (bukan seluruh
  * daftar, bukan nama customer) untuk driver pilih salah satu.
@@ -265,6 +264,10 @@ class ScanPick extends Page
         $pick = $this->scannedPick;
 
         if (! $pick) {
+            $this->feedback('error', 'Pick list sudah berubah. Pindai ulang cage dan coba lagi.');
+            $this->resetFlow(keepMessage: true);
+            unset($this->pendingPicks);
+
             return;
         }
 
@@ -288,8 +291,14 @@ class ScanPick extends Page
 
     public function confirmReweigh(): void
     {
-        if (! is_numeric($this->grossBaru) || $this->grossBaru < 0) {
-            $this->feedback('error', 'Berat kotor sisa cage wajib diisi (boleh 0 kalau benar-benar habis).');
+        if ($this->grossBaru === null) {
+            $this->feedback('error', 'Berat kotor sisa cage wajib diisi. Masukkan hasil timbang ulang termasuk tare cage.');
+
+            return;
+        }
+
+        if (! is_finite($this->grossBaru) || $this->grossBaru < 0) {
+            $this->feedback('error', 'Berat kotor sisa cage harus berupa angka valid dan tidak negatif. Periksa hasil timbang ulang termasuk tare cage.');
 
             return;
         }
@@ -308,14 +317,36 @@ class ScanPick extends Page
     {
         $pick = $this->scannedPick;
 
+        if (! $pick) {
+            $this->feedback('error', 'Pick list sudah berubah. Pindai ulang cage dan coba lagi.');
+            $this->resetFlow(keepMessage: true);
+            unset($this->pendingPicks);
+
+            return;
+        }
+
         try {
             $result = app(PartialPickService::class)->execute($pick, (int) $this->dusAktual, $grossBaruSisa, auth()->user());
         } catch (\RuntimeException $e) {
             $this->feedback('error', match ($e->getMessage()) {
                 'already-picked' => 'Pengambilan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
                 'invalid-quantity' => 'Jumlah dus atau berat timbang ulang tidak valid.',
+                'invalid-weight' => 'Berat kotor sisa cage harus berupa angka valid dan tidak negatif. Periksa hasil timbang ulang termasuk tare cage.',
+                'remaining-weight-zero' => 'Berat bersih sisa harus lebih dari 0 kg karena masih ada dus tersisa. Periksa hasil timbang ulang termasuk tare cage.',
+                'remaining-weight-not-reduced' => 'Berat bersih sisa harus lebih kecil dari berat sebelum pengambilan. Periksa hasil timbang ulang termasuk tare cage.',
+                'stock-not-pickable' => 'Pengambilan ditolak karena stok cage tidak berstatus Normal (Hold/Damaged). Hubungi admin untuk meninjau pick list.',
+                'stock-reserved' => 'Pengambilan ditolak karena sebagian stok cage sudah dialokasikan ke pick lain. Kurangi jumlah pengambilan atau hubungi admin untuk meninjau pick list.',
+                'stock-busy', 'stock-context-changed' => 'Data stok sedang diproses atau berubah. Pindai ulang cage dan coba lagi.',
                 default => 'Gagal mengonfirmasi pengambilan, coba lagi.',
             });
+            if (in_array($e->getMessage(), ['invalid-weight', 'remaining-weight-zero', 'remaining-weight-not-reduced'], true)) {
+                // Hanya kesalahan timbang boleh dikoreksi tanpa pindai ulang.
+                // Guard stok/reservasi/pick usang tetap memakai pemulihan lama.
+                $this->step = 'reweigh';
+
+                return;
+            }
+
             $this->resetFlow(keepMessage: true);
             unset($this->pendingPicks);
 

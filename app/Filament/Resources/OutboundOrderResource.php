@@ -11,9 +11,11 @@ use App\Models\Product;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Navigation\NavigationItem;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 
 class OutboundOrderResource extends Resource
 {
@@ -81,6 +83,9 @@ class OutboundOrderResource extends Resource
                     ->searchable()
                     ->preload()
                     ->required()
+                    ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
+                    ->helperText(fn (?OutboundOrder $record): ?string => $record?->hasConfirmedPicks()
+                        ? 'Customer dan baris SKU terkunci karena pengambilan sudah dikonfirmasi. Tujuan dan nomor kendaraan masih dapat diperbaiki.' : null)
                     ->live(),
                 Forms\Components\DatePicker::make('tanggal')
                     ->label('Tanggal')
@@ -124,6 +129,7 @@ class OutboundOrderResource extends Resource
                 Forms\Components\Repeater::make('lines')
                     ->label('Baris SKU')
                     ->relationship()
+                    ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
                     ->schema([
                         // Review 2 Y7 (2026-09-07): dulu cuma tampil kode
                         // ("AYM-01"), sementara Penimbangan (layar A) sudah
@@ -139,7 +145,9 @@ class OutboundOrderResource extends Resource
                                         ->mapWithKeys(fn (Product $p) => [$p->id => "{$p->kode} — {$p->deskripsi}"])
                                     : [];
                             })
-                            ->searchable()
+                            // Render label server-side saat terkunci, tanpa
+                            // menunggu Choices/permintaan label Livewire.
+                            ->searchable(fn (Forms\Components\Select $component): bool => ! $component->isDisabled())
                             ->required(),
                         Forms\Components\TextInput::make('qty_diminta')
                             ->label('Jumlah')
@@ -242,7 +250,14 @@ class OutboundOrderResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    GuardedDelete::bulkAction(),
+                    GuardedDelete::bulkAction()
+                        ->before(function (Collection $records, Tables\Actions\DeleteBulkAction $action): void {
+                            if ($records->contains(fn (OutboundOrder $record): bool => $record->hasConfirmedPicks())) {
+                                Notification::make()->danger()->title('Order tidak bisa dihapus')
+                                    ->body(OutboundOrder::STOCK_LOCK_MESSAGE)->send();
+                                $action->halt();
+                            }
+                        }),
                 ]),
             ]);
     }

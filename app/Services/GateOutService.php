@@ -6,7 +6,6 @@ use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Pick;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Scan Gate-Out (screen 16, prd.md §5.4 poin 5): verifikasi terakhir
@@ -32,11 +31,17 @@ class GateOutService
 {
     /**
      * @throws \RuntimeException dengan message: 'not-found' | 'not-ready' |
-     *                           'already-out'
+     *                           'already-out' | 'stock-busy' | 'stock-context-changed'
      */
     public function execute(string $barcode, User $user): Pick
     {
-        return DB::transaction(function () use ($barcode, $user) {
+        $asset = app(CageLookupService::class)->findAsset($barcode);
+        $context = $asset ? Cage::where('cage_asset_id', $asset->id)->latest('id')->first(['id', 'customer_id']) : null;
+        if (! $context) {
+            throw new \RuntimeException('not-found');
+        }
+
+        return app(StockReservationService::class)->run($context->customer_id, function () use ($asset, $context, $user) {
             // Revisi P0 Item 1 (2026-09-22): resolve asset dulu (identitas
             // permanen), baru cari isi TERBARUNYA (siklus saat ini) DENGAN
             // lock -- lockForUpdate() harus tetap di baris `cages` (bukan
@@ -51,13 +56,16 @@ class GateOutService
             // cuma punya SATU cage aktif sekaligus (lihat isAvailable()),
             // baris TERBARU untuk asset ini SELALU siklus yang sedang
             // relevan, aktif maupun baru saja OUT.
-            $asset = app(CageLookupService::class)->findAsset($barcode);
             $cage = $asset
                 ? Cage::where('cage_asset_id', $asset->id)->lockForUpdate()->latest('id')->first()
                 : null;
 
             if (! $cage) {
                 throw new \RuntimeException('not-found');
+            }
+
+            if ($cage->id !== $context->id || $cage->customer_id !== $context->customer_id) {
+                throw new \RuntimeException('stock-context-changed');
             }
 
             if ($cage->status === CageStatus::OUT) {

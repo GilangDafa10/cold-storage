@@ -28,3 +28,5 @@ Homestead.yaml
 Thumbs.db
 *.pdf
 /output
+/tests/js/
+/docs/superpowers/

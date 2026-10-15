@@ -8,7 +8,6 @@ use App\Models\Pick;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Eksekusi satu event Scan Pick terhadap satu cage (AGENTS-developer-B.md §4
@@ -34,13 +33,29 @@ class PartialPickService
 {
     /**
      * @throws \RuntimeException dengan message: 'already-picked' |
-     *                           'invalid-quantity' -- ditangkap & ditampilkan pemanggil
+     *                           'invalid-quantity' | 'stock-not-pickable' |
+     *                           'invalid-weight' | 'remaining-weight-zero' |
+     *                           'remaining-weight-not-reduced' |
+     *                           'stock-reserved' | 'stock-busy' | 'stock-context-changed'
+     *                           -- ditangkap & ditampilkan pemanggil
      *                           sebagai feedback merah, bukan exception mentah ke user.
      */
     public function execute(Pick $pick, int $dusAktual, ?float $grossBaruSisa, User $user): Pick
     {
-        return DB::transaction(function () use ($pick, $dusAktual, $grossBaruSisa, $user) {
-            $freshPick = Pick::where('id', $pick->id)->lockForUpdate()->firstOrFail();
+        $context = Pick::query()->with('cage:id,customer_id')->find($pick->id);
+        if (! $context) {
+            throw new \RuntimeException('stock-context-changed');
+        }
+        if (! $context->cage) {
+            throw new ModelNotFoundException;
+        }
+        $customerId = $context->cage->customer_id;
+
+        return app(StockReservationService::class)->run($customerId, function () use ($pick, $dusAktual, $grossBaruSisa, $user, $customerId) {
+            $freshPick = Pick::where('id', $pick->id)->lockForUpdate()->first();
+            if (! $freshPick) {
+                throw new \RuntimeException('stock-context-changed');
+            }
 
             if ($freshPick->picked_at !== null) {
                 throw new \RuntimeException('already-picked');
@@ -52,8 +67,23 @@ class PartialPickService
                 throw new ModelNotFoundException;
             }
 
+            if ($cage->customer_id !== $customerId) {
+                throw new \RuntimeException('stock-context-changed');
+            }
+
+            // QC dapat mengubah status setelah pick list/layar scan dimuat.
+            // Gunakan status terkini di bawah lock sebelum mengubah transaksi.
+            if ($cage->stock_status !== 'Normal') {
+                throw new \RuntimeException('stock-not-pickable');
+            }
+
             if ($dusAktual < 1 || $dusAktual > $cage->jumlah_dus_sisa) {
                 throw new \RuntimeException('invalid-quantity');
+            }
+
+            $reserved = app(StockReservationService::class)->pendingDus([$cage->id], $freshPick->id, lock: true);
+            if ($dusAktual > max(0, $cage->jumlah_dus_sisa - ($reserved[$cage->id] ?? 0))) {
+                throw new \RuntimeException('stock-reserved');
             }
 
             $sisaSetelahPick = $cage->jumlah_dus_sisa - $dusAktual;
@@ -73,12 +103,25 @@ class PartialPickService
                 $newLocationId = $newStatus === CageStatus::OUT ? null : $cage->location_id;
             } else {
                 // Partial -- wajib ditimbang ulang (prd.md §5.4.1).
-                if ($grossBaruSisa === null || $grossBaruSisa < 0) {
-                    throw new \RuntimeException('invalid-quantity');
+                if ($grossBaruSisa === null || ! is_finite($grossBaruSisa) || $grossBaruSisa < 0) {
+                    throw new \RuntimeException('invalid-weight');
                 }
 
                 $netSisa = (new TareCalculatorService)->netWeight($grossBaruSisa, (float) $cage->tare_kg);
+                // Masih ada dus di cage, jadi berat sisa DAN berat keluar
+                // harus positif pada presisi 0,01 kg. Bandingkan dengan
+                // net terkini di bawah lock, bukan berat saat inbound/scan.
+                if ($netSisa <= 0) {
+                    throw new \RuntimeException('remaining-weight-zero');
+                }
+                if ($netSisa >= (float) $cage->net_kg) {
+                    throw new \RuntimeException('remaining-weight-not-reduced');
+                }
+
                 $netKgKeluar = round((float) $cage->net_kg - $netSisa, 2);
+                if ($netKgKeluar <= 0) {
+                    throw new \RuntimeException('remaining-weight-not-reduced');
+                }
                 $grossSisa = $grossBaruSisa;
                 $newStatus = CageStatus::PARTIAL;
                 // Kembali ke lokasi semula -- literally tidak berubah.

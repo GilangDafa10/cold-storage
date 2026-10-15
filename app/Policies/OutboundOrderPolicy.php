@@ -10,6 +10,11 @@ class OutboundOrderPolicy
 {
     use AuthorizesByRole;
 
+    public function delete(User $user, OutboundOrder $outboundOrder): bool
+    {
+        return $user->role?->canDelete() && ! $outboundOrder->hasConfirmedPicks();
+    }
+
     public function restore(User $user, OutboundOrder $outboundOrder): bool
     {
         return false;
