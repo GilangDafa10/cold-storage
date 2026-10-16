@@ -249,6 +249,11 @@ Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum m
   baru, dan CSS `admin-Z06AiWrG.css`. Tidak ada migration, perubahan data
   production, commit, atau push pada pengerjaan ini. Perubahan deploy
   script yang sudah ada sebelum sesi dipertahankan.
+## Pilihan design system berikutnya — 2026-10-15 (Bersama)
+
+- [x] Pengguna memilih Silverline + Outfit untuk heading dan Inter untuk teks UI; kode/angka memakai JetBrains Mono. Komponen rounded, kartu dengan bayangan lembut, input/tombol semi-pill mengikuti prototipe publik.
+- [x] Acuan keputusan disimpan di `DESIGN_SYSTEM.md` dan stylesheet berlingkup `.kent-ui` di `design-system/style.css`. Default prototipe mengikuti pilihan ini; pengujian DOM memverifikasi default, migrasi preferensi lama, preview alternatif, dan ekspor CSS/dokumentasi.
+- [x] Penyelarasan styling aplikasi Laravel/Filament selesai pada 16 Oktober 2026; implementasi runtime memakai entry Vite panel. Rincian dan validasi tercatat pada bagian Silverline live di akhir dokumen.
 
 ## Pembaruan UI Home dan shell — 2026-10-15 (Bersama)
 
@@ -1399,3 +1404,16 @@ Permintaan user (mengirim gambar logo): logo sidebar diganti dan nama brand meng
 - Diagram alur proses → `system-flow.md`
 - Siapa nunggu siapa (dependency) → `pembagian-tugas.md` §5
 - Aturan generator/scaffolding, standar response JSON → `RULES.md`
+
+## [x] Silverline dari prototipe v14 ke aplikasi live — 16 Oktober 2026
+
+Permintaan pengguna: deploy desain Site yang sudah dipilih ke aplikasi server. Tema produksi kini memakai canvas silver, brand hijau Kent, Outfit/Inter/JetBrains Mono lokal (OFL), kontrol 18px/panel 22px/modal 26px, logo asli, dan header Workspace Terstruktur. Sidebar satu tautan per modul tetap memakai navigasi yang disaring oleh Filament; satu tombol toggle di topbar. Tujuan Master Data/Outbound/Pengaturan tersedia melalui Garis Minimal; navigasi diturunkan dari scope Page agar tidak menghilang saat request Livewire. Tab status inbound/outbound/cage/invoice membaca status asli dan memfilter query resource tanpa menulis data. Laporan tetap tabel, fungsi pencarian/filter/ekspor/kolom/pagination dan seluruh form/scan/billing tetap asli. Grafik hanya mengganti warna brand, tanpa mengganti jenis/dataset/query.
+
+Validasi: build Vite + seluruh suite frontend lulus; suite PHP terarah (aset, tema, role, dashboard, navigasi, status, pencarian, login, laporan dan generate invoice) lulus. Browser live memeriksa 24 rute pada 1440px/390px, filter status dan sambungan panel, satu toggle, drawer/Escape, tanpa overflow halaman atau error browser/server. Pengujian PHP memakai SQLite :memory: dan path config/routes cache terpisah di /tmp, tidak menyentuh database live. Backup tampilan sebelum deploy: /tmp/kent-live-ui-backup/before-silverline.tar.gz. Tidak ada migrasi DB atau reset/seeding data. Detail token/stylesheet: DESIGN_SYSTEM.md.
+
+## Integrasi Silverline dengan main tim — 16 Oktober 2026
+
+- [x] Menggabungkan branch `codex/silverline-live-ui` dengan tujuh commit terbaru main, termasuk pembaruan presentasi outbound, invoice, laporan, pengaturan, master data, cage, dan log aktivitas. Query/alur tim dipertahankan; warna dan tipografi memakai baseline Silverline.
+- [x] Menyatukan token brand yang sudah diperkenalkan main, menjaga seluruh import CSS halaman, mempertahankan navigasi laporan yang aksesibel, mencegah navigasi master data ganda, dan menyelaraskan sambungan tab dengan jarak grid invoice. Ringkasan cage tetap berada sebelum tab/filter tabel.
+- [x] Build dan seluruh suite frontend lulus; browser memverifikasi 24 rute pada desktop 1440px dan mobile 390px memakai SQLite preview terpisah, termasuk tab status, sambungan tabel, satu toggle sidebar, navigasi tanpa duplikasi, dan Escape drawer. Tidak ada error browser/server atau overflow dokumen. Integrasi dikerjakan di worktree terpisah dari aplikasi live.
+- [x] Seluruh suite PHP hasil integrasi selesai tanpa kegagalan: 1.087 lulus / 5.189 assertions; 18 tes konkurensi membutuhkan instance MySQL uji khusus dan dilewati; empat warning berasal dari probe `stream_socket_client` pada tes server lokal yang sudah ada. Durasi 221,54 detik. Pint, build Vite, dan seluruh suite frontend juga lulus.

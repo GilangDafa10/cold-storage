@@ -4,7 +4,7 @@
         const active = list?.querySelector('[aria-current=page]');
         if (list && active) list.scrollLeft += active.getBoundingClientRect().left - list.getBoundingClientRect().left - 12;
     })">
-    <x-filament::tabs contained>
+    <x-filament::tabs contained class="kent-module-tabs">
         @foreach ([
             \App\Filament\Resources\CustomerResource::class,
             \App\Filament\Resources\ProductResource::class,

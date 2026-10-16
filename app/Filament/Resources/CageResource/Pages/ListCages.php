@@ -3,12 +3,15 @@
 namespace App\Filament\Resources\CageResource\Pages;
 
 use App\CageStatus;
+use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Resources\CageResource;
 use Filament\Resources\Pages\ListRecords;
 use Livewire\Attributes\Computed;
 
 class ListCages extends ListRecords
 {
+    use HasStatusTabs;
+
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen wms-cage-screen'];
 
     protected static string $resource = CageResource::class;
@@ -35,5 +38,10 @@ class ListCages extends ListRecords
         }
 
         return array_map(fn ($value) => (int) $value, (array) $query->first());
+    }
+
+    protected function statusTabOptions(): array
+    {
+        return collect(CageStatus::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all();
     }
 }

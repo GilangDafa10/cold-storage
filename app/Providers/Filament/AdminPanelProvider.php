@@ -7,6 +7,7 @@ use App\Filament\Resources\CageResource\Pages\ViewCage;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use Filament\Enums\ThemeMode;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -68,20 +69,20 @@ class AdminPanelProvider extends PanelProvider
             // markup + palet warnanya (sama persis dengan ->colors() di
             // bawah, bukan warna baru).
             ->login(Login::class)
-            // PT Kent logo green is the brand accent; semantic status colors stay unchanged.
+            // Approved Silverline prototype: retain native Filament behavior with Kent colors.
             ->colors([
-                'primary' => Color::hex('#064635'),
-                'success' => Color::Emerald,
-                'warning' => Color::Amber,
-                'danger' => Color::Red,
-                'info' => Color::Cyan,
+                'primary' => Color::hex('#07513D'),
+                'success' => Color::hex('#236746'),
+                'warning' => Color::hex('#7D591A'),
+                'danger' => Color::hex('#A83C3C'),
+                'info' => Color::hex('#315E7A'),
                 'gray' => Color::Slate,
             ])
             // Preserve PT Kent branding; shell styling is in resources/css/wms/shell.css.
             ->brandName('PT Kent Coldstorage Jakarta')
             ->brandLogo(fn () => new HtmlString(view('filament.brand-mark')->render()))
             ->brandLogoHeight('auto')
-            ->font('Plus Jakarta Sans')
+            ->font('Inter', provider: LocalFontProvider::class)
             // User minta settingan default dibuat cerah (termasuk login
             // page) -- `->defaultThemeMode(Light)` di bawah TERNYATA
             // tidak cukup: itu cuma "default kalau localStorage kosong",
@@ -164,6 +165,7 @@ class AdminPanelProvider extends PanelProvider
             // user maksud: Pengaturan paling AKHIR, setelah Master Data.
             // Urutan ini dikunci di
             // SidebarStructureTest::test_navigation_groups_render_in_this_exact_order().
+            ->renderHook(PanelsRenderHook::PAGE_HEADER_WIDGETS_AFTER, fn (array $scopes) => view('filament.partials.module-navigation', ['scopes' => $scopes]))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.partials.admin-shell-theme'))
             ->navigationGroups([
                 NavigationGroup::make('Inbound')->icon('heroicon-o-inbox-arrow-down'),

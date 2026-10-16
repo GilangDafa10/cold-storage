@@ -81,7 +81,7 @@ class OccupancyChartWidget extends ChartWidget
                     // Palet disamakan dengan bar okupansi per chamber di
                     // putaway-overview.blade.php (Slate/Amber/Danger).
                     'backgroundColor' => ['#A8A29E', '#F59E0B', '#DC2626'],
-                    'borderColor' => '#FFFFFF',
+                    'borderColor' => '#FAFBFC',
                     'borderWidth' => 2,
                     'hoverOffset' => 6,
                 ],

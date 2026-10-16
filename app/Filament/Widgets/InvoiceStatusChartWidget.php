@@ -90,7 +90,7 @@ class InvoiceStatusChartWidget extends ChartWidget
                     // palet ganti lagi ke depannya. Amber (terbit) tidak
                     // berubah dari sebelumnya.
                     'backgroundColor' => ['#94A3B8', '#F59E0B', '#10B981'],
-                    'borderColor' => '#FFFFFF',
+                    'borderColor' => '#FAFBFC',
                     'borderWidth' => 2,
                     'hoverOffset' => 6,
                 ],

@@ -26,7 +26,7 @@
         if (tab && list) list.scrollLeft += tab.getBoundingClientRect().left - list.getBoundingClientRect().left - 12;
     })"
 >
-    <x-filament::tabs contained>
+    <x-filament::tabs contained class="kent-module-tabs">
         <x-filament::tabs.item
             tag="a"
             :href="\App\Filament\Pages\LaporanStockByLocation::getUrl()"

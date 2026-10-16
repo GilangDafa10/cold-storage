@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\OutboundOrderResource\Pages;
 
+use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Resources\OutboundOrderResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
 class ListOutboundOrders extends ListRecords
 {
+    use HasStatusTabs;
+
     protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
 
     protected static string $resource = OutboundOrderResource::class;
@@ -22,5 +25,10 @@ class ListOutboundOrders extends ListRecords
         return [
             Actions\CreateAction::make(),
         ];
+    }
+
+    protected function statusTabOptions(): array
+    {
+        return ['draft' => 'Draft', 'proses' => 'Proses', 'selesai' => 'Selesai'];
     }
 }

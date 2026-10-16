@@ -95,6 +95,9 @@ components:
     padding: "{spacing.panel}"
 ---
 
+> **Acuan UI berikutnya (15 Oktober 2026):** pengguna memilih **Silverline + Outfit / Inter** dengan komponen rounded dan semi-pill. Pedoman target berada di [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), dengan CSS acuan di [design-system/style.css](design-system/style.css). Dokumen di bawah mencatat tampilan yang sudah diimplementasikan sebelum penyelarasan tersebut.
+
+
 # Design System: PT Kent Coldstorage Jakarta
 
 ## Overview
@@ -332,3 +335,8 @@ through semantic brand tokens and Filament's primary palette, including Login
 and chart series previously using the primary purple. Layout and operational
 status colors are preserved. White action text and selected navigation text
 retain at least 4.5:1 contrast.
+
+
+## Silverline live — 16 Oktober 2026
+
+Arah prototipe v14 kini diterapkan pada Filament: canvas silver, aksi hijau Kent, heading Outfit dan body Inter lokal, logo asli, header tanpa kotak, sidebar satu tautan per modul, Garis Minimal antarhalaman, serta tab status yang menyatu dengan tabel. Token dan rincian handoff: `DESIGN_SYSTEM.md`. Sumber runtime: `resources/css/wms/tokens.css` dan `silverline.css`, melalui entry Vite panel yang sama. Query bisnis/scan/billing dan data server tetap memakai implementasi asli.

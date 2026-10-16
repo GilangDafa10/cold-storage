@@ -9,7 +9,7 @@
 --}}
 @props(['active'])
 
-<x-filament::tabs contained class="mb-4">
+<x-filament::tabs contained class="mb-4 kent-module-tabs">
     <x-filament::tabs.item
         tag="a"
         :href="\App\Filament\Resources\InvoiceResource::getUrl('index')"

@@ -1,44 +1,4 @@
-{{--
-    Override sitewide (2026-09-03) dari
-    vendor/filament/filament/resources/views/components/topbar/index.blade.php
-    -- HANYA satu blok baru yang ditambah (ditandai "WMS: judul halaman +
-    jam" di bawah), sisanya persis sama dengan aslinya (tombol toggle
-    sidebar, search, notifikasi, user-menu -- TIDAK diubah logic-nya sama
-    sekali). File view Laravel resmi (resources/views/vendor/{namespace}/...
-    otomatis menang dari path package aslinya, sama pola dengan override
-    header/pagination/user-menu sebelumnya) -- bukan hack, bukan modif
-    vendor/ langsung.
-
-    User minta topbar mirip referensi (Ocean AI Management System, lihat
-    screenshot "Port Schedule / Logistik" + jam "10:43 WIB" + tanggal) --
-    judul+subjudul halaman & jam berjalan ditambah di topbar. `$this` di
-    sini merujuk ke Page/Livewire component yang sedang dirender --
-    SUDAH terbukti tersedia di anonymous component sejenis (lihat
-    header/index.blade.php override, `$this->getRenderHookScopes()` di
-    file ASLI Filament sendiri sudah lebih dulu mengandalkan ini),
-    dipakai `$this->getHeading()`/`getSubheading()` yang ada di semua
-    Page (custom Page maupun Resource page, base class yang sama).
-
-    App ini pakai sidebar nav (bukan top nav, `hasTopNavigation()` ==
-    false) -- blok logo+menu horizontal bawaan Filament di topbar TIDAK
-    PERNAH render di app ini sama sekali (cabang `@if` di bawah selalu
-    false), jadi ruang tengah topbar SELALU kosong sebelum ini -- aman
-    diisi tanpa bentrok elemen lain.
-
-    KOREKSI (dua percobaan gagal sebelum akhirnya benar): `$this` dicoba
-    duluan -- GAGAL ("Using $this when not in object context"), karena
-    topbar di-render dari `layout/index.blade.php` (LAYOUT LUAR, lewat
-    `View::layout()` Livewire -- render pass TERPISAH dari komponen
-    Livewire-nya sendiri, beda dari header/index.blade.php yang
-    di-include LANGSUNG dari dalam template Page). `\Livewire\Livewire::
-    current()` dicoba berikutnya -- JUGA gagal, balik NULL saat full-page
-    render (bukan cuma partial update). Solusi yang benar: `layout/
-    index.blade.php` SENDIRI sudah punya `$livewire` di scope-nya
-    (dipakai buat `layout.base :livewire="$livewire"` & render hook
-    scopes bawaan Filament) -- tinggal diteruskan sebagai prop `:livewire`
-    ke topbar (lihat override layout/index.blade.php, SATU baris beda
-    dari aslinya), bukan ditebak ulang dari dalam topbar.
---}}
+{{-- Kent Workspace Terstruktur: one sidebar toggle beside native global search. --}}
 @props([
     'navigation',
     'livewire' => null,
@@ -70,7 +30,7 @@
                 x-show="! $store.sidebar.isOpen"
                 @class([
                     'fi-topbar-open-sidebar-btn',
-                    'lg:hidden' => (! filament()->isSidebarFullyCollapsibleOnDesktop()) || filament()->isSidebarCollapsibleOnDesktop(),
+                    'lg:hidden' => false,
                 ])
             />
 
@@ -84,7 +44,7 @@
                 x-data="{}"
                 x-on:click="$store.sidebar.close()"
                 x-show="$store.sidebar.isOpen"
-                class="fi-topbar-close-sidebar-btn lg:hidden"
+                class="fi-topbar-close-sidebar-btn"
             />
         @endif
 
@@ -193,50 +153,13 @@
             @endif
         @endif
 
-        {{-- WMS: judul halaman + jam (2026-09-03) -- lihat docblock di
-             atas kenapa \Livewire\Livewire::current() dipakai, bukan
-             $this. --}}
-        @php
-            $wmsHeading = $livewire && method_exists($livewire, 'getHeading') ? $livewire->getHeading() : null;
-            $wmsSubheading = $livewire && method_exists($livewire, 'getSubheading') ? $livewire->getSubheading() : null;
-        @endphp
-
-        @if (filled($wmsHeading))
-            <div class="wms-topbar-heading hidden md:block">
-                <p class="wms-topbar-heading__title">{{ $wmsHeading }}</p>
-                @if (filled($wmsSubheading))
-                    <p class="wms-topbar-heading__subtitle">{{ $wmsSubheading }}</p>
-                @endif
-            </div>
-        @endif
-
-        <div
-            class="wms-topbar-clock hidden lg:block"
-            x-data="{
-                now: new Date(),
-                clockTimer: null,
-                init() {
-                    this.clockTimer = setInterval(() => this.tick(), 1000)
-                },
-                destroy() {
-                    clearInterval(this.clockTimer)
-                },
-                tick() {
-                    this.now = new Date()
-                },
-            }"
-        >
-            <p class="wms-topbar-clock__time" x-text="now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB'"></p>
-            <p class="wms-topbar-clock__date" x-text="now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })"></p>
-        </div>
-
         <div
             @if (filament()->hasTenancy())
                 x-persist="topbar.end.panel-{{ filament()->getId() }}.tenant-{{ filament()->getTenant()?->getKey() }}"
             @else
                 x-persist="topbar.end.panel-{{ filament()->getId() }}"
             @endif
-            class="wms-topbar-actions ms-auto flex items-center gap-x-4"
+            class="wms-topbar-actions flex items-center gap-x-4"
         >
             {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::GLOBAL_SEARCH_BEFORE) }}
 
@@ -247,6 +170,7 @@
             {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::GLOBAL_SEARCH_AFTER) }}
 
             @if (filament()->auth()->check())
+                <span class="kent-workspace-label">PT Kent · Jakarta</span>
                 @if (filament()->hasDatabaseNotifications())
                     @livewire(Filament\Livewire\DatabaseNotifications::class, [
                         'lazy' => filament()->hasLazyLoadedDatabaseNotifications(),

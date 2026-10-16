@@ -7,8 +7,6 @@
     <div class="flex flex-col gap-y-6">
         <x-inbound-tabs active="cages" />
 
-        <x-filament-panels::resources.tabs />
-
         <section class="wms-cage-summary" aria-label="Ringkasan hasil cage">
             <div class="wms-cage-stat wms-cage-stat-total">
                 <span>Seluruh catatan</span>
@@ -24,6 +22,8 @@
         <p class="wms-inspection-hint">Ringkasan mengikuti seluruh hasil pencarian dan filter, termasuk halaman tabel lainnya.</p>
 
         {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE, scopes: $this->getRenderHookScopes()) }}
+
+        <x-filament-panels::resources.tabs />
 
         {{ $this->table }}
 

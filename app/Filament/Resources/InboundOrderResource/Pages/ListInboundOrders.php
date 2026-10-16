@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\InboundOrderResource\Pages;
 
+use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Resources\InboundOrderResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
 class ListInboundOrders extends ListRecords
 {
+    use HasStatusTabs;
+
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen'];
 
     protected static string $resource = InboundOrderResource::class;
@@ -19,5 +22,10 @@ class ListInboundOrders extends ListRecords
         return [
             Actions\CreateAction::make(),
         ];
+    }
+
+    protected function statusTabOptions(): array
+    {
+        return ['draft' => 'Draft', 'proses' => 'Proses', 'selesai' => 'Selesai'];
     }
 }
