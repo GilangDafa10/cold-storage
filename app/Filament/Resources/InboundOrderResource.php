@@ -9,6 +9,8 @@ use App\Filament\Support\GuardedDelete;
 use App\Models\InboundOrder;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Infolists\Components\Section;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -124,7 +126,23 @@ class InboundOrderResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $edit = Tables\Actions\EditAction::make()->label('Ubah')->button();
+        $print = CompanyIdentityWarning::confirmBeforePrint(
+            Tables\Actions\Action::make('cetakTandaTerima')
+                ->label('Cetak Tanda Terima')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->button()
+                ->authorize(fn (InboundOrder $record): bool => static::canView($record))
+                ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
+                ->openUrlInNewTab()
+        );
+        $delete = GuardedDelete::action()->button()->cancelParentActions();
+
         return $table
+            ->description('Klik baris untuk melihat detail dan tindakan inbound.')
+            ->recordUrl(null)
+            ->recordAction('detailInbound')
             ->columns([
                 Tables\Columns\TextColumn::make('no')
                     ->label('No. Order')
@@ -182,22 +200,47 @@ class InboundOrderResource extends Resource
                         'selesai' => 'Selesai',
                     ]),
             ])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\ActionGroup::make([
-                    CompanyIdentityWarning::confirmBeforePrint(
-                        Tables\Actions\Action::make('cetakTandaTerima')
-                            ->label('Cetak Tanda Terima')
-                            ->icon('heroicon-o-printer')
-                            ->color('gray')
-                            ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
-                            ->openUrlInNewTab()
-                    ),
-                    GuardedDelete::action(),
-                ])
-                    ->label('Aksi lainnya')
-                    ->tooltip('Aksi lainnya')
-                    ->extraAttributes(['aria-label' => 'Aksi lainnya']),
+            ->actions([])
+            ->recordOnlyActions([
+                $edit, $print, $delete,
+                Tables\Actions\ViewAction::make('detailInbound')
+                    ->label('Detail Inbound')
+                    ->modalHeading(fn (InboundOrder $record): string => $record->no)
+                    ->modalDescription('Detail Inbound Order')
+                    ->slideOver()
+                    ->modalWidth('lg')
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
+                    ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer'])
+                    ->modalCancelAction(false)
+                    ->extraModalFooterActions([$edit, $print, $delete])
+                    ->infolist([
+                        Section::make('Ringkasan order')->columns(2)->schema([
+                            TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
+                            TextEntry::make('tanggal')->label('Tanggal')->date('d/m/Y'),
+                            TextEntry::make('status')->badge()
+                                ->formatStateUsing(fn (string $state): string => InboundOrder::statusLabel($state))
+                                ->color(fn (string $state): string => match ($state) {
+                                    'proses' => 'warning', 'selesai' => 'success', default => 'gray',
+                                }),
+                            TextEntry::make('jumlah_cage')->label('Jumlah Cage')
+                                ->state(fn (InboundOrder $record): int => $record->cages()->count()),
+                            TextEntry::make('estimasi_jumlah')->label('Estimasi Jumlah')->placeholder('—'),
+                        ]),
+                        Section::make('Pengiriman dan dokumen')->columns(2)->schema([
+                            TextEntry::make('supplier')->label('Supplier')->placeholder('—')->columnSpanFull(),
+                            TextEntry::make('container_no')->label('No. Container/Lot')->placeholder('—'),
+                            TextEntry::make('asn_no')->label('No. ASN')->placeholder('—'),
+                        ]),
+                        Section::make('Layanan tambahan')->columns(2)->schema([
+                            TextEntry::make('plugin_jam')->label('Plug In')->suffix(' jam'),
+                            TextEntry::make('overtime_jam')->label('Overtime')->suffix(' jam'),
+                        ]),
+                        Section::make('Catatan waktu')->columns(2)->schema([
+                            TextEntry::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
+                            TextEntry::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
+                        ]),
+                    ]),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

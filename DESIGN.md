@@ -340,3 +340,26 @@ retain at least 4.5:1 contrast.
 ## Silverline live — 16 Oktober 2026
 
 Arah prototipe v14 kini diterapkan pada Filament: canvas silver, aksi hijau Kent, heading Outfit dan body Inter lokal, logo asli, header tanpa kotak, sidebar satu tautan per modul, Garis Minimal antarhalaman, serta tab status yang menyatu dengan tabel. Token dan rincian handoff: `DESIGN_SYSTEM.md`. Sumber runtime: `resources/css/wms/tokens.css` dan `silverline.css`, melalui entry Vite panel yang sama. Query bisnis/scan/billing dan data server tetap memakai implementasi asli.
+
+### Sidebar desktop: motion and alignment — 2026-10-16
+
+Home and module links now share 48px rows, 20px icons, 14px gaps, and the same
+expanded padding. Active color/background no longer changes the icon/text
+alignment. Desktop width transitions between the 72px rail and 240px sidebar
+over 220ms; content follows through flex layout. Logo/header, padding and
+label opacity/width transition with the sidebar. Labels retain layout during
+the desktop animation; mobile continues using the native drawer. Reduced
+motion disables the added transitions. Runtime rules live in silverline.css.
+
+### Main layout matched to prototype v14 — 2026-10-16
+
+The main shell now follows the inspected v14 reference: a 240px sidebar with
+112px logo, operational/management categories and bottom-pinned Settings;
+a 120px compact allocation with a 94px floating panel and icon captions;
+a 46px topbar with search, session indicator, notifications and initials;
+and breadcrumb/title/subtitle/actions immediately below. This supersedes
+the earlier 72px compact rail. Native authorization controls navigation and
+actions. Mobile retains a 240px drawer and stacked page actions. Width
+motion remains 220ms with reduced-motion support. Search shortcuts persist
+across SPA navigation and respect modal focus; scanner blur no longer steals
+focus from another interactive control. See DESIGN_SYSTEM.md for dimensions.

@@ -40,11 +40,13 @@ class OccupancyChartWidget extends ChartWidget
     // widget Dashboard, bukan coba tambal race condition di kode vendor.
     protected static bool $isLazy = false;
 
+    protected static ?string $pollingInterval = '60s';
+
     protected static ?string $heading = 'Okupansi Lokasi';
 
     protected static ?string $description = 'Posisi saat ini.';
 
-    protected static ?string $maxHeight = '320px';
+    protected static ?string $maxHeight = '260px';
 
     public static function canView(): bool
     {

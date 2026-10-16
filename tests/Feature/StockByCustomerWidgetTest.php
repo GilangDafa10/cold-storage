@@ -25,6 +25,14 @@ class StockByCustomerWidgetTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
     }
 
+    public function test_aggregate_row_opens_read_only_drawer(): void
+    {
+        $customer = Customer::create(['kode' => 'DRAWER', 'nama' => 'Pelanggan Drawer']);
+        $this->makeCage($customer, 100);
+        Livewire::test(StockByCustomerWidget::class)->mountTableAction('recordDetails', $customer)
+            ->assertTableActionMounted('recordDetails')->assertSee('Pelanggan Drawer');
+    }
+
     protected function makeCage(Customer $customer, float $netKg, string $status = 'STORED'): Cage
     {
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU'.rand(100000, 999999), 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
@@ -97,7 +105,7 @@ class StockByCustomerWidgetTest extends TestCase
         Livewire::test(StockByCustomerWidget::class)
             ->assertCanNotSeeTableRecords([$customer])
             ->assertSee('Total Berat di Rak per Pelanggan')
-            ->assertSee('Menunggu Peletakan belum termasuk');
+            ->assertDontSee('Menunggu Peletakan belum termasuk');
     }
 
     /**

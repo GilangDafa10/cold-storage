@@ -9,6 +9,47 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+
+## Optimasi hasil audit performa — 2026-10-16 (Bersama)
+
+- [x] Pratinjau Tagihan Bulan memakai snapshot baca per operasi dan eager-loading
+  bersama antar customer: query 214 → 30, render diagnostik PostgreSQL production
+  12,76–13,64 detik → 1,99 detik. Tidak ada cache lintas request untuk perhitungan
+  finansial; setiap generate memuat ulang data dan ledger. Rincian/total/peringatan
+  pratinjau Oktober semua 3 customer ber-tarif identik dengan implementasi lama
+  (hash SHA-256 sama). Batas query diuji dengan 20 cage; generate sesudah preview
+  lalu preview kembali membuktikan ledger dimuat ulang.
+- [x] Status Cage Asset memakai EXISTS pada query tabel, sesuai definisi isi aktif
+  status bukan OUT: 35 → 5 query, render 3,22 → 1,20 detik. Tes membandingkan aset
+  kosong, berisi dan sudah OUT dengan lookup scan. Guard transaksi scan tetap.
+- [x] Attention widget memuat cageAsset bersama relasi lain. Perbandingan periode
+  dashboard dihitung dalam satu query dan status invoice dikelompokkan sekali.
+  Home 50 → 38 query, render 3,40 → 2,65 detik. Sembilan widget polling 5 → 60 detik;
+  preview idle 31 detik turun 7 → 1 request dan 493.485 → 11.133 byte respons.
+  Notifikasi 30 detik tetap; filter periode tetap langsung memperbarui widget.
+- [x] Login tidak memuat CSS field tingkat lanjut atau Echo saat broadcasting
+  nonaktif. Logo WebP 128px (3,2 KB) dan latar WebP dipakai tanpa menghapus sumber
+  PNG/JPEG. Browser production mobile: unduhan awal 822.956 → 562.851 byte,
+  LCP 3,524 → 2,628 detik; load 5,229 → 3,819 detik. Ini 3 sampel lab per ukuran,
+  bukan sertifikasi Core Web Vitals pengguna nyata; hasil desktop bervariasi.
+- [x] Build/frontend (3 suite), Pint/diff-check, suite PHP 1.087 lulus / 5.181
+  assertion, ditambah 30 tes terarah final / 125 assertion. Suite penuh mencatat
+  4 warning dari probe port LocalDevelopmentServer yang sudah ada dan 18 skip
+  integrasi konkurensi MySQL yang membutuhkan instance uji terpisah. Browser
+  preview login/pencarian/polling tanpa pageerror; cache config/route/view dibangun
+  ulang dan health lokal + publik HTTP 200. Angka tersimpan di
+  `docs/performance/2026-10-16.json`.
+- [~] Konfigurasi Nginx aset statis/kompresi/cache dan dedicated PHP-FPM pool
+  tersedia di `deploy/nginx/cold-storage.conf` dan `deploy/php/cold-storage.conf`.
+  Snippet Nginx lulus syntax check terisolasi. BELUM diterapkan: akun gilang tidak
+  memiliki sudo noninteraktif, PHP-FPM belum terpasang, dan Nginx milik root.
+  Administrator perlu memasang PHP 8.3 FPM, menaruh/validasi pool, mengganti blok
+  proxy Cold Storage pada server HTTPS dengan snippet (nginx -t sebelum reload),
+  menguji login/Livewire/upload/cetak, lalu menyesuaikan restart dan health check
+  deploy dari PM2 ke FPM sebelum menghentikan server lama. Jangan restart layanan
+  website lain. Disk host masih 88%; tidak ada penghapusan data proyek lain.
+
+
 ## Identitas hijau sesuai logo — 2026-10-16 (Bersama)
 
 - [x] Atas konfirmasi user, aksen ungu diganti hijau tua `#064635` yang
@@ -1417,3 +1458,153 @@ Validasi: build Vite + seluruh suite frontend lulus; suite PHP terarah (aset, te
 - [x] Menyatukan token brand yang sudah diperkenalkan main, menjaga seluruh import CSS halaman, mempertahankan navigasi laporan yang aksesibel, mencegah navigasi master data ganda, dan menyelaraskan sambungan tab dengan jarak grid invoice. Ringkasan cage tetap berada sebelum tab/filter tabel.
 - [x] Build dan seluruh suite frontend lulus; browser memverifikasi 24 rute pada desktop 1440px dan mobile 390px memakai SQLite preview terpisah, termasuk tab status, sambungan tabel, satu toggle sidebar, navigasi tanpa duplikasi, dan Escape drawer. Tidak ada error browser/server atau overflow dokumen. Integrasi dikerjakan di worktree terpisah dari aplikasi live.
 - [x] Seluruh suite PHP hasil integrasi selesai tanpa kegagalan: 1.087 lulus / 5.189 assertions; 18 tes konkurensi membutuhkan instance MySQL uji khusus dan dilewati; empat warning berasal dari probe `stream_socket_client` pada tes server lokal yang sudah ada. Durasi 221,54 detik. Pint, build Vite, dan seluruh suite frontend juga lulus.
+
+
+## Cross-check main dan redeploy Silverline + optimasi — 2026-10-16 (Bersama)
+
+- [x] Remote main diperiksa ulang sampai `f76d0787c512940d8d6802f2e147b4b44c8ee1c4`
+  (merge desain Silverline dari `1fea60a`). Checkout di-fast-forward dengan
+  autostash; seluruh optimasi lokal dipertahankan. Cadangan perubahan lokal:
+  `/tmp/cold-silverline-review-20261016-035225/local-changes.tar.gz` dan patch.
+  Sebanyak 19 file lokal di luar overlap identik byte-for-byte dengan cadangan;
+  polling 60 detik dan query agregasi tetap ada pada widget yang digabung.
+- [x] Build Vite, 3 suite frontend, Pint dan diff-check lulus. Tes terarah:
+  95 lulus / 423 assertions. Suite penuh: 1.090 lulus / 5.213 assertions,
+  4 warning probe port yang sudah ada dan 18 skip konkurensi MySQL; tanpa
+  kegagalan assertion, durasi 280,04 detik. Pemeriksaan read-only PostgreSQL:
+  Cage/Invoice/Inbound/Outbound dan pratinjau tagihan semuanya HTTP 200;
+  billing tetap 30 query (~2,03 detik render diagnostik, di luar bootstrap).
+- [x] Preview SQLite memverifikasi 14 rute × 2 viewport (1440px/390px),
+  sidebar, tab status + pencarian, font lokal dan overflow: tanpa error JS
+  atau respons gagal. Tes SPA menunggu navigasi selesai sebelum berpindah lagi.
+  Karena CSS build menunjuk origin production, font preview dipetakan ke
+  berkas build yang sama; browser production kemudian memverifikasi pemuatan
+  font asli melalui jaringan tanpa pemetaan atau error CORS.
+- [x] Deploy in-place selesai dengan cache config/route/view baru; health
+  lokal dan URL publik HTTP 200. Browser production desktop/mobile memastikan
+  aset `admin-BC1xiopc.css`, brand `#07513D`, Inter/Outfit lokal dan logo WebP
+  termuat, tanpa pageerror/request gagal/overflow. Backup cache runtime:
+  `/tmp/cold-master-runtime.NzHsOF`. Bukti browser di `/tmp/cold-silverline-check/`.
+  Main lokal sesuai remote; optimasi sebelumnya tetap berupa perubahan lokal
+  belum di-commit/push. Konfigurasi server root dan deploy.sh yang sudah ada
+  tidak diterapkan/diubah dalam pekerjaan cross-check ini.
+
+
+## Revisi sidebar desktop: transisi dan posisi ikon — 2026-10-16 (Bersama)
+
+- [x] Atas konfirmasi user, buka/tutup sidebar desktop memakai transisi lebar
+  220ms antara 240px dan 72px. Area konten mengikuti ukuran flex pada frame
+  yang sama; logo/header, padding serta label ikut bertransisi. Preferensi
+  sidebar tetap tersimpan. Reduced motion menonaktifkan transisi tambahan.
+- [x] Home sebelumnya memakai padding 8px/gap 12px, sementara menu modul
+  memakai padding 16px/gap 14px: ini penyebab Home terlihat lebih ke kiri.
+  Semua baris sekarang 48px dengan ikon 20px dan geometri yang sama. Pada
+  browser 1440px, seluruh ikon expanded tepat x=24 dan teks x=58; rail
+  memiliki ikon x=26 (pusat x=36 pada sidebar 72px), termasuk menu aktif.
+- [x] Build Vite + 3 suite frontend dan 25 tes navigasi/sidebar (104 assertion)
+  lulus. Browser: 11 state geometri, 6 animasi yang disampel per frame di
+  desktop 1024/1440/1920px, toggle cepat, preferensi setelah reload, Home dan
+  Inbound aktif, reduced motion, serta drawer mobile 390px/Escape. Tidak
+  ada overflow, pageerror atau respons gagal. Bukti di /tmp/cold-sidebar-review/.
+- [x] Cache config/route/view dibangun ulang; health lokal dan URL publik
+  HTTP 200. Aset panel admin-B9q2g84x.css. Backup cache runtime deployment:
+  /tmp/cold-master-runtime.UG1mMz.
+
+## Penyelarasan layout utama dengan prototipe v14 — 2026-10-16 (Bersama)
+
+- [x] Referensi publik v14 diperiksa langsung pada desktop/mobile sebelum mengubah kode. Sidebar kini 240 px dengan logo 112 px, kategori Operasional/Pengelolaan sesuai izin, Pengaturan di footer. Mode ringkas mengalokasikan 120 px untuk panel mengambang 94 px dengan label di bawah ikon; menggantikan rail 72 px sebelumnya. Transisi 220 ms, reduced motion dan drawer mobile native dipertahankan.
+- [x] Topbar 46 px desktop, pencarian maksimal 480 px dengan Ctrl K/⌘ K, indikator sesi, notifikasi dan avatar. Breadcrumb, judul/deskripsi dan aksi halaman diselaraskan. Home memiliki filter periode, Analisis stok dan Buat inbound sesuai hak akses; susunan mobile mengikuti referensi. Data dan aturan operasional memakai aplikasi asli.
+- [x] Shortcut pencarian bertahan pada navigasi SPA dan menghormati dialog aktif. Blur scanner tidak mengambil fokus dari input/tombol/menu lain; lifecycle HID/kamera tetap.
+- [x] Build Vite dan tiga suite frontend lulus. Regresi PHP dibagi tiga batch: 425 kasus (18 skip MySQL), 376 kasus dan 297 kasus. Assertion lama tentang lebar compact diperbarui dari 4.5rem menjadi 7.5rem, kemudian kedua tes AdminPanelTheme lulus. Total 1.080 kasus lulus dan 18 dilewati. Sebanyak 16 tes LocalDevelopmentServer tidak diulang karena memerlukan akses port di luar sandbox; permintaan batch kedua sempat ditolak, lalu tes lain diselesaikan di sandbox. Pint dan diff-check lulus.
+- [x] Browser menguji Home dan enam modul termasuk scan, notifikasi/menu akun/pencarian setelah navigasi, expanded/compact, drawer mobile, serta animasi per frame. Responsivitas tambahan pada 360/390/768/1024/1280/1920 px, layar pendek dan reduced motion lulus; satu heading, tanpa overflow. Bukti di /tmp/cold-main-layout-review/. Preview memakai SQLite terpisah dan pemetaan font ke berkas build yang sama.
+- [x] Cache config/route/view dibangun ulang; health lokal dan URL publik HTTP 200. Aset admin-Dx0jm-AD.css. Cadangan perubahan awal: /tmp/cold-main-layout-review/before.tar.gz dan before.patch; cadangan cache deployment: /tmp/cold-master-runtime.S2eEz4.
+- [x] Browser production 1440/390 px memastikan CSS baru, Inter/Outfit dan logo termuat melalui origin asli: HTTP 200, tanpa error JavaScript, respons aset gagal, font gagal atau overflow. Perubahan layout dan optimasi lokal belum di-commit/push.
+
+## Perbaikan sidebar ringkas — 2026-10-16
+
+- Label modul dan Home tidak lagi mengikuti kondisi hide saat collapse; label tetap terlihat di bawah ikon. Tombol compact memakai aspect-ratio 1 sehingga latar aktif persegi 78 × 78 px dengan sudut membulat.
+- Build Vite dan diff-check lulus. Pemeriksaan browser khusus Home/Inbound aktif memastikan tujuh label terlihat dan setiap tombol 78 × 78 px; expanded dan drawer mobile tetap menampilkan label. Bukti: /tmp/cold-main-layout-review/compact-fix-*.png.
+
+## Kartu ringkasan dashboard terpisah — 2026-10-16
+
+- Delapan KPI memakai kartu terpisah, gap 16 px, radius 20 px dan bayangan tipis. Desktop empat kolom, mobile dua, layar <360 px satu kolom. Sparkline dipertahankan; okupansi memiliki progress bar dari persentase asli. Expiry dengan jumlah positif memakai aksen kuning/merah lembut. Perhitungan dan query tetap.
+- Build, Pint, diff-check dan 5 tes AdminDashboardWidgets (23 assertion) lulus. Browser 1440/390/320 px memastikan delapan kartu, jumlah kolom, gap, radius, progress dan tanpa overflow/error. Bukti: /tmp/cold-main-layout-review/kpi-cards-*.png.
+
+## Periode aktif dan sudut notifikasi — 2026-10-16
+
+- Tombol periode dashboard aktif memakai hijau Kent dan teks putih. Panel database notifications memakai radius kiri 26 px dan kanan 0; modal lain tetap.
+- Build dan diff-check lulus. Browser 1440/390 px memverifikasi warna aktif #07513D/putih dan radius 26/0/0/26 px; bukti di /tmp/cold-main-layout-review/period-notification-*.png.
+
+## Kanban Perlu Perhatian — 2026-10-16
+
+- Section Perlu Perhatian mengikuti mockup yang disetujui: empat kolom kategori, kartu terpisah dengan kode/customer/produk, badge kondisi, tanggal dan nominal invoice; kartu tetap membuka detail asli. Kondisi kosong diberi pesan dan ikon. Tidak ada drag-and-drop atau perubahan status/query.
+- Data tetap maksimal lima item per kategori, dengan badge jumlah kartu ditampilkan dan keterangan batas. Tautan footer menuju daftar Cage/Invoice. Desktop empat kolom; pada layar <1280 px papan bergeser horizontal dengan scroll snap dan fokus keyboard.
+- Build dan diff-check lulus; 10 tes AttentionWidget (24 assertion) lulus. Browser 1440/1024/390 px memeriksa empat kolom, badge/kartu sesuai, scroll horizontal, kondisi kosong dan tanpa overflow dokumen/error JS; tautan detail HTTP 200. Bukti di /tmp/cold-main-layout-review/kanban-*.png.
+
+## Batas tiga item terbaru pada Home — 2026-10-16
+
+- Empat kolom Perlu Perhatian kini maksimal tiga record terbaru, diurutkan created_at descending lalu id descending. Keterangan dan badge mengikuti kartu ditampilkan; daftar lengkap tetap tersedia. Menggantikan batas lima dan urutan prioritas terlama sebelumnya.
+- Sepuluh tes AttentionWidget (24 assertion) lulus, termasuk seleksi tiga invoice terbaru berdasarkan created_at dengan urutan ID berbeda. Diff-check lulus; perubahan hanya query widget dan keterangan section.
+
+## Penyederhanaan visual kanban — 2026-10-16
+
+- Teks batas tiga item dan ikon segitiga pada header dihapus. Kolom Expired merah lembut, Hold/Damaged oranye lembut, Mendekati Expiry kuning lembut, Invoice hijau lembut. Background hover tautan Buka daftar dinonaktifkan secara khusus. Batas tiga record terbaru tetap.
+
+## Warna dipindahkan ke kartu kanban — 2026-10-16
+
+- Kolom kembali silver netral. Kartu memakai tint kategori sangat lembut (merah/oranye/kuning/hijau) dan garis aksen atas 3 px; badge tetap tegas. Hover kartu mempertahankan tint, tautan Buka daftar tetap tanpa background hover. Perubahan hanya CSS.
+
+- Atas permintaan user, eksperimen warna kartu dibatalkan. Kolom kembali berwarna dan kartu putih tanpa garis aksen atas. Build menghasilkan kembali aset admin-CpTZ3DSX.css yang identik dengan versi sebelumnya; diff-check lulus.
+
+## Analitik operasional tiga kolom — 2026-10-16
+
+- Desktop ≥1280 px memakai tiga kolom: Tren Inbound/Tren Outbound/Cage Masuk, lalu Total Invoice/Okupansi Lokasi/Status Invoice. Tablet dua, mobile satu. Header/area grafik memiliki tinggi minimum konsisten, kartu sejajar dalam setiap baris; periode dan data tetap.
+- Build dan diff-check lulus. Lima tes AdminDashboardWidgets (23 assertion) lulus setelah ekspektasi urutan diperbarui. Browser 1440/1024/390 px memastikan enam kartu tersusun 3/2/1 kolom, tanpa overflow/error. Bukti: /tmp/cold-main-layout-review/analytics-*.png.
+
+## Dua tabel terakhir Home berdampingan — 2026-10-16
+
+- Total Berat di Rak per Pelanggan dan Aktivitas Terbaru berada dalam satu baris dua kolom pada desktop ≥1024 px, satu kolom pada mobile. Widget/query dan navigasi masing-masing tetap.
+- Build, diff-check, 5 tes AdminDashboardWidgets (23 assertion) dan pemeriksaan browser 1440/1024/390 px lulus tanpa overflow. Bukti: /tmp/cold-main-layout-review/bottom-cards-*.png.
+
+## Header kolom tabel Home — 2026-10-16
+
+- Header kolom kedua tabel terakhir Home memakai latar hijau muda dan teks hijau Kent. Deskripsi di bawah Total Berat di Rak per Pelanggan dihapus. Query tabel tetap.
+
+- Revisi lanjutan: header kolom kedua tabel Home memakai hijau tua Kent, teks putih dan rata tengah. Build/diff-check serta pemeriksaan warna dan alignment browser 1440/1024/390 px lulus.
+
+## Topbar, header tabel global dan diagnosis navigasi — 2026-10-16
+
+- Indikator Sesi aktif dihapus dari topbar. Header kolom seluruh tabel panel, termasuk tabel manual dan modal, memakai hijau tua Kent dengan teks putih. Alignment tabel lain dipertahankan; Home tetap rata tengah. Build dan diff-check lulus. Browser menavigasi SPA melalui Inbound/Outbound/Invoice/Customer/Laporan/Scan dan memeriksa header pada halaman yang memiliki tabel, tanpa error; Customer mobile tanpa overflow.
+- Diagnosis read-only production memakai session array dan koneksi PostgreSQL read-only, satu sampel per halaman (bukan benchmark browser end-to-end): Home 4.004 s total, bootstrap 1.039 s, render 2.848 s, 38 query/1.977 s SQL; Inbound 2.491 s total, bootstrap 1.038 s, render 1.338 s, 4 query/0.208 s SQL; Invoice 2.155 s total, bootstrap 0.995 s, render 1.037 s, 6 query/0.344 s SQL. Total termasuk bootstrap dan setup diagnostik.
+- Konfirmasi runtime: Nginx proxy semua /cold-storage/ ke 127.0.0.1:8020; PM2 menjalankan artisan serve, dengan satu child php8.3 -S. Ini berpotensi membuat request halaman, aset dan polling saling mengantre; dampak antrean belum diukur langsung. Provider menjalankan pemeriksaan schema settings dan pembacaan settings pada bootstrap. Home memiliki beberapa query berulang dengan waktu sekitar 50 ms/query. Tidak ada perubahan performa/server dalam tahap ini; rekomendasi berikutnya PHP-FPM + penyajian aset langsung Nginx, lalu pengurangan biaya bootstrap/query berulang.
+- Bukti profil: /tmp/cold-silverline-check/profile-{home,inbound,invoices}.json. Browser preview SQLite menunjukkan navigasi SPA berhasil (0.48–1.43 s termasuk tunggu networkidle/150 ms), bukan angka latency production.
+
+## Optimasi perpindahan halaman — 2026-10-16
+
+- Pengaturan untuk konfigurasi cetak memakai file cache privat selama 300 detik, terpisah per konfigurasi database/environment. Model Setting membatalkan cache saat save/delete dan kembali setelah commit transaksi. Store terpisah memakai grup developers dan permission 02770 agar proses PHP/deploy berbagi akses. Nilai kosong ikut dicache; kegagalan boot tetap memakai fallback config seperti sebelumnya.
+- Input query grafik identik dibagikan hanya selama GET Home melalui request attributes; periode, binding SQL, kolom dan koneksi masuk key. Request POST dan halaman lain membaca data baru. Query Home turun 38→34. Tidak ada cache lintas request untuk data stok/dashboard.
+- Tes Pengaturan/DashboardPeriod/AdminDashboardWidgets: 26 lulus/120 assertion, termasuk cache tanpa query dan invalidasi save/delete. Pint/diff-check lulus. Browser SPA lintas enam modul dan mobile lulus. PHP-FPM belum diterapkan: sudo -n menolak karena membutuhkan password; konfigurasi server tetap.
+- Profil read-only PostgreSQL: baseline Home 4.004 s, Inbound 2.491 s, Invoice 2.155 s. Home warm sesudah 3.321–3.615 s, 34 query, 0 query bootstrap; Inbound warm 1.975 s, 0 query bootstrap. Invoice saat cache perlu diisi 2.181 s (2 query bootstrap); pembacaan pertama/TTL habis tetap memerlukan DB. Ini sampel diagnostik server, bukan benchmark klik browser end-to-end.
+
+## Penyederhanaan kontrol semua tabel — 2026-10-16
+
+- App\Tables\KentTable (dibuat lewat artisan make:class) terikat ke Filament Table melalui container aplikasi. Kolom tidak sortable dari header, seleksi baris/bulk toolbar dan pemilih kolom dihilangkan. Urutan data bawaan tetap; visibilitas kolom bawaan tetap. Filter native dipertahankan sebagai satu tombol teks Filter dengan chevron bawah dan panel dropdown; badge filter aktif tetap tersedia. Tabel tanpa filter tidak diberi dropdown kosong.
+- Tes Inbound/Outbound/Customer: 9 lulus/39 assertion. SilverlineNavigation: 5 lulus/47 assertion termasuk kontrak shared table dan penerapan filter status native. Pint/diff-check lulus.
+- Browser memeriksa delapan halaman (Inbound/Outbound/Invoice/Customer/Product/Cage/Laporan/Log Aktivitas), tanpa ikon sorting, checkbox tabel atau pemilih kolom. Dropdown Filter terbuka, filter status terpasang, serta panel mobile muat dalam viewport. Customer/Product tidak memiliki filter dan tidak menampilkan dropdown kosong. Bukti: /tmp/cold-main-layout-review/table-controls-mobile.png.
+
+## Contoh drawer detail dari baris Inbound — 2026-10-16
+
+- Hanya tabel Inbound Order memakai klik baris untuk membuka drawer kanan dengan sudut kiri membulat, header/footer sticky dan detail baca saja (ringkasan, dokumen, layanan, waktu). Kolom tombol Ubah/tiga titik dihapus; sel tetap tombol native yang dapat diakses keyboard.
+- Footer berisi Ubah (halaman edit asli), Cetak Tanda Terima (URL dan peringatan identitas asli), Hapus sesuai policy dengan konfirmasi dan GuardedDelete. Aksi didaftarkan melalui helper recordOnlyActions pada KentTable, tanpa merender kolom aksi; tabel lain tetap.
+- Build/Pint/diff-check dan delapan tes Inbound (78 assertion) lulus, termasuk drawer terbuka, izin footer Admin, serta penghapusan Supervisor melalui konfirmasi pada SQLite uji.
+- Browser 1440/390 px memverifikasi kolom aksi hilang, klik sel/Enter membuka detail record yang benar, link Ubah benar, footer tindakan, Escape, dan geometri tanpa overflow. Drawer desktop 672 px, mobile selebar layar; radius kiri 26 px/kanan 0. Bukti: /tmp/cold-main-layout-review/inbound-drawer-*.png.
+- Revisi lebar drawer Inbound: maksimum desktop diperkecil dari 672 ke 512 px (lg), mobile tetap mengikuti layar. Pemeriksaan browser desktop/mobile, PHP lint dan diff-check lulus.
+- Footer drawer Inbound dirapikan menjadi satu baris tanpa wrap; tombol memakai ukuran ringkas. Pada layar <360 px ikon tombol disembunyikan agar label tetap muat.
+
+## Drawer untuk tabel lainnya — 2026-10-16
+
+- KentTable kini menyediakan drawer per baris untuk resource, laporan, widget dan relation manager. Tombol baris tidak dirender; tindakan baris asli dipindahkan ke footer dengan izin/visibility/konfirmasi asli. Aksi header seperti generate massal, impor/ekspor tetap di toolbar. Detail tambahan dimuat saat dibuka; format tanggal, nominal, badge, serta kolom opsional dipertahankan. Alamat pelanggan, layanan outbound dan rincian nominal invoice ditambahkan secara eksplisit tanpa membaca atribut sensitif model.
+- ViewAction khusus Cage dan Log Aktivitas dipakai ulang, sehingga schema/metadata asli tetap tersedia. Link halaman detail penuh dipertahankan jika sebelumnya tersedia. Drawer kanan maksimal 512 px, footer/header sticky, sudut kiri membulat, keyboard/Escape native. Inbound mempertahankan implementasi contoh dan footer satu barisnya.
+- Tujuh tabel HTML pada enam view scan/penimbangan/pratinjau memakai komponen table-row-details, digenerate lewat make:view. Detail diambil dari teks baris yang sudah terlihat dan dirender dengan x-text. Baris punya tabindex/Enter/Space; kontrol/link yang diklik tetap menjalankan perilaku aslinya. Tidak ada observer DOM atau operasi stok baru.
+- Tes TableDetailDrawerTest digenerate lewat make:test. Batch akhir: 44 tes proteksi invoice/scan/transaksi lulus; 34 tes Cage/widget/audit/drawer/outbound lulus; 21 tes invoice/drawer lulus (batch overlap). Mencakup hak Admin/Supervisor, blocked delete FK, penghapusan sah, record berganti, header action tidak bocor ke footer dan detail baca saja. Ekspektasi UI lama untuk menu dan deskripsi yang sudah dihapus sebelumnya diselaraskan dengan desain saat ini. Pint, build dan diff-check lulus.
+- Browser memverifikasi transaksi dan delapan master data, Cage/audit, tujuh laporan, widget Home, relasi Cage/Invoice, serta drawer mobile. Tabel bawah layar ditunggu setelah komponen Alpine dimuat saat scroll. Komponen HTML diuji dengan fixture DOM pada halaman scan tanpa transaksi: klik/Enter/Escape, fokus modal dan teks berbahaya tetap teks. Relasi riwayat movement kosong pada preview diverifikasi lewat tes server. Bukti: /tmp/cold-main-layout-review/drawer-*.png.

@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Pengaturan aplikasi — single-row (selalu id=1), lihat migration
@@ -10,6 +13,56 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Setting extends Model
 {
+    protected static function booted(): void
+    {
+        $invalidate = function (self $setting): void {
+            static::forgetPrintCache();
+
+            if ($setting->getConnection()->transactionLevel() > 0) {
+                $setting->getConnection()->afterCommit(fn () => static::forgetPrintCache());
+            }
+        };
+
+        static::saved($invalidate);
+        static::deleted($invalidate);
+    }
+
+    private static function printCacheStore(): Repository
+    {
+        if (app()->runningUnitTests()) {
+            return Cache::store('array');
+        }
+
+        return Cache::build(config('cache.stores.print-settings', [
+            'driver' => 'file',
+            'path' => storage_path('framework/cache/print-settings'),
+            'permission' => 02770,
+        ]));
+    }
+
+    private static function printCacheKey(): string
+    {
+        return 'print-settings.v1.'.hash('sha256', serialize([
+            config('app.env'), config('database.default'),
+            config('database.connections.'.config('database.default')),
+        ]));
+    }
+
+    public static function forgetPrintCache(): void
+    {
+        static::printCacheStore()->forget(static::printCacheKey());
+    }
+
+    public static function forPrintConfig(): ?self
+    {
+        // Cache the wrapper too, so an empty settings table does not cause repeated queries.
+        $cached = static::printCacheStore()->remember(static::printCacheKey(), 300, function () {
+            return ['setting' => Schema::hasTable('settings') ? static::query()->first() : null];
+        });
+
+        return $cached['setting'];
+    }
+
     protected $fillable = [
         'company_name',
         'company_address',

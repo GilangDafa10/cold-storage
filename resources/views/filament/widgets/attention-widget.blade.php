@@ -1,97 +1,67 @@
-<x-filament-widgets::widget class="wms-animate-in">
+<x-filament-widgets::widget class="wms-animate-in wms-attention-kanban">
     <x-filament::section
         heading="Perlu Perhatian"
-        description="Stok bermasalah, sudah atau mendekati kedaluwarsa, dan invoice belum lunas."
-        icon="heroicon-o-exclamation-triangle"
-        icon-color="warning"
+        description="Pantau stok bermasalah, kedaluwarsa, dan invoice belum lunas."
     >
-        {{-- Audit sistematis (2026-09-08): mb-3 (3 label seksi di bawah) TIDAK ADA di compiled CSS -- diganti mb-4. --}}
-        <div class="wms-attention-grid">
-            <div>
-                <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
-                    <x-filament::icon icon="heroicon-o-exclamation-circle" class="h-4 w-4" style="color: rgb(var(--danger-700));" />
-                    Stok Sudah Expired
-                </p>
-                @forelse ($expiredCages as $cage)
-                    <a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage]) }}" class="flex items-center justify-between gap-3 rounded-md px-2 text-sm hover:bg-gray-50" style="min-height: 44px;">
-                        <span><span class="font-mono wms-operational-code">{{ $cage->cage_id }}</span><br><span class="text-gray-600">{{ $cage->product->kode }} · {{ $cage->jumlah_dus_sisa }} dus</span></span>
-                        <span style="color: rgb(var(--danger-700)); white-space: nowrap;">{{ $cage->expiry_date->format('d/m/Y') }}</span>
-                    </a>
-                @empty
-                    <p class="text-sm text-gray-600">Tidak ada stok yang sudah expired.</p>
-                @endforelse
-                @if ($expiredCages->count() === 5)
-                    <p class="text-sm text-gray-600" style="margin-top: 0.5rem;">Menampilkan 5 cage dengan kedaluwarsa terlama.</p>
-                @endif
-            </div>
-            <div>
-                <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
-                    <x-filament::icon icon="heroicon-o-shield-exclamation" class="h-4 w-4" style="color: rgb(var(--danger-500));" />
-                    Cage Hold / Damaged ({{ $holdDamagedCages->count() }})
-                </p>
-                @forelse ($holdDamagedCages as $cage)
-                    <a
-                        href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage]) }}"
-                        class="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-gray-50"
-                    >
-                        <span class="truncate">
-                            <span class="font-mono">{{ $cage->cage_id }}</span>
-                            — {{ $cage->customer->nama }}
-                        </span>
-                        <span class="shrink-0 text-danger-600">{{ $cage->stock_status }}</span>
-                    </a>
-                @empty
-                    <div class="flex flex-col items-center gap-1 py-4 text-center">
-                        <x-filament::icon icon="heroicon-o-check-circle" class="h-6 w-6" style="color: rgb(var(--success-500));" />
-                        <p class="text-sm text-gray-500">Semua cage aman.</p>
+        @php
+            $columns = [
+                ['key' => 'expired', 'title' => 'Stok Expired', 'icon' => 'heroicon-o-exclamation-circle', 'tone' => 'danger', 'items' => $expiredCages, 'empty' => 'Tidak ada stok yang sudah expired.', 'hint' => 'Stok aktif yang masih bersaldo', 'url' => \App\Filament\Resources\CageResource::getUrl(), 'link' => 'Buka daftar cage'],
+                ['key' => 'hold', 'title' => 'Cage Hold / Damaged', 'icon' => 'heroicon-o-shield-exclamation', 'tone' => 'warning', 'items' => $holdDamagedCages, 'empty' => 'Semua cage aman.', 'hint' => 'Tidak ada cage Hold atau Damaged', 'url' => \App\Filament\Resources\CageResource::getUrl(), 'link' => 'Buka daftar cage'],
+                ['key' => 'near', 'title' => 'Mendekati Expiry', 'icon' => 'heroicon-o-clock', 'tone' => 'warning', 'items' => $nearExpiryCages, 'empty' => 'Tidak ada yang mendekati expiry.', 'hint' => 'Dalam 7 hari ke depan', 'url' => \App\Filament\Resources\CageResource::getUrl(), 'link' => 'Buka daftar cage'],
+                ['key' => 'invoice', 'title' => 'Invoice Belum Lunas', 'icon' => 'heroicon-o-document-text', 'tone' => 'brand', 'items' => $oldestUnpaidInvoices, 'empty' => 'Tidak ada piutang menunggak.', 'hint' => 'Tidak ada invoice terbit yang belum lunas', 'url' => \App\Filament\Resources\InvoiceResource::getUrl(), 'link' => 'Buka daftar invoice'],
+            ];
+        @endphp
+        <div class="wms-attention-grid wms-kanban-board" role="region" aria-label="Papan Perlu Perhatian" tabindex="0">
+            @foreach ($columns as $column)
+                <section class="wms-kanban-column" data-category="{{ $column['key'] }}" aria-labelledby="attention-{{ $column['key'] }}-heading">
+                    <header class="wms-kanban-heading">
+                        <x-filament::icon :icon="$column['icon']" class="wms-kanban-column-icon" data-tone="{{ $column['tone'] }}" />
+                        <h3 id="attention-{{ $column['key'] }}-heading">{{ $column['title'] }}</h3>
+                        <span class="wms-kanban-count" aria-label="{{ $column['items']->count() }} kartu ditampilkan">{{ $column['items']->count() }}</span>
+                    </header>
+                    <div class="wms-kanban-cards">
+                        @forelse ($column['items'] as $item)
+                            @php
+                                $isInvoice = $column['key'] === 'invoice';
+                                $status = $isInvoice ? 'Belum lunas' : match ($column['key']) {
+                                    'expired' => 'Expired',
+                                    'near' => 'Segera expiry',
+                                    default => $item->stock_status,
+                                };
+                                $tone = in_array($status, ['Expired', 'Damaged']) ? 'danger' : 'warning';
+                                $detailUrl = $isInvoice
+                                    ? \App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $item])
+                                    : \App\Filament\Resources\CageResource::getUrl('view', ['record' => $item]);
+                                $date = $isInvoice ? ($item->jatuh_tempo ?? $item->periode_akhir) : ($column['key'] === 'hold' ? $item->tgl_masuk : $item->expiry_date);
+                            @endphp
+                            <a href="{{ $detailUrl }}" class="wms-kanban-card" aria-label="Lihat detail {{ $isInvoice ? $item->no : $item->cage_id }}">
+                                <div class="wms-kanban-card-top">
+                                    <span class="wms-kanban-code">{{ $isInvoice ? $item->no : $item->cage_id }}</span>
+                                    <span class="wms-kanban-badge" data-tone="{{ $tone }}">{{ $status }}</span>
+                                </div>
+                                @unless ($isInvoice)
+                                    <p class="wms-kanban-product">{{ $item->product?->kode ?? '—' }} · {{ $item->jumlah_dus_sisa }} dus</p>
+                                @endunless
+                                <p class="wms-kanban-customer">{{ $item->customer?->nama ?? '—' }}</p>
+                                @if ($isInvoice)
+                                    <p class="wms-kanban-amount">Rp {{ number_format($item->total, 0, ',', '.') }}</p>
+                                @endif
+                                <div class="wms-kanban-card-footer">
+                                    <span><x-filament::icon icon="heroicon-o-calendar-days" />{{ $isInvoice ? ($item->jatuh_tempo ? 'Tempo' : 'Periode akhir') : ($column['key'] === 'hold' ? 'Masuk' : 'Expiry') }} · {{ $date?->format('d/m/Y') ?? '—' }}</span>
+                                    <x-filament::icon icon="heroicon-o-arrow-right" class="wms-kanban-arrow" />
+                                </div>
+                            </a>
+                        @empty
+                            <div class="wms-kanban-empty">
+                                <x-filament::icon icon="heroicon-o-check-circle" />
+                                <p>{{ $column['empty'] }}</p>
+                                <span>{{ $column['hint'] }}</span>
+                            </div>
+                        @endforelse
                     </div>
-                @endforelse
-            </div>
-
-            <div>
-                <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
-                    <x-filament::icon icon="heroicon-o-clock" class="h-4 w-4" style="color: rgb(var(--warning-500));" />
-                    Mendekati Expiry ({{ $nearExpiryCages->count() }})
-                </p>
-                @forelse ($nearExpiryCages as $cage)
-                    <a
-                        href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage]) }}"
-                        class="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-gray-50"
-                    >
-                        <span class="truncate">
-                            <span class="font-mono">{{ $cage->cage_id }}</span>
-                            — {{ $cage->customer->nama }}
-                        </span>
-                        <span class="shrink-0" style="color: rgb(var(--warning-600));">{{ $cage->expiry_date->format('d/m/Y') }}</span>
-                    </a>
-                @empty
-                    <div class="flex flex-col items-center gap-1 py-4 text-center">
-                        <x-filament::icon icon="heroicon-o-check-circle" class="h-6 w-6" style="color: rgb(var(--success-500));" />
-                        <p class="text-sm text-gray-500">Tidak ada yang mendekati expiry.</p>
-                    </div>
-                @endforelse
-            </div>
-
-            <div>
-                <p class="mb-4 flex items-center gap-2 text-sm font-semibold text-gray-700">
-                    <x-filament::icon icon="heroicon-o-banknotes" class="h-4 w-4" style="color: rgb(var(--gray-400));" />
-                    Invoice Belum Lunas Terlama ({{ $oldestUnpaidInvoices->count() }})
-                </p>
-                @forelse ($oldestUnpaidInvoices as $invoice)
-                    <a
-                        href="{{ \App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $invoice]) }}"
-                        class="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-gray-50"
-                    >
-                        <span class="truncate">{{ $invoice->no }} — {{ $invoice->customer->nama }}</span>
-                        <span class="shrink-0">Rp {{ number_format($invoice->total, 0, ',', '.') }}</span>
-                    </a>
-                @empty
-                    <div class="flex flex-col items-center gap-1 py-4 text-center">
-                        <x-filament::icon icon="heroicon-o-check-circle" class="h-6 w-6" style="color: rgb(var(--success-500));" />
-                        <p class="text-sm text-gray-500">Tidak ada piutang menunggak.</p>
-                    </div>
-                @endforelse
-            </div>
+                    <a href="{{ $column['url'] }}" class="wms-kanban-more">{{ $column['link'] }} <x-filament::icon icon="heroicon-o-arrow-right" /></a>
+                </section>
+            @endforeach
         </div>
     </x-filament::section>
 </x-filament-widgets::widget>

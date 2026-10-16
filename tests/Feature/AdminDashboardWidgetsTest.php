@@ -94,11 +94,11 @@ class AdminDashboardWidgetsTest extends TestCase
             CageStatusChartWidget::class,
             AttentionWidget::class,
             InboundTrendChartWidget::class,
-            OccupancyChartWidget::class,
             OutboundTrendChartWidget::class,
-            InvoiceStatusChartWidget::class,
             PutawayInflowChartWidget::class,
             RevenueChartWidget::class,
+            OccupancyChartWidget::class,
+            InvoiceStatusChartWidget::class,
             StockByCustomerWidget::class,
             RecentActivityWidget::class,
         ], $widgets);

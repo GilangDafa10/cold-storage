@@ -84,6 +84,49 @@ class PenagihanBulananTest extends TestCase
         return app(InvoiceGenerationService::class)->generateForCustomer($this->customer, Carbon::parse($bulan), $strict);
     }
 
+    public function test_batch_preview_matches_individual_results_and_generation_reloads_ledger(): void
+    {
+        $this->rate('Storage - Pallet', 150000);
+        $this->cage('2026-09-10');
+        $other = Customer::create(['kode' => 'C2', 'nama' => 'Tanpa tagihan']);
+        $month = Carbon::parse('2026-09-01');
+        $service = app(InvoiceGenerationService::class);
+        $individual = $service->previewForCustomer($this->customer, $month);
+        $batch = $service->previewForCustomers(collect([$this->customer, $other]), $month);
+
+        $this->assertEquals($individual, $batch[$this->customer->id]);
+        $this->assertSame([], $batch[$other->id]['lines']);
+        $this->assertSame(0, Invoice::count(), 'Preview must remain read-only');
+        $service->generateForCustomer($this->customer, $month);
+        $after = $service->previewForCustomers(collect([$this->customer]), $month);
+        $this->assertSame([], $after[$this->customer->id]['lines'], 'Reload ledger after generation');
+        $this->assertSame(1, Invoice::count());
+    }
+
+    public function test_billing_preview_query_count_does_not_grow_per_cage(): void
+    {
+        $this->rate('Storage - Pallet', 150000);
+        $this->cage('2026-09-10');
+        $service = app(InvoiceGenerationService::class);
+        $month = Carbon::parse('2026-09-01');
+        DB::enableQueryLog();
+        $service->previewForCustomers(collect([$this->customer]), $month);
+        $single = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        for ($i = 0; $i < 19; $i++) {
+            $this->cage('2026-09-10');
+        }
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $batch = $service->previewForCustomers(collect([$this->customer]), $month);
+        $many = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertCount(20, $batch[$this->customer->id]['lines']);
+        $this->assertLessThanOrEqual($single + 1, $many, 'Twenty cages must not cause per-row SQL');
+        $this->assertLessThan(35, $many);
+    }
+
     // ---- KB8
 
     public function test_month_that_has_not_ended_cannot_be_generated_but_an_ended_one_can(): void

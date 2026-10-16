@@ -342,9 +342,10 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->assertTableColumnExists('periode_awal');
 
-        // Kolom tabel admin -- label header-nya, bukan isi baris.
-        $listHtml = $this->get(InvoiceResource::getUrl('index'))->getContent();
-        $this->assertStringContainsString('Periode Transaksi', $listHtml);
+        // Optional columns remain available in the row detail drawer.
+        Livewire::test(ListInvoices::class)
+            ->mountTableAction('recordDetails', $invoice)
+            ->assertSee('Periode Transaksi');
     }
 
     /**

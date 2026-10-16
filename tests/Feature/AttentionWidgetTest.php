@@ -99,7 +99,7 @@ class AttentionWidgetTest extends TestCase
         $this->assertSame([$expired->id], $cages->pluck('id')->all());
     }
 
-    public function test_lists_oldest_unpaid_terbit_invoices_excluding_draft_and_lunas(): void
+    public function test_lists_unpaid_terbit_invoices_excluding_draft_and_lunas(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -127,36 +127,25 @@ class AttentionWidgetTest extends TestCase
         $this->assertSame($older->id, $invoices->first()->id);
     }
 
-    /**
-     * Review 3 P2 (2026-09-08): sort sekarang pakai
-     * COALESCE(jatuh_tempo, periode_akhir) -- jatuh_tempo yang lebih
-     * dulu jatuh tempo harus tetap ranking lebih atas walau periode_akhir
-     * nya justru lebih baru (mis. termin pembayaran beda per invoice).
-     */
-    public function test_sort_uses_jatuh_tempo_over_periode_akhir_when_set(): void
+    public function test_home_shows_only_three_latest_unpaid_invoices(): void
     {
         $this->actingAs(User::factory()->create());
-
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $created = collect();
 
-        // periode_akhir LEBIH BARU tapi jatuh_tempo LEBIH DULU -- harus
-        // muncul duluan (lebih mendesak ditagih).
-        $dueSoonest = Invoice::create([
-            'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
-            'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
-            'jatuh_tempo' => now()->subDays(20),
-            'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
-        ]);
-        Invoice::create([
-            'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
-            'periode_awal' => now()->subMonths(2), 'periode_akhir' => now()->subMonth(),
-            'jatuh_tempo' => now()->subDays(5),
-            'subtotal' => 200000, 'ppn' => 0, 'total' => 200000, 'status' => 'terbit',
-        ]);
+        foreach ([1, 4, 2, 3] as $daysAgo) {
+            $created->push(Invoice::create([
+                'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
+                'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
+                'jatuh_tempo' => now()->addDays($daysAgo),
+                'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => 'terbit',
+            ])->forceFill(['created_at' => now()->subDays($daysAgo)]));
+            $created->last()->save();
+        }
 
         $invoices = Livewire::test(AttentionWidget::class)->get('oldestUnpaidInvoices');
 
-        $this->assertSame($dueSoonest->id, $invoices->first()->id);
+        $this->assertSame($created->sortByDesc('created_at')->take(3)->pluck('id')->values()->all(), $invoices->pluck('id')->all());
     }
 
     public function test_hidden_from_roles_without_back_office_access(): void

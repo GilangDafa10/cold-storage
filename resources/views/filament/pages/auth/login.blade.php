@@ -1,8 +1,8 @@
 {{-- Authentication, validation and rate limiting remain owned by Filament. --}}
-<div class="wms-login" style="--wms-login-photo: url('{{ asset('images/login-background.jpg') }}');">
+<div class="wms-login" style="--wms-login-photo: url('{{ asset('images/login-background.webp') }}');">
     <div class="wms-login-brand">
         <div class="wms-login-brand__logo">
-            <img src="{{ asset('images/logo-pt-kent.png') }}" alt="" class="wms-login-logo">
+            <img src="{{ asset('images/logo-pt-kent.png') }}" srcset="{{ asset('images/logo-pt-kent-128.webp') }}" width="128" height="128" alt="" class="wms-login-logo">
             {{ filament()->getBrandName() }}
         </div>
         <h1 class="wms-login-brand__headline">Kelola gudang dingin<br>Anda, dari satu tempat.</h1>
@@ -17,7 +17,7 @@
     </div>
     <div class="wms-login-form">
         <div class="wms-login-form__brand">
-            <img src="{{ asset('images/logo-pt-kent.png') }}" alt="" class="wms-login-logo">
+            <img src="{{ asset('images/logo-pt-kent.png') }}" srcset="{{ asset('images/logo-pt-kent-128.webp') }}" width="128" height="128" alt="" class="wms-login-logo">
             {{ filament()->getBrandName() }}
         </div>
         <h2 class="wms-login-form__heading">{{ $this->getHeading() }}</h2>

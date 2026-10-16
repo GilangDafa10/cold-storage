@@ -53,6 +53,12 @@ return [
             'lock_path' => storage_path('framework/cache/data'),
         ],
 
+        'print-settings' => [
+            'driver' => 'file',
+            'path' => storage_path('framework/cache/print-settings'),
+            'permission' => 02770,
+        ],
+
         'memcached' => [
             'driver' => 'memcached',
             'persistent_id' => env('MEMCACHED_PERSISTENT_ID'),

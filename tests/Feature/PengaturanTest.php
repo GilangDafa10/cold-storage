@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -106,6 +107,24 @@ class PengaturanTest extends TestCase
         (new AppServiceProvider(app()))->boot();
 
         $this->assertSame('Nilai .env Lama', config('print.company.name'));
+    }
+
+    public function test_print_settings_cache_avoids_queries_and_refreshes_after_save_or_delete(): void
+    {
+        $setting = Setting::current();
+        $setting->update(['company_name' => 'Nama awal']);
+        $this->assertSame('Nama awal', Setting::forPrintConfig()->company_name);
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        Setting::forPrintConfig();
+        $this->assertSame([], DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $setting->update(['company_name' => 'Nama baru']);
+        $this->assertSame('Nama baru', Setting::forPrintConfig()->company_name);
+        $setting->delete();
+        $this->assertNull(Setting::forPrintConfig());
     }
 
     public function test_boot_does_not_crash_when_settings_table_does_not_exist_yet(): void

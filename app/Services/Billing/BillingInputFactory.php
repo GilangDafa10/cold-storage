@@ -4,7 +4,6 @@ namespace App\Services\Billing;
 
 use App\CageStatus;
 use App\Models\Cage;
-use App\Models\InvoiceLine;
 use App\Models\Pick;
 use App\Models\RateCard;
 use App\Models\StockMovement;
@@ -27,9 +26,9 @@ class BillingInputFactory
 {
     public function fromCage(Cage $cage): CageBillingInput
     {
-        $cage->loadMissing('cageAsset');
+        $cage->loadMissing(['cageAsset', 'stockMovements.invoiceLine', 'stockMovements.pickReference.outboundOrder']);
 
-        $movements = StockMovement::where('cage_id', $cage->id)->orderBy('id')->get();
+        $movements = $cage->stockMovements->sortBy('id');
         $outs = $movements->where('tipe', 'OUT');
 
         $exits = [];
@@ -91,7 +90,9 @@ class BillingInputFactory
             return false;
         }
 
-        return InvoiceLine::where('id', $movement->invoice_line_id)->whereNull('periode_awal')->exists();
+        $movement->loadMissing('invoiceLine');
+
+        return $movement->invoiceLine !== null && $movement->invoiceLine->periode_awal === null;
     }
 
     /** Jejak read-only untuk investigasi angka preview versus histori/ledger. */
@@ -123,7 +124,8 @@ class BillingInputFactory
     protected function exitDate(Cage $cage, StockMovement $movement): ?Carbon
     {
         if ($movement->ref_type === 'pick' && $movement->ref_id) {
-            $pick = Pick::find($movement->ref_id);
+            $movement->loadMissing('pickReference');
+            $pick = $movement->pickReference;
 
             if ($pick?->gateout_at) {
                 return Carbon::parse($pick->gateout_at)->startOfDay();

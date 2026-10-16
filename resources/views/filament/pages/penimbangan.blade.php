@@ -19,7 +19,8 @@
         <div class="mt-6">
             <h3 class="text-base font-semibold mb-4">Cage Dibuat Sesi Ini</h3>
             <div class="overflow-x-auto rounded-lg border border-gray-200">
-                <table class="w-full text-sm">
+                <x-table-row-details>
+<table class="w-full text-sm">
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-4 py-2 text-left font-medium">Cage ID</th>
@@ -36,7 +37,7 @@
                         registrasi aset), tidak ada lagi yang perlu dicetak
                         di titik ini. --}}
                         @foreach ($recentCages as $cage)
-                            <tr>
+                            <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
                                 <td class="px-4 py-2 font-mono">{{ $cage->cage_id }}</td>
                                 <td class="px-4 py-2">{{ $cage->product->kode }}</td>
                                 <td class="px-4 py-2">{{ $cage->jumlah_dus_awal }}</td>
@@ -46,6 +47,7 @@
                         @endforeach
                     </tbody>
                 </table>
+</x-table-row-details>
             </div>
         </div>
     @endif

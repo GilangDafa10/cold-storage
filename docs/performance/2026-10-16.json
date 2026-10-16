@@ -1,0 +1,235 @@
+{
+  "measured_at_utc": "2026-10-15T18:52:34.998967+00:00",
+  "scope": {
+    "database": "Production PostgreSQL through read-only diagnostic connections; route render excludes bootstrap and is not browser load time.",
+    "browser": "Public production login, 3 desktop and 3 mobile lab samples. Mobile latency 150ms, download 1.6Mbps, CPU slowdown 4x.",
+    "polling": "Isolated SQLite preview, 31 seconds idle.",
+    "changes": "Application deployed in place. Root-owned Nginx and PHP-FPM changes prepared only."
+  },
+  "routes": {
+    "billing-preview": {
+      "before": {
+        "queries": 214,
+        "render_ms": 13635.37,
+        "sql_ms": 13029.21,
+        "peak_mb": 44.5
+      },
+      "after": {
+        "queries": 30,
+        "render_ms": 1992.49,
+        "sql_ms": 1441.01,
+        "peak_mb": 44.5
+      }
+    },
+    "cage-assets": {
+      "before": {
+        "queries": 35,
+        "render_ms": 3216.55,
+        "sql_ms": 2096.01,
+        "peak_mb": 50.5
+      },
+      "after": {
+        "queries": 5,
+        "render_ms": 1195.43,
+        "sql_ms": 246.14,
+        "peak_mb": 50.5
+      }
+    },
+    "home": {
+      "before": {
+        "queries": 50,
+        "render_ms": 3401.49,
+        "sql_ms": 2629.31,
+        "peak_mb": 48.5
+      },
+      "after": {
+        "queries": 38,
+        "render_ms": 2651.71,
+        "sql_ms": 1885.52,
+        "peak_mb": 48.5
+      }
+    }
+  },
+  "browser": {
+    "before": [
+      {
+        "mode": "desktop",
+        "run": 1,
+        "cache": "cold",
+        "status": 200,
+        "ttfb_ms": 689.5,
+        "load_ms": 1319.2999999523163,
+        "lcp_ms": 1372,
+        "cls": 1.9574652777777778e-05,
+        "network_bytes": 960557,
+        "failed_requests": []
+      },
+      {
+        "mode": "desktop",
+        "run": 2,
+        "cache": "warm",
+        "status": 200,
+        "ttfb_ms": 478.40000009536743,
+        "load_ms": 771.2000000476837,
+        "lcp_ms": 824,
+        "cls": 0,
+        "network_bytes": 741304,
+        "failed_requests": []
+      },
+      {
+        "mode": "desktop",
+        "run": 3,
+        "cache": "warm",
+        "status": 200,
+        "ttfb_ms": 516.1000000238419,
+        "load_ms": 785.5,
+        "lcp_ms": 860,
+        "cls": 0,
+        "network_bytes": 741303,
+        "failed_requests": []
+      },
+      {
+        "mode": "mobile",
+        "run": 1,
+        "cache": "cold",
+        "status": 200,
+        "ttfb_ms": 889.1000000238419,
+        "load_ms": 5229.399999976158,
+        "lcp_ms": 3524,
+        "cls": 0.012024384452108166,
+        "network_bytes": 822956,
+        "failed_requests": []
+      },
+      {
+        "mode": "mobile",
+        "run": 2,
+        "cache": "warm",
+        "status": 200,
+        "ttfb_ms": 522.3000000715256,
+        "load_ms": 3771.3000000715256,
+        "lcp_ms": 3052,
+        "cls": 0,
+        "network_bytes": 603713,
+        "failed_requests": []
+      },
+      {
+        "mode": "mobile",
+        "run": 3,
+        "cache": "warm",
+        "status": 200,
+        "ttfb_ms": 719.5,
+        "load_ms": 3910,
+        "lcp_ms": 3208,
+        "cls": 0,
+        "network_bytes": 603714,
+        "failed_requests": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "desktop",
+        "run": 1,
+        "cache": "cold",
+        "status": 200,
+        "ttfb_ms": 663.1000000238419,
+        "load_ms": 1780,
+        "lcp_ms": 1768,
+        "cls": 3.611979166666666e-05,
+        "network_bytes": 647685,
+        "failed_requests": []
+      },
+      {
+        "mode": "desktop",
+        "run": 2,
+        "cache": "warm",
+        "status": 200,
+        "ttfb_ms": 775.9000000953674,
+        "load_ms": 1187.5,
+        "lcp_ms": 1232,
+        "cls": 0,
+        "network_bytes": 428435,
+        "failed_requests": []
+      },
+      {
+        "mode": "desktop",
+        "run": 3,
+        "cache": "warm",
+        "status": 200,
+        "ttfb_ms": 507.39999997615814,
+        "load_ms": 766.5,
+        "lcp_ms": 812,
+        "cls": 0.004205810923635224,
+        "network_bytes": 428441,
+        "failed_requests": []
+      },
+      {
+        "mode": "mobile",
+        "run": 1,
+        "cache": "cold",
+        "status": 200,
+        "ttfb_ms": 599.6000000238419,
+        "load_ms": 3818.600000023842,
+        "lcp_ms": 2628,
+        "cls": 0.012011533990873796,
+        "network_bytes": 562851,
+        "failed_requests": []
+      },
+      {
+        "mode": "mobile",
+        "run": 2,
+        "cache": "warm",
+        "status": 200,
+        "ttfb_ms": 582.5,
+        "load_ms": 2657.8000000715256,
+        "lcp_ms": 2412,
+        "cls": 0,
+        "network_bytes": 343603,
+        "failed_requests": []
+      },
+      {
+        "mode": "mobile",
+        "run": 3,
+        "cache": "warm",
+        "status": 200,
+        "ttfb_ms": 820.2000000476837,
+        "load_ms": 2811.7000000476837,
+        "lcp_ms": 2564,
+        "cls": 0,
+        "network_bytes": 343599,
+        "failed_requests": []
+      }
+    ]
+  },
+  "polling": {
+    "before": {
+      "seconds": 31,
+      "requests": 7,
+      "response_body_bytes": 493485
+    },
+    "after": {
+      "seconds": 31,
+      "requests": 1,
+      "response_body_bytes": 11133
+    }
+  },
+  "billing_parity": {
+    "before": {
+      "customers": 3,
+      "sha256": "822e4cfaa0d1e2ff2af3bea27657c14cef293ee64d68119038516d20809e1c73"
+    },
+    "after": {
+      "customers": 3,
+      "sha256": "822e4cfaa0d1e2ff2af3bea27657c14cef293ee64d68119038516d20809e1c73"
+    },
+    "identical": true
+  },
+  "validation": {
+    "php_suite": "1087 passed, 4 warnings, 18 skipped, 5181 assertions; 244.78 seconds",
+    "warnings": "Existing LocalDevelopmentServer port probes emit connection-refused warnings; no assertion failures.",
+    "skipped": "MySQL concurrency integration requires a dedicated test instance.",
+    "final_targeted_tests": "30 passed / 125 assertions after final billing/settings and availability test changes; dashboard tests also passed.",
+    "frontend": "Vite build and 3 frontend suites passed.",
+    "nginx": "Prepared snippet passed isolated nginx -t. FPM unavailable on this host, pool not runtime-tested.",
+    "live_health": "Local /up and public login HTTP 200."
+  }
+}

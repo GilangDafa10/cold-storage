@@ -21,11 +21,13 @@
                         @endforeach
                     </div>
                     <div class="wms-outbound-desktop wms-workspace-scroll">
-                        <table class="wms-workspace-table"><caption class="sr-only">Cage yang siap dikonfirmasi keluar gudang</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">SKU</th><th scope="col">Pelanggan</th><th scope="col">No. Outbound Order</th><th scope="col">Diambil Jam</th><th scope="col">Expiry</th></tr></thead><tbody>
+                        <x-table-row-details>
+<table class="wms-workspace-table"><caption class="sr-only">Cage yang siap dikonfirmasi keluar gudang</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">SKU</th><th scope="col">Pelanggan</th><th scope="col">No. Outbound Order</th><th scope="col">Diambil Jam</th><th scope="col">Expiry</th></tr></thead><tbody>
                             @foreach ($this->pendingGateOuts as $pick)
-                                <tr wire:key="gate-desktop-{{ $pick->id }}"><td>{{ $pick->cage->cage_id }}</td><td>{{ $pick->cage->product->kode }}</td><td>{{ $pick->cage->customer->nama }}</td><td>{{ $pick->outboundOrder->no }}</td><td>{{ $pick->picked_at->format('H:i:s') }}</td><td>@include('filament.partials.cage-expiry', ['cage' => $pick->cage])</td></tr>
+                                <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris" wire:key="gate-desktop-{{ $pick->id }}"><td>{{ $pick->cage->cage_id }}</td><td>{{ $pick->cage->product->kode }}</td><td>{{ $pick->cage->customer->nama }}</td><td>{{ $pick->outboundOrder->no }}</td><td>{{ $pick->picked_at->format('H:i:s') }}</td><td>@include('filament.partials.cage-expiry', ['cage' => $pick->cage])</td></tr>
                             @endforeach
                         </tbody></table>
+</x-table-row-details>
                     </div>
                 @endif
             </section>
@@ -41,11 +43,13 @@
                     @endforeach
                 </div>
                 <div class="wms-outbound-desktop wms-workspace-scroll">
-                    <table class="wms-workspace-table"><caption class="sr-only">Riwayat konfirmasi keluar gudang sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">SKU</th><th scope="col">Pelanggan</th><th scope="col">Jam</th></tr></thead><tbody>
+                    <x-table-row-details>
+<table class="wms-workspace-table"><caption class="sr-only">Riwayat konfirmasi keluar gudang sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">SKU</th><th scope="col">Pelanggan</th><th scope="col">Jam</th></tr></thead><tbody>
                         @foreach ($recentGateOuts as $row)
-                            <tr><td>{{ $row['cage']->cage_id }}</td><td>{{ $row['cage']->product->kode }}</td><td>{{ $row['cage']->customer->nama }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
+                            <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris"><td>{{ $row['cage']->cage_id }}</td><td>{{ $row['cage']->product->kode }}</td><td>{{ $row['cage']->customer->nama }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
                         @endforeach
                     </tbody></table>
+</x-table-row-details>
                 </div>
             @endif
         </section>

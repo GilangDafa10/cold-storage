@@ -3,13 +3,13 @@
 namespace App\Filament\Resources;
 
 use App\CageAssetKondisi;
+use App\CageStatus;
 use App\Filament\Imports\CageAssetImporter;
 use App\Filament\Resources\CageAssetResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\CageAsset;
 use App\Models\PalletType;
 use App\Services\CageAssetIdGenerator;
-use App\Services\CageLookupService;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Actions\Action;
@@ -83,6 +83,7 @@ class CageAssetResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->withExists(['cages as has_active_contents' => fn ($cages) => $cages->where('status', '!=', CageStatus::OUT->value)]))
             ->heading('Daftar cage asset')
             ->emptyStateHeading('Tidak ada cage asset sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Cage Asset.')
@@ -106,12 +107,10 @@ class CageAssetResource extends Resource
                     ->label('Nomor Lama')
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
-                // Status "Tersedia/Terisi" dihitung on-the-fly (bukan
-                // kolom DB) lewat CageLookupService -- konsisten dengan
-                // definisi "tersedia" yang dipakai Penimbangan.
+                // The correlated EXISTS uses the same active-content definition as scanning.
                 Tables\Columns\TextColumn::make('status_terisi')
                     ->label('Status')
-                    ->state(fn (CageAsset $record) => app(CageLookupService::class)->isAvailable($record) ? 'Tersedia' : 'Terisi')
+                    ->state(fn (CageAsset $record) => $record->has_active_contents ? 'Terisi' : 'Tersedia')
                     ->badge()
                     ->color(fn (string $state) => $state === 'Tersedia' ? 'success' : 'warning'),
                 Tables\Columns\TextColumn::make('kondisi')

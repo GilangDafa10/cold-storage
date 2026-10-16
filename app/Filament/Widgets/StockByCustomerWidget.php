@@ -77,7 +77,6 @@ class StockByCustomerWidget extends TableWidget
     {
         return $table
             ->heading('Total Berat di Rak per Pelanggan')
-            ->description('Cage yang sudah diletakkan di lokasi rak (Tersimpan/Sebagian Diambil/Sudah Diambil). Cage yang masih Menunggu Peletakan belum termasuk.')
             ->query(
                 Customer::query()
                     ->withCount(['cages as jml_cage' => fn ($query) => $query->whereIn('status', $this->activeStatuses())])

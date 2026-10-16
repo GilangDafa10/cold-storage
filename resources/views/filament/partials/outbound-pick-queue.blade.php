@@ -12,16 +12,18 @@
     @endforeach
 </div>
 <div class="wms-outbound-desktop wms-workspace-scroll">
-    <table class="wms-workspace-table">
+    <x-table-row-details>
+<table class="wms-workspace-table">
         <caption class="sr-only">Cage yang menunggu pengambilan</caption>
         <thead><tr><th scope="col">Cage ID</th><th scope="col">SKU</th><th scope="col">Lokasi</th><th scope="col">Dus Rencana</th><th scope="col">Expiry dan Kondisi</th></tr></thead>
         <tbody>
             @foreach ($queue as $p)
-                <tr wire:key="queue-desktop-{{ $p->id }}">
+                <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris" wire:key="queue-desktop-{{ $p->id }}">
                     <td class="wms-operational-code">{{ $p->cage->cage_id }}</td><td>{{ $p->cage->product->kode }}</td><td>{{ $p->cage->location?->kode ?? '—' }}</td><td class="wms-number">{{ $p->dus_rencana }}</td>
                     <td>@include('filament.partials.cage-expiry', ['cage' => $p->cage])</td>
                 </tr>
             @endforeach
         </tbody>
     </table>
+</x-table-row-details>
 </div>

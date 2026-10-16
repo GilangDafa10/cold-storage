@@ -58,6 +58,8 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->spa()
+            ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
+            ->globalSearchFieldSuffix(fn (): string => str_contains(request()->userAgent() ?? '', 'Macintosh') ? '⌘ K' : 'Ctrl K')
             ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.partials.session-recovery'))
             ->path('cold-storage/admin')
             // UI redesign (2026-09-03): halaman login default Filament
@@ -120,7 +122,7 @@ class AdminPanelProvider extends PanelProvider
             ->maxContentWidth(MaxWidth::Full)
             // Native collapsible sidebar keeps navigation state and role filtering in Filament.
             ->sidebarWidth('15rem')
-            ->collapsedSidebarWidth('4.5rem')
+            ->collapsedSidebarWidth('7.5rem')
             ->sidebarCollapsibleOnDesktop()
             // Start with a closed drawer/compact rail only when there is no saved preference.
             ->renderHook(

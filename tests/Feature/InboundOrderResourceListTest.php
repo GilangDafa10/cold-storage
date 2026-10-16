@@ -6,6 +6,7 @@ use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\User;
+use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -20,6 +21,36 @@ use Tests\TestCase;
 class InboundOrderResourceListTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_drawer_footer_respects_delete_permission_and_keeps_table_action_column_empty(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
+        $customer = Customer::create(['kode' => 'DRAWER', 'nama' => 'Pelanggan Drawer']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $component = Livewire::test(ListInboundOrders::class)->mountTableAction('detailInbound', $order);
+        $table = $component->instance()->getTable();
+        $action = $component->instance()->getMountedTableAction();
+
+        $this->assertSame([], $table->getActions());
+        $this->assertTrue($action->isModalSlideOver());
+        $this->assertSame('detailInbound', $table->getRecordAction($order));
+        $footer = $action->getModalFooterActions();
+        $this->assertTrue($footer['edit']->isVisible());
+        $this->assertTrue($footer['cetakTandaTerima']->isVisible());
+        $this->assertFalse($footer['delete']->isVisible());
+        $component->assertSee('Pelanggan Drawer');
+    }
+
+    public function test_supervisor_can_delete_from_drawer_confirmation(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $customer = Customer::create(['kode' => 'DELETE', 'nama' => 'Pelanggan Drawer']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+
+        Livewire::test(ListInboundOrders::class)->callTableAction(['detailInbound', 'delete'], $order);
+
+        $this->assertModelMissing($order);
+    }
 
     public function test_list_page_renders_with_receipt_action(): void
     {

@@ -42,6 +42,8 @@ class RevenueChartWidget extends ChartWidget
     // widget Dashboard, bukan coba tambal race condition di kode vendor.
     protected static bool $isLazy = false;
 
+    protected static ?string $pollingInterval = '60s';
+
     use HasDashboardPeriod;
 
     protected static ?string $maxHeight = '260px';

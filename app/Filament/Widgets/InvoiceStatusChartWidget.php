@@ -42,6 +42,8 @@ class InvoiceStatusChartWidget extends ChartWidget
     // widget Dashboard, bukan coba tambal race condition di kode vendor.
     protected static bool $isLazy = false;
 
+    protected static ?string $pollingInterval = '60s';
+
     protected static ?string $heading = 'Status Invoice';
 
     protected static ?string $description = 'Posisi saat ini.';
@@ -66,11 +68,12 @@ class InvoiceStatusChartWidget extends ChartWidget
      */
     public function computeCounts(): array
     {
-        return [
-            'draft' => Invoice::where('status', 'draft')->count(),
-            'terbit' => Invoice::where('status', 'terbit')->count(),
-            'lunas' => Invoice::where('status', 'lunas')->count(),
-        ];
+        $counts = Invoice::query()->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')->pluck('total', 'status');
+
+        return collect(['draft', 'terbit', 'lunas'])
+            ->mapWithKeys(fn (string $status) => [$status => (int) ($counts[$status] ?? 0)])
+            ->all();
     }
 
     protected function getData(): array

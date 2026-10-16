@@ -98,3 +98,15 @@ Pilihan disepakati dari prototipe publik: https://kent-coldstorage-concept.jessi
 - Garis Minimal untuk navigasi antarhalaman; tab status menyatu dengan permukaan tabel. Label status mengikuti nilai aplikasi yang asli, bukan status fiktif pada prototipe.
 - Laporan tetap tabel langsung; pencarian/filter/kolom/ekspor/pagination, aksi invoice, scan, dan form tetap komponen aplikasi. Dashboard mempertahankan delapan KPI, jenis grafik, daftar perhatian, dan dua tabel asli.
 - Deployment ini tidak memerlukan migrasi atau perubahan data bisnis.
+
+## Penyelarasan layout utama v14 — 16 Oktober 2026
+
+Sidebar desktop expanded 240 px, logo 112 px, kategori Operasional dan Pengelolaan mengikuti hak akses, serta Pengaturan di footer. Mode ringkas mengalokasikan 120 px untuk panel mengambang selebar 94 px dengan label di bawah ikon; transisi lebar 220 ms mengikuti konten dan dinonaktifkan pada reduced motion. Mobile mempertahankan drawer native 240 px.
+
+Topbar desktop dimulai 28 px dari atas dan tepi konten; pencarian global maksimal 480 px, petunjuk Ctrl K/⌘ K, indikator sesi aktif, notifikasi dan avatar. Breadcrumb, heading Outfit 32/40, deskripsi dan aksi berada di baris berikutnya. Home menampilkan filter periode, Analisis stok dan Buat inbound berdasarkan izin. Mobile menyusun filter dan aksi ke baris berikutnya.
+
+Pencarian, dialog, menu akun dan navigasi Livewire tetap native. Shortcut pencarian bertahan sesudah navigasi SPA dan menghormati dialog aktif. Autofokus scanner tidak mengambil fokus dari kontrol lain yang sedang digunakan. Angka contoh dan klaim kesehatan operasional dari prototipe tidak disalin ke aplikasi.
+
+## Detail baris tabel — 16 Oktober 2026
+
+Klik sel/baris membuka drawer kanan maksimal 512 px, memakai sudut kiri membulat dan sisi kanan tegak. Header/footer tetap terlihat, isi dapat digulir. Detail mempertahankan format dan izin data; tombol tindakan baris ada pada footer. Tindakan massal dan ekspor tetap pada toolbar. Data baca saja tidak mendapat tombol perubahan. Konfirmasi/policy aksi operasional dipertahankan. Enter/Space dan Escape didukung; tautan/input dalam baris tidak dialihkan. Tabel HTML pada alur scan/pratinjau menggunakan detail teks yang sudah tampil, tanpa mengubah proses scan.

@@ -80,17 +80,21 @@ class InboundPresentationTest extends TestCase
         ]);
     }
 
-    public function test_secondary_row_actions_remain_available_inside_the_compact_menu(): void
+    public function test_row_actions_move_into_the_detail_drawer(): void
     {
         $customer = Customer::create(['kode' => 'UI', 'nama' => 'Pelanggan UI']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
 
         Livewire::test(ListInboundOrders::class)
-            ->assertSee('aria-label="Aksi lainnya"', false)
+            ->assertDontSee('aria-label="Aksi lainnya"', false)
             ->assertTableActionExists('edit')
             ->assertTableActionExists('cetakTandaTerima')
             ->assertTableActionExists('delete')
-            ->assertTableActionHasUrl('cetakTandaTerima', route('inbound-orders.receipt', $order), $order);
+            ->assertTableActionHasUrl('cetakTandaTerima', route('inbound-orders.receipt', $order), $order)
+            ->mountTableAction('detailInbound', $order)
+            ->assertTableActionMounted('detailInbound')
+            ->assertSee('Pelanggan UI')
+            ->assertSee('Cetak Tanda Terima');
     }
 
     public function test_grouped_cage_drawer_keeps_tare_validation_and_records_the_same_weights(): void

@@ -33,6 +33,25 @@ class CageResourceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_row_drawer_keeps_rich_cage_details_and_full_detail_link(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $cage = $this->makeCage();
+        $page = Livewire::test(ListCages::class)->mountTableAction('view', $cage)
+            ->assertTableActionMounted('view')->assertSee('Identitas &amp; produk', false);
+        $this->assertTrue($page->instance()->getMountedTableAction()->isModalSlideOver());
+    }
+
+    public function test_related_cage_opens_drawer_with_scoped_record(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $cage = $this->makeCage();
+        Livewire::test(CagesRelationManager::class, [
+            'ownerRecord' => $cage->inboundOrder,
+            'pageClass' => EditInboundOrder::class,
+        ])->mountTableAction('recordDetails', $cage)->assertTableActionMounted('recordDetails');
+    }
+
     protected function makeCage(array $overrides = []): Cage
     {
         $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji']);

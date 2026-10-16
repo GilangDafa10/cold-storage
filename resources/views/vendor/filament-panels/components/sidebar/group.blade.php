@@ -25,8 +25,11 @@
                 x-on:click="if (window.innerWidth < 1024) $store.sidebar.close()"
                 @if ($active) aria-current="page" @endif
                 class="kent-module-link">
-                <x-filament::icon :icon="$icon ?? $landing->getIcon()" class="fi-sidebar-item-icon h-6 w-6" />
-                <span class="fi-sidebar-item-label" x-show="$store.sidebar.isOpen">{{ $label }}</span>
+                <x-filament::icon :icon="['Inbound' => 'heroicon-o-arrow-down-tray', 'Outbound' => 'heroicon-o-arrow-up-tray', 'Laporan' => 'heroicon-o-chart-bar', 'Invoicing' => 'heroicon-o-receipt-percent', 'Master Data' => 'heroicon-o-cube'][$label] ?? $icon ?? $landing->getIcon()" class="fi-sidebar-item-icon h-6 w-6" />
+                <span class="fi-sidebar-item-label">{{ $label }}</span>
+                @if (filled($badge = $landing->getBadge()))
+                    <span class="kent-module-badge">{{ $badge }}</span>
+                @endif
             </a>
         </li>
     @endif
@@ -221,7 +224,7 @@
                 :icon="$itemIcon"
                 :last="$loop->last"
                 :should-open-url-in-new-tab="$item->shouldOpenUrlInNewTab()"
-                :sidebar-collapsible="$sidebarCollapsible"
+                :sidebar-collapsible="$sidebarCollapsible && $subNavigation"
                 :url="$item->getUrl()"
             >
                 {{ $item->getLabel() }}

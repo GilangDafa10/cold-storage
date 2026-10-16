@@ -18,34 +18,18 @@
         {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::TOPBAR_START) }}
 
         @if (filament()->hasNavigation())
-            <x-filament::icon-button
-                color="gray"
-                icon="heroicon-o-bars-3"
-                icon-alias="panels::topbar.open-sidebar-button"
-                icon-size="lg"
-                :label="__('filament-panels::layout.actions.sidebar.expand.label')"
-                x-cloak
-                x-data="{}"
-                x-on:click="$store.sidebar.open()"
-                x-show="! $store.sidebar.isOpen"
-                @class([
-                    'fi-topbar-open-sidebar-btn',
-                    'lg:hidden' => false,
-                ])
-            />
-
-            <x-filament::icon-button
-                color="gray"
-                icon="heroicon-o-x-mark"
-                icon-alias="panels::topbar.close-sidebar-button"
-                icon-size="lg"
-                :label="__('filament-panels::layout.actions.sidebar.collapse.label')"
-                x-cloak
-                x-data="{}"
-                x-on:click="$store.sidebar.close()"
-                x-show="$store.sidebar.isOpen"
-                class="fi-topbar-close-sidebar-btn"
-            />
+            <button type="button" class="fi-topbar-open-sidebar-btn kent-sidebar-toggle" x-cloak x-data="{}"
+                x-on:click="$store.sidebar.open()" x-show="! $store.sidebar.isOpen"
+                aria-label="Buka navigasi" aria-controls="kent-main-sidebar" aria-expanded="false">
+                <x-filament::icon icon="heroicon-o-view-columns" class="kent-toggle-desktop" />
+                <x-filament::icon icon="heroicon-o-bars-3" class="kent-toggle-mobile" />
+            </button>
+            <button type="button" class="fi-topbar-close-sidebar-btn kent-sidebar-toggle" x-cloak x-data="{}"
+                x-on:click="$store.sidebar.close()" x-show="$store.sidebar.isOpen"
+                aria-label="Ciutkan navigasi" aria-controls="kent-main-sidebar" aria-expanded="true">
+                <x-filament::icon icon="heroicon-o-view-columns" class="kent-toggle-desktop" />
+                <x-filament::icon icon="heroicon-o-x-mark" class="kent-toggle-mobile" />
+            </button>
         @endif
 
         @if (filament()->hasTopNavigation() || (! filament()->hasNavigation()))
@@ -170,7 +154,6 @@
             {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::GLOBAL_SEARCH_AFTER) }}
 
             @if (filament()->auth()->check())
-                <span class="kent-workspace-label">PT Kent · Jakarta</span>
                 @if (filament()->hasDatabaseNotifications())
                     @livewire(Filament\Livewire\DatabaseNotifications::class, [
                         'lazy' => filament()->hasLazyLoadedDatabaseNotifications(),

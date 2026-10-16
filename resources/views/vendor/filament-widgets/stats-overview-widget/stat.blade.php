@@ -182,6 +182,12 @@
         @endif
     </div>
 
+    @if (is_numeric($occupancy = $getExtraAttributes()['data-occupancy'] ?? null))
+        <div class="wms-kpi-occupancy" role="progressbar" aria-label="Okupansi Keseluruhan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ max(0, min(100, (float) $occupancy)) }}" aria-valuetext="{{ $occupancy }}%">
+            <span style="width: {{ max(0, min(100, (float) $occupancy)) }}%"></span>
+        </div>
+    @endif
+
     @if ($chart = $getChart())
         {{-- An empty function to initialize the Alpine component with until it's loaded with `x-load`. This removes the need for `x-ignore`, allowing the chart to be updated via Livewire polling. --}}
         <div x-data="{ statsOverviewStatChart: function () {} }">

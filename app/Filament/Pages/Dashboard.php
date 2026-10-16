@@ -129,11 +129,11 @@ class Dashboard extends BaseDashboard
             'attention' => [AttentionWidget::class],
             'trends' => [
                 InboundTrendChartWidget::class,
-                OccupancyChartWidget::class,
                 OutboundTrendChartWidget::class,
-                InvoiceStatusChartWidget::class,
                 PutawayInflowChartWidget::class,
                 RevenueChartWidget::class,
+                OccupancyChartWidget::class,
+                InvoiceStatusChartWidget::class,
             ],
             'stock' => [StockByCustomerWidget::class],
             'activity' => [RecentActivityWidget::class],

@@ -161,6 +161,25 @@ class KondisiCageAssetTest extends TestCase
             ->assertCanNotSeeTableRecords([$baik]);
     }
 
+    public function test_list_availability_matches_scanning_for_empty_occupied_and_released_assets(): void
+    {
+        $empty = $this->asset();
+        $occupied = $this->asset();
+        $released = $this->asset();
+        $this->timbang($occupied)->assertHasNoFormErrors();
+        $this->timbang($released)->assertHasNoFormErrors();
+        Cage::where('cage_asset_id', $released->id)->update(['status' => CageStatus::OUT->value]);
+
+        Livewire::test(ListCageAssets::class)
+            ->assertTableColumnStateSet('status_terisi', 'Tersedia', $empty->id)
+            ->assertTableColumnStateSet('status_terisi', 'Terisi', $occupied->id)
+            ->assertTableColumnStateSet('status_terisi', 'Tersedia', $released->id);
+        $lookup = app(CageLookupService::class);
+        $this->assertTrue($lookup->isAvailable($empty));
+        $this->assertFalse($lookup->isAvailable($occupied));
+        $this->assertTrue($lookup->isAvailable($released));
+    }
+
     private function importer(): CageAssetImporter
     {
         $import = Import::create(['file_name' => 't.csv', 'file_path' => 't.csv', 'importer' => CageAssetImporter::class, 'total_rows' => 1, 'user_id' => auth()->id()]);

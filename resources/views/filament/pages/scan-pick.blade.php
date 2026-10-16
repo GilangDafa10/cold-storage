@@ -90,11 +90,13 @@
                     @endforeach
                 </div>
                 <div class="wms-outbound-desktop wms-workspace-scroll">
-                    <table class="wms-workspace-table"><caption class="sr-only">Riwayat pengambilan sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">Dus Aktual</th><th scope="col">Berat Keluar (kg)</th><th scope="col">Jam</th></tr></thead><tbody>
+                    <x-table-row-details>
+<table class="wms-workspace-table"><caption class="sr-only">Riwayat pengambilan sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">Dus Aktual</th><th scope="col">Berat Keluar (kg)</th><th scope="col">Jam</th></tr></thead><tbody>
                         @foreach ($recentPicks as $row)
-                            <tr><td>{{ $row['cage']->cage_id }}</td><td class="wms-number">{{ $row['pick']->dus_aktual }}</td><td class="wms-number">{{ $row['pick']->net_kg_keluar }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
+                            <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris"><td>{{ $row['cage']->cage_id }}</td><td class="wms-number">{{ $row['pick']->dus_aktual }}</td><td class="wms-number">{{ $row['pick']->net_kg_keluar }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
                         @endforeach
                     </tbody></table>
+</x-table-row-details>
                 </div>
             </section>
         @endif

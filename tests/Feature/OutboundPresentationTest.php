@@ -47,7 +47,7 @@ class OutboundPresentationTest extends TestCase
         return Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => $quantity]);
     }
 
-    public function test_order_actions_remain_accessible_inside_the_compact_menu(): void
+    public function test_order_actions_remain_accessible_inside_the_row_drawer(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $pick = $this->fixture();
@@ -56,7 +56,9 @@ class OutboundPresentationTest extends TestCase
             ->assertTableActionExists('edit')
             ->assertTableActionExists('delete')
             ->assertTableActionHasUrl('cetakSuratJalan', route('outbound-orders.delivery-note', $pick->outboundOrder), $pick->outboundOrder)
-            ->assertSee('aria-label="Aksi lainnya"', false);
+            ->assertDontSee('aria-label="Aksi lainnya"', false)
+            ->mountTableAction('recordDetails', $pick->outboundOrder)
+            ->assertTableActionMounted('recordDetails');
     }
 
     public function test_allocation_summary_covers_all_rows_and_resets_when_switching_order(): void

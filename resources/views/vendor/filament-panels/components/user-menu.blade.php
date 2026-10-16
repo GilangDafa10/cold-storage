@@ -45,7 +45,11 @@
             type="button"
             class="wms-user-menu-trigger"
         >
-            <x-filament-panels::avatar.user :user="$user" />
+            @if ($user instanceof \Filament\Models\Contracts\HasAvatar && filled($user->getFilamentAvatarUrl()))
+                <x-filament-panels::avatar.user :user="$user" />
+            @else
+                <span class="kent-user-initials" aria-hidden="true">{{ collect(preg_split('/\s+/u', trim(filament()->getUserName($user))))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->join('') }}</span>
+            @endif
 
             <span class="wms-user-menu-trigger__text">
                 <span class="wms-user-menu-trigger__name">{{ filament()->getUserName($user) }}</span>

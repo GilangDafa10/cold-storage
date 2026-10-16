@@ -46,6 +46,62 @@ use Illuminate\Support\Facades\DB;
  */
 class InvoiceGenerationService
 {
+    /** Fresh read snapshot, discarded before every generation/preview operation. */
+    protected array $billingData = [];
+
+    protected bool $batchPreview = false;
+
+    protected ?Setting $previewSetting = null;
+
+    /** Preview multiple customers with shared eager-loading, never a cross-request cache. */
+    public function previewForCustomers(Collection $customers, Carbon $asOf): Collection
+    {
+        if ($customers->isEmpty()) {
+            return collect();
+        }
+
+        $this->loadBillingData($customers->pluck('id')->all());
+        $this->previewSetting = Setting::current();
+        $this->batchPreview = true;
+
+        try {
+            return $customers->mapWithKeys(fn (Customer $customer) => [
+                $customer->id => $this->previewForCustomer($customer, $asOf),
+            ]);
+        } finally {
+            $this->batchPreview = false;
+            $this->billingData = [];
+            $this->previewSetting = null;
+        }
+    }
+
+    protected function loadBillingData(array $customerIds): void
+    {
+        $this->billingData = [
+            'rates' => RateCard::whereIn('customer_id', $customerIds)->with('pricingType')->get()->groupBy('customer_id'),
+            'cages' => Cage::whereIn('customer_id', $customerIds)->with([
+                'product', 'cageAsset', 'location',
+                'stockMovements' => fn ($query) => $query->orderBy('id'),
+                'stockMovements.invoiceLine', 'stockMovements.pickReference.outboundOrder',
+            ])->get()->groupBy('customer_id'),
+            'inbound' => InboundOrder::whereIn('customer_id', $customerIds)->with([
+                'cages.product', 'cages.cageAsset', 'cages.location',
+                'cages.stockMovements' => fn ($query) => $query->orderBy('id'),
+            ])->get()->groupBy('customer_id'),
+            'outbound' => OutboundOrder::whereIn('customer_id', $customerIds)->with([
+                'picks' => fn ($query) => $query->whereNotNull('picked_at'),
+                'picks.cage.product', 'picks.cage.cageAsset', 'picks.cage.location',
+                'picks.cage.stockMovements',
+            ])->get()->groupBy('customer_id'),
+            'invoices' => Invoice::whereIn('customer_id', $customerIds)->get()->groupBy('customer_id'),
+        ];
+    }
+
+    protected function customerData(string $key, Customer $customer): Collection
+    {
+        return $this->billingData[$key]->get($customer->id, collect());
+    }
+
     /** @var Collection<int, RateCard> */
     protected Collection $rateCards;
 
@@ -126,7 +182,7 @@ class InvoiceGenerationService
         $this->warnings = array_values(array_unique($this->warnings));
 
         $subtotal = round((float) $plan->sum('jumlah'), 2);
-        $setting = Setting::current();
+        $setting = $this->previewSetting ?? Setting::current();
         $dpp = round($subtotal * $setting->dpp_numerator / max(1, $setting->dpp_denominator));
         $ppn = round($dpp * (float) $setting->ppn_rate / 100);
 
@@ -153,10 +209,14 @@ class InvoiceGenerationService
     /** Siapkan status per-customer (peringatan, tipe storage tunggal, rate card). */
     protected function prepare(Customer $customer): void
     {
+        if (! $this->batchPreview) {
+            $this->loadBillingData([$customer->id]);
+        }
+
         $this->skippedCount = 0;
         $this->warnings = [];
         $this->appendedToExisting = false;
-        $this->rateCards = $customer->rateCards()->with('pricingType')->get();
+        $this->rateCards = $this->customerData('rates', $customer);
 
         $byType = $this->rateCards->groupBy('pricing_type_id');
         $storageTypeIds = $byType
@@ -196,10 +256,8 @@ class InvoiceGenerationService
         $m = $awal->copy();
 
         while ($m->lessThan($month)) {
-            $adaInvoice = Invoice::where('customer_id', $customer->id)
-                ->where('billing_month', '>=', $m->toDateString())
-                ->where('billing_month', '<', $m->copy()->addDay()->toDateString())
-                ->exists();
+            $adaInvoice = $this->customerData('invoices', $customer)
+                ->contains(fn (Invoice $invoice) => $invoice->billing_month?->isSameDay($m) ?? false);
 
             if (! $adaInvoice && $this->planMonth($customer, $m)->isNotEmpty()) {
                 $this->warnings = $simpan;
@@ -219,9 +277,9 @@ class InvoiceGenerationService
     protected function earliestMonth(Customer $customer): ?Carbon
     {
         $tanggal = collect([
-            Cage::where('customer_id', $customer->id)->min('tgl_masuk'),
-            InboundOrder::where('customer_id', $customer->id)->min('tanggal'),
-            OutboundOrder::where('customer_id', $customer->id)->min('tanggal'),
+            $this->customerData('cages', $customer)->min('tgl_masuk'),
+            $this->customerData('inbound', $customer)->min('tanggal'),
+            $this->customerData('outbound', $customer)->min('tanggal'),
         ])->filter()->map(fn ($t) => Carbon::parse($t))->min();
 
         return $tanggal ? Invoice::billingMonthFor($tanggal) : null;
@@ -333,13 +391,10 @@ class InvoiceGenerationService
      */
     protected function collectWarnings(Customer $customer, Collection $rateCardsByPricingType): void
     {
-        $cages = Cage::where('customer_id', $customer->id)
-            ->where(function ($q) {
-                $q->where('status', '!=', 'OUT')
-                    ->orWhereIn('id', StockMovement::whereNull('invoice_line_id')->select('cage_id'));
-            })
-            ->with('cageAsset', 'product')
-            ->get();
+        $cages = $this->customerData('cages', $customer)->filter(
+            fn (Cage $cage) => $cage->status->value !== 'OUT'
+                || $cage->stockMovements->contains(fn (StockMovement $movement) => $movement->invoice_line_id === null)
+        );
 
         foreach ($cages as $cage) {
             $typeId = $this->effectivePricingTypeId($cage);
@@ -372,7 +427,7 @@ class InvoiceGenerationService
     {
         $lines = collect();
         $storageCards = $this->rateCards->filter(fn (RateCard $rc) => in_array($rc->pricingType->billing_basis, PricingType::STORAGE_BASES, true));
-        $cages = Cage::where('customer_id', $customer->id)->with(['product', 'cageAsset', 'location'])->get();
+        $cages = $this->customerData('cages', $customer);
 
         foreach ($cages as $cage) {
             $rateCard = $this->findRateCard($storageCards, $cage);
@@ -497,11 +552,8 @@ class InvoiceGenerationService
         foreach ($byTrigger->get('inbound', collect()) as $rateCard) {
             $type = $rateCard->pricingType;
 
-            $orders = InboundOrder::query()
-                ->where('customer_id', $customer->id)
-                ->where('tanggal', '<', $asOf->copy()->addDay()->toDateString())
-                ->with(['cages.product', 'cages.cageAsset', 'cages.location'])
-                ->get();
+            $orders = $this->customerData('inbound', $customer)
+                ->filter(fn (InboundOrder $order) => $order->tanggal->lessThan($asOf->copy()->addDay()->startOfDay()));
 
             foreach ($orders as $order) {
                 foreach ($order->cages as $cage) {
@@ -512,7 +564,7 @@ class InvoiceGenerationService
                         continue;
                     }
 
-                    $in = StockMovement::where('cage_id', $cage->id)->where('tipe', 'IN')->orderBy('id')->first();
+                    $in = $cage->stockMovements->sortBy('id')->firstWhere('tipe', 'IN');
 
                     if ($in && $in->handling_invoice_line_id) {
                         continue; // sudah ditagih (mekanisme handling lama)
@@ -542,15 +594,12 @@ class InvoiceGenerationService
         foreach ($byTrigger->get('outbound', collect()) as $rateCard) {
             $type = $rateCard->pricingType;
 
-            $orders = OutboundOrder::query()
-                ->where('customer_id', $customer->id)
-                ->where('tanggal', '<', $asOf->copy()->addDay()->toDateString())
-                ->with(['picks' => fn ($q) => $q->whereNotNull('picked_at')])
-                ->get();
+            $orders = $this->customerData('outbound', $customer)
+                ->filter(fn (OutboundOrder $order) => $order->tanggal->lessThan($asOf->copy()->addDay()->startOfDay()));
 
             foreach ($orders as $order) {
                 foreach ($order->picks->groupBy('cage_id') as $cageId => $picks) {
-                    $cage = Cage::with(['product', 'cageAsset', 'location'])->find($cageId);
+                    $cage = $picks->first()->cage;
 
                     if (! $cage) {
                         continue;
@@ -562,8 +611,8 @@ class InvoiceGenerationService
                         continue;
                     }
 
-                    $movements = StockMovement::where('cage_id', $cage->id)->where('tipe', 'OUT')
-                        ->where('ref_type', 'pick')->whereIn('ref_id', $picks->pluck('id'))->get();
+                    $movements = $cage->stockMovements->where('tipe', 'OUT')
+                        ->where('ref_type', 'pick')->whereIn('ref_id', $picks->pluck('id'));
 
                     if ($movements->contains(fn ($m) => $m->handling_invoice_line_id)) {
                         continue; // sudah ditagih (mekanisme handling lama)
@@ -599,12 +648,10 @@ class InvoiceGenerationService
             $cards = $byTrigger->get($spec['trigger'], collect())->filter(fn (RateCard $rc) => $rc->product_id === null);
 
             foreach ([[InboundOrder::class, 'inbound', 'Inbound'], [OutboundOrder::class, 'outbound', 'Outbound']] as [$model, $tipe, $tipeLabel]) {
-                $orders = $model::query()
-                    ->where('customer_id', $customer->id)
-                    ->where($spec['jamKolom'], '>', 0)
-                    ->whereNull($spec['marker'])
-                    ->where('tanggal', '<', $asOf->copy()->addDay()->toDateString())
-                    ->get();
+                $orders = $this->customerData($tipe, $customer)
+                    ->filter(fn ($order) => $order->{$spec['jamKolom']} > 0
+                        && $order->{$spec['marker']} === null
+                        && $order->tanggal->lessThan($asOf->copy()->addDay()->startOfDay()));
 
                 if ($orders->isNotEmpty() && $cards->isEmpty()) {
                     foreach ($orders as $order) {

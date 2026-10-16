@@ -78,9 +78,23 @@ trait HasDashboardPeriod
     {
         $period = $this->period();
 
-        return (clone $query)
-            ->whereBetween($dateColumn, [$period->start(), $period->end()])
-            ->get($columns);
+        $query = (clone $query)->whereBetween($dateColumn, [$period->start(), $period->end()]);
+
+        // Share identical chart inputs only during a read-only Home render.
+        // POST updates and other pages always read fresh data.
+        if (request()->isMethod('GET') && request()->routeIs('filament.admin.pages.dashboard')) {
+            $key = 'wms.chart.'.hash('sha256', serialize([
+                $query->getModel()->getConnectionName(), $query->toSql(), $query->getBindings(), $columns,
+            ]));
+
+            if (! request()->attributes->has($key)) {
+                request()->attributes->set($key, $query->get($columns));
+            }
+
+            return request()->attributes->get($key);
+        }
+
+        return $query->get($columns);
     }
 
     /**
@@ -110,12 +124,7 @@ trait HasDashboardPeriod
      */
     protected function countWithComparison(Builder $query, string $dateColumn): array
     {
-        $period = $this->period();
-
-        return [
-            'current' => (clone $query)->whereBetween($dateColumn, [$period->start(), $period->end()])->count(),
-            'previous' => (clone $query)->whereBetween($dateColumn, [$period->previousStart(), $period->previousEnd()])->count(),
-        ];
+        return array_map('intval', $this->comparisonTotals($query, $dateColumn, '1'));
     }
 
     /**
@@ -124,12 +133,25 @@ trait HasDashboardPeriod
      */
     protected function sumWithComparison(Builder $query, string $dateColumn, string|Expression $sumColumn): array
     {
-        $period = $this->period();
+        $grammar = $query->getQuery()->getGrammar();
+        $expression = $sumColumn instanceof Expression ? $sumColumn->getValue($grammar) : $grammar->wrap($sumColumn);
 
-        return [
-            'current' => (float) (clone $query)->whereBetween($dateColumn, [$period->start(), $period->end()])->sum($sumColumn),
-            'previous' => (float) (clone $query)->whereBetween($dateColumn, [$period->previousStart(), $period->previousEnd()])->sum($sumColumn),
-        ];
+        return $this->comparisonTotals($query, $dateColumn, $expression);
+    }
+
+    /** Calculate both comparison windows in one round trip (SQLite and PostgreSQL). */
+    protected function comparisonTotals(Builder $query, string $dateColumn, string $expression): array
+    {
+        $period = $this->period();
+        $column = $query->getQuery()->getGrammar()->wrap($dateColumn);
+        $total = (clone $query)
+            ->whereBetween($dateColumn, [$period->previousStart(), $period->end()])
+            ->toBase()
+            ->selectRaw("COALESCE(SUM(CASE WHEN {$column} BETWEEN ? AND ? THEN {$expression} ELSE 0 END), 0) AS current_total, COALESCE(SUM(CASE WHEN {$column} BETWEEN ? AND ? THEN {$expression} ELSE 0 END), 0) AS previous_total", [
+                $period->start(), $period->end(), $period->previousStart(), $period->previousEnd(),
+            ])->first();
+
+        return ['current' => (float) $total->current_total, 'previous' => (float) $total->previous_total];
     }
 
     /**

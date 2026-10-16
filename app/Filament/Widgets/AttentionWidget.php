@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
  *   manapun kecuali kolom mentah di Daftar Cage.
  * - Cage mendekati expiry -- sebelumnya cuma ANGKA (OperationalOverviewWidget),
  *   di sini jadi daftar cage-nya biar tau yang mana.
- * - Invoice Terbit (belum lunas) terlama -- melengkapi tabel "Piutang per
+ * - Invoice Terbit (belum lunas) terbaru -- melengkapi tabel "Piutang per
  *   Pelanggan" di InvoicingOverview (yang grouped per customer) dengan
  *   sudut pandang lain: invoice INDIVIDUAL mana yang paling lama nunggak.
  */
@@ -73,9 +73,10 @@ class AttentionWidget extends Widget
     public function mount(): void
     {
         $this->expiredCages = Cage::expiredStock()
-            ->with(['customer', 'product'])
-            ->orderBy('expiry_date')
-            ->limit(5)
+            ->with(['customer', 'product', 'cageAsset'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(3)
             ->get();
 
         // Status "aktif" (masih di gudang) -- sama definisi dengan
@@ -86,38 +87,34 @@ class AttentionWidget extends Widget
         $this->holdDamagedCages = Cage::query()
             ->whereIn('status', $activeStatuses)
             ->whereIn('stock_status', ['Hold', 'Damaged'])
-            ->with(['customer', 'product'])
-            ->orderBy('tgl_masuk')
-            ->limit(5)
+            ->with(['customer', 'product', 'cageAsset'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(3)
             ->get();
 
         $this->nearExpiryCages = Cage::query()
             ->whereIn('status', $activeStatuses)
             ->whereNotNull('expiry_date')
             ->whereBetween('expiry_date', [today(), today()->addDays(static::EXPIRY_WARNING_DAYS)])
-            ->with(['customer', 'product'])
-            ->orderBy('expiry_date')
-            ->limit(5)
+            ->with(['customer', 'product', 'cageAsset'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(3)
             ->get();
 
         // Review #1 D-5: cuma status Terbit yang "piutang sungguhan"
         // (Draft belum ditagihkan, Lunas sudah dibayar) -- definisi sama
         // persis dengan InvoicingOverview/InvoicingOverviewStatsWidget.
         //
-        // Diurutkan by COALESCE(jatuh_tempo, periode_akhir) -- Review 3
-        // P2 (2026-09-08) menambahkan kolom jatuh_tempo sungguhan
-        // (Invoice::umurPiutangHari(), lihat komentar lengkap di
-        // LaporanPiutang); sebelumnya diurutkan by periode_akhir (akhir
-        // periode BILLING) sebagai proxy karena kolom ini belum ada.
-        // COALESCE tetap perlu -- invoice lama sebelum field ini
-        // ditambahkan masih NULL jatuh_tempo-nya, fallback ke
-        // periode_akhir supaya urutannya tetap masuk akal untuk data
-        // lama itu juga.
+        // Home menampilkan maksimal tiga record terbaru berdasarkan waktu dibuat.
+        // Nama properti dipertahankan agar binding widget tetap kompatibel.
         $this->oldestUnpaidInvoices = Invoice::query()
             ->where('status', 'terbit')
             ->with('customer')
-            ->orderByRaw('COALESCE(jatuh_tempo, periode_akhir)')
-            ->limit(5)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(3)
             ->get();
     }
 }

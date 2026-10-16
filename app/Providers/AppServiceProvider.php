@@ -3,10 +3,10 @@
 namespace App\Providers;
 
 use App\Models\Setting;
+use App\Tables\KentTable;
 use Filament\Infolists\Infolist;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Features\SupportFileUploads\FilePreviewController;
@@ -21,6 +21,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(Table::class, KentTable::class);
+
         // Filament's own export/import download routes (filament.exports.download,
         // filament.imports.failed-rows.download -- see
         // vendor/filament/actions/routes/web.php) are registered by
@@ -202,11 +204,7 @@ class AppServiceProvider extends ServiceProvider
     private function applySettingsOverridesToPrintConfig(): void
     {
         try {
-            if (! Schema::hasTable('settings')) {
-                return;
-            }
-
-            $setting = Setting::query()->first();
+            $setting = Setting::forPrintConfig();
 
             if (! $setting) {
                 return;

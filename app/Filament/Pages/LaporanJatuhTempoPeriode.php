@@ -101,14 +101,18 @@ class LaporanJatuhTempoPeriode extends Page
         $bulan = Carbon::parse($this->bulan)->startOfMonth();
         $service = app(InvoiceGenerationService::class);
 
-        return $this->customers
-            ->when($this->customerId, fn (Collection $c) => $c->where('id', $this->customerId))
-            ->map(function (Customer $customer) use ($service, $bulan) {
-                $preview = $service->previewForCustomer($customer, $bulan);
-                $invoice = Invoice::where('customer_id', $customer->id)
-                    ->where('billing_month', '>=', $bulan->toDateString())
-                    ->where('billing_month', '<', $bulan->copy()->addDay()->toDateString())
-                    ->first();
+        $customers = $this->customers
+            ->when($this->customerId, fn (Collection $c) => $c->where('id', $this->customerId));
+        $previews = $service->previewForCustomers($customers, $bulan);
+        $invoices = Invoice::whereIn('customer_id', $customers->pluck('id'))
+            ->where('billing_month', '>=', $bulan->toDateString())
+            ->where('billing_month', '<', $bulan->copy()->addDay()->toDateString())
+            ->get()->keyBy('customer_id');
+
+        return $customers
+            ->map(function (Customer $customer) use ($previews, $invoices) {
+                $preview = $previews[$customer->id];
+                $invoice = $invoices->get($customer->id);
 
                 $blocked = (string) $preview['blocked'];
                 $status = match (true) {

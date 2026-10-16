@@ -10,7 +10,7 @@
 --}}
 <div class="wms-brand-mark">
     <div class="wms-brand-mark__logo-wrapper">
-        <img src="{{ asset('images/logo-pt-kent.png') }}" alt="{{ filament()->getBrandName() }}" class="wms-brand-mark__img">
+        <img src="{{ asset('images/logo-pt-kent.png') }}" srcset="{{ asset('images/logo-pt-kent-128.webp') }}" width="128" height="128" alt="{{ filament()->getBrandName() }}" class="wms-brand-mark__img">
     </div>
     <div class="wms-brand-mark__text">
         <span class="wms-brand-mark__title">PT Kent ColdStorage</span>

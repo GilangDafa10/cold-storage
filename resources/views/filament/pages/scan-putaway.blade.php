@@ -157,11 +157,12 @@
                     <h2 id="putaway-recent-heading"><x-heroicon-o-check-circle /> Berhasil Diletakkan Sesi Ini</h2>
                 </div>
                 <div class="wms-putaway-table-scroll" role="region" aria-label="Riwayat peletakan sesi ini" tabindex="0">
-                    <table class="wms-putaway-table">
+                    <x-table-row-details>
+<table class="wms-putaway-table">
                         <thead><tr><th scope="col">Cage ID</th><th scope="col">Lokasi</th><th scope="col">Alasan Override</th><th scope="col">Jam</th></tr></thead>
                         <tbody>
                             @foreach ($recentPutaways as $row)
-                                <tr>
+                                <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
                                     <td><a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $row['cage']]) }}" target="_blank" rel="noopener">{{ $row['cage']->cage_id }}</a></td>
                                     <td>{{ $row['location']->kode }}</td>
                                     <td>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : '—' }}</td>
@@ -170,6 +171,7 @@
                             @endforeach
                         </tbody>
                     </table>
+</x-table-row-details>
                 </div>
             </section>
         @endif

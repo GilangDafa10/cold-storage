@@ -52,6 +52,8 @@ class OperationalOverviewWidget extends StatsOverviewWidget
     // widget Dashboard, bukan coba tambal race condition di kode vendor.
     protected static bool $isLazy = false;
 
+    protected static ?string $pollingInterval = '60s';
+
     use HasDashboardPeriod;
 
     protected static ?int $sort = -3;
@@ -133,6 +135,7 @@ class OperationalOverviewWidget extends StatsOverviewWidget
                 ->color('primary'),
 
             Stat::make('Okupansi Keseluruhan', $stats['okupansi_persen'].'%')
+                ->extraAttributes(['data-occupancy' => $stats['okupansi_persen']])
                 ->icon('heroicon-o-chart-pie')
                 ->description('Posisi saat ini')
                 ->color('primary'),
@@ -166,11 +169,13 @@ class OperationalOverviewWidget extends StatsOverviewWidget
                 ->color('success'),
 
             Stat::make('Stock Mendekati Expiry', $stats['mendekati_expiry'])
+                ->extraAttributes(['class' => $stats['mendekati_expiry'] > 0 ? 'wms-kpi-warning' : ''])
                 ->icon('heroicon-o-exclamation-triangle')
                 ->description('Dalam '.static::EXPIRY_WARNING_DAYS.' hari ke depan')
                 ->color($stats['mendekati_expiry'] > 0 ? 'warning' : 'success'),
 
             Stat::make('Stok Sudah Expired', $stats['sudah_expired'])
+                ->extraAttributes(['class' => $stats['sudah_expired'] > 0 ? 'wms-kpi-danger' : ''])
                 ->icon('heroicon-o-exclamation-circle')
                 ->description('Lewat tanggal kedaluwarsa, masih bersaldo')
                 ->color($stats['sudah_expired'] > 0 ? 'danger' : 'success'),

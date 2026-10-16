@@ -9,6 +9,7 @@
 
 {{-- format-ignore-start --}}
 <aside
+    id="kent-main-sidebar"
     x-data="{}"
     @if (filament()->isSidebarCollapsibleOnDesktop() && (! filament()->hasTopNavigation()))
         x-cloak
@@ -35,7 +36,7 @@
     @endif
     {{
         $attributes->class([
-            'fi-sidebar fixed inset-y-0 start-0 z-30 flex flex-col h-screen content-start bg-white transition-all dark:bg-gray-900 lg:z-0 lg:bg-transparent lg:shadow-none lg:ring-0 lg:transition-none dark:lg:bg-transparent',
+            'fi-sidebar fixed inset-y-0 start-0 z-30 flex flex-col h-screen content-start bg-white transition-all dark:bg-gray-900 lg:z-0 lg:bg-transparent lg:shadow-none lg:ring-0 dark:lg:bg-transparent',
             'lg:translate-x-0 rtl:lg:-translate-x-0' => ! (filament()->isSidebarCollapsibleOnDesktop() || filament()->isSidebarFullyCollapsibleOnDesktop() || filament()->hasTopNavigation()),
             'lg:-translate-x-full rtl:lg:translate-x-full' => filament()->hasTopNavigation(),
         ])
@@ -47,28 +48,29 @@
         </a>
     </header>
 
-    <nav
-        class="fi-sidebar-nav flex-grow flex flex-col gap-y-7 overflow-y-auto overflow-x-hidden px-6 py-8"
-        style="scrollbar-gutter: stable"
-    >
+    @php
+        $settingsGroup = collect($navigation)->first(fn ($group) => $group->getLabel() === 'Pengaturan');
+        $shownCategories = [];
+    @endphp
+    <nav class="fi-sidebar-nav" aria-label="Modul utama">
         {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::SIDEBAR_NAV_START) }}
-
         @if (filament()->hasTenancy() && filament()->hasTenantMenu())
-            <div
-                @class([
-                    'fi-sidebar-nav-tenant-menu-ctn',
-                    '-mx-2' => ! filament()->isSidebarCollapsibleOnDesktop(),
-                ])
-                @if (filament()->isSidebarCollapsibleOnDesktop())
-                    x-bind:class="$store.sidebar.isOpen ? '-mx-2' : '-mx-4'"
-                @endif
-            >
-                <x-filament-panels::tenant-menu />
-            </div>
+            <x-filament-panels::tenant-menu />
         @endif
-
-        <ul class="fi-sidebar-nav-groups -mx-2 flex flex-col gap-y-7">
+        <ul class="fi-sidebar-nav-groups">
             @foreach ($navigation as $group)
+                @continue($group->getLabel() === 'Pengaturan')
+                @php
+                    $category = match ($group->getLabel()) {
+                        'Inbound', 'Outbound', 'Laporan', 'Invoicing' => 'Operasional',
+                        'Master Data' => 'Pengelolaan',
+                        default => null,
+                    };
+                @endphp
+                @if ($category && ! isset($shownCategories[$category]))
+                    @php($shownCategories[$category] = true)
+                    <li class="kent-nav-category" role="presentation"><span>{{ $category }}</span></li>
+                @endif
                 <x-filament-panels::sidebar.group
                     :active="$group->isActive()"
                     :collapsible="$group->isCollapsible()"
@@ -79,11 +81,21 @@
                 />
             @endforeach
         </ul>
-
-
-
         {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::SIDEBAR_NAV_END) }}
     </nav>
+    <div class="kent-sidebar-footer">
+        @if ($settingsGroup)
+            <ul>
+                <x-filament-panels::sidebar.group
+                    :active="$settingsGroup->isActive()"
+                    :icon="$settingsGroup->getIcon()"
+                    :items="$settingsGroup->getItems()"
+                    :label="$settingsGroup->getLabel()"
+                />
+            </ul>
+        @endif
+        <p class="kent-sidebar-caption"><span aria-hidden="true"></span>PT Kent · Jakarta</p>
+    </div>
 
     {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::SIDEBAR_FOOTER) }}
 </aside>

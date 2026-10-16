@@ -705,7 +705,10 @@
             x-ref="scanInput"
             x-init="$nextTick(() => focusInput())"
             @keydown.enter.prevent="submit($event.target)"
-            @blur="later(() => focusInput(), 100)"
+            @blur="later(() => {
+                const active = document.activeElement;
+                if (!active?.matches('input, textarea, select, button, a[href], [contenteditable=true]')) focusInput();
+            }, 100)"
             type="text"
             inputmode="text"
             autocomplete="off"
