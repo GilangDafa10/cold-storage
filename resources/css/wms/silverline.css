@@ -1,0 +1,146 @@
+/* Kent Silverline — production adaptation of the approved Site v14.
+   Native Filament/Livewire components continue to own state, permissions and actions. */
+:root { --wms-font-heading: 'Outfit', sans-serif; --wms-font-body: 'Inter', sans-serif; --wms-font-mono: 'JetBrains Mono', monospace; --font-family: 'Inter'; }
+body { font-family: var(--wms-font-body); color: var(--wms-ink); }
+.fi-layout { font: 400 16px/1.5 var(--wms-font-body); }
+.fi-layout :is(h1,h2,h3,.fi-section-header-heading,.fi-ta-header-heading,.fi-wi-stats-overview-stat-value) { font-family: var(--wms-font-heading); font-weight: 600; letter-spacing: -.03em; }
+.fi-layout .fi-page > section { padding-block: 24px 40px; gap: 28px; }
+.fi-layout .fi-page-content { gap: 24px; min-width: 0; }
+.fi-layout .fi-header { align-items: center; gap: 20px; }
+.fi-layout .fi-header-heading, .wms-dashboard .wms-dashboard-title { font: 600 32px/40px var(--wms-font-heading); letter-spacing: -.03em; }
+.fi-layout .fi-header-subheading { color: var(--wms-muted); font-size: 16px; line-height: 24px; }
+.fi-layout .fi-breadcrumbs { display: block; }
+.fi-layout .fi-breadcrumbs-item-label { color: var(--wms-muted); font-size: 14px; }
+.fi-layout .fi-breadcrumbs-item:last-child .fi-breadcrumbs-item-label { color: var(--wms-text-soft); font-weight: 500; }
+
+/* One unboxed workspace: logo/rail, search, notification and account. */
+.fi-layout .fi-sidebar { background: var(--wms-canvas); border: 0; box-shadow: none; }
+.fi-layout .fi-sidebar .kent-sidebar-brand { height: 152px; min-height: 152px; padding: 24px 20px 12px; justify-content: center; background: transparent; border: 0; box-shadow: none; }
+.kent-sidebar-brand > a { display: block; }
+.kent-sidebar-brand .wms-brand-mark { justify-content: center; }
+.kent-sidebar-brand .wms-brand-mark__text { display: none; }
+.kent-sidebar-brand .wms-brand-mark__logo-wrapper { width: 116px; height: 116px; padding: 12px; background: white; border-radius: 26px; }
+.fi-layout .fi-sidebar-nav { padding: 24px 16px; }
+.fi-layout .fi-sidebar-nav-groups { gap: 12px; }
+.kent-module-link { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 12px 16px; border-radius: 18px; color: var(--wms-text-soft); }
+.kent-module-link:hover { background: #e1e8e8; }
+.fi-active > .kent-module-link { background: var(--wms-selected); color: var(--wms-purple); }
+.fi-layout .kent-module-link .fi-sidebar-item-label { font-size: 16px; font-weight: 500; line-height: 24px; color: inherit; }
+.fi-layout .kent-module-link .fi-sidebar-item-icon { color: inherit; flex-shrink: 0; }
+.fi-layout .fi-topbar { background: var(--wms-canvas); overflow: visible; }
+.fi-layout .fi-topbar > nav { height: 88px; background: var(--wms-canvas); border: 0; box-shadow: none; padding-block: 16px; gap: 16px; }
+.wms-topbar-actions { flex: 1; min-width: 0; }
+.wms-topbar-actions .fi-global-search { width: min(540px, 100%); margin-right: auto; }
+.fi-layout .fi-global-search-field .fi-input-wrp { border: 0; border-radius: 999px; background: var(--wms-panel); min-height: 48px; box-shadow: none; padding-inline: 8px; }
+.fi-layout .fi-global-search-field .fi-input { font: 400 16px/24px var(--wms-font-body); padding-block: 12px; }
+.fi-layout .fi-global-search-results-ctn { background: var(--wms-panel); border-radius: 22px; }
+.kent-workspace-label { margin-left: auto; color: var(--wms-muted); font-size: 14px; white-space: nowrap; }
+.wms-user-menu-trigger { padding: 4px; border-radius: 999px; }
+.wms-user-menu-trigger__text, .wms-user-menu-trigger__chevron { display: none; }
+.fi-layout .fi-topbar .fi-avatar { width: 40px; height: 40px; border-radius: 999px; }
+.fi-layout .fi-topbar .fi-icon-btn { min-width: 44px; min-height: 44px; color: var(--wms-muted); }
+.fi-layout .fi-topbar .fi-dropdown-trigger > .fi-icon-btn { background: var(--wms-panel); border-radius: 999px; }
+
+/* Controls float softly; retain native primary, warning and destructive semantics. */
+body .fi-btn { min-height: 44px; border-radius: 18px; padding-inline: 18px; font: 500 14px/20px var(--wms-font-body); transition: background 150ms ease-out, box-shadow 150ms ease-out; }
+body .fi-btn.fi-color-primary { box-shadow: 0 5px 14px -7px rgba(7,81,61,.35); }
+body .fi-btn.fi-color-gray { background: var(--wms-panel); color: var(--wms-ink); box-shadow: 0 0 0 1px var(--wms-line); }
+body .fi-input-wrp { min-height: 44px; border-radius: 18px; background: var(--wms-panel); box-shadow: 0 0 0 1px var(--wms-line), 0 4px 12px -9px rgba(26,51,49,.18); }
+body .fi-input-wrp:focus-within { box-shadow: 0 0 0 2px var(--wms-purple); }
+body :is(.fi-input,.fi-select-input,.fi-fo-textarea) { font-size: 16px; line-height: 24px; color: var(--wms-ink); }
+body .fi-fo-textarea { border-radius: 18px; }
+body .fi-fo-field-wrp-label { font-size: 14px; color: var(--wms-text-soft); }
+body .fi-fo-field-wrp-helper-text { font-size: 14px; line-height: 20px; color: var(--wms-muted); }
+body .fi-badge { border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 500; box-shadow: none; }
+body .fi-modal-window { border-radius: 26px; background: var(--wms-panel); }
+body .fi-dropdown-panel { border-radius: 18px; background: var(--wms-panel); }
+.fi-layout .fi-section { border: 0; border-radius: 22px; background: var(--wms-panel); box-shadow: none; }
+.fi-layout .fi-section-header { padding: 24px 24px 16px; }
+.fi-layout .fi-section-header-heading { font-size: 20px; line-height: 28px; color: var(--wms-ink); }
+.fi-layout .fi-section-header-description { font-size: 14px; line-height: 20px; color: var(--wms-muted); }
+.fi-layout .fi-section-content { padding: 24px; }
+
+/* Garis Minimal is shared across all module navigation. */
+.fi-layout :is(.kent-module-tabs,.kent-module-navigation .fi-tabs,.wms-inbound-nav .fi-tabs) { display: flex; width: 100%; max-width: 100%; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; background: transparent; border: 0; border-bottom: 1px solid var(--wms-line); border-radius: 0; box-shadow: none; gap: 8px; padding: 0 0 2px; margin: 0; scrollbar-width: thin; }
+.fi-layout :is(.kent-module-tabs,.kent-module-navigation,.wms-inbound-nav) .fi-tabs-item { position: relative; min-height: 48px; flex-shrink: 0; border-radius: 0; border: 0; background: transparent; padding: 12px 16px; box-shadow: none; color: var(--wms-muted); }
+.fi-layout :is(.kent-module-tabs,.kent-module-navigation,.wms-inbound-nav) .fi-tabs-item-label { font: 500 14px/22px var(--wms-font-body); color: inherit; }
+.fi-layout :is(.kent-module-tabs,.kent-module-navigation,.wms-inbound-nav) .fi-tabs-item:hover { color: var(--wms-purple); background: transparent; }
+.fi-layout :is(.kent-module-tabs,.kent-module-navigation,.wms-inbound-nav) .fi-tabs-item.fi-active { color: var(--wms-purple); background: transparent; }
+.fi-layout :is(.kent-module-tabs,.kent-module-navigation,.wms-inbound-nav) .fi-tabs-item.fi-active::after { content: ''; position: absolute; bottom: -2px; left: 12px; right: 12px; height: 3px; border-radius: 999px; background: var(--wms-purple); }
+
+/* All report, operational, invoice and master-data tables use the same surface. */
+.fi-layout .fi-ta { min-width: 0; border: 0; box-shadow: none; }
+.fi-layout .fi-ta-ctn { border: 0; background: var(--wms-panel); border-radius: 22px; box-shadow: none; overflow: hidden; }
+.fi-layout .fi-ta-header { padding: 24px 24px 12px; }
+.fi-layout .fi-ta-header-heading { font-size: 22px; line-height: 30px; color: var(--wms-ink); }
+.fi-layout .fi-ta-header-description { color: var(--wms-muted); font-size: 14px; line-height: 22px; }
+.fi-layout .fi-ta-header-toolbar { padding: 16px 24px; gap: 12px; }
+.fi-layout .fi-ta-content { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--wms-scrollbar) transparent; }
+.fi-layout .fi-ta-table { background: var(--wms-panel); }
+.fi-layout .fi-ta-header-cell { background: transparent; padding-block: 16px; }
+.fi-layout .fi-ta-header-cell-label { font: 500 14px/20px var(--wms-font-body); color: var(--wms-muted); text-transform: none; letter-spacing: 0; }
+.fi-layout .fi-ta-text-item-label { font-size: 14px; line-height: 22px; color: var(--wms-ink); }
+.fi-layout .fi-ta-cell { height: 64px; padding-block: 12px; }
+.fi-layout .fi-ta-row:hover { background: var(--wms-surface-muted); }
+.fi-layout .fi-ta-row, .fi-layout .fi-ta-table thead { border-color: var(--wms-line); }
+.fi-layout .fi-pagination { padding: 16px 24px; font-size: 14px; }
+.fi-layout .fi-ta-actions-cell { background: var(--wms-panel); }
+.fi-layout .fi-ta-row:hover .fi-ta-actions-cell { background: var(--wms-surface-muted); }
+
+/* Status tabs join the content, including when a middle tab is active. */
+.fi-layout .kent-status-tabs { position: relative; isolation: isolate; display: flex; align-items: stretch; justify-content: flex-start; max-width: 100%; gap: 2px; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow-x: auto; }
+.fi-layout .kent-status-tabs .fi-tabs-item { position: relative; flex-shrink: 0; min-height: 48px; padding: 13px 18px 15px; border: 0; border-radius: 18px 18px 0 0; background: transparent; color: var(--wms-muted); }
+.fi-layout .kent-status-tabs .fi-tabs-item-label { color: inherit; font-size: 14px; line-height: 20px; }
+.fi-layout .kent-status-tabs .fi-tabs-item.fi-active { background: var(--wms-panel); color: var(--wms-ink); }
+.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::before,.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::after { content: ''; position: absolute; bottom: 0; width: 12px; height: 12px; pointer-events: none; }
+.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::before { left: -12px; background: radial-gradient(circle at 0 0, transparent 11.5px, var(--wms-panel) 12px); }
+.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::after { right: -12px; background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--wms-panel) 12px); }
+.fi-layout .kent-status-tabs .fi-tabs-item:first-child.fi-active::before { display: none; }
+.fi-layout .kent-status-tabs:has(.fi-tabs-item) + .fi-ta { margin-top: -24px; position: relative; }
+.fi-layout .kent-status-tabs:has(.fi-tabs-item:first-child.fi-active) + .fi-ta .fi-ta-ctn { border-top-left-radius: 0; }
+.fi-layout .kent-status-tabs .fi-tabs-item:focus-visible { outline-offset: -4px; }
+
+/* Dashboard retains its eight KPIs, charts, attention lists and real tables. */
+.wms-dashboard .fi-wi-stats-overview-stats-ctn { border: 0; background: var(--wms-panel); }
+.wms-dashboard .fi-wi-stats-overview-stat-label { font-size: 14px; }
+.wms-dashboard .fi-wi-stats-overview-stat-description { font-size: 12px; }
+.wms-dashboard .fi-wi-stats-overview-stat-value { font: 600 32px/40px var(--wms-font-heading); }
+.wms-dashboard .wms-stat { padding: 24px; }
+.wms-dashboard .wms-dashboard-period .fi-btn-group { border: 0; border-radius: 999px; background: transparent; }
+.wms-dashboard .wms-dashboard-period .fi-btn-group .fi-btn { border-radius: 999px; min-height: 44px; }
+.wms-dashboard .wms-dashboard-period .fi-btn-group input:checked + .fi-btn { background: var(--wms-selected); color: var(--wms-purple); }
+.wms-dashboard .wms-dashboard-section-title { font: 600 22px/30px var(--wms-font-heading); }
+.wms-dashboard .wms-attention-grid a { font-size: 14px; }
+.wms-dashboard .fi-section { border: 0; }
+/* Login uses the same fonts and softened fields while keeping its existing background. */
+body .wms-login .wms-login-card { border-radius: 26px; }
+body .wms-login h1,body .wms-login h2 { font-family: var(--wms-font-heading); color: var(--wms-ink); }
+
+@media(min-width:1024px) {
+    .fi-layout .fi-sidebar:not(.fi-sidebar-open) .kent-sidebar-brand { height: 104px; min-height: 104px; padding: 20px 6px; }
+    .fi-sidebar:not(.fi-sidebar-open) .wms-brand-mark__logo-wrapper { width: 56px; height: 64px; padding: 5px; border-radius: 18px; }
+    .fi-layout .fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-nav { padding: 12px 10px; }
+    .fi-sidebar:not(.fi-sidebar-open) .kent-module-link { justify-content: center; padding-inline: 10px; }
+}
+@media(max-width:1023px) {
+    .fi-layout .fi-sidebar { background: var(--wms-canvas); }
+    .fi-layout .fi-sidebar .kent-sidebar-brand { height: 132px; min-height: 132px; }
+    .kent-workspace-label { display: none; }
+}
+@media(max-width:767px) {
+    .fi-layout .fi-topbar > nav { height: 76px; gap: 8px; }
+    .wms-topbar-actions { gap: 8px; }
+    .fi-layout .fi-global-search { width: auto; flex: 1; min-width: 0; }
+    .fi-layout .fi-global-search-field .fi-input { font-size: 14px; }
+    .fi-layout .fi-page > section { padding-block: 20px 32px; }
+    .fi-layout .fi-header { align-items: flex-start; }
+    .fi-layout .fi-header-heading,.wms-dashboard .wms-dashboard-title { font-size: 28px; line-height: 36px; }
+    .fi-layout :is(.fi-ta-header,.fi-ta-header-toolbar,.fi-pagination,.fi-section-content,.fi-section-header) { padding-inline: 16px; }
+    .fi-layout .kent-status-tabs .fi-tabs-item { padding-inline: 14px; }
+    .wms-dashboard .wms-stat { padding: 18px 16px; }
+}
+/* Let the native global-search field fill the search slot at every breakpoint. */
+.fi-layout .fi-global-search > div { width: 100%; min-width: 0; }
+.fi-layout .fi-global-search-field { width: 100%; }
+.fi-layout .wms-dashboard-period .fi-btn-label { white-space: nowrap; }
+.fi-layout .fi-ta :is([class~="font-mono"],code) { font-family: var(--wms-font-mono); font-size: 13px; }

@@ -81,8 +81,8 @@ class OutboundTrendChartWidget extends ChartWidget
                 [
                     'label' => 'Outbound Order',
                     'data' => $series['orders'],
-                    'backgroundColor' => 'rgba(117, 67, 245, 0.85)',
-                    'borderColor' => '#7543F5',
+                    'backgroundColor' => 'rgba(7, 81, 61, 0.85)',
+                    'borderColor' => '#07513D',
                     'borderRadius' => 6,
                     'maxBarThickness' => 28,
                 ],

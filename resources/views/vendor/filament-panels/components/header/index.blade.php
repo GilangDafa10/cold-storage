@@ -38,7 +38,7 @@
     $isDashboardPage = url()->current() === rtrim(filament()->getUrl(), '/');
 
     $breadcrumbs = $isDashboardPage ? [] : [
-        filament()->getUrl() => 'Dashboard',
+        filament()->getUrl() => 'Home',
         $heading,
     ];
 @endphp

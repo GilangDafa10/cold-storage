@@ -77,6 +77,8 @@
             </div>
         @endif
 
+        <x-filament-panels::resources.tabs />
+
         {{ $this->table }}
 
         {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER, scopes: $this->getRenderHookScopes()) }}

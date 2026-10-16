@@ -13,6 +13,24 @@
     $hasDropdown = filled($label) && filled($icon) && $sidebarCollapsible;
 @endphp
 
+@if (! $subNavigation && filled($label))
+    @php
+        $moduleItems = collect($items);
+        $preferredLabel = ['Outbound' => 'Outbound Order', 'Master Data' => 'Customer', 'Pengaturan' => 'Pengaturan'][$label] ?? null;
+        $landing = $moduleItems->first(fn ($item) => $item->getLabel() === $preferredLabel) ?? $moduleItems->first();
+    @endphp
+    @if ($landing)
+        <li data-group-label="{{ $label }}" @class(['fi-sidebar-group kent-sidebar-module', 'fi-active' => $active])>
+            <a href="{{ $landing->getUrl() }}" wire:navigate aria-label="{{ $label }}" title="{{ $label }}"
+                x-on:click="if (window.innerWidth < 1024) $store.sidebar.close()"
+                @if ($active) aria-current="page" @endif
+                class="kent-module-link">
+                <x-filament::icon :icon="$icon ?? $landing->getIcon()" class="fi-sidebar-item-icon h-6 w-6" />
+                <span class="fi-sidebar-item-label" x-show="$store.sidebar.isOpen">{{ $label }}</span>
+            </a>
+        </li>
+    @endif
+@else
 <li
     x-data="{ label: @js($subNavigation ? "sub_navigation_{$label}" : $label) }"
     data-group-label="{{ $subNavigation ? "sub_navigation_{$label}" : $label }}"
@@ -223,3 +241,5 @@
         @endforeach
     </ul>
 </li>
+
+@endif

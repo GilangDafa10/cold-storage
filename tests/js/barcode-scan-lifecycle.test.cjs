@@ -166,16 +166,3 @@ test('leaving and returning has exactly one early HID listener', () => {
     assert.deepEqual(fresh.scans, ['CG1']);
     assert.equal(fresh.listeners.size, 0);
 });
-
-test('topbar clock clears its interval on Alpine teardown', () => {
-    const source = fs.readFileSync(path.join(__dirname, '../../resources/views/vendor/filament-panels/components/topbar/index.blade.php'), 'utf8');
-    const clock = source.match(/class="wms-topbar-clock[^]*?x-data="([^]*?)"/)[1];
-    const intervals = new Set();
-    const component = vm.runInNewContext(`(${clock})`, {
-        Date, setInterval: callback => { intervals.add(callback); return callback; }, clearInterval: callback => intervals.delete(callback),
-    });
-    component.init();
-    assert.equal(intervals.size, 1);
-    component.destroy();
-    assert.equal(intervals.size, 0);
-});

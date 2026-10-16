@@ -95,6 +95,9 @@ components:
     padding: "{spacing.panel}"
 ---
 
+> **Acuan UI berikutnya (15 Oktober 2026):** pengguna memilih **Silverline + Outfit / Inter** dengan komponen rounded dan semi-pill. Pedoman target berada di [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), dengan CSS acuan di [design-system/style.css](design-system/style.css). Dokumen di bawah mencatat tampilan yang sudah diimplementasikan sebelum penyelarasan tersebut.
+
+
 # Design System: PT Kent Coldstorage Jakarta
 
 ## Overview
@@ -226,3 +229,8 @@ Home tables share the rounded fine-border container, compact labels, pale header
 
 <!-- Evidence: public/css/wms/admin-shell.css; app/Providers/Filament/AdminPanelProvider.php; app/Filament/Pages/Dashboard.php; resources/views/filament/pages/dashboard.blade.php. Sidecar tonal ramps are generated previews only; component snippets expand the implemented CSS and native Filament primitives without a framework runtime. -->
 
+
+
+## Silverline live — 16 Oktober 2026
+
+Arah prototipe v14 kini diterapkan pada Filament: canvas silver, aksi hijau Kent, heading Outfit dan body Inter lokal, logo asli, header tanpa kotak, sidebar satu tautan per modul, Garis Minimal antarhalaman, serta tab status yang menyatu dengan tabel. Token dan rincian handoff: `DESIGN_SYSTEM.md`. Sumber runtime: `resources/css/wms/tokens.css` dan `silverline.css`, melalui entry Vite panel yang sama. Query bisnis/scan/billing dan data server tetap memakai implementasi asli.

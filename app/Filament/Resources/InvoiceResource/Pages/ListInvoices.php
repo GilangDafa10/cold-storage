@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\InvoiceResource\Pages;
 
+use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Resources\InvoiceResource;
 use Filament\Resources\Pages\ListRecords;
 
@@ -13,6 +14,8 @@ use Filament\Resources\Pages\ListRecords;
  */
 class ListInvoices extends ListRecords
 {
+    use HasStatusTabs;
+
     protected static string $resource = InvoiceResource::class;
 
     /**
@@ -35,4 +38,9 @@ class ListInvoices extends ListRecords
     }
 
     protected static string $view = 'filament.resources.invoice-resource.pages.list-invoices';
+
+    protected function statusTabOptions(): array
+    {
+        return ['draft' => 'Draft', 'terbit' => 'Terbit', 'lunas' => 'Lunas'];
+    }
 }

@@ -1,5 +1,6 @@
 /* Import order is the cascade contract: compatibility, shared vocabulary, shell, patterns, pages.
    This entry deliberately does not import Tailwind; Filament v3 keeps its own compiled theme. */
+@import './fonts.css';
 @import './compatibility.css';
 @import './tokens.css';
 @import './shell.css';
@@ -10,3 +11,4 @@
 @import './patterns/inbound-forms.css';
 @import './pages/inbound-cage-drawer.css';
 @import './pages/putaway.css';
+@import './silverline.css';

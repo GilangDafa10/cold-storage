@@ -7,7 +7,7 @@
     $tabCount = ($canAccessBackOffice ? 2 : 0) + ($canScanPutaway ? 1 : 0);
 @endphp
 
-<nav data-testid="inbound-tabs" class="wms-inbound-nav" aria-label="Navigasi inbound" style="--inbound-tab-count: {{ max(1, $tabCount) }};">
+<nav data-testid="inbound-tabs" class="wms-inbound-nav kent-module-navigation" aria-label="Navigasi inbound" style="--inbound-tab-count: {{ max(1, $tabCount) }};">
     <x-filament::tabs contained>
         @if ($canAccessBackOffice)
             <x-filament::tabs.item
