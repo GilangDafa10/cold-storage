@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\InboundHub;
+use App\Filament\Pages\MoveCage;
+use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\CageResource\Pages\ListCages;
@@ -100,6 +102,8 @@ class InboundNavigationTest extends TestCase
             'orders' => InboundOrderResource::getUrl('index'),
             'putaway' => ScanPutaway::getUrl(),
             'cages' => CageResource::getUrl('index'),
+            'map' => RoomMap::getUrl(),
+            'move' => MoveCage::getUrl(),
         ];
 
         $response = $this->get($urls[$active])->assertOk();
@@ -111,7 +115,7 @@ class InboundNavigationTest extends TestCase
     {
         $cases = [];
         foreach ([UserRole::ADMIN, UserRole::SUPERVISOR] as $role) {
-            foreach (['orders', 'putaway', 'cages'] as $active) {
+            foreach (['orders', 'putaway', 'cages', 'map', 'move'] as $active) {
                 $cases[$role->value.' '.$active] = [$role, $active];
             }
         }
@@ -125,7 +129,7 @@ class InboundNavigationTest extends TestCase
         $url = ScanPutaway::getUrl();
 
         $response = $this->get($url)->assertOk();
-        $this->assertInboundTabStates($response->getContent(), [$url], $url);
+        $this->assertInboundTabStates($response->getContent(), [$url, RoomMap::getUrl(), MoveCage::getUrl()], $url);
         $this->get(InboundOrderResource::getUrl('index'))->assertForbidden();
         $this->get(CageResource::getUrl('index'))->assertForbidden();
     }

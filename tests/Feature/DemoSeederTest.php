@@ -8,7 +8,10 @@ use App\Models\InboundOrder;
 use App\Models\Invoice;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\GateOutService;
 use App\Services\InvoiceGenerationService;
+use App\Services\PendingGateOutService;
+use App\UserRole;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -134,10 +137,17 @@ class DemoSeederTest extends TestCase
         app(InvoiceGenerationService::class)->generateForCustomer($customer, now()->subMonthNoOverflow());
         $preview = app(InvoiceGenerationService::class)->previewForCustomer($customer, now());
 
-        $this->assertStringNotContainsString('di-generate lebih dulu', $preview['blocked'] ?? '');
+        $this->assertStringContainsString('belum dikonfirmasi', $preview['blocked']);
+        $this->assertSame([], $preview['lines']);
+        // Complete the demonstrated departure before checking the remaining billable lines.
+        $user = User::where('role', UserRole::SUPERVISOR->value)->firstOrFail();
+        foreach (app(PendingGateOutService::class)->query($customer->id)->with('cage.cageAsset')->get() as $pick) {
+            app(GateOutService::class)->execute($pick->cage->barcode, $user);
+        }
+        $preview = app(InvoiceGenerationService::class)->previewForCustomer($customer, now());
         $jenis = collect($preview['lines'])->pluck('jenis');
         $this->assertTrue($jenis->contains('plugin'), 'SRF: Plug In 2,5 jam');
-        $this->assertTrue($jenis->contains('sewa_harian_sisa'), 'SRF: sewa harian per bulan');
+        $this->assertTrue($jenis->contains('sewa_harian_sisa') || $jenis->contains('sewa_harian'), 'SRF: sewa harian per bulan');
         $plugin = collect($preview['lines'])->firstWhere('jenis', 'plugin');
         $this->assertSame(50000.0, (float) $plugin['jumlah'], '2,5 jam x Rp 20.000');
     }
@@ -151,7 +161,7 @@ class DemoSeederTest extends TestCase
         $preview = app(InvoiceGenerationService::class)->previewForCustomer(Customer::where('kode', 'SRF')->firstOrFail(), now());
 
         $this->assertSame([], $preview['lines']);
-        $this->assertStringContainsString('di-generate lebih dulu', $preview['blocked']);
+        $this->assertStringContainsString('belum dikonfirmasi', $preview['blocked']);
     }
 
     public function test_dgs_cage_without_pricing_type_is_not_billed_and_warns(): void

@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Invoice;
+use App\Services\PendingGateOutService;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 
@@ -70,8 +71,15 @@ class AttentionWidget extends Widget
     /** @var Collection<int, Invoice> */
     public Collection $oldestUnpaidInvoices;
 
+    public Collection $pendingGateOuts;
+
+    public Collection $invoiceExitReviews;
+
     public function mount(): void
     {
+        $this->invoiceExitReviews = app(PendingGateOutService::class)->outstandingReviews()->with(['cage.cageAsset', 'outboundOrder'])->orderBy('gateout_recorded_at')->limit(3)->get();
+        $this->pendingGateOuts = app(PendingGateOutService::class)->overdue()
+            ->with(['cage.cageAsset', 'outboundOrder'])->orderBy('picked_at')->limit(3)->get();
         $this->expiredCages = Cage::expiredStock()
             ->with(['customer', 'product', 'cageAsset'])
             ->orderByDesc('created_at')

@@ -3,9 +3,12 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Imports\LocationImporter;
+use App\Filament\Pages\MoveCage;
+use App\Filament\Pages\RoomMap;
 use App\Filament\Resources\LocationResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Location;
+use App\Services\FloorLocationService;
 use App\Services\LocationBatchGenerator;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -40,12 +43,7 @@ class LocationResource extends Resource
                     ->description('Kode lokasi, kapasitas, dan status ketersediaan.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
-                        // Revisi P2-5 (spek 4.4): kode dua tingkat Kamar -> Level
-                        // ("4K-L1"), disusun OTOMATIS dari kamar + level saat
-                        // dibuat -- tidak diketik manual. Saat edit, kode/kamar/
-                        // level dikunci: barcode rak fisik sudah terpasang dan
-                        // Scan Putaway mencari lokasi lewat kode ini. `baris` tidak
-                        // dipakai lagi (kolom tetap ada, nullable, untuk data lama).
+                        // Koordinat fisik terkunci setelah dibuat; lokasi lama dipetakan melalui tindakan khusus.
                         Forms\Components\TextInput::make('chamber')
                             ->label('Kamar')
                             ->helperText('Huruf besar/angka, contoh: 4K')
@@ -55,22 +53,27 @@ class LocationResource extends Resource
                             ->dehydrateStateUsing(fn (?string $state) => strtoupper((string) $state))
                             ->live(onBlur: true)
                             ->disabledOn('edit'),
-                        Forms\Components\TextInput::make('level')
-                            ->label('Level')
-                            ->required()
+                        Forms\Components\TextInput::make('baris')
+                            ->label('Baris')
+                            ->mutateStateForValidationUsing(fn ($state) => filled($state) && ctype_digit((string) $state) ? (int) $state : $state)
+                            ->required(fn (string $operation) => $operation === 'create')
                             ->numeric()
                             ->integer()
                             ->minValue(1)
+                            ->maxValue(99)
                             ->live(onBlur: true)
                             ->disabledOn('edit'),
+                        Forms\Components\TextInput::make('kolom')
+                            ->label('Kolom')->required(fn (string $operation) => $operation === 'create')->numeric()->integer()->minValue(1)->maxValue(99)
+                            ->live(onBlur: true)->disabledOn('edit'),
                         Forms\Components\TextInput::make('kode')
                             ->label('Kode Lokasi')
-                            ->helperText('Otomatis dari Kamar + Level (contoh 4K-L1). Dipakai saat konfirmasi peletakan — unik.')
+                            ->helperText('Kamar–baris–kolom, contoh 4K-03-05. Level cage mengikuti urutan penempatan.')
                             ->disabled()
                             ->dehydrated(false)
-                            ->placeholder(fn (Get $get) => filled($get('chamber')) && filled($get('level'))
-                                ? Location::composeKode((string) $get('chamber'), $get('level'))
-                                : 'Isi Kamar dan Level'),
+                            ->placeholder(fn (Get $get) => filled($get('chamber')) && filled($get('baris')) && filled($get('kolom'))
+                                ? Location::composeKode((string) $get('chamber'), $get('baris'), $get('kolom'))
+                                : 'Isi Kamar, Baris dan Kolom'),
                         Forms\Components\TextInput::make('kapasitas')
                             ->label('Kapasitas (cage)')
                             ->helperText('Kosongkan = tidak dibatasi (boleh menampung cage berapa pun).')
@@ -111,10 +114,9 @@ class LocationResource extends Resource
                 Tables\Columns\TextColumn::make('chamber')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('baris')
-                    ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('level')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('kolom')->label('Kolom')->placeholder('Belum dipetakan'),
+                Tables\Columns\TextColumn::make('occupying_cages_count')->label('Isi tumpukan')->suffix(' cage'),
                 Tables\Columns\TextColumn::make('kapasitas')
                     ->numeric()->alignEnd()
                     ->placeholder('Tidak dibatasi')
@@ -170,8 +172,9 @@ class LocationResource extends Resource
                     }),
             ])
             ->headerActions([
-                // Revisi P2-6 (spek 4.4): pilih kamar + jumlah level, semua
-                // kode 4K-L1 ... 4K-Lx dibuat sekaligus (idempoten).
+                Tables\Actions\Action::make('roomMap')->label('Peta Kamar')->icon('heroicon-o-map')->url(fn () => RoomMap::getUrl()),
+                Tables\Actions\Action::make('moveCage')->label('Pindah Lokasi')->icon('heroicon-o-arrows-right-left')->url(fn () => MoveCage::getUrl()),
+                // Generate titik lantai untuk seluruh baris dan kolom kamar.
                 Tables\Actions\Action::make('generateMassal')
                     ->label('Generate Massal')
                     ->color('gray')
@@ -186,8 +189,10 @@ class LocationResource extends Resource
                         Forms\Components\TextInput::make('kamar')
                             ->label('Kamar')->required()->maxLength(50)->regex('/^[A-Za-z0-9]+$/')
                             ->helperText('Contoh: 4K'),
-                        Forms\Components\TextInput::make('jumlah_level')
-                            ->label('Jumlah Level')->required()->numeric()->integer()->minValue(1)->maxValue(100),
+                        Forms\Components\TextInput::make('jumlah_baris')
+                            ->label('Jumlah Baris')->required()->numeric()->integer()->minValue(1)->maxValue(99),
+                        Forms\Components\TextInput::make('jumlah_kolom')
+                            ->label('Jumlah Kolom')->required()->numeric()->integer()->minValue(1)->maxValue(99),
                         Forms\Components\TextInput::make('kapasitas')
                             ->label('Kapasitas default (cage per lokasi)')->numeric()->integer()->minValue(1)
                             ->placeholder('Tidak dibatasi')
@@ -195,7 +200,7 @@ class LocationResource extends Resource
                     ])
                     ->action(function (array $data): void {
                         $hasil = app(LocationBatchGenerator::class)
-                            ->generate($data['kamar'], (int) $data['jumlah_level'], filled($data['kapasitas'] ?? null) ? (int) $data['kapasitas'] : null);
+                            ->generate($data['kamar'], (int) $data['jumlah_baris'], (int) $data['jumlah_kolom'], filled($data['kapasitas'] ?? null) ? (int) $data['kapasitas'] : null);
 
                         Notification::make()
                             ->success()
@@ -214,6 +219,19 @@ class LocationResource extends Resource
                     ->importer(LocationImporter::class),
             ])
             ->actions([
+                Tables\Actions\Action::make('mapCoordinates')->label('Petakan Lokasi Lama')->icon('heroicon-o-map-pin')
+                    ->modalSubmitActionLabel('Simpan Pemetaan')
+                    ->visible(fn (Location $record) => $record->kolom === null)
+                    ->modalDescription('Isi posisi fisik yang sudah diperiksa. Barcode lama tetap dapat dipindai.')
+                    ->form([
+                        Forms\Components\TextInput::make('room')->label('Kamar')->default(fn (Location $record) => $record->chamber)->required()->regex('/^[A-Z0-9]+$/')->maxLength(50),
+                        Forms\Components\TextInput::make('row')->label('Baris')->required()->integer()->minValue(1)->maxValue(99),
+                        Forms\Components\TextInput::make('column')->label('Kolom')->required()->integer()->minValue(1)->maxValue(99),
+                    ])
+                    ->action(function (Location $record, array $data): void {
+                        app(FloorLocationService::class)->map($record, $data['room'], (int) $data['row'], (int) $data['column'], auth()->user());
+                        Notification::make()->success()->title('Lokasi berhasil dipetakan')->send();
+                    }),
                 Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
                 Tables\Actions\ActionGroup::make([
                     Tables\Actions\Action::make('cetakLabel')

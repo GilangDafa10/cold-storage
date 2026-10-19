@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,8 +22,23 @@ class Pick extends Model
         'net_kg_sisa',
         'picked_by',
         'picked_at',
+        'pda_device_id',
+        'pda_user_id',
+        'pda_claim_token',
+        'pda_claimed_at',
+        'pda_snapshot_hash',
+        'pda_event_id',
+        'pda_payload_hash',
+        'pda_recorded_at',
+        'pda_release_reason',
         'gateout_by',
         'gateout_at',
+        'gateout_recorded_at',
+        'gateout_reason',
+        'gateout_invoice_review',
+        'gateout_invoice_reviewed_at',
+        'gateout_invoice_reviewed_by',
+        'gateout_invoice_review_note',
         'alasan_override',
         'fifo_mode_snapshot',
         'fifo_group_key',
@@ -37,7 +53,12 @@ class Pick extends Model
             'gross_kg_sisa' => 'decimal:2',
             'net_kg_sisa' => 'decimal:2',
             'picked_at' => 'datetime',
+            'pda_claimed_at' => 'datetime',
+            'pda_recorded_at' => 'datetime',
             'gateout_at' => 'datetime',
+            'gateout_recorded_at' => 'datetime',
+            'gateout_invoice_review' => 'boolean',
+            'gateout_invoice_reviewed_at' => 'datetime',
         ];
     }
 
@@ -64,5 +85,10 @@ class Pick extends Model
     public function gateoutBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'gateout_by');
+    }
+
+    public function invoicesForReview(): Collection
+    {
+        return Invoice::whereHas('lines', fn ($q) => $q->where('cage_id', $this->cage_id)->where('jenis_baris', 'like', 'sewa_%')->where('periode_akhir', '>=', $this->gateout_at?->toDateString()))->get(['id', 'no', 'status']);
     }
 }

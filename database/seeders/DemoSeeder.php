@@ -162,9 +162,9 @@ class DemoSeeder extends Seeder
 
         foreach (['A', 'B'] as $chamber) {
             for ($level = 1; $level <= 5; $level++) {
-                $kode = Location::composeKode($chamber, $level);
+                $kode = Location::composeKode($chamber, $level, 1);
                 $locations[$kode] = Location::firstOrCreate(['kode' => $kode], [
-                    'chamber' => $chamber, 'level' => (string) $level,
+                    'chamber' => $chamber, 'baris' => sprintf('%02d', $level), 'kolom' => 1,
                     'kapasitas' => 1, 'status' => 'normal',
                 ]);
             }
@@ -238,31 +238,31 @@ class DemoSeeder extends Seeder
             'jumlah_dus_awal' => 25, 'status' => CageStatus::PENDING, 'tgl_masuk' => now(),
         ], $actor);
 
-        $cages['ayam_baru'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], $loc['A-L1'], [
+        $cages['ayam_baru'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], $loc['A-01-01'], [
             'jumlah_dus_awal' => 25, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(6),
         ], $actor);
 
-        $cages['nugget_hold'] = $this->makeCage($c['srf'], $p['nugget'], $pt['plastik'], $loc['A-L2'], [
+        $cages['nugget_hold'] = $this->makeCage($c['srf'], $p['nugget'], $pt['plastik'], $loc['A-02-01'], [
             'jumlah_dus_awal' => 20, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(2), 'stock_status' => 'Hold',
         ], $actor);
 
-        $cages['ayam_lama'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], $loc['A-L3'], [
+        $cages['ayam_lama'] = $this->makeCage($c['srf'], $p['ayam'], $pt['kayu'], $loc['A-03-01'], [
             'jumlah_dus_awal' => 18, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(15),
         ], $actor);
 
-        $cages['udang'] = $this->makeCage($c['bns'], $p['udang'], $pt['kayu'], $loc['B-L1'], [
+        $cages['udang'] = $this->makeCage($c['bns'], $p['udang'], $pt['kayu'], $loc['B-01-01'], [
             'jumlah_dus_awal' => 20, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(33),
         ], $actor);
 
-        $cages['cumi'] = $this->makeCage($c['bns'], $p['cumi'], $pt['plastik'], $loc['B-L2'], [
+        $cages['cumi'] = $this->makeCage($c['bns'], $p['cumi'], $pt['plastik'], $loc['B-02-01'], [
             'jumlah_dus_awal' => 30, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(12),
         ], $actor);
 
-        $cages['sosis'] = $this->makeCage($c['cgs'], $p['sosis'], $pt['plastik'], $loc['B-L3'], [
+        $cages['sosis'] = $this->makeCage($c['cgs'], $p['sosis'], $pt['plastik'], $loc['B-03-01'], [
             'jumlah_dus_awal' => 15, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(40),
         ], $actor);
 
-        $cages['keju'] = $this->makeCage($c['cgs'], $p['keju'], $pt['plastik'], $loc['B-L4'], [
+        $cages['keju'] = $this->makeCage($c['cgs'], $p['keju'], $pt['plastik'], $loc['B-04-01'], [
             'jumlah_dus_awal' => 15, 'status' => CageStatus::STORED, 'tgl_masuk' => now()->subDays(50),
         ], $actor);
 
@@ -382,6 +382,7 @@ class DemoSeeder extends Seeder
         $fifo->generatePickList($order3);
         $pick3 = $line3->picks()->first();
         $partialPick->execute($pick3, 18, 116, $actor);
+        $gateOut->execute($cages['cumi']->barcode, $actor); // Invoice demo hanya setelah keberangkatan terkonfirmasi.
 
         // Order 4 -- CGS Keju Mozarella: ambil semua 15 dus (habis total) ->
         // PICKED -> langsung digate-out juga -> status akhir OUT. Menunjukkan

@@ -16,7 +16,7 @@ class ListLocations extends ListRecords
 
     public function getSubheading(): string
     {
-        return 'Kelola kamar, level, kapasitas, dan ketersediaan lokasi gudang.';
+        return 'Kelola kamar, baris, kolom, kapasitas tumpukan, dan peta gudang.';
     }
 
     protected function getHeaderActions(): array

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\Location;
 use App\Models\Pick;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -15,17 +16,8 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  * (sisa ditimbang ulang). Ini invarian paling kritis di seluruh sistem B:
  *
  * - tgl_masuk, cage_id, barcode cage sisa TIDAK PERNAH berubah (poin 7).
- * - Kalau semua dus di cage terambil (baik langsung maupun lewat beberapa
- *   kali partial pick), status jadi OUT & lokasi kosong (poin 9, prd.md
- *   §5.4.1). TAPI: kalau cage sebelumnya STORED (belum pernah partial) dan
- *   pick INI langsung menghabiskannya, status jadi PICKED dulu (nunggu
- *   scan gate-out, RULES.md §7 & state diagram system-flow.md §7) --
- *   lokasi BARU kosong saat gate-out, bukan di sini. Beda dengan cage yang
- *   SUDAH PARTIAL lalu sisa terakhirnya habis di pick ini -- prd.md §5.4.1
- *   eksplisit bilang itu langsung OUT + lokasi kosong, tanpa lewat PICKED,
- *   jadi tanpa nunggu gate-out lagi untuk cage spesifik itu. Ini bukan
- *   salah tafsir -- system-flow.md §7 state diagram literally punya dua
- *   busur terpisah (STORED->PICKED dan PARTIAL->OUT) untuk dua skenario ini.
+ * - Sisa habis, termasuk pengambilan terakhir setelah partial, menjadi PICKED.
+ *   Status OUT dan tanggal keluar hanya dicatat saat gate-out dikonfirmasi.
  * - Setiap pick (penuh maupun partial) wajib satu baris stock_movements
  *   tipe OUT sendiri -- dasar hitungan invoice per kg (poin 10, prd.md §5.6).
  */
@@ -40,7 +32,7 @@ class PartialPickService
      *                           -- ditangkap & ditampilkan pemanggil
      *                           sebagai feedback merah, bukan exception mentah ke user.
      */
-    public function execute(Pick $pick, int $dusAktual, ?float $grossBaruSisa, User $user): Pick
+    public function execute(Pick $pick, int $dusAktual, ?float $grossBaruSisa, User $user, ?array $pdaContext = null): Pick
     {
         $context = Pick::query()->with('cage:id,customer_id')->find($pick->id);
         if (! $context) {
@@ -51,7 +43,7 @@ class PartialPickService
         }
         $customerId = $context->cage->customer_id;
 
-        return app(StockReservationService::class)->run($customerId, function () use ($pick, $dusAktual, $grossBaruSisa, $user, $customerId) {
+        return app(StockReservationService::class)->run($customerId, function () use ($pick, $dusAktual, $grossBaruSisa, $user, $customerId, $pdaContext) {
             $freshPick = Pick::where('id', $pick->id)->lockForUpdate()->first();
             if (! $freshPick) {
                 throw new \RuntimeException('stock-context-changed');
@@ -59,6 +51,20 @@ class PartialPickService
 
             if ($freshPick->picked_at !== null) {
                 throw new \RuntimeException('already-picked');
+            }
+
+            if ($freshPick->pda_device_id !== null && (
+                $freshPick->pda_device_id !== ($pdaContext['device_id'] ?? null)
+                || $freshPick->pda_claim_token !== ($pdaContext['claim_token'] ?? null)
+                || (int) $freshPick->pda_user_id !== $user->id
+            )) {
+                throw new \RuntimeException('pick-claimed');
+            }
+            $pickedAt = $pdaContext['occurred_at'] ?? now();
+
+            $locationId = Cage::whereKey($freshPick->cage_id)->value('location_id');
+            if ($locationId) {
+                Location::whereKey($locationId)->lockForUpdate()->first();
             }
 
             $cage = Cage::where('id', $freshPick->cage_id)->lockForUpdate()->first();
@@ -71,12 +77,19 @@ class PartialPickService
                 throw new \RuntimeException('stock-context-changed');
             }
 
-            app(StockEligibilityService::class)->assertNotExpired($cage);
+            app(StockEligibilityService::class)->assertNotExpired($cage, $pickedAt->toDateString());
 
             // QC dapat mengubah status setelah pick list/layar scan dimuat.
             // Gunakan status terkini di bawah lock sebelum mengubah transaksi.
             if ($cage->stock_status !== 'Normal') {
                 throw new \RuntimeException('stock-not-pickable');
+            }
+            $cage->loadMissing('location');
+            if ($cage->location?->kolom !== null) {
+                $access = app(StackAccessibilityService::class);
+                if (! $access->isTop($cage, $access->buildStacks(collect([$cage])))) {
+                    throw new \RuntimeException('stock-inaccessible');
+                }
             }
 
             if ($dusAktual < 1 || $dusAktual > $cage->jumlah_dus_sisa) {
@@ -90,7 +103,6 @@ class PartialPickService
 
             $sisaSetelahPick = $cage->jumlah_dus_sisa - $dusAktual;
             $habisTotal = $sisaSetelahPick === 0;
-            $sebelumnyaPernahPartial = $cage->status === CageStatus::PARTIAL;
 
             if ($habisTotal) {
                 // Ambil semuanya -- tidak perlu timbang ulang, net keluar =
@@ -98,11 +110,9 @@ class PartialPickService
                 $netKgKeluar = (float) $cage->net_kg;
                 $grossSisa = null;
                 $netSisa = null;
-                $newStatus = $sebelumnyaPernahPartial ? CageStatus::OUT : CageStatus::PICKED;
-                // prd.md §5.4.1: cage yang habis lewat partial langsung OUT
-                // + lokasi kosong. Cage yang habis sekali ambil (PICKED)
-                // TETAP di lokasinya sampai gate-out (prd.md §5.4 poin 5).
-                $newLocationId = $newStatus === CageStatus::OUT ? null : $cage->location_id;
+                $newStatus = CageStatus::PICKED;
+                // Semua pengambilan menunggu konfirmasi fisik di pintu keluar.
+                $newLocationId = $cage->location_id;
             } else {
                 // Partial -- wajib ditimbang ulang (prd.md §5.4.1).
                 if ($grossBaruSisa === null || ! is_finite($grossBaruSisa) || $grossBaruSisa < 0) {
@@ -136,7 +146,7 @@ class PartialPickService
                 'gross_kg_sisa' => $grossSisa,
                 'net_kg_sisa' => $netSisa,
                 'picked_by' => $user->id,
-                'picked_at' => now(),
+                'picked_at' => $pickedAt,
             ]);
 
             $cage->update([
@@ -154,7 +164,7 @@ class PartialPickService
                 'tipe' => 'OUT',
                 'dus' => $dusAktual,
                 'net_kg' => $netKgKeluar,
-                'tanggal' => now()->toDateString(),
+                'tanggal' => $pickedAt->toDateString(),
                 'ref_type' => 'pick',
                 'ref_id' => $freshPick->id,
                 'user_id' => $user->id,

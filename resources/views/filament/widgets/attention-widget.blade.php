@@ -3,6 +3,7 @@
         heading="Perlu Perhatian"
         description="Pantau stok bermasalah, kedaluwarsa, dan invoice belum lunas."
     >
+        @include('filament.partials.pending-gate-outs', ['pending'=>$pendingGateOuts, 'invoiceReviews'=>$invoiceExitReviews])
         @php
             $columns = [
                 ['key' => 'expired', 'title' => 'Stok Expired', 'icon' => 'heroicon-o-exclamation-circle', 'tone' => 'danger', 'items' => $expiredCages, 'empty' => 'Tidak ada stok yang sudah expired.', 'hint' => 'Stok aktif yang masih bersaldo', 'url' => \App\Filament\Resources\CageResource::getUrl(), 'link' => 'Buka daftar cage'],

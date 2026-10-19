@@ -110,6 +110,10 @@ class CageTglKeluarTest extends TestCase
         (new PartialPickService)->execute($pick, 4, null, $this->user);
 
         $cage->refresh();
+        $this->assertSame(CageStatus::PICKED, $cage->status);
+        $this->assertNull($cage->tgl_keluar);
+        app(GateOutService::class)->execute($cage->barcode, $this->user);
+        $cage->refresh();
         $this->assertSame(CageStatus::OUT, $cage->status);
         $this->assertNotNull($cage->tgl_keluar);
     }

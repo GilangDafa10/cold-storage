@@ -52,6 +52,9 @@ class KapasitasLokasiNullTest extends TestCase
 
     private function lokasi(string $kode, ?int $kapasitas): Location
     {
+        if (preg_match('/^(.+)-(\d{2})-(\d{2})$/', $kode, $parts)) {
+            return Location::create(['kode' => $kode, 'chamber' => $parts[1], 'baris' => $parts[2], 'kolom' => (int) $parts[3], 'kapasitas' => $kapasitas, 'status' => 'normal']);
+        }
         [$k, $l] = explode('-L', $kode);
 
         return Location::create(['kode' => $kode, 'chamber' => $k, 'level' => $l, 'kapasitas' => $kapasitas, 'status' => 'normal']);
@@ -78,7 +81,7 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_model_helpers(): void
     {
-        $bebas = $this->lokasi('4K-L1', null);
+        $bebas = $this->lokasi('4K-01-01', null);
         $terbatas = $this->lokasi('4K-L2', 2);
 
         $this->assertTrue($bebas->isUnlimited());
@@ -94,7 +97,7 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_putaway_to_unlimited_location_succeeds_even_with_5_cages_already_inside(): void
     {
-        $bebas = $this->lokasi('4K-L1', null);
+        $bebas = $this->lokasi('4K-01-01', null);
         $this->isi($bebas, 5);
         $cage = $this->cage();
 
@@ -108,7 +111,7 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_putaway_to_numeric_location_still_rejects_when_full(): void
     {
-        $penuh = $this->lokasi('4K-L1', 1);
+        $penuh = $this->lokasi('4K-01-01', 1);
         $this->isi($penuh, 1);
         $cage = $this->cage();
 
@@ -121,15 +124,15 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_suggestion_still_suggests_unlimited_location(): void
     {
-        $bebas = $this->lokasi('4K-L1', null);
+        $bebas = $this->lokasi('4K-01-01', null);
         $this->isi($bebas, 4);
 
-        $this->assertSame('4K-L1', app(LocationSuggestionService::class)->suggest($this->cage())->kode);
+        $this->assertSame('4K-01-01', app(LocationSuggestionService::class)->suggest($this->cage())->kode);
     }
 
     public function test_suggestion_skips_full_numeric_location_and_falls_to_unlimited(): void
     {
-        $penuh = $this->lokasi('4K-L1', 1);
+        $penuh = $this->lokasi('4K-01-01', 1);
         $this->isi($penuh, 1);
         $this->lokasi('4K-L2', null);
 
@@ -138,7 +141,7 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_table_filter_kosong_includes_unlimited_and_terisi_does_not(): void
     {
-        $bebas = $this->lokasi('4K-L1', null);
+        $bebas = $this->lokasi('4K-01-01', null);
         $this->isi($bebas, 3);
         $penuh = $this->lokasi('4K-L2', 1);
         $this->isi($penuh, 1);
@@ -157,7 +160,7 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_occupancy_status_of_unlimited_is_never_terisi(): void
     {
-        $bebas = $this->lokasi('4K-L1', null);
+        $bebas = $this->lokasi('4K-01-01', null);
         $this->isi($bebas, 10);
 
         $this->assertSame('kosong', $bebas->occupancyStatus());
@@ -165,7 +168,7 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_summary_excludes_unlimited_from_percent_no_over_100_and_no_division_by_zero(): void
     {
-        $bebas = $this->lokasi('4K-L1', null);
+        $bebas = $this->lokasi('4K-01-01', null);
         $this->isi($bebas, 5);
         $terbatas = $this->lokasi('4K-L2', 2);
         $this->isi($terbatas, 1);
@@ -182,7 +185,7 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_okupansi_report_renders_unlimited_and_numeric_locations(): void
     {
-        $bebas = $this->lokasi('4K-L1', null);
+        $bebas = $this->lokasi('4K-01-01', null);
         $this->isi($bebas, 5);
         $terbatas = $this->lokasi('4K-L2', 2);
 
@@ -196,19 +199,19 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_generator_without_capacity_creates_unlimited_locations_and_numeric_still_works(): void
     {
-        app(LocationBatchGenerator::class)->generate('4K', 2);
-        app(LocationBatchGenerator::class)->generate('5K', 1, 3);
+        app(LocationBatchGenerator::class)->generate('4K', 2, 1);
+        app(LocationBatchGenerator::class)->generate('5K', 1, 1, 3);
 
-        $this->assertNull(Location::where('kode', '4K-L1')->value('kapasitas'));
-        $this->assertSame(3, (int) Location::where('kode', '5K-L1')->value('kapasitas'));
+        $this->assertNull(Location::where('kode', '4K-01-01')->value('kapasitas'));
+        $this->assertSame(3, (int) Location::where('kode', '5K-01-01')->value('kapasitas'));
         $this->expectException(\InvalidArgumentException::class);
-        app(LocationBatchGenerator::class)->generate('6K', 1, 0);
+        app(LocationBatchGenerator::class)->generate('6K', 1, 1, 0);
     }
 
     public function test_generate_massal_action_with_blank_capacity(): void
     {
         Livewire::test(ListLocations::class)
-            ->callTableAction('generateMassal', data: ['kamar' => '2Q', 'jumlah_level' => 2, 'kapasitas' => null])
+            ->callTableAction('generateMassal', data: ['kamar' => '2Q', 'jumlah_baris' => 2, 'jumlah_kolom' => 1, 'kapasitas' => null])
             ->assertHasNoTableActionErrors();
 
         $this->assertSame(2, Location::whereNull('kapasitas')->count());

@@ -15,10 +15,7 @@ class LocationImporter extends Importer
     public static function getColumns(): array
     {
         return [
-            // Revisi P2-5: kode opsional -- kalau kosong disusun dari kamar
-            // (chamber) + level ("4K-L1"). Kode BARU wajib berformat
-            // <kamar>-L<level>; kode lokasi LAMA (mis. "A-01-1") tetap
-            // boleh di-update lewat upsert (rak fisiknya sudah terpasang).
+            // Kode baru mengikuti koordinat; perubahan koordinat existing harus lewat pemetaan.
             ImportColumn::make('kode')
                 ->label('Kode Lokasi')
                 ->rules(['nullable', 'max:255']),
@@ -27,8 +24,7 @@ class LocationImporter extends Importer
                 ->rules(['required', 'max:255']),
             ImportColumn::make('baris')
                 ->rules(['max:255']),
-            ImportColumn::make('level')
-                ->rules(['max:255']),
+            ImportColumn::make('kolom')->numeric()->rules(['nullable', 'integer', 'min:1', 'max:99']),
             // Revisi A2 (K1): kosong = tidak dibatasi (lokasi baru). Untuk baris
             // yang SUDAH ada, sel kosong tidak menimpa kapasitas yang ada.
             ImportColumn::make('kapasitas')
@@ -43,23 +39,41 @@ class LocationImporter extends Importer
 
     public function resolveRecord(): ?Location
     {
-        // Upsert by kode — supaya re-upload CSV yang sama meng-update lokasi
-        // existing, bukan bikin duplikat (kode wajib unik).
-        if (blank($this->data['kode'] ?? null) && filled($this->data['chamber'] ?? null) && filled($this->data['level'] ?? null)) {
-            $this->data['kode'] = Location::composeKode($this->data['chamber'], $this->data['level']);
-        }
-
         $kode = $this->data['kode'] ?? null;
-
-        if (filled($kode) && ! preg_match(Location::KODE_PATTERN, $kode) && ! Location::where('kode', $kode)->exists()) {
-            throw ValidationException::withMessages([
-                'kode' => 'Kode lokasi baru harus berformat <kamar>-L<level>, contoh 4K-L1.',
-            ]);
+        if (blank($kode) && filled($this->data['chamber'] ?? null) && filled($this->data['baris'] ?? null) && filled($this->data['kolom'] ?? null)) {
+            $kode = Location::composeKode($this->data['chamber'], $this->data['baris'], $this->data['kolom']);
+            $this->data['kode'] = $kode;
         }
+        $existing = filled($kode) ? Location::where(fn ($q) => $q->where('kode', $kode)->orWhere('legacy_kode', $kode))->first() : null;
+        if ($existing) {
+            // An import may update capacity/status, never relocate existing stock or its barcode.
+            foreach (['kode', 'chamber', 'baris', 'kolom'] as $key) {
+                $same = $key === 'baris' && is_numeric($this->data[$key] ?? null) && is_numeric($existing->$key) ? (int) $this->data[$key] === (int) $existing->$key : (string) ($this->data[$key] ?? '') === (string) $existing->$key;
+                if (filled($this->data[$key] ?? null) && ! $same && ! ($key === 'kode' && $this->data[$key] === $existing->legacy_kode)) {
+                    throw ValidationException::withMessages([$key => 'Koordinat lokasi existing tidak boleh diubah melalui import. Gunakan Petakan Lokasi Lama.']);
+                }
+                $this->data[$key] = $existing->$key;
+            }
 
-        return Location::firstOrNew([
-            'kode' => $this->data['kode'] ?? null,
-        ]);
+            return $existing;
+        }
+        if (isset($this->data['baris']) && ctype_digit((string) $this->data['baris'])) {
+            $this->data['baris'] = (int) $this->data['baris'];
+        }
+        validator($this->data, [
+            'chamber' => 'required|regex:/^[A-Za-z0-9]+$/|max:50',
+            'baris' => 'required|integer|min:1|max:99',
+            'kolom' => 'required|integer|min:1|max:99',
+        ])->validate();
+        $canonical = Location::composeKode($this->data['chamber'], $this->data['baris'], $this->data['kolom']);
+        if (filled($kode) && $kode !== $canonical) {
+            throw ValidationException::withMessages(['kode' => 'Kode harus sesuai kamar–baris–kolom, contoh 4K-03-05.']);
+        }
+        $this->data['kode'] = $canonical;
+        $this->data['chamber'] = strtoupper($this->data['chamber']);
+        $this->data['baris'] = sprintf('%02d', (int) $this->data['baris']);
+
+        return new Location(['kode' => $canonical]);
     }
 
     public static function getCompletedNotificationBody(Import $import): string

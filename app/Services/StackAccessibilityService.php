@@ -25,12 +25,15 @@ class StackAccessibilityService
 
         return Cage::query()
             ->whereIn('location_id', $locationIds)
-            ->where('status', '!=', CageStatus::OUT->value)
+            ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])
             ->with(['location', 'cageAsset'])
             ->get()
             ->groupBy('location_id')
             ->map(fn (Collection $cages) => $cages
                 ->sort(function (Cage $a, Cage $b): int {
+                    if ($a->stack_position !== null && $b->stack_position !== null && $a->stack_position !== $b->stack_position) {
+                        return $b->stack_position <=> $a->stack_position;
+                    }
                     $placedA = $a->placed_at?->getTimestamp() ?? PHP_INT_MIN;
                     $placedB = $b->placed_at?->getTimestamp() ?? PHP_INT_MIN;
 

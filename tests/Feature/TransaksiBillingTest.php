@@ -111,7 +111,7 @@ class TransaksiBillingTest extends TestCase
     private function pick(OutboundOrder $order, Cage $cage, bool $picked = true): StockMovement
     {
         $line = OutboundLine::firstOrCreate(['outbound_id' => $order->id, 'product_id' => $cage->product_id], ['qty_diminta' => 1, 'uom' => 'dus']);
-        $pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1, 'picked_at' => $picked ? '2026-06-10 08:00:00' : null]);
+        $pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1, 'picked_at' => $picked ? '2026-06-10 08:00:00' : null, 'gateout_at' => $picked ? '2026-06-10 09:00:00' : null]);
 
         return StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 1, 'net_kg' => 10, 'tanggal' => '2026-06-10', 'ref_type' => 'pick', 'ref_id' => $pick->id]);
     }

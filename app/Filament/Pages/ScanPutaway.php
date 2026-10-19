@@ -5,13 +5,11 @@ namespace App\Filament\Pages;
 use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Location;
-use App\Services\ActivityLogger;
-use App\Services\CageCodeGenerator;
 use App\Services\CageLookupService;
+use App\Services\FloorLocationService;
 use App\Services\LocationSuggestionService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 
 /**
@@ -229,7 +227,7 @@ class ScanPutaway extends Page
 
     protected function handleLocationScan(string $value): void
     {
-        $location = Location::where('kode', $value)->first();
+        $location = Location::where(fn ($q) => $q->where('kode', $value)->orWhere('legacy_kode', $value))->first();
 
         if (! $location) {
             $this->feedback('error', 'Barcode lokasi tidak ditemukan.');
@@ -245,7 +243,7 @@ class ScanPutaway extends Page
             return;
         }
 
-        $occupied = Cage::where('location_id', $location->id)->where('status', '!=', CageStatus::OUT)->count();
+        $occupied = $location->occupyingCages()->count();
 
         if ($location->isFull($occupied)) {
             $this->feedback('error', "Lokasi {$location->kode} sudah penuh ({$occupied}/{$location->kapasitas}).");
@@ -295,46 +293,7 @@ class ScanPutaway extends Page
         $locationId = $this->scannedLocationId;
 
         try {
-            $cage = DB::transaction(function () use ($cageId, $locationId) {
-                // Lock kedua row supaya aman dari race condition (dua driver
-                // scan cage/lokasi yang sama nyaris bersamaan) — idempotency
-                // sisi server, bukan cuma guard client di komponen scan.
-                $freshCage = Cage::where('id', $cageId)->lockForUpdate()->first();
-
-                if (! $freshCage || $freshCage->status !== CageStatus::PENDING) {
-                    throw new \RuntimeException('already-processed');
-                }
-
-                $freshLocation = Location::where('id', $locationId)->lockForUpdate()->first();
-                $occupied = Cage::where('location_id', $locationId)->where('status', '!=', CageStatus::OUT)->count();
-
-                if (! $freshLocation || $freshLocation->isFull($occupied)) {
-                    throw new \RuntimeException('location-full');
-                }
-
-                $freshCage->update([
-                    'status' => CageStatus::STORED,
-                    'location_id' => $locationId,
-                    'placed_at' => now(),
-                ]);
-
-                // Revisi P3-9: nomor Code dibuat sekarang (lokasi baru
-                // diketahui di sini), atomic dengan update status.
-                app(CageCodeGenerator::class)->assign($freshCage);
-
-                // Review #1 D-7: status Inbound Order induk dihitung ulang
-                // otomatis begitu cage ini lewat PENDING (lihat
-                // App\Models\InboundOrder::syncStatusFromCages) — di dalam
-                // transaction yang sama, atomic dengan update status cage.
-                $freshCage->inboundOrder?->syncStatusFromCages();
-
-                // prd.md §2/§3.1/§7: log aktivitas "siapa scan apa, kapan"
-                // — di dalam transaction yang sama, atomic dengan update
-                // status cage-nya.
-                ActivityLogger::record('putaway.scan', 'cages', $freshCage->id);
-
-                return $freshCage;
-            });
+            $cage = app(FloorLocationService::class)->place($cageId, $locationId, auth()->user());
         } catch (\RuntimeException $e) {
             $this->feedback('error', match ($e->getMessage()) {
                 'already-processed' => 'Peletakan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak disimpan ulang.',

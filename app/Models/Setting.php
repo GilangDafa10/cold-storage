@@ -65,6 +65,7 @@ class Setting extends Model
 
     protected $fillable = [
         'company_name',
+        'gateout_warning_minutes',
         'company_address',
         'company_npwp',
         'company_phone',
@@ -93,6 +94,7 @@ class Setting extends Model
     {
         return [
             'margin_top_mm' => 'integer',
+            'gateout_warning_minutes' => 'integer',
             'margin_right_mm' => 'integer',
             'margin_bottom_mm' => 'integer',
             'margin_left_mm' => 'integer',

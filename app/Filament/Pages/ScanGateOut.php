@@ -5,23 +5,16 @@ namespace App\Filament\Pages;
 use App\Exceptions\ExpiredStockException;
 use App\Models\Pick;
 use App\Services\GateOutService;
+use App\Services\PendingGateOutService;
+use App\UserRole;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 
-/**
- * Layar Scan Gate-Out (screen 16, prd.md §5.4 poin 5) — mobile, dipakai
- * admin/security di pintu keluar. Verifikasi TERAKHIR sebelum cage boleh
- * naik truk: scan barcode -> cocok & status PICKED -> status jadi OUT,
- * lokasi kosong, stock berkurang. Tidak perlu pilih Outbound Order dulu --
- * security cukup scan cage apa pun yang lewat gate (App\Services\GateOutService
- * yang menentukan sah/tidaknya dari status cage itu sendiri).
- *
- * Review 2 R2 (2026-09-07): cage berstatus PARTIAL (sisa cage masih
- * tersimpan di gudang) juga boleh lewat sini kalau ada baris pick-nya yang
- * sudah discan tapi belum gate-out -- lihat komentar GateOutService untuk
- * kenapa status/lokasi cage-nya sendiri TIDAK ikut berubah di kasus itu.
- */
+/** Konfirmasi keberangkatan per pick, termasuk pencatatan terlambat dengan audit. */
 class ScanGateOut extends Page
 {
     protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
@@ -51,6 +44,60 @@ class ScanGateOut extends Page
     public ?string $message = null;
 
     public Collection $recentGateOuts;
+
+    public ?int $selectedPickId = null;
+
+    public ?string $actualExitAt = null;
+
+    public string $exitReason = '';
+
+    public array $invoiceReviewNotes = [];
+
+    public function acknowledgeReview(int $id): void
+    {
+        abort_unless(auth()->user()?->role === UserRole::SUPERVISOR, 403);
+        $this->validate(["invoiceReviewNotes.{$id}" => 'required|string|min:5|max:1000']);
+        app(PendingGateOutService::class)->acknowledgeReview(Pick::findOrFail($id), auth()->user(), $this->invoiceReviewNotes[$id]);
+        unset($this->invoiceReviewNotes[$id]);
+        Notification::make()->success()->title('Hasil peninjauan dicatat')->send();
+    }
+
+    public function selectPending(int $id): void
+    {
+        abort_unless(auth()->user()?->role === UserRole::SUPERVISOR, 403);
+        app(PendingGateOutService::class)->query()->findOrFail($id);
+        $this->selectedPickId = $id;
+        $this->actualExitAt = null;
+        $this->exitReason = '';
+        $this->resetValidation();
+    }
+
+    public function confirmActualExit(): void
+    {
+        abort_unless(auth()->user()?->role === UserRole::SUPERVISOR, 403);
+        $this->validate(['selectedPickId' => 'required|integer', 'actualExitAt' => 'required|date', 'exitReason' => 'required|string|min:5|max:1000']);
+        $pick = Pick::with('cage.cageAsset')->findOrFail($this->selectedPickId);
+        try {
+            $pick = app(GateOutService::class)->execute($pick->cage->barcode, auth()->user(), Carbon::parse($this->actualExitAt), $this->exitReason, $pick->id);
+        } catch (\RuntimeException $e) {
+            if ($e instanceof ValidationException) {
+                throw $e;
+            }
+            $this->addError('actualExitAt', $e instanceof ExpiredStockException ? $e->userMessage : 'Konfirmasi gagal: data telah berubah atau sudah diproses. Muat ulang antrean.');
+
+            return;
+        }
+        $this->recentGateOuts->prepend(['cage' => $pick->cage, 'pick' => $pick, 'at' => $pick->gateout_at]);
+        $this->reset('selectedPickId', 'actualExitAt', 'exitReason');
+        unset($this->pendingGateOuts);
+        $notification = Notification::make()->title('Waktu keluar sebenarnya tercatat');
+        if ($pick->gateout_invoice_review) {
+            $notification->warning()->body('Tagihan lama perlu ditinjau. Nominal invoice tidak diubah otomatis.');
+        } else {
+            $notification->success();
+        }
+        $notification->send();
+    }
 
     public function mount(): void
     {
@@ -95,12 +142,19 @@ class ScanGateOut extends Page
 
         try {
             $pick = app(GateOutService::class)->execute($value, auth()->user());
+        } catch (ValidationException $e) {
+            $this->status = 'error';
+            $this->message = collect($e->errors())->flatten()->first();
+            $this->dispatch('scan-fed-back', status: 'error');
+
+            return;
         } catch (\RuntimeException $e) {
             $this->status = 'error';
             $this->message = $e instanceof ExpiredStockException ? $e->userMessage : match ($e->getMessage()) {
                 'not-found' => 'Barcode cage tidak ditemukan.',
                 'already-out' => 'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
                 'not-ready' => 'Cage belum siap keluar gudang (pengambilan belum selesai atau statusnya tidak sesuai).',
+                'ambiguous-pick' => 'Ada beberapa pengambilan untuk cage ini. Minta Supervisor memilih transaksi yang akan dikonfirmasi.',
                 'stock-busy', 'stock-context-changed' => 'Data stok sedang diproses atau berubah. Pindai ulang cage dan coba lagi.',
                 default => 'Gagal mengonfirmasi keluar gudang, coba lagi.',
             };

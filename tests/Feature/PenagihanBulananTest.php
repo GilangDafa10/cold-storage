@@ -268,10 +268,10 @@ class PenagihanBulananTest extends TestCase
         $pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1, 'picked_at' => '2026-09-05 08:00:00']);
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 1, 'net_kg' => 200, 'tanggal' => '2026-09-05', 'ref_type' => 'pick', 'ref_id' => $pick->id]);
 
-        // belum gate-out -> masih tersimpan: seluruh 500 kg ditagih 30 hari, tanpa baris keluar
+        // Tanggal keberangkatan belum pasti: blokir preview/generate, bukan menagih seluruh saldo.
         $preview = app(InvoiceGenerationService::class)->previewForCustomer($this->customer, Carbon::parse('2026-09-15'));
-        $this->assertSame(['sewa_harian_sisa'], collect($preview['lines'])->pluck('jenis')->all());
-        $this->assertEquals(500 * 30 * 20.0, $preview['lines'][0]['jumlah']);
+        $this->assertSame([], $preview['lines']);
+        $this->assertStringContainsString('belum dikonfirmasi', $preview['blocked']);
 
         // gate-out 12 Sep -> baris keluar 200 kg x 12 hari + sisa 300 kg x 30 hari
         $pick->update(['gateout_at' => '2026-09-12 10:00:00']);

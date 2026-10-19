@@ -16,21 +16,18 @@ class Location extends Model
         'chamber',
         'baris',
         'level',
+        'kolom',
+        'legacy_kode',
         'kapasitas',
         'status',
     ];
 
-    /**
-     * Format kode lokasi dua tingkat Kamar -> Level (revisi P2-5, spek 4.4):
-     * "4K-L1". `baris` tidak dipakai lagi untuk lokasi baru (kolom dibiarkan
-     * nullable supaya data lama aman). Lokasi lama ("A-01-1") tidak
-     * dimigrasi -- barcode rak fisiknya sudah terpasang.
-     */
-    public const KODE_PATTERN = '/^[A-Z0-9]+-L\d+$/';
+    /** Titik lantai Kamar–Baris–Kolom; level ditentukan oleh tumpukan cage. */
+    public const KODE_PATTERN = '/^[A-Z0-9]+-\d{2}-\d{2}$/';
 
-    public static function composeKode(string $kamar, int|string $level): string
+    public static function composeKode(string $kamar, int|string $baris, int|string $kolom): string
     {
-        return strtoupper(trim($kamar)).'-L'.(int) $level;
+        return sprintf('%s-%02d-%02d', strtoupper(trim($kamar)), (int) $baris, (int) $kolom);
     }
 
     /**
@@ -43,7 +40,7 @@ class Location extends Model
     {
         $query->orderByRaw('LENGTH(chamber)')->orderBy('chamber')
             ->orderByRaw('LENGTH(baris)')->orderBy('baris')
-            ->orderByRaw('LENGTH(level)')->orderBy('level');
+            ->orderBy('kolom')->orderByRaw('LENGTH(level)')->orderBy('level')->orderBy('id');
     }
 
     /**
@@ -83,10 +80,10 @@ class Location extends Model
             : (int) round(($occupied / $this->kapasitas) * 100);
     }
 
-    /** SQL: subquery jumlah cage yang menempati (status != OUT), untuk scope di bawah. */
+    /** SQL: subquery jumlah cage yang menempati (status STORED/PARTIAL), untuk scope di bawah. */
     private static function occupiedSql(): string
     {
-        return '(select count(*) from cages where cages.location_id = locations.id and cages.status != ?)';
+        return "(select count(*) from cages where cages.location_id = locations.id and cages.status IN ('STORED', 'PARTIAL'))";
     }
 
     /** Lokasi yang masih bisa menerima cage: tanpa batas ATAU jumlah < kapasitas. */
@@ -94,7 +91,7 @@ class Location extends Model
     {
         $query->where(function ($q) {
             $q->whereNull('locations.kapasitas')
-                ->orWhereRaw(self::occupiedSql().' < locations.kapasitas', [CageStatus::OUT->value]);
+                ->orWhereRaw(self::occupiedSql().' < locations.kapasitas');
         });
     }
 
@@ -102,7 +99,7 @@ class Location extends Model
     public function scopeIsFull($query): void
     {
         $query->whereNotNull('locations.kapasitas')
-            ->whereRaw(self::occupiedSql().' >= locations.kapasitas', [CageStatus::OUT->value]);
+            ->whereRaw(self::occupiedSql().' >= locations.kapasitas');
     }
 
     public function cages(): HasMany
@@ -113,13 +110,13 @@ class Location extends Model
     /**
      * Cage yang benar-benar "menempati" lokasi ini terhadap kapasitas —
      * definisi kanonik yang sama dipakai `ScanPutaway`/`LocationSuggestionService`
-     * (status apa pun selain OUT; PENDING tidak mungkin match karena
+     * (status STORED/PARTIAL; PENDING tidak mungkin match karena
      * location_id-nya masih null sebelum putaway). Dipakai laporan Okupansi
      * supaya angkanya taut, bukan hitungan terpisah yang bisa mencong.
      */
     public function occupyingCages(): HasMany
     {
-        return $this->cages()->where('status', '!=', CageStatus::OUT);
+        return $this->cages()->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL]);
     }
 
     /**
@@ -159,6 +156,7 @@ class Location extends Model
     {
         return [
             'kapasitas' => 'integer',
+            'kolom' => 'integer',
         ];
     }
 

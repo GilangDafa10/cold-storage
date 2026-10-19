@@ -117,7 +117,7 @@ class LaporanOkupansi extends Page implements HasTable
                 Tables\Columns\TextColumn::make('kode')->label('Kode Lokasi')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('chamber')->label('Chamber')->sortable(),
                 Tables\Columns\TextColumn::make('baris')->label('Baris'),
-                Tables\Columns\TextColumn::make('level')->label('Level'),
+                Tables\Columns\TextColumn::make('kolom')->label('Kolom')->placeholder('Belum dipetakan'),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status Lokasi')
                     ->formatStateUsing(fn (string $state) => $state === 'blocked' ? 'Tidak Dapat Digunakan' : 'Dapat Digunakan')

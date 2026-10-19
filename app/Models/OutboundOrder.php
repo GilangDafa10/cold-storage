@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\CageStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -102,17 +101,9 @@ class OutboundOrder extends Model
      * InboundOrder::syncStatusFromCages() (D-7, Review #1) -- dihitung
      * dari status pick/cage-nya, bukan field yang diisi tangan.
      *
-     * Satu pick dianggap "tuntas" kalau picked_at terisi DAN (gateout_at
-     * terisi ATAU cage-nya sudah berstatus OUT). Kondisi kedua itu
-     * WAJIB -- cage yang habis lewat partial pick (sisa terakhirnya
-     * habis) langsung jadi OUT tanpa lewat gate-out sama sekali (lihat
-     * PartialPickService), jadi gateout_at pick itu MEMANG akan selalu
-     * null selamanya -- mengandalkan gateout_at saja tidak akan pernah
-     * menganggap order itu selesai.
-     *
-     * Dipanggil dari PartialPickService::execute() (pick baru bisa jadi
-     * penyelesai kalau ini pick terakhir yang langsung men-depletion-kan
-     * cage ke OUT) dan GateOutService::execute() (gate-out biasa).
+     * Setiap pick harus punya waktu pengambilan dan gate-out. Status OUT
+     * pada data lama tidak menggantikan konfirmasi keluar yang belum tercatat.
+     * Dipanggil setelah pick dan gate-out untuk menjaga status order konsisten.
      */
     public function syncStatusFromPicks(): void
     {
@@ -124,8 +115,7 @@ class OutboundOrder extends Model
             ->where(function ($query) {
                 $query->whereNull('picked_at')
                     ->orWhere(function ($query2) {
-                        $query2->whereNull('gateout_at')
-                            ->whereHas('cage', fn ($q) => $q->where('status', '!=', CageStatus::OUT->value));
+                        $query2->whereNull('gateout_at');
                     });
             })
             ->exists();

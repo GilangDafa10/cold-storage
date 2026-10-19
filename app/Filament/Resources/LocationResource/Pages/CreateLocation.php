@@ -18,17 +18,17 @@ class CreateLocation extends CreateRecord
         return 'Tambahkan lokasi dan lengkapi informasi yang diperlukan.';
     }
 
-    /** Kode disusun otomatis dari Kamar + Level (revisi P2-5), tidak pernah diketik manual. */
+    /** Kode titik lantai disusun otomatis dari kamar, baris dan kolom. */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $data['kode'] = Location::composeKode($data['chamber'], $data['level']);
+        $data['kode'] = Location::composeKode($data['chamber'], $data['baris'], $data['kolom']);
 
-        if (Location::where('kode', $data['kode'])->exists()) {
+        if (Location::where(fn ($q) => $q->where('kode', $data['kode'])->orWhere('legacy_kode', $data['kode']))->exists()) {
             throw ValidationException::withMessages([
-                'data.level' => "Lokasi {$data['kode']} sudah ada.",
+                'data.kolom' => "Lokasi {$data['kode']} sudah ada.",
             ]);
         }
-        $data['level'] = (string) (int) $data['level'];
+        $data['baris'] = sprintf('%02d', (int) $data['baris']);
 
         return $data;
     }

@@ -54,6 +54,13 @@ class StockEligibilityService
         if (! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true) || $cage->jumlah_dus_sisa <= 0) {
             return 'Cage tidak lagi memiliki saldo yang dapat diambil. Pindai ulang dan hubungi admin untuk meninjau pick list.';
         }
+        $cage->loadMissing('location');
+        if ($cage->location?->kolom !== null) {
+            $access = app(StackAccessibilityService::class);
+            if (! $access->isTop($cage, $access->buildStacks(collect([$cage])))) {
+                return 'Cage tertutup cage lain. Selesaikan cage paling atas atau pindahkan melalui Pindah Lokasi.';
+            }
+        }
 
         return null;
     }

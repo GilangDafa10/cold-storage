@@ -10,6 +10,7 @@ use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Models\Product;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Mengurutkan stok eligible per customer dan produk berdasarkan kelompok
@@ -239,6 +240,9 @@ class FifoService
 
             $lines = $freshOrder->lines()->with('product')->orderBy('id')->lockForUpdate()->get();
             $freshOrder->picks()->orderBy('id')->lockForUpdate()->get();
+            if ($freshOrder->picks()->whereNull('picked_at')->whereNotNull('pda_device_id')->exists()) {
+                throw ValidationException::withMessages(['outboundOrderId' => 'Pick list masih dikunci ke PDA. Selesaikan atau lepaskan tugas melalui Mode PDA terlebih dahulu.']);
+            }
             // Lepas SEMUA alokasi pending order ini sebelum memproses baris
             // pertama, agar alokasi lama baris berikutnya tidak terhitung lagi.
             $freshOrder->picks()->whereNull('picked_at')->delete();

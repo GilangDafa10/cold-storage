@@ -47,6 +47,9 @@ class PickOverrideService
                 if ($freshPick->picked_at !== null || $freshPick->gateout_at !== null) {
                     throw ValidationException::withMessages(['cage_id' => 'Pick sudah dikonfirmasi dan tidak dapat diganti.']);
                 }
+                if ($freshPick->pda_device_id !== null) {
+                    throw ValidationException::withMessages(['cage_id' => 'Tugas masih dikunci ke PDA. Selesaikan atau lepaskan tugas melalui Mode PDA terlebih dahulu.']);
+                }
 
                 $order = OutboundOrder::query()->lockForUpdate()->findOrFail($freshPick->outbound_id);
                 $line = OutboundLine::query()->lockForUpdate()->findOrFail($freshPick->outbound_line_id);

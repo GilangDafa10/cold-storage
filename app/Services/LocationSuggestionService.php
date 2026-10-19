@@ -29,7 +29,7 @@ class LocationSuggestionService
             ->where('product_id', $cage->product_id)
             ->where('id', '!=', $cage->id)
             ->whereNotNull('location_id')
-            ->where('status', '!=', CageStatus::OUT)
+            ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])
             ->with('location')
             ->get()
             ->pluck('location.chamber')
@@ -59,7 +59,8 @@ class LocationSuggestionService
             // normal/blocked — lokasi blocked (rusak/maintenance) tetap
             // dikecualikan dari saran, sama seperti sebelumnya.
             ->where('status', '!=', 'blocked')
-            ->withCount(['cages' => fn (Builder $q) => $q->where('status', '!=', CageStatus::OUT)])
+            ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
+            ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
             ->naturalOrder();
 
         if ($scope) {
@@ -82,9 +83,10 @@ class LocationSuggestionService
     {
         return Location::query()
             ->where('status', '!=', 'blocked')
+            ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->hasRoom()
             ->when(filled($kamar), fn (Builder $q) => $q->where('chamber', $kamar))
-            ->withCount(['cages' => fn (Builder $q) => $q->where('status', '!=', CageStatus::OUT)])
+            ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
             ->naturalOrder()
             ->get();
     }

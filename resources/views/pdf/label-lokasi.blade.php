@@ -96,8 +96,11 @@
 
             <div class="info-row">
                 Kamar: <span class="value">{{ $location->chamber }}</span>
-                @if ($location->level)
-                    &nbsp;&nbsp; Level: <span class="value">{{ $location->level }}</span>
+                @if ($location->kolom !== null)
+                    &nbsp;&nbsp; Baris: <span class="value">{{ $location->baris }}</span>
+                    &nbsp;&nbsp; Kolom: <span class="value">{{ sprintf('%02d',$location->kolom) }}</span>
+                @else
+                    &nbsp;&nbsp; Lokasi lama — belum dipetakan
                 @endif
             </div>
         </div>

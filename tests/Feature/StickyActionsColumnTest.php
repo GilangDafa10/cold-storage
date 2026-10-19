@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\OutboundOrderResource\Pages\ListOutboundOrders;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -54,7 +56,7 @@ class StickyActionsColumnTest extends TestCase
         $this->assertStringContainsString('.fi-ta-actions-header-cell', $css);
     }
 
-    public function test_outbound_order_table_actually_renders_the_targeted_css_class(): void
+    public function test_outbound_row_opens_drawer_without_a_separate_action_column(): void
     {
         // Bukti selector CSS di atas BUKAN cuma harapan -- class
         // `fi-ta-actions-cell` (milik Filament sendiri, lihat
@@ -67,6 +69,9 @@ class StickyActionsColumnTest extends TestCase
 
         $html = $this->get('/cold-storage/admin/outbound-orders')->assertOk()->getContent();
 
-        $this->assertStringContainsString('fi-ta-actions-cell', $html);
+        $this->assertStringNotContainsString('fi-ta-actions-cell', $html);
+        Livewire::test(ListOutboundOrders::class)
+            ->mountTableAction('recordDetails', OutboundOrder::first())
+            ->assertTableActionMounted('recordDetails');
     }
 }

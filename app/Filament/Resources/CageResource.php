@@ -146,6 +146,7 @@ class CageResource extends Resource
                             default => 'Lokasi belum tersedia',
                         }),
                         TextEntry::make('tgl_masuk')->label('Tanggal Masuk')->date('d/m/Y'),
+                        TextEntry::make('stack_position')->label('Level terakhir ditempatkan')->placeholder('—'),
                         TextEntry::make('tgl_keluar')->label('Tanggal Keluar')->date('d/m/Y')->placeholder('— (masih di gudang)'),
                         TextEntry::make('expiry_date')->label('Tanggal Kedaluwarsa')->date('d/m/Y')->placeholder('—'),
                     ])->columns(['default' => 1, 'md' => 3]),
@@ -198,6 +199,7 @@ class CageResource extends Resource
                     ->label('Dus Sisa')
                     ->numeric()->alignEnd()
                     ->sortable(),
+                Tables\Columns\TextColumn::make('stack_position')->label('Level Tumpukan')->placeholder('—'),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg')
                     ->label('Berat Bersih (kg)')

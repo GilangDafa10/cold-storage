@@ -113,8 +113,10 @@ class OutboundOrderStatusSyncTest extends TestCase
         app(PartialPickService::class)->execute($pick, 5, null, $this->user);
 
         $cage->refresh();
-        $this->assertSame(CageStatus::OUT, $cage->status);
-        $this->assertNull($pick->fresh()->gateout_at, 'tidak pernah gate-out untuk pick ini, dan memang tidak perlu');
+        $this->assertSame(CageStatus::PICKED, $cage->status);
+        $this->assertSame('proses', $order->fresh()->status);
+        $this->assertNull($pick->fresh()->gateout_at);
+        app(GateOutService::class)->execute($cage->barcode, $this->user);
         $this->assertSame('selesai', $order->fresh()->status);
     }
 

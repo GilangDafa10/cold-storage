@@ -129,7 +129,7 @@ class PartialPickServiceTest extends TestCase
         $this->assertEquals(170.00, $pick->net_kg_sisa);
     }
 
-    public function test_depleting_an_already_partial_cage_goes_straight_to_out_and_clears_location(): void
+    public function test_depleting_partial_cage_waits_for_gate_out_confirmation(): void
     {
         $pick = $this->makeCageAndPick([
             'status' => CageStatus::PARTIAL->value,
@@ -138,14 +138,12 @@ class PartialPickServiceTest extends TestCase
             'net_kg' => 170,
         ]);
 
-        // Habiskan sisa 8 dus terakhir -- prd.md §5.4.1: langsung OUT +
-        // lokasi kosong, TANPA lewat status PICKED / tanpa nunggu gate-out
-        // lagi untuk cage spesifik ini.
+        // Sisa habis tetap menunggu gate-out agar waktu keluar untuk billing terkonfirmasi.
         (new PartialPickService)->execute($pick, 8, null, $this->user);
 
         $cage = $pick->cage->fresh();
-        $this->assertSame(CageStatus::OUT, $cage->status);
-        $this->assertNull($cage->location_id);
+        $this->assertSame(CageStatus::PICKED, $cage->status);
+        $this->assertNotNull($cage->location_id);
         $this->assertSame(0, $cage->jumlah_dus_sisa);
     }
 
@@ -173,7 +171,7 @@ class PartialPickServiceTest extends TestCase
         $this->assertEquals(120.00, $movements[1]->net_kg); // 320 - 200
         $this->assertEquals(200.00, $movements[2]->net_kg); // sisa semua
 
-        $this->assertSame(CageStatus::OUT, $cage->fresh()->status);
+        $this->assertSame(CageStatus::PICKED, $cage->fresh()->status);
     }
 
     public function test_double_pick_same_pick_is_rejected_idempotently(): void

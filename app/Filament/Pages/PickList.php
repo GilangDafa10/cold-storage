@@ -214,6 +214,11 @@ class PickList extends Page implements HasTable
 
         try {
             $result = app(FifoService::class)->generatePickList($order);
+        } catch (ValidationException $exception) {
+            Notification::make()->title('Pick List belum diperbarui')
+                ->body(collect($exception->errors())->flatten()->first())->danger()->send();
+
+            return;
         } catch (\RuntimeException $exception) {
             if (! in_array($exception->getMessage(), ['stock-busy', 'stock-context-changed'], true)) {
                 throw $exception;

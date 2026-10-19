@@ -16,6 +16,7 @@ use App\Models\PricingType;
 use App\Models\Product;
 use App\Models\RateCard;
 use App\Models\StockMovement;
+use App\Services\Billing\BillingBlocked;
 use App\Services\InvoiceGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -67,7 +68,7 @@ class AuditCageBillingTest extends TestCase
         $this->assertSame(250, $audit['net_kg_masuk']);
         $this->assertSame(250, $audit['kg_tersimpan_akhir_bulan_billing']);
         $this->assertNull($audit['movements'][1]['tanggal_keluar_billing']);
-        $this->assertSame(562500, $audit['pending_preview_lines_for_cycle'][0]['jumlah']);
+        $this->assertSame([], $audit['pending_preview_lines_for_cycle']);
         $this->assertSame($before, [$cage->fresh()->toArray(), StockMovement::count(), Invoice::count(), InvoiceLine::count()]);
     }
 
@@ -105,12 +106,12 @@ class AuditCageBillingTest extends TestCase
         $this->assertTrue($audit['movements'][1]['legacy_billed']);
         $this->assertSame($legacyInvoice->no, $audit['movements'][1]['invoice_no']);
         $this->assertSame(30, $audit['kg_tersimpan_akhir_bulan_billing']);
-        $this->assertSame(67500, $audit['pending_preview_lines_for_cycle'][0]['jumlah']);
-        $this->assertStringContainsString('rumus lama', implode(' ', $audit['warnings']));
-        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($customer, Carbon::parse('2026-09-01'))->sole();
-        $this->assertSame(67500.0, (float) $invoice->subtotal);
+        $this->assertSame([], $audit['pending_preview_lines_for_cycle']);
+        $this->assertStringContainsString('belum dikonfirmasi', implode(' ', $audit['warnings']));
         $this->assertSame(330000.0, (float) $legacyInvoice->fresh()->subtotal);
         $this->assertSame($legacyLine->id, $out->fresh()->invoice_line_id);
+        $this->expectException(BillingBlocked::class);
+        app(InvoiceGenerationService::class)->generateForCustomer($customer, Carbon::parse('2026-09-01'));
     }
 
     public function test_ambiguous_asset_cycles_and_invalid_month_are_rejected(): void

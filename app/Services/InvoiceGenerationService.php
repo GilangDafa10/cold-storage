@@ -132,25 +132,28 @@ class InvoiceGenerationService
      */
     public function generateForCustomer(Customer $customer, ?Carbon $asOf = null, bool $strict = true): Collection
     {
-        $month = Invoice::billingMonthFor($asOf ?? now()->subMonthNoOverflow());
+        return app(StockReservationService::class)->run($customer->id, function () use ($customer, $asOf, $strict) {
+            $month = Invoice::billingMonthFor($asOf ?? now()->subMonthNoOverflow());
 
-        $this->prepare($customer);
+            $this->prepare($customer);
 
-        // `$strict = false` HANYA untuk uji/impor data: melewati KB8 & R9. Layar selalu ketat.
-        if ($strict) {
-            $this->guardMonth($customer, $month, preview: false);
-        }
+            // `$strict = false` HANYA untuk uji/impor data: melewati KB8 & R9. Layar selalu ketat.
+            app(PendingGateOutService::class)->assertBillable($customer, $month);
+            if ($strict) {
+                $this->guardMonth($customer, $month, preview: false);
+            }
 
-        $plan = $this->planMonth($customer, $month);
-        $this->warnings = array_values(array_unique($this->warnings));
+            $plan = $this->planMonth($customer, $month);
+            $this->warnings = array_values(array_unique($this->warnings));
 
-        if ($plan->isEmpty()) {
-            return collect();
-        }
+            if ($plan->isEmpty()) {
+                return collect();
+            }
 
-        $invoice = $this->createOrAppendMonthlyInvoice($customer, $plan, $month);
+            $invoice = $this->createOrAppendMonthlyInvoice($customer, $plan, $month);
 
-        return $invoice ? collect([$invoice]) : collect();
+            return $invoice ? collect([$invoice]) : collect();
+        });
     }
 
     /**
@@ -167,10 +170,13 @@ class InvoiceGenerationService
         $this->prepare($customer);
 
         $blocked = null;
+        $blockedByGateOut = false;
         try {
+            app(PendingGateOutService::class)->assertBillable($customer, $month);
             $this->guardMonth($customer, $month, preview: true);
         } catch (BillingBlocked $e) {
             $blocked = $e->getMessage();
+            $blockedByGateOut = in_array($e->getCode(), [PendingGateOutService::BILLING_BLOCKED, PendingGateOutService::REVIEW_BLOCKED], true);
         }
 
         // bulan yang belum berakhir: generate sungguhan akan ditolak, tapi pratinjaunya tetap ditampilkan
@@ -178,7 +184,10 @@ class InvoiceGenerationService
             $blocked = 'Bulan '.$month->translatedFormat('F Y').' belum berakhir — generate sungguhan baru bisa setelah bulan berakhir.';
         }
 
-        $plan = $blocked && str_contains($blocked, 'di-generate lebih dulu') ? collect() : $this->planMonth($customer, $month);
+        $plan = $blockedByGateOut || ($blocked && str_contains($blocked, 'di-generate lebih dulu')) ? collect() : $this->planMonth($customer, $month);
+        if ($blockedByGateOut) {
+            $this->warnings[] = $blocked;
+        }
         $this->warnings = array_values(array_unique($this->warnings));
 
         $subtotal = round((float) $plan->sum('jumlah'), 2);

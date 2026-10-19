@@ -19,7 +19,7 @@
                 <th style="border: 1px solid #999; padding: 4px;">Kode Lokasi</th>
                 <th style="border: 1px solid #999; padding: 4px;">Chamber</th>
                 <th style="border: 1px solid #999; padding: 4px;">Baris</th>
-                <th style="border: 1px solid #999; padding: 4px;">Level</th>
+                <th style="border: 1px solid #999; padding: 4px;">Kolom</th>
                 <th style="border: 1px solid #999; padding: 4px;">Status</th>
                 <th style="border: 1px solid #999; padding: 4px;">Kapasitas</th>
                 <th style="border: 1px solid #999; padding: 4px;">Terpakai</th>
@@ -33,7 +33,7 @@
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->kode }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->chamber }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->baris ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->level ?? '-' }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->kolom ?? 'Belum dipetakan' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ ucfirst($location->status) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->kapasitas ?? 'Tidak dibatasi' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->occupying_cages_count }}</td>

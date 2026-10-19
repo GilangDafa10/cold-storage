@@ -363,11 +363,13 @@ class ScanPick extends Page
         } catch (\RuntimeException $e) {
             $this->feedback('error', $e instanceof ExpiredStockException ? $e->userMessage : match ($e->getMessage()) {
                 'already-picked' => 'Pengambilan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
+                'pick-claimed' => 'Tugas ini dikunci ke PDA. Konfirmasikan melalui Mode PDA pada perangkat yang menyiapkannya.',
                 'invalid-quantity' => 'Jumlah dus atau berat timbang ulang tidak valid.',
                 'invalid-weight' => 'Berat kotor sisa cage harus berupa angka valid dan tidak negatif. Periksa hasil timbang ulang termasuk tare cage.',
                 'remaining-weight-zero' => 'Berat bersih sisa harus lebih dari 0 kg karena masih ada dus tersisa. Periksa hasil timbang ulang termasuk tare cage.',
                 'remaining-weight-not-reduced' => 'Berat bersih sisa harus lebih kecil dari berat sebelum pengambilan. Periksa hasil timbang ulang termasuk tare cage.',
                 'stock-not-pickable' => 'Pengambilan ditolak karena stok cage tidak berstatus Normal (Hold/Damaged). Hubungi admin untuk meninjau pick list.',
+                'stock-inaccessible' => 'Cage masih tertutup cage lain. Ambil atau pindahkan cage paling atas terlebih dahulu.',
                 'stock-reserved' => 'Pengambilan ditolak karena sebagian stok cage sudah dialokasikan ke pick lain. Kurangi jumlah pengambilan atau hubungi admin untuk meninjau pick list.',
                 'stock-busy', 'stock-context-changed' => 'Data stok sedang diproses atau berubah. Pindai ulang cage dan coba lagi.',
                 default => 'Gagal mengonfirmasi pengambilan, coba lagi.',

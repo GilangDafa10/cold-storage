@@ -61,6 +61,7 @@ class Cage extends Model
         'code_tanggal',
         'code_urut',
         'placed_at',
+        'stack_position',
     ];
 
     protected function casts(): array
@@ -76,6 +77,7 @@ class Cage extends Model
             'tare_kg' => 'decimal:2',
             'net_kg' => 'decimal:2',
             'placed_at' => 'datetime',
+            'stack_position' => 'integer',
         ];
     }
 

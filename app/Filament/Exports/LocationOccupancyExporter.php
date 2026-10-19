@@ -20,9 +20,9 @@ class LocationOccupancyExporter extends Exporter
     {
         return [
             ExportColumn::make('kode')->label('Kode Lokasi'),
-            ExportColumn::make('chamber')->label('Chamber'),
+            ExportColumn::make('chamber')->label('Kamar'),
             ExportColumn::make('baris')->label('Baris'),
-            ExportColumn::make('level')->label('Level'),
+            ExportColumn::make('kolom')->label('Kolom'),
             ExportColumn::make('status')->label('Status Lokasi'),
             ExportColumn::make('kapasitas')->label('Kapasitas')->state(fn (Location $record) => $record->kapasitas ?? 'Tidak dibatasi'),
             ExportColumn::make('occupying_cages_count')->label('Terpakai'),
