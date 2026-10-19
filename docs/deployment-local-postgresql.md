@@ -1,0 +1,159 @@
+# Deployment Cold Storage — PostgreSQL lokal
+
+Status diverifikasi pada 19 Oktober 2026 (WIB). Dokumentasi ini mencatat
+konfigurasi yang sudah diterapkan, bukan instruksi untuk mengulang migrasi
+pada setiap deploy.
+
+## Konfigurasi aktif
+
+| Komponen | Konfigurasi |
+| --- | --- |
+| Website | https://intern.getcore.id/cold-storage |
+| Direktori aplikasi | `/home/cold-storage` |
+| Database | PostgreSQL 16.15, cluster `16/main` |
+| Alamat database | `127.0.0.1:5434` (hanya loopback; juga mendengarkan `::1`) |
+| Nama database | `cold_storage_local` |
+| Role aplikasi | `cold_storage_app`, tanpa superuser/createdb/createrole |
+| Web | Nginx meneruskan request ke proses PM2 `cold-storage`, port 8020 |
+| Queue | PM2 `cold-storage-queue`, dijalankan sebagai user OS `faisal` |
+| Cache, session, queue | Driver `database`, menggunakan PostgreSQL lokal |
+
+Cluster PostgreSQL 14 di port 5432 dan layanan lain di port 5433 tetap terpisah.
+Web saat ini masih menggunakan server PHP built-in di bawah PM2; migrasi ke
+PHP-FPM belum dilakukan. Berkas `deploy/nginx/cold-storage.conf` dan
+`deploy/php/cold-storage.conf` adalah rancangan, bukan konfigurasi aktif.
+
+## Environment dan deployment
+
+Koneksi aplikasi berada di `.env`; nilai non-rahasia yang diharapkan:
+
+```dotenv
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5434
+DB_DATABASE=cold_storage_local
+DB_USERNAME=cold_storage_app
+DB_PASSWORD=REPLACE_WITH_SERVER_SECRET
+DB_SSLMODE=prefer
+DB_URL=
+```
+
+`DB_PASSWORD` di atas hanya placeholder. Kredensial aktual juga disimpan
+root-only di `/etc/cold-storage/local-db.env`. `.env` aplikasi dimiliki
+`faisal:developers` dengan mode `0640`. Jangan commit `.env`, kredensial,
+database dump, atau salinan cache konfigurasi Laravel yang berisi rahasia.
+`DB_URL` dikosongkan agar tidak menimpa host/port lokal dengan URL Neon lama.
+
+Deploy kode selanjutnya tetap menggunakan prosedur di
+[`deploy/scripts/deploy.sh`](../deploy/scripts/deploy.sh). Jangan mengganti
+environment server dengan kredensial development atau Neon lama. Setelah
+perubahan environment, bangun ulang config/routes/views cache dan restart
+kedua proses PM2 agar queue tidak terus memakai koneksi lama:
+
+```sh
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+Jalankan perintah Artisan sebagai akun deployment yang memiliki akses tulis
+ke cache runtime. Restart proses sebagai pemilik PM2:
+
+```sh
+sudo -u faisal pm2 restart cold-storage cold-storage-queue
+sudo -u faisal pm2 save
+```
+
+Periksa status cluster dan akses publik setelah deploy:
+
+```sh
+pg_lsclusters
+curl --fail --silent --show-error --location --max-time 20 \
+  -o /dev/null -w 'HTTP %{http_code}\n' \
+  https://intern.getcore.id/cold-storage
+```
+
+HTTP 200 pada login harus dilengkapi pemeriksaan koneksi aplikasi dan halaman
+yang membutuhkan database; endpoint `/up` saja tidak membuktikan database sehat.
+
+## Backup dan restore
+
+Backup harian terpasang di server:
+
+- Program: `/usr/local/sbin/cold-storage-db-backup` (root-only).
+- Cron: `/etc/cron.d/cold-storage-db-backup`.
+- Waktu: 19.00 UTC, setara 02.00 WIB hari berikutnya.
+- Direktori: `/var/backups/cold-storage-db`, mode `0700`.
+- Nama: `coldstorage-YYYY-MM-DD_HHMMSS-WIB.dump`.
+- Format: custom archive PostgreSQL, tanpa ownership/ACL dari sumber.
+- Retensi: berdasarkan umur berkas, menggunakan `find -mtime +7`;
+  bukan jaminan tepat tujuh berkas.
+
+Program memakai lock agar backup tidak tumpang tindih, menulis berkas sementara,
+memeriksa archive dengan `pg_restore --list`, lalu menerbitkan berkas final.
+Pemeriksaan archive ini bukan pengganti uji restore penuh. Backup pertama sudah
+berhasil dibuat dan diperiksa; backup berikutnya dapat dipicu administrator:
+
+```sh
+sudo /usr/local/sbin/cold-storage-db-backup
+```
+
+Untuk uji restore, administrator menyiapkan database baru yang dimiliki role
+aplikasi. Pastikan lokasi dump dapat dibaca user OS `postgres` sebelum menjalankan
+contoh berikut, dan ganti path berkas dengan backup yang dipilih:
+
+```sh
+sudo -u postgres /usr/lib/postgresql/16/bin/createdb \
+  -p 5434 --owner=cold_storage_app cold_storage_restore_check
+sudo -u postgres /usr/lib/postgresql/16/bin/pg_restore \
+  -p 5434 --dbname=cold_storage_restore_check --role=cold_storage_app \
+  --exit-on-error --single-transaction --no-owner --no-privileges \
+  /path/readable-by-postgres/backup.dump
+```
+
+Gunakan konfigurasi QA terpisah untuk memeriksa migration, jumlah data,
+foreign key, login, dan transaksi pada hasil restore. Jangan restore ke database
+live untuk pengujian. Jika perlu pemulihan production, hentikan aktivitas tulis
+web/queue, simpan backup sebelum pemulihan, validasi database pengganti, lalu
+pindahkan koneksi dan ulangi pemeriksaan kesehatan. Backup konfigurasi migrasi
+awal tersimpan root-only di `/var/backups/cold-storage-cutover.*`; jangan
+memulihkan konfigurasi lama tanpa memeriksa apakah tujuannya masih tersedia.
+
+**Backup di luar server belum dikonfigurasi.** Tujuan penyimpanan perlu disepakati
+dan proses pengiriman serta pemulihannya perlu diuji. Sisa disk saat migrasi
+sekitar 3,6 GiB (91% terpakai), sehingga log, backup, dan pertumbuhan database
+perlu dipantau; belum dilakukan penghapusan log historis.
+
+## Migrasi dan hasil pengujian
+
+Neon sebelumnya menolak koneksi dengan pesan kuota akun/proyek terlampaui.
+Backup PostgreSQL 16.15 yang diberikan pemilik project berhasil direstore ke
+database baru: 31 tabel dan seluruh 65 migration cocok dengan kode. Saat
+verifikasi awal terdapat 4 user, 4 pelanggan, 9 cage, 11 inbound, 4 outbound,
+dan 3 invoice; angka ini adalah snapshot, bukan nilai tetap yang harus dipenuhi
+setelah transaksi berikutnya.
+
+Pemeriksaan live memastikan aplikasi benar-benar terhubung ke
+`cold_storage_local` di port 5434, data terbaca, HTTP publik 200, antrean dan
+pekerjaan gagal masing-masing 0, serta tidak ditemukan saldo dus negatif.
+
+Pengujian tambahan memakai database QA dan role terpisah, tanpa mengubah
+transaksi atau password user live:
+
+- 56 pemeriksaan halaman, 10 drawer, desktop 1440 px dan mobile 390/320 px.
+- Login empat role, termasuk penolakan URL yang tidak diizinkan.
+- Barcode salah ditolak; peletakan melalui tombol/Enter, pengambilan penuh,
+  dan gate-out berhasil. Pemeriksaan database membuktikan status OUT,
+  saldo dus 0, serta waktu pick/gate-out tercatat.
+- Delapan grafik terinisialisasi; tidak ada page overflow atau error JavaScript.
+- Login publik pada desktop/mobile mengembalikan HTTP 200 tanpa aset/font gagal.
+- Tiga suite frontend lulus. Suite PHP menggunakan SQLite terisolasi:
+  1.109 tes lulus setelah lima tes port lokal yang terhalang sandbox diuji ulang.
+  Delapan belas tes konkurensi khusus MySQL dilewati; ini bukan bukti
+  pengujian konkurensi PostgreSQL.
+
+Satu tes belum lulus: `StickyActionsColumnTest` masih mengharapkan kolom aksi
+Outbound (`fi-ta-actions-cell`) yang telah digantikan drawer. Tes tersebut perlu
+diselaraskan dengan perilaku terbaru; implementasi drawer berhasil diuji.
+Empat warning pada pengulangan tes server lokal berasal dari probe koneksi.
+Tidak ada perubahan kode aplikasi atau tes dalam pembaruan dokumentasi ini.

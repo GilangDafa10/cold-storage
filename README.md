@@ -28,6 +28,13 @@ Perintah ini hanya menjalankan server web development, bukan queue atau Vite.
 otomatis memakai launcher cepat. Lihat [spesifikasi dan petunjuk lengkap](docs/superpowers/specs/2026-10-14-local-navigation-performance-design.md).
 Jangan gunakan server built-in ini untuk deployment production.
 
+## Deployment Cold Storage
+
+Konfigurasi server, PostgreSQL lokal, prosedur backup/restore, dan hasil
+verifikasi migrasi tersedia di [panduan deployment](docs/deployment-local-postgresql.md).
+Panduan mencatat kondisi server per 19 Oktober 2026; kredensial dan backup
+database tetap disimpan di server, bukan di repository.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
