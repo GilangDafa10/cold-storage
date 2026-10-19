@@ -224,6 +224,7 @@
             this.sendScan(v);
         },
         cameraOpen: false,
+        fallbackOpen: false,
         videoStream: null,
         scanning: false,
         scanError: null,
@@ -624,7 +625,7 @@
     --}}
     <div
         @class([
-            'rounded-lg border-2 p-6 transition-colors duration-150',
+            'wms-scan-surface rounded-lg border-2 p-6 transition-colors duration-150',
             // border-gray-300/bg-white DIKONFIRMASI ada di compiled CSS
             // (beda dari green-500/red-500/dst di bawah), aman tetap
             // class Tailwind biasa.
@@ -634,6 +635,7 @@
             'border-color: rgb(var(--success-500)); background-color: rgb(var(--success-50))' => $status === 'success',
             'border-color: rgb(var(--danger-500)); background-color: rgb(var(--danger-50))' => $status === 'error',
         ])
+        data-scan-status="{{ $status }}"
     >
         {{--
             Review #1 3.7 (2026-09-02): cara utama dibalik -- HID/keyboard
@@ -698,6 +700,7 @@
             berjalan setelah Alpine selesai mendaftarkan x-ref.
         --}}
         {{-- Input HID / fallback manual -- CARA UTAMA, fokus otomatis --}}
+        <div class="wms-scan-input-row" x-show="!cameraOpen">
         <input
             id="barcode-scan-input"
             aria-describedby="barcode-scan-help"
@@ -716,11 +719,19 @@
             placeholder="Pindai barcode/QR"
             class="w-full text-lg font-mono px-4 py-3 rounded-md border-gray-300 wms-focus-ring-primary"
         >
+        <button type="button" class="wms-scan-submit" @click="submit($refs.scanInput)" :disabled="offline || !!pendingScan">
+            <x-heroicon-o-arrow-right />
+            <span>Lanjut</span>
+        </button>
+        </div>
         <p id="barcode-scan-help" class="text-sm text-gray-600" style="margin-top: 0.75rem;">Gunakan scanner. Untuk input manual, ketik kode lalu tekan Enter.</p>
 
         {{-- Kamera & galeri -- OPSI CADANGAN, sengaja kecil & netral warnanya
              (bukan tombol utama) supaya tidak menyaingi input di atas. --}}
-        <div x-show="!cameraOpen" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" class="wms-scan-fallback-toggle" x-show="!cameraOpen" @click="fallbackOpen = !fallbackOpen" :aria-expanded="fallbackOpen.toString()" aria-expanded="false">
+            Cara lain <x-heroicon-o-chevron-down />
+        </button>
+        <div x-show="!cameraOpen && fallbackOpen" x-cloak class="wms-scan-fallback-actions mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
                 type="button"
                 @click="openCamera()"

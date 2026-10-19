@@ -2,22 +2,47 @@
     <div class="wms-putaway">
         <x-inbound-tabs active="putaway" />
 
-        <ol class="wms-putaway-steps" aria-label="Tahap konfirmasi peletakan">
-            <li @class(['wms-putaway-step', 'wms-putaway-step-current' => $step === 'cage', 'wms-putaway-step-done' => $step !== 'cage'])
-                @if ($step === 'cage') aria-current="step" @endif>
-                <x-heroicon-o-qr-code />
-                <span>Pindai cage</span>
-                @if ($step !== 'cage') <x-heroicon-o-check class="wms-putaway-step-check" /> @endif
-            </li>
-            <li @class(['wms-putaway-step', 'wms-putaway-step-current' => $step !== 'cage'])
-                @if ($step !== 'cage') aria-current="step" @endif>
-                <x-heroicon-o-map-pin />
-                <span>Tentukan lokasi</span>
-            </li>
-        </ol>
-
-        <div class="wms-putaway-workspace">
+        <x-scan-workbench label="Antrean dan detail peletakan" class="wms-putaway-workspace" :queue-count="$this->pendingCages->count()">
+            <x-slot:queue>
+                <section class="wms-putaway-panel wms-putaway-queue" aria-labelledby="putaway-queue-heading">
+                    <div class="wms-putaway-panel-heading">
+                        <h2 id="putaway-queue-heading">Menunggu Peletakan ({{ $this->pendingCages->count() }})</h2>
+                        <p>Hingga 20 cage sesuai urutan masuk.</p>
+                    </div>
+                    @if ($this->pendingCages->isEmpty())
+                        <div class="wms-putaway-empty">
+                            <x-heroicon-o-check-circle />
+                            <p>Tidak ada cage yang menunggu peletakan.</p>
+                            <p>Cage baru dari penimbangan akan muncul di sini.</p>
+                        </div>
+                    @else
+                        <ul class="wms-putaway-queue-list" aria-label="Cage menunggu peletakan">
+                            @foreach ($this->pendingCages as $row)
+                                <li class="wms-putaway-queue-row" wire:key="pending-cage-{{ $row['cage']->id }}">
+                                    <div class="wms-putaway-queue-cage">
+                                        <strong>{{ $row['cage']->cage_id }}</strong>
+                                        <span>{{ $row['cage']->product->kode }}</span>
+                                        <span>Tgl Masuk {{ $row['cage']->tgl_masuk->format('d/m/Y') }}</span>
+                                    </div>
+                                    <div class="wms-putaway-queue-location">
+                                        <span>Lokasi Disarankan</span>
+                                        <strong>{{ $row['suggested']?->kode ?? '—' }}</strong>
+                                        @unless ($row['suggested']) <span>Tidak ada lokasi kosong</span> @endunless
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </section>
+            </x-slot:queue>
             <div class="wms-putaway-main">
+                <header class="wms-scan-stage-heading">
+                    <span class="wms-scan-step-number">{{ $step === 'cage' ? '1' : '2' }}</span>
+                    <div>
+                        <h2>{{ $step === 'cage' ? 'Pindai cage' : 'Tentukan lokasi' }}</h2>
+                        <p>{{ $step === 'cage' ? 'Mulai dari barcode atau QR pada cage.' : 'Cocokkan tujuan dengan lokasi fisik penyimpanan.' }}</p>
+                    </div>
+                </header>
                 @if ($this->scannedCage)
                     <section class="wms-putaway-cage" aria-labelledby="putaway-cage-heading">
                         <div>
@@ -118,38 +143,7 @@
                     </section>
                 @endif
             </div>
-
-            <section class="wms-putaway-panel wms-putaway-queue" aria-labelledby="putaway-queue-heading">
-                <div class="wms-putaway-panel-heading">
-                    <h2 id="putaway-queue-heading">Menunggu Peletakan ({{ $this->pendingCages->count() }})</h2>
-                    <p>Hingga 20 cage sesuai urutan masuk.</p>
-                </div>
-                @if ($this->pendingCages->isEmpty())
-                    <div class="wms-putaway-empty">
-                        <x-heroicon-o-check-circle />
-                        <p>Tidak ada cage yang menunggu peletakan.</p>
-                        <p>Cage baru dari penimbangan akan muncul di sini.</p>
-                    </div>
-                @else
-                    <ul class="wms-putaway-queue-list" aria-label="Cage menunggu peletakan">
-                        @foreach ($this->pendingCages as $row)
-                            <li class="wms-putaway-queue-row" wire:key="pending-cage-{{ $row['cage']->id }}">
-                                <div class="wms-putaway-queue-cage">
-                                    <strong>{{ $row['cage']->cage_id }}</strong>
-                                    <span>{{ $row['cage']->product->kode }}</span>
-                                    <span>Tgl Masuk {{ $row['cage']->tgl_masuk->format('d/m/Y') }}</span>
-                                </div>
-                                <div class="wms-putaway-queue-location">
-                                    <span>Lokasi Disarankan</span>
-                                    <strong>{{ $row['suggested']?->kode ?? '—' }}</strong>
-                                    @unless ($row['suggested']) <span>Tidak ada lokasi kosong</span> @endunless
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </section>
-        </div>
+        </x-scan-workbench>
 
         @if ($recentPutaways->isNotEmpty())
             <section class="wms-putaway-panel wms-putaway-recent" aria-labelledby="putaway-recent-heading">

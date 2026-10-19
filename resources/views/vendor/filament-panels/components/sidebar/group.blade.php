@@ -25,7 +25,21 @@
                 x-on:click="if (window.innerWidth < 1024) $store.sidebar.close()"
                 @if ($active) aria-current="page" @endif
                 class="kent-module-link">
-                <x-filament::icon :icon="['Inbound' => 'heroicon-o-arrow-down-tray', 'Outbound' => 'heroicon-o-arrow-up-tray', 'Laporan' => 'heroicon-o-chart-bar', 'Invoicing' => 'heroicon-o-receipt-percent', 'Master Data' => 'heroicon-o-cube'][$label] ?? $icon ?? $landing->getIcon()" class="fi-sidebar-item-icon h-6 w-6" />
+                @php
+                    $kentIconPaths = [
+                        'Inbound' => '<path d="M12 3v12m-4-4 4 4 4-4M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>',
+                        'Outbound' => '<path d="M12 16V3m-4 4 4-4 4 4M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>',
+                        'Laporan' => '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 16v-4m5 4V7m5 9v-6"/>',
+                        'Invoicing' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6"/>',
+                        'Master Data' => '<path d="m12 3 9 5v9l-9 5-9-5V8l9-5Zm0 9 9-4M12 12 3 8m9 4v10M7.5 5.5l9 5"/>',
+                        'Pengaturan' => '<path d="m9 3-1 3-3 1-2 3 2 3 1 4 3 1 3 3 3-2 4-1 1-3 2-3-2-3-1-4-4-1-3-2-3 1Z"/><circle cx="12" cy="12" r="3"/>',
+                    ];
+                @endphp
+                @if (isset($kentIconPaths[$label]))
+                    <svg class="fi-sidebar-item-icon h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $kentIconPaths[$label] !!}</svg>
+                @else
+                    <x-filament::icon :icon="$icon ?? $landing->getIcon()" class="fi-sidebar-item-icon h-6 w-6" />
+                @endif
                 <span class="fi-sidebar-item-label">{{ $label }}</span>
                 @if (filled($badge = $landing->getBadge()))
                     <span class="kent-module-badge">{{ $badge }}</span>

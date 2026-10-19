@@ -110,3 +110,15 @@ Pencarian, dialog, menu akun dan navigasi Livewire tetap native. Shortcut pencar
 ## Detail baris tabel — 16 Oktober 2026
 
 Klik sel/baris membuka drawer kanan maksimal 512 px, memakai sudut kiri membulat dan sisi kanan tegak. Header/footer tetap terlihat, isi dapat digulir. Detail mempertahankan format dan izin data; tombol tindakan baris ada pada footer. Tindakan massal dan ekspor tetap pada toolbar. Data baca saja tidak mendapat tombol perubahan. Konfirmasi/policy aksi operasional dipertahankan. Enter/Space dan Escape didukung; tautan/input dalam baris tidak dialihkan. Tabel HTML pada alur scan/pratinjau menggunakan detail teks yang sudah tampil, tanpa mengubah proses scan.
+
+## Sidebar acuan Site v14 — 16 Oktober 2026
+
+Sidebar terbuka 240 px, padding 24/12/16/14 px, logo asli dalam bidang putih 110 px (radius 22 px), baris menu 46 px dengan teks 14 px dan ikon outline 20 px. Home memakai grid; Operasional dan Pengelolaan memakai label kategori. Menu aktif menggunakan brand tint.
+
+Sidebar ciut berupa rail melayang selebar 94 px di dalam kolom 120 px: offset 14 px di kiri/atas/bawah dan gutter kanan 12 px, radius 26 px, logo 60 px, baris menu 64 px, serta label 11/16 px di bawah ikon. Pengaturan tetap di footer bila diizinkan oleh role; data contoh/badge prototipe tidak disalin sebagai data live. Satu tombol di dekat pencarian mengontrol sidebar; HP tetap memakai drawer native dan mendukung Escape.
+
+## Scan operasional — Antrean & Detail
+
+Pilihan pengguna: konsep 2, Antrean & Detail. Konfirmasi Peletakan, Konfirmasi Pengambilan, dan Konfirmasi Keluar Gudang memakai komponen `scan-workbench`: satu permukaan rounded 22 px, antrean berlatar Raised di kiri (36%) dan area proses di kanan (64%). Langkah aktif melekat pada judul proses, tanpa baris stepper terpisah. Antrean pengambilan/gate-out tetap tabel dengan metadata digabung per cage agar seluruh informasi muat; riwayat sesi dan drawer detail dipertahankan.
+
+Pada viewport di bawah 1100 px, antrean menjadi bagian yang dapat dibuka-tutup di atas form, tertutup secara default agar scanner segera terlihat. Input mono 20 px, tombol Lanjut serta target sentuh minimal 44 px; kamera/galeri berada di Cara lain. Klik Lanjut dan Enter memakai fungsi submit scanner yang sama. Validasi stok, izin, HID, decode kamera/galeri, feedback/offline, simpan lokasi sesuai saran, alasan override, pengambilan parsial, dan pencatatan gate-out tetap mengikuti proses server yang sudah ada. Font, warna, header, serta navigasi Garis Minimal mengikuti sistem ini.

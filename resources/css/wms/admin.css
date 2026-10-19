@@ -20,3 +20,5 @@
 @import './pages/master-data.css';
 @import './pages/cage-activity.css';
 @import './silverline.css';
+
+@import './patterns/scan-workbench.css';

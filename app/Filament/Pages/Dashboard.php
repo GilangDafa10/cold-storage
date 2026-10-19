@@ -35,6 +35,8 @@ class Dashboard extends BaseDashboard
     // terjemahan vendor.
     protected static ?string $title = 'Home';
 
+    protected static ?string $navigationIcon = 'heroicon-o-squares-2x2';
+
     protected static string $view = 'filament.pages.dashboard';
 
     public function getSubheading(): string

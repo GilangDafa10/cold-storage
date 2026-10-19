@@ -1,11 +1,21 @@
 <x-filament-panels::page>
     <div class="wms-outbound-stack wms-scan-workspace">
-        <ol class="wms-outbound-steps" aria-label="Tahap pengambilan">
-            <li class="wms-outbound-step" @if (in_array($step, ['cage', 'disambiguate'])) aria-current="step" @endif><span>1</span>Pindai cage</li>
-            <li class="wms-outbound-step" @if ($step === 'confirm-dus') aria-current="step" @endif><span>2</span>Konfirmasi jumlah</li>
-            <li class="wms-outbound-step" @if ($step === 'reweigh') aria-current="step" @endif><span>3</span>Timbang sisa bila parsial</li>
-        </ol>
-        <div class="wms-outbound-scanner-grid">
+        @php($queue = $outboundOrderId ? $this->pendingPicks : $this->pendingPicksQueue)
+        <x-scan-workbench label="Antrean dan detail pengambilan" :queue-count="$queue->count()">
+            <x-slot:queue>
+                <section class="wms-workspace-panel wms-outbound-stack">
+                    <div>
+                        <h2 class="wms-outbound-title">{{ $outboundOrderId ? 'Menunggu Pengambilan' : 'Pick List — Menunggu Pengambilan' }} ({{ $queue->count() }})</h2>
+                        <p class="wms-outbound-note">{{ $outboundOrderId ? 'Cage pada order yang sedang diproses.' : 'Maksimal 20 baris pengambilan yang menunggu, dari order yang sedang diproses.' }}</p>
+                    </div>
+                    @if ($queue->isEmpty())
+                        <div class="wms-outbound-empty"><x-heroicon-o-check-circle /><p class="wms-outbound-title">{{ $outboundOrderId ? 'Semua pengambilan pada pick list sudah dikonfirmasi.' : 'Tidak ada pick list yang menunggu saat ini.' }}</p></div>
+                    @else
+                        @include('filament.partials.outbound-pick-queue', ['queue' => $queue, 'compact' => true])
+                    @endif
+                    <p class="wms-outbound-note">Periksa expiry dan kondisi sebelum mengambil cage. Cage kedaluwarsa, Hold, atau Damaged tidak boleh diambil. Pindai cage yang memenuhi syarat untuk konfirmasi.</p>
+                </section>
+            </x-slot:queue>
             <div class="wms-outbound-stack">
                 @if ($pick = $this->scannedPick)
                     <section class="wms-workspace-panel wms-outbound-stack" aria-label="Cage yang sedang diproses">
@@ -28,12 +38,12 @@
 
                 @if ($step === 'cage')
                     <section class="wms-workspace-panel wms-outbound-scan-panel">
-                        <div><h2 class="wms-outbound-title">Pindai cage pengambilan</h2><p class="wms-outbound-note">Cocokkan cage dengan tugas pengambilan sebelum mengonfirmasi jumlah.</p></div>
+                        <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">1</span><div><h2>Pindai cage pengambilan</h2><p>Cocokkan cage dengan tugas pengambilan sebelum mengonfirmasi jumlah.</p></div></header>
                         <x-barcode-scan-input label="Pindai barcode/QR cage" :status="$status" :message="$message" />
                     </section>
                 @elseif ($step === 'disambiguate')
                     <section class="wms-workspace-panel wms-outbound-stack">
-                        <div><h2 class="wms-outbound-title">Pilih order pengambilan</h2><p class="wms-outbound-note">Cage ini ada di lebih dari satu pick list order yang masih aktif — pilih order yang sesuai dengan tugas Anda:</p></div>
+                        <div class="wms-scan-stage-heading"><span class="wms-scan-step-number">1</span><div><h2>Pilih order pengambilan</h2><p class="wms-outbound-note">Cage ini ada di lebih dari satu pick list order yang masih aktif — pilih order yang sesuai dengan tugas Anda:</p></div></div>
                         <div class="wms-outbound-actions">
                             @foreach ($ambiguousPicks as $candidate)
                                 <x-filament::button wire:click="chooseAmbiguousPick({{ $candidate['pick_id'] }})" wire:key="candidate-{{ $candidate['pick_id'] }}" color="gray" outlined>{{ $candidate['order_no'] }}</x-filament::button>
@@ -43,7 +53,7 @@
                     </section>
                 @elseif ($step === 'confirm-dus')
                     <section class="wms-workspace-panel wms-outbound-stack" data-outbound-step="quantity">
-                        <div><h2 class="wms-outbound-title">Konfirmasi jumlah pengambilan</h2><p class="wms-outbound-note" id="pick-dus-help">Isi jumlah yang benar-benar diambil. Pengambilan parsial dilanjutkan dengan timbang ulang sisa cage.</p></div>
+                        <div class="wms-scan-stage-heading"><span class="wms-scan-step-number">2</span><div><h2>Konfirmasi jumlah pengambilan</h2><p class="wms-outbound-note" id="pick-dus-help">Isi jumlah yang benar-benar diambil. Pengambilan parsial dilanjutkan dengan timbang ulang sisa cage.</p></div></div>
                         <label for="pick-dus-actual" class="wms-workspace-label">Jumlah dus aktual diambil</label>
                         <div class="wms-outbound-quantity"><input type="number" id="pick-dus-actual" wire:model="dusAktual" min="1" max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}" aria-describedby="pick-dus-help" x-init="$nextTick(() => $el.focus())"><span>dus</span></div>
                         @if ($message && $message !== $this->pickBlockReason)
@@ -53,7 +63,7 @@
                     </section>
                 @elseif ($step === 'reweigh')
                     <section class="wms-workspace-panel wms-outbound-stack" data-outbound-step="reweigh">
-                        <div><h2 class="wms-outbound-title">Timbang ulang sisa cage</h2><p class="wms-outbound-note">Catat berat aktual sisa barang agar saldo stok tetap sesuai hasil penimbangan.</p></div>
+                        <div class="wms-scan-stage-heading"><span class="wms-scan-step-number">3</span><div><h2>Timbang ulang sisa cage</h2><p class="wms-outbound-note">Catat berat aktual sisa barang agar saldo stok tetap sesuai hasil penimbangan.</p></div></div>
                         <p class="wms-outbound-notice">Partial pick — cage sisa ({{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus) wajib ditimbang ulang.</p>
                         <label for="pick-gross-remaining" class="wms-workspace-label">Berat kotor (gross) sisa cage — kg</label>
                         <div class="wms-outbound-quantity"><input type="number" step="0.01" id="pick-gross-remaining" wire:model="grossBaru" x-init="$nextTick(() => $el.focus())"><span>kg</span></div>
@@ -67,20 +77,8 @@
                     </section>
                 @endif
             </div>
-            @php($queue = $outboundOrderId ? $this->pendingPicks : $this->pendingPicksQueue)
-            <section class="wms-workspace-panel wms-outbound-stack">
-                <div>
-                    <h2 class="wms-outbound-title">{{ $outboundOrderId ? 'Menunggu Pengambilan' : 'Pick List — Menunggu Pengambilan' }} ({{ $queue->count() }})</h2>
-                    <p class="wms-outbound-note">{{ $outboundOrderId ? 'Cage pada order yang sedang diproses.' : 'Maksimal 20 baris pengambilan yang menunggu, dari order yang sedang diproses.' }}</p>
-                </div>
-                @if ($queue->isEmpty())
-                    <div class="wms-outbound-empty"><x-heroicon-o-check-circle /><p class="wms-outbound-title">{{ $outboundOrderId ? 'Semua pengambilan pada pick list sudah dikonfirmasi.' : 'Tidak ada pick list yang menunggu saat ini.' }}</p></div>
-                @else
-                    @include('filament.partials.outbound-pick-queue', ['queue' => $queue])
-                @endif
-                <p class="wms-outbound-note">Periksa expiry dan kondisi sebelum mengambil cage. Cage kedaluwarsa, Hold, atau Damaged tidak boleh diambil. Pindai cage yang memenuhi syarat untuk konfirmasi.</p>
-            </section>
-        </div>
+
+        </x-scan-workbench>
         @if ($recentPicks->isNotEmpty())
             <section class="wms-workspace-panel wms-outbound-stack">
                 <div class="wms-outbound-heading"><h2 class="wms-outbound-title">Berhasil Diambil Sesi Ini</h2><span class="wms-outbound-success"><x-heroicon-o-check-circle />{{ $recentPicks->count() }} pengambilan</span></div>

@@ -1,3 +1,25 @@
+{{-- Keep the scanner queue a table; combine metadata so every field fits the narrow pane. --}}
+@if ($compact ?? false)
+    <x-table-row-details>
+        <table class="wms-scan-queue-table">
+            <caption class="sr-only">Cage yang menunggu pengambilan</caption>
+            <thead><tr><th scope="col">Cage / lokasi</th><th scope="col">Dus rencana</th></tr></thead>
+            <tbody>
+                @foreach ($queue as $p)
+                    <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris" wire:key="scan-queue-{{ $p->id }}">
+                        <td>
+                            <strong>{{ $p->cage->cage_id }}</strong>
+                            <span>SKU: {{ $p->cage->product->kode }}</span>
+                            <span>Lokasi: {{ $p->cage->location?->kode ?? '—' }}</span>
+                            <div>@include('filament.partials.cage-expiry', ['cage' => $p->cage])</div>
+                        </td>
+                        <td>{{ $p->dus_rencana }} dus</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </x-table-row-details>
+@else
 {{-- Operational information only: keep customer/order identities out of the driver's queue. --}}
 <div class="wms-outbound-mobile">
     @foreach ($queue as $p)
@@ -27,3 +49,4 @@
     </table>
 </x-table-row-details>
 </div>
+@endif
