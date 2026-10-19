@@ -147,12 +147,18 @@ stateDiagram-v2
     STORED --> PARTIAL: Sebagian dus diambil
     PARTIAL --> PARTIAL: Diambil lagi sebagian, siklus berulang
     STORED --> PICKED: Semua dus diambil, siap gate-out
-    PARTIAL --> OUT: Sisa dus terakhir habis
+    PARTIAL --> PICKED: Sisa dus terakhir habis, menunggu gate-out
     PICKED --> OUT: Scan gate-out berhasil
     OUT --> [*]
 ```
 
 ---
+
+Revisi 19 Oktober 2026: titik lantai memakai kamar–baris–kolom; posisi tumpukan
+berasal dari urutan peletakan. Cage PICKED sudah meninggalkan tumpukan, tetapi
+tanggal keluar untuk billing tetap menunggu gate-out. Waktu keluar aktual dan
+waktu pencatatan dipisahkan. Tagihan pelanggan yang masih punya pick belum
+gate-out atau tinjauan invoice tertunda diblokir.
 
 ## 8. Ringkasan Role vs Layar Akses
 

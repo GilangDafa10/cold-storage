@@ -1,6 +1,9 @@
 @props(['label', 'queueCount' => 0])
 
 <section {{ $attributes->class(['wms-scan-workbench']) }} aria-label="{{ $label }}" x-data="{ queueOpen: false }">
+    <div class="wms-scan-detail">
+        {{ $slot }}
+    </div>
     <aside class="wms-scan-queue" aria-label="Antrean operasional">
         <button type="button" class="wms-scan-queue-toggle" @click="queueOpen = !queueOpen" :aria-expanded="queueOpen.toString()" aria-expanded="false">
             <span>Antrean cage ({{ $queueCount }})</span>
@@ -10,7 +13,4 @@
             {{ $queue }}
         </div>
     </aside>
-    <div class="wms-scan-detail">
-        {{ $slot }}
-    </div>
 </section>

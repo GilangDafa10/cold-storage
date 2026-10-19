@@ -75,7 +75,7 @@
             });
         },
         focusInput() {
-            if (!this.destroyed && !this.cameraOpen) this.$refs.scanInput?.focus();
+            if (!this.destroyed && !this.cameraOpen) this.$refs.scanInput?.focus({ preventScroll: true });
         },
         destroy() {
             this.destroyed = true;

@@ -10,6 +10,45 @@
 
 ---
 
+## Revisi operasional disetujui — 19 Oktober 2026
+
+Revisi Users berikutnya: Pengaturan Admin memuat Users dan Log Aktivitas.
+Admin melihat daftar/log dan dapat menghapus akun Forklift/Gate. Akun sendiri,
+Admin lain dan Supervisor dilindungi dari penghapusan oleh Admin. Tambah,
+ubah role/password/status akun tetap Supervisor; Supervisor tidak dapat
+menghapus akun sendiri. Konfigurasi perusahaan dan tarif tetap Supervisor.
+
+Ketentuan berikut menggantikan aturan lokasi kamar/level dan final partial pick
+pada dokumen sumber lama, berdasarkan permintaan pemilik project:
+
+- Titik lantai memakai kamar–baris–kolom (`4K-03-05`). Level cage ditentukan
+  otomatis dari urutan peletakan; perpindahan hanya cage paling atas, ke lokasi
+  tersedia, dengan alasan dan jejak petugas/waktu. Cage yang sedang dialokasikan
+  tidak boleh dipindahkan. Peta kamar tersedia bagi Admin/Supervisor/Forklift.
+- Koordinat lokasi lama tidak ditebak. Petugas memetakan posisi yang sudah
+  diperiksa; barcode lama tetap dikenali. Pemindahan cage mempertahankan
+  identitas aset, berat/dus dan tanggal masuk.
+- Saat sisa terakhir diambil, termasuk setelah partial pick, status menjadi
+  PICKED. Cage berhenti menempati titik lantai, tetapi baru OUT setelah gate-out.
+- Peringatan menunggu gate-out memiliki ambang yang dapat diatur (default
+  120 menit). Keberangkatan saat ini tetap dapat dikonfirmasi petugas gate;
+  pencatatan tanggal/jam asli yang terlambat hanya oleh Supervisor dengan alasan.
+- Waktu kejadian, waktu pencatatan, petugas dan alasan disimpan terpisah.
+  Waktu aktual tidak boleh sebelum pick atau sesudah waktu server.
+- Generate dan preview tagihan diblokir untuk pelanggan/periode yang memiliki
+  pick belum dikonfirmasi keluar. Invoice lama tidak diubah otomatis ketika
+  waktu keluar dicatat; jika terpengaruh, Supervisor harus meninjau dan mencatat
+  hasil koreksi sebelum generate berikutnya dibuka kembali.
+- [Poin 3, disetujui kemudian pada tanggal yang sama] Mode PDA untuk pengambilan
+  mendukung antrean offline, jam aplikasi mengikuti server, satu tugas dikunci
+  ke satu perangkat/pengguna, ID kiriman tetap saat retry, serta penyimpanan
+  peta kamar dan pick list. Tugas disiapkan saat online dan tidak kedaluwarsa
+  otomatis; Supervisor dapat melepas kunci dengan alasan. Sinkronisasi memeriksa
+  ulang stok; konflik mempertahankan antrean. Waktu pengambilan dan penerimaan
+  server disimpan terpisah. Offline untuk gate-out/putaway tetap di luar revisi.
+
+---
+
 ## 1. Latar Belakang & Ringkasan
 
 Pemilik menjalankan jasa titip barang beku (cold storage), mayoritas *frozen boxed meat* dalam dus @20 kg. Saat ini proses inbound, penyimpanan, outbound, dan penagihan dilakukan manual/semi-manual. Dibutuhkan aplikasi web internal untuk mengotomasi 4 proses inti:

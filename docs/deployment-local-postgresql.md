@@ -76,6 +76,20 @@ curl --fail --silent --show-error --location --max-time 20 \
 HTTP 200 pada login harus dilengkapi pemeriksaan koneksi aplikasi dan halaman
 yang membutuhkan database; endpoint `/up` saja tidak membuktikan database sehat.
 
+Cache khusus `storage/framework/cache/print-settings` harus memakai grup
+`developers`, termasuk seluruh subdirektori dan berkasnya. Direktori memakai
+setgid (`2770`) agar cache baru mewarisi grup yang dapat diakses akun deploy
+`gilang` dan proses web/queue `faisal`. Pada 19 Oktober 2026, cache bergrup
+`nogroup` menyebabkan dashboard HTTP 500 (`fileperms(): stat failed`); grup
+seluruh cache khusus tersebut diperbaiki menjadi `developers`. Proses PM2 lama
+ternyata hanya mewarisi grup `faisal` dan `sudo`, sehingga perubahan grup folder
+saja belum memulihkan request web. ACL akses `user:faisal:rwX` pada seluruh cache
+dan ACL default `user:faisal:rwx` pada setiap direktorinya mengatasi akses proses
+aktif serta cache baru tanpa merestart daemon PM2 yang melayani project lain.
+Verifikasi harus melalui URL publik dengan sesi login dan request Livewire;
+proses CLI baru melalui `runuser` sudah mendapat grup terbaru sehingga dapat
+lulus meskipun proses web lama masih gagal.
+
 ## Backup dan restore
 
 Backup harian terpasang di server:
@@ -152,8 +166,38 @@ transaksi atau password user live:
   Delapan belas tes konkurensi khusus MySQL dilewati; ini bukan bukti
   pengujian konkurensi PostgreSQL.
 
-Satu tes belum lulus: `StickyActionsColumnTest` masih mengharapkan kolom aksi
-Outbound (`fi-ta-actions-cell`) yang telah digantikan drawer. Tes tersebut perlu
-diselaraskan dengan perilaku terbaru; implementasi drawer berhasil diuji.
-Empat warning pada pengulangan tes server lokal berasal dari probe koneksi.
-Tidak ada perubahan kode aplikasi atau tes dalam pembaruan dokumentasi ini.
+Pada QA awal migrasi, `StickyActionsColumnTest` masih mengharapkan kolom aksi
+Outbound (`fi-ta-actions-cell`) yang telah digantikan drawer. Tes ini sudah
+diselaraskan saat revisi lokasi/gate-out berikutnya. Empat warning pada
+pengulangan tes server lokal berasal dari probe koneksi.
+
+Revisi lokasi/gate-out selanjutnya menambah empat migration (total 69) dan tabel
+histori perpindahan cage. Jumlah 31 tabel/65 migration di atas menggambarkan
+backup sumber sebelum revisi. Rincian lokasi lantai, audit gate-out dan hasil
+pengujian terbaru tersedia di [PROGRESS.md](../PROGRESS.md).
+
+## Mode PDA / Offline — pengambilan
+
+Revisi poin 3 menambah satu migration kolom kunci/receipt PDA pada `picks`
+(total 70 migration, tetap 32 tabel). Sebelum migration, backup diverifikasi:
+`/var/backups/cold-storage-db/coldstorage-2026-10-19_130119-WIB.dump`.
+
+Buka **Outbound → Konfirmasi Pengambilan → Mode PDA / Offline** saat online
+menggunakan browser yang sama di PDA. Klik **Perbarui Peta & Pick List**, lalu
+**Siapkan di PDA Ini** pada tugas yang akan dikerjakan. Jam yang diselaraskan
+adalah jam aplikasi; aplikasi web tidak mengubah pengaturan jam Android.
+
+Saat offline, pilih **Konfirmasi Pengambilan**, pindai barcode, isi jumlah dan
+hasil timbang ulang jika parsial, lalu **Simpan Pengambilan di PDA**. Antrean
+hanya dihapus sesudah receipt server cocok; sinkronisasi otomatis saat koneksi
+kembali atau lewat **Sinkronkan Antrean**. Jika sesi login berakhir, login ulang
+pada browser yang sama. Jangan hapus data browser selama antrean belum kosong.
+
+Peta dan pick list adalah snapshot, bukan kondisi real-time saat offline.
+Setelah halaman dibuka ulang offline, snapshot dan antrean tetap terbaca, namun
+pencatatan baru memerlukan koneksi sebentar untuk menyelaraskan jam kembali.
+Tugas tidak dilepas otomatis ketika PDA kehilangan koneksi. **Lepaskan Kunci PDA**
+hanya untuk Supervisor, dengan alasan dan pemeriksaan kondisi fisik/antrean pada
+PDA asal; kiriman dari kunci lama kemudian ditolak. Konflik stok tetap disimpan
+pada antrean untuk diperiksa, bukan dianggap berhasil. Mode ini memerlukan HTTPS
+(atau localhost pada QA) dan browser dengan Service Worker serta IndexedDB.

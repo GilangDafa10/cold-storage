@@ -19,6 +19,8 @@
                                                 <span>SKU: {{ $pick->cage->product->kode }}</span>
                                                 <span>Pelanggan: {{ $pick->cage->customer->nama }}</span>
                                                 <span>Outbound: {{ $pick->outboundOrder->no }}</span>
+                                                <span>Diambil {{ $pick->picked_at->format('d/m/Y H:i') }}</span>
+                                                @if(auth()->user()->role===\App\UserRole::SUPERVISOR)<button type="button" wire:click="selectPending({{ $pick->id }})" class="wms-floor-link">Catat Waktu Keluar</button>@endif
                                                 <div><x-filament::badge color="primary">Siap verifikasi</x-filament::badge></div>
                                                 <div>@include('filament.partials.cage-expiry', ['cage' => $pick->cage])</div>
                                             </td>
@@ -34,10 +36,39 @@
             <section class="wms-workspace-panel wms-outbound-scan-panel">
                 <header class="wms-scan-stage-heading"><span class="wms-scan-step-number"><x-heroicon-o-truck /></span><div><h2>Verifikasi cage sebelum naik truk</h2><p>Pindai cage yang pengambilannya sudah dikonfirmasi. Scan yang sah langsung mencatat barang keluar gudang.</p></div></header>
                 <x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" />
+                @if($selectedPickId && auth()->user()->role===\App\UserRole::SUPERVISOR)
+                    @php($selectedPick=\App\Models\Pick::with(['cage.cageAsset','outboundOrder'])->find($selectedPickId))
+                    <form wire:submit="confirmActualExit" class="wms-floor-form">
+                        <h3>Waktu keluar sebenarnya · {{ $selectedPick?->cage?->cage_id }} · {{ $selectedPick?->outboundOrder?->no }}</h3>
+                        <label for="actual-exit-at">Tanggal dan jam keluar ({{ config('app.timezone') }})</label><input id="actual-exit-at" type="datetime-local" wire:model="actualExitAt" required class="wms-floor-input">
+                        @error('actualExitAt')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                        <label for="exit-reason">Alasan pencatatan terlambat</label><textarea id="exit-reason" wire:model="exitReason" required minlength="5" maxlength="1000" class="wms-floor-input"></textarea>
+                        @error('exitReason')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                        <div class="wms-outbound-actions">
+                            <x-filament::button type="submit" wire:loading.attr="disabled">Simpan Waktu Keluar</x-filament::button>
+                            <x-filament::button type="button" color="gray" wire:click="$set('selectedPickId', null)">Batal</x-filament::button>
+                        </div>
+                    </form>
+                @endif
                 <p class="wms-outbound-note">Jika cage ditolak, periksa pesan hasil pemindaian dan selesaikan kendalanya sebelum memindai ulang.</p>
             </section>
 
         </x-scan-workbench>
+        @include('filament.partials.pending-gate-outs',['pending'=>app(\App\Services\PendingGateOutService::class)->overdue()->with(['cage.cageAsset','outboundOrder'])->orderBy('picked_at')->limit(3)->get()])
+        @php($invoiceReviews=app(\App\Services\PendingGateOutService::class)->outstandingReviews()->with(['cage.cageAsset','outboundOrder'])->orderBy('gateout_recorded_at')->limit(3)->get())
+        @if($invoiceReviews->isNotEmpty())
+            <x-filament::section heading="Tagihan lama perlu ditinjau">
+                <p>Waktu keluar sudah dicatat. Periksa invoice terkait sebelum mencatat hasil peninjauan; nominal invoice tidak diubah oleh tombol ini.</p>
+                @foreach($invoiceReviews as $reviewPick)
+                    <article class="wms-floor-review"><strong>{{ $reviewPick->cage?->cage_id }} · {{ $reviewPick->outboundOrder?->no }}</strong><p>Keluar {{ $reviewPick->gateout_at->format('d/m/Y H:i') }}; dicatat {{ $reviewPick->gateout_recorded_at?->format('d/m/Y H:i') }}</p>
+                        @if(auth()->user()->role===\App\UserRole::SUPERVISOR)
+                            @foreach($reviewPick->invoicesForReview() as $reviewInvoice)<a class="wms-floor-link" href="{{ \App\Filament\Resources\InvoiceResource::getUrl('edit',['record'=>$reviewInvoice]) }}">Periksa {{ $reviewInvoice->no }}</a>@endforeach
+                            <form wire:submit="acknowledgeReview({{ $reviewPick->id }})" class="wms-floor-form"><label for="invoice-review-{{ $reviewPick->id }}">Hasil peninjauan / referensi koreksi</label><textarea id="invoice-review-{{ $reviewPick->id }}" wire:model="invoiceReviewNotes.{{ $reviewPick->id }}" required minlength="5" maxlength="1000" class="wms-floor-input"></textarea>@error('invoiceReviewNotes.'.$reviewPick->id)<p class="wms-floor-error">{{ $message }}</p>@enderror<x-filament::button type="submit" wire:loading.attr="disabled" wire:confirm="Pastikan invoice sudah diperiksa dan koreksi yang diperlukan sudah diselesaikan. Tindakan ini tidak mengubah nominal invoice.">Catat Hasil Peninjauan</x-filament::button></form>
+                        @else<p>Supervisor perlu memeriksa tagihan terkait.</p>@endif
+                    </article>
+                @endforeach
+            </x-filament::section>
+        @endif
         <section class="wms-workspace-panel wms-outbound-stack">
             <div class="wms-outbound-heading"><div><h2 class="wms-outbound-title">Berhasil Keluar Gudang Sesi Ini</h2><p class="wms-outbound-note">Riwayat konfirmasi pada sesi halaman ini.</p></div><span class="wms-outbound-success"><x-heroicon-o-check-circle />{{ $recentGateOuts->count() }} konfirmasi</span></div>
             @if ($recentGateOuts->isEmpty())

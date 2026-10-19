@@ -180,10 +180,23 @@ Contoh nyata (hasil validasi scan cage saat putaway):
 
 ## 7. Aturan Skema Data & Status (Wajib Dipatuhi, Bukan Diinterpretasi Ulang)
 
+**Revisi Users Admin, 19 Oktober 2026:** Pengaturan untuk Admin berisi Users
+dan Log Aktivitas. Admin dapat melihat daftar/log dan menghapus akun
+Forklift/Gate, tetapi tidak dirinya sendiri, Admin lain, atau Supervisor.
+Tambah/ubah akun, password dan role tetap Supervisor. Supervisor juga tidak
+dapat menghapus akun sendiri. Pembatasan ini khusus Users; hak hapus Admin
+pada modul lain dan akses konfigurasi perusahaan/tarif tidak diperluas.
+
+**Revisi pemilik 19 Oktober 2026, poin 3:** Mode PDA offline untuk pengambilan
+diizinkan. Tugas dikunci per perangkat/pengguna, kiriman memakai ID tetap untuk
+retry, waktu aplikasi mengikuti server, dan peta/pick list disimpan di perangkat.
+Aturan lama yang melarang offline tidak berlaku untuk alur pengambilan ini.
+
 Struktur data di `prd.md` bagian 7 adalah **acuan tetap** — AI Agent tidak boleh mengubah nama tabel/kolom yang sudah didefinisikan di sana tanpa alasan kuat & dikonfirmasi dulu, karena kedua developer (lihat `pembagian-tugas.md`) saling bergantung pada skema ini.
 
 Aturan bisnis yang **tidak boleh diimplementasikan berbeda** dari spesifikasi:
 
+- **[Revisi pemilik, 19 Oktober 2026]** Lokasi baru adalah titik lantai kamar–baris–kolom (4K-03-05), bukan level rak. Level cage otomatis saat peletakan/pindah. Koordinat lama dipetakan secara eksplisit; barcode lama tetap valid. Perpindahan hanya cage paling atas, tidak dialokasikan, tujuan tersedia, dengan audit. Cage PICKED tidak lagi dihitung sebagai tumpukan fisik. Semua pengambilan terakhir, termasuk partial, menunggu gate-out (PICKED → OUT); ketentuan lama PARTIAL → OUT langsung digantikan. Waktu gate-out aktual dan pencatatan terpisah; backdate hanya Supervisor dengan alasan. Tagihan pelanggan/periode terdampak diblokir selama gate-out atau peninjauan invoice lama belum selesai. Invoice lama tidak ditimpa otomatis.
 - Status cage hanya: `PENDING → STORED → PARTIAL/PICKED → OUT`. Jangan menambah status baru tanpa persetujuan.
 - Saat partial pick: `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama**.
 - **[Revisi P0 Item 1 & 2, 2026-09-22, disetujui user]** Identitas fisik cage (kode `{letter_prefix}-{4 digit}`, mis. `A-0001`, dan `barcode`-nya) **pindah kepemilikan ke tabel baru `cage_assets`**, BUKAN lagi kolom `cage_id`/`barcode` di tabel `cages` — kolom itu sudah dihapus. `cages` sekarang = "1 baris per siklus isi", terhubung ke asetnya lewat FK `cage_asset_id`. Aset didaftarkan SEKALI (lewat `CageAssetResource`, manual atau generate-massal) dan dipakai ulang lintas banyak siklus inbound→outbound, tidak dibuat ulang tiap inbound seperti sebelumnya. Model `Cage` menyediakan accessor baca-saja `getCageIdAttribute()`/`getBarcodeAttribute()` (proxy ke `cageAsset->kode`/`cageAsset->barcode`) untuk kompatibilitas kode lama yang masih memanggil `$cage->cage_id`/`$cage->barcode` — TAPI kedua kolom itu **tidak ada lagi di DB** dan tidak boleh ditulis manual (`fillable` sudah dilepas). Invarian "Cage ID & barcode tetap sama saat partial pick" sekarang otomatis benar by construction (asetnya sama, cuma isinya yang berubah) — jangan sentuh `cage_asset_id` di update partial pick. Label dicetak dari `CageAsset` (`CageAssetLabelController`), bukan lagi dari `Cage`. Barcode symbology juga sudah balik dari QR ke **Code128** (`BarcodeService::toSvg()`), lihat komentar deviasi di file tersebut.

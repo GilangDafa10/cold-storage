@@ -1,4 +1,5 @@
 <x-filament-panels::page>
+    <a href="{{ route('pda.workspace') }}" class="wms-floor-link">Mode PDA / Offline</a>
     <div class="wms-outbound-stack wms-scan-workspace">
         @php($queue = $outboundOrderId ? $this->pendingPicks : $this->pendingPicksQueue)
         <x-scan-workbench label="Antrean dan detail pengambilan" :queue-count="$queue->count()">

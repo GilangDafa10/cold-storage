@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="wms-putaway">
+    <div class="wms-putaway wms-scan-workspace">
         <x-inbound-tabs active="putaway" />
 
         <x-scan-workbench label="Antrean dan detail peletakan" class="wms-putaway-workspace" :queue-count="$this->pendingCages->count()">

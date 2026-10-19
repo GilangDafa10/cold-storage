@@ -9,6 +9,77 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Pengaturan Admin — Users dan Log Aktivitas, 19 Oktober 2026
+
+- [x] Sidebar Pengaturan Admin membuka Users, dengan tab Users dan Log
+  Aktivitas. Konfigurasi perusahaan/tarif serta tambah/ubah akun tetap
+  Supervisor. Akses log hanya membaca; role Forklift/Gate tetap dibatasi.
+- [x] Hapus terlihat tetapi nonaktif untuk akun sendiri, Admin lain dan
+  Supervisor. Admin dapat menghapus akun Forklift/Gate. Policy per-record,
+  pemeriksaan sebelum aksi dan penolakan bulk tanpa batas melindungi jalur
+  server. Supervisor tetap tidak dapat menghapus akun sendiri. Referensi
+  transaksi yang melarang penghapusan ditangani dengan notifikasi.
+- [x] Tes terarah Admin/Supervisor/hak akses 20 lulus (151 assertion). Browser
+  PostgreSQL QA menguji enam alur: navigasi, tiga kategori akun terlindungi,
+  penghapusan operator uji dan log aktivitas. Browser produksi memverifikasi
+  menu Admin, Hapus akun sendiri nonaktif dan log dapat dibuka tanpa HTTP 5xx
+  atau error JavaScript. Akun produksi tidak dihapus saat pengujian.
+
+## Users di Pengaturan — tahap Supervisor, 19 Oktober 2026
+
+- [x] Tombol Hapus akun sendiri tetap terlihat tetapi dinonaktifkan pada drawer
+  dan halaman Ubah. Tombol akun lain tetap aktif. Tes terarah memastikan
+  pemanggilan aksi hapus juga tidak menghapus akun sendiri (14 assertion).
+
+- [x] Users dipindah dari Master Data ke Pengaturan untuk Supervisor. Tabel
+  menampilkan Nama, Username, Email, Role, Status, Aktivitas Terakhir dan
+  Tanggal Dibuat; klik baris tetap membuka drawer detail. Hak akses Admin
+  belum diubah pada tahap ini.
+- [x] Status Aktif/Nonaktif dapat dikelola dari form. Akun nonaktif ditolak
+  saat login maupun mengakses panel/PDA dengan sesi lama. Supervisor tidak
+  dapat menonaktifkan akun sendiri dari form. Aktivitas terakhir diperbarui
+  dari akses terautentikasi, maksimal satu pembaruan per menit, tanpa mengubah
+  tanggal edit profil. Nilai awal menggunakan log aktivitas yang tersedia;
+  tanpa riwayat ditampilkan Belum tercatat.
+- [x] Migration status/aktivitas diterapkan (total 71). Tes fitur khusus 6/46
+  assertion lulus, disertai regresi UserResource, login username dan hak akses.
+  Enam skenario browser PostgreSQL QA lulus: navigasi, tambah akun, nonaktif,
+  penolakan login, aktivasi ulang, pembaruan aktivitas. Browser produksi
+  memverifikasi navigasi, tujuh kolom dan drawer tanpa HTTP 5xx/JS error.
+
+## PDA offline untuk pengambilan — 2026-10-19 (Bersama, revisi poin 3)
+
+- [x] Mode PDA / Offline dibuka dari Konfirmasi Pengambilan. Pick list dan peta
+  kamar tersimpan di perangkat; tugas disiapkan online dan dikunci ke satu
+  perangkat/pengguna sampai selesai atau dilepas Supervisor dengan alasan.
+  Generate ulang/override/scan online tidak dapat melewati kunci tugas.
+- [x] Jam aplikasi memakai waktu server dan waktu berjalan monotonik, bukan jam
+  Android. Waktu pengambilan dan penerimaan server disimpan terpisah. Antrean
+  IndexedDB tetap ada setelah reload; kiriman ulang mengembalikan receipt yang
+  sama tanpa mengurangi stok lagi. Konflik/putus koneksi mempertahankan antrean.
+  Setelah reload offline, peta/pick list/antrean dapat dibaca; pencatatan baru
+  perlu koneksi sebentar untuk menyelaraskan ulang jam. Offline putaway/gate-out
+  tidak termasuk perubahan ini.
+- [x] Pengujian terarah awal 99 tes/833 assertion; verifikasi akhir perubahan
+  waktu/expiry dan pengambilan 59 tes/443 assertion, 4 suite frontend dan build
+  lulus. Browser PostgreSQL QA menguji persiapan, penolakan PDA kedua, partial
+  pick offline, reload, dan respons sinkronisasi yang hilang: satu movement,
+  saldo 5 dari 10 dus, tanpa error JavaScript. Browser publik terautentikasi
+  memverifikasi dashboard/scan/peta/Mode PDA HTTP 200 serta reload offline.
+  Migration PDA diterapkan setelah backup; total migration 70. Data stok live
+  tidak dipakai untuk pengujian mutasi.
+
+## Pemulihan dashboard HTTP 500 — 2026-10-19 (Bersama)
+
+- [x] Cache `print-settings` diperbaiki ke grup `developers`, ditambah ACL akses
+  dan default untuk `faisal`. Proses PM2 aktif belum mewarisi grup developers,
+  sehingga pemeriksaan CLI melalui runuser sebelumnya memberi hasil positif
+  sementara request browser masih gagal. Pengujian akhir memakai browser pada
+  URL publik dengan sesi Supervisor sementara: dashboard (dua kunjungan),
+  scan gate-out, peta kamar, dan POST refresh Livewire seluruhnya HTTP 200 tanpa
+  respons 5xx. Sesi pengujian dihapus setelah pemeriksaan; data operasional
+  tidak diubah. Detail izin runtime dicatat di dokumentasi deployment lokal.
+
 
 ## Optimasi hasil audit performa — 2026-10-16 (Bersama)
 
@@ -1626,3 +1697,22 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Pada database QA terpisah: 56 pemeriksaan halaman, 10 drawer, empat login/role, desktop/mobile, barcode tidak dikenal dan alur peletakan-pick-gate-out lulus. Status OUT, saldo dus 0 dan timestamp transaksi diverifikasi di PostgreSQL. Delapan grafik dimuat, tanpa overflow/error JavaScript; login publik desktop/mobile tanpa aset/font gagal. Transaksi dan password live tidak diubah oleh pengujian.
 - Tiga suite frontend lulus. Suite PHP SQLite menghasilkan 1.104 lulus/6 gagal/18 dilewati; lima kegagalan port sandbox lulus saat pengulangan sehingga total 1.109 tes lulus. Satu tes lama StickyActionsColumnTest belum sesuai migrasi kolom aksi ke drawer; belum diubah. Delapan belas tes konkurensi MySQL dilewati; pengulangan server lokal menghasilkan empat warning probe koneksi. Bukti QA lokal: /tmp/cold-qa-20261019/.
 - Panduan operasional: [PostgreSQL lokal, deployment dan backup](docs/deployment-local-postgresql.md). Kredensial, environment, dump dan cache rahasia tidak masuk repository. PHP-FPM belum diterapkan. Pembaruan repository ini hanya dokumentasi.
+
+## [x] Revisi lokasi lantai dan kepastian gate-out/billing — 19 Oktober 2026
+
+- Permintaan pemilik mencakup poin 1 dan 2: lokasi kamar–baris–kolom, level otomatis, peta kamar, pindah lokasi, peringatan gate-out terlambat, tanggal/jam keluar aktual dan pemblokiran invoice yang belum pasti. Ketentuan baru didokumentasikan pada prd.md, RULES.md dan system-flow.md; offline PDA tetap di luar perubahan ini.
+- Empat migration digenerate melalui Artisan. Lokasi baru memakai kode seperti 4K-03-05, generator grid, CSV, label dan laporan memakai baris/kolom. Kolom level lama dipertahankan untuk kompatibilitas. Koordinat lama tidak ditebak: tindakan Petakan Lokasi Lama mengisi posisi yang diperiksa dan menyimpan kode lama sebagai alias scan. Data barcode dan relasi cage tetap terjaga.
+- Posisi tumpukan cage ditetapkan saat putaway/pindah, bukan dipilih manual. Peta kamar membuka drawer tumpukan dari paling atas. Cage terambil (PICKED) tidak lagi dihitung sebagai tumpukan fisik. Perpindahan menolak cage tertutup, dialokasikan, sumber yang berubah, serta tujuan sama/penuh/blocked/belum dipetakan; alasan, petugas, waktu dan posisi asal/tujuan tersimpan dalam cage_location_movements. Berat/dus, tanggal masuk dan identitas aset tidak diubah. Konfirmasi pick pada titik yang sudah dipetakan memeriksa ulang akses tumpukan di bawah lock lokasi.
+- Semua pengambilan terakhir, termasuk sisa partial, menjadi PICKED sebelum gate-out. Order selesai hanya setelah seluruh pick dikonfirmasi keluar. Ambang peringatan default 120 menit dapat diubah di Pengaturan → Operasional. Konfirmasi keberangkatan saat ini tetap tersedia untuk petugas gate; pencatatan terlambat dengan tanggal/jam asli hanya Supervisor, wajib alasan, tidak boleh sebelum picked_at atau di masa depan. gateout_at dipakai billing, gateout_recorded_at menyimpan waktu input.
+- Generate/preview diblokir per pelanggan/periode jika ada pick belum gate-out, termasuk jalur strict:false. Generate memegang lock customer yang sama dengan mutasi stok. Bila sudah ada tagihan sewa yang terdampak, waktu keluar tetap disimpan dan pick diberi penanda review; nominal/status invoice lama tidak disentuh. Generate berikutnya menunggu Supervisor membuka invoice terkait dan mencatat hasil tinjauan/referensi koreksi. Actor, waktu dan catatan review diaudit.
+- Backup dibuat sebelum migration production. Empat migration berhasil pada PostgreSQL QA dan server lokal. Tidak ada pemetaan koordinat nyata atau pengisian tanggal keluar A-0003 pada data live: keduanya memerlukan fakta operasional yang diperiksa petugas. Pengujian perubahan data menggunakan PostgreSQL QA terpisah.
+- Validasi: 53 tes penerimaan lulus (188 assertion), mencakup kasus A-0003 keluar 26 September: tagihan harian berhenti pada 26 September dan tidak berlanjut ke Oktober. Batch sebelumnya 64 tes terkait lulus (458 assertion). Suite lengkap menghasilkan 1.128 lulus/1 ekspektasi preview lama gagal/18 tes MySQL dilewati/4 warning probe server; ekspektasi tersebut disesuaikan agar preview diblokir sebelum gate-out dan kasusnya lulus dalam batch penerimaan. Tes lama sticky action juga diselaraskan dengan drawer. Tidak menjumlahkan assertion batch yang overlap.
+- Browser PostgreSQL QA: 12 pemeriksaan alur berhasil, termasuk generator grid, level dua cage, larangan memindahkan cage bawah, perpindahan cage teratas, waktu keluar A-0003 dengan review invoice lama, desktop/mobile 390/320 px, akses forklift, pemetaan dari drawer, barcode lama dan pencatatan hasil review. Tidak ada pageerror/overflow. Tes dua proses PostgreSQL, pelanggan berbeda dan satu titik kapasitas satu: satu tersimpan pada level 1, satu ditolak location-full; tidak melebihi kapasitas. Build Vite, tiga suite frontend, Pint dan diff-check lulus. Bukti lokal: /tmp/cold-client-revisions/.
+
+### Revisi layout halaman scan — 19 Oktober 2026
+
+- Konfirmasi Peletakan, Konfirmasi Pengambilan, dan Konfirmasi Keluar Gudang memakai layout bersama: lebar antrean desktop dibatasi 352 px, panel tugas berdiri sendiri, dan pada tablet/HP tugas tampil sebelum antrean yang dapat dibuka-tutup.
+- Grid/input dibatasi lebar layar, tombol mobile tersusun penuh, satuan dus/kg dan jam antrean tidak pecah baris. Form waktu keluar memiliki kelompok tombol yang responsif. Peringatan dan tinjauan tagihan tetap tersedia di bawah area kerja scan.
+- Fokus scanner tetap otomatis dengan preventScroll agar halaman tidak melompat. Tidak mengubah metode scan, aturan konfirmasi, stok, billing, atau skema database.
+- Validasi: build Vite dan tes lifecycle scanner lulus; browser QA memeriksa 3 halaman pada lebar 320/390/1440 px (9 kombinasi), membuka pilihan lokasi, konfirmasi jumlah, dan form waktu keluar tanpa menyimpan mutasi stok. Tidak ada pageerror atau panel/input terpotong. Lebar 1024 px juga diperiksa pada iterasi layout sebelumnya. Bukti: /tmp/cold-scan-layout/.
+- Build dan cache Blade server diperbarui; URL publik merespons HTTP 200. Belum commit/push.

@@ -140,7 +140,10 @@ Kamu **menulis balik** ke tabel `cages` milik Developer A saat partial pick (upd
 
 - Jangan buat integrasi e-Faktur/pajak/software akuntansi otomatis — PPN (kalau diputuskan dipakai) dihitung manual di invoice, bukan terintegrasi ke sistem pajak eksternal.
 - Jangan buat fitur konsolidasi cage sisa (gabung cage partial dengan cage lain SKU/lot sama) — ini pertanyaan terbuka, disarankan **tidak** dikerjakan di v1 kecuali dikonfirmasi pemilik.
-- Jangan buat mode offline untuk scan pick/gate-out. Kalau koneksi putus, cukup pesan error jelas + idempotency check (cegah data tersimpan dobel saat scan ditekan ulang).
+- [Pengecualian disetujui pemilik, 19 Oktober 2026 poin 3] Mode PDA offline
+  untuk pengambilan sudah diminta: kunci tugas per perangkat, waktu server,
+  antrean tahan kiriman ganda, peta/pick list tersimpan. Larangan offline lama
+  tetap berlaku untuk gate-out; detail revisi di bagian awal `prd.md`.
 - Jangan hardcode margin/header/nomor dokumen di layout cetak Surat Jalan/Invoice — harus bisa diatur dari halaman setting.
 - Jangan buat prorata untuk bulan penuh yang belum genap dan jangan buat mekanisme refund untuk cage yang keluar di tengah periode (aturan bisnis §4/`RULES.md` §7). Jangan mengubah invoice Terbit/Lunas dari generate, jangan menghapus `ledger_key`, dan jangan mengganti tanggal keluar dari gate-out ke tanggal pick.
 

@@ -122,3 +122,9 @@ Sidebar ciut berupa rail melayang selebar 94 px di dalam kolom 120 px: offset 14
 Pilihan pengguna: konsep 2, Antrean & Detail. Konfirmasi Peletakan, Konfirmasi Pengambilan, dan Konfirmasi Keluar Gudang memakai komponen `scan-workbench`: satu permukaan rounded 22 px, antrean berlatar Raised di kiri (36%) dan area proses di kanan (64%). Langkah aktif melekat pada judul proses, tanpa baris stepper terpisah. Antrean pengambilan/gate-out tetap tabel dengan metadata digabung per cage agar seluruh informasi muat; riwayat sesi dan drawer detail dipertahankan.
 
 Pada viewport di bawah 1100 px, antrean menjadi bagian yang dapat dibuka-tutup di atas form, tertutup secara default agar scanner segera terlihat. Input mono 20 px, tombol Lanjut serta target sentuh minimal 44 px; kamera/galeri berada di Cara lain. Klik Lanjut dan Enter memakai fungsi submit scanner yang sama. Validasi stok, izin, HID, decode kamera/galeri, feedback/offline, simpan lokasi sesuai saran, alasan override, pengambilan parsial, dan pencatatan gate-out tetap mengikuti proses server yang sudah ada. Font, warna, header, serta navigasi Garis Minimal mengikuti sistem ini.
+
+## Lokasi lantai dan audit keluar — 19 Oktober 2026
+
+Inbound menyediakan tab Peta Kamar dan Pindah Lokasi. Peta mengikuti baris/kolom fisik, dapat digulir horizontal pada layar kecil, dengan warna kosong/terisi/penuh/blocked. Detail tumpukan memakai drawer kanan yang sama dengan detail tabel. Lokasi lama ditampilkan terpisah sebagai belum dipetakan; kode lama tetap dapat dipindai setelah pemetaan.
+
+Peringatan keluar terlambat dan tinjauan invoice memakai panel amber, maksimal tiga record pada Home. Gate-out menampilkan form tanggal/jam aktual serta alasan untuk Supervisor; waktu input dipisahkan dari waktu kejadian. Tinjauan tagihan menautkan invoice terkait dan mencatat hasil pemeriksaan tanpa mengubah nominalnya otomatis.
