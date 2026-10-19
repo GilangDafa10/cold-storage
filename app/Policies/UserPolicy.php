@@ -7,7 +7,7 @@ use App\Policies\Concerns\AuthorizesByRole;
 use App\UserRole;
 
 /**
- * Users: Admin may read and delete operator accounts; only Supervisor manages accounts.
+ * Users: Admin may read; only Supervisor manages accounts.
  */
 class UserPolicy
 {
@@ -34,8 +34,7 @@ class UserPolicy
             return false;
         }
 
-        return $user->role === UserRole::SUPERVISOR
-            || ($user->role === UserRole::ADMIN && in_array($model->role, [UserRole::FORKLIFT_DRIVER, UserRole::GATE_SECURITY], true));
+        return $user->role === UserRole::SUPERVISOR;
     }
 
     public function deleteAny(User $user): bool

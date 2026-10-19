@@ -36,7 +36,7 @@ class EditInvoice extends EditRecord
 
         if (isset($data['status']) && ! $invoice->canTransitionTo($data['status'], auth()->user())) {
             throw ValidationException::withMessages([
-                'data.status' => 'Perubahan status ini tidak diizinkan (hanya maju satu langkah; membuka kembali khusus Supervisor).',
+                'data.status' => 'Perubahan status ini tidak diizinkan. Penerbitan dan pembukaan kembali invoice hanya oleh Supervisor.',
             ]);
         }
 

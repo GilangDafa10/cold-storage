@@ -43,22 +43,21 @@ class AdminUsersAccessTest extends TestCase
         $this->assertFalse(Gate::allows('deleteAny', User::class));
     }
 
-    public function test_admin_can_delete_unused_operator_accounts(): void
+    public function test_admin_cannot_delete_operator_accounts_even_by_direct_action(): void
     {
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
         foreach (['forklift_driver', 'gate_security'] as $role) {
             $target = User::factory()->create(['role' => $role]);
-            $this->assertTrue(Gate::allows('delete', $target));
-            Livewire::test(ListUsers::class)->assertTableActionEnabled('delete', $target)->callTableAction('delete', $target);
-            $this->assertModelMissing($target);
+            $this->assertFalse(Gate::allows('delete', $target));
+            Livewire::test(ListUsers::class)->assertTableActionDisabled('delete', $target)->callTableAction('delete', $target);
+            $this->assertModelExists($target);
         }
     }
 
-    public function test_operator_deletion_keeps_activity_log_records(): void
+    public function test_supervisor_operator_deletion_keeps_activity_log_records(): void
     {
-        $admin = User::factory()->admin()->create();
-        $this->actingAs($admin);
+        $this->actingAs(User::factory()->supervisor()->create());
         $target = User::factory()->forkliftDriver()->create();
         $log = ActivityLog::create(['user_id' => $target->id, 'aksi' => 'outbound.pick', 'tabel' => 'picks', 'record_id' => 1, 'waktu' => now()]);
         Livewire::test(ListUsers::class)->callTableAction('delete', $target);

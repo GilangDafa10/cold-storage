@@ -237,9 +237,10 @@ class InvoiceResource extends Resource
                             ->options(fn (?Invoice $record) => $record
                                 ? $record->statusOptionsFor(auth()->user())
                                 : ['draft' => 'Draft'])
-                            ->helperText(fn (?Invoice $record) => $record && ! $record->isDraft()
-                                ? 'Invoice sudah Terbit/Lunas: baris & diskon terkunci. Membuka kembali (mundur) hanya oleh Supervisor.'
-                                : null)
+                            ->disabled(fn (?Invoice $record) => $record?->isDraft() && ! (auth()->user()?->role?->canIssueInvoice() ?? false))
+                            ->helperText(fn (?Invoice $record) => $record?->isDraft()
+                                ? 'Admin dapat menyiapkan Draft. Penerbitan invoice hanya oleh Supervisor.'
+                                : 'Invoice sudah Terbit/Lunas: baris & diskon terkunci. Membuka kembali (mundur) hanya oleh Supervisor.')
                             ->required(),
                     ]),
             ]);

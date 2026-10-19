@@ -62,7 +62,7 @@ class InvoicePresentationTest extends TestCase
 
     public function test_manual_line_notifies_parent_after_recalculating_and_status_changes_lock_the_table(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice();
         $lines = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class]);
         $lines->callTableAction('create', data: ['deskripsi' => 'Layanan tambahan', 'qty' => 1, 'satuan' => 'item', 'tarif' => 50000, 'jumlah' => 50000])
@@ -77,13 +77,13 @@ class InvoicePresentationTest extends TestCase
 
     public function test_valid_status_save_notifies_child_and_renders_the_lock_context(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice();
         Livewire::test(EditInvoice::class, ['record' => $invoice->id])
             ->fillForm(['status' => 'terbit'])->call('save')
             ->assertHasNoFormErrors()
             ->assertDispatched('invoice-status-updated', invoiceId: $invoice->id)
             ->assertSee('baris, diskon, dan pengaturan PPN terkunci')
-            ->assertSee('Hubungi Supervisor');
+            ->assertSee('Anda dapat membuka kembali ke Draft');
     }
 }

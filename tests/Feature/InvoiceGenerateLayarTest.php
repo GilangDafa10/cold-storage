@@ -74,8 +74,9 @@ class InvoiceGenerateLayarTest extends TestCase
         $this->assertArrayHasKey('2024-11-01', $opsi);
     }
 
-    public function test_generate_action_uses_the_chosen_month_and_shows_a_refusal_for_an_unfinished_month(): void
+    public function test_admin_can_generate_draft_for_the_chosen_month_but_not_an_unfinished_month(): void
     {
+        $this->actingAs(User::factory()->admin()->create());
         $c = $this->customer('AAA', '2026-09-10');
 
         Livewire::test(ListInvoices::class)
@@ -87,6 +88,7 @@ class InvoiceGenerateLayarTest extends TestCase
             ->callTableAction('generate', data: ['customer_id' => $c->id, 'bulan' => '2026-09-01'])
             ->assertNotified();
         $this->assertSame('AAA-202609', Invoice::firstOrFail()->billing_reference);
+        $this->assertSame('draft', Invoice::firstOrFail()->status);
     }
 
     public function test_generate_all_processes_each_customer_and_a_refusal_does_not_stop_the_others(): void

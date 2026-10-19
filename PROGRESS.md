@@ -1716,3 +1716,11 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Fokus scanner tetap otomatis dengan preventScroll agar halaman tidak melompat. Tidak mengubah metode scan, aturan konfirmasi, stok, billing, atau skema database.
 - Validasi: build Vite dan tes lifecycle scanner lulus; browser QA memeriksa 3 halaman pada lebar 320/390/1440 px (9 kombinasi), membuka pilihan lokasi, konfirmasi jumlah, dan form waktu keluar tanpa menyimpan mutasi stok. Tidak ada pageerror atau panel/input terpotong. Lebar 1024 px juga diperiksa pada iterasi layout sebelumnya. Bukti: /tmp/cold-scan-layout/.
 - Build dan cache Blade server diperbarui; URL publik merespons HTTP 200. Belum commit/push.
+
+### Revisi akses Admin tahap 1 — 19 Oktober 2026
+
+- Hak hapus seluruh akun oleh Admin dicabut di UserPolicy; daftar Users/Log Aktivitas tetap dapat dibaca. Supervisor tetap mengelola akun dan tidak dapat menghapus dirinya sendiri.
+- Penerbitan Draft → Terbit hanya Supervisor. Opsi status Draft untuk Admin dikunci; validasi transisi saat penyimpanan tetap menolak status yang tidak berhak. Generate Draft oleh Admin tetap berjalan.
+- Baris tagihan menjadi baca-saja untuk Admin: tambah/edit/hapus/bulk termasuk tarif dan nominal hanya Supervisor pada Draft. InvoiceLinePolicy dan pemeriksaan status terbaru melindungi request langsung serta form yang terbuka sebelum invoice diterbitkan. Perhitungan otomatis saat generate tidak dibatasi policy pengeditan manual.
+- Fokus tahap ini hanya rekomendasi 1. Hak pelunasan, diskon/PPN, backdate, sesi/PIN PDA dan laporan kendala belum diubah.
+- Validasi: 44 tes fitur terkait lulus (491 assertion), mencakup aksi langsung, status palsu, generate Draft Admin, proteksi akun, akses Supervisor dan penguncian invoice. Pint dan diff-check lulus. Tidak ada perubahan skema/database atau aset frontend; cache Blade server diperbarui. Belum commit/push.

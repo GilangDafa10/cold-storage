@@ -13,10 +13,15 @@
 ## Revisi operasional disetujui — 19 Oktober 2026
 
 Revisi Users berikutnya: Pengaturan Admin memuat Users dan Log Aktivitas.
-Admin melihat daftar/log dan dapat menghapus akun Forklift/Gate. Akun sendiri,
-Admin lain dan Supervisor dilindungi dari penghapusan oleh Admin. Tambah,
+Revisi client tahap 1 mencabut hak hapus user Admin; Admin hanya melihat
+daftar/log. Seluruh penghapusan user oleh Admin ditolak. Tambah,
 ubah role/password/status akun tetap Supervisor; Supervisor tidak dapat
 menghapus akun sendiri. Konfigurasi perusahaan dan tarif tetap Supervisor.
+
+Admin dapat generate Draft tetapi penerbitan invoice hanya Supervisor.
+Penyesuaian baris tagihan (tambah/ubah/hapus, tarif dan nominal) hanya
+Supervisor selama invoice Draft. Ketentuan lama tentang baris manual oleh
+Admin digantikan. Hak pelunasan serta diskon/PPN belum diubah pada tahap ini.
 
 Ketentuan berikut menggantikan aturan lokasi kamar/level dan final partial pick
 pada dokumen sumber lama, berdasarkan permintaan pemilik project:
@@ -183,7 +188,7 @@ Semua laporan bisa difilter (tanggal, customer, produk, lokasi) dan diexport ke 
 **Fitur invoicing:**
 - Tombol **Generate Invoice Bulanan** — tarik semua stock customer di periode itu, hitung otomatis.
 - Invoice per hari (kiloan) dibuat otomatis dari data outbound.
-- Admin bisa tambah baris manual (handling, bongkar muat) + diskon.
+- Supervisor dapat menyesuaikan baris manual pada Draft; Admin tidak boleh mengubah tarif/nominal baris. Hak diskon mengikuti aturan Draft yang sudah ada.
 - Nomor invoice otomatis, status: `Draft → Terbit → Lunas`.
 - Cetak invoice PDF A4 dengan kop perusahaan.
 - Laporan piutang sederhana (invoice belum lunas per customer).

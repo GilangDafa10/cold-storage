@@ -88,7 +88,7 @@ Kamu adalah **sisi hilir** — sebagian besar kerja kamu menunggu output dari A.
 14. Tidak ada refund untuk cage yang keluar di tengah bulan; partial pick tidak mengubah `tgl_masuk` (kg sisa dihitung dari riwayat movement). Baris invoice terstruktur (14 kolom §9.6 di Export Excel per invoice); baris/diskon/status terkunci setelah Draft.
 16. **Per kg dengan partial pick**: tiap kejadian keluar (gate-out) = baris sendiri di bulan tagihan tempat gate-out terjadi (satu cage keluar 3x = 3 baris), lihat poin 12. Kg tersimpan di akhir bulan dihitung dari riwayat movement.
 17. Wajib ada **Pratinjau Tagihan Bulan** (halaman `billing-period-due`, dry-run semua customer dengan mesin yang sama dengan Generate) agar admin bisa mengecek sebelum menerbitkan.
-18. Fitur invoicing: tombol Generate Invoice Bulanan (tarik semua stock customer di periode → hitung otomatis), admin bisa tambah baris manual (handling, diskon), nomor invoice otomatis, status `Draft → Terbit → Lunas`, cetak PDF A4 dengan kop perusahaan, laporan piutang sederhana per customer.
+18. Fitur invoicing: Generate Invoice Bulanan tetap tersedia bagi Admin. Revisi client tahap 1 (19 Oktober 2026): hanya Supervisor boleh menerbitkan invoice dan menyesuaikan baris tagihan Draft (tambah/ubah/hapus, tarif, nominal). Hak hapus user Admin dicabut. Nomor invoice otomatis, status `Draft → Terbit → Lunas`, cetak PDF A4 dengan kop perusahaan, laporan piutang sederhana per customer. Hak pelunasan dan diskon/PPN belum diubah pada tahap ini.
 
 ---
 

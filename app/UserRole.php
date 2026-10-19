@@ -73,6 +73,16 @@ enum UserRole: string
         return $this === self::SUPERVISOR;
     }
 
+    public function canIssueInvoice(): bool
+    {
+        return $this === self::SUPERVISOR;
+    }
+
+    public function canAdjustInvoiceCharges(): bool
+    {
+        return $this === self::SUPERVISOR;
+    }
+
     public function canScanPutaway(): bool
     {
         return in_array($this, [self::ADMIN, self::SUPERVISOR, self::FORKLIFT_DRIVER], true);

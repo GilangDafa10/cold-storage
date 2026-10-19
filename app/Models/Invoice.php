@@ -31,7 +31,7 @@ class Invoice extends Model
 
     /**
      * Revisi Billing C1: transisi status yang boleh. Maju satu langkah
-     * (draft -> terbit -> lunas) untuk siapa pun yang boleh mengubah invoice;
+     * (draft -> terbit -> lunas); menerbitkan hanya Supervisor,
      * mundur (buka kembali) hanya Supervisor; melompat draft -> lunas tidak
      * boleh. Sama = tidak berubah = boleh.
      */
@@ -49,7 +49,7 @@ class Invoice extends Model
         }
 
         if ($target === $from + 1) {
-            return true;
+            return $to !== 'terbit' || ($user?->role?->canIssueInvoice() ?? false);
         }
 
         return $target < $from && ($user?->role?->canReopenInvoice() ?? false);

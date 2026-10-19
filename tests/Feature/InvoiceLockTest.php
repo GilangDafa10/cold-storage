@@ -45,9 +45,9 @@ class InvoiceLockTest extends TestCase
         return Livewire::test(EditInvoice::class, ['record' => $invoice->getRouteKey()]);
     }
 
-    public function test_draft_allows_add_edit_delete_and_total_is_recalculated(): void
+    public function test_supervisor_can_adjust_draft_lines_and_total_is_recalculated(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice();
         $line = $invoice->lines()->first();
 
@@ -119,9 +119,9 @@ class InvoiceLockTest extends TestCase
         $this->assertEquals(90000, $invoice->fresh()->total);
     }
 
-    public function test_forward_transitions_work_for_admin_and_are_logged(): void
+    public function test_forward_transitions_work_for_supervisor_and_are_logged(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
+        $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice();
 
         $this->edit($invoice)->fillForm(['status' => 'terbit'])->call('save')->assertHasNoFormErrors();
@@ -164,7 +164,8 @@ class InvoiceLockTest extends TestCase
         $draft = $this->invoice();
         $terbit = $this->invoice('terbit');
 
-        $this->assertTrue($draft->canTransitionTo('terbit', $adm));
+        $this->assertFalse($draft->canTransitionTo('terbit', $adm));
+        $this->assertTrue($draft->canTransitionTo('terbit', $sup));
         $this->assertFalse($draft->canTransitionTo('lunas', $sup));
         $this->assertTrue($terbit->canTransitionTo('lunas', $adm));
         $this->assertFalse($terbit->canTransitionTo('draft', $adm));

@@ -181,11 +181,17 @@ Contoh nyata (hasil validasi scan cage saat putaway):
 ## 7. Aturan Skema Data & Status (Wajib Dipatuhi, Bukan Diinterpretasi Ulang)
 
 **Revisi Users Admin, 19 Oktober 2026:** Pengaturan untuk Admin berisi Users
-dan Log Aktivitas. Admin dapat melihat daftar/log dan menghapus akun
-Forklift/Gate, tetapi tidak dirinya sendiri, Admin lain, atau Supervisor.
+dan Log Aktivitas. Revisi client berikutnya mencabut seluruh hak hapus user
+Admin: daftar/log tetap dapat dibaca, pengelolaan akun hanya Supervisor.
 Tambah/ubah akun, password dan role tetap Supervisor. Supervisor juga tidak
 dapat menghapus akun sendiri. Pembatasan ini khusus Users; hak hapus Admin
 pada modul lain dan akses konfigurasi perusahaan/tarif tidak diperluas.
+
+**Revisi akses client tahap 1, 19 Oktober 2026:** Admin boleh generate invoice
+Draft tetapi tidak menerbitkannya. Tambah/ubah/hapus baris tagihan manual,
+termasuk tarif dan nominalnya, hanya Supervisor pada invoice Draft. Hak
+pelunasan, diskon/PPN, sesi/PIN PDA dan koreksi tanggal mundur belum diubah
+oleh tahap ini; permintaan client lainnya dikerjakan terpisah.
 
 **Revisi pemilik 19 Oktober 2026, poin 3:** Mode PDA offline untuk pengambilan
 diizinkan. Tugas dikunci per perangkat/pengguna, kiriman memakai ID tetap untuk

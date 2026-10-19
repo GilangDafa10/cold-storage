@@ -109,7 +109,7 @@ flowchart TD
     D10 --> D11
     D5 --> D11
     D11 --> D12[Sistem tarik semua stock customer<br/>di periode itu, hitung otomatis]
-    D12 --> D13[Admin bisa tambah baris manual<br/>handling, diskon]
+    D12 --> D13[Supervisor menyesuaikan baris manual Draft<br/>Admin tidak mengubah tarif atau nominal baris]
     D13 --> D14[Nomor invoice otomatis<br/>Status: Draft → Terbit → Lunas]
     D14 --> D15[Cetak Invoice PDF A4<br/>dengan kop perusahaan]
     D15 --> D16[Laporan Piutang<br/>invoice belum lunas per customer]

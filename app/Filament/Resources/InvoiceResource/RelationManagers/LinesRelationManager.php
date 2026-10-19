@@ -11,12 +11,14 @@ use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 
 /**
  * Baris tagihan invoice — sebagian besar dibuat otomatis oleh
  * InvoiceGenerationService (sewa periode/kg-hari/handling, prd.md §5.6),
- * tapi admin boleh tambah baris manual (biaya lain-lain, bongkar muat)
+ * hanya Supervisor boleh menyesuaikan baris manual (biaya lain-lain, bongkar muat)
  * di sini. Diskon PUNYA field-nya sendiri di level invoice sekarang
  * (Review 2 O9, 2026-09-07) — komentar lama yang bilang "diskon = baris
  * manual bernilai negatif" sudah tidak akurat, diperbaiki di sini.
@@ -117,7 +119,7 @@ class LinesRelationManager extends RelationManager
             // Draft. Action yang tidak visible ditolak Filament walau dipanggil
             // langsung lewat request.
             ->description(fn () => $this->isInvoiceDraft()
-                ? 'Periksa cage sumber, qty, hari/periode, dan tarif sebelum menerbitkan invoice.'
+                ? 'Periksa cage sumber, qty, hari/periode, dan tarif. Penyesuaian baris tagihan hanya oleh Supervisor.'
                 : 'Invoice sudah Terbit/Lunas — baris terkunci. Buka kembali ke Draft (Supervisor) untuk mengubah.')
             ->headerActions([
                 // Billing C2 (KB9): Excel per baris, 14 kolom spek 9.6 (aman untuk semua status).
@@ -138,7 +140,11 @@ class LinesRelationManager extends RelationManager
                     ->stickyModalFooter()
                     // Billing C2: baris manual ditandai (kolom terstruktur lain kosong).
                     ->mutateFormDataUsing(fn (array $data) => [...$data, 'manual' => true, 'jenis_baris' => 'manual'])
-                    ->visible(fn () => $this->isInvoiceDraft())
+                    ->visible(fn () => $this->canAdjustCharges())
+                    ->before(function () {
+                        Gate::authorize('create', InvoiceLine::class);
+                        abort_unless($this->isInvoiceDraft(), 403);
+                    })
                     ->after(fn () => $this->recalculate()),
             ])
             ->actions([
@@ -147,18 +153,25 @@ class LinesRelationManager extends RelationManager
                     ->modalWidth('2xl')
                     ->stickyModalHeader()
                     ->stickyModalFooter()
-                    ->visible(fn () => $this->isInvoiceDraft())
+                    ->visible(fn () => $this->canAdjustCharges())
+                    ->before(fn (InvoiceLine $record) => Gate::authorize('update', $record))
                     ->after(fn () => $this->recalculate()),
                 Tables\Actions\DeleteAction::make()
-                    ->visible(fn () => $this->isInvoiceDraft())
+                    ->visible(fn () => $this->canAdjustCharges())
+                    ->before(fn (InvoiceLine $record) => Gate::authorize('delete', $record))
                     ->after(fn () => $this->recalculate()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()
-                        ->visible(fn () => $this->isInvoiceDraft())
+                        ->visible(fn () => $this->canAdjustCharges())
+                        ->before(function (Collection $records) {
+                            foreach ($records as $record) {
+                                Gate::authorize('delete', $record);
+                            }
+                        })
                         ->after(fn () => $this->recalculate()),
-                ])->visible(fn () => $this->isInvoiceDraft()),
+                ])->visible(fn () => $this->canAdjustCharges()),
             ]);
     }
 
@@ -167,7 +180,12 @@ class LinesRelationManager extends RelationManager
         /** @var Invoice $invoice */
         $invoice = $this->getOwnerRecord();
 
-        return $invoice->isDraft();
+        return $invoice->fresh()?->isDraft() ?? false;
+    }
+
+    protected function canAdjustCharges(): bool
+    {
+        return (auth()->user()?->role?->canAdjustInvoiceCharges() ?? false) && $this->isInvoiceDraft();
     }
 
     protected function recalculate(): void
