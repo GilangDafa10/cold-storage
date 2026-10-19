@@ -37,7 +37,7 @@ pada dokumen sumber lama, berdasarkan permintaan pemilik project:
   PICKED. Cage berhenti menempati titik lantai, tetapi baru OUT setelah gate-out.
 - Peringatan menunggu gate-out memiliki ambang yang dapat diatur (default
   120 menit). Keberangkatan saat ini tetap dapat dikonfirmasi petugas gate;
-  pencatatan tanggal/jam asli yang terlambat hanya oleh Supervisor dengan alasan.
+  pencatatan tanggal/jam asli yang terlambat oleh Admin atau Supervisor dengan alasan (revisi client tahap 2). Gate hanya mengonfirmasi waktu sekarang.
 - Waktu kejadian, waktu pencatatan, petugas dan alasan disimpan terpisah.
   Waktu aktual tidak boleh sebelum pick atau sesudah waktu server.
 - Generate dan preview tagihan diblokir untuk pelanggan/periode yang memiliki

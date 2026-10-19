@@ -20,7 +20,7 @@
                                                 <span>Pelanggan: {{ $pick->cage->customer->nama }}</span>
                                                 <span>Outbound: {{ $pick->outboundOrder->no }}</span>
                                                 <span>Diambil {{ $pick->picked_at->format('d/m/Y H:i') }}</span>
-                                                @if(auth()->user()->role===\App\UserRole::SUPERVISOR)<button type="button" wire:click="selectPending({{ $pick->id }})" class="wms-floor-link">Catat Waktu Keluar</button>@endif
+                                                @if(auth()->user()->role->canRecordActualGateOut())<button type="button" wire:click="selectPending({{ $pick->id }})" class="wms-floor-link">Catat Waktu Keluar</button>@endif
                                                 <div><x-filament::badge color="primary">Siap verifikasi</x-filament::badge></div>
                                                 <div>@include('filament.partials.cage-expiry', ['cage' => $pick->cage])</div>
                                             </td>
@@ -36,7 +36,7 @@
             <section class="wms-workspace-panel wms-outbound-scan-panel">
                 <header class="wms-scan-stage-heading"><span class="wms-scan-step-number"><x-heroicon-o-truck /></span><div><h2>Verifikasi cage sebelum naik truk</h2><p>Pindai cage yang pengambilannya sudah dikonfirmasi. Scan yang sah langsung mencatat barang keluar gudang.</p></div></header>
                 <x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" />
-                @if($selectedPickId && auth()->user()->role===\App\UserRole::SUPERVISOR)
+                @if($selectedPickId && auth()->user()->role->canRecordActualGateOut())
                     @php($selectedPick=\App\Models\Pick::with(['cage.cageAsset','outboundOrder'])->find($selectedPickId))
                     <form wire:submit="confirmActualExit" class="wms-floor-form">
                         <h3>Waktu keluar sebenarnya · {{ $selectedPick?->cage?->cage_id }} · {{ $selectedPick?->outboundOrder?->no }}</h3>

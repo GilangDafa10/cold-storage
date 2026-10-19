@@ -83,6 +83,11 @@ enum UserRole: string
         return $this === self::SUPERVISOR;
     }
 
+    public function canRecordActualGateOut(): bool
+    {
+        return in_array($this, [self::ADMIN, self::SUPERVISOR], true);
+    }
+
     public function canScanPutaway(): bool
     {
         return in_array($this, [self::ADMIN, self::SUPERVISOR, self::FORKLIFT_DRIVER], true);

@@ -7,7 +7,6 @@ use App\Models\Cage;
 use App\Models\InvoiceLine;
 use App\Models\Pick;
 use App\Models\User;
-use App\UserRole;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -17,7 +16,7 @@ class GateOutService
     {
         abort_unless($user->role->canScanGateOut(), 403);
         if ($occurredAt !== null) {
-            abort_unless($user->role === UserRole::SUPERVISOR, 403);
+            abort_unless($user->role->canRecordActualGateOut(), 403);
         }
         $asset = app(CageLookupService::class)->findAsset($barcode);
         $context = $pickId ? Pick::with('cage')->findOrFail($pickId)->cage : ($asset ? Cage::where('cage_asset_id', $asset->id)->latest('id')->first() : null);

@@ -1724,3 +1724,10 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Baris tagihan menjadi baca-saja untuk Admin: tambah/edit/hapus/bulk termasuk tarif dan nominal hanya Supervisor pada Draft. InvoiceLinePolicy dan pemeriksaan status terbaru melindungi request langsung serta form yang terbuka sebelum invoice diterbitkan. Perhitungan otomatis saat generate tidak dibatasi policy pengeditan manual.
 - Fokus tahap ini hanya rekomendasi 1. Hak pelunasan, diskon/PPN, backdate, sesi/PIN PDA dan laporan kendala belum diubah.
 - Validasi: 44 tes fitur terkait lulus (491 assertion), mencakup aksi langsung, status palsu, generate Draft Admin, proteksi akun, akses Supervisor dan penguncian invoice. Pint dan diff-check lulus. Tidak ada perubahan skema/database atau aset frontend; cache Blade server diperbarui. Belum commit/push.
+
+### Revisi akses waktu keluar tahap 2 — 19 Oktober 2026
+
+- Admin dan Supervisor dapat membuka Catat Waktu Keluar di Konfirmasi Keluar Gudang untuk pengambilan yang belum dikonfirmasi keluar. Gate tetap hanya mengonfirmasi waktu sekarang; Forklift tidak mendapat akses pencatatan waktu keluar.
+- Form dan layanan backend memakai izin canRecordActualGateOut yang sama. Alasan 5–1000 karakter wajib; waktu sebelum pengambilan/di masa depan ditolak. Tanggal/jam asli, waktu pencatatan, petugas dan alasan tetap disimpan terpisah; activity log tetap mencatat pelaku.
+- Peninjauan invoice lama tetap khusus Supervisor dan nominal invoice tidak ditimpa otomatis. Tidak mengubah data transaksi live, skema database, atau alur PDA.
+- Validasi: 13 tes PendingGateOutBillingTest lulus (58 assertion), termasuk input Admin, alasan kosong/whitespace, tanggal tidak sah, request backdate Gate/Forklift, konfirmasi sekarang Gate, idempotensi dan pengaman billing. Pint/diff-check lulus. Cache Blade server diperbarui. Belum commit/push.

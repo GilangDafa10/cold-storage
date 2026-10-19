@@ -64,7 +64,7 @@ class ScanGateOut extends Page
 
     public function selectPending(int $id): void
     {
-        abort_unless(auth()->user()?->role === UserRole::SUPERVISOR, 403);
+        abort_unless(auth()->user()?->role?->canRecordActualGateOut() ?? false, 403);
         app(PendingGateOutService::class)->query()->findOrFail($id);
         $this->selectedPickId = $id;
         $this->actualExitAt = null;
@@ -74,7 +74,7 @@ class ScanGateOut extends Page
 
     public function confirmActualExit(): void
     {
-        abort_unless(auth()->user()?->role === UserRole::SUPERVISOR, 403);
+        abort_unless(auth()->user()?->role?->canRecordActualGateOut() ?? false, 403);
         $this->validate(['selectedPickId' => 'required|integer', 'actualExitAt' => 'required|date', 'exitReason' => 'required|string|min:5|max:1000']);
         $pick = Pick::with('cage.cageAsset')->findOrFail($this->selectedPickId);
         try {

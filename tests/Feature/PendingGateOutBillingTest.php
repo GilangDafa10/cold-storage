@@ -28,6 +28,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class PendingGateOutBillingTest extends TestCase
@@ -110,6 +111,69 @@ class PendingGateOutBillingTest extends TestCase
         }
         $this->assertNull($pick->fresh()->gateout_at);
         $this->assertSame(CageStatus::PICKED, $pick->cage->fresh()->status);
+    }
+
+    public function test_admin_records_actual_exit_with_reason_actor_and_separate_recording_time(): void
+    {
+        $this->actingAs($admin = User::factory()->admin()->create());
+        $pick = $this->pick();
+        $reason = 'Verifikasi jam keberangkatan pada surat jalan asli';
+        Livewire::test(ScanGateOut::class)
+            ->assertSee('Catat Waktu Keluar')
+            ->call('selectPending', $pick->id)
+            ->set('actualExitAt', '2026-09-26T16:00')
+            ->set('exitReason', $reason)
+            ->call('confirmActualExit')->assertHasNoErrors()
+            ->assertSet('selectedPickId', null);
+        $saved = $pick->fresh();
+        $this->assertSame('2026-09-26 16:00:00', $saved->gateout_at->format('Y-m-d H:i:s'));
+        $this->assertSame(now()->format('Y-m-d H:i:s'), $saved->gateout_recorded_at->format('Y-m-d H:i:s'));
+        $this->assertSame($admin->id, $saved->gateout_by);
+        $this->assertSame($reason, $saved->gateout_reason);
+        $this->assertSame('2026-09-26', $saved->cage->tgl_keluar->toDateString());
+        $this->assertSame(2, StockMovement::count());
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'outbound.gate_out_late', 'record_id' => $pick->id, 'user_id' => $admin->id]);
+    }
+
+    public function test_admin_cannot_save_missing_reason_or_invalid_actual_exit_time(): void
+    {
+        $this->actingAs($admin = User::factory()->admin()->create());
+        $pick = $this->pick();
+        Livewire::test(ScanGateOut::class)->call('selectPending', $pick->id)
+            ->set('actualExitAt', '2026-09-26T16:00')->set('exitReason', '')
+            ->call('confirmActualExit')->assertHasErrors(['exitReason']);
+        foreach ([['2026-09-26 16:00:00', '   ', 'exitReason'], ['2026-09-25 16:00:00', 'Verifikasi surat jalan asli', 'actualExitAt'], ['2026-10-20 12:00:00', 'Verifikasi surat jalan asli', 'actualExitAt']] as [$at, $reason, $field]) {
+            try {
+                app(GateOutService::class)->execute('A-0003', $admin, Carbon::parse($at), $reason, $pick->id);
+                $this->fail('Invalid actual exit must not be saved');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey($field, $e->errors());
+            }
+        }
+        $this->assertNull($pick->fresh()->gateout_at);
+        $this->assertNull($pick->fresh()->gateout_recorded_at);
+        $this->assertSame(CageStatus::PICKED, $pick->cage->fresh()->status);
+    }
+
+    public function test_gate_and_forklift_cannot_backdate_through_the_service_or_forged_gate_form(): void
+    {
+        $pick = $this->pick();
+        foreach (['gate_security', 'forklift_driver'] as $role) {
+            $this->actingAs($user = User::factory()->create(['role' => $role]));
+            try {
+                app(GateOutService::class)->execute('A-0003', $user, Carbon::parse('2026-09-26 16:00:00'), 'Verifikasi surat jalan asli', $pick->id);
+                $this->fail('Role cannot supply an actual exit timestamp');
+            } catch (HttpException $e) {
+                $this->assertSame(403, $e->getStatusCode());
+            }
+        }
+        $this->actingAs(User::factory()->gateSecurity()->create());
+        Livewire::test(ScanGateOut::class)->assertDontSee('Catat Waktu Keluar')
+            ->set('selectedPickId', $pick->id)->set('actualExitAt', '2026-09-26T16:00')
+            ->set('exitReason', 'Verifikasi surat jalan asli')
+            ->call('confirmActualExit')->assertForbidden();
+        $this->assertNull($pick->fresh()->gateout_at);
+        $this->assertNull($pick->fresh()->gateout_by);
     }
 
     public function test_warning_allows_current_departure_but_gate_cannot_backdate(): void
