@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\UserRole;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,14 @@ class TrackUserActivity
                 ->update(['last_activity_at' => now()]);
         }
 
-        return $next($request);
+        $response = $next($request);
+
+        // Run after the response too: login authenticates inside the request.
+        $standard = (int) config('session.standard_lifetime', 120);
+        config(['session.lifetime' => $request->user()?->role === UserRole::FORKLIFT_DRIVER
+            ? max($standard, (int) config('session.pda_lifetime', 960))
+            : $standard]);
+
+        return $response;
     }
 }

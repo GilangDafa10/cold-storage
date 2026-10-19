@@ -243,6 +243,9 @@ class FifoService
             if ($freshOrder->picks()->whereNull('picked_at')->whereNotNull('pda_device_id')->exists()) {
                 throw ValidationException::withMessages(['outboundOrderId' => 'Pick list masih dikunci ke PDA. Selesaikan atau lepaskan tugas melalui Mode PDA terlebih dahulu.']);
             }
+            if ($freshOrder->picks()->whereHas('issues', fn ($query) => $query->whereNull('resolved_at'))->exists()) {
+                throw ValidationException::withMessages(['outboundOrderId' => 'Masih ada laporan kendala PDA. Tangani laporan sebelum generate ulang pick list.']);
+            }
             // Lepas SEMUA alokasi pending order ini sebelum memproses baris
             // pertama, agar alokasi lama baris berikutnya tidak terhitung lagi.
             $freshOrder->picks()->whereNull('picked_at')->delete();

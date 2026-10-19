@@ -1,14 +1,15 @@
 // This workspace is independent of Livewire so its UI remains usable without WiFi.
 export class ServerClock {
-    constructor(serverTime, monotonic = () => performance.now()) {
+    constructor(serverTime, monotonic = () => performance.now(), maxElapsedMs = 16 * 3600 * 1000) {
         this.monotonic = monotonic;
         this.anchor = monotonic();
         this.server = Date.parse(serverTime);
+        this.maxElapsedMs = maxElapsedMs;
         if (!Number.isFinite(this.server)) throw new Error('Waktu server tidak valid.');
     }
     now() {
         const elapsed = this.monotonic() - this.anchor;
-        if (elapsed < 0 || elapsed > 12 * 3600 * 1000) throw new Error('Hubungkan kembali ke ante room untuk menyelaraskan jam.');
+        if (elapsed < 0 || elapsed > this.maxElapsedMs) throw new Error('Hubungkan kembali ke ante room untuk menyelaraskan jam.');
         return new Date(this.server + elapsed);
     }
 }
@@ -20,6 +21,23 @@ export function makeEvent(task, quantity, gross, device, clock, uuid = () => cry
     if (quantity < task.remaining && (!Number.isFinite(gross) || gross <= task.tare || gross - task.tare >= task.net)) throw new Error('Isi hasil timbang ulang sisa cage yang valid.');
     return {event_id:uuid(), pick_id:task.id, device_id:device, claim_token:task.claim_token,
         quantity, gross_remaining:quantity < task.remaining ? gross : null, occurred_at:clock.now().toISOString()};
+}
+
+export function makeIssueEvent(task, reason, device, clock, uuid = () => crypto.randomUUID()) {
+    if (!task.own || !task.claim_token || !clock) throw new Error('Siapkan tugas dan selaraskan jam sebelum melapor.');
+    reason=reason.trim();
+    if(reason.length<5||reason.length>1000) throw new Error('Alasan kendala wajib 5–1000 karakter.');
+    return {kind:'issue',event_id:uuid(),pick_id:task.id,device_id:device,claim_token:task.claim_token,reason,occurred_at:clock.now().toISOString()};
+}
+
+export function assertQueueOwner(events, userId, previousUserId) {
+    if(events.some(item=>(item.user_id??previousUserId)!==userId)) throw new Error('Antrean milik akun sebelumnya masih ada. Login kembali dengan akun tersebut.');
+}
+
+export function assertCanSwitch(events, online, hasOpenForm) {
+    if(!online)throw new Error('Ganti operator harus saat online.');
+    if(events.length)throw new Error('Sinkronkan semua antrean sebelum mengganti operator.');
+    if(hasOpenForm)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
 }
 
 export async function openStore() {
@@ -54,7 +72,7 @@ async function start(root) {
     const device=await storeOperation(db,'meta','readwrite',(s,done)=>{
         s.get('device').onsuccess=e=>{const id=e.target.result||crypto.randomUUID();s.put(id,'device');done(id);};
     });
-    let snapshot=await get(db,'meta','snapshot'), clock=null, csrf=null, busy=false, selected=null, ready=false, connected=false;
+    let snapshot=await get(db,'meta','snapshot'), clock=null, csrf=null, busy=false, selected=null, reportSelected=null, ready=false, connected=false;
     $('device').textContent='PDA '+device.slice(0,8);
     function notice(message,error=false) {$('notice').textContent=message;$('notice').className=error?'error':'';}
     function state() {$('connection').textContent=connected?'Terhubung':'Offline / belum tersambung';}
@@ -67,7 +85,7 @@ async function start(root) {
                 headers:{Accept:'application/json',...(method==='POST'?{'Content-Type':'application/json','X-CSRF-TOKEN':csrf}: {})},
                 ...(method==='POST'?{body:JSON.stringify({device_id:device,...data})}:{}),
             });
-            if (response.status===401||response.status===419) {$('login').hidden=false;throw new Error('Sesi login berakhir. Login kembali; antrean tetap tersimpan.');}
+            if (response.status===401||response.status===419) {connected=false;state();$('login').hidden=false;throw new Error('Sesi login berakhir. Login kembali dengan akun yang sama; antrean tetap tersimpan.');}
             const payload=await response.json();
             if(!response.ok||payload.status!=='success') throw new Error(payload.message||'Server belum menerima kiriman. Antrean tetap tersimpan.');
             connected=true;state();return payload.data;
@@ -82,16 +100,16 @@ async function start(root) {
     async function refresh() {
         const before=performance.now(), fresh=await api('snapshot');
         const events=await allEvents(db);
-        if(snapshot&&snapshot.user_id!==fresh.user_id&&events.length) throw new Error('Antrean milik akun sebelumnya masih ada. Login kembali dengan akun tersebut.');
+        assertQueueOwner(events,fresh.user_id,snapshot?.user_id);
         csrf=fresh.csrf_token;delete fresh.csrf_token;
-        clock=new ServerClock(new Date(Date.parse(fresh.server_time)+(performance.now()-before)/2).toISOString());
+        clock=new ServerClock(new Date(Date.parse(fresh.server_time)+(performance.now()-before)/2).toISOString(), () => performance.now(), (fresh.offline_window_minutes || 960) * 60000);
         snapshot=fresh;await put(db,'meta',snapshot,'snapshot');$('login').hidden=true;
     }
     async function sync() {
         await refresh();
         for(const item of (await allEvents(db)).sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
             try {
-                const receipt=await api('sync',item.event);
+                const receipt=await api(item.event.kind==='issue'?'report':'sync',item.event);
                 if(receipt.event_id!==item.event_id||receipt.pick_id!==item.pick_id)throw new Error('Konfirmasi server tidak cocok; antrean tetap disimpan.');
                 await removeEvent(db,item.event_id);
             } catch(error) {
@@ -105,14 +123,17 @@ async function start(root) {
     async function render() {
         const events=await allEvents(db), pending=new Set(events.map(e=>e.pick_id));
         $('queue-count').textContent=events.length;
+        $('operator').textContent=snapshot?'Operator: '+(snapshot.user_name||snapshot.user_id):'Belum login';
+        $('switch-operator').hidden=!snapshot?.can_switch;
         $('tasks').replaceChildren();$('events').replaceChildren();
         $('saved-at').textContent=snapshot?'Terakhir diperbarui: '+new Date(snapshot.server_time).toLocaleString('id-ID',{timeZone:snapshot.timezone}):'Belum ada data tersimpan. Hubungkan untuk memperbarui.';
-        for(const task of snapshot?.tasks||[]) {
+        for(let task of snapshot?.tasks||[]) {
             if(pending.has(task.id))continue;
             const card=node('article','','card');card.append(node('h3',task.code),node('p',task.sku+' · '+(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')),
                 node('p','Rencana '+task.planned+' dus · sisa '+task.remaining+' dus'),node('p',task.own?'Disiapkan untuk PDA ini':task.claimed?'Dikunci ke PDA lain':'Belum disiapkan','muted'));
             if(task.block_reason)card.append(node('p',task.block_reason,'error'));
             if(task.own) card.append(action('Konfirmasi Pengambilan',async()=>{
+                if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
                 if(!ready)throw new Error('Penyimpanan offline belum siap. Hubungkan untuk menyiapkannya.');
                 selected=task;$('capture').hidden=false;$('capture-title').textContent=task.code+' · '+task.location;
                 $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.remaining;$('gross').value='';
@@ -130,11 +151,17 @@ async function start(root) {
                 if(!confirm('Melepas kunci membatalkan kiriman yang belum tersinkron. Lanjutkan setelah kondisi fisik diperiksa?'))return;
                 await api('release',{pick_id:task.id,reason,claim_token:task.claim_token});await refresh();notice('Kunci tugas dilepas.');
             },!connected));
+            if(!task.issue_pending&&(task.own||(!task.claimed&&connected)))card.append(action('Lapor Kendala',async()=>{
+                if(!ready)throw new Error('Penyimpanan offline belum siap.');
+                if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
+                if(!task.own){await refresh();task=await api('report-claim',{pick_id:task.id});snapshot.tasks=snapshot.tasks.map(t=>t.id===task.id?task:t);await put(db,'meta',snapshot,'snapshot');}
+                reportSelected=task;$('issue-capture').hidden=false;$('issue-title').textContent=task.code+' · '+task.sku;$('issue-reason').value='';$('issue-not-picked').checked=false;$('issue-capture').scrollIntoView({behavior:'smooth'});
+            }));
             $('tasks').append(card);
         }
         if(!$('tasks').children.length)$('tasks').append(node('p','Tidak ada tugas yang menunggu.'));
         for(const item of events) {
-            const card=node('article','','card');card.append(node('h3',item.code),node('p',item.event.quantity+' dus · '+new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'})),
+            const card=node('article','','card');card.append(node('h3',item.code),node('p',(item.event.kind==='issue'?'Kendala: '+item.event.reason:item.event.quantity+' dus')+' · '+new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'})),
                 node('p',item.error||'Menunggu konfirmasi server',item.error?'error':'muted'));$('events').append(card);
         }
         if(!events.length)$('events').append(node('p','Tidak ada antrean.'));
@@ -157,12 +184,24 @@ async function start(root) {
         if(!selected)throw new Error('Pilih tugas terlebih dahulu.');
         if(![selected.code,selected.barcode].includes($('barcode').value.trim()))throw new Error('Barcode tidak cocok dengan tugas yang dipilih.');
         const event=makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);
-        await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code}));
+        await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
         $('capture').hidden=true;selected=null;notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
         if(navigator.onLine)await sync();
     });};
     $('barcode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('quantity').focus();}};
     $('cancel').onclick=()=>{$('capture').hidden=true;selected=null;};
+    $('issue-form').onsubmit=e=>{e.preventDefault();run(async()=>{
+        if(!reportSelected||!$('issue-not-picked').checked)throw new Error('Pastikan barang belum diambil.');
+        const event=makeIssueEvent(reportSelected,$('issue-reason').value,device,clock);
+        await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:reportSelected.code,user_id:snapshot.user_id}));
+        reportSelected=null;$('issue-capture').hidden=true;notice('Laporan tersimpan di PDA. Menunggu penanganan Admin setelah terkirim.');if(navigator.onLine)await sync();
+    });};
+    $('issue-cancel').onclick=()=>{reportSelected=null;$('issue-capture').hidden=true;};
+    $('switch-operator').onclick=()=>run(async()=>{
+        assertCanSwitch(await allEvents(db),navigator.onLine,!!selected||!!reportSelected);
+        await refresh();const result=await api('handover');
+        snapshot=null;clock=null;csrf=null;ready=false;await put(db,'meta',null,'snapshot');window.location.assign(result.login_url);
+    });
     $('room').onchange=renderMap;
     $('refresh').onclick=()=>run(async()=>{await refresh();notice('Peta dan pick list tersimpan di PDA.');});
     $('sync').onclick=()=>run(sync);

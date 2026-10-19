@@ -4,15 +4,56 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\PdaResource;
 use App\Models\Pick;
+use App\Models\User;
 use App\Services\PdaPickService;
+use App\UserRole;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class PdaController extends Controller
 {
+    public function login(Request $request)
+    {
+        $request->session()->put('url.intended', route('pda.workspace'));
+
+        return response()->view('pda.login')->header('Cache-Control', 'no-store');
+    }
+
+    public function passwordLogin(Request $request)
+    {
+        $request->session()->put('url.intended', route('pda.workspace'));
+
+        return redirect()->route('cold-storage.login');
+    }
+
+    public function authenticatePin(Request $request)
+    {
+        $data = $request->validate(['username' => 'required|string|max:255', 'pin' => 'required|regex:/^[0-9]{6}$/']);
+        $key = 'pda-pin:'.hash('sha256', mb_strtolower(trim($data['username'])).'|'.$request->ip());
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            throw ValidationException::withMessages(['pin' => 'Terlalu banyak percobaan. Tunggu satu menit lalu coba kembali.']);
+        }
+        RateLimiter::hit($key, 60);
+        $user = User::where('username', mb_strtolower(trim($data['username'])))->where('role', UserRole::FORKLIFT_DRIVER)->where('is_active', true)->first();
+        if (! $user?->pda_pin || ! Hash::check($data['pin'], $user->pda_pin)) {
+            throw ValidationException::withMessages(['pin' => 'Username atau PIN tidak sesuai.']);
+        }
+        if ($request->user() && $request->user()->id !== $user->id) {
+            throw ValidationException::withMessages(['pin' => 'Gunakan Ganti Operator di Mode PDA sebelum masuk dengan akun lain.']);
+        }
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        RateLimiter::clear($key);
+
+        return redirect()->route('pda.workspace');
+    }
+
     public function workspace()
     {
         // Generic shell only: private snapshots and credentials are never embedded in cached HTML.
@@ -52,21 +93,45 @@ class PdaController extends Controller
         try {
             $data = $request->validate(['device_id' => 'required|uuid']);
             $service = app(PdaPickService::class);
+            if ($action === 'handover') {
+                abort_unless($request->user()->role === UserRole::FORKLIFT_DRIVER, 403);
+                if (Pick::where('pda_user_id', $request->user()->id)->where('pda_device_id', $data['device_id'])->whereNull('picked_at')->exists()) {
+                    throw ValidationException::withMessages(['device_id' => 'Masih ada tugas disiapkan untuk operator ini. Selesaikan pengambilan atau kirim laporan kendala sebelum berganti operator.']);
+                }
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return (new PdaResource(['login_url' => route('pda.login')]))->response()->header('Cache-Control', 'no-store');
+            }
             if ($action === 'snapshot') {
                 $result = $service->snapshot($request->user(), $data['device_id']);
                 $result['server_time'] = now()->toISOString();
                 $result['csrf_token'] = csrf_token();
             } else {
                 $request->validate(['pick_id' => 'required|integer|min:1']);
+                $reportEvent = null;
+                if ($action === 'report') {
+                    $reportEvent = $request->validate([
+                        'pick_id' => 'required|integer|min:1', 'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
+                        'reason' => 'required|string|min:5|max:1000', 'occurred_at' => 'required|date',
+                    ]);
+                    // A lost receipt can be retried after an Admin regenerates the pick list.
+                    if ($receipt = $service->reportedReceipt($request->user(), $reportEvent)) {
+                        return (new PdaResource($receipt))->response()->header('Cache-Control', 'no-store');
+                    }
+                }
                 $pick = Pick::findOrFail($request->integer('pick_id'));
                 $result = match ($action) {
                     'claim' => $service->claim($pick, $request->user(), $data['device_id']),
+                    'report-claim' => $service->claim($pick, $request->user(), $data['device_id'], true),
                     'sync' => $service->synchronize($pick, $request->user(), $request->validate([
                         'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
                         'quantity' => 'required|integer|min:1', 'gross_remaining' => 'nullable|numeric|min:0',
                         'occurred_at' => 'required|date',
                     ])),
                     'release' => $this->release($request, $pick, $service),
+                    'report' => $service->report($pick, $request->user(), $reportEvent),
                     default => abort(404),
                 };
             }

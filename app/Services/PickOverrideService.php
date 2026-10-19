@@ -88,6 +88,10 @@ class PickOverrideService
                     'fifo_selection_reason' => 'Override manual: '.$reason,
                     ...app(FifoGroupingService::class)->snapshot($candidate),
                 ]);
+                foreach ($freshPick->issues()->whereNull('resolved_at')->get() as $issue) {
+                    $issue->update(['resolved_at' => now(), 'resolved_by' => auth()->id(), 'resolution' => 'Diganti ke '.$candidate->cage_id.': '.$reason]);
+                    ActivityLogger::record('outbound.pda_issue_resolved', 'pick_issues', $issue->id);
+                }
                 ActivityLogger::record('outbound.override_cage', 'picks', $freshPick->id);
 
                 return $freshPick;

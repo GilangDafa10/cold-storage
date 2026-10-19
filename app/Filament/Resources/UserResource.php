@@ -76,6 +76,7 @@ class UserResource extends Resource
                             ->label('Role')
                             ->options(collect(UserRole::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()]))
                             ->required()
+                            ->live()
                             ->default(UserRole::ADMIN->value),
                         Forms\Components\TextInput::make('password')
                             ->label('Password')
@@ -87,6 +88,15 @@ class UserResource extends Resource
                             ->dehydrated(fn (?string $state): bool => filled($state))
                             ->required(fn (string $operation): bool => $operation === 'create')
                             ->maxLength(255),
+                        Forms\Components\TextInput::make('pda_pin')
+                            ->label('PIN PDA (6 digit)')
+                            ->helperText('PIN personal untuk akun Forklift. Kosongkan untuk mempertahankan PIN sebelumnya; login password tetap tersedia.')
+                            ->password()->revealable()->inputMode('numeric')
+                            ->rule('regex:/^[0-9]{6}$/')->maxLength(6)
+                            ->afterStateHydrated(fn (Forms\Components\TextInput $component) => $component->state(null))
+                            ->visible(fn (Forms\Get $get) => in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value], true))
+                            ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
+                            ->dehydrated(fn (?string $state, Forms\Get $get): bool => filled($state) && in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value], true)),
                     ]),
             ]);
     }

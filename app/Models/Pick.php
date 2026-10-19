@@ -6,9 +6,21 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Pick extends Model
 {
+    public function issues(): HasMany
+    {
+        return $this->hasMany(PickIssue::class);
+    }
+
+    public function latestIssue(): HasOne
+    {
+        return $this->hasOne(PickIssue::class)->latestOfMany();
+    }
+
     use HasFactory;
 
     protected $fillable = [

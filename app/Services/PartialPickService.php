@@ -53,6 +53,10 @@ class PartialPickService
                 throw new \RuntimeException('already-picked');
             }
 
+            if ($freshPick->issues()->whereNull('resolved_at')->exists()) {
+                throw new \RuntimeException('pick-reported');
+            }
+
             if ($freshPick->pda_device_id !== null && (
                 $freshPick->pda_device_id !== ($pdaContext['device_id'] ?? null)
                 || $freshPick->pda_claim_token !== ($pdaContext['claim_token'] ?? null)

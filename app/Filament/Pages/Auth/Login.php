@@ -2,8 +2,10 @@
 
 namespace App\Filament\Pages\Auth;
 
+use App\UserRole;
 use Filament\Forms\Components\Component;
 use Filament\Forms\Components\TextInput;
+use Filament\Http\Responses\Auth\Contracts\LoginResponse;
 use Filament\Pages\Auth\Login as BaseLogin;
 use Illuminate\Validation\ValidationException;
 
@@ -23,15 +25,24 @@ use Illuminate\Validation\ValidationException;
  * `$layout` custom (cuma bungkus `layout.base` tanpa kartu) ada di
  * resources/views/filament/components/layout/login.blade.php.
  *
- * `authenticate()`, `getForms()`, rate limiting, dsb dari parent class
- * SENGAJA tidak disentuh -- itu logic otentikasi Filament yang sudah
- * benar, cuma tampilannya yang diganti.
+ * Validasi login dan rate limiting tetap memakai parent Filament.
+ * Setelah login Forklift berhasil, durasi cookie mengikuti sesi shift PDA.
  */
 class Login extends BaseLogin
 {
     protected static string $view = 'filament.pages.auth.login';
 
     protected static string $layout = 'filament.components.layout.login';
+
+    public function authenticate(): ?LoginResponse
+    {
+        $response = parent::authenticate();
+        if ($response && auth()->user()?->role === UserRole::FORKLIFT_DRIVER) {
+            config(['session.lifetime' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960))]);
+        }
+
+        return $response;
+    }
 
     public function getHeading(): string
     {

@@ -8,6 +8,7 @@ use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Services\FifoGroupingService;
 use App\Services\FifoService;
+use App\Services\PdaPickService;
 use App\Services\PickOverrideService;
 use App\Services\StackAccessibilityService;
 use Filament\Forms;
@@ -264,7 +265,7 @@ class PickList extends Page implements HasTable
                     fn (Builder $q) => $q->where('outbound_id', $this->outboundOrderId),
                     fn (Builder $q) => $q->whereRaw('1 = 0'),
                 )
-                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'outboundLine.product', 'outboundLine.outboundOrder']))
+                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'outboundLine.product', 'outboundLine.outboundOrder', 'latestIssue.reporter']))
             ->columns([
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('SKU'),
@@ -357,8 +358,23 @@ class PickList extends Page implements HasTable
                     ->label('Alasan Override')
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->placeholder('—'),
+                Tables\Columns\TextColumn::make('latestIssue.reason')
+                    ->label('Kendala PDA')->wrap()->placeholder('—')
+                    ->description(fn (Pick $record): ?string => $record->latestIssue
+                        ? ($record->latestIssue->resolved_at ? 'Selesai' : 'Menunggu penanganan').' · '.($record->latestIssue->reporter?->name ?? 'Operator').' · '.$record->latestIssue->occurred_at->format('d/m/Y H:i')
+                        : null),
             ])
             ->actions([
+                Tables\Actions\Action::make('resolveIssue')
+                    ->label('Selesaikan Kendala')->modalHeading('Selesaikan kendala PDA')
+                    ->modalSubmitActionLabel('Simpan penanganan')
+                    ->modalDescription('Pastikan kondisi fisik sudah diperiksa. Tugas dengan cage yang sama dapat disiapkan kembali setelah laporan diselesaikan. Gunakan Ganti Cage untuk mengganti alokasi.')
+                    ->visible(fn (Pick $record): bool => ! $record->picked_at && $record->issues()->whereNull('resolved_at')->exists())
+                    ->form([Forms\Components\Textarea::make('resolution')->label('Catatan penanganan')->required()->minLength(5)->maxLength(1000)])
+                    ->action(function (Pick $record, array $data): void {
+                        app(PdaPickService::class)->resolveIssue($record, auth()->user(), $data['resolution']);
+                        Notification::make()->success()->title('Kendala selesai ditangani')->send();
+                    }),
                 Tables\Actions\Action::make('override')
                     ->label('Ganti Cage')
                     ->modalHeading('Ganti cage pengambilan')

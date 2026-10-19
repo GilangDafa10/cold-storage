@@ -60,6 +60,12 @@
                             <p class="text-sm" style="margin-bottom: 0.75rem; color: rgb(var(--warning-800));">Cage {{ $expiryAlternative->cage_id }} kedaluwarsa lebih dekat ({{ $expiryAlternative->expiry_date->format('d/m/Y') }}).</p>
                         @endif
                         @if ($pick->picked_at === null)
+                            @if($pick->latestIssue)
+                                <div class="wms-outbound-notice"><strong>Kendala PDA · {{ $pick->latestIssue->resolved_at ? 'Selesai' : 'Menunggu penanganan' }}</strong><p>{{ $pick->latestIssue->reason }}</p><p>{{ $pick->latestIssue->reporter?->name ?? 'Operator' }} · {{ $pick->latestIssue->occurred_at->format('d/m/Y H:i') }}</p></div>
+                                @unless($pick->latestIssue->resolved_at)
+                                    <x-filament::button class="wms-pick-card-action" color="gray" outlined wire:click="mountTableAction('resolveIssue', '{{ $pick->id }}')">Selesaikan Kendala</x-filament::button>
+                                @endunless
+                            @endif
                             <x-filament::button class="wms-pick-card-action" color="gray" outlined icon="heroicon-o-arrow-path" wire:click="mountTableAction('override', '{{ $pick->id }}')">Ganti Cage</x-filament::button>
                         @else
                             <span class="wms-outbound-success"><x-heroicon-o-check-circle />{{ $pick->gateout_at ? 'Sudah keluar gudang' : 'Pengambilan dikonfirmasi' }}</span>

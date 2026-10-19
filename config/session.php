@@ -34,6 +34,11 @@ return [
 
     'lifetime' => (int) env('SESSION_LIFETIME', 120),
 
+    // Keep the database retention window and browser cookie aligned per role.
+    'standard_lifetime' => (int) env('SESSION_LIFETIME', 120),
+
+    'pda_lifetime' => (int) env('PDA_SESSION_LIFETIME', 960),
+
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
     /*

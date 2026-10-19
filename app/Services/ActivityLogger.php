@@ -65,6 +65,8 @@ class ActivityLogger
             'outbound.pick' => 'Konfirmasi Pengambilan',
             'outbound.pda_claim' => 'Siapkan Tugas di PDA',
             'outbound.pda_release' => 'Lepaskan Kunci Tugas PDA',
+            'outbound.pda_issue' => 'Laporan Kendala PDA',
+            'outbound.pda_issue_resolved' => 'Penanganan Kendala PDA',
             'outbound.override_cage' => 'Override Cage Pick List',
             'outbound.gate_out' => 'Konfirmasi Keluar Gudang',
             'outbound.gate_out_late' => 'Catat Waktu Keluar Sebenarnya',

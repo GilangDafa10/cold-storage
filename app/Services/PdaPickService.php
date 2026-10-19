@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Location;
 use App\Models\Pick;
+use App\Models\PickIssue;
 use App\Models\User;
 use App\UserRole;
 use Carbon\Carbon;
@@ -16,11 +17,14 @@ class PdaPickService
     {
         return [
             'user_id' => $user->id,
+            'user_name' => $user->name,
+            'can_switch' => $user->role === UserRole::FORKLIFT_DRIVER,
             'supervisor' => $user->role === UserRole::SUPERVISOR,
             'server_time' => now()->toIso8601String(),
             'timezone' => config('app.timezone'),
+            'offline_window_minutes' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960)),
             'tasks' => Pick::whereNull('picked_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
-                ->with(['cage.product', 'cage.location', 'cage.cageAsset'])->orderBy('id')->get()
+                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'latestIssue'])->orderBy('id')->get()
                 ->map(fn (Pick $pick) => $this->task($pick, $user, $device))->all(),
             'locations' => Location::with(['occupyingCages.cageAsset', 'occupyingCages.product'])->naturalOrder()->get()
                 ->map(fn (Location $location) => [
@@ -36,6 +40,9 @@ class PdaPickService
     public function task(Pick $pick, User $user, string $device): array
     {
         $own = $pick->pda_device_id === $device && (int) $pick->pda_user_id === $user->id;
+        $issuePending = $pick->relationLoaded('latestIssue')
+            ? ($pick->latestIssue && $pick->latestIssue->resolved_at === null)
+            : $pick->issues()->whereNull('resolved_at')->exists();
 
         return [
             'id' => $pick->id, 'code' => $pick->cage->cage_id, 'barcode' => $pick->cage->barcode,
@@ -43,7 +50,8 @@ class PdaPickService
             'level' => $pick->cage->stack_position, 'planned' => (int) $pick->dus_rencana,
             'remaining' => (int) $pick->cage->jumlah_dus_sisa, 'net' => (float) $pick->cage->net_kg,
             'tare' => (float) $pick->cage->tare_kg, 'expiry' => $pick->cage->expiry_date?->toDateString(),
-            'block_reason' => app(StockEligibilityService::class)->pickBlockReason($pick->cage),
+            'block_reason' => $issuePending ? 'Kendala menunggu penanganan Admin.' : app(StockEligibilityService::class)->pickBlockReason($pick->cage),
+            'issue_pending' => (bool) $issuePending,
             'claimed' => $pick->pda_device_id !== null, 'own' => $own,
             'claim_token' => $own ? $pick->pda_claim_token : null,
         ];
@@ -58,16 +66,19 @@ class PdaPickService
         });
     }
 
-    public function claim(Pick $pick, User $user, string $device): array
+    public function claim(Pick $pick, User $user, string $device, bool $forReport = false): array
     {
-        return $this->locked($pick, function (Pick $fresh) use ($user, $device) {
+        return $this->locked($pick, function (Pick $fresh) use ($user, $device, $forReport) {
             if ($fresh->picked_at || $fresh->outboundOrder->status !== 'proses') {
                 $this->reject('Tugas sudah selesai atau order tidak sedang diproses.');
             }
             if ($fresh->pda_device_id && ($fresh->pda_device_id !== $device || (int) $fresh->pda_user_id !== $user->id)) {
                 $this->reject('Tugas sudah dikunci ke PDA lain.');
             }
-            if ($reason = app(StockEligibilityService::class)->pickBlockReason($fresh->cage)) {
+            if ($fresh->issues()->whereNull('resolved_at')->exists()) {
+                $this->reject('Kendala menunggu penanganan Admin.');
+            }
+            if (! $forReport && ($reason = app(StockEligibilityService::class)->pickBlockReason($fresh->cage))) {
                 $this->reject($reason);
             }
             if (! $fresh->pda_device_id) {
@@ -79,6 +90,67 @@ class PdaPickService
             }
 
             return $this->task($fresh, $user, $device);
+        });
+    }
+
+    public function report(Pick $pick, User $user, array $event): array
+    {
+        $event['pick_id'] = $pick->id;
+
+        return $this->locked($pick, function (Pick $fresh) use ($user, $event) {
+            $reason = trim($event['reason']);
+            $hash = hash('sha256', json_encode([$fresh->id, $event['device_id'], $event['claim_token'], $reason, $event['occurred_at']], JSON_THROW_ON_ERROR));
+            if ($receipt = $this->reportedReceipt($user, $event)) {
+                return $receipt;
+            }
+            if ($fresh->picked_at || $fresh->pda_device_id !== $event['device_id'] || (int) $fresh->pda_user_id !== $user->id || $fresh->pda_claim_token !== $event['claim_token']) {
+                $this->reject('Kunci tugas tidak berlaku untuk laporan ini. Antrean tetap disimpan.');
+            }
+            $at = Carbon::parse($event['occurred_at'])->setTimezone(config('app.timezone'));
+            if (mb_strlen($reason) < 5 || mb_strlen($reason) > 1000 || $at->lt($fresh->pda_claimed_at) || $at->gt(now()->addSeconds(5))) {
+                $this->reject('Alasan atau waktu laporan tidak valid.');
+            }
+            $issue = $fresh->issues()->create([
+                'event_id' => $event['event_id'], 'payload_hash' => $hash, 'cage_id' => $fresh->cage_id,
+                'user_id' => $user->id, 'device_id' => $event['device_id'], 'reason' => $reason, 'occurred_at' => $at,
+                'cage_code' => $fresh->cage->cage_id, 'order_no' => $fresh->outboundOrder->no,
+            ]);
+            $fresh->update(['pda_device_id' => null, 'pda_user_id' => null, 'pda_claim_token' => null, 'pda_claimed_at' => null, 'pda_snapshot_hash' => null]);
+            ActivityLogger::record('outbound.pda_issue', 'pick_issues', $issue->id);
+
+            return ['event_id' => $issue->event_id, 'pick_id' => $fresh->id, 'reported' => true];
+        });
+    }
+
+    public function reportedReceipt(User $user, array $event): ?array
+    {
+        $existing = PickIssue::where('event_id', $event['event_id'])->first();
+        if (! $existing) {
+            return null;
+        }
+        $hash = hash('sha256', json_encode([(int) $event['pick_id'], $event['device_id'], $event['claim_token'], trim($event['reason']), $event['occurred_at']], JSON_THROW_ON_ERROR));
+        if ((int) $existing->user_id !== $user->id || ! hash_equals($existing->payload_hash, $hash)) {
+            $this->reject('ID laporan sudah digunakan untuk data atau operator lain.');
+        }
+
+        return ['event_id' => $existing->event_id, 'pick_id' => (int) $event['pick_id'], 'reported' => true];
+    }
+
+    public function resolveIssue(Pick $pick, User $user, string $resolution): void
+    {
+        abort_unless($user->role->canAccessBackOffice(), 403);
+        $resolution = trim($resolution);
+        if (mb_strlen($resolution) < 5 || mb_strlen($resolution) > 1000) {
+            $this->reject('Catatan penanganan wajib diisi minimal 5 karakter.');
+        }
+        $this->locked($pick, function (Pick $fresh) use ($user, $resolution) {
+            if ($fresh->picked_at || $fresh->pda_device_id) {
+                $this->reject('Tugas sudah diproses atau masih dikunci ke PDA.');
+            }
+            foreach ($fresh->issues()->whereNull('resolved_at')->get() as $issue) {
+                $issue->update(['resolved_at' => now(), 'resolved_by' => $user->id, 'resolution' => $resolution]);
+                ActivityLogger::record('outbound.pda_issue_resolved', 'pick_issues', $issue->id);
+            }
         });
     }
 

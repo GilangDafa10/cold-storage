@@ -201,3 +201,35 @@ hanya untuk Supervisor, dengan alasan dan pemeriksaan kondisi fisik/antrean pada
 PDA asal; kiriman dari kunci lama kemudian ditolak. Konflik stok tetap disimpan
 pada antrean untuk diperiksa, bukan dianggap berhasil. Mode ini memerlukan HTTPS
 (atau localhost pada QA) dan browser dengan Service Worker serta IndexedDB.
+
+Revisi sesi shift PDA (19 Oktober 2026): dengan driver `database`, akun
+Forklift menggunakan `PDA_SESSION_LIFETIME=960` menit idle (16 jam), sedangkan
+role lain memakai `SESSION_LIFETIME=120`. Handler sesi mempertahankan sesi PDA
+saat pembersihan rutin berlangsung. Cookie login dan jam offline mengikuti
+jendela PDA; akun yang dinonaktifkan atau berganti role tidak mendapat jendela
+lama. Setelah mengubah konfigurasi ini, perbarui cache konfigurasi aplikasi.
+Jika sesi benar-benar habis, klik **Login kembali** dari PDA dan gunakan akun
+semula; aplikasi kembali ke Mode PDA dan menyinkronkan antrean yang tersimpan.
+Jangan menghapus data browser atau memakai akun lain untuk mengirim antrean lama.
+
+Revisi operator dan kendala PDA (19 Oktober 2026) menambah migration
+`2026_10_19_211640_add_pda_pin_to_users_table` dan
+`2026_10_19_211641_create_pick_issues_table`. Backup sebelum migration:
+`/tmp/cold-pda-operator-before-20261019-211737.dump` (mode 0600).
+
+Supervisor membuka **Pengaturan → Users**, memilih akun **Forklift Driver**,
+lalu **Ubah → PIN PDA (6 digit)** dan **Simpan**. Kosongkan PIN saat edit untuk
+mempertahankan PIN lama. Buat akun berbeda untuk setiap operator; aplikasi tidak
+mengisi PIN production secara otomatis. Operator membuka
+`/cold-storage/pda/login`, mengisi username/PIN; **Gunakan password** tersedia.
+
+Di Mode PDA, **Ganti Operator** hanya berjalan online setelah tidak ada form
+terbuka, antrean kiriman, atau tugas yang masih disiapkan untuk operator lama.
+Jangan menghapus penyimpanan browser untuk memaksa pergantian. Jika ada tugas
+yang tidak dapat dikerjakan, gunakan **Lapor Kendala** hanya bila barang belum
+diambil; isi alasan, centang pernyataan dan **Simpan Laporan di PDA**. Laporan
+masuk antrean offline dan tersinkron saat koneksi kembali. Admin membuka
+**Outbound → Pick List**, memilih order, lalu meninjau **Kendala PDA** pada tabel
+atau kartu HP. **Ganti Cage** menyelesaikan laporan sambil mengganti alokasi;
+**Selesaikan Kendala** memerlukan catatan pemeriksaan jika cage yang sama tetap
+dipakai. Operator mengambil tugas kembali setelah penanganan selesai.

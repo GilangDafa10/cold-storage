@@ -12,6 +12,12 @@
 
 ## Revisi operasional disetujui — 19 Oktober 2026
 
+Revisi akses tahap 3: sesi akun Forklift/PDA menggunakan batas idle 16 jam
+(PDA_SESSION_LIFETIME=960); role lain tetap 120 menit (SESSION_LIFETIME).
+Pembersihan sesi database mempertahankan sesi PDA yang masih valid. Login
+ulang dari PDA kembali ke Mode PDA tanpa menghapus antrean; kiriman tetap
+milik akun awal dan idempotent. PIN/pergantian operator dikerjakan terpisah.
+
 Revisi Users berikutnya: Pengaturan Admin memuat Users dan Log Aktivitas.
 Revisi client tahap 1 mencabut hak hapus user Admin; Admin hanya melihat
 daftar/log. Seluruh penghapusan user oleh Admin ditolak. Tambah,
@@ -401,3 +407,19 @@ Sistem dianggap selesai jika semua ini bisa didemokan:
 | Data dobel akibat scan berulang saat koneksi lambat | Idempotency handling di layar scan (bagian dari scope developer) |
 | Kesalahan asumsi bentuk form Tanda Terima/Surat Jalan | Developer wajib minta contoh fisik/scan sebelum mulai desain layout |
 | Scope creep dari fitur di luar daftar "masuk scope" | Ditegaskan sebagai change request terpisah, dikuotasi ulang |
+
+## Revisi akses PDA tahap 4–5 — 19 Oktober 2026
+
+Supervisor dapat mengatur PIN personal 6 digit pada akun Forklift. Mode PDA
+menampilkan nama operator. Login PIN memakai username, akun aktif, hash PIN,
+pembatasan percobaan dan sesi shift yang sama; password tetap menjadi alternatif.
+Pergantian operator harus online dan menunggu antrean tersinkron serta seluruh
+tugas operator sebelumnya selesai/dilaporkan. Kiriman tidak berpindah akun.
+
+Operator dapat menyimpan Lapor Kendala secara offline dengan alasan dan
+pernyataan barang belum diambil. Setelah sinkron, laporan terlihat di Pick List
+(Admin/Supervisor), termasuk cage, pelapor dan waktu. Laporan tidak mengubah
+stok; tugas ditahan sampai Ganti Cage atau Selesaikan Kendala dengan catatan.
+Forklift tidak diberi hak override FIFO. Retry memakai ID yang sama agar laporan
+hanya tercatat sekali. Data laporan bertahan ketika pick yang selesai ditangani
+kemudian dihapus saat regenerasi.

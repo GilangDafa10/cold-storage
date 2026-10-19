@@ -29,6 +29,7 @@ class User extends Authenticatable implements FilamentUser
         'username',
         'email',
         'password',
+        'pda_pin',
         'role',
         'is_active',
     ];
@@ -40,6 +41,7 @@ class User extends Authenticatable implements FilamentUser
      */
     protected $hidden = [
         'password',
+        'pda_pin',
         'remember_token',
     ];
 
@@ -53,6 +55,7 @@ class User extends Authenticatable implements FilamentUser
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'pda_pin' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
             'last_activity_at' => 'datetime',

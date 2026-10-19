@@ -166,6 +166,9 @@ class ScanPick extends Page
     #[Computed]
     public function pickBlockReason(): ?string
     {
+        if ($this->scannedPick?->issues()->whereNull('resolved_at')->exists()) {
+            return 'Kendala menunggu penanganan Admin.';
+        }
         $cage = $this->scannedPick?->cage;
 
         return $cage ? app(StockEligibilityService::class)->pickBlockReason($cage) : 'Pick list sudah berubah. Pindai ulang cage dan coba lagi.';
@@ -364,6 +367,7 @@ class ScanPick extends Page
             $this->feedback('error', $e instanceof ExpiredStockException ? $e->userMessage : match ($e->getMessage()) {
                 'already-picked' => 'Pengambilan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
                 'pick-claimed' => 'Tugas ini dikunci ke PDA. Konfirmasikan melalui Mode PDA pada perangkat yang menyiapkannya.',
+                'pick-reported' => 'Kendala menunggu penanganan Admin.',
                 'invalid-quantity' => 'Jumlah dus atau berat timbang ulang tidak valid.',
                 'invalid-weight' => 'Berat kotor sisa cage harus berupa angka valid dan tidak negatif. Periksa hasil timbang ulang termasuk tare cage.',
                 'remaining-weight-zero' => 'Berat bersih sisa harus lebih dari 0 kg karena masih ada dus tersisa. Periksa hasil timbang ulang termasuk tare cage.',

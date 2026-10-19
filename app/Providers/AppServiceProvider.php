@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Models\Setting;
+use App\Session\PdaDatabaseSessionHandler;
 use App\Tables\KentTable;
 use Filament\Infolists\Infolist;
 use Filament\Tables\Table;
+use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
@@ -22,6 +24,15 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Table::class, KentTable::class);
+
+        $this->app->afterResolving('session', function (SessionManager $manager) {
+            $manager->extend('database', fn ($app) => new PdaDatabaseSessionHandler(
+                $app['db']->connection(config('session.connection')),
+                config('session.table'),
+                (int) config('session.standard_lifetime', config('session.lifetime')),
+                $app,
+            ));
+        });
 
         // Filament's own export/import download routes (filament.exports.download,
         // filament.imports.failed-rows.download -- see

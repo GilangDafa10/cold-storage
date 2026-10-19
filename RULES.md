@@ -204,6 +204,16 @@ diizinkan. Tugas dikunci per perangkat/pengguna, kiriman memakai ID tetap untuk
 retry, waktu aplikasi mengikuti server, dan peta/pick list disimpan di perangkat.
 Aturan lama yang melarang offline tidak berlaku untuk alur pengambilan ini.
 
+**Revisi akses client tahap 3, 19 Oktober 2026:** Pada session driver database,
+sesi Forklift aktif bertahan 960 menit tanpa aktivitas online (16 jam), dapat
+diatur lewat PDA_SESSION_LIFETIME. Role lain tetap SESSION_LIFETIME (120 menit).
+Cookie, pembacaan sesi database dan pembersihan sesi harus memakai batas per
+role yang sama. Akun nonaktif/perubahan role tidak mempertahankan jendela PDA.
+Login ulang dari PDA kembali ke workspace dan menyinkronkan antrean akun yang
+sama; antrean tidak dihapus saat 401/419. PIN/pergantian operator belum masuk
+tahap ini. Jam offline mengikuti batas PDA; reload offline tetap perlu
+menyelaraskan jam saat kembali online sebelum membuat catatan baru.
+
 Struktur data di `prd.md` bagian 7 adalah **acuan tetap** — AI Agent tidak boleh mengubah nama tabel/kolom yang sudah didefinisikan di sana tanpa alasan kuat & dikonfirmasi dulu, karena kedua developer (lihat `pembagian-tugas.md`) saling bergantung pada skema ini.
 
 Aturan bisnis yang **tidak boleh diimplementasikan berbeda** dari spesifikasi:
@@ -235,3 +245,10 @@ Jika agent menemukan kebutuhan yang tampaknya mengharuskan penyimpangan dari atu
 - Jangan edit langsung file migration yang **sudah pernah dijalankan** di environment manapun yang sudah punya data — buat migration baru untuk perubahan susulan.
 - Jangan menambah dependency/package baru (`composer require`) untuk hal yang bisa dikerjakan dengan fitur bawaan Laravel/Filament, kecuali sudah disebutkan di `prd.md` (mis. library barcode & PDF yang sudah ada — pakai yang sudah dipilih tim, jangan ganti-ganti).
 - Jangan menulis ulang komponen scan barcode HID yang sudah dibuat di Fase 0 (`pembagian-tugas.md` bagian 2) — reuse, jangan duplikasi per layar.
+
+## Revisi akses PDA tahap 4–5 — 19 Oktober 2026
+
+- PIN PDA adalah 6 digit personal, disimpan sebagai hash dan disembunyikan dari serialisasi. Hanya Supervisor mengatur PIN melalui Users. Login PIN hanya akun Forklift aktif; username wajib, percobaan dibatasi, PIN tidak masuk flash session/cache/offline storage. Login password tetap tersedia. Tidak ada PIN default untuk akun production.
+- Ganti Operator hanya online, tidak ada form terbuka/kiriman lokal tertunda/tugas yang masih dikunci untuk operator itu pada PDA tersebut. Server logout dan rotasi sesi, lalu pengguna berikutnya login dengan akunnya. Tidak memindahkan kepemilikan kiriman atau menghapus antrean. Identitas pengguna disimpan pada setiap event; antrean lama tetap memerlukan akun asal.
+- Lapor Kendala menyatakan barang belum diambil, memerlukan alasan dan waktu aplikasi server. Laporan menggunakan claim pengguna/perangkat dan ID event tetap; retry tidak membuat laporan ganda, termasuk setelah pick yang sudah ditangani di-generate ulang. Laporan menyimpan cage/order saat kejadian dan pelaku; tidak mengurangi stok atau mengonfirmasi pick.
+- Sesudah laporan diterima, claim dilepas dan tugas ditahan sampai Admin/Supervisor menangani melalui Pick List: Ganti Cage atau Selesaikan Kendala dengan catatan. Regenerasi FIFO tidak menghapus laporan yang belum ditangani; Forklift tetap tidak dapat override/menyelesaikan laporan sendiri. Perubahan cage dan penanganan dicatat dalam log aktivitas.
