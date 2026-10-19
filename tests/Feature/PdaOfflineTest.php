@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\CageStatus;
+use App\Models\Cage;
+use App\Models\CageAsset;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\OutboundLine;
+use App\Models\OutboundOrder;
+use App\Models\PalletType;
+use App\Models\Pick;
+use App\Models\Product;
+use App\Models\StockMovement;
+use App\Models\User;
+use App\Services\FifoService;
+use App\Services\PartialPickService;
+use App\Services\PdaPickService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class PdaOfflineTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $driver;
+
+    private string $device;
+
+    private Pick $pick;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(now()->startOfSecond());
+        $this->driver = User::factory()->create(['role' => 'forklift_driver']);
+        $this->actingAs($this->driver);
+        $this->device = (string) Str::uuid();
+        $customer = Customer::create(['kode' => 'PDA', 'nama' => 'Customer rahasia']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'PDA-SKU', 'deskripsi' => 'Uji', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'PDA', 'tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'PDA-0001', 'barcode' => 'PDA-0001', 'pallet_type_id' => $pallet->id]);
+        $inbound = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
+        $location = Location::create(['kode' => '4K-03-05', 'chamber' => '4K', 'baris' => '03', 'kolom' => 5, 'kapasitas' => 3, 'status' => 'normal']);
+        $cage = Cage::create(['cage_asset_id' => $asset->id, 'customer_id' => $customer->id, 'product_id' => $product->id, 'inbound_id' => $inbound->id,
+            'pallet_type_id' => $pallet->id, 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10, 'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100,
+            'lot_no' => 'PDA', 'status' => CageStatus::STORED, 'stock_status' => 'Normal', 'tgl_masuk' => today(), 'location_id' => $location->id, 'stack_position' => 1]);
+        $order = OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today(), 'status' => 'proses']);
+        $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
+        $this->pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10]);
+    }
+
+    private function claim(): array
+    {
+        return app(PdaPickService::class)->claim($this->pick, $this->driver, $this->device);
+    }
+
+    private function event(array $task, int $quantity = 10): array
+    {
+        return ['pick_id' => $this->pick->id, 'event_id' => (string) Str::uuid(), 'device_id' => $this->device, 'claim_token' => $task['claim_token'],
+            'quantity' => $quantity, 'gross_remaining' => $quantity === 10 ? null : 70, 'occurred_at' => now()->toIso8601String()];
+    }
+
+    public function test_snapshot_includes_server_clock_and_map_without_customer_identity(): void
+    {
+        $r = $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertOk()->assertJsonPath('status', 'success');
+        $r->assertJsonPath('data.tasks.0.code', 'PDA-0001')->assertJsonPath('data.locations.0.code', '4K-03-05');
+        $this->assertNotEmpty($r->json('data.server_time'));
+        $this->assertNotEmpty($r->json('data.csrf_token'));
+        $this->assertStringNotContainsString('Customer rahasia', $r->getContent());
+    }
+
+    public function test_claim_is_durable_and_cannot_be_stolen_by_another_device_or_user(): void
+    {
+        $task = $this->claim();
+        $this->assertSame($task['claim_token'], $this->claim()['claim_token']);
+        $this->postJson('/cold-storage/pda/api/claim', ['device_id' => (string) Str::uuid(), 'pick_id' => $this->pick->id])->assertStatus(422);
+        $this->actingAs(User::factory()->create(['role' => 'forklift_driver']));
+        $this->postJson('/cold-storage/pda/api/claim', ['device_id' => $this->device, 'pick_id' => $this->pick->id])->assertStatus(422);
+        $this->assertSame($this->device, $this->pick->fresh()->pda_device_id);
+    }
+
+    public function test_existing_online_scan_cannot_bypass_a_pda_claim(): void
+    {
+        $this->claim();
+        $this->expectExceptionMessage('pick-claimed');
+        app(PartialPickService::class)->execute($this->pick, 10, null, $this->driver);
+    }
+
+    public function test_retries_with_same_event_return_same_receipt_without_reducing_twice(): void
+    {
+        $event = $this->event($this->claim());
+        $first = $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk()->json('data');
+        $again = $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk()->json('data');
+        $this->assertSame($first, $again);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+        $this->assertSame(0, $this->pick->cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame(CageStatus::PICKED, $this->pick->cage->fresh()->status);
+        $this->assertNotNull($this->pick->fresh()->pda_recorded_at);
+        $this->assertNull($this->pick->fresh()->gateout_at);
+        $this->postJson('/cold-storage/pda/api/sync', [...$event, 'quantity' => 9])->assertStatus(422);
+    }
+
+    public function test_offline_occurrence_time_is_separate_from_sync_time_and_partial_stock_preserved(): void
+    {
+        $event = $this->event($this->claim(), 5);
+        $date = $this->pick->cage->tgl_masuk->toDateString();
+        $this->travel(2)->hours();
+        $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk();
+        $p = $this->pick->fresh();
+        $c = $p->cage;
+        $this->assertEquals(7200, $p->picked_at->diffInSeconds($p->pda_recorded_at));
+        $this->assertSame(5, $c->jumlah_dus_sisa);
+        $this->assertSame('50.00', $c->net_kg);
+        $this->assertSame($date, $c->tgl_masuk->toDateString());
+    }
+
+    public function test_future_time_and_time_before_claim_are_rejected_without_mutation(): void
+    {
+        $event = $this->event($this->claim());
+        foreach ([now()->addMinutes(10), now()->subMinutes(1)] as $time) {
+            $this->postJson('/cold-storage/pda/api/sync', [...$event, 'occurred_at' => $time->toIso8601String()])->assertStatus(422);
+        }
+        $this->assertSame(0, StockMovement::count());
+    }
+
+    public function test_sync_after_midnight_checks_expiry_at_actual_pick_time(): void
+    {
+        $this->pick->cage->update(['expiry_date' => today()]);
+        $event = $this->event($this->claim());
+        $this->travel(2)->days();
+        $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk();
+        $this->assertSame(1, StockMovement::count());
+    }
+
+    public function test_stale_cage_snapshot_is_rejected_without_discarding_server_claim(): void
+    {
+        $event = $this->event($this->claim());
+        $this->pick->cage->update(['net_kg' => 90]);
+        $this->postJson('/cold-storage/pda/api/sync', $event)->assertStatus(422)->assertJsonPath('status', 'error');
+        $this->assertNull($this->pick->fresh()->picked_at);
+        $this->assertSame(0, StockMovement::count());
+    }
+
+    public function test_supervisor_release_fences_old_offline_events_and_requires_reason(): void
+    {
+        $event = $this->event($this->claim());
+        $this->postJson('/cold-storage/pda/api/release', ['device_id' => $this->device, 'pick_id' => $this->pick->id, 'reason' => 'PDA rusak'])->assertForbidden();
+        $this->actingAs(User::factory()->supervisor()->create());
+        $this->postJson('/cold-storage/pda/api/release', ['device_id' => $this->device, 'pick_id' => $this->pick->id, 'reason' => 'PDA rusak'])->assertOk();
+        $this->assertSame('PDA rusak', $this->pick->fresh()->pda_release_reason);
+        $this->actingAs($this->driver);
+        $this->claim();
+        $this->postJson('/cold-storage/pda/api/sync', $event)->assertStatus(422);
+    }
+
+    public function test_fifo_regeneration_cannot_delete_claimed_tasks(): void
+    {
+        $this->claim();
+        $this->expectException(ValidationException::class);
+        app(FifoService::class)->generatePickList($this->pick->outboundOrder);
+    }
+
+    public function test_security_role_and_guest_cannot_access_private_snapshot(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'gate_security']));
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertForbidden();
+        auth()->guard('web')->logout();
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertUnauthorized();
+    }
+
+    public function test_worker_only_precaches_pda_shell_and_versioned_assets(): void
+    {
+        $r = $this->get('/cold-storage/pda/sw.js')->assertOk();
+        $this->assertStringContainsString('/cold-storage/pda/', $r->getContent());
+        $this->assertStringNotContainsString('Customer rahasia', $r->getContent());
+        $this->get('/cold-storage/pda/workspace')->assertOk()->assertSee('Mode PDA / Offline')->assertDontSee('Customer rahasia');
+    }
+}

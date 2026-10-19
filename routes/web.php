@@ -5,8 +5,16 @@ use App\Http\Controllers\InboundReceiptController;
 use App\Http\Controllers\InvoicePrintController;
 use App\Http\Controllers\LocationLabelController;
 use App\Http\Controllers\OutboundDeliveryNoteController;
+use App\Http\Controllers\PdaController;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('cold-storage/pda')->group(function () {
+    Route::get('/workspace', [PdaController::class, 'workspace'])->name('pda.workspace');
+    Route::get('/sw.js', [PdaController::class, 'worker'])->name('pda.worker');
+    Route::get('/api', [PdaController::class, 'api'])->middleware('throttle:120,1');
+    Route::post('/api/{action}', [PdaController::class, 'api'])->whereIn('action', ['claim', 'sync', 'release'])->middleware('throttle:120,1');
+});
 
 Route::get('/', function () {
     return view('welcome');
