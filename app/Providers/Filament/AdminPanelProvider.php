@@ -6,6 +6,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\CageResource\Pages\ViewCage;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
+use App\Http\Middleware\TrackUserActivity;
 use Filament\Enums\ThemeMode;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
@@ -221,6 +222,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            ->authMiddleware([TrackUserActivity::class], isPersistent: true);
     }
 }

@@ -79,6 +79,7 @@ class Pengaturan extends Page implements HasForms
     {
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
+            'gateout_warning_minutes',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
             'ppn_rate', 'dpp_numerator', 'dpp_denominator',
@@ -238,6 +239,12 @@ class Pengaturan extends Page implements HasForms
                                             ->helperText('j/n/Y → 18/8/2026 · d/m/Y → 18/08/2026 · j/n/y → 18/8/26'),
                                     ])->columns(2),
                             ]),
+                        Tab::make('Operasional')->icon('heroicon-o-clock')->schema([
+                            Section::make('Peringatan Keluar Gudang')->schema([
+                                TextInput::make('gateout_warning_minutes')->label('Batas menunggu gate-out (menit)')->required()->integer()->minValue(1)->maxValue(10080)->default(120)
+                                    ->helperText('Pengambilan yang melewati batas ditandai terlambat. Supervisor dapat mencatat tanggal/jam asli jika keberangkatan terlambat diinput.'),
+                            ]),
+                        ]),
                         Tab::make('PPN')
                             ->id('ppn')
                             ->icon('heroicon-o-calculator')

@@ -68,6 +68,7 @@ class Login extends BaseLogin
         return [
             'username' => mb_strtolower(trim((string) $data['username'])),
             'password' => $data['password'],
+            'is_active' => true,
         ];
     }
 

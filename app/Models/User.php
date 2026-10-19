@@ -17,6 +17,8 @@ class User extends Authenticatable implements FilamentUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    protected $attributes = ['is_active' => true];
+
     /**
      * The attributes that are mass assignable.
      *
@@ -28,6 +30,7 @@ class User extends Authenticatable implements FilamentUser
         'email',
         'password',
         'role',
+        'is_active',
     ];
 
     /**
@@ -51,19 +54,17 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'is_active' => 'boolean',
+            'last_activity_at' => 'datetime',
         ];
     }
 
     /**
-     * Filament requires an explicit access decision in non-local
-     * environments (see prd.md §4 for the actual role list: Admin,
-     * Supervisor/Owner, Forklift Driver, Gate/Security). There's no `role`
-     * column yet, so every authenticated user is allowed into the panel for
-     * now — tighten this once role-based access is built.
+     * Account status gates panel access; page/resource policies enforce roles.
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return true;
+        return $this->is_active;
     }
 
     /** Username selalu disimpan huruf kecil tanpa spasi tepi (login tidak peka huruf besar/kecil). */

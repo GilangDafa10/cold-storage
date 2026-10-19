@@ -15,6 +15,10 @@
         $order = ['Outbound Order', 'Pick List', 'Konfirmasi Pengambilan', 'Konfirmasi Keluar Gudang'];
         $links = $links->sortBy(fn ($link) => array_search($link['label'], $order));
     }
+    if ($groupLabel === 'Pengaturan') {
+        $order = ['Pengaturan', 'Users', 'Log Aktivitas'];
+        $links = $links->sortBy(fn ($link) => array_search($link['label'], $order));
+    }
 @endphp
 @if ($module)
     <nav class="kent-module-navigation" aria-label="Navigasi {{ $groupLabel }}">

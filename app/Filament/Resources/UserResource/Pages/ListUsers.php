@@ -10,13 +10,11 @@ class ListUsers extends ListRecords
 {
     protected static string $resource = UserResource::class;
 
-    protected static string $view = 'filament.resources.master-data.list-records';
-
     protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
 
     public function getSubheading(): string
     {
-        return 'Kelola akun pengguna dan peran akses operasional gudang.';
+        return 'Kelola pengguna, status akun, dan hak akses. Waktu aktivitas ditampilkan dalam WIB.';
     }
 
     protected function getHeaderActions(): array

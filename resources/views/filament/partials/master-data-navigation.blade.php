@@ -13,7 +13,6 @@
             \App\Filament\Resources\PalletTypeResource::class,
             \App\Filament\Resources\PricingTypeResource::class,
             \App\Filament\Resources\RateCardResource::class,
-            \App\Filament\Resources\UserResource::class,
         ] as $resource)
             @if ($resource::canViewAny())
                 <x-filament::tabs.item tag="a" :href="$resource::getUrl()"

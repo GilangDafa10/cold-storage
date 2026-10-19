@@ -32,12 +32,12 @@ class RoleAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_is_blocked_from_master_tarif_and_master_user(): void
+    public function test_admin_can_view_users_but_is_blocked_from_master_tarif(): void
     {
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get(RateCardResource::getUrl('index'))->assertForbidden();
-        $this->actingAs($admin)->get(UserResource::getUrl('index'))->assertForbidden();
+        $this->actingAs($admin)->get(UserResource::getUrl('index'))->assertSuccessful();
     }
 
     public function test_supervisor_can_access_master_tarif_and_master_user(): void

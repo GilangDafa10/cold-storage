@@ -69,6 +69,8 @@ class ComprehensiveRoleAccessTest extends TestCase
     public static function backOfficeOnlyPageProvider(): array
     {
         return [
+            'UserResource' => [UserResource::class],
+            'LogAktivitas' => [LogAktivitas::class],
             'CageResource' => [CageResource::class],
             'CustomerResource' => [CustomerResource::class],
             'InboundOrderResource' => [InboundOrderResource::class],
@@ -90,20 +92,13 @@ class ComprehensiveRoleAccessTest extends TestCase
     }
 
     /**
-     * Supervisor-only -- Admin JUGA ditolak. Master User & Master Tarif
-     * dari prd.md §4 (canManageUsersAndRates()); LogAktivitas & Pengaturan
-     * BUKAN salah asumsi awal test ini (sempat ditulis "semua back
-     * office" -- ternyata GAGAL untuk Admin saat pertama dijalankan,
-     * dicek ulang ke kode: keduanya literal `canManageUsersAndRates()`
-     * juga, bukan `canAccessBackOffice()` biasa -- pengelompokan di sini
-     * yang salah, BUKAN bug aplikasi. Dipindah ke grup yang benar.
+     * Supervisor-only: configuration and rates. The approved Admin revision
+     * opens Users (view/restricted deletion) and Log Aktivitas separately.
      */
     public static function supervisorOnlyPageProvider(): array
     {
         return [
-            'UserResource' => [UserResource::class],
             'RateCardResource' => [RateCardResource::class],
-            'LogAktivitas' => [LogAktivitas::class],
             'Pengaturan' => [Pengaturan::class],
         ];
     }

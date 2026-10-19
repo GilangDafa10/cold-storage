@@ -37,7 +37,7 @@ class LogAktivitas extends Page implements HasTable
      */
     public static function canAccess(): bool
     {
-        return auth()->user()?->role?->canManageUsersAndRates() ?? false;
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
     }
 
     protected static ?string $navigationIcon = 'heroicon-o-clock';

@@ -17,7 +17,9 @@
     @php
         $moduleItems = collect($items);
         $preferredLabel = ['Outbound' => 'Outbound Order', 'Master Data' => 'Customer', 'Pengaturan' => 'Pengaturan'][$label] ?? null;
-        $landing = $moduleItems->first(fn ($item) => $item->getLabel() === $preferredLabel) ?? $moduleItems->first();
+        $landing = $moduleItems->first(fn ($item) => $item->getLabel() === $preferredLabel)
+            ?? ($label === 'Pengaturan' ? $moduleItems->first(fn ($item) => $item->getLabel() === 'Users') : null)
+            ?? $moduleItems->first();
     @endphp
     @if ($landing)
         <li data-group-label="{{ $label }}" @class(['fi-sidebar-group kent-sidebar-module', 'fi-active' => $active])>

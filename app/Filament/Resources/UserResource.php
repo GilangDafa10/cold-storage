@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\UserResource\Pages;
+use App\Filament\Support\GuardedDelete;
 use App\Models\User;
 use App\UserRole;
 use Filament\Forms;
@@ -10,6 +11,7 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 
 class UserResource extends Resource
@@ -18,13 +20,13 @@ class UserResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
 
-    protected static ?string $navigationGroup = 'Master Data';
+    protected static ?string $navigationGroup = 'Pengaturan';
 
-    protected static ?string $navigationLabel = 'User';
+    protected static ?string $navigationLabel = 'Users';
 
     protected static ?string $modelLabel = 'User';
 
-    protected static ?string $pluralModelLabel = 'User';
+    protected static ?string $pluralModelLabel = 'Users';
 
     public static function form(Form $form): Form
     {
@@ -66,6 +68,10 @@ class UserResource extends Resource
                     ->description('Peran pengguna dan kata sandi akun.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
+                        Forms\Components\Toggle::make('is_active')
+                            ->label('Akun aktif')->default(true)
+                            ->helperText('Akun nonaktif tidak dapat mengakses aplikasi.')
+                            ->disabled(fn (?User $record) => $record?->id === auth()->id()),
                         Forms\Components\Select::make('role')
                             ->label('Role')
                             ->options(collect(UserRole::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()]))
@@ -88,9 +94,11 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Daftar user')
+            ->heading('Daftar Users')
             ->emptyStateHeading('Tidak ada user sesuai pilihan')
-            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah User.')
+            ->emptyStateDescription(fn (): string => static::canCreate()
+                ? 'Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah User.'
+                : 'Coba ubah pencarian atau filter pengguna.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->searchPlaceholder('Cari user')
             ->filtersFormWidth('lg')
@@ -102,26 +110,41 @@ class UserResource extends Resource
                     ->label('Nama')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('username')
+                    ->label('Username')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('email')
+                    ->label('Email')
                     ->placeholder('—')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('role')
+                    ->label('Role')
                     ->badge()
                     ->formatStateUsing(fn (UserRole $state) => $state->label()),
+                Tables\Columns\TextColumn::make('is_active')
+                    ->label('Status')->badge()
+                    ->formatStateUsing(fn (bool $state): string => $state ? 'Aktif' : 'Nonaktif')
+                    ->color(fn (bool $state): string => $state ? 'success' : 'danger'),
+                Tables\Columns\TextColumn::make('last_activity_at')
+                    ->label('Aktivitas Terakhir')->dateTime('d/m/Y H:i')->timezone(config('app.timezone'))
+                    ->placeholder('Belum tercatat'),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->label('Tanggal Dibuat')
                     ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->timezone(config('app.timezone')),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('is_active')->label('Status')->options(['1' => 'Aktif', '0' => 'Nonaktif']),
                 Tables\Filters\SelectFilter::make('role')
                     ->options(collect(UserRole::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()])),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
                 Tables\Actions\ActionGroup::make([
-                    Tables\Actions\DeleteAction::make(),
+                    GuardedDelete::action()
+                        ->authorize(fn (): bool => static::canViewAny())
+                        ->disabled(fn (User $record): bool => ! static::canDelete($record))
+                        ->tooltip(fn (User $record): ?string => static::canDelete($record) ? null : 'Anda tidak memiliki izin menghapus akun ini.')
+                        ->before(fn (User $record) => Gate::authorize('delete', $record)),
                 ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
             ->bulkActions([
