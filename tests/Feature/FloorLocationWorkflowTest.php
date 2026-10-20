@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Filament\Pages\MoveCage;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\CageLocationMovement;
@@ -298,5 +299,76 @@ class FloorLocationWorkflowTest extends TestCase
         $location = $this->location(5);
         $this->expectException(ModelNotFoundException::class);
         Livewire::test(RoomMap::class)->set('room', 'OTHER')->call('showLocation', $location->id);
+    }
+
+    public function test_existing_rooms_mapping_preserves_barcodes_cages_and_existing_coordinates_and_is_repeatable(): void
+    {
+        $user = User::factory()->supervisor()->create();
+        $this->actingAs($user);
+        Location::create(['kode' => 'A-01-01', 'chamber' => 'A', 'baris' => '01', 'kolom' => 1, 'legacy_kode' => 'A-L1', 'kapasitas' => 1, 'status' => 'normal']);
+        $a = Location::create(['kode' => 'A-L2', 'chamber' => 'A', 'level' => '2', 'kapasitas' => 1, 'status' => 'normal']);
+        $b = Location::create(['kode' => 'B-L1', 'chamber' => 'B', 'kapasitas' => 1, 'status' => 'blocked']);
+        $test = Location::create(['kode' => 'TEST-02-01', 'chamber' => 'TEST', 'baris' => '02', 'kolom' => 1, 'kapasitas' => 1, 'status' => 'normal']);
+        $cage = $this->cage('MAP-EXISTING');
+        app(FloorLocationService::class)->place($cage->id, $a->id, $user);
+        $before = $cage->fresh()->getAttributes();
+        $this->artisan('locations:map-existing-rooms')->assertSuccessful();
+        $this->assertSame('TEST', $test->fresh()->chamber);
+        $this->assertNull($a->fresh()->kolom);
+        $this->artisan('locations:map-existing-rooms --apply')->assertSuccessful();
+        $this->assertDatabaseHas('locations', ['id' => $a->id, 'kode' => 'A-01-02', 'legacy_kode' => 'A-L2', 'chamber' => 'A', 'baris' => '01', 'kolom' => 2]);
+        $this->assertDatabaseHas('locations', ['id' => $b->id, 'kode' => 'B-01-01', 'status' => 'blocked']);
+        $this->assertDatabaseHas('locations', ['id' => $test->id, 'kode' => 'C-02-01', 'legacy_kode' => 'TEST-02-01', 'chamber' => 'C', 'baris' => '02', 'kolom' => 1]);
+        $this->assertSame($before, $cage->fresh()->getAttributes());
+        $this->assertSame(0, StockMovement::count());
+        $logs = ActivityLog::where('aksi', 'location.map')->count();
+        $this->artisan('locations:map-existing-rooms --apply')->assertSuccessful();
+        $this->assertSame($logs, ActivityLog::where('aksi', 'location.map')->count());
+    }
+
+    public function test_existing_rooms_mapping_rolls_back_if_test_and_c_coordinates_conflict(): void
+    {
+        Location::create(['kode' => 'A-L1', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);
+        Location::create(['kode' => 'C-01-01', 'chamber' => 'C', 'baris' => '01', 'kolom' => 1, 'status' => 'normal']);
+        Location::create(['kode' => 'TEST-01-01', 'chamber' => 'TEST', 'baris' => '01', 'kolom' => 1, 'status' => 'normal']);
+        $this->artisan('locations:map-existing-rooms --apply')->assertFailed();
+        $this->assertDatabaseHas('locations', ['kode' => 'A-L1', 'kolom' => null]);
+        $this->assertDatabaseHas('locations', ['kode' => 'TEST-01-01', 'chamber' => 'TEST']);
+    }
+
+    public function test_numbering_rooms_preserves_all_prior_barcodes_and_cages_and_deletes_only_unreferenced_room_four(): void
+    {
+        $user = User::factory()->supervisor()->create();
+        $this->actingAs($user);
+        $a = Location::create(['kode' => 'A-01-01', 'chamber' => 'A', 'baris' => '01', 'kolom' => 1, 'legacy_kode' => 'A-L1', 'status' => 'normal']);
+        $c = Location::create(['kode' => 'C-01-01', 'chamber' => 'C', 'baris' => '01', 'kolom' => 1, 'legacy_kode' => 'TEST-01-01', 'status' => 'normal']);
+        $four = Location::create(['kode' => '4-01-01', 'chamber' => '4', 'baris' => '01', 'kolom' => 1, 'status' => 'normal']);
+        $cage = $this->cage('NUMBER-A');
+        app(FloorLocationService::class)->place($cage->id, $a->id, $user);
+        $before = $cage->fresh()->getAttributes();
+        $this->artisan('locations:number-rooms --delete-room-four')->assertSuccessful();
+        $this->assertDatabaseHas('locations', ['id' => $four->id]);
+        $this->artisan('locations:number-rooms --delete-room-four --apply')->assertSuccessful();
+        $this->assertDatabaseMissing('locations', ['id' => $four->id]);
+        $this->assertDatabaseHas('locations', ['id' => $a->id, 'kode' => '1-01-01', 'chamber' => '1', 'legacy_kode' => 'A-L1']);
+        foreach (['A-01-01', 'A-L1', '1-01-01'] as $barcode) {
+            $this->assertSame($a->id, Location::findByBarcode($barcode)?->id);
+        }
+        foreach (['C-01-01', 'TEST-01-01', '3-01-01'] as $barcode) {
+            $this->assertSame($c->id, Location::findByBarcode($barcode)?->id);
+        }
+        $this->assertSame($before, $cage->fresh()->getAttributes());
+        $this->artisan('locations:number-rooms --delete-room-four --apply')->assertSuccessful();
+        $this->assertSame(2, Location::count());
+    }
+
+    public function test_numbering_aborts_if_room_four_contains_even_historical_cage_references(): void
+    {
+        $a = Location::create(['kode' => 'A-01-01', 'chamber' => 'A', 'baris' => '01', 'kolom' => 1, 'status' => 'normal']);
+        $four = Location::create(['kode' => '4-01-01', 'chamber' => '4', 'baris' => '01', 'kolom' => 1, 'status' => 'normal']);
+        $this->cage('NUMBER-FOUR')->update(['location_id' => $four->id, 'status' => CageStatus::OUT]);
+        $this->artisan('locations:number-rooms --delete-room-four --apply')->assertFailed();
+        $this->assertDatabaseHas('locations', ['id' => $four->id]);
+        $this->assertSame('A-01-01', $a->fresh()->kode);
     }
 }
