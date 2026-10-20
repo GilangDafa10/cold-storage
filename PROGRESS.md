@@ -1749,3 +1749,138 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Backup production sebelum schema: /tmp/cold-pda-operator-before-20261019-211737.dump (0600). Dua migration menambah users.pda_pin nullable dan pick_issues; berhasil di production serta PostgreSQL QA. Tidak mengisi PIN atau mengubah transaksi production.
 - Validasi: 148 tes fitur terkait lulus (868 assertion), mencakup sesi, akun, laporan, FIFO/override dan partial pick. Tambahan pemeriksaan normalisasi waktu UTC lulus dalam 10 tes operator (98 assertion); tes rate limit terfokus lulus (13 assertion). Tes JS antrean/jam/identitas, Pint, diff-check dan build Vite lulus. Browser QA gabungan membuktikan PIN personal, penolakan pergantian saat tugas/kiriman tersisa, laporan offline, pemulihan antrean setelah sesi dimundurkan 17 jam dan login PIN akun sama, pergantian operator, penolakan replay operator lain, serta override Admin yang menyelesaikan laporan tanpa movement stok. Kartu mobile Admin menampilkan laporan tanpa overflow. Tidak ada pageerror. Bukti: /tmp/cold-pda-operator-browser-final.log dan /tmp/cold-pda-operator-admin-browser.log.
 - Poin 3–5 disatukan untuk commit sesuai permintaan pemilik. Cache config/rute/view server diperbarui; login utama dan login PIN publik HTTP 200. PIN operator production perlu diisi Supervisor melalui Pengaturan → Users. Belum push.
+
+### Peta Kamar 3D — 20 Oktober 2026
+
+- Peta Kamar memakai viewer Three.js yang dimuat hanya pada halaman peta, dengan kontrol putar, zoom, reset, layar penuh, dan pilihan 2D. Render berjalan saat tampilan berubah, tanpa loop animasi terus-menerus; geometry/material/texture dan kontrol dilepas saat navigasi Livewire.
+- Bentuk enam kamar, ante room, dan loading dock mengikuti denah lantai 1 yang diberikan pengguna (132 × 42 m relatif). Tinggi bangunan dan ukuran cage skematis. Nomor kamar 1–6/1K–6K dikenali secara eksplisit. Kode kamar lain ditampilkan terpisah, tidak ditebak hubungannya dengan denah.
+- Lokasi, status, kapasitas, jumlah cage dan level tumpukan berasal dari database. Maksimum 12 cage ditampilkan per tumpukan untuk pratinjau; seluruh identitas cage tersedia pada drawer. Tidak menyisipkan harga ke payload untuk Forklift. Pemilihan lokasi tersedia lewat raycast 3D, grid 2D, dan daftar lokasi yang dapat digunakan dengan keyboard.
+- Data produksi masih memakai kamar A, B, TEST dan lokasi lama tanpa koordinat: tetap tersedia dalam daftar/detail. Bentuk denah tidak otomatis diisi cage dummy. Memerlukan pemetaan kamar dan koordinat fisik sebelum posisi cage nyata dapat ditampilkan pada enam kamar tersebut. Fixture cage 3D hanya dibuat di database QA terpisah.
+- Verifikasi: 11 feature tests / 49 assertions lulus; build Vite lulus; uji browser desktop dan HP 390px lulus untuk enam kamar, koordinat, tumpukan nyata, pemilihan langsung 3D, drawer, mode 2D, status blocked, dan navigasi Livewire tanpa renderer ganda maupun page error. Pemeriksaan posisi grid/pengecualian koordinat lama lulus.
+- Cek tambahan browser: layar 320px tanpa overflow, refresh Livewire mempertahankan pilihan kamar/viewer, serta fallback otomatis saat WebGL tidak tersedia tetap dapat membuka drawer cage; semua lulus tanpa page error.
+
+### Pemetaan data lokasi ke denah — 20 Oktober 2026
+
+- Atas arahan pengguna, alias A → Kamar 1, B → Kamar 2, C → Kamar 3 dikenali viewer. Data TEST diganti C. Lokasi lama A/B diberi koordinat simulasi berurutan di baris 01; koordinat yang sudah ada dipertahankan. Kode baru A/B/C–baris–kolom, barcode sebelumnya tersimpan di legacy_kode. Identitas lokasi, relasi cage, level cage, kapasitas, status, dan stok tetap.
+- Command `php artisan locations:map-existing-rooms` memberi pratinjau; `--apply` menerapkan atomik, idempotent, menolak bentrok koordinat/barcode, dan mencatat location.map. Tidak memetakan kamar lain secara otomatis.
+- Diterapkan ke database lokal setelah backup `/tmp/cold-room-mapping-before-20261020-114412.dump`: 13 lokasi diperbarui, satu lokasi A sudah terpetakan. Hasil 14/14 berkoordinat: A=5, B=5, C=4. Hash seluruh record cages sebelum/sesudah sama. Ini menggantikan catatan sebelumnya tentang data A/B/TEST yang belum bisa ditempatkan pada denah.
+- Verifikasi: 13 feature tests/63 assertions lulus termasuk barcode lama, idempotensi, rollback bentrok dan cage/stok tidak berubah; uji alias dan build Vite lulus.
+- Deploy selesai (HTTP 200). Browser publik memverifikasi seluruh 14 lokasi tampil pada peta, pilihan A/B/C memberi 5/5/4 lokasi di Kamar 1/2/3, tidak ada peringatan koordinat hilang, drawer dapat dibuka, dan tidak ada page error. Sesi verifikasi sementara telah dibersihkan.
+
+### Kejelasan visual Peta Kamar — 20 Oktober 2026
+
+- Petak kosong memakai warna biru abu, garis tepi tegas dan motif garis putus-putus; legendanya memakai kotak dengan garis yang sama. Lokasi terisi tetap memperlihatkan cage dan warna status aktual.
+- Kode lokasi menjadi label yang bisa diklik pada 3D. Pada overview HP label disembunyikan agar tidak sesak; tombol ringkasan kamar dan petunjuk mengarahkan pengguna untuk memilih kamar agar kode terlihat. Label yang berdekatan diatur dengan jarak dan garis penunjuk ke titik asal.
+- Ringkasan menunjukkan total lokasi, terisi, dan kosong sesuai kamar aktif. Tombol kamar memuat angka yang sama per kamar. Kamar tanpa data sekarang bertuliskan Belum ada lokasi, dibedakan dari koordinat yang belum diisi.
+- Sidebar detail dan drawer memakai istilah urutan tumpukan serta penjelasan Tumpukan 1 / Level 1 berada di lantai. Data lokasi/cage dan aturan operasional tidak diubah.
+- Build Vite dan 13 feature tests / 63 assertions lulus. Uji browser QA memeriksa label yang dapat diklik, lokasi kosong, ringkasan aktual, penjelasan tumpukan, drawer dan mode 2D.
+- Uji akhir browser pada 320px lulus: label tidak saling beririsan, tidak ada overflow horizontal atau page error. Lokasi kosong dan terisi tetap dapat dipilih lewat label.
+
+### Awalan nomor lokasi dan penghapusan lokasi Kamar 4 — 20 Oktober 2026
+
+- Atas instruksi pengguna, kamar A/B/C menjadi 1/2/3 dan kode mengikuti format angka murni `1-01-01`, `2-01-01`, `3-01-01`, konsisten dengan lokasi `4-01-01` yang dibuat pengguna. Nomor ID, koordinat, kapasitas dan status lokasi bertahan.
+- Command `locations:number-rooms --delete-room-four` menyediakan pratinjau; `--apply` menerapkan perubahan atomik. Menghapus lokasi kamar 4/4K hanya jika tidak direferensikan cage apa pun (termasuk historis) maupun riwayat perpindahan, menolak bentrok kode, serta mencatat log perubahan/penghapusan.
+- Barcode paling lama tetap di legacy_kode; `Location::findByBarcode` dan Scan Putaway juga mengenali kode antara A/B/C–baris–kolom setelah penomoran. Contoh A-L1, A-01-01, 1-01-01 menunjuk ID yang sama. TEST-01-01, C-01-01, 3-01-01 juga tetap dikenali.
+- Database produksi dibackup ke `/tmp/cold-number-rooms-before-20261020-121654.dump`, kemudian 14 lokasi dinomori dan 16 lokasi kosong Kamar 4 (ID 75–90) dihapus. Hasil kamar 1=5, 2=5, 3=4, tanpa koordinat kosong. Hash seluruh record cages sebelum/sesudah sama. Bangun kamar 4 tetap menjadi bagian denah dengan keterangan belum ada lokasi.
+- 15 feature tests / 80 assertions lulus, termasuk kompatibilitas barcode, idempotensi, cage tidak berubah, dan penolakan penghapusan lokasi dengan cage historis. Tidak perlu build ulang frontend karena perubahan hanya PHP/data.
+
+### Hapus daftar lokasi di bawah peta — 20 Oktober 2026
+
+- Section Daftar lokasi dihapus atas permintaan pengguna. Pemilihan lokasi melalui kode/petak peta 3D atau grid 2D; drawer detail tetap tersedia. JS dan CSS khusus daftar serta petunjuk yang merujuk daftar dibersihkan. Tidak mengubah data maupun aturan operasional.
+- Build Vite dan pemeriksaan syntax/diff lulus.
+- Browser QA lulus: section daftar tidak ada, label lokasi 3D dapat dipilih, drawer dan mode 2D tetap bekerja, serta tampilan 320px tanpa overflow/page error.
+
+### Tab desktop Peta Kamar dan Pindah Lokasi — 20 Oktober 2026
+
+- Kedua halaman memakai modifier navigasi khusus yang melepas batas lebar lama 44rem pada desktop ≥1024px. Baris tab menggunakan seluruh lebar konten, label tetap lengkap, dan dapat membungkus jika ruang desktop lebih sempit sehingga tidak memotong Pindah Lokasi atau memerlukan scroll horizontal.
+- Perilaku tab HP dan halaman lain tetap memakai gaya sebelumnya. Build Vite dan diff check lulus.
+- Browser QA lulus pada kedua halaman: 1440px (nav 1260px) dan 1024px (nav 844px) menampilkan semua tab satu baris penuh, tanpa overflow/tab terpotong. Pada 390px perilaku scroll tab lama tetap bekerja tanpa overflow halaman.
+- Koreksi arahan pengguna: tab desktop tidak dibagi rata atau direntangkan. Item memakai `flex: 0 0 auto`, mengikuti panjang teks dengan jarak normal seperti tab Inbound lainnya; container tetap tidak dibatasi 44rem agar judul terakhir tidak terpotong.
+
+### Drag peta dan visual isometrik berwarna — 20 Oktober 2026
+
+- Acuan visual dari video pengguna: gaya isometrik cerah dengan dinding tegas, lantai terang, warna aksen dan bayangan. Enam kamar memakai warna lantai berbeda, dinding biru teal, aksen area loading kuning, tepi geometri membulat, pencahayaan hangat serta pepohonan dekoratif sesuai denah. Warna petak tetap mengikuti status stok, bukan warna kamar; bentuk dan data cage tidak diubah.
+- Klik kiri tahan/geser melakukan pan mengikuti arah mouse pada bidang layar. Klik kanan tahan melakukan rotasi, scroll/cubit untuk zoom; satu jari pada layar sentuh melakukan pan. Gesture drag tidak membuka detail lokasi; klik singkat tetap memilih. Petunjuk dan cursor mengikuti perilaku baru.
+- Damping memberi perlambatan halus dan mengikuti preferensi reduced motion. Render dilanjutkan hanya selama kontrol berubah lalu berhenti saat diam; reset membuang sisa inertia supaya kembali tepat. Build dan diff/syntax checks lulus.
+- Browser QA lulus: drag kiri mengubah proyeksi titik ke kanan/bawah mengikuti pointer tanpa mengubah azimuth/polar dan tanpa memilih lokasi; drag kanan mengubah sudut; damping selesai dan frame render kembali berhenti. Drawer cage, binding pan satu jari, viewport 390px tanpa overflow, serta navigasi ulang dengan satu renderer dan tanpa page error lulus. Warna lantai dipertegas setelah tinjauan visual dan petunjuk HP disingkat.
+
+### Sudut awal peta menghadap depan — 20 Oktober 2026
+
+- Sudut kamera awal/reset berada tepat di depan gudang (offset X=0), tetap sedikit dari atas agar lantai dan cage terbaca. Berlaku saat membuka tab, memilih kamar dan reset; tidak menambah rotasi otomatis atau timer idle. Kontrol pan/rotasi manual tetap sama.
+
+### Data demo tumpukan tiga level — 20 Oktober 2026
+
+- Permintaan pengguna: contoh data untuk memperlihatkan bentuk cage sesuai level. `RoomMapLevelDemoSeeder` menambah customer/SKU/palet berpenanda DEMO, satu inbound demo, satu lokasi baru di Kamar 1 berkapasitas 3, serta 3 cage melalui CreateInboundCage dan FloorLocationService (termasuk ledger IN dan audit). Level ditentukan layanan normal, tidak diisi paksa pada renderer.
+- Seeder idempotent memakai ASN `DEMO-PETA-LEVEL`, tidak mengubah kapasitas/isi lokasi lama. Lulus pada database QA: level [1,2,3], satu lokasi, pengulangan tidak menambah duplikat dan hash cage lama tetap sama.
+- Diterapkan ke database website setelah backup `/tmp/cold-level-demo-before-20261020-133222.dump`: lokasi `1-02-01`, Z-0001 pada Level 1, Z-0002 pada Level 2, Z-0003 pada Level 3. Customer `DEMO-PETA`, SKU `DEMO-LEVEL`, masing-masing 10 dus/100 kg; jumlah cage lama tidak berubah. Tidak mengubah tarif atau invoice. Data langsung tersedia tanpa build/deploy ulang.
+- Browser publik lulus: lokasi 1-02-01 memiliki tiga instance cage dengan posisi Y berbeda, panel mengurutkan Tumpukan 3→2→1 dan drawer menampilkan ketiga identitas cage. Tidak ada page error; sesi verifikasi sementara telah dibersihkan.
+
+### Hapus tombol ringkasan per kamar — 20 Oktober 2026
+
+- Tombol kartu Kamar 1/2/3 di atas peta dihapus sesuai permintaan pengguna karena pemilihan kamar sudah tersedia melalui dropdown. Markup, pembentuk tombol di JS, dan CSS khusus tombol dibersihkan. Ringkasan total lokasi aktif tetap ada.
+
+### Legenda di bawah Detail Lokasi — 20 Oktober 2026
+
+- Legenda status beserta petunjuk/keterangan dipindahkan dari bawah kanvas ke kartu terpisah tepat di bawah Detail Lokasi dalam kolom samping. Pada HP urutannya tetap peta → detail → legenda. Tidak mengubah fungsi peta atau data.
+
+### Rangka cage, highlight pilihan dan fokus kamera — 20 Oktober 2026
+
+- Cage memakai geometri rangka besi dengan kaki, alas palet, tiang sudut dan panel kawat tiga dimensi; isi berwarna status dibuat terpisah. Geometri digabung dan instancing tetap dipakai, tanpa aset eksternal maupun perubahan data stok/level.
+- Lokasi terpilih ditandai bracket lantai dan outline volume tumpukan; rangka cage berubah hijau, label dan kartu Detail Lokasi mendapat penegasan yang sama. Warna isi/petak tetap menunjukkan status lokasi. Pilihan di grid 2D juga diberi outline.
+- Memilih kamar memfokuskan kamera ke titik-titik lokasi yang tersedia. Klik lokasi di overview membuka kamar terkait dan mendekat ke cage dengan transisi 300ms; label bangunan disembunyikan selama fokus lokasi agar tidak menutup cage. Reset tetap menghadap depan. Gesture pengguna membatalkan transisi, preferensi reduced motion dihormati, dan polling data tidak menggerakkan kamera.
+- Build, syntax dan diff checks lulus. Browser QA desktop/390px lulus: sudut depan, zoom kamar/lokasi, geometri rangka/kaki, tiga instance cage pada ketinggian berbeda, highlight terhubung, refresh kamera stabil, drawer, reset depan, pemilihan 2D, tanpa overflow/page error. Screenshot `/tmp/cold-room-cage-focus.png` dan `/tmp/cold-room-cage-mobile.png`.
+
+### Label peta tidak menutupi cage — 20 Oktober 2026
+
+- Label menampilkan kode ringkas; status muncul pada lokasi terpilih/fokus keyboard, tooltip native dan Detail Lokasi. Posisi callout memperhitungkan proyeksi volume cage, nama kamar, petunjuk kontrol dan label lainnya. Pilihan/fokus keyboard diprioritaskan, garis penunjuk berakhir di tepi label, dan batas viewport dijaga.
+- Jika area terlalu padat, kode diringkas/disembunyikan dengan petunjuk memperbesar peta; petak lokasi tetap dapat dipilih. Overview HP tetap mengarahkan pengguna memilih kamar melalui dropdown. Tidak mengubah data, model cage, jalur gudang maupun halaman Pindah Lokasi.
+- Build/syntax/diff lulus. Verifikasi helper mencakup batas 320px, cage/control avoidance, label berdekatan dan area tanpa ruang. Browser QA desktop/320px/rotasi kamera/fokus keyboard lulus tanpa label menutupi geometri cage aktual, kontrol, label lain, atau keluar viewport; drawer dan grid 2D tetap berjalan tanpa page error. Screenshot `/tmp/cold-room-labels-desktop.png`, `/tmp/cold-room-labels-mobile.png`.
+
+### Bentuk wadah mengikuti Jenis Palet — 20 Oktober 2026
+
+- Payload peta mengambil Jenis Palet dari Cage Asset permanen setiap cage (bukan menebak dari kode asset atau jenis pada siklus stok). Pallet Kayu Standar tampil sebagai papan/rangka cokelat, Pallet Plastik Food Grade sebagai dek plastik berkaki abu-abu kebiruan, dan cage besi/demo sebagai jeruji perak. Nama jenis yang belum dikenali memakai model netral; tidak ada perubahan data produksi/skema.
+- Instancing dikelompokkan berdasarkan bentuk material. Muatan dibuat netral dan skematis; warna petak tetap khusus status lokasi. Sorotan pilihan memakai outline/bracket hijau tanpa mengganti warna material. Detail tumpukan dan drawer menampilkan kode asset serta Jenis Palet aktual. Legenda menjelaskan material dan warna skematis.
+- Pengujian workflow lokasi lulus 16 tes/83 assertion, termasuk jenis asset per level, tipe siklus stok yang berbeda, fallback netral dan payload tanpa harga. Build lulus. Browser QA memverifikasi tiga bentuk/material berbeda, level aktual, desktop/390px, drawer dan 2D tanpa page error. Screenshot `/tmp/cold-room-types-desktop.png` dan `/tmp/cold-room-types-mobile.png`.
+
+### Ringkas label level di Detail Lokasi — 20 Oktober 2026
+
+- Pratinjau tumpukan pada kartu Detail Lokasi hanya menampilkan `Level 1`, `Level 2`, dan seterusnya. Kode asset/nama Jenis Palet serta paragraf penjelasan bawah dihapus dari pratinjau; informasi lengkap tetap tersedia di drawer detail. Urutan level tetap dari atas ke bawah.
+
+### Klik cage per level membuka drawer khusus — 20 Oktober 2026
+
+- Instance rangka dan muatan 3D membawa ID siklus cage sehingga klik memilih cage pada level yang benar, lalu membuka drawer khusus. Tombol ringkas `Level N` juga membuka cage yang bersangkutan untuk cage bawah yang tertutup, keyboard, HP dan mode 2D. Klik label/petak tetap memilih lokasi; tombol Lihat Detail Cage tetap membuka seluruh isi lokasi. Drag/pinch tetap dibedakan dari klik.
+- Drawer satu cage berisi kode asset, lokasi/level aktual, Jenis Palet, status, pelanggan, produk, lot, sisa stok, tanggal masuk dan expiry tanpa tarif/tagihan. Server memvalidasi hak akses serta hubungan cage dengan lokasi yang masih ditempatinya; cage yang sudah berpindah tidak dibuka berdasarkan level lama. Tidak mengubah data stok atau alur Pindah Lokasi.
+- Workflow lokasi lulus 18 tes/94 assertion. Syntax/build/diff lulus. Browser QA memverifikasi klik fisik cage atas, tombol cage bawah, pergantian drawer cage/lokasi, drag tanpa membuka drawer, sentuhan HP 390px serta mode 2D tanpa overflow/page error.
+
+### Pencarian kode cage/lokasi pada Peta Kamar — 20 Oktober 2026
+
+- Kolom Cari cage atau lokasi mencari seluruh kamar dari payload peta yang sudah dimuat, tanpa request tambahan saat mengetik. Kode parsial dan huruf besar/kecil didukung; kode persis diprioritaskan, maksimal 8 hasil dengan petunjuk mempersempit pencarian. Mencakup lokasi kosong dan cage yang sedang menempati lokasi, bukan histori cage keluar.
+- Pilih lokasi membuka kamar terkait lalu memfokuskan dan menyorot petaknya. Pilih cage melakukan hal yang sama sekaligus membuka drawer cage aktual melalui validasi server yang sudah ada. Mendukung 3D, mode 2D, sentuhan HP, Enter, navigasi panah, Escape, hapus pencarian dan hasil kosong. Polling memperbarui hasil yang masih terbuka.
+- Pemeriksaan helper lulus untuk ranking kode persis, normalisasi huruf/spasi, level cage, lokasi kosong lintas kamar, query kosong dan tidak ditemukan. Build/syntax/diff lulus. Browser QA desktop/390px lulus: pemilihan lokasi/cage lintas kamar, keyboard, hasil kosong, Escape/clear, sentuhan HP dan mode 2D tanpa overflow/page error. Screenshot `/tmp/cold-room-search-mobile.png`.
+
+### Sorotan per cage, transisi pilihan dan kedalaman tumpukan — 20 Oktober 2026
+
+- Cage yang dipilih dari klik model, pencarian atau tombol Level mendapatkan outline hijau khusus pada level aktual, bukan seluruh volume tumpukan. Tombol level aktif ditandai hijau/aria-pressed; warna material tetap dipertahankan. Pilihan lokasi tetap mempunyai bracket lantai dan outline keseluruhan; memilih detail lokasi mengembalikan sorotan lokasi.
+- Outline, posisi bracket dan ukurannya bertransisi 220ms dengan easing; pilihan pertama fade-in. Animasi hanya merender sampai selesai dan menghormati prefers-reduced-motion. Polling mempertahankan cage terpilih berdasarkan ID, lalu menghapus pilihan cage jika sudah tidak ada di lokasi tersebut.
+- Skala vertikal model diatur agar antarlevel mempunyai pemisah visual tipis, cage dasar tetap di lantai dan nomor level tetap aktual. Bayangan kontak memakai satu batch instancing; pencahayaan ambient/directional diseimbangkan, area shadow difokuskan ke kamar aktif dengan resolusi tetap 1024 agar detail jeruji/kaki lebih jelas tanpa menaikkan ukuran shadow map.
+- Build/syntax/diff lulus. Browser QA desktop/390px memverifikasi outline tepat pada pusat/tinggi cage Level 1/2/3, tombol aktif, transisi cage/lokasi, jarak antarlevel, contact shadow, polling, reduced motion, renderer berhenti saat diam, drawer, sentuhan HP dan mode 2D tanpa overflow/page error. Screenshot `/tmp/cold-room-polish-desktop.png` dan `/tmp/cold-room-polish-mobile.png`.
+
+### Tembok lebih tinggi dan permukaan objek lebih halus — 20 Oktober 2026
+
+- Tembok belakang/samping dinaikkan secara skematis dari 2,3 menjadi 5,6 unit; trim dan label kamar mengikuti tinggi baru. Sisi depan/kanan memakai cutaway 1,2 unit agar isi kamar tetap terlihat pada sudut awal.
+- Bevel arsitektur diperhalus menjadi 3 segmen. Rangka cage/palet memakai bevel kecil dengan normal melengkung, tetap digabung dan di-instancing per jenis. Roughness/metalness disesuaikan untuk hasil material yang lebih lembut. Tekstur petak dinaikkan dari 128px menjadi 512px dengan anisotropic filtering sesuai kemampuan GPU (maksimal 8).
+- Build/syntax/diff lulus. Browser QA desktop/390px memverifikasi 12 tembok tinggi di 6 kamar, tekstur 512px, geometri bevel, klik cage 3D tetap membuka drawer yang tepat, renderer berhenti saat diam dan mode 2D berjalan tanpa overflow/page error. Tampilan overview dan detail diperiksa melalui `/tmp/cold-room-walls-overview.png`, `/tmp/cold-room-walls-detail.png` dan `/tmp/cold-room-walls-mobile.png`.
+
+### Denah 2D tampak atas sesuai mockup — 20 Oktober 2026
+
+- Grid daftar diganti denah SVG enam kamar memakai footprint PLAN yang sama dengan 3D, beserta Ante Room/Loading Dock. Petak memakai baris–kolom aktual, kode lokasi, jumlah/kapasitas serta warna status. Ruang nama kamar disisihkan dari petak agar label tidak bertabrakan; font judul tetap proporsional terhadap viewport. Tidak menambahkan posisi pintu atau jalur fisik yang belum dikonfirmasi.
+- Pilih kamar melalui dropdown/nama kamar untuk fokus. Petak bisa diklik atau dipilih dengan keyboard untuk detail lokasi dan level cage. Pencarian lintas kamar membuka denah kamar terkait dan drawer cage yang sudah ada. Refresh data mempertahankan viewBox/zoom selama kamar tidak berubah.
+- Toolbar zoom/reset/fullscreen bekerja pada kedua mode. Denah mendukung drag, scroll dan pinch dua jari, membedakan drag/pinch dari klik, serta tetap berfungsi saat WebGL tidak tersedia. Observer/listener dibersihkan saat navigasi. Keterangan khusus model 3D disembunyikan di mode 2D.
+- Build/syntax/diff lulus. Browser QA desktop/390px lulus untuk enam kamar, petak aktual, detail cage, zoom/reset/pan, pencarian lintas kamar, polling, pergantian 2D–3D, tap dan keyboard tanpa overflow/page error. Browser tambahan dengan WebGL dinonaktifkan lulus fallback 2D, font judul, pinch dua jari sungguhan melalui CDP tanpa salah pilih, dan keyboard. Screenshot akhir `/tmp/cold-room-2d-final-overview.png`, `/tmp/cold-room-2d-final-room.png`, `/tmp/cold-room-2d-final-mobile.png`.
+
+### Mode 2D kartu kamar dan matriks lokasi — 20 Oktober 2026
+
+- Atas permintaan pengguna, denah bangunan pada 2D diganti overview kartu kamar. Setiap kartu menampilkan jumlah lokasi/cage, pratinjau status dan bar persentase lokasi terisi. Kamar fisik 1–6 tetap tersedia, dan chamber tambahan pada data tetap dapat diakses tanpa disembunyikan.
+- Pilih kamar membuka matriks dengan header baris/kolom aktual. Petak menampilkan status, kode, jumlah/kapasitas, bar kapasitas dan indikator jumlah level dengan kedalaman visual ringan. Kombinasi baris–kolom yang belum menjadi lokasi ditampilkan berbeda dari lokasi kosong. Ada tombol Semua kamar dan empty state untuk kamar tanpa lokasi/koordinat.
+- Pencarian, pilihan level dan drawer tetap terhubung. Kontrol +/- mengubah ukuran petak/kartu, reset mengembalikan ukuran dan scroll; matriks bisa digeser di layar kecil. Pemilihan, ukuran dan scroll dipertahankan saat refresh data, listener dibersihkan saat navigasi. Keterangan denah/objek 3D disembunyikan pada 2D; tampilan 3D tetap memakai implementasi yang ada.
+- Build/syntax/diff lulus. Browser QA desktop/390px lulus untuk kartu/angka okupansi aktual, matriks koordinat dan slot tanpa lokasi, indikator stok/level, drawer, perubahan ukuran dan reset tanpa kehilangan pilihan, kamar kosong, pencarian lintas kamar, scroll dan tap HP, polling, keyboard, perpindahan 2D–3D tanpa overflow/page error. Screenshot `/tmp/cold-room-cards-desktop.png`, `/tmp/cold-room-matrix-desktop.png`, `/tmp/cold-room-matrix-mobile.png`.

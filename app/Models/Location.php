@@ -30,6 +30,22 @@ class Location extends Model
         return sprintf('%s-%02d-%02d', strtoupper(trim($kamar)), (int) $baris, (int) $kolom);
     }
 
+    /** Barcode label lama tetap valid setelah kamar A/B/C dinomori 1/2/3. */
+    public static function findByBarcode(string $barcode): ?self
+    {
+        $location = static::where(fn ($q) => $q->where('kode', $barcode)->orWhere('legacy_kode', $barcode))->first();
+        if ($location) {
+            return $location;
+        }
+        if (preg_match('/^([ABC])(-\d{2}-\d{2})$/', $barcode, $parts)) {
+            $code = ['A' => '1', 'B' => '2', 'C' => '3'][$parts[1]].$parts[2];
+
+            return static::where('kode', $code)->first();
+        }
+
+        return null;
+    }
+
     /**
      * Urutan alami kamar -> baris -> level. Kolom-kolom ini string, jadi
      * ORDER BY biasa mengurutkan "10" sebelum "2" (dan "10K" sebelum "4K"):

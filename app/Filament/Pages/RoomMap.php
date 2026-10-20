@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Cage;
 use App\Models\Location;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,6 +22,8 @@ class RoomMap extends Page
 
     public ?int $selectedLocationId = null;
 
+    public ?int $selectedCageId = null;
+
     public static function canAccess(): bool
     {
         return auth()->user()?->role?->canScanPutaway() ?? false;
@@ -28,7 +31,7 @@ class RoomMap extends Page
 
     public function mount(): void
     {
-        $this->room = Location::orderBy('chamber')->value('chamber') ?? '';
+        $this->room = ''; // Empty selection shows the entire warehouse.
     }
 
     #[Computed]
@@ -40,19 +43,65 @@ class RoomMap extends Page
     #[Computed]
     public function locations(): Collection
     {
-        return Location::where('chamber', $this->room)->withCount('occupyingCages')->naturalOrder()->get();
+        return Location::query()->when($this->room !== '', fn ($q) => $q->where('chamber', $this->room))
+            ->withCount('occupyingCages')
+            ->with(['occupyingCages' => fn ($q) => $q->select('id', 'location_id', 'stack_position', 'cage_asset_id')
+                ->with('cageAsset.palletType:id,nama')])
+            ->naturalOrder()->get();
+    }
+
+    #[Computed]
+    public function mapData(): array
+    {
+        return $this->locations->map(fn (Location $location): array => [
+            'id' => $location->id,
+            'code' => $location->kode,
+            'room' => $location->chamber,
+            'row' => (int) $location->baris,
+            'column' => (int) $location->kolom,
+            'count' => $location->occupying_cages_count,
+            'capacity' => $location->kapasitas,
+            'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->occupying_cages_count) ? 'full' : ($location->occupying_cages_count ? 'occupied' : 'empty')),
+            'levels' => $location->occupyingCages->pluck('stack_position')->filter(fn ($level) => $level > 0)->map(fn ($level) => (int) $level)->values()->all(),
+            'cages' => $location->occupyingCages->map(fn ($cage): array => [
+                'id' => $cage->id,
+                'level' => (int) $cage->stack_position,
+                'code' => $cage->cageAsset?->kode,
+                'type' => $cage->cageAsset?->palletType?->nama,
+                'shape' => $cage->cageAsset?->palletType?->mapShape() ?? 'neutral',
+            ])->values()->all(),
+        ])->all();
     }
 
     #[Computed]
     public function selectedLocation(): ?Location
     {
-        return $this->selectedLocationId ? Location::with(['occupyingCages' => fn ($q) => $q->with(['cageAsset', 'product', 'customer'])->orderByDesc('stack_position')->orderByDesc('placed_at')->orderByDesc('id')])->find($this->selectedLocationId) : null;
+        return $this->selectedLocationId ? Location::with(['occupyingCages' => fn ($q) => $q->with(['cageAsset.palletType', 'product', 'customer'])->orderByDesc('stack_position')->orderByDesc('placed_at')->orderByDesc('id')])->find($this->selectedLocationId) : null;
     }
 
     public function showLocation(int $id): void
     {
         abort_unless(static::canAccess(), 403);
-        $this->selectedLocationId = Location::where('chamber', $this->room)->findOrFail($id)->id;
+        $this->selectedLocationId = Location::query()->when($this->room !== '', fn ($q) => $q->where('chamber', $this->room))->findOrFail($id)->id;
+        $this->selectedCageId = null;
+        unset($this->selectedLocation, $this->selectedCage);
+        $this->dispatch('open-modal', id: 'room-location-detail');
+    }
+
+    #[Computed]
+    public function selectedCage(): ?Cage
+    {
+        return $this->selectedCageId ? $this->selectedLocation?->occupyingCages->firstWhere('id', $this->selectedCageId) : null;
+    }
+
+    public function showCage(int $locationId, int $cageId): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $location = Location::query()->when($this->room !== '', fn ($q) => $q->where('chamber', $this->room))->findOrFail($locationId);
+        $cage = $location->occupyingCages()->findOrFail($cageId);
+        $this->selectedLocationId = $location->id;
+        $this->selectedCageId = $cage->id;
+        unset($this->selectedLocation, $this->selectedCage);
         $this->dispatch('open-modal', id: 'room-location-detail');
     }
 

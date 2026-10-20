@@ -73,6 +73,7 @@ class ActivityLogger
             'invoicing.review_exit' => 'Tinjau Tagihan Setelah Koreksi Keluar',
             'location.move' => 'Pindah Lokasi Cage',
             'location.map' => 'Petakan Lokasi Lantai',
+            'location.delete' => 'Hapus Lokasi',
             'invoicing.generate' => 'Generate Invoice',
             'invoicing.ubah_status' => 'Ubah Status Invoice',
             'maintenance.reconcile_inbound' => 'Rekonsiliasi Status Inbound Lama',

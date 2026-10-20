@@ -227,7 +227,7 @@ class ScanPutaway extends Page
 
     protected function handleLocationScan(string $value): void
     {
-        $location = Location::where(fn ($q) => $q->where('kode', $value)->orWhere('legacy_kode', $value))->first();
+        $location = Location::findByBarcode($value);
 
         if (! $location) {
             $this->feedback('error', 'Barcode lokasi tidak ditemukan.');

@@ -1,0 +1,642 @@
+import { placeLabel } from './room-map-labels';
+import { RoomMap2D } from './room-map-2d';
+import { searchMap } from './room-map-search';
+import { createCageGeometry, CAGE_STYLES } from './room-map-cage';
+import { PLAN, roomNumber, roomLabel, mapped, placeLocations } from './room-map-layout';
+
+const ROOM_COLORS = { 1: ['#8db9dd','#416b8b'], 2: ['#96c9ae','#397755'], 3: ['#baa5d9','#736094'], 4: ['#e0bb82','#a97b3e'], 5: ['#90ccc2','#3d8278'], 6: ['#d9a5b4','#a2687d'] };
+const TONES = { empty: '#dce5ec', occupied: '#438566', full: '#d7a74d', blocked: '#b9565f' };
+const LABELS = { empty: 'Kosong', occupied: 'Terisi', full: 'Penuh', blocked: 'Diblokir' };
+const node = (tag, text, className) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; };
+
+class RoomMap extends HTMLElement {
+    connectedCallback() {
+        if (this.active) return;
+        this.active = true;
+        this.abort = new AbortController();
+        this.mode = '3d';
+        this.selectedRoom = '';
+        this.locations = [];
+        this.pickables = [];
+        this.q = selector => this.querySelector(selector);
+        const on = (el, event, fn) => el.addEventListener(event, fn, { signal: this.abort.signal });
+        this.floorMap = new RoomMap2D(this.q('[data-grid]'), {onLocation:location => this.selectLocation(location), onRoom:room => this.chooseRoom(room), colors:ROOM_COLORS});
+        this.source = this.parentElement.querySelector('[data-room-map-source]');
+        this.readData();
+        this.observer = new MutationObserver(() => this.readData());
+        this.observer.observe(this.source, { childList: true, characterData: true, subtree: true });
+        const search = this.q('[data-map-search]'), input = this.q('[data-search-input]');
+        on(input, 'input', () => this.updateSearch());
+        on(input, 'focus', () => this.updateSearch());
+        on(search, 'submit', e => { e.preventDefault(); const match = searchMap(this.locations, input.value)[0]; if (match) this.pickSearchResult(match); else this.updateSearch(); });
+        on(search, 'keydown', e => {
+            if (e.key === 'Escape') { e.preventDefault(); this.closeSearch(); input.focus(); this.closeSearch(); return; }
+            if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+            const buttons = [...this.q('[data-search-results]').querySelectorAll('button')];
+            if (!buttons.length || this.q('[data-search-results]').hidden) return;
+            e.preventDefault();
+            const current = buttons.indexOf(document.activeElement);
+            const next = current < 0 ? (e.key === 'ArrowDown' ? 0 : buttons.length - 1)
+                : (current + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+            buttons[next].focus();
+        });
+        on(this.q('[data-search-clear]'), 'click', () => { input.value = ''; this.updateSearch(); input.focus(); });
+        on(document, 'pointerdown', e => { if (!search.contains(e.target)) this.closeSearch(); });
+        on(this.q('[data-room-select]'), 'change', e => this.chooseRoom(e.target.value));
+        for (const button of this.querySelectorAll('[data-mode]')) on(button, 'click', () => this.setMode(button.dataset.mode));
+        for (const button of this.querySelectorAll('[data-zoom]')) on(button, 'click', () => this.zoom(button.dataset.zoom === 'in' ? 1.25 : .8));
+        on(this.q('[data-reset]'), 'click', () => this.reset());
+        on(this.q('[data-fullscreen]'), 'click', async () => {
+            try { if (document.fullscreenElement) await document.exitFullscreen(); else await this.q('.wms-room-panel').requestFullscreen(); } catch { this.status('Perangkat tidak mendukung layar penuh. Gunakan tombol zoom.'); }
+        });
+        on(this.q('[data-open-detail]'), 'click', () => this.openDetail());
+        this.load3d();
+    }
+
+    closeSearch() {
+        this.q('[data-search-results]').hidden = true;
+        this.q('[data-search-input]').setAttribute('aria-expanded', 'false');
+    }
+
+    updateSearch() {
+        const input = this.q('[data-search-input]'), results = this.q('[data-search-results]');
+        const matches = searchMap(this.locations, input.value);
+        results.replaceChildren();
+        this.q('[data-search-clear]').hidden = !input.value;
+        if (!input.value.trim()) { this.closeSearch(); this.q('[data-search-status]').textContent = ''; return; }
+        for (const match of matches.slice(0,8)) {
+            const button = node('button'); button.type = 'button';
+            button.append(node('strong', match.code), node('span', `${roomLabel(match.location.room)} · ${match.cage ? `${match.location.code} · Level ${match.cage.level || '—'}` : 'Lokasi'}`));
+            button.addEventListener('click', () => this.pickSearchResult(match));
+            results.append(button);
+        }
+        if (!matches.length) results.append(node('p', 'Tidak ditemukan di lokasi penyimpanan.'));
+        if (matches.length > 8) results.append(node('p', 'Menampilkan 8 hasil. Ketik kode lebih lengkap.'));
+        this.q('[data-search-status]').textContent = `${matches.length} hasil ditemukan.`;
+        results.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+    }
+
+    pickSearchResult(match) {
+        const location = this.locations.find(item => item.id === match.location.id);
+        if (!location) { this.updateSearch(); return; }
+        this.closeSearch();
+        if (this.selectedRoom !== location.room) this.chooseRoom(location.room);
+        this.selectLocation(location);
+        this.q('[data-search-status]').textContent = `${match.code} dipilih di ${location.code}.`;
+        if (match.cage) this.openDetail(match.cage.id);
+    }
+
+    async openDetail(cageId = null) {
+        if (!this.selected || this.detailBusy) return;
+        this.selectCage(cageId);
+        this.detailBusy = true;
+        this.q('[data-open-detail]').disabled = true;
+        try {
+            const component = window.Livewire.find(this.closest('[wire\\:id]').getAttribute('wire:id'));
+            if (cageId) await component.call('showCage', this.selected.id, cageId);
+            else await component.call('showLocation', this.selected.id);
+        } catch {
+            this.selectCage(null);
+            this.status('Detail belum dapat dibuka. Data mungkin sudah berubah; muat ulang peta lalu coba lagi.');
+        } finally {
+            this.detailBusy = false;
+            if (this.isConnected) this.q('[data-open-detail]').disabled = false;
+        }
+    }
+
+    disconnectedCallback() {
+        this.active = false;
+        this.abort?.abort();
+        this.floorMap?.dispose();
+        this.observer?.disconnect();
+        this.resizeObserver?.disconnect();
+        cancelAnimationFrame(this.frame);
+        this.frame = 0;
+        this.controls?.dispose();
+        this.clearScene();
+        this.renderer?.dispose();
+        this.renderer?.forceContextLoss();
+        this.q('[data-canvas]')?.replaceChildren();
+        this.renderer = null;
+        this.ready = false;
+    }
+
+    readData() {
+        const json = this.source.textContent.trim();
+        if (json === this.lastData) return;
+        try { this.locations = JSON.parse(json); } catch { this.status('Data peta belum tersedia. Muat ulang halaman.'); return; }
+        this.lastData = json;
+        this.updateOptions();
+        this.updateViews();
+        if (this.selected) this.selectLocation(this.locations.find(l => l.id === this.selected.id), { focus: false });
+        if (this.ready) this.buildScene(false);
+        if (!this.q('[data-search-results]').hidden) this.updateSearch();
+    }
+
+    updateOptions() {
+        const select = this.q('[data-room-select]');
+        const values = [...new Set(this.locations.map(l => l.room))].sort((a,b) => a.localeCompare(b, 'id', { numeric: true }));
+        for (const room of PLAN) if (!values.some(value => roomNumber(value) === room.number)) values.push(`${room.number}K`);
+        select.replaceChildren(new Option('Semua kamar', ''), ...values.map(value => new Option(`${roomLabel(value)}${this.locations.some(l => l.room === value) ? '' : ' · belum ada data'}`, value)));
+        if (!values.includes(this.selectedRoom)) this.selectedRoom = '';
+        select.value = this.selectedRoom;
+    }
+
+    visibleLocations() { return this.locations.filter(l => !this.selectedRoom || l.room === this.selectedRoom); }
+
+    chooseRoom(value) {
+        this.selectedRoom = value;
+        this.q('[data-room-select]').value = value;
+        this.selectLocation(null);
+        this.updateViews();
+        if (this.ready) this.buildScene(true, true);
+    }
+
+    updateViews() {
+        const items = this.visibleLocations();
+        const missing = items.filter(l => !mapped(l)).length;
+        const unknown = !this.selectedRoom && items.some(l => roomNumber(l.room) === null);
+        const notice = this.q('[data-unmapped-note]');
+        notice.hidden = !missing && !unknown;
+        notice.textContent = [missing ? `${missing} lokasi belum memiliki koordinat baris–kolom.` : '', unknown ? 'Kode kamar pada data belum seluruhnya cocok dengan Kamar 1–6 di denah. Pilih kamar tersebut untuk melihat petanya secara terpisah.' : '', 'Lokasi tanpa koordinat belum dapat ditampilkan pada peta. Lengkapi koordinat lokasi terlebih dahulu.'].filter(Boolean).join(' ');
+        this.updateGrid();
+        this.updateOverview();
+    }
+
+    updateOverview() {
+        const items = this.visibleLocations();
+        const occupied = items.filter(l => l.count > 0).length;
+        const total = this.q('[data-map-totals]');
+        if (total) total.textContent = `${items.length} lokasi · ${occupied} terisi · ${items.length - occupied} kosong`;
+
+    }
+
+    updateGrid() {
+        this.floorMap.update(this.locations,this.selectedRoom,this.selected?.id);
+    }
+
+    selectLocation(location, { focus = true } = {}) {
+        if (location && focus && this.mode === '3d' && this.selectedRoom !== location.room) {
+            this.chooseRoom(location.room);
+            this.selectLocation(location);
+            return;
+        }
+        if (focus || location?.id !== this.selected?.id) this.selectedCageId = null;
+        if (!location?.cages?.some(cage => cage.id === this.selectedCageId)) this.selectedCageId = null;
+        if (!location) this.locationFocused = false;
+        this.selected = location || null;
+        this.q('[data-detail-title]').textContent = location?.code || 'Pilih titik lantai';
+        this.q('[data-detail-help]').textContent = location ? `${roomLabel(location.room)}${mapped(location) ? ` · Baris ${String(location.row).padStart(2,'0')} · Kolom ${String(location.column).padStart(2,'0')}` : ' · Belum dipetakan'}` : 'Klik kode atau petak lokasi pada peta untuk melihat detail cage.';
+        this.q('[data-detail-content]').hidden = !location;
+        if (location) {
+            this.q('[data-detail-tone]').textContent = LABELS[location.tone]; this.q('[data-detail-tone]').dataset.tone = location.tone;
+            this.q('[data-detail-count]').textContent = `${location.count} / ${location.capacity ?? '∞'} cage`;
+            const stack = this.q('[data-stack]'); stack.replaceChildren();
+            for (const level of [...location.levels].sort((a,b) => b-a).slice(0,12)) {
+                const cage = location.cages?.find(cage => cage.level === level);
+                const tile = node(cage ? 'button' : 'div', `Level ${level}`, 'wms-room-stack-tile'); tile.dataset.tone = location.tone;
+                if (cage) {
+                    tile.type = 'button';
+                    tile.dataset.cageId = cage.id;
+                    tile.setAttribute('aria-pressed', String(cage.id === this.selectedCageId));
+                    tile.setAttribute('aria-label', `Lihat cage ${cage.code || ''} Level ${level}`);
+                    tile.addEventListener('click', () => this.openDetail(cage.id));
+                }
+                stack.append(tile);
+            }
+        }
+        for (const label of this.querySelectorAll('[data-map-location]')) label.setAttribute('aria-pressed', String(Number(label.dataset.mapLocation) === location?.id));
+        this.q('.wms-room-detail').classList.toggle('has-selection', !!location);
+        this.floorMap.selectedId=location?.id ?? null;
+        if (location && focus && this.mode === '2d') this.floorMap.reveal(location.id);
+        for (const button of this.querySelectorAll('[data-grid-location]')) button.setAttribute('aria-pressed', String(Number(button.dataset.gridLocation) === location?.id));
+        if (this.ready) {
+            const point = this.points?.find(point => point.location.id === location?.id);
+            if (point) {
+                this.showHighlight(point, focus);
+                if (focus && this.mode === '3d') this.focusLocation(point);
+            } else this.clearHighlight();
+            this.updateRoomLabels();
+            this.render();
+        }
+    }
+
+    selectCage(cageId) {
+        this.selectedCageId = this.selected?.cages?.some(cage => cage.id === cageId) ? cageId : null;
+        for (const button of this.querySelectorAll('[data-cage-id]')) button.setAttribute('aria-pressed', String(Number(button.dataset.cageId) === this.selectedCageId));
+        const point = this.points?.find(point => point.location.id === this.selected?.id);
+        if (this.ready && point) { this.showHighlight(point); this.render(); }
+    }
+
+    clearHighlight() {
+        this.highlight?.removeFromParent();
+        this.highlight?.traverse(item => { item.geometry?.dispose(); item.material?.dispose(); });
+        this.highlight = null;
+        this.highlightTween = null;
+        this.highlightKey = null;
+    }
+
+    showHighlight(point, animate = true) {
+        const T = this.THREE, size = point.size;
+        const cage = point.location.cages?.find(cage => cage.id === this.selectedCageId && cage.level > 0);
+        const key = `${point.location.id}:${cage?.id || ''}:${size}:${point.location.levels.join(',')}`;
+        if (this.highlightKey === key) return;
+        this.highlightKey = key;
+        const fresh = !this.highlight;
+        if (fresh) {
+            this.highlight = new T.Group();
+            const floor = new T.Group(); floor.name = 'location-brackets'; floor.position.y = .3;
+            const material = new T.MeshBasicMaterial({color:'#078354',transparent:true,opacity:0});
+            for (const x of [-1,1]) for (const z of [-1,1]) {
+                const a = new T.Mesh(new T.BoxGeometry(.36,.08,.045),material);
+                a.position.set(x*.56,.06,z*.72); floor.add(a);
+                const b = new T.Mesh(new T.BoxGeometry(.045,.08,.36),material);
+                b.position.set(x*.72,.06,z*.56); floor.add(b);
+            }
+            const box = new T.BoxGeometry(1,1,1);
+            const outline = new T.LineSegments(new T.EdgesGeometry(box), new T.LineBasicMaterial({color:'#07965f',transparent:true,opacity:0,depthTest:false,depthWrite:false}));
+            box.dispose(); outline.name = 'selection-outline'; outline.renderOrder = 3;
+            this.highlight.add(floor,outline); this.scene.add(this.highlight);
+        }
+        const floor = this.highlight.getObjectByName('location-brackets'), outline = this.highlight.getObjectByName('selection-outline');
+        const height = cage ? size*.7*.96 : Math.max(.4,...point.location.levels.map(level => level*size*.7+.05));
+        const centerY = cage ? .3+(cage.level-1)*size*.7+size*.7*.92/2 : height/2+.3;
+        const destination = new T.Vector3(point.x,0,point.z), floorScale = new T.Vector3(size,1,size);
+        const outlinePosition = new T.Vector3(0,centerY,0), outlineScale = new T.Vector3(size*(cage ? .9 : 1.04),height,size*(cage ? .9 : 1.04));
+        this.highlight.userData = {cageId:cage?.id || null,level:cage?.level || null,locationId:point.location.id};
+        if (fresh) { this.highlight.position.copy(destination); floor.scale.copy(floorScale); outline.position.copy(outlinePosition); outline.scale.copy(outlineScale); }
+        this.highlightTween = {
+            position:this.highlight.position.clone(),destination,floorStart:floor.scale.clone(),floorScale,
+            outlineStart:outline.position.clone(),outlinePosition,scaleStart:outline.scale.clone(),outlineScale,
+            opacity:floor.children[0].material.opacity,start:performance.now(),duration:220,
+        };
+        if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.animateHighlight(1);
+    }
+
+    animateHighlight(progress) {
+        const tween = this.highlightTween;
+        if (!tween || !this.highlight) return;
+        const ease = 1-Math.pow(1-progress,3);
+        const floor = this.highlight.getObjectByName('location-brackets'), outline = this.highlight.getObjectByName('selection-outline');
+        this.highlight.position.lerpVectors(tween.position,tween.destination,ease);
+        floor.scale.lerpVectors(tween.floorStart,tween.floorScale,ease);
+        outline.position.lerpVectors(tween.outlineStart,tween.outlinePosition,ease);
+        outline.scale.lerpVectors(tween.scaleStart,tween.outlineScale,ease);
+        floor.children[0].material.opacity = tween.opacity+(1-tween.opacity)*ease;
+        outline.material.opacity = floor.children[0].material.opacity*.9;
+        if (progress >= 1) this.highlightTween = null;
+    }
+
+    focusLocation(point) {
+        const T = this.THREE, radius = Math.max(point.size,2.5);
+        const height = Math.max(3,...point.location.levels.map(level => level*point.size*.7+.6));
+        const bounds = new T.Box3(new T.Vector3(point.x-radius,0,point.z-radius),new T.Vector3(point.x+radius,height,point.z+radius));
+        this.locationFocused = true;
+        this.fitView(bounds, this.camera.position.clone().sub(this.controls.target).normalize(), true);
+    }
+
+    updateRoomLabels() {
+        this.scene?.traverse(item => { if (item.isSprite) item.visible = !this.locationFocused; });
+    }
+
+    status(text = '') { this.q('[data-status]').textContent = text; this.q('[data-status]').hidden = !text; }
+
+    async load3d() {
+        try {
+            const [T, { OrbitControls }, { RoundedBoxGeometry }, { mergeGeometries }] = await Promise.all([import('three'), import('three/addons/controls/OrbitControls.js'), import('three/addons/geometries/RoundedBoxGeometry.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
+            if (!this.active) return;
+            this.THREE = T;
+            this.RoundedBoxGeometry = RoundedBoxGeometry;
+            this.mergeGeometries = mergeGeometries;
+            this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+            this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+            this.renderer.setClearColor('#f2f5fa', 1);
+            this.renderer.toneMapping = T.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.12;
+            this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+            this.renderer.domElement.setAttribute('aria-label', 'Peta kamar 3D interaktif');
+            this.q('[data-canvas]').append(this.renderer.domElement);
+            this.scene = new T.Scene();
+            this.camera = new T.PerspectiveCamera(38, 1, .1, 2000);
+            this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+            this.controls.maxPolarAngle = Math.PI * .47;
+            this.controls.minDistance = 8; this.controls.maxDistance = 420;
+            this.controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
+            this.controls.touches = { ONE: T.TOUCH.PAN, TWO: T.TOUCH.DOLLY_PAN };
+            this.controls.screenSpacePanning = true;
+            this.controls.panSpeed = 1;
+            this.controls.rotateSpeed = .65;
+            this.controls.enableDamping = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            this.controls.dampingFactor = .16;
+            this.controls.addEventListener('change', () => this.render());
+            this.controls.addEventListener('start', () => { this.cameraTween = null; });
+            const canvas = this.renderer.domElement;
+            canvas.addEventListener('pointerdown', e => {
+                this.pointerStart = e.isPrimary && e.button === 0 ? { x:e.clientX,y:e.clientY,moved:false } : null;
+                canvas.classList.add('is-dragging');
+            }, {signal:this.abort.signal});
+            canvas.addEventListener('pointermove', e => { if(this.pointerStart && Math.hypot(e.clientX-this.pointerStart.x,e.clientY-this.pointerStart.y)>6)this.pointerStart.moved=true; }, {signal:this.abort.signal});
+            canvas.addEventListener('pointercancel', () => { this.pointerStart=null;canvas.classList.remove('is-dragging'); }, {signal:this.abort.signal});
+            canvas.addEventListener('pointerup', e => {
+                const gesture=this.pointerStart;this.pointerStart=null;canvas.classList.remove('is-dragging');
+                if (!gesture || gesture.moved || !e.isPrimary || e.button!==0 || Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>6) return;
+                const rect = canvas.getBoundingClientRect(); const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),this.camera);
+                const hit=ray.intersectObjects(this.pickables)[0]; if(!hit)return;
+                const target=hit.object.userData.locations?.[hit.instanceId];
+                const cageId=hit.object.userData.cageIds?.[hit.instanceId];
+                if(target){this.selectLocation(target);if(cageId)this.openDetail(cageId);} else if(hit.object.userData.room)this.chooseRoom(hit.object.userData.room);
+            }, {signal:this.abort.signal});
+            canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.failed=true; this.setMode('2d'); this.status('Tampilan 3D terhenti. Lokasi tetap tersedia dalam mode 2D.'); }, {signal:this.abort.signal});
+            this.ready = true;
+            this.resizeObserver = new ResizeObserver(() => this.resize());
+            this.resizeObserver.observe(this.q('[data-stage]'));
+            this.buildScene(true); this.resize(); this.status();
+        } catch (error) {
+            if (!this.active) return;
+            this.failed = true;
+            this.controls?.dispose(); this.clearScene(); this.renderer?.dispose(); this.renderer = null; this.ready=false;
+            this.setMode('2d'); this.status('Perangkat ini belum mendukung 3D. Peta 2D dan detail lokasi tetap tersedia.');
+        }
+    }
+
+    clearScene() {
+        this.cageFrames = [];
+        this.highlight = null;
+        this.highlightTween = null;
+        this.highlightKey = null;
+        if (!this.scene) return;
+        const geometries=new Set(),materials=new Set(),textures=new Set();
+        this.scene.traverse(o => { if(o.geometry)geometries.add(o.geometry); for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.add(m);if(m.map)textures.add(m.map);} if(o.isInstancedMesh)o.dispose(); if(o.isLight)o.dispose?.(); });
+        geometries.forEach(g=>g.dispose()); materials.forEach(m=>m.dispose()); textures.forEach(t=>t.dispose()); this.scene.clear();
+    }
+
+    buildScene(resetView, animate = false) {
+        const T=this.THREE; this.clearScene(); this.pickables=[]; this.points=[];
+        this.scene.add(new T.HemisphereLight(0xffffff,0x9aafc5,1.8)); const sun=new T.DirectionalLight(0xfff7e8,2.4); sun.position.set(-30,100,60); sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-100,right:100,top:100,bottom:-100,near:1,far:300});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;this.scene.add(sun);
+        const box=(x,y,z,w,h,d,color)=>{const mesh=new T.Mesh(new this.RoundedBoxGeometry(w,h,d,3,Math.min(.18,h*.2,w*.04,d*.04)),new T.MeshStandardMaterial({color,roughness:.65}));mesh.position.set(x,y,z);mesh.receiveShadow=true;mesh.castShadow=h>1;this.scene.add(mesh);return mesh;};
+        const label=(text,x,y,z,width,color='#07513d')=>{
+            const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const c=canvas.getContext('2d');c.fillStyle=color;c.beginPath();c.roundRect(0,0,512,96,18);c.fill();c.fillStyle='#fff';c.font='600 44px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,256,50,490);
+            const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+            const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false}));sprite.position.set(x,y,z);sprite.scale.set(width,width*96/512,1);sprite.renderOrder=2;this.scene.add(sprite);
+        };
+        let rooms;
+        if(this.selectedRoom){const physical=PLAN.find(r=>r.number===roomNumber(this.selectedRoom));rooms=[{...(physical||{x:0,z:0,width:36,depth:28}),key:this.selectedRoom}];}
+        else rooms=PLAN.map(r=>({...r,key:this.locations.find(l=>roomNumber(l.room)===r.number)?.room||`${r.number}K`}));
+        if (this.selectedRoom) {
+            const room = rooms[0], extent = Math.max(room.width,room.depth)*.85;
+            sun.target.position.set(room.x,0,room.z);sun.position.set(room.x-30,100,room.z+60);
+            Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});this.scene.add(sun.target);
+        }
+        if(!this.selectedRoom){
+            box(0,-.7,7,141,1,76,'#d6e1ec'); box(0,-.1,15,48,.3,12,'#eff3f7');
+            for(const x of [-16,16]){box(x,.05,3,16,.5,12,'#f8e4b9');label('Ante Room',x,1,3,12,'#a07735');}
+            box(0,.05,3,16,.5,12,'#f7edcc');label('Loading Dock',0,1,15,19,'#3f6783');
+            for(const x of [-24,-8,8,24])box(x,1.1,3,.4,2,12,'#e4eae6');
+            box(0,.6,-24,48,2,6,'#526f88');
+            for(const x of [-24,24])box(x,.12,15,.3,.12,12,'#e6ae2d');
+            // Front loading bays are architectural markers, not live vehicle data.
+            for(let x=-20;x<=20;x+=8){
+                box(x,-.02,29,5.5,.12,15,'#f7f9fc');
+                box(x-2.8,.07,29,.2,.1,15,'#dca523');box(x+2.8,.07,29,.2,.1,15,'#dca523');
+                box(x,.07,36,5.5,.1,.25,'#dca523');
+            }
+            // Landscaping follows the architectural reference; it carries no stock data.
+            const trunkGeometry=new T.CylinderGeometry(.3,.4,1.8,10), canopyGeometry=new T.SphereGeometry(1.7,18,14);
+            const trunkMaterial=new T.MeshStandardMaterial({color:'#967454',roughness:.9}), canopyMaterial=new T.MeshStandardMaterial({color:'#3b9b65',roughness:.8});
+            for(const [x,z] of [[-69,-14],[-69,14],[-58,39],[58,39],[69,-14],[69,14]]){
+                const trunk=new T.Mesh(trunkGeometry,trunkMaterial);trunk.position.set(x,.5,z);trunk.castShadow=true;this.scene.add(trunk);
+                const canopy=new T.Mesh(canopyGeometry,canopyMaterial);canopy.position.set(x,2.7,z);canopy.scale.set(1,1.15,1);canopy.castShadow=true;this.scene.add(canopy);
+            }
+        }
+        for(const room of rooms){
+            const locations=this.locations.filter(l=>l.room===room.key);
+            const [floorColor,accent]=ROOM_COLORS[room.number||roomNumber(room.key)]||['#dce5ef','#416b8b'];
+            const floor=box(room.x,-.05,room.z,room.width,.3,room.depth,floorColor);floor.userData.room=room.key;this.pickables.push(floor);
+            const wallHeight = 5.6;
+            const rearWall = box(room.x,.1+wallHeight/2,room.z-room.depth/2,room.width,wallHeight,.45,'#264d63');
+            const sideWall = box(room.x-room.width/2,.1+wallHeight/2,room.z,.45,wallHeight,room.depth,'#305b70');
+            rearWall.userData.kind = sideWall.userData.kind = 'room-wall';
+            // Front/right walls are cut away so stock remains visible from the default view.
+            box(room.x+room.width/2,.7,room.z,.4,1.2,room.depth,'#e0e9f0');
+            const front=room.z+room.depth/2;box(room.x-room.width*.3,.7,front,room.width*.4,1.2,.4,'#e0e9f0');box(room.x+room.width*.3,.7,front,room.width*.4,1.2,.4,'#e0e9f0');
+            box(room.x,.1+wallHeight,room.z-room.depth/2,room.width,.16,.5,accent);
+            label(roomLabel(room.key),room.x,wallHeight+1.2,room.z-room.depth/2+2.5,Math.min(room.width*.7,18),accent);
+            this.points.push(...placeLocations(locations,room));
+            if(!locations.some(mapped))label(locations.length ? 'Koordinat belum diisi' : 'Belum ada lokasi',room.x,.4,room.z,Math.min(room.width*.65,17),'#70869c');
+        }
+        const matrix=new T.Matrix4(),position=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3();
+        for(const [tone,color] of Object.entries(TONES)){
+            const points=this.points.filter(p=>p.location.tone===tone);if(!points.length)continue;
+            const tileCanvas=document.createElement('canvas');tileCanvas.width=512;tileCanvas.height=512;
+            const tile=tileCanvas.getContext('2d');tile.scale(4,4);tile.fillStyle=tone==='empty'?'#e4edf4':color;tile.fillRect(0,0,128,128);
+            tile.strokeStyle=tone==='empty'?'#526d83':'#3b5949';tile.lineWidth=9;tile.strokeRect(5,5,118,118);
+            if(tone==='empty'){tile.setLineDash([9,7]);tile.lineWidth=3;tile.strokeRect(21,21,86,86);}
+            const tileTexture=new T.CanvasTexture(tileCanvas);tileTexture.colorSpace=T.SRGBColorSpace;
+            tileTexture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
+            const floors=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({map:tileTexture}),points.length);floors.userData.locations=points.map(p=>p.location);
+            points.forEach((p,i)=>{matrix.compose(position.set(p.x,.2,p.z),rotation,scale.set(p.size*1.15,.18,p.size*1.15));floors.setMatrixAt(i,matrix);});floors.instanceMatrix.needsUpdate=true;floors.receiveShadow=true;this.scene.add(floors);this.pickables.push(floors);
+        }
+        // Batch by physical type rather than status: the floor alone communicates status.
+        const createPalletLoad = () => {
+            const boxes = [];
+            for (const x of [-.2,.2]) for (const z of [-.2,.2]) for (const y of [-.06,.28]) {
+                boxes.push(new this.RoundedBoxGeometry(.37,.32,.37,2,.012).translate(x,y,z));
+            }
+            const geometry = this.mergeGeometries(boxes);
+            boxes.forEach(box => box.dispose());
+            return geometry;
+        };
+        const allStacks = this.points.flatMap(p => [...p.location.levels].sort((a,b)=>b-a).slice(0,12).map(level => {
+            const cage = p.location.cages?.find(cage => cage.level === level);
+            return { point:p, level, cageId:cage?.id, shape:CAGE_STYLES[cage?.shape] ? cage.shape : 'neutral' };
+        }));
+        const occupiedPoints = this.points.filter(point => point.location.levels.length);
+        if (occupiedPoints.length) {
+            const canvas = document.createElement('canvas');canvas.width=64;canvas.height=64;
+            const context = canvas.getContext('2d'), gradient=context.createRadialGradient(32,32,5,32,32,32);
+            gradient.addColorStop(0,'rgba(18,36,42,.38)');gradient.addColorStop(.55,'rgba(18,36,42,.2)');gradient.addColorStop(1,'rgba(18,36,42,0)');context.fillStyle=gradient;context.fillRect(0,0,64,64);
+            const texture = new T.CanvasTexture(canvas);
+            const contact = new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false}),occupiedPoints.length);
+            contact.userData.kind = 'contact-shadow';
+            occupiedPoints.forEach((p,i)=>{matrix.compose(position.set(p.x,.297,p.z),rotation,scale.set(p.size*1.08,1,p.size*1.08));contact.setMatrixAt(i,matrix);});
+            contact.instanceMatrix.needsUpdate=true;this.scene.add(contact);
+        }
+        for (const [shape, style] of Object.entries(CAGE_STYLES)) {
+            const stacks = allStacks.filter(stack => stack.shape === shape); if (!stacks.length) continue;
+            const frameGeometry = createCageGeometry(T, this.mergeGeometries, shape, this.RoundedBoxGeometry);
+            const frames = new T.InstancedMesh(frameGeometry, new T.MeshStandardMaterial({color:'#ffffff',roughness:style.roughness,metalness:style.metalness}), stacks.length);
+            frames.userData = { kind:'cage-frame', shape, baseColor:style.color, locations:stacks.map(stack => stack.point.location), cageIds:stacks.map(stack => stack.cageId) };
+            const loadGeometry = shape === 'metal'
+                ? new this.RoundedBoxGeometry(.72,.53,.72,2,.035).translate(0,-.035,0)
+                : createPalletLoad();
+            const cages = new T.InstancedMesh(loadGeometry,new T.MeshStandardMaterial({color:'#d8c6a6',roughness:.85}),stacks.length);
+            cages.userData = { kind:'cage-load', locations:stacks.map(stack => stack.point.location), cageIds:stacks.map(stack => stack.cageId) };
+            stacks.forEach(({point:p,level},i)=>{
+                const height=p.size*.7;
+                matrix.compose(position.set(p.x,.3+(level-1)*height+height*.92/2,p.z),rotation,scale.set(p.size*.85,height*.92,p.size*.85));
+                frames.setMatrixAt(i,matrix);frames.setColorAt(i,new T.Color(style.color));cages.setMatrixAt(i,matrix);
+            });
+            for(const mesh of [frames,cages]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;this.scene.add(mesh);this.pickables.push(mesh);}
+            this.cageFrames.push(frames);
+        }
+        this.bounds=new T.Box3();rooms.forEach(r=>{this.bounds.expandByPoint(new T.Vector3(r.x-r.width/2,0,r.z-r.depth/2));this.bounds.expandByPoint(new T.Vector3(r.x+r.width/2,8,r.z+r.depth/2));});if(!this.selectedRoom)this.bounds.expandByPoint(new T.Vector3(0,0,42));
+        for(const p of this.points)for(const level of p.location.levels)this.bounds.expandByPoint(new T.Vector3(p.x,.4+level*p.size*.7,p.z));
+        this.roomBounds = this.bounds.clone();
+        if(this.selectedRoom && this.points.length){
+            const focus = new T.Box3();
+            for(const point of this.points){
+                const radius=point.size*.65;
+                focus.expandByPoint(new T.Vector3(point.x-radius,0,point.z-radius));
+                focus.expandByPoint(new T.Vector3(point.x+radius,Math.max(4,...point.location.levels.map(level=>level*point.size*.7+.6)),point.z+radius));
+            }
+            focus.min.x-=1.5;focus.max.x+=1.5;focus.min.z-=1.5;focus.max.z+=1.5;
+            this.roomBounds=focus;
+        }
+        this.createMapLabels();
+        if(resetView)this.reset(animate);else this.render();
+        if(this.selected)this.selectLocation(this.selected,{focus:false});
+    }
+
+    createMapLabels() {
+        const container = this.q('[data-map-labels]');
+        this.mapLabels = [];
+        if (!container) return;
+        container.replaceChildren();
+        for (const point of this.points) {
+            const button = node('button', undefined, 'wms-room-map-label'); button.type = 'button';
+            button.dataset.mapLocation = point.location.id; button.dataset.tone = point.location.tone;
+            button.setAttribute('aria-label', `Pilih lokasi ${point.location.code}, ${LABELS[point.location.tone]}, ${point.location.count} cage`);
+            button.title = `${point.location.code} · ${LABELS[point.location.tone]} · ${point.location.count} cage`;
+            button.addEventListener('focus', () => this.render());
+            button.addEventListener('blur', () => this.render());
+            button.append(node('strong', point.location.code), node('span', point.location.count ? `${point.location.count} cage · ${LABELS[point.location.tone]}` : LABELS[point.location.tone]));
+            button.addEventListener('click', () => this.selectLocation(point.location)); container.append(button);
+            const leader = node('span', undefined, 'wms-room-label-leader'); leader.hidden = true; container.append(leader);
+            this.mapLabels.push({ button, point, leader });
+        }
+    }
+
+    projectedCages(rect) {
+        const T=this.THREE,boxes=[];
+        for(const point of this.points){
+            if(!point.location.levels.length)continue;
+            const radius=point.size*.46,height=Math.max(...point.location.levels)*point.size*.7+.35;
+            const projected=[];
+            for(const x of [point.x-radius,point.x+radius])for(const y of [.3,height])for(const z of [point.z-radius,point.z+radius]){
+                const p=new T.Vector3(x,y,z).project(this.camera);
+                if(p.z>=-1&&p.z<=1)projected.push({x:(p.x+1)*rect.width/2,y:(1-p.y)*rect.height/2});
+            }
+            if(projected.length)boxes.push({left:Math.min(...projected.map(p=>p.x)),right:Math.max(...projected.map(p=>p.x)),top:Math.min(...projected.map(p=>p.y)),bottom:Math.max(...projected.map(p=>p.y))});
+        }
+        return boxes;
+    }
+
+    positionMapLabels() {
+        const container = this.q('[data-map-labels]');
+        if (!container) return;
+        const rect = this.q('[data-canvas]').getBoundingClientRect();
+        container.hidden = this.mode !== '3d' || (rect.width < 640 && !this.selectedRoom);
+        container.classList.toggle('is-overview', !this.selectedRoom);
+        const occupied = this.projectedCages(rect);
+        const gesture=this.q('[data-gesture]');
+        if(!gesture.hidden){const r=gesture.getBoundingClientRect();occupied.push({left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top});}
+        // Billboard room names are also protected from code labels.
+        this.scene.children.filter(item=>item.isSprite&&item.visible).forEach(sprite=>{
+            const position=sprite.position.clone().project(this.camera),depth=-sprite.position.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
+            if(depth<=0||position.z<-1||position.z>1)return;
+            const scale=rect.height/(2*Math.tan(this.camera.fov*Math.PI/360)*depth),x=(position.x+1)*rect.width/2,y=(1-position.y)*rect.height/2;
+            occupied.push({left:x-sprite.scale.x*scale/2,right:x+sprite.scale.x*scale/2,top:y-sprite.scale.y*scale/2,bottom:y+sprite.scale.y*scale/2});
+        });
+        let hidden=0;
+        const labels = [...(this.mapLabels || [])].sort((a,b) => (Number(b.point.location.id === this.selected?.id)*2+Number(b.button===document.activeElement)) - (Number(a.point.location.id === this.selected?.id)*2+Number(a.button===document.activeElement)));
+        for (const { button, point, leader } of labels) {
+            const position = new this.THREE.Vector3(point.x, .35, point.z + point.size * .7).project(this.camera);
+            const anchorX = (position.x + 1) * rect.width / 2, anchorY = (1 - position.y) * rect.height / 2;
+            button.hidden = position.z < -1 || position.z > 1 || anchorX < 0 || anchorX > rect.width || anchorY < 0 || anchorY > rect.height;
+            leader.hidden=true;button.classList.remove('is-compact');
+            if(button.hidden||container.hidden)continue;
+            let bounds=placeLabel({x:anchorX,y:anchorY},button.offsetWidth,button.offsetHeight,rect,occupied);
+            if(!bounds){
+                button.classList.add('is-compact');
+                bounds=placeLabel({x:anchorX,y:anchorY},button.offsetWidth,button.offsetHeight,rect,occupied);
+            }
+            if(!bounds){button.hidden=true;hidden++;continue;}
+            occupied.push(bounds);
+            const x=(bounds.left+bounds.right)/2,y=bounds.top;
+            button.style.left=`${x}px`;button.style.top=`${y}px`;
+            const endX=Math.max(bounds.left,Math.min(bounds.right,anchorX)),endY=Math.max(bounds.top,Math.min(bounds.bottom,anchorY));
+            const dx=endX-anchorX,dy=endY-anchorY,length=Math.hypot(dx,dy);
+            if(length>3){
+                leader.hidden=false;leader.style.left=`${anchorX}px`;leader.style.top=`${anchorY}px`;
+                leader.style.width=`${length}px`;leader.style.transform=`rotate(${Math.atan2(dy,dx)}rad)`;
+            }
+        }
+        const help=this.q('[data-label-help]');
+        if(help){
+            const text=container.hidden?'Pilih kamar melalui dropdown untuk melihat kode lokasi.':hidden?'Perbesar peta untuk melihat kode lainnya. Semua lokasi tetap dapat dipilih melalui petaknya.':'Klik kode atau petak lokasi untuk melihat detail. Arahkan kursor ke kode untuk melihat status singkat.';
+            if(help.textContent!==text)help.textContent=text;
+        }
+    }
+
+    reset(animate = false) {
+        if (this.mode === '2d') {this.floorMap.reset();return;}
+        if(!this.ready||this.failed)return;
+        this.locationFocused=false;this.updateRoomLabels();
+        this.fitView(this.roomBounds || this.bounds, new this.THREE.Vector3(0,1.1,1.05).normalize(), animate);
+    }
+
+    fitView(bounds, direction, animate = false) {
+        const damping=this.controls.enableDamping;this.controls.enableDamping=false;this.controls.update();
+        const T=this.THREE,center=bounds.getCenter(new T.Vector3());
+        const right=new T.Vector3().crossVectors(new T.Vector3(0,1,0),direction).normalize(),up=new T.Vector3().crossVectors(direction,right);
+        const tan=Math.tan(this.camera.fov*Math.PI/360);let distance=8;
+        for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+            const v=new T.Vector3(x,y,z).sub(center);distance=Math.max(distance,v.dot(direction)+Math.max(Math.abs(v.dot(right))/(tan*this.camera.aspect),Math.abs(v.dot(up))/tan));
+        }
+        distance*=1.13;this.controls.maxDistance=Math.max(420,distance*1.8);
+        const destination=center.clone().add(direction.multiplyScalar(distance));
+        this.cameraTween=null;
+        if(animate && this.sized && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+            this.cameraTween={position:this.camera.position.clone(),target:this.controls.target.clone(),destination,center,start:performance.now(),duration:300};
+        }else{
+            this.controls.target.copy(center);this.camera.position.copy(destination);this.controls.update();
+        }
+        this.controls.enableDamping=damping;this.render();
+    }
+    zoom(factor){if(this.mode==='2d'){this.floorMap.zoom(factor);return;}if(!this.ready||this.failed||this.mode!=='3d')return;this.cameraTween=null;const offset=this.camera.position.clone().sub(this.controls.target);offset.setLength(Math.max(this.controls.minDistance,Math.min(this.controls.maxDistance,offset.length()/factor)));this.camera.position.copy(this.controls.target).add(offset);this.controls.update();this.render();}
+    setMode(mode) {
+        if (mode === '3d' && this.failed) return;
+        this.mode=mode;
+        this.q('[data-canvas]').hidden=mode!=='3d';this.q('[data-grid]').hidden=mode!=='2d';
+        this.q('[data-stage]').classList.toggle('is-2d',mode==='2d');
+        this.q('[data-gesture]').hidden=mode!=='3d';
+        this.q('[data-map-labels]').hidden=mode!=='3d';
+        this.q('[data-tone-note]').textContent=mode==='2d' ? 'Warna petak menunjukkan status lokasi. Bar pada kartu kamar menunjukkan persentase lokasi terisi.' : 'Warna lantai membedakan kamar; warna petak menunjukkan status lokasi.';
+        this.q('[data-gesture-3d]').hidden=mode!=='3d';this.q('[data-gesture-2d]').hidden=mode!=='2d';
+        for (const note of this.querySelectorAll('[data-3d-note]')) note.hidden=mode!=='3d';
+        this.q('[data-map-description]').textContent=mode==='2d' ? 'Pilih kartu kamar untuk melihat matriks lokasi menurut baris dan kolom.' : 'Kotak bergaris adalah titik lokasi. Bentuk cage muncul jika lokasi terisi.';
+        if (mode==='2d') this.q('[data-label-help]').textContent='Klik petak untuk melihat detail lokasi. Pilih level untuk membuka detail cage.';
+        for (const b of this.querySelectorAll('[data-mode]')) {b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=b.dataset.mode==='3d'&&this.failed;}
+        for (const b of this.querySelectorAll('[data-zoom],[data-reset]')) b.disabled=false;
+        if (mode==='3d') this.resize();
+    }
+
+    resize(){if(!this.renderer||!this.active||this.failed)return;const rect=this.q('[data-canvas]').getBoundingClientRect();if(!rect.width||!rect.height)return;const initial=!this.sized||Math.abs(this.camera.aspect-rect.width/rect.height)>.35;this.camera.aspect=rect.width/rect.height;this.camera.updateProjectionMatrix();this.renderer.setSize(rect.width,rect.height,false);this.sized=true;if(initial)this.reset();else this.render();}
+    render(){
+        if(!this.ready||!this.active||this.failed||this.mode!=='3d'||this.frame)return;
+        this.frame=requestAnimationFrame(()=>{
+            this.frame=0;
+            if(!this.active||!this.renderer||this.failed||this.mode!=='3d')return;
+            if(this.cameraTween){
+                const tween=this.cameraTween,progress=Math.min(1,(performance.now()-tween.start)/tween.duration),ease=1-Math.pow(1-progress,3);
+                this.camera.position.lerpVectors(tween.position,tween.destination,ease);this.controls.target.lerpVectors(tween.target,tween.center,ease);
+                if(progress>=1)this.cameraTween=null;
+            }
+            const moving=this.controls.update();
+            if(this.highlightTween)this.animateHighlight(Math.min(1,(performance.now()-this.highlightTween.start)/this.highlightTween.duration));
+            this.renderer.render(this.scene,this.camera);this.positionMapLabels();
+            if(moving||this.cameraTween||this.highlightTween)this.render();
+        });
+    }
+}
+if(!customElements.get('wms-room-map'))customElements.define('wms-room-map',RoomMap);

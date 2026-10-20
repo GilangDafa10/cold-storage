@@ -21,4 +21,16 @@ class PalletType extends Model
             'tare_kg' => 'decimal:2',
         ];
     }
+
+    public function mapShape(): string
+    {
+        $name = mb_strtolower($this->nama ?? '');
+
+        return match (true) {
+            str_contains($name, 'kayu'), str_contains($name, 'wood') => 'wood',
+            str_contains($name, 'plastik'), str_contains($name, 'plastic') => 'plastic',
+            str_contains($name, 'cage'), str_contains($name, 'besi'), str_contains($name, 'metal') => 'metal',
+            default => 'neutral',
+        };
+    }
 }
