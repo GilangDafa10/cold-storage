@@ -65,6 +65,11 @@ class ScanPick extends Page
 
     protected static string $view = 'filament.pages.scan-pick';
 
+    public function getSubheading(): string
+    {
+        return 'Pindai cage dan konfirmasikan jumlah barang yang diambil sesuai pick list.';
+    }
+
     /**
      * prd.md §4: Forklift Driver "HANYA" Scan Putaway & Scan Pick — juga
      * dibuka untuk Admin/Supervisor (lihat App\UserRole::canScanPick()).

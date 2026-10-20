@@ -1,6 +1,7 @@
 <x-filament-panels::page
     @class([
         'fi-resource-list-records-page',
+        'kent-inbound-orders',
         'fi-resource-'.str_replace('/', '-', $this->getResource()::getSlug()),
     ])
 >

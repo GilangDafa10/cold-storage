@@ -106,8 +106,8 @@
         style="{{ $accentStyles }}{{ $statColor !== 'gray' ? ' background-color: rgb(var(--c-500));' : '' }}"
     ></div>
 
-    <div class="grid gap-y-3">
-        <div class="flex items-start justify-between gap-x-3">
+    <div class="wms-stat-content grid gap-y-3">
+        <div class="wms-stat-heading flex items-start justify-between gap-x-3">
             <span
                 class="fi-wi-stats-overview-stat-label text-sm font-medium text-gray-500 dark:text-gray-400"
             >
@@ -141,8 +141,8 @@
             {{ $getValue() }}
         </div>
 
-        @if ($description = $getDescription())
-            <div class="flex items-center gap-x-1">
+        @if (filled($description = $getDescription()))
+            <div class="wms-stat-description flex items-center gap-x-1">
                 @if ($descriptionIcon && in_array($descriptionIconPosition, [IconPosition::Before, 'before']))
                     <x-filament::icon
                         :icon="$descriptionIcon"
@@ -178,15 +178,15 @@
                         :style="$descriptionIconStyles"
                     />
                 @endif
+
+                @if (is_numeric($occupancy = $getExtraAttributes()['data-occupancy'] ?? null))
+                    <div class="wms-kpi-occupancy" role="progressbar" aria-label="Okupansi Keseluruhan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ max(0, min(100, (float) $occupancy)) }}" aria-valuetext="{{ $occupancy }}%">
+                        <span style="width: {{ max(0, min(100, (float) $occupancy)) }}%"></span>
+                    </div>
+                @endif
             </div>
         @endif
     </div>
-
-    @if (is_numeric($occupancy = $getExtraAttributes()['data-occupancy'] ?? null))
-        <div class="wms-kpi-occupancy" role="progressbar" aria-label="Okupansi Keseluruhan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ max(0, min(100, (float) $occupancy)) }}" aria-valuetext="{{ $occupancy }}%">
-            <span style="width: {{ max(0, min(100, (float) $occupancy)) }}%"></span>
-        </div>
-    @endif
 
     @if ($chart = $getChart())
         {{-- An empty function to initialize the Alpine component with until it's loaded with `x-load`. This removes the need for `x-ignore`, allowing the chart to be updated via Livewire polling. --}}

@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\FloorLocationService;
 use App\Services\LocationBatchGenerator;
 use App\Services\PartialPickService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -214,5 +215,88 @@ class FloorLocationWorkflowTest extends TestCase
         }
         $this->assertNull($pick->fresh()->picked_at);
         $this->assertSame(10, $a->fresh()->jumlah_dus_sisa);
+    }
+
+    public function test_room_map_exposes_actual_coordinates_levels_and_capacity_without_guessing_legacy_positions(): void
+    {
+        $user = User::factory()->forkliftDriver()->create();
+        $this->actingAs($user);
+        $location = $this->location(5, 4);
+        $legacy = Location::create(['kode' => 'OLD-L1', 'chamber' => 'A', 'status' => 'normal']);
+        $cage = $this->cage('MAP-A');
+        app(FloorLocationService::class)->place($cage->id, $location->id, $user);
+
+        $page = Livewire::test(RoomMap::class);
+        $data = $page->instance()->mapData;
+        $mapped = collect($data)->firstWhere('id', $location->id);
+        $this->assertSame([1], $mapped['levels']);
+        $this->assertSame([['id' => $cage->id, 'level' => 1, 'code' => 'MAP-A', 'type' => 'Uji', 'shape' => 'neutral']], $mapped['cages']);
+        $this->assertSame(3, $mapped['row']);
+        $this->assertSame(5, $mapped['column']);
+        $this->assertSame(1, $mapped['count']);
+        $this->assertSame('occupied', $mapped['tone']);
+        $this->assertSame(0, collect($data)->firstWhere('id', $legacy->id)['column']);
+        $this->assertArrayNotHasKey('price', $mapped);
+        $page->call('showLocation', $location->id)->assertSet('selectedLocationId', $location->id);
+        $page->call('showLocation', $legacy->id)->assertSet('selectedLocationId', $legacy->id);
+    }
+
+    public function test_room_map_uses_each_physical_assets_type_for_its_actual_level(): void
+    {
+        $user = User::factory()->forkliftDriver()->create();
+        $this->actingAs($user);
+        $location = $this->location(1);
+        $expected = [];
+        foreach (['Pallet Kayu Standar' => 'wood', 'Pallet Plastik Food Grade' => 'plastic', 'Cage Besi' => 'metal'] as $name => $shape) {
+            $cage = $this->cage('TYPE-'.Cage::count());
+            $type = PalletType::create(['nama' => $name, 'tare_kg' => 20]);
+            // The asset is authoritative, even if the stock cycle has an older type.
+            $cage->cageAsset->update(['pallet_type_id' => $type->id]);
+            app(FloorLocationService::class)->place($cage->id, $location->id, $user);
+            $expected[] = ['id' => $cage->id, 'level' => count($expected) + 1, 'code' => $cage->cageAsset->kode, 'type' => $name, 'shape' => $shape];
+        }
+        $data = Livewire::test(RoomMap::class)->instance()->mapData;
+        $actual = collect(collect($data)->firstWhere('id', $location->id)['cages'])->sortBy('level')->values()->all();
+        $this->assertSame($expected, $actual);
+        $this->assertSame('neutral', (new PalletType(['nama' => 'Tipe tanpa keterangan']))->mapShape());
+    }
+
+    public function test_room_map_opens_only_the_clicked_cage_and_can_return_to_location_details(): void
+    {
+        $user = User::factory()->forkliftDriver()->create();
+        $this->actingAs($user);
+        $location = $this->location(1);
+        $a = $this->cage('CLICK-BOTTOM');
+        $b = $this->cage('CLICK-TOP');
+        app(FloorLocationService::class)->place($a->id, $location->id, $user);
+        app(FloorLocationService::class)->place($b->id, $location->id, $user);
+        Livewire::test(RoomMap::class)->call('showCage', $location->id, $a->id)
+            ->assertSet('selectedCageId', $a->id)->assertSee('CLICK-BOTTOM')->assertDontSeeHtml('<strong>CLICK-TOP</strong>')
+            ->assertDispatched('open-modal', id: 'room-location-detail')
+            ->call('showCage', $location->id, $b->id)->assertSet('selectedCageId', $b->id)
+            ->assertSee('CLICK-TOP')->assertDontSeeHtml('<strong>CLICK-BOTTOM</strong>')
+            ->call('showLocation', $location->id)->assertSet('selectedCageId', null)
+            ->assertSee('CLICK-BOTTOM')->assertSee('CLICK-TOP');
+    }
+
+    public function test_room_map_rejects_stale_or_unrelated_cage_selection(): void
+    {
+        $user = User::factory()->forkliftDriver()->create();
+        $this->actingAs($user);
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $cage = $this->cage('CLICK-MOVED');
+        app(FloorLocationService::class)->place($cage->id, $from->id, $user);
+        app(FloorLocationService::class)->move($cage->fresh(), $to, $user, 'Uji pindah');
+        $this->expectException(ModelNotFoundException::class);
+        Livewire::test(RoomMap::class)->call('showCage', $from->id, $cage->id);
+    }
+
+    public function test_room_map_keeps_explicit_room_scope(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $location = $this->location(5);
+        $this->expectException(ModelNotFoundException::class);
+        Livewire::test(RoomMap::class)->set('room', 'OTHER')->call('showLocation', $location->id);
     }
 }

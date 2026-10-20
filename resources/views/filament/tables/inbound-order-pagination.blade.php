@@ -1,0 +1,1 @@
+@include('filament.tables.pagination')

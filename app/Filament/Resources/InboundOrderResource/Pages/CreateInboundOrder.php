@@ -12,6 +12,11 @@ class CreateInboundOrder extends CreateRecord
 
     protected static string $resource = InboundOrderResource::class;
 
+    public function getSubheading(): string
+    {
+        return 'Catat pelanggan, jadwal kedatangan, dan dokumen penerimaan barang.';
+    }
+
     /**
      * Review 2 Y5 (2026-09-07): Log Aktivitas dulu cuma catat
      * inbound.buat_cage/putaway.scan/outbound.pick/outbound.gate_out --

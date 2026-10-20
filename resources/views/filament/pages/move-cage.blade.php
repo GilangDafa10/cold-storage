@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <x-inbound-tabs active="move" />
+    <x-warehouse-tabs active="move" />
     <a href="{{ \App\Filament\Pages\RoomMap::getUrl() }}" class="wms-floor-link">Lihat Peta Kamar</a>
     <x-filament::section heading="Pindahkan cage paling atas">
         <form wire:submit="findCage" class="wms-floor-toolbar"><label for="move-barcode">Barcode cage</label><input id="move-barcode" wire:model="barcode" required autocomplete="off" class="wms-floor-input"><x-filament::button type="submit" wire:loading.attr="disabled">Cari Cage</x-filament::button></form>

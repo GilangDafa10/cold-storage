@@ -1749,3 +1749,602 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Backup production sebelum schema: /tmp/cold-pda-operator-before-20261019-211737.dump (0600). Dua migration menambah users.pda_pin nullable dan pick_issues; berhasil di production serta PostgreSQL QA. Tidak mengisi PIN atau mengubah transaksi production.
 - Validasi: 148 tes fitur terkait lulus (868 assertion), mencakup sesi, akun, laporan, FIFO/override dan partial pick. Tambahan pemeriksaan normalisasi waktu UTC lulus dalam 10 tes operator (98 assertion); tes rate limit terfokus lulus (13 assertion). Tes JS antrean/jam/identitas, Pint, diff-check dan build Vite lulus. Browser QA gabungan membuktikan PIN personal, penolakan pergantian saat tugas/kiriman tersisa, laporan offline, pemulihan antrean setelah sesi dimundurkan 17 jam dan login PIN akun sama, pergantian operator, penolakan replay operator lain, serta override Admin yang menyelesaikan laporan tanpa movement stok. Kartu mobile Admin menampilkan laporan tanpa overflow. Tidak ada pageerror. Bukti: /tmp/cold-pda-operator-browser-final.log dan /tmp/cold-pda-operator-admin-browser.log.
 - Poin 3–5 disatukan untuk commit sesuai permintaan pemilik. Cache config/rute/view server diperbarui; login utama dan login PIN publik HTTP 200. PIN operator production perlu diisi Supervisor melalui Pengaturan → Users. Belum push.
+
+## [x] Warna teks dan tipografi disamakan dengan Site v14 — 20 Oktober 2026
+
+- Atas permintaan pengguna, font dan warna diukur dari browser pada Site v14 dan dibandingkan dengan render aplikasi server. Judul halaman tetap Outfit 600 (32/40); angka KPI memakai Outfit 500 (32/40, tracking -0.025em), judul kartu Outfit 500 (22/30), judul Analitik 24/32. Label KPI memakai Inter 400 (14/20), keterangan Inter 400 (13/20), dan judul kategori kanban Inter 500 (15/22).
+- Warna angka/judul #203735, label #4B6260, dan keterangan #607674 menggantikan warna Slate/status bawaan pada teks netral. Navigasi aktif dan breadcrumb diselaraskan. Warna ikon/badge status serta header tabel putih dipertahankan. Detail pengukuran dicatat di DESIGN_SYSTEM.md.
+- Build Vite dan empat suite frontend lulus; 15 tes PHP terkait aset/dashboard/tema/navigasi lulus (94 assertion) pada SQLite in-memory terpisah. Browser memverifikasi delapan KPI pada lebar 1440/390/320 px, termasuk font lokal, warna, ukuran, ketebalan dan tracking; Inbound/Cage juga diperiksa pada 1440/390 px. Tidak ada overflow atau pageerror. Render untuk browser memakai sesi sementara dan transaksi database yang di-rollback; pemeriksaan tidak mengubah transaksi gudang.
+- Aset `admin-BaoVoZoR.css` diterapkan ke server port 8100 lewat pembaruan manifest atomik; aset lama tetap tersedia. CSS yang diambil dari URL publik identik SHA-256 dengan hasil build, login HTTP 200, dan pemeriksaan browser diulang menggunakan CSS/font langsung dari origin live. Backup stylesheet/dokumen/manifest sebelum perubahan: `/tmp/kent-typography-backup/`; bukti browser: `/tmp/kent-typography-{reference,before,after-1440,after-390,after-320}.png` dan `/tmp/kent-typography-qa.json`. Tidak ada migrasi database.
+
+## [x] Dataset dummy menyeluruh di database server — 20 Oktober 2026
+
+- Permintaan pengguna: seluruh modul menampilkan data dari database. `ShowcaseSeeder` dan `ShowcaseSeederTest` dibuat melalui generator Artisan. Dataset bersifat tambahan, memakai pelanggan `[DEMO]`/kode `DMO-`, kamar `DMO1`–`DMO3`, jenis palet demo dengan prefix barcode yang belum dipakai, dan tarif khusus demo. Akun/password/PIN/role, pengaturan dan seluruh baris bisnis lama dipertahankan.
+- Tersimpan di PostgreSQL live: 6 pelanggan, 24 produk, 48 lokasi, 1 jenis palet, 7 jenis tarif, 30 rate card, 165 aset, 162 siklus cage, 168 inbound, 114 outbound, 108 pick, 30 invoice/396 baris, 48 periode billing, 264 movement stok, 6 perpindahan lokasi, dan 2 laporan kendala PDA (satu diselesaikan). Invoice mencakup lima bulan selesai dan Draft/Terbit/Lunas. Ada stok normal/Hold/Damaged/expired/mendekati expiry, tumpukan penuh/sebagian/kosong/blocked, partial pick, dan antrean pada ketiga layar scan. Tiga pelanggan demo menyisakan gate-out; tiga lainnya mempunyai pratinjau tagihan yang dapat dihitung.
+- Putaway, FIFO, partial pick, gate-out, perpindahan lokasi, kendala PDA dan invoice menggunakan service aplikasi. Clock skenario dipulihkan setelah setiap operasi; actor scan/pick tercatat. Satu transaksi dan marker `demo.showcase.v1` mencegah data setengah jadi/duplikasi; PostgreSQL memakai advisory transaction lock. Seeder ulang tidak mereset perubahan petugas pada data demo. Petunjuk ada di README.md.
+- Dua tes integrasi lulus / 866 assertion: saldo dus/berat sesuai movement, relasi/status/tagihan dan kapasitas valid, data serta kredensial lama utuh, seeding ulang identik, rollback menyeluruh saat gagal, serta pemulihan clock/auth. QA PostgreSQL memakai restore backup terpisah, memeriksa preservasi data lama dan idempotensi; database QA dibersihkan. Pint dan diff-check lulus.
+- Backup terverifikasi sebelum pengisian: `storage/app/private/backups/coldstorage-2026-10-20_132449-WIB.sql.gz`. Pemeriksaan preservasi baris lama juga dilakukan dalam transaksi pengisian live; laporan/hash privat: `storage/app/private/backups/showcase-v1-report.json`. Seluruh 29 halaman utama/laporan dirender HTTP 200 melalui sesi sementara dan transaksi rollback; browser desktop 1440/mobile 390 memverifikasi delapan KPI operasional terisi dan grafik tampil tanpa overflow/pageerror/respons gagal. Bukti di `/tmp/cold-showcase-pages/`, `/tmp/cold-showcase-inspect.json`, dan `/tmp/cold-showcase-dashboard-{1440,390}.png`. URL publik HTTP 200.
+- Angka setelah pengisian (termasuk data lama): stok tersimpan 70 cage, okupansi 47,8%, mendekati expiry 12, expired 6, inbound 7 hari 48 dan outbound 42; berat masuk/keluar 9.900/5.400 kg. Pratinjau DMO-04 mempunyai 102 baris. Grafik invoice memakai tanggal terbit akhir bulan; 7 hari terakhir pada tanggal ini memang nol, sedangkan periode 30 hari mempunyai nilai Rp23.234.150. Tanggal invoice tidak dipalsukan atau digeser demi grafik.
+
+## [x] Notifikasi menjadi pop-up di bawah lonceng — 20 Oktober 2026
+
+- Atas permintaan pengguna, view database-notifications Filament dioverride melalui `artisan make:view`. Wadah memakai dropdown native `bottom-end`, mengikuti lonceng dengan Floating UI dan menyesuaikan posisi pada HP. Tidak ada modal/drawer/backdrop notifikasi. Panel maksimal 384 px dengan daftar yang scroll di dalamnya; header, aksi dan pagination tetap terlihat. Aturan radius drawer notifikasi lama dihapus.
+- Rendering item, polling, broadcast, sanitasi, tautan unduhan, badge belum dibersihkan, mark-all-as-read dan clear tetap milik komponen Livewire Filament. Trigger adalah tombol dengan aria-controls/expanded; Escape/klik luar menutup panel, tombol tutup mengembalikan fokus. Event navigasi SPA menutup panel. Escape hanya memakai penutupan bawaan Floating UI agar transisi tidak dijalankan dua kali.
+- Empat suite frontend/build Vite dan delapan tes notifikasi/badge lulus (23 assertion), termasuk isolasi notifikasi antar pengguna, baca/clear dan empty state. QA browser memakai SQLite terpisah dengan 55 notifikasi: 1440×1000, 1024×768, 390×844, 320×640, dan 1440×520; posisi, scroll, Escape/fokus, klik luar, badge setelah dibaca, tautan/navigasi, clear/empty state lulus tanpa pageerror.
+- Aset `admin-DxS4GzOu.css`, view popup dan trigger diterapkan ke server port 8100; cache Blade diperbarui. URL publik HTTP 200; pemeriksaan desktop/mobile diulang dengan CSS/font langsung dari origin live, termasuk tombol tutup/fokus dan tanpa drawer/error browser. Render pemeriksaan live memakai sesi sementara dan transaksi rollback; notifikasi pengguna tidak dibaca/dihapus oleh pengujian. Backup trigger/manifest: `/tmp/cold-popup-backup/`; bukti di `/tmp/cold-popup-*.png` dan `/tmp/cold-popup-{browser,live-browser}.log`.
+
+## Penyederhanaan ringkasan Home — 20 Oktober 2026
+
+- [x] Subjudul menjadi `Ringkasan operasional cold storage.` tanpa akhiran
+  rentang waktu. Tombol Analisis stok di header dihapus; filter periode
+  dan tombol Buat inbound tetap berjalan.
+- [x] Selisih empat KPI menampilkan ikon tren sebelum angka, misalnya
+  `↗ +2,205 kg`, tanpa keterangan periode pembanding. Selisih nol tampil
+  `0`/`0 kg`; perhitungan tetap mengikuti periode dari database.
+- [x] 29 tes dashboard/navigasi lulus (177 assertion), Pint lulus.
+  Template diterapkan dan cache view diperbarui. Render live HTTP 200
+  diverifikasi di Chromium lebar 1440 dan 390 px: posisi ikon, teks,
+  tombol, tanpa overflow atau error browser. Tidak ada perubahan database.
+
+## [x] Kartu Home memakai opsi Grid ringkas — 20 Oktober 2026
+
+- Pengguna memilih mockup pertama. Delapan kartu terpisah dipertahankan;
+  padding menjadi 16 px (HP 14 px), radius 16 px, gap kartu 12 px dan
+  gap isi 8 px. Angka Outfit 500 berukuran 28/34 (HP 26/32), label
+  Inter 13/18 dan keterangan Inter 12/18; warna v14 dipertahankan.
+- Sparkline beserta query bucket yang hanya dipakai kartu dihapus dari
+  OperationalOverviewWidget. Grafik utama dan filter periode tetap berfungsi.
+  Bar okupansi 48 × 4 px berada di samping keterangan. Label stok/status
+  diringkas seperti mockup; satuan kg lebih kecil, nol desimal yang tidak
+  perlu disembunyikan dan pecahan hingga dua desimal tetap ditampilkan.
+  Keterangan selisih 0 kini tetap dirender (filled, bukan pemeriksaan truthy).
+- 29 tes dashboard/periode/navigasi lulus (175 assertion), Pint dan build Vite
+  serta empat suite frontend lulus. Browser QA dan render baca-saja data live
+  diperiksa pada 1440/1024/768/390/320 px: delapan KPI, bar okupansi, font/warna,
+  tanpa sparkline, overflow, nilai terpotong atau error browser.
+- Tinggi kartu desktop turun dari 184–187 px menjadi 122 px; tinggi area
+  delapan kartu turun dari 387 menjadi 256 px (sekitar 34% lebih pendek).
+  Aset admin-choKqapo.css dan template sudah diterapkan; cache view diperbarui.
+  Hash CSS dari URL publik identik dengan hasil build dan URL aplikasi HTTP 200.
+  Tidak ada perubahan database. Backup sebelum deploy: /tmp/cold-compact-grid-backup/.
+  Bukti pemeriksaan: /tmp/cold-compact-{stage,live}-qa.json dan tangkapan layar terkait.
+
+## [x] Komposisi Home enam KPI dan grafik gabungan — 20 Oktober 2026
+
+- Sesuai susunan pengguna: enam KPI; Aktivitas Gudang di kiri dan Okupansi
+  Kapasitas + Status Invoice di kanan; Status Cage di kiri dan Arus Barang
+  di kanan; Perlu Perhatian terakhir. Grafik tren terpisah, Total Invoice,
+  tabel stok per pelanggan dan aktivitas terbaru tidak lagi dipasang di Home.
+  Komponen/laporan lama tetap tersedia pada modulnya.
+- WarehouseActivityChartWidget dan WarehouseSummaryWidget dibuat melalui
+  generator Filament; DashboardCompositionTest melalui generator Artisan.
+  Aktivitas memakai dua bar order dan dua line cage/pick, tooltip putaway
+  dari status sekarang per tanggal masuk. Arus Barang menambah line selisih
+  kg per bucket, termasuk nilai negatif, tanpa menyebutnya saldo stok.
+  Filter periode native Livewire mengubah kedua grafik; tiga snapshot
+  (cage, kapasitas, status invoice) tetap membaca kondisi saat ini.
+- Kapasitas slot mengecualikan lokasi blokir/tanpa batas dari penyebut dan
+  pembilang. Rincian lokasi memakai Location::occupancySummary(). Status
+  Invoice berupa bar bertumpuk jumlah Draft/Terbit/Lunas seluruh periode.
+  Donut cage memakai plugin native Filament Chart.js untuk angka tengah;
+  klik legend menyorot status tanpa menyembunyikan potongan atau mengubah
+  proporsi. Tidak menambah runtime chart/dependency baru.
+- Enam KPI adalah cage tersimpan, okupansi, inbound, outbound, berat masuk
+  dan keluar. Expiry/expired tetap di Perlu Perhatian; badge menunjukkan
+  jumlah total database dan teks 3 dari N saat daftar dibatasi tiga record.
+- 51 tes fitur lulus (242 assertion), Pint lulus, build Vite dan empat suite
+  frontend lulus. Browser QA pada SQLite terpisah menguji periode Hari Ini,
+  7 Hari, 1 Tahun, snapshot tidak berubah saat filter, fokus donut, rincian
+  lokasi dan seleksi status invoice. Tampilan QA dan render database live
+  diuji pada 1440/1024/768/390/320 px tanpa overflow atau error browser.
+- Cache Blade diperbarui. Aset admin-CiI7RdeS.css dan dashboard-charts-Cia4ShYM.js
+  diterapkan lewat manifest atomik; hash dari URL publik cocok dengan build.
+  URL aplikasi HTTP 200. Pemeriksaan live memakai render dalam transaksi
+  rollback dan browser hanya membaca aset/berinteraksi lokal. Tidak ada
+  migration atau perubahan data production. Server QA port 18100 dihentikan.
+  Backup: /tmp/cold-dashboard-layout-backup/. Bukti: /tmp/cold-dashboard-layout-
+  {browser-result,live-result}.json dan tangkapan layar QA/live terkait.
+
+### 20 Oktober 2026 — Accordion pengambilan menunggu gate-out
+
+- Pengingat “Pengambilan belum dikonfirmasi keluar gudang” dipindah ke satu
+  baris accordion amber di atas enam KPI. Tertutup awal, judul memakai total
+  database; detail menampilkan maksimal lima pengambilan tertua dan tautan
+  konfirmasi keluar. Tidak ada pengingat duplikat di Perlu Perhatian.
+- Ambang PendingGateOutService dan aturan billing tetap digunakan. Widget
+  menyegarkan data setiap 60 detik, menyembunyikan baris bila kosong, dan
+  hanya tersedia bagi role back-office. Tidak ada migration/perubahan data.
+- 41 tes fitur lulus (197 assertion), Pint dan empat suite frontend/build
+  lulus. Browser QA memverifikasi keyboard, fokus, refresh Livewire dan
+  filter periode. QA dan render live diuji pada 1440/1024/390/320 px tanpa
+  overflow/error browser. Render live memakai transaksi rollback.
+- Deployed asset admin-BBt--9wr.css; hash publik cocok, URL aplikasi HTTP
+  200, cache Blade diperbarui. Listener QA 18100 dihentikan setelah dicek
+  path dan command-nya. Backup: /tmp/cold-gateout-accordion-backup/.
+  Bukti: /tmp/cold-gateout-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Kanban Kolom beralas tepat di bawah enam KPI — 20 Oktober 2026
+
+- Menerapkan pilihan mockup ketiga: empat kolom Stok Expired, Cage Hold /
+  Damaged, Mendekati Expiry, Invoice Belum Lunas dengan alas netral, jumlah
+  total pada header, dan kartu kecil tanpa panel putih pembungkus. Dashboard
+  berurutan alert, enam KPI, kanban, lalu dua baris grafik.
+- Dua kartu terlihat awal per kolom; kartu ketiga dapat dibuka-tutup melalui
+  tombol native/Alpine. Keterangan jumlah ikut berubah. Tautan detail dan
+  daftar lengkap tetap menuju resource asli; data/query dan aturan bisnis
+  tidak berubah. Peringatan peninjauan tagihan tetap tersedia.
+- Responsif: empat kolom desktop mulai 1024 px, dua kolom 360–1023 px,
+  satu kolom di bawah 360 px. Tidak memakai scroll horizontal.
+- 28 tes fitur lulus (139 assertion), Pint lulus, build Vite dan empat
+  suite frontend lulus. Browser QA dan render live diverifikasi pada
+  1440/1024/768/390/320 px: posisi setelah KPI, tanpa panel luar/overflow,
+  toggle keyboard, jumlah database, tautan detail dan filter periode QA.
+- Deployed admin-Dk4GUj65.css melalui manifest atomik, cache Blade diperbarui,
+  URL aplikasi HTTP 200 dan hash aset publik cocok. Pemeriksaan live memakai
+  render transaksi rollback dan browser baca saja. Tidak ada migration
+  atau perubahan data production. Listener QA 18100 dihentikan setelah
+  path dan command-nya dipastikan.
+- Backup: /tmp/cold-kanban-lanes-backup/. Bukti browser:
+  /tmp/cold-kanban-lanes-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Bar membulat, line melengkung dan header card tanpa garis — 20 Oktober 2026
+
+- Empat seri bar pada Aktivitas Gudang/Arus Barang memakai sudut atas
+  membulat 9 px, dasar rata, tanpa stroke. Tiga seri line memakai interpolasi
+  kubik monoton; titik data tetap terlihat dan kurva tidak melewati ekstrem
+  antar-titik. Perhitungan dan filter data tidak berubah.
+- Garis pemisah di bawah header seluruh section card Home dihilangkan
+  melalui .fi-section-content-ctn; grid di dalam grafik dipertahankan.
+- 28 tes fitur terkait lolos. Satu tes request awal berbenturan dengan
+  penggantian manifest saat build; seluruh AdminDashboardWidgetsTest
+  dijalankan kembali setelah build dan lolos. Pint, Vite dan empat suite
+  frontend lolos. Browser QA menguji periode 7 hari/tahun/hari ini;
+  QA dan render live lolos pada desktop 1440 px dan HP 390 px dengan
+  empat seri bar membulat, tiga line melengkung, tanpa overflow/error.
+- Aset admin-BY4Y2TtZ.css diterapkan lewat manifest atomik, cache Blade
+  diperbarui, URL aplikasi HTTP 200 dan hash publik cocok. Render live
+  menggunakan transaksi rollback; tidak ada perubahan database. Listener
+  QA 18100 dihentikan setelah path dan command diverifikasi.
+- Backup: /tmp/cold-chart-curves-backup/. Bukti:
+  /tmp/cold-chart-curves-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Kanban dua kartu seragam dan tautan View More — 20 Oktober 2026
+
+- Menghapus teks jumlah di atas kartu serta toggle record ketiga. Empat
+  kolom memuat maksimal dua record terbaru dan satu tautan di bawahnya
+  dengan format jumlah/total View More →, memakai count database penuh.
+- CSS grid menyamakan tinggi seluruh kolom dan kedua baris kartu, termasuk
+  kartu invoice, dengan footer sejajar. Teks tetap membungkus di HP.
+- View More menuju kategori yang sesuai: filter Perlu Perhatian pada Daftar
+  Cage untuk expired/Hold–Damaged/mendekati expiry, dan status Terbit untuk
+  invoice belum lunas. Filter mengikuti kriteria widget, termasuk batas
+  expiry dan pengecualian OUT. Hak akses dan detail record dipertahankan.
+- 38 tes fitur lolos (201 assertion), Pint dan empat suite frontend/build
+  lolos. Browser QA benar-benar menavigasi ke empat daftar dengan filter
+  yang sesuai. QA dan render live lolos pada 1440/1024/768/390/320 px:
+  seluruh kartu/kolom sama tinggi, dua record, footer tunggal, tanpa overflow
+  atau error browser. Data kosong tetap memiliki tautan 0/0 View More.
+- Deployed admin-CyBgnx8D.css dengan manifest atomik, cache Blade diperbarui,
+  hash aset publik cocok dan aplikasi HTTP 200. Render live dalam transaksi
+  rollback; tidak ada migration atau perubahan data production. Listener
+  QA 18100 dihentikan setelah path dan command dipastikan.
+- Backup: /tmp/cold-kanban-two-backup/. Bukti:
+  /tmp/cold-kanban-two-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Penyelarasan card ringkasan dan hapus rincian lokasi — 20 Oktober 2026
+
+- Menghapus accordion Rincian lokasi dari Okupansi Kapasitas di Home.
+  Dua card kanan memiliki tinggi yang sama dan jarak 24 px; tinggi tumpukan
+  mengikuti grafik Aktivitas Gudang agar tepi atas/bawah sejajar di desktop.
+- Lebar kiri/kanan sama. Tipografi header mengikuti grafik; padding sisi
+  24 px desktop dan 16 px HP. Pilihan status invoice dan filter periode
+  tetap berfungsi. Query, jumlah kapasitas dan data invoice tidak berubah.
+- 9 tes fitur lolos (47 assertion), build Vite dan empat suite frontend
+  lolos. Browser QA memeriksa periode 30 hari dan interaksi status invoice.
+  QA serta render live lolos pada 1440/1024/768/390/320 px: card kanan sama
+  tinggi, tepi sejajar pada desktop, padding konsisten, tanpa overflow/error.
+- Deployed admin-Dc7F-c6O.css melalui manifest atomik; cache Blade diperbarui,
+  hash aset publik cocok dan aplikasi HTTP 200. Render live dalam transaksi
+  rollback; tidak ada migration/perubahan data production. Listener QA 18100
+  dihentikan setelah path dan command dipastikan.
+- Backup: /tmp/cold-summary-alignment-backup/. Bukti:
+  /tmp/cold-summary-alignment-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Inventory Home 30/50/20 dengan Activity database — 20 Oktober 2026
+
+- Sesuai mockup yang dipilih: Status Cage 30%, Arus Barang 50%, Activity
+  20% mulai desktop 1280 px, dengan card sama tinggi. Native grid tablet
+  768–1279 px memakai dua kolom grafik dan Activity penuh di bawah;
+  HP ditumpuk sesuai urutan. Baris operasional/kanban sebelumnya dipertahankan.
+- ActivityTimelineWidget dan test dibuat melalui generator Filament/Artisan.
+  Empat log terbaru membaca activity_logs, urut waktu lalu ID, eager-load
+  petugas dan batch-resolve referensi asli melalui daftar model yang tetap.
+  Sumber hilang memakai fallback Catatan #ID; marker internal seeder tidak
+  ditampilkan. Detail native memuat petugas/waktu, polling 60 detik memakai
+  wire:ignore.self agar detail tetap terbuka. Tautan menuju Log Aktivitas.
+  Akses hanya back-office, sama dengan halaman log; tidak ikut filter grafik.
+- Donut lebih ringkas dengan legend vertikal HTML pada plugin Chart.js
+  Filament yang sudah ada. Tombol keyboard memfokuskan status tanpa mengubah
+  proporsi, total, atau menyembunyikan potongan. Tidak ada dependency baru.
+- 30 tes fitur terkait lolos; tes timeline dijalankan ulang setelah menambah
+  pengecualian marker seeder dan lolos. Pint, build Vite dan empat suite
+  frontend lolos. Browser QA memverifikasi periode tahun/7 hari, refresh
+  timeline, detail tetap terbuka, legend focus dan tautan Log Aktivitas.
+  QA/live lolos pada 1440/1280/1024/768/390/320 px tanpa overflow/error;
+  rasio desktop dan tinggi ketiga card diverifikasi lewat bounding box.
+- Deployed admin-BCBJ_fXl.css dan dashboard-charts-tn1ry-oA.js melalui manifest
+  atomik. Cache Blade diperbarui; kedua hash aset publik cocok, aplikasi
+  HTTP 200. Render live dalam transaksi rollback dan browser baca saja;
+  tidak ada migration/perubahan data production. Listener QA 18100 dihentikan.
+- Backup: /tmp/cold-inventory-activity-backup/. Bukti:
+  /tmp/cold-inventory-activity-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Default Home 7 Hari tanpa mewarisi sesi — 20 Oktober 2026
+
+- Home tidak lagi menyimpan/memulihkan pilihan filter di sesi Filament.
+  URL dasar mulai pada 7 Hari walau sesi lama berisi 30 Hari/1 Tahun.
+  Pengguna tetap dapat mengganti periode pada halaman yang sedang terbuka;
+  parameter periode eksplisit pada URL tetap mengikuti native Filament.
+- 18 tes fitur lolos (87 assertion), termasuk regresi sesi lama dan membuka
+  ulang Home setelah memilih 1 Tahun. Pint dan diff check lolos. Render
+  live HTTP 200 dalam transaksi rollback; snapshot filter terverifikasi 7d.
+  Cache Blade diperbarui, tanpa perubahan data production atau aset frontend.
+- Backup: /tmp/cold-default-week-backup/. Bukti render:
+  /tmp/cold-default-week-live.html.
+
+## [x] Inbound Order compact dengan filter langsung — 20 Oktober 2026
+
+- Menghapus petunjuk klik baris dan garis pemisahnya. Satu toolbar di atas
+  tabel berisi search, tanggal inbound (tepat satu tanggal), status, Reset.
+  Status tabs digantikan dropdown agar tidak duplikat. Navigasi modul tetap.
+- Partial filter dibuat melalui generator make:view. Kontrol mengikat state
+  search/filter tabel native, defer dinonaktifkan; kombinasi filter memakai
+  query native. Reset native menghapus search/tanggal/status dan pagination.
+  Tanggal tidak valid diabaikan agar tidak menyebabkan error database.
+- Tabel memakai baris sekitar 44 px, padding isi 8 px dan teks 13/20; header
+  dan pagination dipadatkan. Desktop satu baris kontrol, tablet dua kolom,
+  HP satu kolom agar tanggal tidak terpotong. Tabel HP bisa digulir horizontal.
+  Semua perubahan CSS scoped pada daftar Inbound; KentTable bersama tidak
+  diubah. Drawer detail, tindakan, otorisasi dan alur operasional dipertahankan.
+- 34 tes fitur lolos (473 assertion), Pint serta build Vite/empat suite
+  frontend lolos. Browser QA menguji filter gabungan, hasil kosong, reset,
+  status terpisah dan membuka/menutup drawer. QA dan render live lolos pada
+  1440/1024/768/390/320 px: toolbar benar, tabel rapat, tanpa overflow halaman
+  atau error browser. Pengguliran internal tabel HP tetap tersedia.
+- Deployed admin-DBx2H1-A.css melalui manifest atomik, cache Blade diperbarui,
+  hash publik cocok dan halaman HTTP 200. Render live dalam transaksi rollback;
+  tidak ada migration/perubahan data production. Listener QA 18100 dihentikan
+  setelah path/command dipastikan.
+- Backup: /tmp/cold-inbound-compact-backup/. Bukti:
+  /tmp/cold-inbound-compact-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Pulihkan status tabs Inbound, hapus dropdown status — 20 Oktober 2026
+
+- Koreksi sesuai referensi pengguna: tabs kembali menyatu dengan tabel,
+  Semua / Perlu ditimbang / Putaway / Selesai. Badge membaca jumlah DB;
+  label memetakan status asli draft/proses/selesai tanpa mengubah lifecycle.
+- Menghapus dropdown status dari toolbar dan filter backend-nya. Toolbar
+  tinggal search, tanggal, Reset. Reset membersihkan search/tanggal dan
+  mengembalikan tab Semua/pagination. Tabel tetap rapat, petunjuk/garis
+  sebelumnya tetap dihapus, navigasi modul dan drawer detail dipertahankan.
+- 35 tes fitur lolos (485 assertion), Pint, build Vite dan empat suite
+  frontend lolos. Browser QA memverifikasi tabs, search/tanggal, hasil kosong,
+  reset Semua dan drawer. QA/live lolos pada 1440/1024/768/390/320 px tanpa
+  overflow halaman/error browser. Counts dan hasil tab diuji dengan fixture DB.
+- Deployed admin-DHoQ3cBA.css melalui manifest atomik, cache Blade diperbarui,
+  hash aset publik cocok dan halaman HTTP 200. Render live memakai transaksi
+  rollback; tidak ada migration/perubahan data production. QA 18100 dihentikan
+  sesudah path dan command dipastikan.
+- Backup: /tmp/cold-inbound-tabs-backup/. Bukti:
+  /tmp/cold-inbound-tabs-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Header kolom Inbound polos dengan teks hijau tebal — 20 Oktober 2026
+
+- Mengganti bidang hijau pada header tabel Inbound Order dengan latar Surface,
+  judul kolom hijau brand bobot 600, dan garis horizontal 1 px di atas/bawah.
+  Padding header dan baris rapat tetap. Status tabs serta search/tanggal/Reset
+  tidak diubah. Tema header bersama kini menerima variabel warna dengan
+  fallback lama; hanya tabel daftar Inbound mengisi variabel tersebut.
+- Build Vite dan empat suite frontend lolos. Browser QA dan render live pada
+  1440/390 px memverifikasi computed background/warna/font/border, baris rapat
+  dan tanpa overflow. Render live HTTP 200 dalam transaksi rollback, tanpa
+  perubahan database. Tidak perlu perubahan PHP/Blade atau cache view.
+- Deployed admin-Bc0VZmgS.css dengan manifest atomik; hash publik cocok.
+  Backup: /tmp/cold-inbound-header-backup/. Bukti:
+  /tmp/cold-inbound-header-{qa,live}-results.json dan screenshot terkait.
+
+## [x] Header Inbound hijau muda dan judul rata tengah — 20 Oktober 2026
+
+- Header tabel Inbound memakai token Selected yang sama dengan menu Inbound
+  aktif di sidebar. Judul kolom hijau tebal rata tengah horizontal/vertikal;
+  garis atas/bawah, baris rapat, tabs dan filter sebelumnya dipertahankan.
+  Isi data tabel tidak diubah perataannya. CSS scoped pada daftar Inbound.
+- Build Vite dan empat suite frontend lolos. Browser QA/live 1440/390 px
+  memverifikasi warna Selected, teks hijau bobot 600, text-align dan flex
+  justify-content center, border serta tinggi baris tanpa overflow/error.
+- Deployed admin-CUPZuppn.css melalui manifest atomik; hash aset publik cocok,
+  render live HTTP 200 dalam transaksi rollback. Tanpa perubahan database,
+  PHP/Blade atau cache view. Backup: /tmp/cold-inbound-header-centered-backup/.
+  Bukti: /tmp/cold-inbound-header-centered-{qa,live}-results.json dan screenshot.
+
+## [x] Isi tabel Inbound rata tengah kecuali Pelanggan — 20 Oktober 2026
+
+- Menggunakan alignment native Filament untuk memusatkan isi semua kolom
+  Inbound Order; Pelanggan eksplisit rata kiri. Header tetap rata tengah
+  dengan warna Selected dan teks hijau tebal sesuai perubahan sebelumnya.
+- Pint dan 8 tes daftar Inbound lolos (59 assertion). Render live HTTP 200
+  dalam transaksi rollback; browser 1440/390 px memverifikasi tujuh kolom
+  rata tengah dan Pelanggan flex-start, tanpa overflow/error. Tidak ada
+  perubahan aset frontend, database atau cache view.
+- Backup: /tmp/cold-inbound-cell-alignment-backup/. Bukti:
+  /tmp/cold-inbound-cell-alignment-live-results.json.
+
+## [x] Pagination Inbound konsep Nomor ringan — 20 Oktober 2026
+
+- Dropdown jumlah baris di kiri tanpa /halaman, lalu rentang tebal dan total
+  hasil; navigasi nomor ringan berada paling kanan, halaman aktif Selected.
+  State dan query tetap memakai paginator serta wire:model native Filament.
+- Memakai cabang khusus Inbound pada override pagination yang sudah ada;
+  markup tabel modul lain tetap dipertahankan. Native pagination item menjaga
+  keyboard/fokus, tombol batas dinonaktifkan; HP membungkus tanpa overflow.
+- Delapan tes daftar Inbound lolos (59 assertion), build frontend dan empat
+  suite JS lolos. Browser QA menguji next/last, perubahan jumlah baris,
+  halaman tunggal, hasil kosong, search/reset, dan halaman tengah; layout
+  desktop/HP/target sentuh pada 1440/1024/768/390/320 px tanpa error. Daftar
+  Customer memverifikasi fallback pagination tetap tampil.
+- Backup: /tmp/cold-inbound-pagination-backup/. Bukti pengujian:
+  /tmp/cold-inbound-pagination-qa-results.json.
+- Verifikasi setelah deploy: render live HTTP 200 dalam transaksi rollback,
+  CSS publik HTTP 200 dengan hash sesuai build, serta layout desktop/HP/
+  target sentuh tanpa overflow atau error browser. Server QA sudah dihentikan.
+
+## [x] Gaya tabel bersama seluruh modul — 20 Oktober 2026
+
+- Mempromosikan gaya Inbound menjadi standar seluruh tabel panel: header
+  Selected, judul brand tebal rata tengah, garis tipis, isi 13/20 px dan
+  padding rapat. Alignment native melalui KentTable: seluruh isi rata tengah
+  kecuali nama pelanggan, termasuk relasi laporan dan master pelanggan.
+- Pagination ringkas dipindahkan ke partial bersama; override memilihnya
+  untuk seluruh HasTable dengan paginator total. Kompatibilitas partial lama
+  dipertahankan. State tetap native, tidak mengubah query/total data; kontrol
+  non-tabel/simple/cursor tetap memakai markup yang sesuai.
+- Pencarian toolbar native merentang di kiri, filter di kanan dan kontrol
+  rapat. Filter, ekspor, status tabs, agregat, format nilai, drawer dan izin
+  setiap modul dipertahankan. Header/kepadatan tabel operasional manual dan
+  pratinjau invoice mengikuti tema; templat PDF tidak disentuh.
+- Pint, 132 tes fitur (727 assertion), build Vite dan empat suite frontend
+  lolos. Browser QA memverifikasi 20 halaman (Inbound/Outbound/Invoice,
+  Master Data/Users/Cage, tujuh laporan dan Log Aktivitas), warna/ukuran/perataan,
+  pagination serta layout 1440/390/320 px tanpa overflow/error. Tindakan
+  dropdown, next/prev, filter dan drawer diuji pada empat modul perwakilan.
+- Backup: /tmp/cold-shared-table-style-backup/. Bukti: /tmp/cold-shared-table-
+  tests.log dan /tmp/cold-shared-table-qa-results.json.
+- Verifikasi deploy: 20 render live HTTP 200 dengan transaksi rollback;
+  pemeriksaan browser seluruh halaman pada desktop/HP lolos tanpa error atau
+  overflow. CSS publik admin-CIv0kVqK.css HTTP 200 dan hash sesuai build.
+  Bukti: /tmp/cold-shared-table-live-results.json. Server QA dihentikan;
+  tidak ada migration atau perubahan data bisnis production.
+
+## [x] Menu utama Cage dan Warehouse — 20 Oktober 2026
+
+- Daftar Cage menjadi menu Cage tersendiri; Peta Kamar menjadi menu Warehouse.
+  Urutan operasional: Inbound, Cage, Warehouse, Outbound, Laporan, Invoicing.
+  Pindah Lokasi berada pada tab Warehouse; Inbound hanya Order/Penimbangan
+  dan Konfirmasi Peletakan. Detail Cage tidak lagi memuat tab Inbound.
+- Memakai navigasi native Resource/Page, kategori sidebar dan ikon native.
+  Breadcrumb dan highlight menu mengikuti modul baru; Warehouse tetap aktif
+  pada Pindah Lokasi, Inbound tidak aktif bersamaan dengan Cage. Rute, query,
+  drawer, tindakan operasional dan izin role tetap mengikuti aplikasi.
+- Pint dan 74 tes fitur lolos (539 assertion), mencakup struktur/urutan/menu
+  aktif, tab aksesibel, pembatasan empat role, alur cage serta peta/lokasi.
+  Fixture struktur Users diselaraskan dengan Pengaturan yang sudah berlaku
+  sebelum task ini. Komponen Warehouse dibuat lewat artisan make:view.
+- Browser QA memverifikasi empat halaman, breadcrumb, menu aktif tunggal,
+  tab sesuai modul, SPA link, Detail Cage, dan drawer HP pada 1440/1024/
+  390/320 px tanpa overflow/error. Tidak ada perubahan aset frontend.
+- Backup: /tmp/cold-cage-warehouse-navigation-backup/. Bukti tes dan browser:
+  /tmp/cold-cage-warehouse-navigation-tests.log serta
+  /tmp/cold-cage-warehouse-qa-results.json.
+- Deploy selesai dengan cache Blade diperbarui. Keempat halaman live
+  HTTP 200 dalam transaksi rollback; browser memverifikasi menu aktif,
+  breadcrumb, tab serta layout desktop/HP tanpa error. Bukti:
+  /tmp/cold-cage-warehouse-live-results.json. Server QA dihentikan;
+  tidak ada perubahan database atau rute URL.
+
+## [x] Keterangan singkat di bawah judul seluruh halaman — 20 Oktober 2026
+
+- Audit seluruh Page dan Resource Page panel; melengkapi getSubheading pada
+  delapan halaman yang belum memiliki penjelasan: daftar/buat/edit Inbound,
+  Peta Kamar, Pindah Lokasi, Penimbangan, Pengambilan dan Keluar Gudang.
+  Halaman lain mempertahankan deskripsi yang sudah sesuai. InboundHub hanya
+  redirect; tidak ada pemetaan teks hardcoded pada view header bersama.
+- Tetap memakai header native bersama, Inter 14/22 px, Muted, margin 8 px.
+  Header HP memberi judul/keterangan lebar penuh dan tombol baris berikutnya
+  agar kata tidak terdesak pada 320 px; desktop tetap tombol di kanan.
+- Pint, 30 tes fitur (272 assertion), build Vite dan empat suite frontend
+  lolos. Browser QA memverifikasi 13 halaman termasuk form create/edit,
+  warehouse, scan, daftar, laporan dan Home pada 1440/390/320 px: satu
+  deskripsi di bawah judul, warna/font seragam, tanpa teks terpotong,
+  overflow halaman atau error browser. Tidak ada perubahan alur bisnis.
+- Backup: /tmp/cold-page-subheadings-backup/. Bukti tes dan browser:
+  /tmp/cold-page-subheadings-tests.log dan
+  /tmp/cold-page-subheadings-qa-results.json.
+- Deploy terverifikasi: 13 render live HTTP 200 dengan transaksi rollback;
+  pemeriksaan browser desktop/HP lolos untuk posisi, warna/font, pembungkusan
+  teks dan satu keterangan per header. CSS admin-Orkkqfb1.css HTTP 200 dan
+  hash sesuai build. Bukti: /tmp/cold-page-subheadings-live-results.json.
+  Server QA dihentikan; tidak ada perubahan database atau cache view.
+
+## [x] Hapus teks tambahan daftar Cage — 20 Oktober 2026
+
+- Menghapus petunjuk cakupan di bawah kartu ringkasan serta heading
+  Isi cage & status penyimpanan dan deskripsi siklus isi di tabel.
+  Keterangan utama di bawah H1 tetap; status tabs, filter, jumlah dan
+  query tabel tidak diubah.
+- Pint dan 13 tes CageResource lolos (71 assertion). Backup:
+  /tmp/cold-cage-copy-cleanup-backup/. Tidak ada perubahan aset frontend.
+- Deploy terverifikasi: render live HTTP 200 dalam transaksi rollback,
+  ketiga teks dan header tabel tidak lagi tampil; keterangan H1, enam kartu,
+  tabs, tabel dan pagination tetap ada. Browser 1440/390/320 px tanpa
+  overflow/error. Cache Blade diperbarui; tidak ada perubahan data bisnis.
+
+## [x] Integrasi selektif Peta Kamar dari d202d43 — 20 Oktober 2026
+
+- Fetch origin/main; mengambil RoomMap, enam modul JS peta, CSS peta,
+  helper bentuk PalletType serta dependensi Three.js 0.186.1. Menjaga menu
+  Warehouse, tab dan subheading lokal. Tidak merge seluruh commit agar
+  halaman lain tetap sesuai hasil perubahan sebelumnya.
+- CSS peta dipisah menjadi aset entry room-map; stylesheet admin bersama
+  dan aset dashboard tetap identik. UI baru memuat denah enam kamar 3D,
+  mode 2D, pencarian cage/lokasi, pilihan kamar, zoom/reset/fullscreen,
+  pemilihan lokasi dan drawer cage sesuai level aktual. Renderer dilepas
+  ketika pindah menu SPA, dengan fallback 2D bila WebGL tidak tersedia.
+- Data tetap database existing. Audit read-only: A/B masing-masing lima
+  lokasi belum berkoordinat; DMO1/2/3 masing-masing 16 lokasi berkoordinat.
+  Peta menandai lokasi belum dipetakan; tidak menjalankan command pemetaan,
+  penomoran/penghapusan lokasi, seeder, atau perubahan workflow scan dari
+  commit sumber. Tidak mengubah data bisnis maupun menebak posisi fisik.
+- Pint, 57 tes fitur (389 assertion), build Vite dan empat suite frontend
+  lolos. Browser QA menguji WebGL 3D, pilihan kamar/label, zoom/reset,
+  pencarian cage, drawer lokasi/cage, 2D, SPA keluar/kembali dengan satu
+  renderer, fallback tanpa WebGL dan layout 1440/1024/768/390/320 px tanpa
+  overflow/error. Gaya tabel Cage tetap sama setelah berpindah menu.
+- Backup: /tmp/cold-room-map-d202d43-backup/. Bukti:
+  /tmp/cold-room-map-d202d43-tests.log dan
+  /tmp/cold-room-map-d202d43-qa-results.json.
+- Deploy terverifikasi: halaman live HTTP 200 dengan transaksi rollback;
+  browser live lulus render 3D/2D, pencarian, pilihan kamar, label, zoom/reset
+  dan responsif. Seluruh aset peta publik HTTP 200 dengan hash sesuai build;
+  setiap entry manifest sebelum integrasi tetap identik. Cache Blade
+  diperbarui dan server QA dihentikan. Bukti:
+  /tmp/cold-room-map-d202d43-live-results.json.
+
+
+## [x] Dummy database untuk denah Peta Kamar — 20 Oktober 2026
+
+- Menambahkan RoomMapDemoSeeder secara eksplisit atas permintaan pengguna:
+  23 titik lantai baru pada kamar 1–4; 7 terisi, 16 kosong, 9 cage dan
+  150 dus/1.500 kg bersih. Termasuk tiga cage besi pada level 1/2/3 di
+  1-01-01 serta palet kayu dan plastik. Customer, SKU, supplier, ASN dan
+  lot ditandai DEMO PETA; jenis palet memakai prefix baru yang belum dipakai.
+- Dataset additive dan atomic, advisory lock PostgreSQL serta ASN tetap
+  mencegah duplikasi. Benturan customer/ASN/koordinat membatalkan transaksi.
+  Penimbangan dan penempatan memakai CreateInboundCage/FloorLocationService,
+  sehingga ledger IN, tare, level, status order dan audit tetap konsisten.
+  Tidak memetakan ulang atau mengubah data A/B maupun dataset DMO existing.
+- Pint dan 20 tes terarah lolos (1.024 assertion), termasuk integritas stok,
+  pemulihan autentikasi, rollback saat kegagalan, benturan koordinat/ASN dan
+  eksekusi ulang tanpa duplikasi. Tidak ada perubahan UI atau aset frontend.
+- Backup PostgreSQL sebelum seeding: /tmp/cold-room-map-demo-before.dump
+  (161.630 byte, daftar pg_restore valid). Snapshot hash existing:
+  /tmp/cold-room-map-demo-before.json. Setelah seeding semua record lama
+  pada 11 tabel yang diperiksa identik. Penambahan: 1 customer, 1 SKU,
+  23 lokasi, 3 jenis palet, 9 aset/cage, 1 inbound, 9 movement IN dan 19 audit.
+- Live render HTTP 200; browser read-only memastikan 3D siap tanpa error,
+  label terlihat pada kamar 1–4, bentuk wood/plastic/metal, tiga level pada
+  detail 1-01-01 dan mode 2D menampilkan enam lokasi kamar 1. Bukti:
+  /tmp/cold-room-map-demo-browser-results.json,
+  /tmp/cold-room-map-demo-overview.png dan /tmp/cold-room-map-demo-stack.png.
+
+
+## [x] Tampilan awal Warehouse dan zoom default — 20 Oktober 2026
+
+- Memindahkan aset RoomMap dari akhir body ke stack styles di head.
+  Link CSS blocking=render mencegah konten tanpa gaya saat navigasi SPA;
+  seluruh ikon peta juga diberi ukuran intrinsik 20 px. Instansi Vite
+  diklon untuk menjaga atribut pemuatan halaman lain.
+- Kamera awal/Reset membingkai bangunan dengan margin 3%, tanpa memasukkan
+  perluasan area depan z=42 ke perhitungan batas. Pilihan kamar, fokus cage,
+  pan, zoom dan mode 2D tetap memakai alur sebelumnya.
+- Build Vite, empat suite frontend dan 57 tes PHP (389 assertion) lolos.
+  Browser QA menguji klik Warehouse dari Cage dengan CSS ditunda 1,8 detik
+  dan Three.js 1 detik: maksimum ikon pada frame awal 20 px; stylesheet
+  berada di head. Reset kembali ke zoom default, kunjungan SPA ulang
+  menyisakan satu canvas, dan direct reload memakai gaya sebelum tampil.
+  Alur pencarian, drawer lokasi/cage, pilihan kamar, 2D serta fallback
+  WebGL dan responsif 1600/1024/768/390/320 px lolos tanpa error/overflow.
+- Deploy hanya JS/Blade peta dan entry manifest room-map. Entry lain tetap
+  identik; stylesheet admin dan data database tidak berubah. Aset baru:
+  room-map-CIFJhgF7.js; CSS peta tetap room-map-CBZ9Yd0v.css.
+- Live render map/Cage HTTP 200 dengan rollback; browser live read-only
+  mengulang pengujian koneksi lambat, zoom/Reset, navigasi dan responsif
+  tanpa error. Backup: /tmp/cold-room-map-initial-view-backup/.
+  Bukti: /tmp/cold-room-map-initial-view-qa-results.json,
+  /tmp/cold-room-map-initial-view-live-results.json dan
+  /tmp/cold-room-map-initial-view-live.png.
+
+
+## [x] Lebar kolom Cage dan perapian label data contoh — 20 Oktober 2026
+
+- Kolom Code minimum 240 px dan Pelanggan 220 px memakai width serta
+  extraCellAttributes native Filament. Wrap, Code rata tengah, Pelanggan
+  rata kiri, pencarian dan drawer tetap sama. Tidak mengganti kartu ringkasan.
+- PolishSampleDataSeeder merapikan hanya dua dataset contoh yang terbukti
+  melalui marker Showcase dan relasi ASN/customer Peta. Nama/keterangan
+  pelanggan, produk, palet, tarif, pemasok, tujuan serta catatan dibersihkan
+  dari tag DEMO. Pelanggan Peta menjadi PT Sentra Pangan Sejahtera, SKU
+  FLT-001 dan lot LOT-tanggal-urutan. Code sembilan cage Peta diperbarui
+  konsisten dengan SKU; seeder menolak perubahan bila sudah memiliki
+  invoice_line. Code historis dataset lain dan identitas teknis tetap utuh.
+- Cleanup atomic, advisory lock dan row lock pelanggan, marker idempotensi,
+  pemulihan auth serta audit melalui ActivityLogger. Tidak mengubah barcode,
+  lokasi, status, tanggal masuk/keluar, stok, berat, tarif, nominal invoice,
+  ledger_key atau relasi FK. Seeder asal tetap no-op saat diulang.
+- Pint dan 16 tes terarah lolos (746 assertion); pengujian cleanup 3 tes
+  diulang setelah row-lock dengan 675 assertion. Menutup preservasi data
+  asli, stok/tagihan, idempotensi, penolakan record tanpa provenance dan
+  rollback penuh ketika Code sudah ditagih. Browser QA menguji lebar,
+  pencarian Sentra (9 cage), drawer dan 1600/1024/390/320 px tanpa overflow.
+- Backup database /tmp/cold-cage-labels-before.dump (161.281 byte), snapshot
+  /tmp/cold-cage-labels-before.json dan rencana hasil dry-run rollback
+  /tmp/cold-cage-labels-plan.json. Verifikasi live cocok dengan rencana:
+  391 record teks pada 10 tabel diperbarui dan satu audit ditambahkan;
+  tidak menambah/menghapus record bisnis. Seluruh field terlindungi dan
+  audit lama identik, selain last_activity_at user yang berubah normal
+  selama akses server. Data lama di luar dataset contoh tetap utuh.
+- Deploy Cage/ActivityLogger serta seeder dan test; tidak mengubah aset
+  frontend. Render live HTTP 200, browser read-only memastikan lebar
+  Code 240/Pelanggan 220 px di empat ukuran tanpa error. Backup source:
+  /tmp/cold-cage-width-labels-backup/. Bukti:
+  /tmp/cold-cage-width-labels-qa-results.json dan
+  /tmp/cold-cage-width-labels-live-results.json.
+
+
+## [x] Peta 2D selektif dan kartu Cage pilihan pertama — 20 Oktober 2026
+
+- Fetch origin/main 99ce98e; mengambil hanya room-map-2d.js serta CSS denah
+  dan penghubung select/mode dari room-map.js. Tidak merge seluruh branch
+  atau menimpa silverline, navigasi, pemuatan aset di head, ukuran ikon,
+  sudut/zoom 3D maupun perubahan tabel yang sudah disepakati.
+- Mode 2D kini denah enam kamar dengan Ante Room/Loading Dock, 23 titik
+  lantai bernomor pada kamar 1–4 dan sembilan cage yang sudah tersimpan
+  di database. Tujuh titik terisi termasuk contoh tiga level. Data dan
+  label natural dari cleanup sebelumnya dipakai langsung; tidak menambah
+  record duplikat, tidak menampilkan penanda contoh dan tidak hardcode
+  jumlah/kapasitas/status di renderer. Database produksi tidak dimutasi.
+- Cage memakai enam kartu ringkas 100 px, angka/ikon, pilihan aktif,
+  enam kolom desktop dan tiga kolom HP. Kartu mengendalikan activeTab
+  native, tab status duplikat dihapus. Ringkasan mengikuti search/filter
+  lintas seluruh halaman, terpisah dari status kartu aktif. URL status,
+  reset pagination, pencarian, drawer dan lebar kolom dipertahankan.
+- Pint, build Vite, empat suite frontend dan 71 tes PHP lulus (488
+  assertion). Tes baru memeriksa filter status, reset halaman, peer counts,
+  penggabungan search serta deep link status. Browser QA menguji klik dan
+  keyboard kartu, hasil kosong, search/drawer, grid enam kamar/23 titik,
+  pemilihan level, zoom/pan/reset, kamar di luar denah, pencarian cage,
+  3D/2D, SPA keluar/kembali, WebGL fallback dan responsif hingga 320 px.
+- Deploy hanya tujuh source/test dan entry aset admin/room-map. Aset:
+  admin-C0wRKxWt.css, room-map-BtCIRnUE.js dan room-map-7etn9uay.css;
+  entry manifest lain tetap identik. Perbandingan stylesheet sumber
+  memastikan hanya cage-activity.css dan room-map.css yang berbeda.
+- Live render map/Cage/filter PENDING HTTP 200 dalam transaksi rollback.
+  Browser live read-only mengonfirmasi kartu 180/7/68/7/4/94, filter PENDING
+  menampilkan tujuh baris dengan angka peer tetap utuh, denah 23 titik/
+  sembilan cage dan tiga level, seluruh aset publik berhasil dimuat dan
+  layout 1600/1024/768/390/320 px tanpa error/overflow. Kamera 3D tetap
+  [0,94.42425868643545,86.31406510977929], target [0,4,0]. Verifikasi data
+  pascadeploy masih cocok dengan snapshot bisnis sebelumnya.
+- Backup: /tmp/cold-map-2d-cage-cards-backup/. Bukti:
+  /tmp/cold-map-2d-cage-cards-qa-results.json dan
+  /tmp/cold-map-2d-cage-cards-live-results.json. Tangkapan layar:
+  /tmp/cold-map-2d-live.png dan /tmp/cold-cage-cards-live.png.

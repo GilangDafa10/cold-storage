@@ -57,4 +57,8 @@
     icon-size="lg"
     :label="__('filament-panels::layout.actions.open_database_notifications.label')"
     class="fi-topbar-database-notifications-btn"
+    aria-haspopup="dialog"
+    aria-controls="kent-database-notifications"
+    aria-expanded="false"
+    x-on:click.stop="toggle($event)"
 />

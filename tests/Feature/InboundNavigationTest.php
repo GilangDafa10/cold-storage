@@ -7,7 +7,6 @@ use App\Filament\Pages\MoveCage;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\CageResource;
-use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\InboundOrderResource;
 use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
 use App\Models\User;
@@ -49,15 +48,16 @@ class InboundNavigationTest extends TestCase
         $this->assertSame(ScanPutaway::getUrl(), $items->first()->getUrl());
     }
 
-    public function test_admin_sees_three_inbound_tabs_on_each_list_surface(): void
+    public function test_admin_sees_only_order_and_putaway_tabs_inside_inbound(): void
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        foreach ([ListInboundOrders::class, ScanPutaway::class, ListCages::class] as $page) {
+        foreach ([ListInboundOrders::class, ScanPutaway::class] as $page) {
             Livewire::test($page)
                 ->assertSee('Inbound Order & Penimbangan')
                 ->assertSee('Konfirmasi Peletakan')
-                ->assertSee('Daftar Cage');
+                ->assertDontSee('Daftar Cage')
+                ->assertDontSee('data-testid="warehouse-tabs"', false);
         }
     }
 
@@ -71,13 +71,14 @@ class InboundNavigationTest extends TestCase
             ->assertDontSee('Daftar Cage');
     }
 
-    public function test_old_pages_stay_hidden_from_sidebar_but_keep_their_routes(): void
+    public function test_orders_remain_grouped_while_cage_and_warehouse_have_their_own_menus(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
         $this->assertFalse(InboundOrderResource::shouldRegisterNavigation());
         $this->assertFalse(ScanPutaway::shouldRegisterNavigation());
-        $this->assertFalse(CageResource::shouldRegisterNavigation());
+        $this->assertTrue(CageResource::shouldRegisterNavigation());
+        $this->assertTrue(RoomMap::shouldRegisterNavigation());
 
         $this->get(InboundOrderResource::getUrl('index'))->assertOk();
         $this->get(ScanPutaway::getUrl())->assertOk();
@@ -101,9 +102,6 @@ class InboundNavigationTest extends TestCase
         $urls = [
             'orders' => InboundOrderResource::getUrl('index'),
             'putaway' => ScanPutaway::getUrl(),
-            'cages' => CageResource::getUrl('index'),
-            'map' => RoomMap::getUrl(),
-            'move' => MoveCage::getUrl(),
         ];
 
         $response = $this->get($urls[$active])->assertOk();
@@ -115,7 +113,7 @@ class InboundNavigationTest extends TestCase
     {
         $cases = [];
         foreach ([UserRole::ADMIN, UserRole::SUPERVISOR] as $role) {
-            foreach (['orders', 'putaway', 'cages', 'map', 'move'] as $active) {
+            foreach (['orders', 'putaway'] as $active) {
                 $cases[$role->value.' '.$active] = [$role, $active];
             }
         }
@@ -129,7 +127,7 @@ class InboundNavigationTest extends TestCase
         $url = ScanPutaway::getUrl();
 
         $response = $this->get($url)->assertOk();
-        $this->assertInboundTabStates($response->getContent(), [$url, RoomMap::getUrl(), MoveCage::getUrl()], $url);
+        $this->assertInboundTabStates($response->getContent(), [$url], $url);
         $this->get(InboundOrderResource::getUrl('index'))->assertForbidden();
         $this->get(CageResource::getUrl('index'))->assertForbidden();
     }
@@ -138,14 +136,45 @@ class InboundNavigationTest extends TestCase
     {
         $this->actingAs(User::factory()->gateSecurity()->create());
 
-        foreach ([InboundHub::getUrl(), InboundOrderResource::getUrl('index'), ScanPutaway::getUrl(), CageResource::getUrl('index')] as $url) {
+        foreach ([InboundHub::getUrl(), InboundOrderResource::getUrl('index'), ScanPutaway::getUrl(), CageResource::getUrl('index'), RoomMap::getUrl(), MoveCage::getUrl()] as $url) {
             $this->get($url)->assertForbidden();
         }
     }
 
-    private function assertInboundTabStates(string $html, array $expectedUrls, string $activeUrl): void
+    #[DataProvider('moduleAccessProvider')]
+    public function test_independent_modules_follow_existing_access_rules(UserRole $role, bool $cage, bool $warehouse): void
     {
-        $tabs = $this->inboundTabs($html);
+        $this->actingAs(User::factory()->create(['role' => $role]));
+        $groups = collect(filament()->getNavigation())->keyBy(fn ($group) => $group->getLabel());
+        $this->assertSame($cage, $groups->has('Cage'));
+        $this->assertSame($warehouse, $groups->has('Warehouse'));
+        if ($cage) {
+            $this->assertSame(CageResource::getUrl('index'), Collection::make($groups['Cage']->getItems())->first()->getUrl());
+            $this->get(CageResource::getUrl('index'))->assertOk()->assertDontSee('data-testid="inbound-tabs"', false);
+        }
+        if ($warehouse) {
+            $urls = [RoomMap::getUrl(), MoveCage::getUrl()];
+            foreach ($urls as $url) {
+                $response = $this->get($url)->assertOk()->assertDontSee('data-testid="inbound-tabs"', false);
+                $this->assertInboundTabStates($response->getContent(), $urls, $url, 'warehouse-tabs');
+                $this->assertStringContainsString('Warehouse', $response->getContent());
+            }
+        }
+    }
+
+    public static function moduleAccessProvider(): array
+    {
+        return [
+            'Admin' => [UserRole::ADMIN, true, true],
+            'Supervisor' => [UserRole::SUPERVISOR, true, true],
+            'Forklift' => [UserRole::FORKLIFT_DRIVER, false, true],
+            'Gate' => [UserRole::GATE_SECURITY, false, false],
+        ];
+    }
+
+    private function assertInboundTabStates(string $html, array $expectedUrls, string $activeUrl, string $testId = 'inbound-tabs'): void
+    {
+        $tabs = $this->inboundTabs($html, $testId);
         $this->assertCount(count($expectedUrls), $tabs);
         $actualUrls = [];
         $selectedCount = 0;
@@ -171,7 +200,7 @@ class InboundNavigationTest extends TestCase
         $this->assertSame(1, $currentCount);
     }
 
-    private function inboundTabs(string $html): DOMNodeList
+    private function inboundTabs(string $html, string $testId = 'inbound-tabs'): DOMNodeList
     {
         $dom = new DOMDocument;
         $previous = libxml_use_internal_errors(true);
@@ -183,7 +212,7 @@ class InboundNavigationTest extends TestCase
         }
 
         $xpath = new DOMXPath($dom);
-        $nav = $xpath->query('//nav[@data-testid="inbound-tabs"]');
+        $nav = $xpath->query('//nav[@data-testid="'.$testId.'"]');
         $this->assertCount(1, $nav);
 
         return $xpath->query('.//a[@role="tab"]', $nav->item(0));

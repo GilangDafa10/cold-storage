@@ -1,25 +1,95 @@
 <x-filament-panels::page>
-    <x-inbound-tabs active="map" />
-    @if(auth()->user()->role->canScanPick())<a href="{{ route('pda.workspace') }}" class="wms-floor-link">Simpan peta dan pick list di PDA</a>@endif
-    <div class="wms-floor-toolbar"><label for="floor-room">Kamar</label><select id="floor-room" wire:model.live="room" class="wms-floor-select">@foreach($this->rooms as $item)<option value="{{ $item }}">{{ $item }}</option>@endforeach</select><a href="{{ \App\Filament\Pages\MoveCage::getUrl() }}" class="wms-floor-link">Pindah Lokasi</a>@if(auth()->user()->role->canAccessBackOffice())<a href="{{ \App\Filament\Resources\LocationResource::getUrl() }}" class="wms-floor-link">Kelola Lokasi</a>@endif</div>
-    <p class="wms-floor-help">Pilih titik lantai untuk melihat cage dari paling atas. Level mengikuti urutan penempatan.</p>
-    <div class="wms-floor-legend"><span data-tone="empty">Kosong</span><span data-tone="occupied">Terisi</span><span data-tone="full">Penuh</span><span data-tone="blocked">Diblokir</span></div>
-    @php($mapped=$this->locations->whereNotNull('kolom'))
-    <div class="wms-floor-map" wire:poll.30s style="--floor-columns: {{ max(1,(int)$mapped->max('kolom')) }}">
-        @forelse($mapped->groupBy('baris') as $row=>$locations)
-            <section class="wms-floor-row"><h2>Baris {{ $row }}</h2><div class="wms-floor-cells">
-                @foreach($locations as $location)
-                    <button type="button" wire:click="showLocation({{ $location->id }})" style="grid-column: {{ (int)$location->kolom }}" data-tone="{{ $location->status==='blocked' ? 'blocked' : ($location->isFull($location->occupying_cages_count) ? 'full' : ($location->occupying_cages_count ? 'occupied' : 'empty')) }}" class="wms-floor-cell" aria-label="Lihat tumpukan {{ $location->kode }}"><strong>{{ $location->kode }}</strong><span>Kolom {{ sprintf('%02d',$location->kolom) }}</span><span>{{ $location->occupying_cages_count }} / {{ $location->kapasitas ?? '∞' }} cage</span></button>
-                @endforeach
-            </div></section>
-        @empty<p>Belum ada titik lantai yang dipetakan untuk kamar ini.</p>@endforelse
+    @push('styles')
+        @php($roomMapAssets = clone app(\Illuminate\Foundation\Vite::class))
+        {{ $roomMapAssets->useStyleTagAttributes(['blocking' => 'render'])(['resources/js/room-map.js']) }}
+    @endpush
+    <x-warehouse-tabs active="map" />
+    <div class="wms-room-workspace" wire:poll.30s.visible>
+        <div data-room-map-source><script type="application/json">@json($this->mapData)</script></div>
+        <wms-room-map wire:ignore class="wms-room-map">
+            <div class="wms-room-heading">
+                <div><h2>Jelajahi ruang penyimpanan</h2><p>Pilih kamar dan titik lantai untuk melihat tumpukan cage.</p></div>
+                <a href="{{ \App\Filament\Pages\MoveCage::getUrl() }}" class="wms-room-action" wire:navigate><x-heroicon-o-arrows-right-left width="20" height="20" /> Pindah Lokasi</a>
+            </div>
+            <div class="wms-room-layout">
+                <section class="wms-room-panel" aria-label="Peta lokasi gudang">
+                    <form class="wms-room-search" data-map-search role="search" aria-label="Cari di peta">
+                        <label for="room-map-search">Cari cage atau lokasi</label>
+                        <div class="wms-room-search-input"><x-heroicon-o-magnifying-glass width="20" height="20" /><input id="room-map-search" data-search-input type="search" placeholder="Ketik kode cage atau lokasi…" autocomplete="off" aria-controls="room-map-results" aria-expanded="false"><button type="button" data-search-clear aria-label="Hapus pencarian" hidden><x-heroicon-o-x-mark width="20" height="20" /></button></div>
+                        <div class="wms-room-search-results" id="room-map-results" data-search-results hidden></div>
+                        <span class="sr-only" data-search-status role="status" aria-live="polite"></span>
+                    </form>
+                    <div class="wms-room-toolbar">
+                        <div class="wms-room-picker"><label for="floor-room">Kamar</label><select id="floor-room" data-room-select><option value="">Semua kamar</option>@foreach($this->rooms as $item)<option value="{{ $item }}">Kamar {{ $item }}</option>@endforeach</select></div>
+                        <div class="wms-room-tools">
+                            <div class="wms-room-modes" role="group" aria-label="Mode peta"><button type="button" data-mode="2d" aria-pressed="false">2D</button><button type="button" data-mode="3d" aria-pressed="true">3D</button></div>
+                            <button type="button" data-zoom="in" aria-label="Perbesar peta"><x-heroicon-o-magnifying-glass-plus width="20" height="20" /></button>
+                            <button type="button" data-zoom="out" aria-label="Perkecil peta"><x-heroicon-o-magnifying-glass-minus width="20" height="20" /></button>
+                            <button type="button" data-reset aria-label="Reset sudut pandang"><x-heroicon-o-arrow-path width="20" height="20" /></button>
+                            <button type="button" data-fullscreen aria-label="Layar penuh"><x-heroicon-o-arrows-pointing-out width="20" height="20" /></button>
+                        </div>
+                    </div>
+                    <div class="wms-room-overview"><p data-map-totals aria-live="polite"></p><p data-map-description>Kotak bergaris adalah titik lokasi. Bentuk cage muncul jika lokasi terisi.</p></div>
+                    <div class="wms-room-stage" data-stage>
+                        <div class="wms-room-canvas" data-canvas aria-label="Peta 3D gudang. Geser untuk memindahkan peta, cubit atau gunakan tombol untuk memperbesar."></div>
+                        <div data-map-labels class="wms-room-map-labels"></div>
+                        <div data-grid class="wms-room-grid" hidden></div>
+                        <div class="wms-room-status" data-status role="status">Memuat peta 3D…</div>
+                        <span class="wms-room-gesture" data-gesture><span data-gesture-3d><span class="wms-tab-desktop">Drag kiri: geser · Drag kanan: putar · Scroll: zoom</span><span class="wms-tab-mobile">Geser: pindah peta · Cubit: zoom</span></span><span data-gesture-2d hidden>Geser: pindah denah · Scroll / cubit: zoom</span></span>
+                    </div>
+                </section>
+                <div class="wms-room-sidebar">
+                    <aside class="wms-room-detail" aria-label="Detail lokasi terpilih">
+                        <span class="wms-room-eyebrow">DETAIL LOKASI</span>
+                        <h3 data-detail-title>Pilih titik lantai</h3>
+                        <p data-detail-help>Klik kode atau petak lokasi pada peta untuk melihat detail cage.</p>
+                        <div data-detail-content hidden>
+                            <div class="wms-room-summary"><span data-detail-tone></span><strong data-detail-count></strong></div>
+                            <h4 class="wms-room-stack-heading">Urutan tumpukan cage</h4>
+                            <div class="wms-room-stack-preview" data-stack></div>
+                            <button type="button" data-open-detail class="wms-room-action">Lihat Detail Cage <x-heroicon-o-arrow-right width="20" height="20" /></button>
+                        </div>
+                        <div class="wms-room-detail-links">
+                            @if(auth()->user()->role->canScanPick())<a href="{{ route('pda.workspace') }}">Simpan peta di PDA <x-heroicon-o-arrow-up-right width="20" height="20" /></a>@endif
+                            @if(auth()->user()->role->canAccessBackOffice())<a href="{{ \App\Filament\Resources\LocationResource::getUrl() }}" wire:navigate>Kelola Lokasi <x-heroicon-o-arrow-up-right width="20" height="20" /></a>@endif
+                        </div>
+                    </aside>
+                    <section class="wms-room-legend-card" aria-label="Legenda peta">
+                        <h3>Legenda Peta</h3>
+                        <p class="wms-room-map-hint" data-label-help>Pilih kamar untuk melihat kode lokasi lebih besar. Klik kode atau petaknya untuk melihat detail.</p>
+                        <div class="wms-room-legend"><span data-tone="empty">Kosong</span><span data-tone="occupied">Terisi</span><span data-tone="full">Penuh</span><span data-tone="blocked">Diblokir</span></div>
+                        <p class="wms-room-note" data-tone-note>Warna lantai membedakan kamar; warna petak menunjukkan status lokasi.</p>
+                        <p class="wms-room-note" data-3d-note>Bentuk wadah mengikuti Jenis Palet: kayu cokelat, plastik abu-abu kebiruan, cage besi berjeruji perak. Jenis yang belum dikenali memakai bentuk netral. Garis hijau menandai pilihan.</p>
+                        <p class="wms-room-note" data-3d-note>Bentuk bangunan mengacu denah lantai 1. Warna material, muatan, ukuran wadah dan tinggi bangunan bersifat skematis.</p>
+                    </section>
+                </div>
+            </div>
+            <p class="wms-room-notice" data-unmapped-note hidden></p>
+        </wms-room-map>
+        <noscript><p>Peta interaktif memerlukan JavaScript.</p></noscript>
     </div>
-    @if($this->locations->whereNull('kolom')->isNotEmpty())
-        <x-filament::section heading="Lokasi lama belum dipetakan"><p>Periksa posisi fisik sebelum menentukan baris dan kolom. Barcode lama tetap dikenali.</p><div class="wms-floor-unmapped">@foreach($this->locations->whereNull('kolom') as $legacy)<button type="button" wire:click="showLocation({{ $legacy->id }})">{{ $legacy->kode }}</button>@endforeach</div></x-filament::section>
-    @endif
     <x-filament::modal id="room-location-detail" slide-over width="lg" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class'=>'wms-record-detail-drawer'])">
-        <x-slot name="heading">{{ $this->selectedLocation?->kode ?? 'Detail lokasi' }}</x-slot>
-        @if($this->selectedLocation)<p>Urutan cage dari paling atas:</p><ol class="wms-floor-stack">@forelse($this->selectedLocation->occupyingCages as $cage)<li><strong>{{ $cage->cage_id }}</strong><span>Level {{ $cage->stack_position ?? '—' }} · {{ $cage->status->value }}</span><span>{{ $cage->product?->kode }} · {{ $cage->jumlah_dus_sisa }} dus</span><span>{{ $cage->customer?->nama }}</span></li>@empty<li>Titik ini kosong.</li>@endforelse</ol>@endif
+        <x-slot name="heading">{{ $this->selectedCage?->cage_id ?? $this->selectedLocation?->kode ?? 'Detail lokasi' }}</x-slot>
+        @if($this->selectedCageId)
+            @if($cage = $this->selectedCage)
+                <dl class="wms-room-cage-detail">
+                    <div><dt>Lokasi</dt><dd>{{ $this->selectedLocation->kode }}</dd></div>
+                    <div><dt>Level</dt><dd>{{ $cage->stack_position }}{{ $cage->stack_position === 1 ? ' · Di lantai' : '' }}</dd></div>
+                    <div><dt>Jenis Palet</dt><dd>{{ $cage->cageAsset?->palletType?->nama ?? '—' }}</dd></div>
+                    <div><dt>Status</dt><dd>{{ $cage->status->value }} · {{ $cage->stock_status }}</dd></div>
+                    <div><dt>Pelanggan</dt><dd>{{ $cage->customer?->nama ?? '—' }}</dd></div>
+                    <div><dt>Produk</dt><dd>{{ $cage->product?->kode ?? '—' }}</dd></div>
+                    <div><dt>Lot</dt><dd>{{ $cage->lot_no ?: '—' }}</dd></div>
+                    <div><dt>Sisa stok</dt><dd>{{ $cage->jumlah_dus_sisa }} dus · {{ number_format((float) $cage->net_kg, 2, ',', '.') }} kg</dd></div>
+                    <div><dt>Tanggal Masuk</dt><dd>{{ $cage->tgl_masuk?->format('d/m/Y') ?? '—' }}</dd></div>
+                    <div><dt>Expiry</dt><dd>{{ $cage->expiry_date?->format('d/m/Y') ?? '—' }}</dd></div>
+                </dl>
+            @else
+                <p>Cage sudah tidak berada di lokasi ini. Muat ulang peta untuk melihat posisi terbaru.</p>
+            @endif
+        @elseif($this->selectedLocation)
+            <p>Urutan cage dari paling atas. Level 1 adalah cage paling bawah, di lantai; level berikutnya berada di atasnya.</p><ol class="wms-floor-stack">@forelse($this->selectedLocation->occupyingCages as $cage)<li><strong>{{ $cage->cage_id }}</strong><span>Tumpukan {{ $cage->stack_position ?? '—' }}{{ $cage->stack_position === 1 ? ' (di lantai)' : '' }} · {{ $cage->status->value }}</span><span>{{ $cage->cageAsset?->palletType?->nama ?? 'Jenis belum tercatat' }}</span><span>{{ $cage->product?->kode }} · {{ $cage->jumlah_dus_sisa }} dus</span><span>{{ $cage->customer?->nama }}</span></li>@empty<li>Titik ini kosong.</li>@endforelse</ol>
+        @endif
         <x-slot name="footer"><x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: 'room-location-detail' })">Tutup</x-filament::button></x-slot>
     </x-filament::modal>
 </x-filament-panels::page>

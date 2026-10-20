@@ -63,7 +63,7 @@ class GoodsFlowChartWidget extends ChartWidget
 
     protected static ?int $sort = -2;
 
-    protected int|string|array $columnSpan = ['default' => 1, 'xl' => 2];
+    protected int|string|array $columnSpan = 1;
 
     protected static ?string $maxHeight = '320px';
 
@@ -74,12 +74,12 @@ class GoodsFlowChartWidget extends ChartWidget
 
     public function getHeading(): string
     {
-        return 'Arus Barang — '.$this->period()->rangeLabel();
+        return 'Arus Barang';
     }
 
     public function getDescription(): string
     {
-        return 'Berat bersih masuk (penimbangan inbound) vs keluar (pick) dalam kg.';
+        return $this->period()->rangeLabel().' · Selisih berat masuk − keluar, bukan saldo stok.';
     }
 
     protected function getType(): string
@@ -106,6 +106,20 @@ class GoodsFlowChartWidget extends ChartWidget
         return [
             'datasets' => [
                 [
+                    'type' => 'line',
+                    'label' => 'Selisih Masuk − Keluar (kg)',
+                    'data' => array_map(fn ($masuk, $keluar) => round($masuk - $keluar, 2), $series['masuk'], $series['keluar']),
+                    'borderColor' => '#315E7A',
+                    'backgroundColor' => '#315E7A',
+                    'borderWidth' => 2,
+                    'pointRadius' => 3,
+                    'cubicInterpolationMode' => 'monotone',
+                    'fill' => false,
+                    'order' => 0,
+                ],
+                [
+                    'type' => 'bar',
+                    'order' => 1,
                     'label' => 'Berat Masuk (kg)',
                     'data' => $series['masuk'],
                     // Warna DISAMAKAN dengan palet panel (lihat
@@ -116,15 +130,17 @@ class GoodsFlowChartWidget extends ChartWidget
                     // sama pola dengan RevenueChartWidget yang sudah ada.
                     'backgroundColor' => 'rgba(7, 81, 61, 0.85)',
                     'borderColor' => '#07513D',
-                    'borderRadius' => 6,
+                    'borderRadius' => ['topLeft' => 9, 'topRight' => 9, 'bottomLeft' => 0, 'bottomRight' => 0], 'borderSkipped' => 'bottom', 'borderWidth' => 0,
                     'maxBarThickness' => 28,
                 ],
                 [
+                    'type' => 'bar',
+                    'order' => 1,
                     'label' => 'Berat Keluar (kg)',
                     'data' => $series['keluar'],
                     'backgroundColor' => 'rgba(16, 185, 129, 0.85)',
                     'borderColor' => '#10B981',
-                    'borderRadius' => 6,
+                    'borderRadius' => ['topLeft' => 9, 'topRight' => 9, 'bottomLeft' => 0, 'bottomRight' => 0], 'borderSkipped' => 'bottom', 'borderWidth' => 0,
                     'maxBarThickness' => 28,
                 ],
             ],
@@ -148,6 +164,7 @@ class GoodsFlowChartWidget extends ChartWidget
     {
         return RawJs::make(<<<'JS'
             {
+                aspectRatio: 1.2,
                 animation: { duration: 600, easing: 'easeOutQuart' },
                 interaction: { mode: 'index', intersect: false },
                 plugins: {

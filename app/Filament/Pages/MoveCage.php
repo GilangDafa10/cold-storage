@@ -18,11 +18,16 @@ class MoveCage extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-arrows-right-left';
 
-    protected static ?string $navigationGroup = 'Inbound';
+    protected static ?string $navigationGroup = 'Warehouse';
 
     protected static ?string $title = 'Pindah Lokasi';
 
     protected static bool $shouldRegisterNavigation = false;
+
+    public function getSubheading(): string
+    {
+        return 'Pindahkan cage ke lokasi lain dan catat alasan perpindahannya.';
+    }
 
     public string $barcode = '';
 

@@ -60,6 +60,11 @@ class Penimbangan extends Page implements HasForms
 
     protected static string $view = 'filament.pages.penimbangan';
 
+    public function getSubheading(): string
+    {
+        return 'Timbang barang dan catat produk, jumlah dus, serta berat bersih setiap cage.';
+    }
+
     public static function shouldRegisterNavigation(): bool
     {
         return false;

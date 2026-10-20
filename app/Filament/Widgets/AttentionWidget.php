@@ -71,20 +71,18 @@ class AttentionWidget extends Widget
     /** @var Collection<int, Invoice> */
     public Collection $oldestUnpaidInvoices;
 
-    public Collection $pendingGateOuts;
-
     public Collection $invoiceExitReviews;
+
+    public array $totals = [];
 
     public function mount(): void
     {
         $this->invoiceExitReviews = app(PendingGateOutService::class)->outstandingReviews()->with(['cage.cageAsset', 'outboundOrder'])->orderBy('gateout_recorded_at')->limit(3)->get();
-        $this->pendingGateOuts = app(PendingGateOutService::class)->overdue()
-            ->with(['cage.cageAsset', 'outboundOrder'])->orderBy('picked_at')->limit(3)->get();
         $this->expiredCages = Cage::expiredStock()
             ->with(['customer', 'product', 'cageAsset'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(3)
+            ->limit(2)
             ->get();
 
         // Status "aktif" (masih di gudang) -- sama definisi dengan
@@ -98,7 +96,7 @@ class AttentionWidget extends Widget
             ->with(['customer', 'product', 'cageAsset'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(3)
+            ->limit(2)
             ->get();
 
         $this->nearExpiryCages = Cage::query()
@@ -108,21 +106,29 @@ class AttentionWidget extends Widget
             ->with(['customer', 'product', 'cageAsset'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(3)
+            ->limit(2)
             ->get();
 
         // Review #1 D-5: cuma status Terbit yang "piutang sungguhan"
         // (Draft belum ditagihkan, Lunas sudah dibayar) -- definisi sama
         // persis dengan InvoicingOverview/InvoicingOverviewStatsWidget.
         //
-        // Home menampilkan maksimal tiga record terbaru berdasarkan waktu dibuat.
+        // Home menampilkan maksimal dua record terbaru berdasarkan waktu dibuat.
         // Nama properti dipertahankan agar binding widget tetap kompatibel.
         $this->oldestUnpaidInvoices = Invoice::query()
             ->where('status', 'terbit')
             ->with('customer')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(3)
+            ->limit(2)
             ->get();
+
+        $this->totals = [
+            'expired' => Cage::expiredStock()->count(),
+            'hold' => Cage::whereIn('status', $activeStatuses)->whereIn('stock_status', ['Hold', 'Damaged'])->count(),
+            'near' => Cage::whereIn('status', $activeStatuses)->whereNotNull('expiry_date')
+                ->whereBetween('expiry_date', [today(), today()->addDays(static::EXPIRY_WARNING_DAYS)])->count(),
+            'invoice' => Invoice::where('status', 'terbit')->count(),
+        ];
     }
 }

@@ -22,6 +22,70 @@ class InboundOrderResourceListTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_search_date_and_status_tabs_combine_and_reset_together(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $customer = Customer::create(['kode' => 'FILTER', 'nama' => 'Pelanggan Filter']);
+        $matching = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => '2026-10-20', 'supplier' => 'Supplier Uji', 'status' => 'proses']);
+        $otherDate = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => '2026-10-19', 'supplier' => 'Supplier Uji', 'status' => 'proses']);
+        $otherStatus = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => '2026-10-20', 'supplier' => 'Supplier Uji', 'status' => 'selesai']);
+        $otherSupplier = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => '2026-10-20', 'supplier' => 'Lainnya', 'status' => 'proses']);
+        $orders = [$matching, $otherDate, $otherStatus, $otherSupplier];
+
+        Livewire::test(ListInboundOrders::class)
+            ->searchTable('Supplier Uji')
+            ->filterTable('tanggal', ['value' => '2026-10-20'])
+            ->set('activeTab', 'proses')
+            ->assertCanSeeTableRecords([$matching])
+            ->assertCanNotSeeTableRecords([$otherDate, $otherStatus, $otherSupplier])
+            ->call('resetInboundFilters')
+            ->assertSet('tableSearch', '')
+            ->assertSet('tableFilters.tanggal.value', null)
+            ->assertSet('activeTab', 'all')
+            ->assertCanSeeTableRecords($orders);
+
+        $this->assertDatabaseCount('inbound_orders', 4);
+        $this->assertSame('proses', $matching->fresh()->status);
+    }
+
+    public function test_status_tab_counts_and_records_follow_existing_order_statuses(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $customer = Customer::create(['kode' => 'TABS', 'nama' => 'Pelanggan Tab']);
+        $orders = collect(['draft', 'proses', 'selesai'])->mapWithKeys(fn ($status) => [$status => InboundOrder::create([
+            'customer_id' => $customer->id, 'tanggal' => today(), 'status' => $status,
+        ])]);
+        $page = Livewire::test(ListInboundOrders::class);
+        $tabs = $page->instance()->getTabs();
+        $this->assertSame(3, $tabs['all']->getBadge());
+        foreach ($orders as $status => $order) {
+            $this->assertSame(1, $tabs[$status]->getBadge());
+            $page->set('activeTab', $status)->assertCanSeeTableRecords([$order])
+                ->assertCanNotSeeTableRecords($orders->except($status));
+        }
+    }
+
+    public function test_inline_date_filter_rejects_invalid_dates_without_a_database_error(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $customer = Customer::create(['kode' => 'DATE', 'nama' => 'Pelanggan Tanggal']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => '2026-10-20']);
+        Livewire::test(ListInboundOrders::class)->filterTable('tanggal', ['value' => '2026-02-31'])
+            ->assertCanSeeTableRecords([$order])->assertHasNoErrors();
+    }
+
+    public function test_list_restores_status_tabs_and_removes_the_status_dropdown(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $page = Livewire::test(ListInboundOrders::class)->assertSee('kent-inbound-filters', false)
+            ->assertSee('inbound-filter-date', false)->assertDontSee('inbound-filter-status', false)
+            ->assertSee('Reset')->assertDontSee('Klik baris untuk melihat detail dan tindakan inbound.');
+        $this->assertSame(['all', 'draft', 'proses', 'selesai'], array_keys($page->instance()->getTabs()));
+        $this->assertSame(['Semua', 'Perlu ditimbang', 'Putaway', 'Selesai'], array_values(array_map(fn ($tab) => $tab->getLabel(), $page->instance()->getTabs())));
+        $this->assertNull($page->instance()->getTable()->getFilter('status'));
+        $this->assertFalse($page->instance()->getTable()->hasDeferredFilters());
+    }
+
     public function test_drawer_footer_respects_delete_permission_and_keeps_table_action_column_empty(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));

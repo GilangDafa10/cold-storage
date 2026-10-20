@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Resources\CageResource;
 use App\Filament\Resources\InboundOrderResource;
 use Filament\Navigation\NavigationItem;
 use Filament\Pages\Page;
@@ -10,7 +9,7 @@ use Filament\Pages\Page;
 /**
  * Pintu masuk tunggal untuk seluruh area Inbound.
  *
- * Halaman ini sengaja tidak mengambil alih konten atau state dari tiga
+ * Halaman ini sengaja tidak mengambil alih konten atau state dari dua
  * layar operasional. Tugasnya hanya memiliki satu item sidebar bersama,
  * memilih landing page sesuai role, dan menjaga item tersebut tetap aktif
  * pada seluruh route Inbound.
@@ -60,7 +59,6 @@ class InboundHub extends Page
                     static::getRouteName(),
                     InboundOrderResource::getRouteBaseName().'.*',
                     ScanPutaway::getRouteName(),
-                    CageResource::getRouteBaseName().'.*',
                 ))
                 ->sort(static::getNavigationSort())
                 ->url(static::getNavigationUrl()),
