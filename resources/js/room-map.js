@@ -208,7 +208,7 @@ class RoomMap extends HTMLElement {
         }
         for (const label of this.querySelectorAll('[data-map-location]')) label.setAttribute('aria-pressed', String(Number(label.dataset.mapLocation) === location?.id));
         this.q('.wms-room-detail').classList.toggle('has-selection', !!location);
-        this.floorMap.selectedId=location?.id ?? null;
+        this.floorMap.select(location?.id ?? null);
         if (location && focus && this.mode === '2d') this.floorMap.reveal(location.id);
         for (const button of this.querySelectorAll('[data-grid-location]')) button.setAttribute('aria-pressed', String(Number(button.dataset.gridLocation) === location?.id));
         if (this.ready) {
@@ -609,12 +609,13 @@ class RoomMap extends HTMLElement {
         this.mode=mode;
         this.q('[data-canvas]').hidden=mode!=='3d';this.q('[data-grid]').hidden=mode!=='2d';
         this.q('[data-stage]').classList.toggle('is-2d',mode==='2d');
-        this.q('[data-gesture]').hidden=mode!=='3d';
+        this.q('[data-gesture]').hidden=false;
+        if(mode==='2d')this.floorMap.paintView();
         this.q('[data-map-labels]').hidden=mode!=='3d';
-        this.q('[data-tone-note]').textContent=mode==='2d' ? 'Warna petak menunjukkan status lokasi. Bar pada kartu kamar menunjukkan persentase lokasi terisi.' : 'Warna lantai membedakan kamar; warna petak menunjukkan status lokasi.';
+        this.q('[data-tone-note]').textContent=mode==='2d' ? 'Warna lantai membedakan kamar, sama seperti 3D. Titik warna menunjukkan status lokasi; bar hijau menunjukkan kapasitas terpakai.' : 'Warna lantai membedakan kamar; warna petak menunjukkan status lokasi.';
         this.q('[data-gesture-3d]').hidden=mode!=='3d';this.q('[data-gesture-2d]').hidden=mode!=='2d';
         for (const note of this.querySelectorAll('[data-3d-note]')) note.hidden=mode!=='3d';
-        this.q('[data-map-description]').textContent=mode==='2d' ? 'Pilih kartu kamar untuk melihat matriks lokasi menurut baris dan kolom.' : 'Kotak bergaris adalah titik lokasi. Bentuk cage muncul jika lokasi terisi.';
+        this.q('[data-map-description]').textContent=mode==='2d' ? 'Tampak atas · Pilih kamar untuk memperbesar, lalu klik petak lokasi.' : 'Kotak bergaris adalah titik lokasi. Bentuk cage muncul jika lokasi terisi.';
         if (mode==='2d') this.q('[data-label-help]').textContent='Klik petak untuk melihat detail lokasi. Pilih level untuk membuka detail cage.';
         for (const b of this.querySelectorAll('[data-mode]')) {b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=b.dataset.mode==='3d'&&this.failed;}
         for (const b of this.querySelectorAll('[data-zoom],[data-reset]')) b.disabled=false;

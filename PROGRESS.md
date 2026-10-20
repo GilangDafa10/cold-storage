@@ -1884,3 +1884,26 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Pilih kamar membuka matriks dengan header baris/kolom aktual. Petak menampilkan status, kode, jumlah/kapasitas, bar kapasitas dan indikator jumlah level dengan kedalaman visual ringan. Kombinasi baris–kolom yang belum menjadi lokasi ditampilkan berbeda dari lokasi kosong. Ada tombol Semua kamar dan empty state untuk kamar tanpa lokasi/koordinat.
 - Pencarian, pilihan level dan drawer tetap terhubung. Kontrol +/- mengubah ukuran petak/kartu, reset mengembalikan ukuran dan scroll; matriks bisa digeser di layar kecil. Pemilihan, ukuran dan scroll dipertahankan saat refresh data, listener dibersihkan saat navigasi. Keterangan denah/objek 3D disembunyikan pada 2D; tampilan 3D tetap memakai implementasi yang ada.
 - Build/syntax/diff lulus. Browser QA desktop/390px lulus untuk kartu/angka okupansi aktual, matriks koordinat dan slot tanpa lokasi, indikator stok/level, drawer, perubahan ukuran dan reset tanpa kehilangan pilihan, kamar kosong, pencarian lintas kamar, scroll dan tap HP, polling, keyboard, perpindahan 2D–3D tanpa overflow/page error. Screenshot `/tmp/cold-room-cards-desktop.png`, `/tmp/cold-room-matrix-desktop.png`, `/tmp/cold-room-matrix-mobile.png`.
+
+### Selaraskan desain mode 2D dengan project — 20 Oktober 2026
+
+- Aksen khusus per kamar dihapus dari 2D. Kartu memakai token panel/line/brand/selected yang sama dengan project, radius 22px, padding 24px (20px di HP), heading/angka Outfit dan teks Inter. Bar keterisian memakai hijau brand seperti KPI dashboard; pratinjau status tetap berwarna sesuai makna.
+- Petak lokasi memakai permukaan netral dan border/radius 18px tanpa bayangan bertingkat. Warna status dibatasi pada badge/dot; petak terpilih memakai mint dan border hijau. Kode memakai JetBrains Mono, ukuran teks dan jarak dirapikan. Tombol Semua kamar memakai kelas tombol Filament gray yang sudah distilisasi project.
+- Pesan fallback WebGL pada 2D ditempatkan dalam alur konten agar tidak menutupi judul/kartu. Layout kartu → matriks, koordinat, kapasitas, pencarian, level dan drawer dipertahankan; palet warna model 3D tidak diubah.
+- Build/syntax/diff lulus. Browser QA desktop/390px lulus untuk warna aksen seragam, heading Outfit, radius dan permukaan tanpa shadow, badge status berbeda, tombol standar, pilihan petak dan drawer cage, navigasi/tap HP tanpa overflow/page error.
+
+### Kembali ke denah 2D dengan desain project — 20 Oktober 2026
+
+- Pengguna menyampaikan client memilih denah. Overview kartu/matriks diganti kembali SVG tampak atas enam kamar sesuai PLAN, lengkap Ante Room/Loading Dock dan petak menurut koordinat aktual. Struktur bangunan tetap skematis tanpa menambahkan pintu fisik yang belum dikonfirmasi.
+- Desain memakai panel netral, latar muted, heading Outfit, teks Inter dan kode JetBrains Mono. Kamar/petak terpilih memakai mint dan border hijau brand; status berupa titik warna dan kapasitas berupa bar hijau sehingga warna kamar tidak kembali beragam. Ukuran dan posisi label mengikuti ukuran petak agar titik, kode dan jumlah tidak bertabrakan.
+- Klik petak/nama kamar, pencarian lintas kamar, drawer/level, zoom/reset, pan, pinch dua jari dan keyboard tetap bekerja. ViewBox dipertahankan saat polling; listener/observer dibersihkan saat navigasi. Pesan fallback tetap berada dalam alur konten. Model dan palet 3D dipertahankan.
+- Build/syntax/diff lulus. Browser QA desktop/390px lulus untuk denah 6 kamar, panel netral, pemilihan/drawer, zoom/pan/reset, pencarian, polling, tap HP dan pergantian 2D–3D. Browser tanpa WebGL lulus pemeriksaan label tanpa overlap, ukuran judul, pinch dua jari, keyboard dan layout HP tanpa page error/overflow. Screenshot `/tmp/cold-room-plan-final-overview.png`, `/tmp/cold-room-plan-final-room.png`, `/tmp/cold-room-plan-final-mobile.png`.
+
+### Samakan latar denah 2D dengan 3D — 20 Oktober 2026
+
+- Latar area denah 2D memakai `#f2f5fa`, sama dengan clear color dan latar stage peta 3D. Warna permukaan kamar serta status dipertahankan.
+
+### Warna lantai kamar 2D sama dengan 3D — 20 Oktober 2026
+
+- Koreksi maksud pengguna: bukan hanya latar luar, tetapi lantai setiap kamar. Denah memakai ROOM_COLORS yang sama persis dengan model 3D (biru, hijau, ungu, amber, teal, pink untuk kamar 1–6). Font, petak netral, badge status dan border tetap mengikuti desain project. Pemilihan kamar hanya mempertegas border tanpa mengganti warna lantainya.
+- Build/syntax/diff lulus. Browser QA memeriksa keenam warna aktual CSS sesuai palet 3D dan memastikan pilihan lokasi tidak mengganti warna lantai; screenshot `/tmp/cold-room-floor-colors.png`.

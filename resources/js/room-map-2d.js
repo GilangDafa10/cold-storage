@@ -1,127 +1,116 @@
-import { PLAN, mapped, roomNumber, roomLabel } from './room-map-layout';
+import { PLAN, mapped, roomNumber, roomLabel, placeLocations } from './room-map-layout';
 
-const node = (tag, text, className) => {
-    const item = document.createElement(tag);
-    if (text !== undefined) item.textContent = text;
-    if (className) item.className = className;
+const el=(tag,attributes={},text)=>{
+    const item=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,value] of Object.entries(attributes))item.setAttribute(key,value);
+    if(text!==undefined)item.textContent=text;
     return item;
 };
-const labels = {empty:'Kosong',occupied:'Terisi',full:'Penuh',blocked:'Diblokir'};
 
 export class RoomMap2D {
-    constructor(container, {onLocation, onRoom, colors}) {
+    constructor(container,{onLocation,onRoom,colors}) {
         this.container=container;this.onLocation=onLocation;this.onRoom=onRoom;this.colors=colors;
-        this.scale=1;this.abort=new AbortController();
-        const options={signal:this.abort.signal};
-        container.addEventListener('pointerdown',event=>{
-            this.suppressClick=false;
-            const scroller=event.target.closest('[data-matrix-scroll]');
-            if(event.pointerType!=='mouse'||event.button!==0||!scroller)return;
-            this.drag={x:event.clientX,y:event.clientY,left:scroller.scrollLeft,top:scroller.scrollTop,scroller,moved:false};
-        },options);
-        container.addEventListener('pointermove',event=>{
-            if(!this.drag||event.buttons!==1)return;
-            const dx=event.clientX-this.drag.x,dy=event.clientY-this.drag.y;
-            if(Math.hypot(dx,dy)>6)this.drag.moved=true;
-            if(!this.drag.moved)return;
-            event.preventDefault();this.drag.scroller.setPointerCapture(event.pointerId);
-            this.drag.scroller.scrollLeft=this.drag.left-dx;this.drag.scroller.scrollTop=this.drag.top-dy;
-            this.drag.scroller.classList.add('is-dragging');
-        },options);
-        const end=()=>{if(this.drag){this.suppressClick=this.drag.moved;this.drag.scroller.classList.remove('is-dragging');this.drag=null;}};
-        container.addEventListener('pointerup',end,options);
-        container.addEventListener('pointercancel',end,options);
-        container.addEventListener('click',event=>{
-            if(this.suppressClick){event.preventDefault();event.stopImmediatePropagation();this.suppressClick=false;}
-        },{...options,capture:true});
-    }
-
-    update(locations, room, selectedId) {
-        const previous=this.container.querySelector('[data-matrix-scroll]');
-        const scrollTop=this.container.scrollTop;
-        const scroll=previous?{left:previous.scrollLeft,top:previous.scrollTop}:null;
-        const sameRoom=this.room===room;
-        this.locations=locations;this.room=room;this.selectedId=selectedId;
-        this.container.replaceChildren();
-        this.container.style.setProperty('--matrix-cell',`${Math.round(148*this.scale)}px`);
-        this.container.style.setProperty('--room-card-min',`${Math.round(235*this.scale)}px`);
-        if(!room)this.renderRooms();else this.renderMatrix();
-        const scroller=this.container.querySelector('[data-matrix-scroll]');
-        if(sameRoom&&scroll&&scroller){scroller.scrollLeft=scroll.left;scroller.scrollTop=scroll.top;}
-        if(sameRoom)this.container.scrollTop=scrollTop;
-    }
-
-    renderRooms() {
-        const keys=[...new Set(this.locations.map(location=>location.room))];
-        for(const room of PLAN)if(!keys.some(key=>roomNumber(key)===room.number))keys.push(`${room.number}K`);
-        keys.sort((a,b)=>(roomNumber(a)||99)-(roomNumber(b)||99)||a.localeCompare(b,'id',{numeric:true}));
-        const cards=node('div',undefined,'wms-room-cards');cards.setAttribute('aria-label','Pilih kamar');
-        for(const room of keys){
-            const items=this.locations.filter(location=>location.room===room),occupied=items.filter(location=>location.count>0).length;
-            const totalCages=items.reduce((sum,item)=>sum+item.count,0),percentage=items.length?Math.round(occupied/items.length*100):0;
-            const number=roomNumber(room),colors=this.colors[number]||['#dce5ef','#526d65'];
-            const card=node('button',undefined,'wms-room-card');card.type='button';card.dataset.roomCard=room;
-            card.setAttribute('aria-label',`Lihat ${roomLabel(room)}`);card.style.setProperty('--card-tint',colors[0]);card.style.setProperty('--card-accent',colors[1]);
-            const heading=node('div',undefined,'wms-room-card-heading');
-            heading.append(node('span',number?String(number).padStart(2,'0'):'—','wms-room-card-number'),node('strong',roomLabel(room)),node('span','→','wms-room-card-arrow'));
-            const stats=node('div',undefined,'wms-room-card-stats');
-            for(const [value,label] of [[items.length,'lokasi'],[totalCages,'cage']]){const stat=node('span');stat.append(node('strong',value),node('span',label));stats.append(stat);}
-            const preview=node('div',undefined,'wms-room-card-preview');preview.setAttribute('aria-hidden','true');
-            for(const location of items.slice(0,10)){const cell=node('span');cell.dataset.tone=location.tone;preview.append(cell);}
-            if(items.length>10)preview.append(node('small',`+${items.length-10}`));
-            if(!items.length)preview.append(node('small','Belum ada lokasi'));
-            const progress=node('div',undefined,'wms-room-card-progress');
-            progress.append(node('span','Lokasi terisi'),node('strong',`${percentage}%`));
-            const track=node('div',undefined,'wms-room-capacity');const fill=node('span');fill.style.width=`${percentage}%`;track.append(fill);
-            card.append(heading,stats,preview,progress,track);card.addEventListener('click',()=>this.onRoom(room));cards.append(card);
-        }
-        this.container.append(cards);
-    }
-
-    renderMatrix() {
-        const items=this.locations.filter(location=>location.room===this.room),valid=items.filter(mapped);
-        const heading=node('div',undefined,'wms-location-matrix-heading');
-        const title=node('div');title.append(node('h3',roomLabel(this.room)),node('p',`${items.length} lokasi · ${items.filter(item=>item.count>0).length} terisi · ${items.reduce((sum,item)=>sum+item.count,0)} cage`));
-        const back=node('button','← Semua kamar','wms-matrix-back');back.type='button';back.addEventListener('click',()=>this.onRoom(''));heading.append(title,back);this.container.append(heading);
-        if(!valid.length){this.container.append(node('div',items.length?'Koordinat baris–kolom lokasi belum dilengkapi.':'Belum ada lokasi di kamar ini.','wms-location-matrix-empty'));return;}
-        const columns=[...new Set(valid.map(item=>item.column))].sort((a,b)=>a-b),rows=[...new Set(valid.map(item=>item.row))].sort((a,b)=>a-b);
-        const scroll=node('div',undefined,'wms-location-matrix-scroll');scroll.dataset.matrixScroll='';scroll.setAttribute('aria-label',`Lokasi ${roomLabel(this.room)} menurut baris dan kolom`);scroll.tabIndex=0;
-        const matrix=node('div',undefined,'wms-location-matrix');matrix.style.gridTemplateColumns=`58px repeat(${columns.length},var(--matrix-cell))`;
-        matrix.append(node('span','Baris','wms-matrix-axis'));
-        for(const column of columns)matrix.append(node('span',`Kolom ${String(column).padStart(2,'0')}`,'wms-matrix-column'));
-        const byCoordinate=new Map(valid.map(item=>[`${item.row}:${item.column}`,item]));
-        for(const row of rows){
-            matrix.append(node('span',String(row).padStart(2,'0'),'wms-matrix-row'));
-            for(const column of columns){
-                const location=byCoordinate.get(`${row}:${column}`);
-                if(!location){const gap=node('span','—','wms-matrix-gap');gap.setAttribute('aria-label',`Tidak ada lokasi pada baris ${row}, kolom ${column}`);matrix.append(gap);continue;}
-                const tile=node('button',undefined,'wms-location-tile');tile.type='button';tile.dataset.gridLocation=location.id;tile.dataset.tone=location.tone;
-                tile.setAttribute('aria-label',`Pilih lokasi ${location.code}`);tile.setAttribute('aria-pressed',String(location.id===this.selectedId));
-                const top=node('div',undefined,'wms-location-tile-top');top.append(node('span',undefined,'wms-location-status-dot'),node('span',labels[location.tone]));
-                tile.append(top,node('strong',location.code),node('span',`${location.count} / ${location.capacity??'∞'} cage`,'wms-location-tile-count'));
-                const track=node('span',undefined,'wms-room-capacity');
-                if(location.capacity>0){const fill=node('span');fill.style.width=`${Math.min(100,location.count/location.capacity*100)}%`;track.append(fill);}else track.classList.add('is-unlimited');
-                const levels=location.levels?.filter(level=>level>0).length||0;
-                const bottom=node('span',undefined,'wms-location-tile-levels');
-                const stack=node('span',undefined,'wms-location-stack-icon');stack.setAttribute('aria-hidden','true');for(let i=0;i<Math.min(levels,3);i++)stack.append(node('i'));
-                bottom.append(stack,node('span',levels?`${levels} level`:'Belum terisi'));
-                tile.append(track,bottom);tile.addEventListener('click',()=>this.onLocation(location));matrix.append(tile);
+        this.abort=new AbortController();this.pointers=new Map();
+        this.svg=el('svg',{class:'wms-floorplan',width:'100%',height:'100%',role:'group','aria-label':'Denah kamar tampak atas'});
+        container.replaceChildren(this.svg);
+        this.resizeObserver=new ResizeObserver(()=>{if(this.view&&container.clientWidth)this.paintView();});this.resizeObserver.observe(container);
+        const on=(name,fn,options={})=>this.svg.addEventListener(name,fn,{...options,signal:this.abort.signal});
+        on('keydown',event=>{if(['Enter',' '].includes(event.key)){const target=event.target.closest('[data-grid-location],[data-floor-room]');if(target){event.preventDefault();this.activate(target);}}});
+        on('wheel',event=>{event.preventDefault();this.zoom(event.deltaY<0?1.15:1/1.15,this.world(event.clientX,event.clientY));},{passive:false});
+        on('pointerdown',event=>{
+            if(event.pointerType==='mouse'&&event.button!==0)return;
+            this.pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+            this.gesture=this.pointers.size===1?{x:event.clientX,y:event.clientY,view:{...this.view},target:event.target.closest('[data-grid-location],[data-floor-room]'),moved:false}:null;
+            this.svg.setPointerCapture(event.pointerId);
+        });
+        on('pointermove',event=>{
+            if(!this.pointers.has(event.pointerId))return;
+            const before=[...this.pointers.values()];this.pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});const after=[...this.pointers.values()];
+            if(after.length===2&&before.length===2){
+                const previous=Math.hypot(before[0].x-before[1].x,before[0].y-before[1].y),distance=Math.hypot(after[0].x-after[1].x,after[0].y-after[1].y);
+                if(previous>0&&distance>0)this.zoom(distance/previous,this.world((after[0].x+after[1].x)/2,(after[0].y+after[1].y)/2));return;
             }
-        }
-        scroll.append(matrix);this.container.append(scroll);
+            if(!this.gesture)return;
+            const dx=event.clientX-this.gesture.x,dy=event.clientY-this.gesture.y;
+            if(Math.hypot(dx,dy)>6)this.gesture.moved=true;
+            if(!this.gesture.moved)return;
+            const matrix=this.svg.getScreenCTM();this.view={...this.gesture.view,x:this.gesture.view.x-dx/matrix.a,y:this.gesture.view.y-dy/matrix.d};this.paintView();this.svg.classList.add('is-dragging');
+        });
+        on('pointerup',event=>{
+            const gesture=this.gesture;this.pointers.delete(event.pointerId);this.gesture=null;this.svg.classList.remove('is-dragging');
+            if(gesture&&!gesture.moved&&Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)<=6)this.activate(gesture.target);
+        });
+        on('pointercancel',event=>{this.pointers.delete(event.pointerId);this.gesture=null;this.svg.classList.remove('is-dragging');});
     }
 
-    zoom(factor) {this.scale=Math.max(.8,Math.min(1.6,this.scale*factor));this.update(this.locations,this.room,this.selectedId);}
-    reset() {this.scale=1;this.update(this.locations,this.room,this.selectedId);const scroll=this.container.querySelector('[data-matrix-scroll]');if(scroll)scroll.scrollTo(0,0);this.container.scrollTop=0;}
-    reveal(id) {
-        this.selectedId=id;
-        const target=[...this.container.querySelectorAll('[data-grid-location]')].find(item=>Number(item.dataset.gridLocation)===id);
-        const scroll=this.container.querySelector('[data-matrix-scroll]');
-        if(target&&scroll){
-            const rect=target.getBoundingClientRect(),frame=scroll.getBoundingClientRect();
-            if(rect.left<frame.left+58)scroll.scrollLeft-=frame.left+58-rect.left;
-            else if(rect.right>frame.right)scroll.scrollLeft+=rect.right-frame.right+10;
-        }
+    world(x,y){return new DOMPoint(x,y).matrixTransform(this.svg.getScreenCTM().inverse());}
+    activate(target){
+        if(!target)return;
+        if(target.dataset.gridLocation){const location=this.locations.find(item=>item.id===Number(target.dataset.gridLocation));if(location)this.onLocation(location);}
+        else if(target.dataset.floorRoom)this.onRoom(target.dataset.floorRoom);
     }
-    dispose() {this.abort.abort();this.drag=null;}
+
+    update(locations,room,selectedId){
+        this.locations=locations;this.selectedId=selectedId;
+        const physical=PLAN.find(item=>item.number===roomNumber(room));
+        const rooms=room?[{...(physical||{x:0,z:0,width:36,depth:28}),key:room}]:PLAN.map(item=>({...item,key:locations.find(location=>roomNumber(location.room)===item.number)?.room||`${item.number}K`}));
+        const bounds=room?{x:rooms[0].x-rooms[0].width/2-3,y:rooms[0].z-rooms[0].depth/2-3,width:rooms[0].width+6,height:rooms[0].depth+6}:{x:-69,y:-24,width:138,height:49};
+        if(this.room!==room||!this.view){this.room=room;this.initial=bounds;this.view={...bounds};}
+        const fragment=document.createDocumentFragment();this.points=[];
+        if(!room){
+            for(const x of [-24,8]){fragment.append(el('rect',{x,y:-3,width:16,height:12,class:'wms-floorplan-common'}));fragment.append(el('text',{x:x+8,y:3.7,'text-anchor':'middle',class:'wms-floorplan-area'},'Ante Room'));}
+            fragment.append(el('rect',{x:-24,y:9,width:48,height:12,class:'wms-floorplan-common'}));fragment.append(el('text',{x:0,y:16,'text-anchor':'middle',class:'wms-floorplan-area'},'Loading Dock'));
+        }
+        for(const item of rooms){
+            const items=locations.filter(location=>room?location.room===item.key:roomNumber(location.room)===item.number),valid=items.filter(mapped);
+            const group=el('g',{'data-plan-room':item.key});
+            group.style.setProperty('--plan-room-floor',this.colors[item.number||roomNumber(item.key)]?.[0]||'#dce5ef');
+            group.append(el('rect',{x:item.x-item.width/2,y:item.z-item.depth/2,width:item.width,height:item.depth,rx:.35,class:'wms-floorplan-room-surface'}));
+            const title=el('g',{'data-floor-room':item.key,role:'button',tabindex:0,'aria-label':`Lihat ${roomLabel(item.key)}`,class:'wms-floorplan-room-title'});
+            title.append(el('text',{x:item.x-item.width/2+1.3,y:item.z-item.depth/2+2.8,'data-room-name':''},roomLabel(item.key)));group.append(title);
+            const layout={...item,depth:item.depth-3,z:item.z+1.5},rows=Math.max(1,...valid.map(location=>location.row)),columns=Math.max(1,...valid.map(location=>location.column));
+            const width=Math.min((item.width-3)/columns*.88,7.6),height=Math.min((layout.depth-4)/rows*.7,5.4);
+            for(const point of placeLocations(valid,layout)){
+                const location=point.location;this.points.push({...point,width,height});
+                const tile=el('g',{role:'button',tabindex:0,'data-grid-location':location.id,'data-tone':location.tone,'data-location-room':item.key,'aria-label':`Pilih lokasi ${location.code}`,class:'wms-floorplan-location'});
+                tile.append(el('title',{},`${location.code} · ${location.count} / ${location.capacity??'∞'} cage`));
+                tile.append(el('rect',{x:point.x-width/2,y:point.z-height/2,width,height,rx:.5,class:'wms-floorplan-tile'}));
+                tile.append(el('circle',{cx:point.x-width/2+.4,cy:point.z-height*.36,r:Math.min(.16,height*.065),class:'wms-floorplan-status'}));
+                const font=Math.min(1.18,width/(location.code.length*.62+1.4),height*.25);
+                tile.append(el('text',{x:point.x,y:point.z-height*.05,'text-anchor':'middle','font-size':font,class:'wms-floorplan-code'},location.code));
+                tile.append(el('text',{x:point.x,y:point.z+height*.23,'text-anchor':'middle','font-size':Math.min(1.05,font*.9),class:'wms-floorplan-count'},`${location.count}/${location.capacity??'∞'}`));
+                if(location.capacity>0){
+                    const track={x:point.x-width*.35,y:point.z+height*.37,width:width*.7,height:Math.min(.13,height*.04),rx:.06};
+                    tile.append(el('rect',{...track,class:'wms-floorplan-capacity-track'}));tile.append(el('rect',{...track,width:track.width*Math.min(1,location.count/location.capacity),class:'wms-floorplan-capacity-fill'}));
+                }
+                group.append(tile);
+            }
+            if(!valid.length)group.append(el('text',{x:item.x,y:item.z+1.5,'text-anchor':'middle',class:'wms-floorplan-empty'},items.length?'Koordinat belum diisi':'Belum ada lokasi'));
+            fragment.append(group);
+        }
+        this.svg.replaceChildren(fragment);this.select(selectedId);this.paintView();
+    }
+
+    select(id){
+        this.selectedId=id;const point=this.points?.find(item=>item.location.id===id);
+        for(const tile of this.svg.querySelectorAll('[data-grid-location]'))tile.setAttribute('aria-pressed',String(Number(tile.dataset.gridLocation)===id));
+        for(const group of this.svg.querySelectorAll('[data-plan-room]'))group.dataset.selected=String(!!point&&group.dataset.planRoom===point.location.room);
+    }
+    paintView(){
+        if(!this.view)return;
+        const pad=2;
+        this.view.x=Math.max(this.initial.x-pad,Math.min(this.initial.x+this.initial.width-this.view.width+pad,this.view.x));
+        this.view.y=Math.max(this.initial.y-pad,Math.min(this.initial.y+this.initial.height-this.view.height+pad,this.view.y));
+        this.svg.setAttribute('viewBox',`${this.view.x} ${this.view.y} ${this.view.width} ${this.view.height}`);
+        if(this.container.clientWidth){const scale=Math.abs(this.svg.getScreenCTM()?.a)||1,font=(this.container.clientWidth<600&&!this.room?9:14)/scale;for(const title of this.svg.querySelectorAll('[data-room-name]'))title.setAttribute('font-size',font);}
+    }
+    zoom(factor,anchor){
+        if(!this.view)return;
+        const width=Math.min(this.initial.width,Math.max(this.initial.width/6,this.view.width/factor)),ratio=width/this.view.width;
+        const center=anchor||{x:this.view.x+this.view.width/2,y:this.view.y+this.view.height/2};
+        this.view={x:center.x+(this.view.x-center.x)*ratio,y:center.y+(this.view.y-center.y)*ratio,width,height:this.view.height*ratio};this.paintView();
+    }
+    reset(){this.view={...this.initial};this.paintView();}
+    reveal(id){this.select(id);const point=this.points?.find(item=>item.location.id===id);if(point&&(point.x-point.width/2<this.view.x||point.x+point.width/2>this.view.x+this.view.width||point.z-point.height/2<this.view.y||point.z+point.height/2>this.view.y+this.view.height)){this.view.x=point.x-this.view.width/2;this.view.y=point.z-this.view.height/2;this.paintView();}}
+    dispose(){this.abort.abort();this.resizeObserver.disconnect();this.pointers.clear();}
 }
