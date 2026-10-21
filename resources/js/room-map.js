@@ -51,6 +51,10 @@ class RoomMap extends HTMLElement {
             try { if (document.fullscreenElement) await document.exitFullscreen(); else await this.q('.wms-room-panel').requestFullscreen(); } catch { this.status('Perangkat tidak mendukung layar penuh. Gunakan tombol zoom.'); }
         });
         on(this.q('[data-open-detail]'), 'click', () => this.openDetail());
+        on(this.q('[data-map-back]'), 'click', () => {
+            this.chooseRoom(this.locationFocused && this.selected ? this.selected.room : '');
+            if (this.q('[data-map-back]').hidden) this.q('[data-room-select]').focus({preventScroll:true});
+        });
         this.setMode(this.mode);
         this.load3d();
     }
@@ -153,6 +157,13 @@ class RoomMap extends HTMLElement {
         this.selectLocation(null);
         this.updateViews();
         if (this.ready) this.buildScene(true, true);
+        this.updateBackButton();
+    }
+
+    updateBackButton() {
+        this.q('[data-map-back]').hidden = this.mode !== '3d' || !this.selectedRoom;
+        this.q('[data-map-back-label]').textContent = this.locationFocused && this.selected
+            ? `Kembali ke ${roomLabel(this.selected.room)}` : 'Lihat Semua Kamar';
     }
 
     updateViews() {
@@ -222,6 +233,7 @@ class RoomMap extends HTMLElement {
             this.updateRoomLabels();
             this.render();
         }
+        this.updateBackButton();
     }
 
     selectCage(cageId) {
@@ -540,8 +552,9 @@ class RoomMap extends HTMLElement {
         container.hidden = this.mode !== '3d' || (rect.width < 640 && !this.selectedRoom);
         container.classList.toggle('is-overview', !this.selectedRoom);
         const occupied = this.projectedCages(rect);
-        const gesture=this.q('[data-gesture]');
-        if(!gesture.hidden){const r=gesture.getBoundingClientRect();occupied.push({left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top});}
+        for (const overlay of [this.q('[data-gesture]'), this.q('[data-map-back]')]) {
+            if (!overlay.hidden) {const r=overlay.getBoundingClientRect();occupied.push({left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top});}
+        }
         // Billboard room names are also protected from code labels.
         this.scene.children.filter(item=>item.isSprite&&item.visible).forEach(sprite=>{
             const position=sprite.position.clone().project(this.camera),depth=-sprite.position.clone().applyMatrix4(this.camera.matrixWorldInverse).z;
@@ -583,7 +596,7 @@ class RoomMap extends HTMLElement {
     reset(animate = false) {
         if (this.mode === '2d') {this.floorMap.reset();return;}
         if(!this.ready||this.failed)return;
-        this.locationFocused=false;this.updateRoomLabels();
+        this.locationFocused=false;this.updateRoomLabels();this.updateBackButton();
         // Frame the warehouse itself; the surrounding yard remains available by panning.
         this.fitView(this.roomBounds || this.bounds, new this.THREE.Vector3(0,1.1,1.05).normalize(), animate, this.selectedRoom ? 1.13 : 1.03);
     }
@@ -623,6 +636,7 @@ class RoomMap extends HTMLElement {
         for (const b of this.querySelectorAll('[data-mode]')) {b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=b.dataset.mode==='3d'&&this.failed;}
         for (const b of this.querySelectorAll('[data-zoom],[data-reset]')) b.disabled=false;
         if (mode==='3d') this.resize();
+        this.updateBackButton();
     }
 
     resize(){if(!this.renderer||!this.active||this.failed)return;const rect=this.q('[data-canvas]').getBoundingClientRect();if(!rect.width||!rect.height)return;const initial=!this.sized||Math.abs(this.camera.aspect-rect.width/rect.height)>.35;this.camera.aspect=rect.width/rect.height;this.camera.updateProjectionMatrix();this.renderer.setSize(rect.width,rect.height,false);this.sized=true;if(initial)this.reset();else this.render();}

@@ -35,6 +35,7 @@
                         <div data-map-labels class="wms-room-map-labels"></div>
                         <div data-grid class="wms-room-grid" hidden></div>
                         <div class="wms-room-status" data-status role="status">Memuat peta…</div>
+                        <button type="button" class="wms-room-back" data-map-back hidden><x-heroicon-o-arrow-left width="20" height="20" /><span data-map-back-label>Lihat Semua Kamar</span></button>
                         <span class="wms-room-gesture" data-gesture><span data-gesture-3d><span class="wms-tab-desktop">Drag kiri: geser · Drag kanan: putar · Scroll: zoom</span><span class="wms-tab-mobile">Geser: pindah peta · Cubit: zoom</span></span><span data-gesture-2d hidden>Geser: pindah denah · Scroll / cubit: zoom</span></span>
                     </div>
                 </section>
