@@ -3053,3 +3053,22 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   tidak ada error JS. Pembulatan layout 320px ditoleransi sampai 1px.
   Build hanya admin.css, cache Blade diperbarui; data bisnis tidak diubah.
   Bukti/backup: /tmp/kent-drawer-density-20261022/.
+
+## [x] Cage dalam order: preview minimal, tambah hanya mode edit — 22 Oktober 2026
+
+- Preview mengganti RelationManager tabel dengan daftar tanpa header kolom,
+  tombol tambah, atau pagination. Setiap baris menampilkan kode/SKU/dus,
+  lokasi dan status; klik membuka drawer detail cage yang terotorisasi.
+- Edit memiliki bagian Cage dalam order dengan tombol Tambah Cage.
+  Action terdaftar sebagai anak action edit pada drawer induk, memakai
+  InboundCageForm serta CreateInboundCage yang sama. Context edit dan hak
+  canEdit diperiksa sebelum action tampil/dijalankan. Save cage kembali
+  ke edit; event memperbarui ringkasan order. Form induk tidak bersarang
+  dengan komponen Livewire RelationManager baru.
+- 27 tes lulus (304 assertion), termasuk preview tanpa akses tambah,
+  penambahan nyata pada SQLite lalu kembali ke edit, berat bersih,
+  dan regression CageResource. Empat suite frontend lulus.
+- Browser QA 1440/390/320 memeriksa preview list-only, drawer detail cage,
+  edit, tombol tambah dan form asli. Build admin.css dan cache Blade
+  diperbarui; tidak ada migration atau perubahan data bisnis live.
+  Backup/bukti: /tmp/kent-cage-modes-live-20261022/.

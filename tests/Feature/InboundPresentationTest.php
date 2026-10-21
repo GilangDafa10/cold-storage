@@ -143,7 +143,7 @@ class InboundPresentationTest extends TestCase
             $this->assertSame($index !== 0, $section->isCollapsed());
             $this->assertNotNull($section->getIcon());
         }
-        $page->assertSee('Cage dalam order')->assertSeeLivewire(CagesRelationManager::class);
+        $page->assertSee('Cage dalam order')->assertSeeHtml('data-cage-mode="preview"');
     }
 
     public function test_admin_and_supervisor_edit_inside_drawer_and_return_to_updated_detail(): void
@@ -255,5 +255,33 @@ class InboundPresentationTest extends TestCase
 
         $this->followingRedirects()->get(CageResource::getUrl('view', ['record' => $cage]))
             ->assertOk()->assertSee('wms-inbound-screen', false);
+    }
+
+    public function test_preview_cage_list_has_no_table_and_rejects_add_action(): void
+    {
+        $customer = Customer::create(['kode' => 'PREVIEW', 'nama' => 'Preview']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
+        Livewire::test(ListInboundOrders::class)->mountTableAction('detailInbound', $order)
+            ->assertSeeHtml('data-cage-mode="preview"')
+            ->assertDontSee('Tambah Cage')
+            ->assertTableActionHidden('tambahCage');
+        $this->assertSame(0, Cage::count());
+    }
+
+    public function test_add_cage_from_edit_drawer_saves_and_returns_to_edit(): void
+    {
+        $customer = Customer::create(['kode' => 'NESTED', 'nama' => 'Pelanggan Edit']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'EDIT-SKU', 'deskripsi' => 'Produk Edit', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Edit Palet', 'letter_prefix' => 'E', 'tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'E-0001', 'barcode' => 'E-0001', 'pallet_type_id' => $pallet->id]);
+        Livewire::test(ListInboundOrders::class)
+            ->mountTableAction(['detailInbound', 'edit', 'tambahCage'], $order)
+            ->assertTableActionMounted(['detailInbound', 'edit', 'tambahCage'])
+            ->setTableActionData(['product_id' => $product->id, 'cage_asset_kode' => $asset->kode, 'jumlah_dus' => 25, 'gross_kg' => 270, 'tare_kg' => 20, 'lot_no' => 'EDIT-LOT', 'stock_status' => 'Normal'])
+            ->callMountedTableAction()->assertHasNoTableActionErrors()
+            ->assertTableActionMounted(['detailInbound', 'edit'])->assertSee('E-0001');
+        $this->assertSame(1, $order->cages()->count());
+        $this->assertSame('250.00', (string) $order->cages()->first()->net_kg);
     }
 }

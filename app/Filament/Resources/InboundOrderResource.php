@@ -6,16 +6,18 @@ use App\Filament\Resources\InboundOrderResource\Pages;
 use App\Filament\Resources\InboundOrderResource\RelationManagers;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Filament\Support\GuardedDelete;
+use App\Filament\Support\InboundCageForm;
 use App\Filament\Support\OrderDateCorrectionFields;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Setting;
+use App\Services\CreateInboundCage;
 use Filament\Forms;
 use Filament\Forms\Form;
-use Filament\Infolists\Components\Livewire;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -153,6 +155,12 @@ class InboundOrderResource extends Resource
                     ->schema([$fields['supplier']->columnSpanFull(), $fields['container_no'], $fields['asn_no']]),
                 $schema[1]->icon('heroicon-o-bolt')->collapsible()->collapsed()
                     ->extraAttributes(['class' => 'wms-inbound-drawer-card']),
+                Forms\Components\Section::make('Cage dalam order')
+                    ->icon('heroicon-o-archive-box')->collapsible()->collapsed()
+                    ->extraAttributes(['class' => 'wms-inbound-drawer-card'])
+                    ->schema([
+                        Forms\Components\ViewField::make('cage_list')->view('filament.inbound.edit-cage-list')->dehydrated(false),
+                    ]),
             ];
         }
 
@@ -170,6 +178,21 @@ class InboundOrderResource extends Resource
             ->modalCancelActionLabel('Batal')
             ->successNotificationTitle('Inbound order berhasil diperbarui')
             ->databaseTransaction();
+        $addCage = Tables\Actions\Action::make('tambahCage')
+            ->label('Tambah Cage')->icon('heroicon-o-plus')
+            ->visible(fn ($livewire): bool => in_array('edit', $livewire->mountedTableActions ?? [], true))
+            ->authorize(fn (InboundOrder $record): bool => static::canEdit($record))
+            ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
+            ->extraModalWindowAttributes(['class' => 'wms-inbound-cage-drawer'])
+            ->modalHeading('Tambah Cage')->modalSubmitActionLabel('Simpan Cage')
+            ->form(fn (InboundOrder $record): array => InboundCageForm::schema($record))
+            ->fillForm(fn (InboundOrder $record): array => ['pricing_type_id' => $record->customer?->default_pricing_type_id, 'stock_status' => 'Normal'])
+            ->action(function (array $data, InboundOrder $record, $livewire): void {
+                $cage = app(CreateInboundCage::class)->handle($record, $data);
+                Notification::make()->success()->title('Cage '.$cage->cage_id.' berhasil ditambahkan')->send();
+                $livewire->dispatch('inbound-cages-updated');
+            });
+        $edit->registerModalActions([$addCage]);
         $print = Tables\Actions\Action::make('cetakTandaTerima')
             ->label('Cetak Tanda Terima')->icon('heroicon-o-printer')->color('warning')->button()
             ->extraAttributes(['class' => 'kent-drawer-print'])
@@ -271,7 +294,7 @@ class InboundOrderResource extends Resource
             ])
             ->actions([])
             ->recordOnlyActions([
-                $edit, $print, $delete,
+                $edit, $print, $delete, $addCage,
                 Tables\Actions\ViewAction::make('detailInbound')
                     ->label('Detail Inbound')
                     ->modalHeading(fn (InboundOrder $record) => new HtmlString(view('filament.inbound.drawer-heading', ['record' => $record])->render()))
@@ -313,11 +336,7 @@ class InboundOrderResource extends Resource
                 ->description(fn (InboundOrder $record): string => $record->cages()->count().' cage dalam order')
                 ->extraAttributes(['class' => 'wms-inbound-drawer-card wms-inbound-drawer-cages'])
                 ->schema([
-                    Livewire::make(RelationManagers\CagesRelationManager::class, fn (InboundOrder $record): array => [
-                        'ownerRecord' => $record,
-                        'pageClass' => Pages\EditInboundOrder::class,
-                        'inDrawer' => true,
-                    ])->key(fn (InboundOrder $record): string => 'inbound-drawer-cages-'.$record->id),
+                    ViewEntry::make('cage_list')->hiddenLabel()->view('filament.inbound.preview-cage-list'),
                 ]),
             Section::make('Catatan waktu')->icon('heroicon-o-clock')->collapsible()->collapsed()
                 ->description(fn (InboundOrder $record): string => 'Diperbarui '.$record->updated_at->format('d/m/Y H:i'))

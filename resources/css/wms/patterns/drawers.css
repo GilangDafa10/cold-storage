@@ -129,3 +129,23 @@ body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-badge { 
 body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text { padding: 0; min-width: 0; }
 body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-cell > div { padding: 9px 4px; min-width: 0; }
 body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text-item-label { white-space: normal; overflow-wrap: anywhere; font-size: 11px; }
+/* Cage preview is a simple list; adding is only available in the edit drawer. */
+.kent-order-cage-list { min-width: 0; }
+.kent-order-cage-actions { display: flex; justify-content: flex-end; padding-bottom: 8px; }
+body .kent-order-cage-actions .fi-btn { min-height: 36px; padding: 7px 11px; font-size: 12px; border-radius: 10px; }
+body .kent-order-cage-actions .fi-btn-icon { width: 15px; height: 15px; }
+.kent-order-cage-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-bottom: 1px solid var(--wms-line); padding: 13px 0; background: transparent; color: var(--wms-ink); text-align: left; }
+.kent-order-cage-row:last-of-type { border-bottom: 0; }
+.kent-order-cage-row:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 2px; border-radius: 5px; }
+.kent-order-cage-main { display: grid; gap: 4px; min-width: 0; }
+.kent-order-cage-main strong { font: 500 14px/22px var(--wms-font-mono); color: var(--wms-brand); overflow-wrap: anywhere; }
+.kent-order-cage-main > span { font: 400 12px/19px var(--wms-font-body); color: var(--wms-muted); overflow-wrap: anywhere; }
+.kent-order-cage-meta { display: grid; justify-items: end; text-align: right; gap: 5px; max-width: 50%; }
+.kent-order-cage-status { padding: 3px 9px; border-radius: 20px; font: 500 11px/18px var(--wms-font-body); background: var(--wms-status-gray-surface); color: var(--wms-status-gray-ink); }
+.kent-order-cage-status-STORED { background: var(--wms-status-success-surface); color: var(--wms-status-success-ink); }
+.kent-order-cage-status-PARTIAL, .kent-order-cage-status-PICKED { background: var(--wms-status-warning-surface); color: var(--wms-status-warning-ink); }
+.kent-order-cage-location { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font: 400 11px/18px var(--wms-font-body); color: var(--wms-muted); overflow-wrap: anywhere; }
+.kent-order-cage-location svg { width: 13px; height: 13px; flex-shrink: 0; }
+.kent-order-cage-empty { margin: 0; padding: 12px 0; font-size: 12px; color: var(--wms-muted); }
+.kent-order-cage-pagination { padding-top: 10px; font-size: 12px; }
+@media (pointer: coarse) { .kent-order-cage-actions .fi-btn { min-height: 44px; } }
