@@ -26,12 +26,14 @@ class ActivityLog extends Model
         'tabel',
         'record_id',
         'waktu',
+        'metadata',
     ];
 
     protected function casts(): array
     {
         return [
             'waktu' => 'datetime',
+            'metadata' => 'array',
         ];
     }
 

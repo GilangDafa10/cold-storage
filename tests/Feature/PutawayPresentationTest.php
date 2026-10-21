@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\ScanPutaway;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -107,7 +108,7 @@ class PutawayPresentationTest extends TestCase
         Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)->call('pickLocation', $suggested->id)
             ->assertSet('step', 'cage')->assertSet('status', 'success')
-            ->assertSee('Berhasil Diletakkan Sesi Ini')
+            ->assertSee('Riwayat Peletakan Saya')
             ->assertSeeHtml('open-record-drawer')->assertSeeHtml("kind: 'cage', id: {$cage->id}")
             ->assertSee('Tidak ada cage yang menunggu peletakan.');
 
@@ -122,5 +123,30 @@ class PutawayPresentationTest extends TestCase
             ->call('scan', 'UI-NOT-FOUND')
             ->assertSet('step', 'cage')->assertSee('Barcode cage tidak ditemukan.')
             ->assertSeeHtml('id="barcode-scan-input"');
+    }
+
+    public function test_history_survives_a_new_page_and_keeps_location_and_reason_snapshot(): void
+    {
+        [$cage, $suggested, $other] = $this->fixture();
+        Livewire::test(ScanPutaway::class)->call('scan', $cage->cage_id)
+            ->call('scan', $other->kode)->set('reason', 'lainnya')->call('confirmReason');
+        $log = ActivityLog::where('aksi', 'putaway.scan')->sole();
+        $this->assertSame($other->kode, $log->metadata['location_code']);
+        $this->assertSame('lainnya', $log->metadata['reason']);
+        $cage->update(['location_id' => $suggested->id]);
+        Livewire::test(ScanPutaway::class)->assertSee('Riwayat Peletakan Saya')
+            ->assertSee($other->kode)->assertSee('Lainnya')->assertSee($log->waktu->format('d/m/Y H:i:s'));
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        Livewire::test(ScanPutaway::class)->assertDontSee('Riwayat Peletakan Saya');
+    }
+
+    public function test_legacy_logs_appear_without_inventing_an_original_location(): void
+    {
+        [$cage] = $this->fixture();
+        ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => $cage->id, 'waktu' => now()->subDay()]);
+        $history = Livewire::test(ScanPutaway::class)->instance()->recentPutaways;
+        $this->assertCount(1, $history);
+        $this->assertSame($cage->cage_id, $history[0]['cage_code']);
+        $this->assertNull($history[0]['location_code']);
     }
 }

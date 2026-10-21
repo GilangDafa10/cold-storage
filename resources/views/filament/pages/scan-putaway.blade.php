@@ -154,22 +154,23 @@
             </div>
         </x-scan-workbench>
 
-        @if ($recentPutaways->isNotEmpty())
+        @if ($this->recentPutaways->isNotEmpty())
             <section class="wms-putaway-panel wms-putaway-recent" aria-labelledby="putaway-recent-heading">
                 <div class="wms-putaway-panel-heading">
-                    <h2 id="putaway-recent-heading"><x-heroicon-o-check-circle /> Berhasil Diletakkan Sesi Ini</h2>
+                    <h2 id="putaway-recent-heading"><x-heroicon-o-check-circle /> Riwayat Peletakan Saya</h2>
+                    <p>50 peletakan terakhir Anda, tetap tersimpan setelah pindah menu. Lokasi data lama yang belum tercatat ditampilkan sebagai tanda —.</p>
                 </div>
-                <div class="wms-putaway-table-scroll" role="region" aria-label="Riwayat peletakan sesi ini" tabindex="0">
+                <div class="wms-putaway-table-scroll" role="region" aria-label="Riwayat peletakan tersimpan" tabindex="0">
                     <x-table-row-details>
 <table class="wms-putaway-table">
-                        <thead><tr><th scope="col">Cage ID</th><th scope="col">Lokasi</th><th scope="col">Alasan Override</th><th scope="col">Jam</th></tr></thead>
+                        <thead><tr><th scope="col">Cage ID</th><th scope="col">Lokasi</th><th scope="col">Alasan Override</th><th scope="col">Tanggal &amp; waktu</th></tr></thead>
                         <tbody>
-                            @foreach ($recentPutaways as $row)
+                            @foreach ($this->recentPutaways as $row)
                                 <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
-                                    <td><button type="button" x-on:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $row['cage']->id }} })">{{ $row['cage']->cage_id }}</button></td>
-                                    <td>{{ $row['location']->kode }}</td>
+                                    <td>@if ($row['cage'])<button type="button" x-on:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $row['cage']->id }} })">{{ $row['cage_code'] }}</button>@else{{ $row['cage_code'] }}@endif</td>
+                                    <td>{{ $row['location_code'] ?? '—' }}</td>
                                     <td>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : '—' }}</td>
-                                    <td>{{ $row['at']->format('H:i:s') }}</td>
+                                    <td>{{ $row['at']->format('d/m/Y H:i:s') }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

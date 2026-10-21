@@ -30,7 +30,7 @@ use App\Models\ActivityLog;
  */
 class ActivityLogger
 {
-    public static function record(string $aksi, string $tabel, int $recordId): ActivityLog
+    public static function record(string $aksi, string $tabel, int $recordId, ?array $metadata = null): ActivityLog
     {
         return ActivityLog::create([
             'user_id' => auth()->id(),
@@ -38,6 +38,7 @@ class ActivityLogger
             'tabel' => $tabel,
             'record_id' => $recordId,
             'waktu' => now(),
+            'metadata' => $metadata,
         ]);
     }
 

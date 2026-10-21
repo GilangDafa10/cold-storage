@@ -2962,3 +2962,22 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   tanpa overflow/error JavaScript. Build hanya admin.css, cache Blade
   diperbarui. Tidak ada migration atau perubahan data bisnis live.
   Backup/screenshot: /tmp/kent-putaway-live-20261021/.
+
+## [x] Riwayat peletakan bertahan setelah navigasi — 21 Oktober 2026
+
+- Penyebab: recentPutaways sebelumnya Collection pada instance Livewire,
+  selalu kosong pada mount baru. Kini computed history membaca 50 log
+  putaway.scan terakhir milik akun login, terurut waktu/id terbaru.
+- Peletakan baru menyimpan snapshot kode cage, lokasi, serta alasan dalam
+  metadata log pada transaksi peletakan yang sama. Riwayat tidak berubah
+  ketika cage dipindahkan kemudian. Log lama tetap tampil; lokasi yang
+  dulu tidak direkam diberi tanda —, tanpa menebak lokasi historis.
+- Judul menjadi Riwayat Peletakan Saya, lengkap tanggal/jam dan drawer
+  cage. Riwayat pengguna lain tidak ikut ditampilkan.
+- 52 tes terkait lulus (265 assertion), termasuk mount baru, snapshot
+  setelah cage berpindah, isolasi akun, dan log legacy. Browser SQLite QA
+  membuat peletakan, berpindah Home, kembali, lalu reload: catatan tetap
+  terlihat tanpa error JS. Smoke render live 200.
+- Database dicadangkan; migration nullable metadata saja dijalankan,
+  tanpa mengubah status/lokasi cage live. Cache Blade diperbarui.
+  Backup/bukti: /tmp/kent-putaway-history-20261021/.
