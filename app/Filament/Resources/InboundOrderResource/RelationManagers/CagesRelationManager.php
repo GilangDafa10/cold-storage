@@ -144,6 +144,21 @@ class CagesRelationManager extends RelationManager
             ->bulkActions([]);
 
         if ($this->inDrawer) {
+            $table->heading('')->description(null)
+                ->paginated(fn (): bool => $this->getOwnerRecord()->cages()->count() > 10)
+                ->columns([
+                    Tables\Columns\TextColumn::make('cage_id')->label('Cage / SKU')->fontFamily('mono')
+                        ->description(fn (Cage $record): string => ($record->product?->kode ?? '—').' · '.$record->jumlah_dus_awal.' dus'),
+                    Tables\Columns\TextColumn::make('location.kode')->label('Lokasi')->placeholder('—'),
+                    Tables\Columns\TextColumn::make('status')->label('Status')->badge()
+                        ->formatStateUsing(fn (CageStatus $state): string => $state->label())
+                        ->color(fn (CageStatus $state): string => match ($state) {
+                            CageStatus::STORED => 'success',
+                            CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
+                            CageStatus::OUT => 'danger',
+                            default => 'gray',
+                        }),
+                ]);
             $actions[0]->extraModalFooterActions([$actions[1]]);
             $table->recordOnlyActions($actions)->recordUrl(null)->recordAction('recordDetails');
         }

@@ -3035,3 +3035,21 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   hapus tanpa mengeksekusi penghapusan; tidak ada error JavaScript.
 - Build hanya admin.css, cache Blade diperbarui. Tidak ada migration atau
   perubahan data bisnis live. Backup/bukti: /tmp/kent-drawer-live-20261022/.
+
+## [x] Koreksi gutter dan isi Cage drawer agar sesuai mockup — 22 Oktober 2026
+
+- Padding form generik sebelumnya lebih spesifik dari aturan drawer.
+  Override kini memakai scope modal dan hybrid: gutter isi 10px, header
+  14px, section content 10px dan jarak accordion 8px.
+- RelationManager saat inDrawer memakai tiga kolom Cage/SKU+dus, Lokasi,
+  Status. Judul besar Hasil Penimbangan dan uraian total dihapus hanya
+  dari drawer. Tambah Cage tetap tersedia lebih kecil; klik baris tetap
+  membuka detail dan cetak label. Pagination aktif bila lebih dari 10 cage.
+- Lebar minimum tabel halaman penuh dihapus pada tabel cage di drawer;
+  kolom memakai lebar proporsional agar ketiganya terbaca di mobile.
+- 14 tes terkait lulus (208 assertion), empat suite frontend lulus.
+  Browser memeriksa 1440/390/320: gutter computed 10px, tiga kolom,
+  tanpa judul/pagination berulang untuk order kecil, tombol Tambah Cage,
+  tidak ada error JS. Pembulatan layout 320px ditoleransi sampai 1px.
+  Build hanya admin.css, cache Blade diperbarui; data bisnis tidak diubah.
+  Bukti/backup: /tmp/kent-drawer-density-20261022/.

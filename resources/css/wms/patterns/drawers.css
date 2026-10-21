@@ -96,3 +96,36 @@ body .kent-inbound-hybrid .kent-drawer-trash .fi-btn-icon:not(.animate-spin) { d
 }
 
 body .kent-inbound-hybrid .fi-modal-footer-actions > .kent-drawer-trash { flex: 0 0 44px; width: 44px; min-width: 44px; padding: 10px; }
+/* Override the shared form padding explicitly; this drawer uses compact gutters. */
+body .fi-modal .fi-modal-window.kent-inbound-hybrid .fi-modal-header { padding: 15px 14px 12px; }
+body .fi-modal .fi-modal-window.kent-inbound-hybrid .fi-modal-content { padding: 0 10px 10px; }
+body .fi-modal .fi-modal-window.kent-inbound-hybrid .fi-modal-footer { padding: 10px; }
+body .fi-modal .fi-modal-window.kent-inbound-hybrid .fi-in-component-ctn { gap: 8px; }
+body .fi-modal .fi-modal-window.kent-inbound-hybrid .fi-section.wms-inbound-drawer-card > .fi-section-header { min-height: 54px; padding: 9px 10px; }
+body .fi-modal .fi-modal-window.kent-inbound-hybrid .fi-section.wms-inbound-drawer-card > .fi-section-content-ctn > .fi-section-content { padding: 11px 10px; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-ctn { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header { padding: 0 0 8px; gap: 0; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-heading,
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-description { display: none; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-actions { margin-left: auto; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-actions .fi-btn { min-height: 32px; padding: 6px 10px; font-size: 11px; border-radius: 9px; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-actions .fi-btn-icon { width: 14px; height: 14px; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-cell { padding: 7px 6px; background: transparent; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-cell-label { font-size: 10px; font-weight: 500; color: var(--wms-muted); }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-cell > div { padding: 9px 6px; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text { padding: 0; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text-item-label { font-size: 12px; line-height: 18px; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text-description { font-size: 10px; line-height: 16px; }
+body .kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-content { border-top: 0; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-table { min-width: 0; width: 100%; table-layout: fixed; --wms-table-heading-color: var(--wms-muted); }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-cell { padding: 7px 5px; text-align: left; background: transparent; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-cell > span { justify-content: flex-start; text-align: left; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-cell:first-child { width: 45%; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-header-cell:nth-child(2) { width: 23%; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-cell { min-width: 0; text-align: left; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text { text-align: left; align-items: flex-start; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text-item { justify-content: flex-start; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-badge { padding-inline: 5px; font-size: 10px; white-space: normal; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text { padding: 0; min-width: 0; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-cell > div { padding: 9px 4px; min-width: 0; }
+body .fi-modal-window.kent-inbound-hybrid .wms-inbound-drawer-cages .fi-ta-text-item-label { white-space: normal; overflow-wrap: anywhere; font-size: 11px; }
