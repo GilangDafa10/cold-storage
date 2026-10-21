@@ -12,8 +12,8 @@ class LocationBatchGenerator
     public function generate(string $kamar, int $jumlahBaris, int $jumlahKolom, ?int $kapasitas = null): array
     {
         $kamar = strtoupper(trim($kamar));
-        if (! preg_match('/^[A-Z0-9]{1,50}$/', $kamar) || $jumlahBaris < 1 || $jumlahBaris > 99 || $jumlahKolom < 1 || $jumlahKolom > 99 || ($kapasitas !== null && $kapasitas < 1)) {
-            throw new \InvalidArgumentException('Isi kamar, jumlah baris/kolom 1–99, dan kapasitas minimal 1 atau kosong.');
+        if (! preg_match(Location::ROOM_NUMBER_PATTERN, $kamar) || strlen($kamar) > 50 || $jumlahBaris < 1 || $jumlahBaris > 99 || $jumlahKolom < 1 || $jumlahKolom > 99 || ($kapasitas !== null && $kapasitas < 1)) {
+            throw new \InvalidArgumentException('Isi nomor kamar tanpa awalan huruf, jumlah baris/kolom 1–99, dan kapasitas minimal 1 atau kosong.');
         }
 
         return DB::transaction(function () use ($kamar, $jumlahBaris, $jumlahKolom, $kapasitas) {

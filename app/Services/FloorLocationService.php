@@ -46,7 +46,7 @@ class FloorLocationService
     public function map(Location $location, string $room, int $row, int $column, User $user): Location
     {
         abort_unless($user->role->canAccessBackOffice(), 403);
-        validator(['room' => $room, 'row' => $row, 'column' => $column], ['room' => 'required|regex:/^[A-Z0-9]+$/|max:50', 'row' => 'required|integer|min:1|max:99', 'column' => 'required|integer|min:1|max:99'])->validate();
+        validator(['room' => $room, 'row' => $row, 'column' => $column], ['room' => ['required', 'regex:'.Location::ROOM_NUMBER_PATTERN, 'max:50'], 'row' => 'required|integer|min:1|max:99', 'column' => 'required|integer|min:1|max:99'])->validate();
 
         return DB::transaction(function () use ($location, $room, $row, $column) {
             $location = Location::whereKey($location->id)->lockForUpdate()->firstOrFail();

@@ -61,13 +61,13 @@ class LocationImporter extends Importer
             $this->data['baris'] = (int) $this->data['baris'];
         }
         validator($this->data, [
-            'chamber' => 'required|regex:/^[A-Za-z0-9]+$/|max:50',
+            'chamber' => ['required', 'regex:'.Location::ROOM_NUMBER_PATTERN, 'max:50'],
             'baris' => 'required|integer|min:1|max:99',
             'kolom' => 'required|integer|min:1|max:99',
         ])->validate();
         $canonical = Location::composeKode($this->data['chamber'], $this->data['baris'], $this->data['kolom']);
         if (filled($kode) && $kode !== $canonical) {
-            throw ValidationException::withMessages(['kode' => 'Kode harus sesuai kamar–baris–kolom, contoh 4K-03-05.']);
+            throw ValidationException::withMessages(['kode' => 'Kode harus sesuai nomor kamar–baris–kolom, contoh 4-03-05.']);
         }
         $this->data['kode'] = $canonical;
         $this->data['chamber'] = strtoupper($this->data['chamber']);

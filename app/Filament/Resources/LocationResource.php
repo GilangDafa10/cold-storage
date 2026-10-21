@@ -46,10 +46,11 @@ class LocationResource extends Resource
                         // Koordinat fisik terkunci setelah dibuat; lokasi lama dipetakan melalui tindakan khusus.
                         Forms\Components\TextInput::make('chamber')
                             ->label('Kamar')
-                            ->helperText('Huruf besar/angka, contoh: 4K')
+                            ->helperText('Nomor kamar tanpa awalan huruf, contoh: 1, 2, atau 3.')
                             ->required()
                             ->maxLength(50)
-                            ->regex('/^[A-Z0-9]+$/')
+                            ->regex(fn (?Location $record): string => $record ? '/^[A-Z0-9]+$/' : Location::ROOM_NUMBER_PATTERN)
+                            ->validationMessages(['regex' => 'Gunakan nomor kamar, contoh 1, tanpa awalan huruf atau nol.'])
                             ->dehydrateStateUsing(fn (?string $state) => strtoupper((string) $state))
                             ->live(onBlur: true)
                             ->disabledOn('edit'),
@@ -65,10 +66,19 @@ class LocationResource extends Resource
                             ->disabledOn('edit'),
                         Forms\Components\TextInput::make('kolom')
                             ->label('Kolom')->required(fn (string $operation) => $operation === 'create')->numeric()->integer()->minValue(1)->maxValue(99)
-                            ->live(onBlur: true)->disabledOn('edit'),
+                            ->live(onBlur: true)->disabledOn('edit')
+                            ->rules([fn (Get $get, ?Location $record) => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
+                                if ($record || blank($get('chamber')) || blank($get('baris')) || blank($value)) {
+                                    return;
+                                }
+                                $code = Location::composeKode($get('chamber'), $get('baris'), $value);
+                                if (Location::where(fn ($query) => $query->where('kode', $code)->orWhere('legacy_kode', $code))->exists()) {
+                                    $fail("Lokasi {$code} sudah ada.");
+                                }
+                            }]),
                         Forms\Components\TextInput::make('kode')
                             ->label('Kode Lokasi')
-                            ->helperText('Kamar–baris–kolom, contoh 4K-03-05. Level cage mengikuti urutan penempatan.')
+                            ->helperText('Nomor kamar–baris–kolom, contoh 1-03-05. Level cage mengikuti urutan penempatan.')
                             ->disabled()
                             ->dehydrated(false)
                             ->placeholder(fn (Get $get) => filled($get('chamber')) && filled($get('baris')) && filled($get('kolom'))
@@ -192,8 +202,9 @@ class LocationResource extends Resource
                     ->icon('heroicon-o-squares-plus')
                     ->form([
                         Forms\Components\TextInput::make('kamar')
-                            ->label('Kamar')->required()->maxLength(50)->regex('/^[A-Za-z0-9]+$/')
-                            ->helperText('Contoh: 4K'),
+                            ->label('Kamar')->required()->maxLength(50)->regex(Location::ROOM_NUMBER_PATTERN)
+                            ->validationMessages(['regex' => 'Gunakan nomor kamar, contoh 1, tanpa awalan huruf atau nol.'])
+                            ->helperText('Contoh: 1'),
                         Forms\Components\TextInput::make('jumlah_baris')
                             ->label('Jumlah Baris')->required()->numeric()->integer()->minValue(1)->maxValue(99),
                         Forms\Components\TextInput::make('jumlah_kolom')
@@ -229,7 +240,8 @@ class LocationResource extends Resource
                     ->visible(fn (Location $record) => $record->kolom === null)
                     ->modalDescription('Isi posisi fisik yang sudah diperiksa. Barcode lama tetap dapat dipindai.')
                     ->form([
-                        Forms\Components\TextInput::make('room')->label('Kamar')->default(fn (Location $record) => $record->chamber)->required()->regex('/^[A-Z0-9]+$/')->maxLength(50),
+                        Forms\Components\TextInput::make('room')->label('Kamar')->default(fn (Location $record) => $record->chamber)->required()->regex(Location::ROOM_NUMBER_PATTERN)->maxLength(50)
+                            ->helperText('Nomor kamar sesuai posisi fisik, contoh 1.'),
                         Forms\Components\TextInput::make('row')->label('Baris')->required()->integer()->minValue(1)->maxValue(99),
                         Forms\Components\TextInput::make('column')->label('Kolom')->required()->integer()->minValue(1)->maxValue(99),
                     ])

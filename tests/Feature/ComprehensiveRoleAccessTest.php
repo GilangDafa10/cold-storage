@@ -21,6 +21,7 @@ use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\LocationResource;
 use App\Filament\Resources\OutboundOrderResource;
 use App\Filament\Resources\PalletTypeResource;
+use App\Filament\Resources\PricingTypeResource;
 use App\Filament\Resources\ProductResource;
 use App\Filament\Resources\RateCardResource;
 use App\Filament\Resources\UserResource;
@@ -99,6 +100,7 @@ class ComprehensiveRoleAccessTest extends TestCase
     {
         return [
             'RateCardResource' => [RateCardResource::class],
+            'PricingTypeResource' => [PricingTypeResource::class],
             'Pengaturan' => [Pengaturan::class],
         ];
     }

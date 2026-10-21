@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\LocationResource;
 use App\Filament\Resources\LocationResource\Pages\CreateLocation;
 use App\Models\Cage;
@@ -12,6 +13,7 @@ use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\LocationSuggestionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -67,6 +69,22 @@ class LocationOccupancyStatusTest extends TestCase
             ->assertSee('Ketersediaan Lokasi')
             ->assertSee('Tidak Dapat Digunakan')
             ->assertDontSee('prd.md');
+    }
+
+    public function test_add_location_action_requires_numeric_room_and_coordinates_and_composes_unique_code(): void
+    {
+        $page = Livewire::test(LocationResource\Pages\ListLocations::class);
+        $page->mountAction('create')->setActionData(['chamber' => 'DMO1', 'baris' => 1, 'kolom' => 1, 'kapasitas' => 10, 'status' => 'normal'])
+            ->callMountedAction()->assertHasActionErrors(['chamber']);
+        $this->assertSame(0, Location::count());
+        $page->setActionData(['chamber' => '1', 'baris' => null, 'kolom' => null, 'kapasitas' => 10, 'status' => 'normal'])
+            ->callMountedAction()->assertHasActionErrors(['baris', 'kolom']);
+        $page->setActionData(['chamber' => '1', 'baris' => 3, 'kolom' => 5, 'kapasitas' => 10, 'status' => 'normal'])
+            ->callMountedAction()->assertHasNoActionErrors();
+        $this->assertDatabaseHas('locations', ['kode' => '1-03-05', 'chamber' => '1', 'baris' => '03', 'kolom' => 5]);
+        $page->mountAction('create')->setActionData(['chamber' => '1', 'baris' => 3, 'kolom' => 5, 'kapasitas' => 10, 'status' => 'normal'])
+            ->callMountedAction()->assertHasActionErrors(['kolom']);
+        $this->assertSame(1, Location::count());
     }
 
     public function test_empty_normal_location_shows_kosong(): void
@@ -155,7 +173,7 @@ class LocationOccupancyStatusTest extends TestCase
             'status' => CageStatus::PENDING, 'stock_status' => 'Normal', 'tgl_masuk' => now()->toDateString(),
         ]);
 
-        Livewire::test(\App\Filament\Pages\ScanPutaway::class)
+        Livewire::test(ScanPutaway::class)
             ->call('scan', 'CG-BLOCK-TEST')
             ->call('scan', $blockedLocation->kode)
             ->assertSet('status', 'error');
@@ -183,7 +201,7 @@ class LocationOccupancyStatusTest extends TestCase
             'status' => CageStatus::PENDING, 'stock_status' => 'Normal', 'tgl_masuk' => now()->toDateString(),
         ]);
 
-        $suggestion = app(\App\Services\LocationSuggestionService::class)->suggest($cage);
+        $suggestion = app(LocationSuggestionService::class)->suggest($cage);
 
         $this->assertNull($suggestion, 'Tidak ada lokasi normal yang tersedia -- tidak boleh jatuh ke yang blocked');
     }

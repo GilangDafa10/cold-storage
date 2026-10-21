@@ -54,7 +54,13 @@ export async function openStore() {
 }
 export function storeOperation(db, name, mode, operation) {
     return new Promise((resolve,reject) => {
-        const tx=db.transaction(name,mode); let value;
+        let tx, value;
+        try {
+            tx=mode==='readwrite' ? db.transaction(name,mode,{durability:'strict'}) : db.transaction(name,mode);
+        } catch(error) {
+            if(error.name!=='TypeError')throw error;
+            tx=db.transaction(name,mode);
+        }
         operation(tx.objectStore(name),result=>{value=result;});
         tx.oncomplete=()=>resolve(value);
         tx.onerror=()=>reject(new Error('Gagal menyimpan di PDA atau tugas sudah ada dalam antrean. Jangan ambil ulang.'));
@@ -186,6 +192,7 @@ async function start(root) {
         const event=makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
         $('capture').hidden=true;selected=null;notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
+        await render();
         if(navigator.onLine)await sync();
     });};
     $('barcode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('quantity').focus();}};
@@ -194,7 +201,7 @@ async function start(root) {
         if(!reportSelected||!$('issue-not-picked').checked)throw new Error('Pastikan barang belum diambil.');
         const event=makeIssueEvent(reportSelected,$('issue-reason').value,device,clock);
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:reportSelected.code,user_id:snapshot.user_id}));
-        reportSelected=null;$('issue-capture').hidden=true;notice('Laporan tersimpan di PDA. Menunggu penanganan Admin setelah terkirim.');if(navigator.onLine)await sync();
+        reportSelected=null;$('issue-capture').hidden=true;notice('Laporan tersimpan di PDA. Menunggu penanganan Admin setelah terkirim.');await render();if(navigator.onLine)await sync();
     });};
     $('issue-cancel').onclick=()=>{reportSelected=null;$('issue-capture').hidden=true;};
     $('switch-operator').onclick=()=>run(async()=>{

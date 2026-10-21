@@ -81,19 +81,19 @@ class LocationImporterTest extends TestCase
     {
         $importer = $this->makeImporter();
         $importer([
-            'kode' => '4K-01-03', 'chamber' => '4K', 'baris' => '01', 'kolom' => 3,
+            'kode' => '4-01-03', 'chamber' => '4', 'baris' => '01', 'kolom' => 3,
             'kapasitas' => '1', 'status' => 'normal',
         ]);
 
         $this->assertEquals(1, Location::count());
-        $this->assertDatabaseHas('locations', ['kode' => '4K-01-03', 'chamber' => '4K']);
+        $this->assertDatabaseHas('locations', ['kode' => '4-01-03', 'chamber' => '4']);
     }
 
     public function test_kode_is_composed_from_kamar_and_level_when_blank(): void
     {
-        $this->makeImporter()(['chamber' => '4K', 'baris' => '01', 'kolom' => 2, 'kapasitas' => '1']);
+        $this->makeImporter()(['chamber' => '4', 'baris' => '01', 'kolom' => 2, 'kapasitas' => '1']);
 
-        $this->assertDatabaseHas('locations', ['kode' => '4K-01-02', 'chamber' => '4K', 'baris' => '01', 'kolom' => 2]);
+        $this->assertDatabaseHas('locations', ['kode' => '4-01-02', 'chamber' => '4', 'baris' => '01', 'kolom' => 2]);
     }
 
     public function test_new_kode_in_old_format_is_rejected_but_existing_old_kode_can_still_be_updated(): void
@@ -108,11 +108,30 @@ class LocationImporterTest extends TestCase
 
     public function test_blank_kapasitas_creates_unlimited_location_and_does_not_overwrite_existing(): void
     {
-        $this->makeImporter()(['chamber' => '4K', 'baris' => '01', 'kolom' => 1, 'kapasitas' => '']);
-        $this->assertNull(Location::where('kode', '4K-01-01')->value('kapasitas'));
+        $this->makeImporter()(['chamber' => '4', 'baris' => '01', 'kolom' => 1, 'kapasitas' => '']);
+        $this->assertNull(Location::where('kode', '4-01-01')->value('kapasitas'));
 
-        Location::create(['kode' => '4K-01-02', 'chamber' => '4K', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 3, 'status' => 'normal']);
-        $this->makeImporter()(['chamber' => '4K', 'baris' => '01', 'kolom' => 2, 'kapasitas' => '']);
-        $this->assertSame(3, (int) Location::where('kode', '4K-01-02')->value('kapasitas'));
+        Location::create(['kode' => '4-01-02', 'chamber' => '4', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 3, 'status' => 'normal']);
+        $this->makeImporter()(['chamber' => '4', 'baris' => '01', 'kolom' => 2, 'kapasitas' => '']);
+        $this->assertSame(3, (int) Location::where('kode', '4-01-02')->value('kapasitas'));
+    }
+
+    public function test_new_locations_reject_demo_room_prefix_missing_coordinates_and_mismatched_codes(): void
+    {
+        foreach ([
+            ['chamber' => 'DMO1', 'baris' => '01', 'kolom' => 1],
+            ['chamber' => '01', 'baris' => '01', 'kolom' => 1],
+            ['chamber' => '1', 'kolom' => 1],
+            ['chamber' => '1', 'baris' => '01'],
+            ['kode' => '2-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1],
+        ] as $data) {
+            try {
+                $this->makeImporter()($data);
+                $this->fail('Invalid location must not be imported');
+            } catch (ValidationException $exception) {
+                $this->assertNotEmpty($exception->errors());
+            }
+        }
+        $this->assertSame(0, Location::count());
     }
 }

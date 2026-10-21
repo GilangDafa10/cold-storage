@@ -34,7 +34,7 @@
                         <div class="wms-room-canvas" data-canvas aria-label="Peta 3D gudang. Geser untuk memindahkan peta, cubit atau gunakan tombol untuk memperbesar."></div>
                         <div data-map-labels class="wms-room-map-labels"></div>
                         <div data-grid class="wms-room-grid" hidden></div>
-                        <div class="wms-room-status" data-status role="status">Memuat peta 3D…</div>
+                        <div class="wms-room-status" data-status role="status">Memuat peta…</div>
                         <span class="wms-room-gesture" data-gesture><span data-gesture-3d><span class="wms-tab-desktop">Drag kiri: geser · Drag kanan: putar · Scroll: zoom</span><span class="wms-tab-mobile">Geser: pindah peta · Cubit: zoom</span></span><span data-gesture-2d hidden>Geser: pindah denah · Scroll / cubit: zoom</span></span>
                     </div>
                 </section>

@@ -53,9 +53,9 @@ class FloorLocationWorkflowTest extends TestCase
     public function test_grid_generation_is_idempotent_and_never_uses_manual_levels(): void
     {
         $g = app(LocationBatchGenerator::class);
-        $this->assertSame(6, $g->generate('4k', 3, 2, 4)['created']);
-        $this->assertSame(6, $g->generate('4K', 3, 2, 4)['skipped']);
-        $this->assertDatabaseHas('locations', ['kode' => '4K-03-02', 'baris' => '03', 'kolom' => 2, 'level' => null]);
+        $this->assertSame(6, $g->generate('4', 3, 2, 4)['created']);
+        $this->assertSame(6, $g->generate('4', 3, 2, 4)['skipped']);
+        $this->assertDatabaseHas('locations', ['kode' => '4-03-02', 'baris' => '03', 'kolom' => 2, 'level' => null]);
         $this->assertSame(6, Location::count());
     }
 
@@ -241,9 +241,9 @@ class FloorLocationWorkflowTest extends TestCase
         $this->actingAs($user);
         $old = Location::create(['kode' => 'OLD-L3', 'chamber' => '4K', 'level' => '3', 'kapasitas' => 3, 'status' => 'normal']);
         $this->assertNull($old->kolom);
-        app(FloorLocationService::class)->map($old, '4K', 3, 5, $user);
+        app(FloorLocationService::class)->map($old, '4', 3, 5, $user);
         $this->assertSame('OLD-L3', $old->fresh()->legacy_kode);
-        $this->assertSame('4K-03-05', $old->fresh()->kode);
+        $this->assertSame('4-03-05', $old->fresh()->kode);
         $cage = $this->cage('QA-A');
         Livewire::test(ScanPutaway::class)->call('scan', 'QA-A')->call('scan', 'OLD-L3');
         // A different physical location requires the existing override reason flow.

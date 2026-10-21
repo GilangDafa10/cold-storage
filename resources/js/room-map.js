@@ -15,7 +15,7 @@ class RoomMap extends HTMLElement {
         if (this.active) return;
         this.active = true;
         this.abort = new AbortController();
-        this.mode = '3d';
+        this.mode = window.matchMedia('(pointer: coarse), (max-width: 767px)').matches ? '2d' : '3d';
         this.selectedRoom = '';
         this.locations = [];
         this.pickables = [];
@@ -51,6 +51,7 @@ class RoomMap extends HTMLElement {
             try { if (document.fullscreenElement) await document.exitFullscreen(); else await this.q('.wms-room-panel').requestFullscreen(); } catch { this.status('Perangkat tidak mendukung layar penuh. Gunakan tombol zoom.'); }
         });
         on(this.q('[data-open-detail]'), 'click', () => this.openDetail());
+        this.setMode(this.mode);
         this.load3d();
     }
 

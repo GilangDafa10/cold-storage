@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\LocationResource\Pages;
 
 use App\Filament\Resources\LocationResource;
+use App\Models\Location;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
@@ -22,7 +23,13 @@ class ListLocations extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make()->label('Tambah Lokasi'),
+            Actions\CreateAction::make()->label('Tambah Lokasi')
+                ->mutateFormDataUsing(function (array $data): array {
+                    $data['kode'] = Location::composeKode($data['chamber'], $data['baris'], $data['kolom']);
+                    $data['baris'] = sprintf('%02d', (int) $data['baris']);
+
+                    return $data;
+                }),
         ];
     }
 }

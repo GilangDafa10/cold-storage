@@ -155,9 +155,17 @@ class ShowcaseSeeder extends Seeder
     private function createLocations(int $index): array
     {
         $locations = [];
+        $room = (string) ($index % 3 + 1);
+        // Leave the first rows available for the fixed room-map demo layout.
+        $row = 10;
+        while (Location::where('chamber', $room)->where('baris', sprintf('%02d', $row))->exists()
+            || Location::whereIn('kode', array_map(fn (int $column): string => Location::composeKode($room, $row, $column), range(1, 8)))
+                ->orWhereIn('legacy_kode', array_map(fn (int $column): string => Location::composeKode($room, $row, $column), range(1, 8)))->exists()) {
+            if (++$row > 99) {
+                throw new RuntimeException('Tidak ada baris kosong untuk lokasi contoh pada kamar '.$room.'.');
+            }
+        }
         for ($column = 1; $column <= 8; $column++) {
-            $room = 'DMO'.($index % 3 + 1);
-            $row = intdiv($index, 3) + 1;
             $locations[$column] = Location::create([
                 'kode' => Location::composeKode($room, $row, $column), 'chamber' => $room,
                 'baris' => sprintf('%02d', $row), 'kolom' => $column, 'kapasitas' => 3,

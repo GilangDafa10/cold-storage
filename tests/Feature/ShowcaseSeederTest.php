@@ -52,6 +52,11 @@ class ShowcaseSeederTest extends TestCase
         $this->assertSame(6, Customer::where('kode', 'like', 'DMO-%')->count());
         $this->assertSame(24, Product::count());
         $this->assertSame(48, Location::count());
+        $this->assertSame(0, Location::where('chamber', 'like', 'DMO%')->count());
+        foreach (Location::all() as $location) {
+            $this->assertMatchesRegularExpression(Location::ROOM_NUMBER_PATTERN, $location->chamber);
+            $this->assertSame(Location::composeKode($location->chamber, $location->baris, $location->kolom), $location->kode);
+        }
         $this->assertSame(162, Cage::count());
         $this->assertSame(114, OutboundOrder::count());
         $this->assertSame(30, Invoice::count());

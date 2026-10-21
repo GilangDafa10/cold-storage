@@ -43,6 +43,8 @@ class Location extends Model
     /** Titik lantai Kamar–Baris–Kolom; level ditentukan oleh tumpukan cage. */
     public const KODE_PATTERN = '/^[A-Z0-9]+-\d{2}-\d{2}$/';
 
+    public const ROOM_NUMBER_PATTERN = '/^[1-9][0-9]*$/';
+
     public static function composeKode(string $kamar, int|string $baris, int|string $kolom): string
     {
         return sprintf('%s-%02d-%02d', strtoupper(trim($kamar)), (int) $baris, (int) $kolom);
