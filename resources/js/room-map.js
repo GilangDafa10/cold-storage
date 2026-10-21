@@ -333,6 +333,8 @@ class RoomMap extends HTMLElement {
             this.scene = new T.Scene();
             this.camera = new T.PerspectiveCamera(38, 1, .1, 2000);
             this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+            this.controls.minAzimuthAngle = -Math.PI / 2;
+            this.controls.maxAzimuthAngle = Math.PI / 2;
             this.controls.maxPolarAngle = Math.PI * .47;
             this.controls.minDistance = 8; this.controls.maxDistance = 420;
             this.controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
