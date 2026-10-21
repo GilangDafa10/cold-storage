@@ -16,6 +16,7 @@ use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Review #1 T-2 (2026-08-31): "Belum ada halaman Cage — /admin/cages →
@@ -41,11 +42,11 @@ class CageResource extends Resource
 {
     protected static ?string $model = Cage::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-archive-box-arrow-down';
+    protected static ?string $navigationIcon = 'heroicon-o-archive-box';
 
-    protected static ?string $navigationGroup = 'Inbound';
+    protected static ?string $navigationGroup = 'Cage';
 
-    protected static ?string $navigationLabel = 'Daftar Cage';
+    protected static ?string $navigationLabel = 'Cage';
 
     protected static ?string $modelLabel = 'Cage';
 
@@ -53,7 +54,7 @@ class CageResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return false;
+        return true;
     }
 
     // UI redesign — global search topbar (2026-09-02): default Filament
@@ -156,8 +157,6 @@ class CageResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Isi cage & status penyimpanan')
-            ->description('Catatan mencakup seluruh siklus isi. Cage fisik yang dipakai ulang dapat muncul pada beberapa catatan.')
             ->emptyStateHeading('Tidak ada cage sesuai pilihan')
             ->emptyStateDescription('Ubah pencarian atau filter untuk melihat catatan cage lainnya.')
             ->emptyStateIcon('heroicon-o-archive-box')
@@ -177,12 +176,16 @@ class CageResource extends Resource
                     ->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('nomor_code')
                     ->label('Code')
+                    ->width('240px')
+                    ->extraCellAttributes(['style' => 'min-width: 240px'])
                     ->wrap()
                     ->searchable()
                     ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('customer.nama')
                     ->label('Pelanggan')
+                    ->width('220px')
+                    ->extraCellAttributes(['style' => 'min-width: 220px'])
                     ->wrap()
                     ->sortable()
                     ->searchable(),
@@ -220,6 +223,24 @@ class CageResource extends Resource
                     }),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('attention')
+                    ->label('Perlu Perhatian')
+                    ->options([
+                        'expired' => 'Stok Expired',
+                        'hold' => 'Cage Hold / Damaged',
+                        'near' => 'Mendekati Expiry',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $activeStatuses = [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED];
+
+                        return match ($data['value'] ?? null) {
+                            'expired' => $query->expiredStock(),
+                            'hold' => $query->whereIn('status', $activeStatuses)->whereIn('stock_status', ['Hold', 'Damaged']),
+                            'near' => $query->whereIn('status', $activeStatuses)
+                                ->whereBetween('expiry_date', [today(), today()->addDays(7)]),
+                            default => $query,
+                        };
+                    }),
                 Tables\Filters\SelectFilter::make('customer_id')
                     ->searchable()
                     ->label('Pelanggan')

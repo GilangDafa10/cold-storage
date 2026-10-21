@@ -3,18 +3,15 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Widgets\ActivityTimelineWidget;
 use App\Filament\Widgets\AttentionWidget;
 use App\Filament\Widgets\CageStatusChartWidget;
 use App\Filament\Widgets\GoodsFlowChartWidget;
-use App\Filament\Widgets\InboundTrendChartWidget;
-use App\Filament\Widgets\InvoiceStatusChartWidget;
-use App\Filament\Widgets\OccupancyChartWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
-use App\Filament\Widgets\OutboundTrendChartWidget;
-use App\Filament\Widgets\PutawayInflowChartWidget;
-use App\Filament\Widgets\RecentActivityWidget;
-use App\Filament\Widgets\RevenueChartWidget;
+use App\Filament\Widgets\PendingGateOutAlertWidget;
 use App\Filament\Widgets\StockByCustomerWidget;
+use App\Filament\Widgets\WarehouseActivityChartWidget;
+use App\Filament\Widgets\WarehouseSummaryWidget;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Filament\Widgets\AccountWidget;
@@ -70,37 +67,15 @@ class AdminDashboardWidgetsTest extends TestCase
 
         $widgets = (new Dashboard)->getWidgets();
 
-        // Insight batch (2026-09-02): AttentionWidget & RecentActivityWidget
-        // ditambah SENGAJA ke Dashboard di sini -- beda dari
-        // InboundOverviewStatsWidget dkk yang memang untuk halaman lain.
-        // "Home dibagusin lagi" (2026-09-04): GoodsFlowChartWidget &
-        // CageStatusChartWidget menyusul, DAN urutan array ini sekarang
-        // menentukan urutan tampil di layar -- Filament merender widget
-        // sesuai urutan getWidgets() apa adanya (`filterVisibleWidgets()`
-        // cuma memfilter, tidak menyortir; properti $sort tidak dipakai
-        // di jalur Dashboard). Jadi assertSame() di sini sekaligus
-        // mengunci tata letak, bukan cuma keanggotaan.
-        //
-        // Review 2 Y13 (2026-09-07): 6 halaman Overview dihapus (lihat
-        // PROGRESS.md) -- 6 CHART-nya (bukan kartu angka/tabel insight
-        // masing-masing) dipindah ke sini supaya kerja 2026-09-04 tidak
-        // hilang. Widget stat-card yang TIDAK ikut pindah
-        // (InboundOverviewStatsWidget dkk) sudah dihapus filenya sama
-        // sekali (bukan cuma tidak didaftarkan) -- tidak ada lagi
-        // assertNotContains untuk itu, class-nya sendiri sudah tidak ada.
         $this->assertSame([
+            PendingGateOutAlertWidget::class,
             OperationalOverviewWidget::class,
-            GoodsFlowChartWidget::class,
-            CageStatusChartWidget::class,
             AttentionWidget::class,
-            InboundTrendChartWidget::class,
-            OutboundTrendChartWidget::class,
-            PutawayInflowChartWidget::class,
-            RevenueChartWidget::class,
-            OccupancyChartWidget::class,
-            InvoiceStatusChartWidget::class,
-            StockByCustomerWidget::class,
-            RecentActivityWidget::class,
+            WarehouseActivityChartWidget::class,
+            WarehouseSummaryWidget::class,
+            CageStatusChartWidget::class,
+            GoodsFlowChartWidget::class,
+            ActivityTimelineWidget::class,
         ], $widgets);
     }
 
@@ -128,27 +103,25 @@ class AdminDashboardWidgetsTest extends TestCase
         }
     }
 
-    public function test_home_groups_preserve_every_widget_once_and_show_attention_before_trends(): void
+    public function test_home_follows_the_approved_six_card_and_paired_chart_layout(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $dashboard = new Dashboard;
         $widgets = $dashboard->getWidgets();
 
-        $this->assertCount(12, $widgets);
+        $this->assertCount(8, $widgets);
         $this->assertSame($widgets, array_values(array_unique($widgets)));
         $this->assertSame(
-            ['summary', 'primary', 'attention', 'trends', 'stock', 'activity'],
+            ['alerts', 'summary', 'attention', 'operations', 'inventory'],
             array_keys($dashboard->getWidgetGroups()),
         );
-        $this->assertSame(['default' => 1, 'md' => 2, 'xl' => 3], $dashboard->getColumns());
+        $this->assertSame(['default' => 1, 'lg' => 2], $dashboard->getColumns());
 
         $this->get('/cold-storage/admin')->assertOk()->assertSeeInOrder([
             'wms-dashboard-summary',
-            'wms-dashboard-primary',
             'wms-dashboard-attention',
-            'wms-dashboard-trends',
-            'wms-dashboard-stock',
-            'wms-dashboard-activity',
+            'wms-dashboard-operations',
+            'wms-dashboard-inventory',
         ], false);
     }
 }

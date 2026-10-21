@@ -35,6 +35,29 @@ verifikasi migrasi tersedia di [panduan deployment](docs/deployment-local-postgr
 Panduan mencatat kondisi server per 19 Oktober 2026; kredensial dan backup
 database tetap disimpan di server, bukan di repository.
 
+## Dataset dummy lengkap
+
+`php artisan db:seed --class=ShowcaseSeeder --force` menambahkan dataset demo
+ke database yang dikonfigurasi aplikasi. Buat backup dahulu; jangan memakai
+`migrate:fresh` atau menjalankan `DatabaseSeeder` untuk memperbarui server.
+Seeder memerlukan satu akun Supervisor aktif dan menggunakan akun Forklift
+aktif bila tersedia. Akun, password, PIN, pengaturan, dan data bisnis lama
+tidak diubah.
+
+Dataset ditandai `[DEMO]`/`DMO-`: 6 pelanggan, 24 produk, 48 titik lokasi di
+kamar `DMO1`–`DMO3`, 162 siklus cage, 168 inbound, 114 outbound, 30 invoice,
+serta tarif, histori stok/lokasi, dan contoh kendala PDA. Riwayat mencakup
+lima bulan tagihan selesai dan aktivitas 30 hari terakhir, termasuk stok
+aktif/Hold/Damaged/expired, antrean scan dan invoice Draft/Terbit/Lunas.
+Grafik invoice mengikuti tanggal terbit akhir bulan: pilih **30 Hari** atau
+**1 Tahun** untuk melihat tagihan pada contoh bertanggal 20 Oktober 2026.
+
+Seluruh penambahan dilakukan dalam satu transaksi. Marker
+`demo.showcase.v1` mencegah duplikasi saat perintah diulang; pengulangan
+tidak menggeser tanggal atau mengembalikan data demo yang sudah diedit.
+Nomor barcode tetap memakai generator aplikasi. Stok, FIFO, putaway,
+partial pick, gate-out dan tagihan dibuat melalui service aplikasi.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

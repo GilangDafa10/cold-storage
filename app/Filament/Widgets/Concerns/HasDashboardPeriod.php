@@ -116,8 +116,7 @@ trait HasDashboardPeriod
 
     /**
      * Hitungan total dalam periode berjalan & periode pembanding
-     * sebelumnya -- dipakai kartu angka untuk deskripsi "+3 dari 7 hari
-     * sebelumnya".
+     * sebelumnya -- dipakai kartu angka untuk menampilkan selisih.
      *
      * @param  Builder<*>  $query
      * @return array{current: int, previous: int}
@@ -155,20 +154,19 @@ trait HasDashboardPeriod
     }
 
     /**
-     * "+3 dari 7 hari sebelumnya" / "-2 ..." / "sama dengan ...".
+     * Selisih ringkas: "+3" / "-2" / "0", dengan satuan bila ada.
      * Dipisah jadi method sendiri supaya bisa dites tanpa parsing teks
      * Stat yang sudah jadi.
      */
     protected function deltaDescription(int|float $current, int|float $previous, string $unit = ''): string
     {
         $delta = round($current - $previous, 2);
-        $suffix = $this->period()->comparisonLabel();
         $unit = $unit === '' ? '' : ' '.$unit;
 
         return match (true) {
-            $delta > 0 => '+'.$this->formatDelta($delta).$unit.' '.$suffix,
-            $delta < 0 => $this->formatDelta($delta).$unit.' '.$suffix,
-            default => 'sama dengan '.$suffix,
+            $delta > 0 => '+'.$this->formatDelta($delta).$unit,
+            $delta < 0 => $this->formatDelta($delta).$unit,
+            default => '0'.$unit,
         };
     }
 

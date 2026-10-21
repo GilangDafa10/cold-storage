@@ -10,8 +10,10 @@ use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
+use Filament\Support\Enums\IconPosition;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\HtmlString;
 
 /**
  * Dashboard (screen 2, prd.md §5.5 baris "Dashboard"): "Total cage
@@ -109,17 +111,11 @@ class OperationalOverviewWidget extends StatsOverviewWidget
         ];
     }
 
-    /**
-     * Sparkline cuma dipasang kalau periodenya punya lebih dari satu
-     * bucket -- chart dengan SATU titik ("Hari Ini") tidak menggambarkan
-     * tren apa pun, cuma titik kecil menggantung di dasar kartu.
-     *
-     * @param  array<int, int|float>  $values
-     * @return array<int, int|float>|null
-     */
-    protected function sparkline(array $values): ?array
+    protected function weightValue(float $weight): HtmlString
     {
-        return $this->period()->bucketCount() > 1 ? $values : null;
+        $value = rtrim(rtrim(number_format($weight, 2), '0'), '.');
+
+        return new HtmlString($value.'<span class="wms-stat-unit"> kg</span>');
     }
 
     protected function getStats(): array
@@ -129,56 +125,41 @@ class OperationalOverviewWidget extends StatsOverviewWidget
         $suffix = $period->label();
 
         return [
-            Stat::make('Total Cage Tersimpan', $stats['cage_tersimpan'])
+            Stat::make('Cage tersimpan', $stats['cage_tersimpan'])
                 ->icon('heroicon-o-archive-box')
                 ->description('Posisi saat ini')
                 ->color('primary'),
 
-            Stat::make('Okupansi Keseluruhan', $stats['okupansi_persen'].'%')
+            Stat::make('Okupansi', $stats['okupansi_persen'].'%')
                 ->extraAttributes(['data-occupancy' => $stats['okupansi_persen']])
                 ->icon('heroicon-o-chart-pie')
-                ->description('Posisi saat ini')
+                ->description('Kapasitas terpakai')
                 ->color('primary'),
 
             Stat::make("Inbound {$suffix}", $stats['inbound']['current'])
                 ->icon('heroicon-o-arrow-down-tray')
-                ->chart($this->sparkline($this->bucketCounts(InboundOrder::query(), 'tanggal')))
                 ->description($this->deltaDescription($stats['inbound']['current'], $stats['inbound']['previous']))
-                ->descriptionIcon($this->deltaIcon($stats['inbound']['current'], $stats['inbound']['previous']))
+                ->descriptionIcon($this->deltaIcon($stats['inbound']['current'], $stats['inbound']['previous']), IconPosition::Before)
                 ->color('primary'),
 
             Stat::make("Outbound {$suffix}", $stats['outbound']['current'])
                 ->icon('heroicon-o-arrow-up-tray')
-                ->chart($this->sparkline($this->bucketCounts(OutboundOrder::query(), 'tanggal')))
                 ->description($this->deltaDescription($stats['outbound']['current'], $stats['outbound']['previous']))
-                ->descriptionIcon($this->deltaIcon($stats['outbound']['current'], $stats['outbound']['previous']))
+                ->descriptionIcon($this->deltaIcon($stats['outbound']['current'], $stats['outbound']['previous']), IconPosition::Before)
                 ->color('success'),
 
-            Stat::make("Berat Masuk {$suffix}", number_format($stats['berat_masuk']['current'], 2).' kg')
+            Stat::make("Berat Masuk {$suffix}", $this->weightValue($stats['berat_masuk']['current']))
                 ->icon('heroicon-o-scale')
-                ->chart($this->sparkline($this->bucketSums(Cage::query()->select('tgl_masuk')->withInboundWeight(), 'tgl_masuk', 'inbound_net_kg')))
                 ->description($this->deltaDescription($stats['berat_masuk']['current'], $stats['berat_masuk']['previous'], 'kg'))
-                ->descriptionIcon($this->deltaIcon($stats['berat_masuk']['current'], $stats['berat_masuk']['previous']))
+                ->descriptionIcon($this->deltaIcon($stats['berat_masuk']['current'], $stats['berat_masuk']['previous']), IconPosition::Before)
                 ->color('info'),
 
-            Stat::make("Berat Keluar {$suffix}", number_format($stats['berat_keluar']['current'], 2).' kg')
+            Stat::make("Berat Keluar {$suffix}", $this->weightValue($stats['berat_keluar']['current']))
                 ->icon('heroicon-o-truck')
-                ->chart($this->sparkline($this->bucketSums(Pick::query(), 'picked_at', 'net_kg_keluar')))
                 ->description($this->deltaDescription($stats['berat_keluar']['current'], $stats['berat_keluar']['previous'], 'kg'))
-                ->descriptionIcon($this->deltaIcon($stats['berat_keluar']['current'], $stats['berat_keluar']['previous']))
+                ->descriptionIcon($this->deltaIcon($stats['berat_keluar']['current'], $stats['berat_keluar']['previous']), IconPosition::Before)
                 ->color('success'),
 
-            Stat::make('Stock Mendekati Expiry', $stats['mendekati_expiry'])
-                ->extraAttributes(['class' => $stats['mendekati_expiry'] > 0 ? 'wms-kpi-warning' : ''])
-                ->icon('heroicon-o-exclamation-triangle')
-                ->description('Dalam '.static::EXPIRY_WARNING_DAYS.' hari ke depan')
-                ->color($stats['mendekati_expiry'] > 0 ? 'warning' : 'success'),
-
-            Stat::make('Stok Sudah Expired', $stats['sudah_expired'])
-                ->extraAttributes(['class' => $stats['sudah_expired'] > 0 ? 'wms-kpi-danger' : ''])
-                ->icon('heroicon-o-exclamation-circle')
-                ->description('Lewat tanggal kedaluwarsa, masih bersaldo')
-                ->color($stats['sudah_expired'] > 0 ? 'danger' : 'success'),
         ];
     }
 }

@@ -1,3 +1,4 @@
+import '../css/wms/pages/room-map.css';
 import { placeLabel } from './room-map-labels';
 import { RoomMap2D } from './room-map-2d';
 import { searchMap } from './room-map-search';
@@ -479,7 +480,7 @@ class RoomMap extends HTMLElement {
             for(const mesh of [frames,cages]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;this.scene.add(mesh);this.pickables.push(mesh);}
             this.cageFrames.push(frames);
         }
-        this.bounds=new T.Box3();rooms.forEach(r=>{this.bounds.expandByPoint(new T.Vector3(r.x-r.width/2,0,r.z-r.depth/2));this.bounds.expandByPoint(new T.Vector3(r.x+r.width/2,8,r.z+r.depth/2));});if(!this.selectedRoom)this.bounds.expandByPoint(new T.Vector3(0,0,42));
+        this.bounds=new T.Box3();rooms.forEach(r=>{this.bounds.expandByPoint(new T.Vector3(r.x-r.width/2,0,r.z-r.depth/2));this.bounds.expandByPoint(new T.Vector3(r.x+r.width/2,8,r.z+r.depth/2));});
         for(const p of this.points)for(const level of p.location.levels)this.bounds.expandByPoint(new T.Vector3(p.x,.4+level*p.size*.7,p.z));
         this.roomBounds = this.bounds.clone();
         if(this.selectedRoom && this.points.length){
@@ -582,10 +583,11 @@ class RoomMap extends HTMLElement {
         if (this.mode === '2d') {this.floorMap.reset();return;}
         if(!this.ready||this.failed)return;
         this.locationFocused=false;this.updateRoomLabels();
-        this.fitView(this.roomBounds || this.bounds, new this.THREE.Vector3(0,1.1,1.05).normalize(), animate);
+        // Frame the warehouse itself; the surrounding yard remains available by panning.
+        this.fitView(this.roomBounds || this.bounds, new this.THREE.Vector3(0,1.1,1.05).normalize(), animate, this.selectedRoom ? 1.13 : 1.03);
     }
 
-    fitView(bounds, direction, animate = false) {
+    fitView(bounds, direction, animate = false, padding = 1.13) {
         const damping=this.controls.enableDamping;this.controls.enableDamping=false;this.controls.update();
         const T=this.THREE,center=bounds.getCenter(new T.Vector3());
         const right=new T.Vector3().crossVectors(new T.Vector3(0,1,0),direction).normalize(),up=new T.Vector3().crossVectors(direction,right);
@@ -593,7 +595,7 @@ class RoomMap extends HTMLElement {
         for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
             const v=new T.Vector3(x,y,z).sub(center);distance=Math.max(distance,v.dot(direction)+Math.max(Math.abs(v.dot(right))/(tan*this.camera.aspect),Math.abs(v.dot(up))/tan));
         }
-        distance*=1.13;this.controls.maxDistance=Math.max(420,distance*1.8);
+        distance*=padding;this.controls.maxDistance=Math.max(420,distance*1.8);
         const destination=center.clone().add(direction.multiplyScalar(distance));
         this.cameraTween=null;
         if(animate && this.sized && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){

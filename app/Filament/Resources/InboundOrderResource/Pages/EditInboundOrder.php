@@ -12,6 +12,11 @@ class EditInboundOrder extends EditRecord
 
     protected static string $resource = InboundOrderResource::class;
 
+    public function getSubheading(): string
+    {
+        return 'Perbarui informasi penerimaan, timbang barang, dan catat isi setiap cage.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [

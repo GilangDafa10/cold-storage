@@ -29,6 +29,11 @@ class ScanGateOut extends Page
 
     protected static string $view = 'filament.pages.scan-gate-out';
 
+    public function getSubheading(): string
+    {
+        return 'Pindai cage untuk mengonfirmasi barang yang sudah keluar gudang.';
+    }
+
     /**
      * prd.md §4: Gate/Security "HANYA" Scan Gate-Out — juga dibuka untuk
      * Admin/Supervisor (lihat App\UserRole::canScanGateOut()).

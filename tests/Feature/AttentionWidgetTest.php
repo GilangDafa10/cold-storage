@@ -127,7 +127,7 @@ class AttentionWidgetTest extends TestCase
         $this->assertSame($older->id, $invoices->first()->id);
     }
 
-    public function test_home_shows_only_three_latest_unpaid_invoices(): void
+    public function test_home_shows_only_two_latest_unpaid_invoices(): void
     {
         $this->actingAs(User::factory()->create());
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
@@ -145,7 +145,7 @@ class AttentionWidgetTest extends TestCase
 
         $invoices = Livewire::test(AttentionWidget::class)->get('oldestUnpaidInvoices');
 
-        $this->assertSame($created->sortByDesc('created_at')->take(3)->pluck('id')->values()->all(), $invoices->pluck('id')->all());
+        $this->assertSame($created->sortByDesc('created_at')->take(2)->pluck('id')->values()->all(), $invoices->pluck('id')->all());
     }
 
     public function test_hidden_from_roles_without_back_office_access(): void
@@ -153,6 +153,46 @@ class AttentionWidgetTest extends TestCase
         $this->actingAs(User::factory()->forkliftDriver()->create());
 
         $this->assertFalse(AttentionWidget::canView());
+    }
+
+    public function test_expiry_totals_are_preserved_when_lists_only_show_two_records(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        foreach (range(1, 5) as $index) {
+            $this->makeCage(['expiry_date' => today()->addDay()]);
+        }
+        foreach (range(1, 4) as $index) {
+            $this->makeCage(['expiry_date' => today()->subDay()]);
+        }
+
+        $widget = Livewire::test(AttentionWidget::class);
+        $this->assertSame(5, $widget->get('totals')['near']);
+        $this->assertSame(4, $widget->get('totals')['expired']);
+        $this->assertCount(2, $widget->get('nearExpiryCages'));
+        $this->assertCount(2, $widget->get('expiredCages'));
+        $widget->assertSee('2/5 View More')->assertSee('2/4 View More')->assertDontSee('ditampilkan')->assertDontSee('Tampilkan 1 lainnya');
+    }
+
+    public function test_view_more_links_open_the_matching_category_without_an_expand_control(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $widget = Livewire::test(AttentionWidget::class)->assertDontSee('ditampilkan')->assertDontSee('Tampilkan 1 lainnya');
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$widget->html());
+        $xpath = new \DOMXPath($dom);
+        foreach (['expired', 'hold', 'near', 'invoice'] as $category) {
+            $links = $xpath->query("//section[@data-category='{$category}']//a[contains(@class, 'wms-kanban-more')]");
+            $this->assertSame(1, $links->length);
+            $this->assertStringContainsString('0/0 View More', $links->item(0)->textContent);
+            parse_str(parse_url($links->item(0)->getAttribute('href'), PHP_URL_QUERY), $params);
+            if ($category === 'invoice') {
+                $this->assertSame('terbit', $params['activeTab']);
+                $this->assertSame('terbit', $params['tableFilters']['status']['value']);
+            } else {
+                $this->assertSame('all', $params['activeTab']);
+                $this->assertSame($category, $params['tableFilters']['attention']['value']);
+            }
+        }
     }
 
     /**

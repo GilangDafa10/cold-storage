@@ -52,6 +52,30 @@ class CageResourceTest extends TestCase
         ])->mountTableAction('recordDetails', $cage)->assertTableActionMounted('recordDetails');
     }
 
+    public function test_attention_filters_match_dashboard_categories_and_exclude_outbound_stock(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $expired = $this->makeCage(['expiry_date' => today()->subDay()]);
+        $hold = $this->makeCage(['stock_status' => 'Hold']);
+        $damaged = $this->makeCage(['stock_status' => 'Damaged']);
+        $today = $this->makeCage(['expiry_date' => today()]);
+        $soon = $this->makeCage(['expiry_date' => today()->addDays(7)]);
+        $excluded = collect([
+            $this->makeCage(['expiry_date' => today()->addDays(8)]),
+            $this->makeCage(['expiry_date' => today()->subDay(), 'jumlah_dus_sisa' => 0]),
+            $this->makeCage(['expiry_date' => today()->subDay(), 'status' => CageStatus::PENDING]),
+            $this->makeCage(['stock_status' => 'Hold', 'expiry_date' => today()->addDay(), 'status' => CageStatus::OUT]),
+        ]);
+        $all = collect([$expired, $hold, $damaged, $today, $soon])->merge($excluded);
+
+        foreach (['expired' => [$expired], 'hold' => [$hold, $damaged], 'near' => [$today, $soon]] as $category => $records) {
+            Livewire::withQueryParams(['activeTab' => 'all', 'tableFilters' => ['attention' => ['value' => $category]]])
+                ->test(ListCages::class)
+                ->assertCanSeeTableRecords($records)
+                ->assertCanNotSeeTableRecords($all->reject(fn ($cage) => in_array($cage->id, array_column($records, 'id'))));
+        }
+    }
+
     protected function makeCage(array $overrides = []): Cage
     {
         $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji']);
@@ -255,5 +279,37 @@ class CageResourceTest extends TestCase
         $this->assertSame(1, $page->instance()->statusSummary['total']);
         $page->searchTable('TIDAK-ADA-CAGE');
         $this->assertSame(0, $page->instance()->statusSummary['total']);
+    }
+
+    public function test_compact_cards_filter_records_reset_pagination_and_keep_peer_counts_available(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $stored = collect(range(1, 11))->map(fn () => $this->makeCage());
+        $pending = $this->makeCage(['status' => CageStatus::PENDING]);
+        $out = $this->makeCage(['status' => CageStatus::OUT]);
+
+        $page = Livewire::test(ListCages::class)
+            ->set('tableRecordsPerPage', 10)
+            ->set('paginators.page', 2)
+            ->set('activeTab', CageStatus::PENDING->value)
+            ->assertSet('paginators.page', 1)
+            ->assertCanSeeTableRecords([$pending])
+            ->assertCanNotSeeTableRecords($stored->push($out));
+        $this->assertSame(13, $page->instance()->statusSummary['total']);
+        $this->assertSame(11, $page->instance()->statusSummary['stored']);
+        $this->assertSame(1, $page->instance()->statusSummary['pending']);
+        $this->assertSame(1, $page->instance()->statusSummary['out']);
+
+        $page->set('activeTab', 'OUT')->assertCanSeeTableRecords([$out])->assertCanNotSeeTableRecords([$pending]);
+        $page->searchTable($pending->cage_id)->assertCanNotSeeTableRecords([$out]);
+        $this->assertSame(1, $page->instance()->statusSummary['total']);
+        $this->assertSame(1, $page->instance()->statusSummary['pending']);
+        $page->set('activeTab', 'PENDING')->assertCanSeeTableRecords([$pending]);
+        $page->searchTable('')->set('activeTab', 'all');
+        $this->assertSame(13, $page->instance()->statusSummary['total']);
+
+        Livewire::withQueryParams(['activeTab' => 'OUT'])->test(ListCages::class)
+            ->assertSet('activeTab', 'OUT')
+            ->assertCanSeeTableRecords([$out])->assertCanNotSeeTableRecords([$pending]);
     }
 }

@@ -7,9 +7,11 @@ use App\Filament\Widgets\InboundTrendChartWidget;
 use App\Filament\Widgets\OutboundTrendChartWidget;
 use App\Filament\Widgets\PutawayInflowChartWidget;
 use App\Filament\Widgets\RevenueChartWidget;
+use App\Filament\Widgets\WarehouseActivityChartWidget;
 use App\Models\User;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -36,6 +38,7 @@ class ChartWidgetXAxisRotationTest extends TestCase
     {
         return [
             'GoodsFlowChartWidget' => [GoodsFlowChartWidget::class],
+            'WarehouseActivityChartWidget' => [WarehouseActivityChartWidget::class],
             'PutawayInflowChartWidget' => [PutawayInflowChartWidget::class],
             'RevenueChartWidget' => [RevenueChartWidget::class],
             'InboundTrendChartWidget' => [InboundTrendChartWidget::class],
@@ -46,7 +49,7 @@ class ChartWidgetXAxisRotationTest extends TestCase
     /**
      * @param  class-string<ChartWidget>  $widgetClass
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('widgetProvider')]
+    #[DataProvider('widgetProvider')]
     public function test_x_axis_allows_label_rotation_instead_of_forcing_horizontal_only(string $widgetClass): void
     {
         $this->actingAs(User::factory()->create());

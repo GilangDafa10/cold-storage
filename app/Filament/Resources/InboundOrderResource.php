@@ -14,6 +14,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class InboundOrderResource extends Resource
 {
@@ -140,38 +141,49 @@ class InboundOrderResource extends Resource
         $delete = GuardedDelete::action()->button()->cancelParentActions();
 
         return $table
-            ->description('Klik baris untuk melihat detail dan tindakan inbound.')
+            ->header(fn () => view('filament.tables.inbound-order-filters'))
+            ->searchable(false)
+            ->deferFilters(false)
+            ->hiddenFilterIndicators()
             ->recordUrl(null)
             ->recordAction('detailInbound')
             ->columns([
                 Tables\Columns\TextColumn::make('no')
+                    ->alignCenter()
                     ->label('No. Order')
                     ->weight('bold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')
+                    ->alignStart()
                     ->label('Pelanggan')
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('supplier')
+                    ->alignCenter()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('tanggal')
+                    ->alignCenter()
                     // Review #1 3.1: samakan ke d/m/Y — format yang sudah
                     // jadi konvensi mayoritas di Invoice/Laporan Outbound/
                     // PDF cetak, bukan default Filament "Aug 26, 2026".
                     ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('container_no')
+                    ->alignCenter()
                     ->label('No. Container')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('asn_no')
+                    ->alignCenter()
                     ->label('No. ASN')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('cages_count')
+                    ->alignCenter()
                     ->label('Jumlah Cage')
                     ->counts('cages')
                     ->numeric()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
+                    ->alignCenter()
                     ->badge()
                     // Review #1 3.3: dulu tampil mentah "draft"/"proses"/
                     // "selesai" (huruf kecil semua, tidak ada formatStateUsing).
@@ -184,21 +196,27 @@ class InboundOrderResource extends Resource
                     })
                     ->searchable(),
                 Tables\Columns\TextColumn::make('created_at')
+                    ->alignCenter()
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('updated_at')
+                    ->alignCenter()
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                Tables\Filters\SelectFilter::make('status')
-                    ->options([
-                        'draft' => 'Draft',
-                        'proses' => 'Proses',
-                        'selesai' => 'Selesai',
-                    ]),
+                Tables\Filters\Filter::make('tanggal')
+                    ->form([Forms\Components\DatePicker::make('value')->label('Tanggal inbound')])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $date = $data['value'] ?? null;
+                        if (blank($date) || validator(['date' => $date], ['date' => 'date_format:Y-m-d'])->fails()) {
+                            return $query;
+                        }
+
+                        return $query->whereDate('tanggal', $date);
+                    }),
             ])
             ->actions([])
             ->recordOnlyActions([

@@ -201,6 +201,11 @@ class KentTable extends Table
 
         foreach ($columns as $column) {
             $column->sortable(false);
+
+            // Share the approved inbound alignment, including nested report customers.
+            $isCustomerName = str_ends_with($column->getName(), 'customer.nama')
+                || (($this->getModel() === Customer::class) && ($column->getName() === 'nama'));
+            $column->alignment($isCustomerName ? 'start' : 'center');
         }
 
         return $columns;

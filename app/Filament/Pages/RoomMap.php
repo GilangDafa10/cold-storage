@@ -10,13 +10,34 @@ use Livewire\Attributes\Computed;
 
 class RoomMap extends Page
 {
-    protected static ?string $navigationIcon = 'heroicon-o-map';
+    protected static ?string $navigationIcon = 'heroicon-o-building-storefront';
 
-    protected static ?string $navigationGroup = 'Inbound';
+    protected static ?string $navigationGroup = 'Warehouse';
+
+    protected static ?string $navigationLabel = 'Warehouse';
 
     protected static ?string $title = 'Peta Kamar';
 
-    protected static bool $shouldRegisterNavigation = false;
+    protected static bool $shouldRegisterNavigation = true;
+
+    public function getSubheading(): string
+    {
+        return 'Lihat ketersediaan lokasi dan tumpukan cage di setiap kamar penyimpanan.';
+    }
+
+    public static function getNavigationItems(): array
+    {
+        $items = parent::getNavigationItems();
+
+        foreach ($items as $item) {
+            $item->isActiveWhen(fn (): bool => request()->routeIs(
+                static::getRouteName(),
+                MoveCage::getRouteName(),
+            ));
+        }
+
+        return $items;
+    }
 
     public string $room = '';
 

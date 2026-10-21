@@ -9,7 +9,9 @@ use App\Filament\Pages\LaporanMovementLog;
 use App\Filament\Pages\LaporanOkupansi;
 use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanPiutang;
+use App\Filament\Pages\MoveCage;
 use App\Filament\Pages\PickList;
+use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
@@ -70,7 +72,7 @@ class SidebarStructureTest extends TestCase
      * permanen (didaftarkan sekali, dipakai ulang lintas banyak siklus
      * inbound, bukan digenerate ulang tiap inbound lagi).
      */
-    public function test_sidebar_has_exactly_17_menu_items_total(): void
+    public function test_sidebar_has_exactly_19_menu_items_total(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
@@ -78,7 +80,7 @@ class SidebarStructureTest extends TestCase
 
         $total = $groups->sum(fn ($g) => count($g->getItems()));
 
-        $this->assertSame(17, $total, 'Tiga halaman Inbound harus tampil sebagai satu item sidebar, sehingga sidebar berisi 17 menu.');
+        $this->assertSame(19, $total, 'Cage dan Warehouse masing-masing memiliki pintu masuk sendiri.');
     }
 
     /** @return array<string, array{0: ?string, 1: array<int, string>}> */
@@ -87,14 +89,16 @@ class SidebarStructureTest extends TestCase
         return [
             'ungrouped (Home)' => [null, ['Home']],
             'Inbound' => ['Inbound', ['Inbound']],
+            'Cage' => ['Cage', ['Cage']],
+            'Warehouse' => ['Warehouse', ['Warehouse']],
             'Outbound' => ['Outbound', ['Konfirmasi Keluar Gudang', 'Konfirmasi Pengambilan', 'Outbound Order']],
             'Laporan' => ['Laporan', ['Laporan']],
             'Invoicing' => ['Invoicing', ['Invoice']],
-            'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'Jenis Tarif', 'User', 'Cage Asset']],
+            'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'Jenis Tarif', 'Cage Asset']],
             // Review 3 S13 (2026-09-08): label menu "Identitas Perusahaan"
             // diganti "Pengaturan" -- isi halamannya 3 seksi, bukan cuma
             // identitas, lihat komentar lengkap di App\Filament\Pages\Pengaturan.
-            'Pengaturan' => ['Pengaturan', ['Log Aktivitas', 'Pengaturan']],
+            'Pengaturan' => ['Pengaturan', ['Log Aktivitas', 'Pengaturan', 'Users']],
         ];
     }
 
@@ -135,9 +139,9 @@ class SidebarStructureTest extends TestCase
         $groups = collect(filament()->getNavigation())->map(fn ($g) => $g->getLabel())->values();
 
         $this->assertSame(
-            [null, 'Inbound', 'Outbound', 'Laporan', 'Invoicing', 'Master Data', 'Pengaturan'],
+            [null, 'Inbound', 'Cage', 'Warehouse', 'Outbound', 'Laporan', 'Invoicing', 'Master Data', 'Pengaturan'],
             $groups->all(),
-            'Urutan grup sidebar harus: Home (tanpa grup), Inbound, Outbound, Laporan, Invoicing, Master Data, Pengaturan.'
+            'Urutan grup sidebar harus: Home, Inbound, Cage, Warehouse, Outbound, Laporan, Invoicing, Master Data, Pengaturan.'
         );
     }
 
@@ -249,7 +253,9 @@ class SidebarStructureTest extends TestCase
             'Pick List' => [PickList::class, 'Outbound', 'Outbound Order'],
             'Inbound Order & Penimbangan' => [ListInboundOrders::class, 'Inbound', 'Inbound'],
             'Konfirmasi Peletakan' => [ScanPutaway::class, 'Inbound', 'Inbound'],
-            'Daftar Cage' => [ListCages::class, 'Inbound', 'Inbound'],
+            'Daftar Cage' => [ListCages::class, 'Cage', 'Cage'],
+            'Peta Kamar' => [RoomMap::class, 'Warehouse', 'Warehouse'],
+            'Pindah Lokasi' => [MoveCage::class, 'Warehouse', 'Warehouse'],
         ];
     }
 }

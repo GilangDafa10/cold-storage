@@ -3,7 +3,6 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
-use App\Filament\Resources\CageResource\Pages\ViewCage;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use App\Http\Middleware\TrackUserActivity;
@@ -150,11 +149,6 @@ class AdminPanelProvider extends PanelProvider
                     CreateInboundOrder::class,
                 ],
             )
-            ->renderHook(
-                PanelsRenderHook::PAGE_HEADER_WIDGETS_AFTER,
-                fn (): string => Blade::render('<x-inbound-tabs active="cages" />'),
-                scopes: [ViewCage::class],
-            )
             // Urutan grup sidebar dikunci eksplisit di sini (2026-09-08) --
             // sebelumnya cuma ikut urutan penemuan file discoverPages()/
             // discoverResources() yang implisit & rapuh, tidak pernah
@@ -172,6 +166,8 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.partials.admin-shell-theme'))
             ->navigationGroups([
                 NavigationGroup::make('Inbound')->icon('heroicon-o-inbox-arrow-down'),
+                NavigationGroup::make('Cage')->icon('heroicon-o-archive-box'),
+                NavigationGroup::make('Warehouse')->icon('heroicon-o-building-storefront'),
                 NavigationGroup::make('Outbound')->icon('heroicon-o-truck'),
                 NavigationGroup::make('Laporan')->icon('heroicon-o-chart-bar-square'),
                 NavigationGroup::make('Invoicing')->icon('heroicon-o-document-currency-dollar'),

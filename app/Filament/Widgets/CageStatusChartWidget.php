@@ -53,11 +53,11 @@ class CageStatusChartWidget extends ChartWidget
 
     protected static ?int $sort = -1;
 
-    protected static ?string $heading = 'Sebaran Status Cage di Gudang';
+    protected static ?string $heading = 'Status Cage';
 
-    protected static ?string $description = 'Posisi saat ini — cage yang sudah keluar (OUT) tidak dihitung.';
+    protected static ?string $description = 'Posisi saat ini · cage aktif';
 
-    protected static ?string $maxHeight = '320px';
+    protected static ?string $maxHeight = '240px';
 
     public static function canView(): bool
     {
@@ -122,16 +122,32 @@ class CageStatusChartWidget extends ChartWidget
     {
         return RawJs::make(<<<'JS'
             {
-                cutout: '62%',
+                aspectRatio: 1,
+                cutout: '68%',
                 animation: { duration: 600, easing: 'easeOutQuart' },
                 plugins: {
+                    kentCageSummary: { enabled: true, htmlLegend: true },
                     legend: {
-                        display: true,
+                        display: false,
                         position: 'bottom',
+                        align: 'start',
+                        onClick: (event, item, legend) => {
+                            const chart = legend.chart;
+                            chart.$kentFocusedIndex = chart.$kentFocusedIndex === item.index ? null : item.index;
+                            chart.setActiveElements(chart.$kentFocusedIndex === null ? [] : [{ datasetIndex: 0, index: chart.$kentFocusedIndex }]);
+                            chart.update('none');
+                        },
                         labels: {
+                            generateLabels: (chart) => chart.data.labels.map((label, index) => ({
+                                text: label + ': ' + chart.data.datasets[0].data[index],
+                                fillStyle: chart.data.datasets[0].backgroundColor[index],
+                                strokeStyle: chart.data.datasets[0].backgroundColor[index],
+                                pointStyle: 'circle', index,
+                            })),
                             usePointStyle: true,
                             pointStyle: 'circle',
                             boxWidth: 8,
+                            font: { size: 11 },
                             padding: 12,
                         },
                     },

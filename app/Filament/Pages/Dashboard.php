@@ -3,18 +3,14 @@
 namespace App\Filament\Pages;
 
 use App\DashboardPeriod;
+use App\Filament\Widgets\ActivityTimelineWidget;
 use App\Filament\Widgets\AttentionWidget;
 use App\Filament\Widgets\CageStatusChartWidget;
 use App\Filament\Widgets\GoodsFlowChartWidget;
-use App\Filament\Widgets\InboundTrendChartWidget;
-use App\Filament\Widgets\InvoiceStatusChartWidget;
-use App\Filament\Widgets\OccupancyChartWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
-use App\Filament\Widgets\OutboundTrendChartWidget;
-use App\Filament\Widgets\PutawayInflowChartWidget;
-use App\Filament\Widgets\RecentActivityWidget;
-use App\Filament\Widgets\RevenueChartWidget;
-use App\Filament\Widgets\StockByCustomerWidget;
+use App\Filament\Widgets\PendingGateOutAlertWidget;
+use App\Filament\Widgets\WarehouseActivityChartWidget;
+use App\Filament\Widgets\WarehouseSummaryWidget;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Form;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -25,6 +21,11 @@ use Filament\Widgets\WidgetConfiguration;
 class Dashboard extends BaseDashboard
 {
     use HasFiltersForm;
+
+    public function persistsFiltersInSession(): bool
+    {
+        return false;
+    }
 
     // User minta judul "Dasbor" (terjemahan bawaan Filament untuk locale
     // 'id', lihat vendor/filament/filament/resources/lang/id/pages/dashboard.php
@@ -41,12 +42,7 @@ class Dashboard extends BaseDashboard
 
     public function getSubheading(): string
     {
-        return 'Ringkasan operasional cold storage — '.$this->period()->rangeLabel().'.';
-    }
-
-    protected function period(): DashboardPeriod
-    {
-        return DashboardPeriod::fromFilter($this->filters['period'] ?? null);
+        return 'Ringkasan operasional cold storage.';
     }
 
     /**
@@ -88,17 +84,9 @@ class Dashboard extends BaseDashboard
         ]);
     }
 
-    /**
-     * Kolom 3 (default Filament 2) supaya grafik utama "Arus Barang"
-     * bisa ambil 2 kolom dan doughnut sebaran status 1 kolom di
-     * sebelahnya -- baris grafik jadi seimbang, bukan dua kotak sama
-     * besar yang salah satunya kosong melompong. Widget lebar penuh
-     * (kartu angka, tabel) tidak terpengaruh, columnSpan-nya sudah
-     * 'full'.
-     */
     public function getColumns(): int|string|array
     {
-        return ['default' => 1, 'md' => 2, 'xl' => 3];
+        return ['default' => 1, 'lg' => 2];
     }
 
     /**
@@ -126,19 +114,11 @@ class Dashboard extends BaseDashboard
     public function getWidgetGroups(): array
     {
         return [
+            'alerts' => [PendingGateOutAlertWidget::class],
             'summary' => [OperationalOverviewWidget::class],
-            'primary' => [GoodsFlowChartWidget::class, CageStatusChartWidget::class],
             'attention' => [AttentionWidget::class],
-            'trends' => [
-                InboundTrendChartWidget::class,
-                OutboundTrendChartWidget::class,
-                PutawayInflowChartWidget::class,
-                RevenueChartWidget::class,
-                OccupancyChartWidget::class,
-                InvoiceStatusChartWidget::class,
-            ],
-            'stock' => [StockByCustomerWidget::class],
-            'activity' => [RecentActivityWidget::class],
+            'operations' => [WarehouseActivityChartWidget::class, WarehouseSummaryWidget::class],
+            'inventory' => [CageStatusChartWidget::class, GoodsFlowChartWidget::class, ActivityTimelineWidget::class],
         ];
     }
 }

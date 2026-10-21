@@ -28,11 +28,12 @@ class ListCages extends ListRecords
         return 'Telusuri isi cage, lokasi tercatat, dan tahap penyimpanannya dari masuk hingga keluar gudang.';
     }
 
-    /** Counts include all matching cycles, not only the current table page. */
+    /** Counts follow search/filters across all pages, independently of the selected status card. */
     #[Computed]
     public function statusSummary(): array
     {
-        $query = $this->getFilteredTableQuery()->reorder()->toBase()->selectRaw('COUNT(*) as total');
+        $query = $this->filterTableQuery(static::getResource()::getEloquentQuery())
+            ->reorder()->toBase()->selectRaw('COUNT(*) as total');
         foreach (CageStatus::cases() as $status) {
             $query->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as '.strtolower($status->value), [$status->value]);
         }

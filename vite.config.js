@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/css/wms/admin.css', 'resources/js/app.js', 'resources/js/session-recovery.js', 'resources/js/pda-offline.js', 'resources/js/room-map.js'],
+            input: ['resources/css/app.css', 'resources/css/wms/admin.css', 'resources/js/app.js', 'resources/js/session-recovery.js', 'resources/js/dashboard-charts.js', 'resources/js/room-map.js', 'resources/js/pda-offline.js'],
             refresh: true,
         }),
         tailwindcss(),

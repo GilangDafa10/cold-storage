@@ -79,6 +79,7 @@ class ActivityLogger
             'maintenance.reconcile_inbound' => 'Rekonsiliasi Status Inbound Lama',
             'maintenance.reconcile_fifo' => 'Rekonstruksi Kelompok FIFO Lama',
             'maintenance.reconcile_code' => 'Rekonstruksi Code Cage Lama',
+            'maintenance.sample_labels.v1' => 'Perbarui Keterangan Data',
             default => $aksi,
         };
     }

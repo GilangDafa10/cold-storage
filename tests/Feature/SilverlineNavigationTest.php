@@ -26,7 +26,7 @@ class SilverlineNavigationTest extends TestCase
     public function test_tables_use_plain_headers_without_selection_and_keep_native_filter_dropdown(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
-        $component = Livewire::test(InboundOrderResource\Pages\ListInboundOrders::class);
+        $component = Livewire::test(ListOutboundOrders::class);
         $table = $component->instance()->getTable();
 
         $this->assertInstanceOf(KentTable::class, $table);
@@ -51,7 +51,7 @@ class SilverlineNavigationTest extends TestCase
         $this->assertSame(1, $xpath->query('//*[contains(@class,"kent-sidebar-footer")]//a[@aria-label="Pengaturan"]')->length);
         $this->assertSame(0, $xpath->query("//*[contains(concat(' ', normalize-space(@class), ' '), ' fi-sidebar-nav ')]//a[@aria-label='Pengaturan']")->length);
         $this->assertStringContainsString('Gudang Jakarta', $html);
-        $this->assertStringContainsString('Analisis stok', $html);
+        $this->assertStringNotContainsString('Analisis stok', $html);
         $this->assertStringContainsString(InboundOrderResource::getUrl('create'), $html);
         $this->assertSame(['command+k', 'ctrl+k'], filament()->getGlobalSearchKeyBindings());
     }

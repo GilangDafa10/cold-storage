@@ -1,30 +1,4 @@
-{{--
-    Override sitewide (2026-09-03) dari
-    vendor/filament/support/resources/views/components/pagination/index.blade.php
-    -- HANYA satu baris yang diubah (ditandai di bawah), sisanya persis
-    sama dengan aslinya. Ini file view Laravel resmi
-    (resources/views/vendor/{namespace}/... otomatis MENANG dari path
-    package aslinya, lihat ProcessViews::bootPackageViews() di
-    spatie/laravel-package-tools -- bukan hack, bukan modif vendor/
-    langsung yang bakal ke-reset tiap `composer update`).
-
-    Bug: grid pagination-nya `grid-cols-[1fr_auto_1fr]` -- kolom 1 =
-    teks "Menampilkan X sampai Y dari Z hasil", kolom 2 = dropdown
-    "per halaman" (col-start-2, justify-self-center), kolom 3 = daftar
-    nomor halaman (ol.fi-pagination-items, cuma muncul kalau
-    `$paginator->hasPages()` true, alias lebih dari 1 halaman). Begitu
-    cuma ADA SATU halaman (kasus umum -- tabel kecil, hasil filter
-    sedikit, dst), kolom 3 KOSONG TOTAL tapi tetap merebut 1fr lebar --
-    dropdown "per halaman" yang cuma numpang di kolom 2 (auto-width)
-    jadi kelihatan mengambang persis di TENGAH baris (antara kolom 1 &
-    3 yang sama-sama 1fr), bukan di kanan seperti yang diharapkan user.
-
-    Kalau halaman-nya lebih dari satu (kolom 3 terisi daftar nomor),
-    perilaku default TETAP dipertahankan apa adanya (dropdown di tengah,
-    di antara teks ringkasan & daftar nomor -- itu memang wajar/disengaja
-    untuk kasus itu, bukan bug). Perbaikan di sini SENGAJA dipersempit
-    cuma untuk kasus kolom 3 kosong.
---}}
+{{-- Shared compact table pagination; non-table and simple/cursor paginators retain their existing controls. --}}
 @props([
     'currentPageOptionProperty' => 'tableRecordsPerPage',
     'extremeLinks' => false,
@@ -38,14 +12,12 @@
     $isRtl = __('filament-panels::layout.direction') === 'rtl';
     $isSimple = ! $paginator instanceof \Illuminate\Pagination\LengthAwarePaginator;
 
-    // Baris baru (satu-satunya tambahan logic dari aslinya) -- sama
-    // persis dengan kondisi yang dipakai di bawah untuk merender
-    // <ol class="fi-pagination-items">, supaya "kolom 3 kosong?"
-    // konsisten dicek dengan cara yang sama seperti aslinya menentukan
-    // "apakah daftar nomor halaman dirender".
     $hasPageList = (! $isSimple) && $paginator->hasPages();
 @endphp
 
+@if (($this instanceof \Filament\Tables\Contracts\HasTable) && (! $isSimple))
+    @include('filament.tables.pagination')
+@else
 <nav
     aria-label="{{ __('filament::components/pagination.label') }}"
     role="navigation"
@@ -233,3 +205,5 @@
         </ol>
     @endif
 </nav>
+
+@endif

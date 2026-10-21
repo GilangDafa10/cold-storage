@@ -62,7 +62,7 @@
                 @continue($group->getLabel() === 'Pengaturan')
                 @php
                     $category = match ($group->getLabel()) {
-                        'Inbound', 'Outbound', 'Laporan', 'Invoicing' => 'Operasional',
+                        'Inbound', 'Cage', 'Warehouse', 'Outbound', 'Laporan', 'Invoicing' => 'Operasional',
                         'Master Data' => 'Pengelolaan',
                         default => null,
                     };

@@ -1,17 +1,21 @@
 <x-filament-panels::page>
-    <x-inbound-tabs active="map" />
+    @push('styles')
+        @php($roomMapAssets = clone app(\Illuminate\Foundation\Vite::class))
+        {{ $roomMapAssets->useStyleTagAttributes(['blocking' => 'render'])(['resources/js/room-map.js']) }}
+    @endpush
+    <x-warehouse-tabs active="map" />
     <div class="wms-room-workspace" wire:poll.30s.visible>
         <div data-room-map-source><script type="application/json">@json($this->mapData)</script></div>
         <wms-room-map wire:ignore class="wms-room-map">
             <div class="wms-room-heading">
                 <div><h2>Jelajahi ruang penyimpanan</h2><p>Pilih kamar dan titik lantai untuk melihat tumpukan cage.</p></div>
-                <a href="{{ \App\Filament\Pages\MoveCage::getUrl() }}" class="wms-room-action" wire:navigate><x-heroicon-o-arrows-right-left /> Pindah Lokasi</a>
+                <a href="{{ \App\Filament\Pages\MoveCage::getUrl() }}" class="wms-room-action" wire:navigate><x-heroicon-o-arrows-right-left width="20" height="20" /> Pindah Lokasi</a>
             </div>
             <div class="wms-room-layout">
                 <section class="wms-room-panel" aria-label="Peta lokasi gudang">
                     <form class="wms-room-search" data-map-search role="search" aria-label="Cari di peta">
                         <label for="room-map-search">Cari cage atau lokasi</label>
-                        <div class="wms-room-search-input"><x-heroicon-o-magnifying-glass /><input id="room-map-search" data-search-input type="search" placeholder="Ketik kode cage atau lokasi…" autocomplete="off" aria-controls="room-map-results" aria-expanded="false"><button type="button" data-search-clear aria-label="Hapus pencarian" hidden><x-heroicon-o-x-mark /></button></div>
+                        <div class="wms-room-search-input"><x-heroicon-o-magnifying-glass width="20" height="20" /><input id="room-map-search" data-search-input type="search" placeholder="Ketik kode cage atau lokasi…" autocomplete="off" aria-controls="room-map-results" aria-expanded="false"><button type="button" data-search-clear aria-label="Hapus pencarian" hidden><x-heroicon-o-x-mark width="20" height="20" /></button></div>
                         <div class="wms-room-search-results" id="room-map-results" data-search-results hidden></div>
                         <span class="sr-only" data-search-status role="status" aria-live="polite"></span>
                     </form>
@@ -19,10 +23,10 @@
                         <div class="wms-room-picker"><label for="floor-room">Kamar</label><select id="floor-room" data-room-select><option value="">Semua kamar</option>@foreach($this->rooms as $item)<option value="{{ $item }}">Kamar {{ $item }}</option>@endforeach</select></div>
                         <div class="wms-room-tools">
                             <div class="wms-room-modes" role="group" aria-label="Mode peta"><button type="button" data-mode="2d" aria-pressed="false">2D</button><button type="button" data-mode="3d" aria-pressed="true">3D</button></div>
-                            <button type="button" data-zoom="in" aria-label="Perbesar peta"><x-heroicon-o-magnifying-glass-plus /></button>
-                            <button type="button" data-zoom="out" aria-label="Perkecil peta"><x-heroicon-o-magnifying-glass-minus /></button>
-                            <button type="button" data-reset aria-label="Reset sudut pandang"><x-heroicon-o-arrow-path /></button>
-                            <button type="button" data-fullscreen aria-label="Layar penuh"><x-heroicon-o-arrows-pointing-out /></button>
+                            <button type="button" data-zoom="in" aria-label="Perbesar peta"><x-heroicon-o-magnifying-glass-plus width="20" height="20" /></button>
+                            <button type="button" data-zoom="out" aria-label="Perkecil peta"><x-heroicon-o-magnifying-glass-minus width="20" height="20" /></button>
+                            <button type="button" data-reset aria-label="Reset sudut pandang"><x-heroicon-o-arrow-path width="20" height="20" /></button>
+                            <button type="button" data-fullscreen aria-label="Layar penuh"><x-heroicon-o-arrows-pointing-out width="20" height="20" /></button>
                         </div>
                     </div>
                     <div class="wms-room-overview"><p data-map-totals aria-live="polite"></p><p data-map-description>Kotak bergaris adalah titik lokasi. Bentuk cage muncul jika lokasi terisi.</p></div>
@@ -43,11 +47,11 @@
                             <div class="wms-room-summary"><span data-detail-tone></span><strong data-detail-count></strong></div>
                             <h4 class="wms-room-stack-heading">Urutan tumpukan cage</h4>
                             <div class="wms-room-stack-preview" data-stack></div>
-                            <button type="button" data-open-detail class="wms-room-action">Lihat Detail Cage <x-heroicon-o-arrow-right /></button>
+                            <button type="button" data-open-detail class="wms-room-action">Lihat Detail Cage <x-heroicon-o-arrow-right width="20" height="20" /></button>
                         </div>
                         <div class="wms-room-detail-links">
-                            @if(auth()->user()->role->canScanPick())<a href="{{ route('pda.workspace') }}">Simpan peta di PDA <x-heroicon-o-arrow-up-right /></a>@endif
-                            @if(auth()->user()->role->canAccessBackOffice())<a href="{{ \App\Filament\Resources\LocationResource::getUrl() }}" wire:navigate>Kelola Lokasi <x-heroicon-o-arrow-up-right /></a>@endif
+                            @if(auth()->user()->role->canScanPick())<a href="{{ route('pda.workspace') }}">Simpan peta di PDA <x-heroicon-o-arrow-up-right width="20" height="20" /></a>@endif
+                            @if(auth()->user()->role->canAccessBackOffice())<a href="{{ \App\Filament\Resources\LocationResource::getUrl() }}" wire:navigate>Kelola Lokasi <x-heroicon-o-arrow-up-right width="20" height="20" /></a>@endif
                         </div>
                     </aside>
                     <section class="wms-room-legend-card" aria-label="Legenda peta">
@@ -88,5 +92,4 @@
         @endif
         <x-slot name="footer"><x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: 'room-location-detail' })">Tutup</x-filament::button></x-slot>
     </x-filament::modal>
-    @vite('resources/js/room-map.js')
 </x-filament-panels::page>

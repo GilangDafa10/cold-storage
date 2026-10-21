@@ -83,11 +83,11 @@ class OperationalOverviewWidgetTest extends TestCase
         $this->assertIsFloat($stats['okupansi_persen']);
 
         $html = $component->html();
-        $this->assertStringContainsString('Total Cage Tersimpan', $html);
-        $this->assertStringContainsString('Stock Mendekati Expiry', $html);
+        $this->assertStringContainsString('Cage tersimpan', $html);
+        $this->assertStringNotContainsString('Mendekati expiry', $html);
         $this->assertStringContainsString('Inbound Hari Ini', $html);
         $this->assertStringContainsString('Outbound Hari Ini', $html);
-        $this->assertStringContainsString('Okupansi Keseluruhan', $html);
+        $this->assertStringContainsString('Okupansi', $html);
         // Dua kartu berat (2026-09-04) -- berat masuk dari penimbangan
         // cage, berat keluar dari picks.
         $this->assertStringContainsString('Berat Masuk Hari Ini', $html);
@@ -115,8 +115,8 @@ class OperationalOverviewWidgetTest extends TestCase
         // histori okupansi harian di skema, jadi "okupansi 30 hari" tidak
         // punya arti yang bisa dihitung jujur. Ditandai "Posisi saat ini"
         // di layar supaya bedanya terlihat user, bukan cuma di komentar.
-        $this->assertStringContainsString('Okupansi Keseluruhan', $html);
-        $this->assertStringContainsString('Total Cage Tersimpan', $html);
+        $this->assertStringContainsString('Okupansi', $html);
+        $this->assertStringContainsString('Cage tersimpan', $html);
         $this->assertStringContainsString('Posisi saat ini', $html);
     }
 
@@ -185,8 +185,14 @@ class OperationalOverviewWidgetTest extends TestCase
         $this->assertSame(2, $stats['outbound']['previous']);
 
         $html = $component->html();
-        $this->assertStringContainsString('+2 dari kemarin', $html);
-        $this->assertStringContainsString('-2 dari kemarin', $html);
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+        $xpath = new \DOMXPath($dom);
+        foreach (['+2', '-2'] as $delta) {
+            $this->assertSame(1, $xpath->query("//span[contains(@class, 'fi-wi-stats-overview-stat-description') and normalize-space(.)='{$delta}']/preceding-sibling::*[1][local-name()='svg']")->length);
+        }
+        $this->assertStringNotContainsString('dari kemarin', $html);
+        $this->assertSame(2, $xpath->query("//span[contains(@class, 'fi-wi-stats-overview-stat-description') and normalize-space(.)='0 kg']")->length);
     }
 
     /**
@@ -210,12 +216,11 @@ class OperationalOverviewWidgetTest extends TestCase
 
         $html = Livewire::test(OperationalOverviewWidget::class)->html();
 
-        // 8 stat, termasuk stok yang sudah expired,
-        // semuanya punya icon (badge kotak berwarna).
-        $this->assertSame(8, substr_count($html, 'wms-stat-icon-badge'));
-        $this->assertSame(8, substr_count($html, 'wms-stat-accent'));
+        // Enam KPI; daftar expiry tersedia di Perlu Perhatian.
+        $this->assertSame(6, substr_count($html, 'wms-stat-icon-badge'));
+        $this->assertSame(6, substr_count($html, 'wms-stat-accent'));
 
-        // Garis aksen "Total Cage Tersimpan" (->color('primary')) --
+        // Garis aksen "Cage tersimpan" (->color('primary')) --
         // variable yang DIDEKLARASIKAN (--c-500:var(--primary-500))
         // harus benar-benar dipakai di background-color yang sama
         // (rgb(var(--c-500))), bukan shade lain yang tidak pernah

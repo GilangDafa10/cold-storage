@@ -105,6 +105,19 @@ class DashboardPeriodFilterTest extends TestCase
             ->computeSeries();
     }
 
+    public function test_home_starts_with_seven_days_even_after_a_previous_session_selection(): void
+    {
+        $sessionKey = (new Dashboard)->getFiltersSessionKey();
+        session()->put($sessionKey, ['period' => '30d']);
+
+        Livewire::test(Dashboard::class)
+            ->assertSet('filters.period', '7d')
+            ->set('filters.period', '1y')
+            ->assertSet('filters.period', '1y');
+
+        Livewire::test(Dashboard::class)->assertSet('filters.period', '7d');
+    }
+
     public function test_period_ranges_and_buckets_are_what_the_labels_promise(): void
     {
         $today = DashboardPeriod::TODAY;
@@ -178,7 +191,8 @@ class DashboardPeriodFilterTest extends TestCase
 
         $html = Livewire::test(OperationalOverviewWidget::class, ['filters' => ['period' => '7d']])->html();
         $this->assertStringContainsString('Inbound 7 Hari', $html, 'Judul kartu harus ikut periode terpilih.');
-        $this->assertStringContainsString('+2 dari 7 hari sebelumnya', $html);
+        $this->assertMatchesRegularExpression('/fi-wi-stats-overview-stat-description[^>]*>\s*\+2\s*</', $html);
+        $this->assertStringNotContainsString('dari 7 hari sebelumnya', $html);
         $this->assertStringNotContainsString('dari kemarin', $html, 'Pembanding lama "vs kemarin" tidak boleh muncul lagi di periode 7 hari.');
     }
 
@@ -246,7 +260,7 @@ class DashboardPeriodFilterTest extends TestCase
         $this->assertSame(30.0, (float) $cage->fresh()->net_kg);
     }
 
-    public function test_today_period_omits_sparklines_because_a_single_point_is_not_a_trend(): void
+    public function test_compact_kpi_cards_omit_sparklines_for_every_period(): void
     {
         // `getCachedStats()` protected di StatsOverviewWidget -- dipanggil
         // lewat closure yang di-bind ke instance-nya (bukan mengendurkan
@@ -257,11 +271,9 @@ class DashboardPeriodFilterTest extends TestCase
             )
         )->map(fn ($stat) => $stat->getChart())->filter();
 
-        $this->assertCount(0, $charts('today'), 'Periode "Hari Ini" cuma 1 bucket -- sparkline tidak boleh dipasang.');
-
-        $weekCharts = $charts('7d');
-        $this->assertGreaterThan(0, $weekCharts->count(), 'Periode 7 hari harus tetap punya sparkline.');
-        $weekCharts->each(fn (array $chart) => $this->assertCount(7, $chart));
+        foreach (DashboardPeriod::cases() as $period) {
+            $this->assertCount(0, $charts($period->value), 'Kartu ringkas tidak memakai sparkline; grafik utama tersedia di bawahnya.');
+        }
     }
 
     public function test_cage_status_doughnut_covers_every_in_warehouse_status_and_excludes_out(): void
@@ -310,12 +322,12 @@ class DashboardPeriodFilterTest extends TestCase
         $this->assertSame(2, $this->statsFor('30d')['inbound']['current']);
     }
 
-    public function test_subheading_follows_the_selected_period(): void
+    public function test_subheading_stays_concise_when_the_selected_period_changes(): void
     {
         $dashboard = Livewire::test(Dashboard::class);
-        $dashboard->assertSee('7 Hari Terakhir');
-
-        $dashboard->set('filters.period', '1y')->assertSee('12 Bulan Terakhir');
-        $dashboard->set('filters.period', 'today')->assertSee('Hari Ini');
+        foreach (['7d', '1y', 'today', '30d'] as $period) {
+            $dashboard->set('filters.period', $period);
+            $this->assertSame('Ringkasan operasional cold storage.', $dashboard->instance()->getSubheading());
+        }
     }
 }
