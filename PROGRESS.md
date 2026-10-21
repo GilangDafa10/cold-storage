@@ -2896,3 +2896,24 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   Cache Blade diperbarui. Tidak ada perubahan data bisnis/migration.
   Backup source/manifest, screenshot dan bukti QA disimpan pada
   /tmp/cold-attention-colors-20261021/.
+
+## [x] Terapkan palet grafik Forest & Clay vibrant — 21 Oktober 2026
+
+- Pemilik memilih opsi 3 dari Site preview. Grafik Aktivitas Gudang dan
+  Arus Barang kini memakai batang masuk hijau #259465, keluar terracotta
+  #D8663E, garis cage #074E37, pick #9D3B21 dan selisih #315F4D.
+- Titik garis menetapkan pointBackgroundColor/pointBorderColor secara
+  eksplisit agar warna bawaan primary Filament tidak membuat legenda
+  semua seri tampak hijau. Status cage memakai amber, hijau hutan,
+  terracotta, dan jade; status invoice abu netral, amber, hijau hutan.
+  Ringkasan invoice Home dan doughnut Invoicing memakai palet yang sama.
+- 31 tes terkait lulus (132 assertion), empat suite frontend lulus.
+  Browser memeriksa tiga grafik Chart.js asli, warna titik/legenda,
+  ringkasan invoice, interaksi status serta empat ukuran layar tanpa
+  overflow atau error JavaScript. Grafik di bawah layar digulir agar
+  inisialisasi chart yang menunggu visibilitas ikut diuji.
+- Hanya admin.css dibangun ulang; entry aset lain identik dan aset lama
+  dipertahankan. Source dipromosikan dan cache Blade diperbarui. Query,
+  angka, filter periode, layout, serta warna kartu perhatian sebelumnya
+  tetap. Tidak ada migration atau perubahan data bisnis. Backup/bukti:
+  /tmp/kent-palette3-apply-20261021/.
