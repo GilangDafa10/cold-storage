@@ -1,5 +1,15 @@
 # Deployment Cold Storage — PostgreSQL lokal
 
+> Pembaruan server aktif (21 Oktober 2026): gunakan
+> **https://151.245.85.180:8100/cold-storage** di `/home/coldstorage`.
+> nginx melayani TLS pada 8100 dan meneruskan ke PHP `127.0.0.1:18100`;
+> HTTP lama mengalihkan 308. PM2 `cold-storage`/`cold-storage-queue` tetap.
+> Timer `coldstorage-ip-cert-renew.timer` memeriksa sertifikat IP setiap
+> enam jam. Konfigurasi aktual dicontohkan di `deploy/nginx/`,
+> `deploy/systemd/`, `deploy/pm2/`. Domain/path/port lama pada panduan di
+> bawah adalah catatan lingkungan terdahulu, bukan target deploy ini.
+
+
 Status diverifikasi pada 19 Oktober 2026 (WIB). Dokumentasi ini mencatat
 konfigurasi yang sudah diterapkan, bukan instruksi untuk mengulang migrasi
 pada setiap deploy.

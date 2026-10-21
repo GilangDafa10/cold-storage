@@ -126,7 +126,7 @@ class KentTable extends Table
 
         $drawer
             ->slideOver()
-            ->modalWidth('lg')
+            ->modalWidth('2xl')
             ->stickyModalHeader()
             ->stickyModalFooter()
             ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'], merge: true)

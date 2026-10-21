@@ -72,9 +72,24 @@ const put = (db,store,value,key) => storeOperation(db,store,'readwrite',s=>{key=
 const allEvents = db => storeOperation(db,'events','readonly',(s,done)=>{s.getAll().onsuccess=e=>done(e.target.result);});
 const removeEvent = (db,id) => storeOperation(db,'events','readwrite',s=>s.delete(id));
 
+export async function requestPersistentStorage(storage) {
+    try {
+        if (await storage?.persisted?.()) return true;
+        return Boolean(await storage?.persist?.());
+    } catch {
+        // IndexedDB still survives normal restarts; retain the queue even when
+        // the browser does not grant protection against automatic eviction.
+        return false;
+    }
+}
+
 async function start(root) {
     const $=id=>document.getElementById(id), base=root.dataset.base.replace(/\/$/,'')+'/';
+    if (!globalThis.isSecureContext || typeof crypto.randomUUID !== 'function' || !('serviceWorker' in navigator)) {
+        throw new Error('Buka Mode PDA melalui HTTPS agar tugas dan antrean dapat disimpan saat offline.');
+    }
     const db=await openStore();
+    await requestPersistentStorage(navigator.storage);
     const device=await storeOperation(db,'meta','readwrite',(s,done)=>{
         s.get('device').onsuccess=e=>{const id=e.target.result||crypto.randomUUID();s.put(id,'device');done(id);};
     });

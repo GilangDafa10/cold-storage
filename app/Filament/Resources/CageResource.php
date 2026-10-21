@@ -85,7 +85,7 @@ class CageResource extends Resource
         return $form->schema([]);
     }
 
-    public static function infolist(Infolist $infolist): Infolist
+    public static function infolist(Infolist $infolist, bool $linkInbound = true): Infolist
     {
         return $infolist
             ->schema([
@@ -137,7 +137,7 @@ class CageResource extends Resource
                     ->schema([
                         TextEntry::make('inboundOrder.no')
                             ->label('No. Inbound Order')
-                            ->url(fn (Cage $record) => $record->inbound_id
+                            ->url(fn (Cage $record) => $linkInbound && $record->inbound_id
                                 ? InboundOrderResource::getUrl('edit', ['record' => $record->inbound_id])
                                 : null)
                             ->openUrlInNewTab(),

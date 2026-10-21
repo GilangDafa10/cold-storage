@@ -36,6 +36,12 @@
     --wms-warning-surface: #f7efd9;
     --wms-warning-message: #7d591a;
     --wms-warning-action: #7d591a;
+    --wms-status-warning-surface: #ffdfa0;
+    --wms-status-warning-ink: #7a4800;
+    --wms-status-gray-surface: #e0e7e7;
+    --wms-status-gray-ink: #415654;
+    --wms-status-success-surface: #c7e8d5;
+    --wms-status-success-ink: #145c38;
     --wms-text-xs: 0.75rem;
     --wms-text-sm: 0.875rem;
     --wms-text-base: 1rem;
@@ -59,4 +65,14 @@
     --wms-space-6: 1.5rem;
     --wms-space-8: 2rem;
     --wms-control-height: 2.75rem;
+    --wms-form-control-height: 40px;
+    --wms-form-input-height: 38px;
+    --wms-form-input-size: 13px;
+    --wms-form-input-line-height: 20px;
+    --wms-form-label-size: 12px;
+    --wms-form-label-line-height: 18px;
+    --wms-form-helper-size: 11px;
+    --wms-form-radius: 11px;
+    --wms-form-gap: 14px;
+    --wms-form-column-gap: 16px;
 }

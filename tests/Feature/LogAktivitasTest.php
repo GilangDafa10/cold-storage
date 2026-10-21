@@ -24,13 +24,18 @@ class LogAktivitasTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_only_supervisor_can_access(): void
+    public function test_backoffice_can_access_but_forklift_and_gate_cannot(): void
     {
         $this->actingAs(User::factory()->supervisor()->create())
             ->get(LogAktivitas::getUrl())->assertSuccessful();
 
         $this->actingAs(User::factory()->admin()->create())
-            ->get(LogAktivitas::getUrl())->assertForbidden();
+            ->get(LogAktivitas::getUrl())->assertSuccessful();
+
+        foreach (['forklift_driver', 'gate_security'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))
+                ->get(LogAktivitas::getUrl())->assertForbidden();
+        }
     }
 
     public function test_shows_logs_written_by_penimbangan(): void

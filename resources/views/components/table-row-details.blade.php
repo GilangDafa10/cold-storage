@@ -25,7 +25,7 @@
     "
 >
     <div x-ref="content">{{ $slot }}</div>
-    <x-filament::modal :id="$detailId" heading="Detail data" slide-over width="lg" sticky-header sticky-footer class="wms-manual-detail" :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer'])">
+    <x-filament::modal :id="$detailId" heading="Detail data" slide-over width="2xl" sticky-header sticky-footer class="wms-manual-detail" :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer'])">
         <dl class="wms-manual-detail-fields">
             <template x-for="(entry, index) in entries" :key="index">
                 <div><dt x-text="entry.label"></dt><dd x-text="entry.value"></dd></div>

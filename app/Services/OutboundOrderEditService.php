@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class OutboundOrderEditService
 {
-    private const HEADER = ['customer_id', 'tanggal', 'tujuan', 'no_kendaraan', 'status', 'plugin_jam', 'overtime_jam'];
+    private const HEADER = ['customer_id', 'tanggal', 'date_correction_reason', 'tujuan', 'no_kendaraan', 'status', 'plugin_jam', 'overtime_jam'];
 
     /** @return array{order: OutboundOrder, regenerate: bool} */
     public function save(OutboundOrder $order, array $input): array

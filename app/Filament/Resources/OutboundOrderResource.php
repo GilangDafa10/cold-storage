@@ -6,6 +6,7 @@ use App\Filament\Pages\PickList;
 use App\Filament\Resources\OutboundOrderResource\Pages;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Filament\Support\GuardedDelete;
+use App\Filament\Support\OrderDateCorrectionFields;
 use App\Models\OutboundOrder;
 use App\Models\Product;
 use Filament\Forms;
@@ -96,6 +97,7 @@ class OutboundOrderResource extends Resource
                             ->label('Tanggal')
                             ->required()
                             ->default(now()),
+                        OrderDateCorrectionFields::reason(),
                         Forms\Components\TextInput::make('tujuan')
                             ->label('Tujuan')
                             ->maxLength(255),

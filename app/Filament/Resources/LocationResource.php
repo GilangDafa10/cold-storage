@@ -85,7 +85,7 @@ class LocationResource extends Resource
                                 ? Location::composeKode((string) $get('chamber'), $get('baris'), $get('kolom'))
                                 : 'Isi Kamar, Baris dan Kolom'),
                         Forms\Components\TextInput::make('kapasitas')
-                            ->label('Kapasitas (cage)')
+                            ->label('Kapasitas (cage)')->default(10)
                             ->helperText(fn (?Location $record): string => 'Batas cage per titik lantai, contoh 10 atau 12. '.($record ? 'Saat ini terisi '.$record->occupyingCages()->count().' cage. ' : '').'Kosongkan = tidak dibatasi.')
                             ->placeholder('Tidak dibatasi')
                             ->numeric()
@@ -210,7 +210,7 @@ class LocationResource extends Resource
                         Forms\Components\TextInput::make('jumlah_kolom')
                             ->label('Jumlah Kolom')->required()->numeric()->integer()->minValue(1)->maxValue(99),
                         Forms\Components\TextInput::make('kapasitas')
-                            ->label('Kapasitas default (cage per lokasi)')->numeric()->integer()->minValue(1)
+                            ->label('Kapasitas default (cage per lokasi)')->default(10)->numeric()->integer()->minValue(1)
                             ->placeholder('Tidak dibatasi')
                             ->helperText('Kosongkan = tidak dibatasi.'),
                     ])

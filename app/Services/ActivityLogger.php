@@ -72,6 +72,8 @@ class ActivityLogger
             'outbound.gate_out_late' => 'Catat Waktu Keluar Sebenarnya',
             'invoicing.review_exit' => 'Tinjau Tagihan Setelah Koreksi Keluar',
             'location.move' => 'Pindah Lokasi Cage',
+            'pda.pin_initialized' => 'Inisialisasi PIN PDA',
+            'order.date_correction' => 'Koreksi Tanggal Order',
             'location.map' => 'Petakan Lokasi Lantai',
             'location.delete' => 'Hapus Lokasi',
             'invoicing.generate' => 'Generate Invoice',

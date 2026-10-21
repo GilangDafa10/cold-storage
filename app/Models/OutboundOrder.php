@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GuardsOrderDateCorrections;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class OutboundOrder extends Model
 {
+    use GuardsOrderDateCorrections;
     use HasFactory;
 
     public const STOCK_LOCK_MESSAGE = 'Customer dan baris SKU terkunci karena pengambilan sudah dikonfirmasi. Muat ulang halaman. Buat outbound baru untuk kebutuhan barang tambahan.';
@@ -60,6 +62,7 @@ class OutboundOrder extends Model
         'no',
         'customer_id',
         'tanggal',
+        'date_correction_reason',
         'tujuan',
         'no_kendaraan',
         'status',

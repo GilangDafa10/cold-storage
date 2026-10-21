@@ -48,3 +48,16 @@ test('handover blocks offline, pending queue and open form; new operator cannot 
  assert.throws(()=>assertQueueOwner([{}],2,undefined),/akun sebelumnya/);
  assert.doesNotThrow(()=>assertQueueOwner([{user_id:1}],1,undefined));
 });
+
+
+test('persistent storage is requested without discarding the queue if permission is denied', async()=>{
+ const {requestPersistentStorage}=await import('../../resources/js/pda-offline.js');
+ let requests=0;
+ assert.equal(await requestPersistentStorage({persisted:async()=>true,persist:async()=>{requests++;}}),true);
+ assert.equal(requests,0);
+ assert.equal(await requestPersistentStorage({persisted:async()=>false,persist:async()=>{requests++;return true;}}),true);
+ assert.equal(requests,1);
+ assert.equal(await requestPersistentStorage({persist:async()=>false}),false);
+ assert.equal(await requestPersistentStorage({persist:async()=>{throw new Error('Denied');}}),false);
+ assert.equal(await requestPersistentStorage(undefined),false);
+});

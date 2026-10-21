@@ -93,6 +93,7 @@ class UserResource extends Resource
                             ->helperText('PIN personal untuk akun Forklift. Kosongkan untuk mempertahankan PIN sebelumnya; login password tetap tersedia.')
                             ->password()->revealable()->inputMode('numeric')
                             ->rule('regex:/^[0-9]{6}$/')->maxLength(6)
+                            ->required(fn (Forms\Get $get, ?User $record): bool => in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value], true) && ! $record?->pda_pin)
                             ->afterStateHydrated(fn (Forms\Components\TextInput $component) => $component->state(null))
                             ->visible(fn (Forms\Get $get) => in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value], true))
                             ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
