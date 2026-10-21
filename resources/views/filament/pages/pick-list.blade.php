@@ -44,7 +44,7 @@
                     <article class="wms-pick-card" wire:key="mobile-pick-{{ $pick->id }}" aria-label="Cage {{ $pick->cage->cage_id }}">
                         <div class="wms-pick-card-header">
                             <div>
-                                <a class="wms-pick-card-code font-mono" href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $pick->cage]) }}" target="_blank" rel="noopener">{{ $pick->cage->cage_id }}</a>
+                                <button type="button" class="wms-pick-card-code font-mono" x-on:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $pick->cage_id }} })">{{ $pick->cage->cage_id }}</button>
                                 <div class="text-sm wms-operational-code">SKU {{ $pick->outboundLine->product->kode }}</div>
                             </div>
                             <div class="wms-pick-card-qty"><strong>{{ $pick->dus_rencana }} dus</strong><span class="text-sm text-gray-600">Rencana pengambilan</span></div>

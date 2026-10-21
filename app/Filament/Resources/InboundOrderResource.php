@@ -279,51 +279,56 @@ class InboundOrderResource extends Resource
                     ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer'])
                     ->modalCancelAction(false)
                     ->extraModalFooterActions([$print, $edit, $delete])
-                    ->infolist([
-                        Section::make('Ringkasan order')->extraAttributes(['class' => 'wms-inbound-drawer-summary'])->columns(['default' => 1, 'sm' => 2])->schema([
-                            TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
-                            TextEntry::make('tanggal')->label('Tanggal')->date('d/m/Y'),
-                            TextEntry::make('status')->badge()
-                                ->formatStateUsing(fn (string $state): string => InboundOrder::statusLabel($state))
-                                ->color(fn (string $state): string => match ($state) {
-                                    'proses' => 'warning', 'selesai' => 'success', default => 'gray',
-                                }),
-                            TextEntry::make('jumlah_cage')->label('Jumlah Cage')
-                                ->state(fn (InboundOrder $record): int => $record->cages()->count()),
-                            TextEntry::make('estimasi_jumlah')->label('Estimasi Jumlah')->placeholder('—'),
-                        ]),
-                        Section::make('Pengiriman dan dokumen')->icon('heroicon-o-truck')->collapsible()->collapsed()
-                            ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
-                                TextEntry::make('supplier')->label('Supplier')->placeholder('—')->columnSpanFull(),
-                                TextEntry::make('container_no')->label('No. Container/Lot')->placeholder('—'),
-                                TextEntry::make('asn_no')->label('No. ASN')->placeholder('—'),
-                            ]),
-                        Section::make('Layanan tambahan')->icon('heroicon-o-bolt')->collapsible()->collapsed()
-                            ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
-                                TextEntry::make('plugin_jam')->label('Plug In')->suffix(' jam'),
-                                TextEntry::make('overtime_jam')->label('Overtime')->suffix(' jam'),
-                            ]),
-                        Section::make('Cage dalam order')->icon('heroicon-o-archive-box')->collapsible()->collapsed()
-                            ->extraAttributes(['class' => 'wms-inbound-drawer-card wms-inbound-drawer-cages'])
-                            ->schema([
-                                Livewire::make(RelationManagers\CagesRelationManager::class, fn (InboundOrder $record): array => [
-                                    'ownerRecord' => $record,
-                                    'pageClass' => Pages\EditInboundOrder::class,
-                                    'inDrawer' => true,
-                                ])->key(fn (InboundOrder $record): string => 'inbound-drawer-cages-'.$record->id),
-                            ]),
-                        Section::make('Catatan waktu')->icon('heroicon-o-clock')->collapsible()->collapsed()
-                            ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
-                                TextEntry::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
-                                TextEntry::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
-                            ]),
-                    ]),
+                    ->infolist(static::detailSchema()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     GuardedDelete::bulkAction(),
                 ]),
             ]);
+    }
+
+    public static function detailSchema(): array
+    {
+        return [
+            Section::make('Ringkasan order')->extraAttributes(['class' => 'wms-inbound-drawer-summary'])->columns(['default' => 1, 'sm' => 2])->schema([
+                TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
+                TextEntry::make('tanggal')->label('Tanggal')->date('d/m/Y'),
+                TextEntry::make('status')->badge()
+                    ->formatStateUsing(fn (string $state): string => InboundOrder::statusLabel($state))
+                    ->color(fn (string $state): string => match ($state) {
+                        'proses' => 'warning', 'selesai' => 'success', default => 'gray',
+                    }),
+                TextEntry::make('jumlah_cage')->label('Jumlah Cage')
+                    ->state(fn (InboundOrder $record): int => $record->cages()->count()),
+                TextEntry::make('estimasi_jumlah')->label('Estimasi Jumlah')->placeholder('—'),
+            ]),
+            Section::make('Pengiriman dan dokumen')->icon('heroicon-o-truck')->collapsible()->collapsed()
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
+                    TextEntry::make('supplier')->label('Supplier')->placeholder('—')->columnSpanFull(),
+                    TextEntry::make('container_no')->label('No. Container/Lot')->placeholder('—'),
+                    TextEntry::make('asn_no')->label('No. ASN')->placeholder('—'),
+                ]),
+            Section::make('Layanan tambahan')->icon('heroicon-o-bolt')->collapsible()->collapsed()
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
+                    TextEntry::make('plugin_jam')->label('Plug In')->suffix(' jam'),
+                    TextEntry::make('overtime_jam')->label('Overtime')->suffix(' jam'),
+                ]),
+            Section::make('Cage dalam order')->icon('heroicon-o-archive-box')->collapsible()->collapsed()
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card wms-inbound-drawer-cages'])
+                ->schema([
+                    Livewire::make(RelationManagers\CagesRelationManager::class, fn (InboundOrder $record): array => [
+                        'ownerRecord' => $record,
+                        'pageClass' => Pages\EditInboundOrder::class,
+                        'inDrawer' => true,
+                    ])->key(fn (InboundOrder $record): string => 'inbound-drawer-cages-'.$record->id),
+                ]),
+            Section::make('Catatan waktu')->icon('heroicon-o-clock')->collapsible()->collapsed()
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
+                    TextEntry::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
+                    TextEntry::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
+                ]),
+        ];
     }
 
     public static function getRelations(): array

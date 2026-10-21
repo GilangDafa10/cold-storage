@@ -90,10 +90,11 @@ class LinesRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('cage')
                     ->label('Cage')
                     ->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)
-                    ->url(fn (InvoiceLine $record) => $record->sourceCage()
-                        ? CageResource::getUrl('view', ['record' => $record->sourceCage()])
-                        : null)
-                    ->openUrlInNewTab()
+                    ->action(function (InvoiceLine $record): void {
+                        if ($cage = $record->sourceCage()) {
+                            $this->dispatch('open-record-drawer', kind: 'cage', id: $cage->id);
+                        }
+                    })
                     ->placeholder('—')
                     ->fontFamily('mono'),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).

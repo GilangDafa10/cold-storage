@@ -72,7 +72,7 @@ class OutboundOrderResource extends Resource
         return ['no', 'tujuan', 'no_kendaraan'];
     }
 
-    public static function form(Form $form): Form
+    public static function form(Form $form, bool $drawer = false): Form
     {
         return $form
             ->schema([
@@ -149,6 +149,8 @@ class OutboundOrderResource extends Resource
                             ->columnSpanFull()
                             ->label('Baris SKU')
                             ->relationship()
+                            // Drawer saves run through the locked order service, never repeater autosave.
+                            ->when($drawer, fn ($field) => $field->saveRelationshipsUsing(fn () => null))
                             ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
                             ->schema([
                                 // Review 2 Y7 (2026-09-07): dulu cuma tampil kode

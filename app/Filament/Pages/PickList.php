@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
@@ -272,8 +271,7 @@ class PickList extends Page implements HasTable
                 Tables\Columns\TextColumn::make('cage.cage_id')
                     ->label('Cage')
                     ->fontFamily('mono')
-                    ->url(fn (Pick $record) => CageResource::getUrl('view', ['record' => $record->cage]))
-                    ->openUrlInNewTab(),
+                    ->action(fn (Pick $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->cage_id)),
                 Tables\Columns\TextColumn::make('cage.location.kode')
                     ->label('Lokasi'),
                 Tables\Columns\TextColumn::make('dus_rencana')

@@ -115,7 +115,7 @@ class CageResourceTest extends TestCase
 
         Livewire::test(ListCages::class)->assertCanSeeTableRecords([$cage]);
 
-        $this->get(CageResource::getUrl('view', ['record' => $cage]))->assertSuccessful();
+        $this->get(CageResource::getUrl('view', ['record' => $cage]))->assertRedirect(CageResource::getUrl('index', ['tableAction' => 'view', 'tableActionRecord' => $cage->id]));
     }
 
     public function test_forklift_driver_is_blocked(): void
@@ -170,16 +170,14 @@ class CageResourceTest extends TestCase
      * Review 2 Y8 (2026-09-07): No. Inbound Order di Detail Cage dulu
      * teks biasa -- penelusuran buntu di situ.
      */
-    public function test_view_page_links_no_inbound_order_to_its_edit_page(): void
+    public function test_cage_drawer_opens_its_inbound_in_another_drawer(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-
         $cage = $this->makeCage();
-
-        $response = $this->get(CageResource::getUrl('view', ['record' => $cage]));
-
-        $response->assertSuccessful();
-        $response->assertSee(InboundOrderResource::getUrl('edit', ['record' => $cage->inbound_id]), false);
+        Livewire::test(ListCages::class)->mountTableAction('view', $cage)
+            ->assertSee('open-record-drawer', false)
+            ->assertDontSee(InboundOrderResource::getUrl('edit', ['record' => $cage->inbound_id]), false)
+            ->assertSee('Riwayat pergerakan');
     }
 
     public function test_view_page_shows_movement_history_relation_manager(): void

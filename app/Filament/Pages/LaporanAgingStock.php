@@ -4,7 +4,6 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\CageExporter;
-use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\Location;
@@ -156,7 +155,7 @@ class LaporanAgingStock extends Page implements HasTable
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
                     ->color('gray')
-                    ->url(fn (Cage $record) => CageResource::getUrl('view', ['record' => $record])),
+                    ->action(fn (Cage $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->id)),
             ])
             // Tgl masuk paling lama duluan = umur paling tua duluan, dasar
             // kontrol FIFO (prd.md §5.5) — proxy ke kolom asli tgl_masuk

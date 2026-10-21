@@ -4,7 +4,6 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\PickExporter;
-use App\Filament\Resources\CageResource;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
@@ -103,8 +102,7 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('Cage Number')
                     ->fontFamily('mono')
                     ->searchable()
-                    ->url(fn (Pick $record) => CageResource::getUrl('view', ['record' => $record->cage]))
-                    ->openUrlInNewTab(),
+                    ->action(fn (Pick $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->cage_id)),
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('Produk'),
                 Tables\Columns\TextColumn::make('dus_aktual')

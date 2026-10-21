@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\UserResource\Pages;
 
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\UserResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
 class ListUsers extends ListRecords
 {
+    use OpensRecordDrawers;
+
     protected static string $resource = UserResource::class;
 
     protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];

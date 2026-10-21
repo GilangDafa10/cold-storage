@@ -2845,3 +2845,35 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   codex/handover-3-ui-2026-10-21, berdasarkan origin/main 13b8c12. Runtime
   environment, sertifikat, PIN asli, database dan artefak build tetap
   privat dan tidak dimasukkan ke commit.
+
+## [x] Detail dan Ubah langsung di drawer — 21 Oktober 2026
+
+- Permintaan pemilik: tidak membuka halaman detail tersendiri. Tombol
+  Halaman detail dihapus dari KentTable dan tabel manual. Ubah pada
+  resource membuka form pada drawer dengan schema, policy dan validasi
+  resource yang sama. Style melayang Inbound dan aset hari ini tetap.
+- Tautan Cage/Invoice/Inbound pada laporan, dashboard, Pick List, scan
+  putaway, peninjauan gate-out dan baris invoice membuka drawer bersama.
+  Riwayat pergerakan cage dan baris tagihan tersedia di dalam drawer;
+  perubahan baris invoice menyegarkan ringkasan nominal. Forklift hanya
+  menerima informasi stok operasional tanpa tarif atau akses invoice.
+- URL View/Edit lama dialihkan ke daftar dengan record yang sama langsung
+  terbuka dalam drawer. Drawer bookmark dipasang sebelum render, lalu
+  dibuka setelah modal Alpine tabel siap, agar tidak berlomba dengan
+  lazy loading. Halaman lama tidak dirender melalui URL tersebut.
+- Simpan Outbound tetap memakai OutboundOrderEditService, dengan snapshot
+  repeater sebelum Filament memuat ulang relasi; autosave repeater drawer
+  dinonaktifkan. Pengambilan terkonfirmasi tetap mengunci struktur, dan
+  perubahan pending membatalkan alokasi lama tanpa mengubah stok fisik.
+  Transisi invoice dan audit status tetap mengikuti hak akses.
+- 113 tes PHP lulus (985 assertion), termasuk simpan drawer, stale form
+  Outbound, akses role, relasi dan redirect lama. Enam alur browser QA
+  desktop/HP lulus tanpa error JavaScript. Live memverifikasi redirect
+  dan drawer HTTP 200 pada Customer, Cage, Inbound, Outbound dan Invoice
+  dalam transaksi rollback. Hash 15 tabel bisnis sebelum/sesudah identik.
+- Source dipromosikan, cache route/Blade diperbarui. Tidak ada perubahan
+  migration, data transaksi atau manifest aset pada revisi ini. Backup
+  source/cache route dan bukti QA ada di /tmp/cold-detail-drawers-20261021/.
+  Dependency vendor duplikat pada tiga salinan QA lama diganti symlink
+  ke dependency project yang identik untuk memulihkan ruang disk; source
+  backup, database dan dependency live dipertahankan.

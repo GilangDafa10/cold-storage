@@ -25,12 +25,9 @@
                                 default => $item->stock_status,
                             };
                             $tone = in_array($status, ['Expired', 'Damaged']) ? 'danger' : 'warning';
-                            $detailUrl = $isInvoice
-                                ? \App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $item])
-                                : \App\Filament\Resources\CageResource::getUrl('view', ['record' => $item]);
                             $date = $isInvoice ? ($item->jatuh_tempo ?? $item->periode_akhir) : ($column['key'] === 'hold' ? $item->tgl_masuk : $item->expiry_date);
                         @endphp
-                        <a href="{{ $detailUrl }}" class="wms-kanban-card" aria-label="Lihat detail {{ $isInvoice ? $item->no : $item->cage_id }}">
+                        <button type="button" x-on:click="$dispatch('open-record-drawer', { kind: @js($isInvoice ? 'invoice' : 'cage'), id: {{ $item->id }} })" class="wms-kanban-card" style="text-align:left;width:100%" aria-label="Lihat detail {{ $isInvoice ? $item->no : $item->cage_id }}">
                             <div class="wms-kanban-card-top">
                                 <span class="wms-kanban-code">{{ $isInvoice ? $item->no : $item->cage_id }}</span>
                                 <span class="wms-kanban-badge" data-tone="{{ $tone }}">{{ $status }}</span>
@@ -46,7 +43,7 @@
                                 <span><x-filament::icon icon="heroicon-o-calendar-days" />{{ $isInvoice ? ($item->jatuh_tempo ? 'Tempo' : 'Periode akhir') : ($column['key'] === 'hold' ? 'Masuk' : 'Expiry') }} · {{ $date?->format('d/m/Y') ?? '—' }}</span>
                                 <x-filament::icon icon="heroicon-o-arrow-right" class="wms-kanban-arrow" />
                             </div>
-                        </a>
+                        </button>
                     @empty
                         <div class="wms-kanban-empty">
                             <x-filament::icon icon="heroicon-o-check-circle" />

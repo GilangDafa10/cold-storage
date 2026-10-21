@@ -48,7 +48,7 @@ class InboundPresentationTest extends TestCase
             CageResource::getUrl('index'),
             ScanPutaway::getUrl(),
         ] as $url) {
-            $this->get($url)->assertOk()->assertSee('wms-inbound-screen', false);
+            $this->followingRedirects()->get($url)->assertOk()->assertSee('wms-inbound-screen', false);
         }
 
         $this->get(Dashboard::getUrl())->assertOk()->assertDontSee('wms-inbound-screen', false);
@@ -252,7 +252,7 @@ class InboundPresentationTest extends TestCase
             ->assertNoRedirect()->assertSee('Unduh PDF')->assertSee('srcdoc=', false);
         $this->assertNull($page->instance()->getMountedTableAction()->getUrl());
 
-        $this->get(CageResource::getUrl('view', ['record' => $cage]))
+        $this->followingRedirects()->get(CageResource::getUrl('view', ['record' => $cage]))
             ->assertOk()->assertSee('wms-inbound-screen', false);
     }
 }

@@ -10,6 +10,7 @@ use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use Filament\Forms\Form;
+use Filament\Infolists\Components\Livewire;
 use Filament\Infolists\Components\Section as InfolistSection;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
@@ -137,10 +138,11 @@ class CageResource extends Resource
                     ->schema([
                         TextEntry::make('inboundOrder.no')
                             ->label('No. Inbound Order')
-                            ->url(fn (Cage $record) => $linkInbound && $record->inbound_id
-                                ? InboundOrderResource::getUrl('edit', ['record' => $record->inbound_id])
-                                : null)
-                            ->openUrlInNewTab(),
+                            ->extraAttributes(fn (Cage $record): array => $linkInbound && $record->inbound_id ? [
+                                'x-on:click' => "\$dispatch('open-record-drawer', { kind: 'inbound', id: ".(int) $record->inbound_id.' })',
+                                'x-on:keydown.enter.prevent' => "\$dispatch('open-record-drawer', { kind: 'inbound', id: ".(int) $record->inbound_id.' })',
+                                'role' => 'button', 'tabindex' => 0,
+                            ] : []),
                         TextEntry::make('location.kode')->label('Lokasi Tercatat')->placeholder(fn (Cage $record) => match ($record->status) {
                             CageStatus::PENDING => '— (menunggu peletakan)',
                             CageStatus::OUT => '— (sudah keluar)',
@@ -151,6 +153,13 @@ class CageResource extends Resource
                         TextEntry::make('tgl_keluar')->label('Tanggal Keluar')->date('d/m/Y')->placeholder('— (masih di gudang)'),
                         TextEntry::make('expiry_date')->label('Tanggal Kedaluwarsa')->date('d/m/Y')->placeholder('—'),
                     ])->columns(['default' => 1, 'md' => 3]),
+                InfolistSection::make('Riwayat pergerakan')->icon('heroicon-o-arrows-right-left')
+                    ->collapsible()->collapsed()->columnSpanFull()
+                    ->schema([
+                        Livewire::make(StockMovementsRelationManager::class, fn (Cage $record): array => [
+                            'ownerRecord' => $record, 'pageClass' => Pages\ViewCage::class,
+                        ])->key(fn (Cage $record): string => 'cage-drawer-movements-'.$record->id),
+                    ]),
             ]);
     }
 

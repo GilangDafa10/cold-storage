@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\PalletTypeResource\Pages;
 
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\PalletTypeResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
 class ListPalletTypes extends ListRecords
 {
+    use OpensRecordDrawers;
+
     protected static string $resource = PalletTypeResource::class;
 
     protected static string $view = 'filament.resources.master-data.list-records';

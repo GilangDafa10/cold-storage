@@ -37,10 +37,10 @@ class CagesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         $actions = [
-            ($this->inDrawer ? Tables\Actions\ViewAction::make('recordDetails') : Tables\Actions\Action::make('lihatDetail'))
+            Tables\Actions\ViewAction::make('recordDetails')
                 ->label('Detail')
                 ->icon('heroicon-o-eye')
-                ->url($this->inDrawer ? null : fn (Cage $record) => CageResource::getUrl('view', ['record' => $record]))
+                ->url(null)
                 ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
                 ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-cage-detail-drawer'])
                 ->modalHeading(fn (Cage $record): string => 'Detail Cage '.$record->cage_id)

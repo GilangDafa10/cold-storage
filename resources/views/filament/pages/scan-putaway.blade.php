@@ -157,7 +157,7 @@
                         <tbody>
                             @foreach ($recentPutaways as $row)
                                 <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
-                                    <td><a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $row['cage']]) }}" target="_blank" rel="noopener">{{ $row['cage']->cage_id }}</a></td>
+                                    <td><button type="button" x-on:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $row['cage']->id }} })">{{ $row['cage']->cage_id }}</button></td>
                                     <td>{{ $row['location']->kode }}</td>
                                     <td>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : '—' }}</td>
                                     <td>{{ $row['at']->format('H:i:s') }}</td>

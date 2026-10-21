@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LocationResource\Pages;
 
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\LocationResource;
 use App\Models\Location;
 use Filament\Actions;
@@ -9,6 +10,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListLocations extends ListRecords
 {
+    use OpensRecordDrawers;
+
     protected static string $resource = LocationResource::class;
 
     protected static string $view = 'filament.resources.master-data.list-records';

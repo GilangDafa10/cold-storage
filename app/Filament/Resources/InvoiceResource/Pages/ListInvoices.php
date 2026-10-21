@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\InvoiceResource\Pages;
 
 use App\Filament\Concerns\HasStatusTabs;
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\InvoiceResource;
 use Filament\Resources\Pages\ListRecords;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 
 /**
  * Tidak ada CreateAction/halaman create — invoice HANYA dibuat lewat tombol
@@ -16,10 +18,21 @@ use Livewire\Attributes\Computed;
 class ListInvoices extends ListRecords
 {
     use HasStatusTabs;
+    use OpensRecordDrawers;
 
     protected array $extraBodyAttributes = ['class' => 'wms-invoice-screen'];
 
     protected static string $resource = InvoiceResource::class;
+
+    #[On('invoice-lines-updated')]
+    public function refreshInvoiceSummary(int $invoiceId): void
+    {
+        $this->flushCachedTableRecords();
+        $record = $this->getMountedTableAction()?->getRecord();
+        if ($record?->getKey() === $invoiceId) {
+            $record->refresh();
+        }
+    }
 
     public function getSubheading(): string
     {

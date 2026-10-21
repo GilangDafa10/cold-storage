@@ -4,6 +4,7 @@ namespace App\Filament\Resources\CageResource\Pages;
 
 use App\CageStatus;
 use App\Filament\Concerns\HasStatusTabs;
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\CageResource;
 use Filament\Resources\Pages\ListRecords;
 use Livewire\Attributes\Computed;
@@ -11,6 +12,7 @@ use Livewire\Attributes\Computed;
 class ListCages extends ListRecords
 {
     use HasStatusTabs;
+    use OpensRecordDrawers;
 
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen wms-cage-screen'];
 

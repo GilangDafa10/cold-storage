@@ -1,7 +1,7 @@
 @php($detailId = 'table-row-detail-'.\Illuminate\Support\Str::uuid())
 <div
     x-data="{
-        entries: [], link: null, modalId: @js($detailId),
+        entries: [], modalId: @js($detailId),
         openRow(row) {
             if (row.querySelectorAll(':scope > td').length < 2) return;
             const table = row.closest('table');
@@ -10,7 +10,6 @@
                 label: headers[index]?.innerText.trim() || 'Informasi',
                 value: cell.innerText.trim() || '—',
             }));
-            this.link = row.querySelector('a[href]')?.href || null;
             this.$dispatch('open-modal', { id: this.modalId });
         }
     }"
@@ -33,7 +32,6 @@
         </dl>
         <x-slot name="footer">
             <div class="fi-modal-footer-actions">
-                <x-filament::button tag="a" x-show="link" x-bind:href="link" target="_blank" rel="noopener">Halaman detail</x-filament::button>
                 <x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: modalId })">Tutup</x-filament::button>
             </div>
         </x-slot>

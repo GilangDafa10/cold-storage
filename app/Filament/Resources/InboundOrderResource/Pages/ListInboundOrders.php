@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\InboundOrderResource\Pages;
 
 use App\Filament\Concerns\HasStatusTabs;
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\InboundOrderResource;
 use App\Models\InboundOrder;
 use App\Services\ActivityLogger;
@@ -17,6 +18,7 @@ use Livewire\Attributes\On;
 class ListInboundOrders extends ListRecords
 {
     use HasStatusTabs;
+    use OpensRecordDrawers;
 
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen'];
 
