@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\ScanPutaway;
-use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -101,7 +100,7 @@ class PutawayPresentationTest extends TestCase
         $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
     }
 
-    public function test_success_preserves_recent_history_and_link_to_cage_detail(): void
+    public function test_success_preserves_recent_history_and_cage_drawer_action(): void
     {
         [$cage, $suggested] = $this->fixture();
 
@@ -109,7 +108,7 @@ class PutawayPresentationTest extends TestCase
             ->call('scan', $cage->cage_id)->call('pickLocation', $suggested->id)
             ->assertSet('step', 'cage')->assertSet('status', 'success')
             ->assertSee('Berhasil Diletakkan Sesi Ini')
-            ->assertSeeHtml(CageResource::getUrl('view', ['record' => $cage]))
+            ->assertSeeHtml('open-record-drawer')->assertSeeHtml("kind: 'cage', id: {$cage->id}")
             ->assertSee('Tidak ada cage yang menunggu peletakan.');
 
         $this->assertSame(CageStatus::STORED, $cage->fresh()->status);

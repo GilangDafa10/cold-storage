@@ -24,3 +24,5 @@
 @import './patterns/scan-workbench.css';
 @import './patterns/forms.css';
 @import './patterns/drawers.css';
+
+@import './pages/putaway-hybrid.css';

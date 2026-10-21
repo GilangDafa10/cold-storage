@@ -2942,3 +2942,23 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   unggahan/contoh tersedia sebagai simulasi; foto bukti ditandai usulan
   tambahan. Enam alur konsep × ukuran lolos browser QA. Belum mengubah
   alur peletakan produksi; menunggu pilihan pemilik.
+
+## [x] Peletakan desktop konsep 2 / mobile gabungan 2+3 — 21 Oktober 2026
+
+- Desain preview disetujui pemilik: antrean desktop di kiri dan area kerja
+  di kanan; mobile memakai header hijau dengan kartu mengambang dan
+  antrean tertutup yang dapat dibuka. Jarak/input/lokasi lebih ringkas.
+- Opsi kamera serta galeri langsung terlihat pada Peletakan melalui prop
+  fallbackExpanded; default halaman scanner lain tetap tertutup. Decoder,
+  lifecycle kamera, scan HID/manual, simpan lokasi saran, alasan override,
+  antrean offline dan riwayat tetap memakai implementasi lama. Tombol kode
+  cage di antrean memanggil scan yang sama, tanpa melewati validasi.
+- 24 tes terkait lulus (93 assertion); empat suite frontend lulus.
+  Dua assertion lama yang masih meminta URL detail disesuaikan dengan
+  drawer yang sudah diterapkan sebelumnya. Asset graph mencakup stylesheet
+  baru yang dibatasi pada Peletakan.
+- Browser aplikasi QA SQLite memeriksa 1440/900/768/390/320, scan cage,
+  lokasi, opsi kamera/galeri, posisi antrean desktop dan toggle mobile,
+  tanpa overflow/error JavaScript. Build hanya admin.css, cache Blade
+  diperbarui. Tidak ada migration atau perubahan data bisnis live.
+  Backup/screenshot: /tmp/kent-putaway-live-20261021/.

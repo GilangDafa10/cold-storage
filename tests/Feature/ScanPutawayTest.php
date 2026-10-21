@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\ScanPutaway;
-use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -109,7 +108,7 @@ class ScanPutawayTest extends TestCase
      * "Lokasi penuh"), (b) Cage ID teks biasa, tidak bisa diklik ke
      * detail cage-nya.
      */
-    public function test_recent_putaway_table_shows_human_reason_label_and_links_to_cage_detail(): void
+    public function test_recent_putaway_table_shows_human_reason_label_and_cage_drawer_action(): void
     {
         $component = Livewire::test(ScanPutaway::class)
             ->call('scan', 'CG-TEST-0001')
@@ -120,7 +119,8 @@ class ScanPutawayTest extends TestCase
         $html = $component->html();
         $this->assertStringContainsString('Lokasi penuh', $html);
         $this->assertStringNotContainsString('>lokasi_penuh<', $html);
-        $this->assertStringContainsString(CageResource::getUrl('view', ['record' => $this->cage]), $html);
+        $this->assertStringContainsString('open-record-drawer', $html);
+        $this->assertStringContainsString("kind: 'cage', id: {$this->cage->id}", $html);
     }
 
     public function test_scanning_unknown_cage_barcode_shows_error_and_stays_on_cage_step(): void

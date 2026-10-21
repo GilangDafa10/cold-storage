@@ -1,0 +1,84 @@
+/* Approved desktop workbench / mobile floating card. Scoped to putaway only. */
+.wms-putaway-mobile-hero { display: none; }
+.wms-putaway .wms-putaway-workspace { grid-template-columns: minmax(200px, 25%) minmax(0, 1fr); grid-template-areas: "queue detail"; gap: 20px; }
+.wms-putaway .wms-scan-queue { padding: 18px; background: var(--wms-panel); border: 1px solid var(--wms-line); border-radius: 20px; }
+.wms-putaway .wms-scan-queue-content { max-height: 650px; }
+.wms-putaway .wms-scan-detail { position: relative; padding: 22px; border: 1px solid var(--wms-line); border-radius: 22px; }
+.wms-putaway .wms-putaway-main { gap: 18px; }
+.wms-putaway .wms-scan-stage-heading { padding-right: 60px; gap: 10px; }
+.wms-putaway .wms-scan-stage-heading h2 { font-size: 20px; line-height: 28px; }
+.wms-putaway .wms-scan-stage-heading p { font-size: 12px; line-height: 20px; }
+.wms-putaway .wms-scan-step-number { width: 28px; height: 28px; flex-basis: 28px; font-size: 13px; }
+.wms-putaway-progress { position: absolute; right: 22px; top: 35px; display: flex; gap: 4px; }
+.wms-putaway-progress span { width: 23px; height: 4px; border-radius: 4px; background: var(--wms-line); }
+.wms-putaway-progress .wms-putaway-progress-active { background: var(--wms-brand); }
+.wms-putaway .wms-putaway-cage { padding: 13px 15px; border: 1px solid var(--wms-highlight-border); border-radius: 13px; background: var(--wms-selected-soft); gap: 10px; }
+.wms-putaway .wms-putaway-cage h2 { font-size: 20px; line-height: 28px; font-family: var(--wms-font-mono); }
+.wms-putaway .wms-putaway-cage p, .wms-putaway .wms-putaway-cage-quantity { font-size: 12px; line-height: 18px; }
+.wms-putaway .wms-putaway-suggestion dt { font-size: 11px; }
+.wms-putaway .wms-putaway-suggestion dd { font-size: 20px; }
+.wms-putaway .wms-putaway-scanner label[for="barcode-scan-input"] { font-size: 13px; line-height: 20px; margin-bottom: 8px; }
+.wms-putaway .wms-scan-input-row { flex-direction: row; gap: 8px; }
+.wms-putaway .wms-scan-input-row #barcode-scan-input { flex: 1; min-width: 0; min-height: 46px; padding: 10px 12px; font-size: 16px; line-height: 24px; border-radius: 11px; }
+.wms-putaway .wms-scan-submit { min-height: 46px; width: auto; padding: 10px 15px; font-size: 13px; line-height: 24px; border-radius: 11px; }
+.wms-putaway .wms-putaway-scanner #barcode-scan-help { font-size: 12px; line-height: 19px; }
+.wms-putaway .wms-scan-fallback-toggle { display: flex; justify-content: space-between; width: 100%; border-top: 1px solid var(--wms-line); margin-top: 16px; padding-top: 14px; font-size: 12px; }
+.wms-putaway .wms-scan-fallback-actions { gap: 8px; }
+.wms-putaway .wms-scan-secondary-action { padding: 10px 12px; font-size: 12px; line-height: 20px; border-radius: 11px; }
+.wms-putaway .wms-putaway-panel-heading { margin-bottom: 12px; }
+.wms-putaway .wms-putaway-panel-heading h2 { font-size: 14px; line-height: 22px; }
+.wms-putaway .wms-putaway-panel-heading p { font-size: 12px; line-height: 19px; }
+.wms-putaway .wms-putaway-save-hint { margin-top: 14px; padding-top: 12px; font-size: 12px; line-height: 19px; }
+.wms-putaway .wms-putaway-queue-list { gap: 8px; }
+.wms-putaway .wms-putaway-queue-row { padding: 12px; gap: 7px; border: 1px solid var(--wms-line); border-radius: 12px; background: var(--wms-panel); }
+.wms-putaway .wms-putaway-queue-row span { font-size: 11px; line-height: 17px; }
+.wms-putaway .wms-putaway-queue-row strong { font-size: 14px; line-height: 20px; }
+.wms-putaway-queue-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; color: var(--wms-brand); font: 600 14px/22px var(--wms-font-mono); }
+.wms-putaway-queue-select:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 3px; border-radius: 4px; }
+.wms-putaway-queue-select:disabled { opacity: .5; }
+.wms-putaway .wms-putaway-chambers { gap: 6px; margin-bottom: 12px; }
+.wms-putaway .wms-putaway-chamber { min-height: 44px; padding: 8px 12px; font-size: 12px; }
+.wms-putaway .wms-putaway-locations { grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 8px; }
+.wms-putaway .wms-putaway-location { align-items: flex-start; min-height: 78px; padding: 12px 14px; border-radius: 12px; text-align: left; }
+.wms-putaway .wms-putaway-location-code { font: 600 17px/24px var(--wms-font-mono); }
+.wms-putaway .wms-putaway-location-label, .wms-putaway .wms-putaway-location-capacity { font-size: 11px; line-height: 18px; }
+.wms-putaway .wms-putaway-reason { min-height: 46px; padding: 10px 12px; font-size: 13px; }
+.wms-putaway .wms-putaway-reason-actions .fi-btn { font-size: 12px; }
+@media (max-width: 767px) {
+ .wms-putaway .wms-putaway-workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "detail" "queue"; gap: 14px; }
+ .wms-putaway .wms-scan-queue { padding: 14px 16px; background: var(--wms-surface-muted); }
+ .wms-putaway .wms-scan-queue-toggle { display: flex; font-size: 13px; min-height: 24px; }
+ .wms-putaway .wms-scan-queue-content { display: none; }
+ .wms-putaway .wms-scan-queue-content.is-open { display: block; padding-top: 16px; }
+}
+@media (max-width: 639px) {
+ .wms-putaway-screen .fi-header { display: none; }
+ .wms-putaway { gap: 0; }
+ .wms-putaway > .wms-inbound-nav { margin-bottom: 16px; }
+ .wms-putaway-mobile-hero { display: block; background: var(--wms-brand); color: white; border-radius: 22px 22px 0 0; padding: 22px 18px 44px; }
+ .wms-putaway-mobile-hero > span { color: #b5d9c4; font-size: 10px; letter-spacing: 1.5px; font-weight: 600; }
+ .wms-putaway-mobile-hero h1 { color: white; font: 600 25px/33px var(--wms-font-heading); letter-spacing: -.04em; margin: 5px 0; }
+ .wms-putaway-mobile-hero p { color: #c5dfd1; font-size: 12px; line-height: 20px; margin: 0; }
+ .wms-putaway .wms-putaway-workspace { margin-top: -22px; position: relative; }
+ .wms-putaway .wms-scan-detail { padding: 18px 16px; border-radius: 22px; box-shadow: 0 6px 20px #123b2706; }
+ .wms-putaway-progress { top: 30px; right: 16px; }
+ .wms-putaway-progress span { width: 19px; }
+ .wms-putaway .wms-scan-stage-heading { padding-right: 45px; }
+ .wms-putaway .wms-scan-stage-heading h2 { font-size: 18px; line-height: 26px; }
+ .wms-putaway .wms-putaway-main { gap: 18px; }
+ .wms-putaway .wms-scan-submit > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .wms-putaway .wms-scan-secondary-action { flex: 1; justify-content: center; min-width: 0; font-size: 11px; padding: 10px; }
+ .wms-putaway .wms-putaway-suggestion { width: auto; min-width: 0; }
+ .wms-putaway .wms-putaway-suggestion dd { font-size: 17px; line-height: 24px; }
+ .wms-putaway .wms-putaway-cage { padding: 12px; }
+ .wms-putaway .wms-putaway-cage > div { min-width: 0; }
+ .wms-putaway .wms-putaway-locations { grid-template-columns: minmax(0, 1fr); }
+ .wms-putaway .wms-putaway-recent { margin-top: 16px; padding: 16px; border-radius: 18px; }
+}
+@media (min-width: 768px) {
+ .wms-putaway .wms-scan-queue-toggle { display: none; }
+ .wms-putaway .wms-scan-queue-content { display: block; padding: 0; }
+}
+@media (max-width: 639px) {
+ .wms-putaway-screen .wms-putaway .wms-putaway-mobile-hero h1 { color: #fff; }
+}
