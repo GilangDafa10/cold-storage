@@ -2917,3 +2917,16 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   angka, filter periode, layout, serta warna kartu perhatian sebelumnya
   tetap. Tidak ada migration atau perubahan data bisnis. Backup/bukti:
   /tmp/kent-palette3-apply-20261021/.
+
+## [x] Pengingat gate-out memakai tabel rapat — 21 Oktober 2026
+
+- Pilihan pemilik: konsep 1, dengan warna amber/teks/border dan tautan
+  hijau yang sudah live. Isi dibagi menjadi Cage, Pelanggan, Order,
+  Diambil; padding header, baris dan footer dipadatkan. Pada HP data
+  mengalir dua kolom tanpa scroll horizontal.
+- Default tertutup, klik/Escape, jumlah total, lima pengambilan tertua,
+  polling, peringatan invoice dan tujuan tautan tetap menggunakan alur lama.
+- 12 tes terkait lulus (63 assertion). Browser QA SQLite terisolasi
+  memeriksa ukuran 1440/768/390/320, buka/tutup dan Escape tanpa overflow
+  atau error JavaScript. Hanya admin.css dibangun, cache Blade diperbarui;
+  tidak ada perubahan data bisnis. Bukti/backup: /tmp/cold-gateout-compact-20261021/.

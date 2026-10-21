@@ -11,20 +11,22 @@
                 </h2>
                 <div id="kent-gateout-details" class="kent-gateout-details" x-cloak x-show="expanded">
                     <p class="kent-gateout-context">Melewati {{ $warningMinutes }} menit. Invoice pelanggan terkait diblokir sampai waktu keluar dipastikan.</p>
-                    <ul class="kent-gateout-list">
-                        @foreach ($pending as $pick)
-                            <li wire:key="gateout-reminder-{{ $pick->id }}">
-                                <div class="kent-gateout-record">
-                                    <strong>{{ $pick->cage?->cage_id ?? '—' }}</strong>
-                                    <span>{{ $pick->outboundOrder?->customer?->nama ?? '—' }}</span>
-                                </div>
-                                <div class="kent-gateout-record">
-                                    <span>{{ $pick->outboundOrder?->no ?? '—' }}</span>
-                                    <span>Diambil {{ $pick->picked_at->format('d/m/Y H:i') }}</span>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
+                    <table class="kent-gateout-table">
+                        <caption class="sr-only">Pengambilan tertua yang menunggu konfirmasi keluar gudang</caption>
+                        <thead>
+                            <tr><th scope="col">Cage</th><th scope="col">Pelanggan</th><th scope="col">Order</th><th scope="col">Diambil</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($pending as $pick)
+                                <tr wire:key="gateout-reminder-{{ $pick->id }}">
+                                    <th scope="row" data-label="Cage">{{ $pick->cage?->cage_id ?? '—' }}</th>
+                                    <td data-label="Pelanggan">{{ $pick->outboundOrder?->customer?->nama ?? '—' }}</td>
+                                    <td data-label="Order">{{ $pick->outboundOrder?->no ?? '—' }}</td>
+                                    <td data-label="Diambil"><time datetime="{{ $pick->picked_at->toIso8601String() }}">{{ $pick->picked_at->format('d/m/Y H:i') }}</time></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                     <footer class="kent-gateout-footer">
                         @if ($total > $pending->count())
                             <span>{{ $pending->count() }} dari {{ $total }} pengambilan ditampilkan</span>

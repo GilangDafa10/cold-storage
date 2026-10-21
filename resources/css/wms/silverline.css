@@ -484,27 +484,36 @@ body :is(.fi-layout, .fi-modal-window) :is(.fi-ta-header-cell-label, .fi-ta-head
 .wms-dashboard .wms-dashboard-alerts:not(:has(.kent-gateout-reminder)) { display: none; }
 .kent-gateout-reminder { overflow: hidden; border: 1px solid var(--wms-warning-border); border-radius: 16px; background: var(--wms-warning-surface); }
 .kent-gateout-reminder h2 { margin: 0; }
-.kent-gateout-trigger { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 16px 20px; color: var(--wms-ink); text-align: left; }
+.kent-gateout-trigger { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 12px 16px; color: var(--wms-ink); text-align: left; }
 .kent-gateout-trigger:focus-visible { outline: 2px solid var(--wms-warning-action); outline-offset: -4px; border-radius: 16px; }
 .kent-gateout-icon { width: 22px; height: 22px; flex: none; color: var(--wms-warning-ink); }
 .kent-gateout-title { flex: 1; min-width: 0; font: 500 14px/22px var(--wms-font-body); }
 .kent-gateout-chevron { width: 20px; height: 20px; flex: none; color: var(--wms-warning-ink); }
 .kent-gateout-expanded { transform: rotate(180deg); }
-.kent-gateout-details { padding: 0 20px 16px; border-top: 1px solid var(--wms-warning-border); }
-.kent-gateout-context { margin: 14px 0 4px; font-size: 13px; line-height: 20px; color: var(--wms-warning-ink); }
-.kent-gateout-list { list-style: none; margin: 0; padding: 0; }
-.kent-gateout-list > li { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px 24px; padding: 14px 0; border-bottom: 1px solid var(--wms-warning-border); }
-.kent-gateout-record { display: grid; align-content: start; gap: 4px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; line-height: 20px; }
-.kent-gateout-record strong { font: 500 13px/20px var(--wms-font-mono); }
-.kent-gateout-record > span:last-child { color: var(--wms-muted); font-size: 12px; }
-.kent-gateout-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding-top: 14px; font-size: 12px; color: var(--wms-muted); }
+.kent-gateout-details { padding: 0 16px 12px; border-top: 1px solid var(--wms-warning-border); }
+.kent-gateout-context { margin: 10px 0; font-size: 12px; line-height: 18px; color: var(--wms-warning-ink); }
+.kent-gateout-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; line-height: 18px; color: var(--wms-ink); }
+.kent-gateout-table th, .kent-gateout-table td { padding: 8px 12px; border-bottom: 1px solid var(--wms-warning-border); vertical-align: top; overflow-wrap: anywhere; }
+.kent-gateout-table th:first-child, .kent-gateout-table td:first-child { padding-left: 0; }
+.kent-gateout-table th:last-child, .kent-gateout-table td:last-child { padding-right: 0; }
+.kent-gateout-table thead th { padding-top: 4px; padding-bottom: 6px; color: var(--wms-warning-ink); font-weight: 500; }
+.kent-gateout-table tbody th { font: 500 12px/18px var(--wms-font-mono); white-space: nowrap; }
+.kent-gateout-table time { white-space: nowrap; color: var(--wms-muted); }
+.kent-gateout-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding-top: 10px; font-size: 12px; color: var(--wms-muted); }
 .kent-gateout-footer a { margin-left: auto; color: var(--wms-brand); font-weight: 500; }
 .kent-gateout-footer a:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 3px; }
-@media(max-width:639px) {
-    .kent-gateout-trigger { gap: 10px; padding: 14px; }
-    .kent-gateout-title { font-size: 13px; line-height: 20px; }
-    .kent-gateout-details { padding-inline: 14px; }
-    .kent-gateout-list > li { grid-template-columns: minmax(0,1fr); gap: 8px; }
+@media (max-width: 639px) {
+ .kent-gateout-trigger { gap: 10px; padding: 12px; }
+ .kent-gateout-title { font-size: 13px; line-height: 20px; }
+ .kent-gateout-details { padding-inline: 12px; }
+ .kent-gateout-table, .kent-gateout-table tbody { display: block; }
+ .kent-gateout-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .kent-gateout-table tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 12px; padding: 9px 0; border-bottom: 1px solid var(--wms-warning-border); }
+ .kent-gateout-table tbody th, .kent-gateout-table td { display: block; padding: 0; border: 0; }
+ .kent-gateout-table td::before { content: attr(data-label) " · "; color: var(--wms-warning-ink); font-size: 11px; }
+ .kent-gateout-table td[data-label="Pelanggan"] { font-weight: 500; }
+ .kent-gateout-table td[data-label="Pelanggan"]::before { content: none; }
+ .kent-gateout-table time { white-space: normal; }
 }
 
 /* Inventory row: Status Cage / Goods Flow / Activity = 30 / 50 / 20. */
