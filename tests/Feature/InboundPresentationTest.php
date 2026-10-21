@@ -20,6 +20,7 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\UserRole;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Support\Enums\MaxWidth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -128,7 +129,7 @@ class InboundPresentationTest extends TestCase
         $this->assertSame(0, StockMovement::count());
     }
 
-    public function test_soft_drawer_cards_keep_summary_open_and_other_sections_collapsed(): void
+    public function test_hybrid_drawer_keeps_summary_visible_documents_open_and_other_sections_collapsed(): void
     {
         $customer = Customer::create(['kode' => 'CARD', 'nama' => 'Pelanggan Kartu']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
@@ -136,10 +137,10 @@ class InboundPresentationTest extends TestCase
         $sections = $page->instance()->getMountedTableAction()->getInfolist()->getComponents();
 
         $this->assertCount(5, $sections);
-        $this->assertFalse($sections[0]->isCollapsible());
-        foreach (array_slice($sections, 1) as $section) {
+        $this->assertInstanceOf(ViewEntry::class, $sections[0]);
+        foreach (array_slice($sections, 1) as $index => $section) {
             $this->assertTrue($section->isCollapsible());
-            $this->assertTrue($section->isCollapsed());
+            $this->assertSame($index !== 0, $section->isCollapsed());
             $this->assertNotNull($section->getIcon());
         }
         $page->assertSee('Cage dalam order')->assertSeeLivewire(CagesRelationManager::class);

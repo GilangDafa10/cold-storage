@@ -1,0 +1,1 @@
+<span class="kent-drawer-heading"><span>{{ $record->no }}</span><span class="kent-drawer-status kent-drawer-status-{{ $record->status }}">{{ \App\Models\InboundOrder::statusLabel($record->status) }}</span></span>

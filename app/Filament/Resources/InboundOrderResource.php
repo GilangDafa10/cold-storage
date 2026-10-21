@@ -15,10 +15,12 @@ use Filament\Forms\Form;
 use Filament\Infolists\Components\Livewire;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class InboundOrderResource extends Resource
 {
@@ -169,7 +171,8 @@ class InboundOrderResource extends Resource
             ->successNotificationTitle('Inbound order berhasil diperbarui')
             ->databaseTransaction();
         $print = Tables\Actions\Action::make('cetakTandaTerima')
-            ->label('Cetak Tanda Terima')->icon('heroicon-o-printer')->color('gray')->button()
+            ->label('Cetak Tanda Terima')->icon('heroicon-o-printer')->color('warning')->button()
+            ->extraAttributes(['class' => 'kent-drawer-print'])
             ->authorize(fn (InboundOrder $record): bool => static::canView($record))
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
             ->modalHeading('Tanda terima')
@@ -185,7 +188,8 @@ class InboundOrderResource extends Resource
                 ])->render(),
                 'identityWarning' => CompanyIdentityWarning::isIncomplete(),
             ]));
-        $delete = GuardedDelete::action()->button()->cancelParentActions();
+        $delete = GuardedDelete::action()->label('Hapus order')->icon('heroicon-o-trash')->hiddenLabel()->button()
+            ->extraAttributes(['class' => 'kent-drawer-trash', 'aria-label' => 'Hapus order'])->cancelParentActions();
 
         return $table
             ->header(fn () => view('filament.tables.inbound-order-filters'))
@@ -270,13 +274,13 @@ class InboundOrderResource extends Resource
                 $edit, $print, $delete,
                 Tables\Actions\ViewAction::make('detailInbound')
                     ->label('Detail Inbound')
-                    ->modalHeading(fn (InboundOrder $record): string => $record->no)
+                    ->modalHeading(fn (InboundOrder $record) => new HtmlString(view('filament.inbound.drawer-heading', ['record' => $record])->render()))
                     ->modalDescription('Detail Inbound Order')
                     ->slideOver()
                     ->modalWidth('2xl')
                     ->stickyModalHeader()
                     ->stickyModalFooter()
-                    ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer'])
+                    ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-inbound-hybrid'])
                     ->modalCancelAction(false)
                     ->extraModalFooterActions([$print, $edit, $delete])
                     ->infolist(static::detailSchema()),
@@ -291,30 +295,22 @@ class InboundOrderResource extends Resource
     public static function detailSchema(): array
     {
         return [
-            Section::make('Ringkasan order')->extraAttributes(['class' => 'wms-inbound-drawer-summary'])->columns(['default' => 1, 'sm' => 2])->schema([
-                TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
-                TextEntry::make('tanggal')->label('Tanggal')->date('d/m/Y'),
-                TextEntry::make('status')->badge()
-                    ->formatStateUsing(fn (string $state): string => InboundOrder::statusLabel($state))
-                    ->color(fn (string $state): string => match ($state) {
-                        'proses' => 'warning', 'selesai' => 'success', default => 'gray',
-                    }),
-                TextEntry::make('jumlah_cage')->label('Jumlah Cage')
-                    ->state(fn (InboundOrder $record): int => $record->cages()->count()),
-                TextEntry::make('estimasi_jumlah')->label('Estimasi Jumlah')->placeholder('—'),
-            ]),
-            Section::make('Pengiriman dan dokumen')->icon('heroicon-o-truck')->collapsible()->collapsed()
-                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
+            ViewEntry::make('summary')->hiddenLabel()->view('filament.inbound.drawer-summary')->columnSpanFull(),
+            Section::make('Pengiriman dan dokumen')->icon('heroicon-o-truck')->collapsible()
+                ->description(fn (InboundOrder $record): string => implode(' · ', array_filter([$record->supplier, $record->container_no])))
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 2, 'sm' => 2])->schema([
                     TextEntry::make('supplier')->label('Supplier')->placeholder('—')->columnSpanFull(),
                     TextEntry::make('container_no')->label('No. Container/Lot')->placeholder('—'),
                     TextEntry::make('asn_no')->label('No. ASN')->placeholder('—'),
                 ]),
             Section::make('Layanan tambahan')->icon('heroicon-o-bolt')->collapsible()->collapsed()
-                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
+                ->description(fn (InboundOrder $record): string => 'Plug In '.$record->plugin_jam.' jam · Overtime '.$record->overtime_jam.' jam')
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 2, 'sm' => 2])->schema([
                     TextEntry::make('plugin_jam')->label('Plug In')->suffix(' jam'),
                     TextEntry::make('overtime_jam')->label('Overtime')->suffix(' jam'),
                 ]),
             Section::make('Cage dalam order')->icon('heroicon-o-archive-box')->collapsible()->collapsed()
+                ->description(fn (InboundOrder $record): string => $record->cages()->count().' cage dalam order')
                 ->extraAttributes(['class' => 'wms-inbound-drawer-card wms-inbound-drawer-cages'])
                 ->schema([
                     Livewire::make(RelationManagers\CagesRelationManager::class, fn (InboundOrder $record): array => [
@@ -324,7 +320,8 @@ class InboundOrderResource extends Resource
                     ])->key(fn (InboundOrder $record): string => 'inbound-drawer-cages-'.$record->id),
                 ]),
             Section::make('Catatan waktu')->icon('heroicon-o-clock')->collapsible()->collapsed()
-                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 1, 'sm' => 2])->schema([
+                ->description(fn (InboundOrder $record): string => 'Diperbarui '.$record->updated_at->format('d/m/Y H:i'))
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 2, 'sm' => 2])->schema([
                     TextEntry::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
                     TextEntry::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
                 ]),

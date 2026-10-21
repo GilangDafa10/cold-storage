@@ -3019,3 +3019,19 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   buka/tutup dan rail 94px tanpa overflow. Empat suite frontend lulus.
   Hanya admin.css dibangun, cache Blade diperbarui. Tidak ada migration
   atau perubahan data bisnis. Bukti/backup: /tmp/kent-sidebar-compact-20261022/.
+
+## [x] Deploy drawer Inbound gabungan 2+3 — 22 Oktober 2026
+
+- Pilihan pemilik dari Site: header hijau lembut dengan status di samping
+  nomor order, ringkasan pelanggan dan tiga fakta ringkas. Bagian bawah
+  berupa accordion ber-preview dengan border tipis, gutter 14px/10px,
+  dokumen terbuka awal; layanan, cage dan waktu tertutup.
+- Footer: Cetak kuning, Ubah hijau, trash merah tanpa label panjang.
+  Konfirmasi dan proteksi GuardedDelete, otorisasi, alur edit serta cetak
+  tetap memakai action yang sama. Field detail dua kolom termasuk mobile.
+- 27 tes terkait lulus (360 assertion); empat suite frontend lulus.
+  Browser QA SQLite pada 1440/768/390/320 memeriksa render heading,
+  ringkasan, posisi drawer di dalam viewport, warna tombol dan konfirmasi
+  hapus tanpa mengeksekusi penghapusan; tidak ada error JavaScript.
+- Build hanya admin.css, cache Blade diperbarui. Tidak ada migration atau
+  perubahan data bisnis live. Backup/bukti: /tmp/kent-drawer-live-20261022/.
