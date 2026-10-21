@@ -235,23 +235,27 @@ body :is(.fi-layout, .fi-modal-window) .fi-ta-cell { height: 44px; padding-block
 .wms-dashboard .wms-attention-grid a { font-size: 14px; }
 /* Home: approved Kolom beralas kanban, directly after the six KPIs. */
 .wms-dashboard .wms-kanban-board { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; align-items: stretch; grid-auto-rows: 1fr; }
-.wms-kanban-column { display: grid; grid-template-rows: auto minmax(0,1fr) auto; min-width: 0; padding: 12px; border-radius: 16px; background: #e0e7e5; }
+.wms-kanban-column { display: grid; grid-template-rows: auto minmax(0,1fr) auto; min-width: 0; padding: 12px; border-radius: 16px; background: #dfe9e4; }
 .wms-kanban-heading { display: flex; align-items: flex-start; gap: 10px; min-height: 52px; margin-bottom: 10px; padding: 2px 2px 6px; }
-.fi-layout .wms-kanban-heading h3 { flex: 1; min-width: 0; margin: 0; font: 500 14px/21px var(--wms-font-body); letter-spacing: -.02em; }
-.wms-kanban-count { flex: none; padding: 0; color: var(--wms-ink); font: 500 28px/30px var(--wms-font-heading); font-variant-numeric: tabular-nums; }
+.fi-layout .wms-kanban-heading h3 { flex: 1; min-width: 0; margin: 0; font: 600 14px/21px var(--wms-font-body); letter-spacing: -.02em; }
+.wms-kanban-count { flex: none; padding: 0; color: var(--wms-ink); font: 700 28px/30px var(--wms-font-heading); font-variant-numeric: tabular-nums; }
 .wms-kanban-cards { display: grid; grid-template-rows: repeat(2,minmax(0,1fr)); gap: 10px; }
 .wms-dashboard .wms-kanban-card { display: flex; flex-direction: column; min-height: 150px; padding: 13px 12px; border: 1px solid transparent; border-radius: 12px; background: var(--wms-panel); box-shadow: none; text-decoration: none; color: var(--wms-ink); }
 .wms-dashboard .wms-attention-grid .wms-kanban-card:hover { background: var(--wms-panel); border-color: #bbcfc7; }
 .wms-kanban-card:focus-visible,.wms-kanban-more:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 3px; }
 .wms-kanban-card-top { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-.wms-kanban-code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 500 13px/20px var(--wms-font-mono); }
-.wms-kanban-badge { flex: none; padding: 2px 6px; border-radius: 6px; font-size: 11px; line-height: 17px; font-weight: 500; background: var(--wms-warning-surface); color: var(--wms-warning-ink); }
-.wms-kanban-badge[data-tone="danger"] { background: #f7e8e8; color: #a83c3c; }
+.wms-kanban-code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 600 13px/20px var(--wms-font-mono); }
+.wms-kanban-badge { flex: none; padding: 2px 6px; border: 1px solid #edc76c; border-radius: 6px; font-size: 11px; line-height: 17px; font-weight: 600; background: #ffe19b; color: #855400; }
+.wms-kanban-badge[data-tone="danger"] { background: #ffc9ce; color: #a51d32; border-color: #f4aab3; }
+.wms-kanban-badge[data-tone="expiry"] { background: #ffd5b0; color: #a3430a; border-color: #f0bb8c; }
+.wms-kanban-badge[data-tone="info"] { background: #c9dfff; color: #2355a4; border-color: #a8c8f3; }
 .wms-kanban-product,.wms-kanban-customer { margin: 4px 0 0; font-size: 12px; line-height: 19px; overflow-wrap: anywhere; color: var(--wms-text-soft); }
-.wms-kanban-customer { color: var(--wms-muted); }
-.wms-kanban-amount { margin: 8px 0 0; font: 500 20px/26px var(--wms-font-heading); color: var(--wms-ink); overflow-wrap: anywhere; }
+.wms-kanban-customer { color: #253e3a; font-weight: 500; }
+.wms-kanban-amount { margin: 8px 0 0; font: 700 20px/26px var(--wms-font-heading); color: #07513d; overflow-wrap: anywhere; }
 .wms-kanban-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 9px; margin-top: auto; border-top: 1px solid var(--wms-line); color: var(--wms-muted); font-size: 11px; line-height: 18px; }
 .wms-kanban-card-footer > span { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.wms-kanban-date[data-tone="danger"] { color: #a51d32; font-weight: 600; }
+.wms-kanban-date[data-tone="expiry"] { color: #a3430a; font-weight: 600; }
 .wms-kanban-card-footer svg,.wms-kanban-more svg { flex: none; width: 14px; height: 14px; }
 .wms-kanban-empty { grid-row: 1 / -1; display: flex; min-height: 150px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px 6px; text-align: center; }
 .wms-kanban-empty > svg { width: 28px; height: 28px; color: #236746; }

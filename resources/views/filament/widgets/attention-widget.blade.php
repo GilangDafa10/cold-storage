@@ -24,8 +24,19 @@
                                 'near' => 'Segera expiry',
                                 default => $item->stock_status,
                             };
-                            $tone = in_array($status, ['Expired', 'Damaged']) ? 'danger' : 'warning';
+                            $tone = match ($status) {
+                                'Expired', 'Damaged' => 'danger',
+                                'Segera expiry' => 'expiry',
+                                'Belum lunas' => 'info',
+                                default => 'warning',
+                            };
                             $date = $isInvoice ? ($item->jatuh_tempo ?? $item->periode_akhir) : ($column['key'] === 'hold' ? $item->tgl_masuk : $item->expiry_date);
+                            $dateTone = match (true) {
+                                $date === null => null,
+                                $column['key'] === 'expired', $isInvoice && $date->lt(today()) => 'danger',
+                                $column['key'] === 'near', $isInvoice && $date->betweenIncluded(today(), today()->addDays(7)) => 'expiry',
+                                default => null,
+                            };
                         @endphp
                         <button type="button" x-on:click="$dispatch('open-record-drawer', { kind: @js($isInvoice ? 'invoice' : 'cage'), id: {{ $item->id }} })" class="wms-kanban-card" style="text-align:left;width:100%" aria-label="Lihat detail {{ $isInvoice ? $item->no : $item->cage_id }}">
                             <div class="wms-kanban-card-top">
@@ -40,7 +51,7 @@
                                 <p class="wms-kanban-amount">Rp {{ number_format($item->total, 0, ',', '.') }}</p>
                             @endif
                             <div class="wms-kanban-card-footer">
-                                <span><x-filament::icon icon="heroicon-o-calendar-days" />{{ $isInvoice ? ($item->jatuh_tempo ? 'Tempo' : 'Periode akhir') : ($column['key'] === 'hold' ? 'Masuk' : 'Expiry') }} · {{ $date?->format('d/m/Y') ?? '—' }}</span>
+                                <span><x-filament::icon icon="heroicon-o-calendar-days" />{{ $isInvoice ? ($item->jatuh_tempo ? 'Tempo' : 'Periode akhir') : ($column['key'] === 'hold' ? 'Masuk' : 'Expiry') }} · @if ($date)<time class="wms-kanban-date" data-tone="{{ $dateTone }}" datetime="{{ $date->toDateString() }}">{{ $date->format('d/m/Y') }}</time>@else — @endif</span>
                                 <x-filament::icon icon="heroicon-o-arrow-right" class="wms-kanban-arrow" />
                             </div>
                         </button>

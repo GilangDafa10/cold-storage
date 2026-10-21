@@ -2877,3 +2877,22 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   Dependency vendor duplikat pada tiga salinan QA lama diganti symlink
   ke dependency project yang identik untuk memulihkan ruang disk; source
   backup, database dan dependency live dipertahankan.
+
+## [x] Warna status dan hierarki kartu perhatian sesuai mockup — 21 Oktober 2026
+
+- Pemilik menyetujui mockup: alas empat kolom tetap hijau lembut, pill
+  Expired/Damaged merah, Hold amber, Segera expiry oranye dan Belum lunas
+  biru dengan teks semibold serta border halus. Judul/kode/pelanggan dan
+  nominal diberi hierarki bobot; nominal tetap hijau gelap.
+- Tanggal expired/tempo lewat merah, expiry/tempo dalam tujuh hari oranye.
+  Tanggal masuk tetap netral. Tanggal memakai elemen time dengan datetime
+  ISO; status dan tanggal tetap dibaca dari data, tanpa perubahan query.
+- 21 tes terkait lulus (126 assertion), empat suite frontend lulus.
+  Browser pada 1440/768/390/320 px memverifikasi warna aktual, bobot teks,
+  tidak ada overflow, dan kartu tetap membuka drawer tanpa navigasi/error
+  JavaScript. Tes widget lama diperbarui mengikuti alur drawer yang sudah
+  disetujui, menggantikan ekspektasi tautan halaman detail.
+- Build hanya admin.css; entry aset lain identik, aset lama dipertahankan.
+  Cache Blade diperbarui. Tidak ada perubahan data bisnis/migration.
+  Backup source/manifest, screenshot dan bukti QA disimpan pada
+  /tmp/cold-attention-colors-20261021/.
