@@ -2981,3 +2981,23 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Database dicadangkan; migration nullable metadata saja dijalankan,
   tanpa mengubah status/lokasi cage live. Cache Blade diperbarui.
   Backup/bukti: /tmp/kent-putaway-history-20261021/.
+
+## [x] Daftar Cage mengikuti style Inbound — 21 Oktober 2026
+
+- Kartu statistik diganti tab status dengan bubble hijau lembut memakai
+  komponen tab Inbound yang sama. Jumlah mengikuti pencarian/filter,
+  independen dari status terpilih; pagination dan drawer tetap.
+- Toolbar langsung berurutan: pencarian, lokasi, level tumpukan,
+  kalender tanggal masuk, Reset. Pilihan lokasi dari master lokasi dan
+  level dari nilai stack_position yang tercatat. Filter lama untuk link
+  perhatian/customer/inbound tetap didukung; Reset membersihkan semuanya,
+  pencarian dan status lalu kembali ke halaman pertama.
+- Desktop satu baris; tablet/mobile menyesuaikan lebar. Kalender mobile
+  mendapat lebar penuh agar tanggal tidak terpotong. Toolbar filter popup
+  bawaan disembunyikan, gaya tabel/warna tetap mengikuti Inbound.
+- 16 tes CageResource lulus (120 assertion), termasuk kombinasi filter,
+  tanggal invalid, Reset dan status. Empat suite frontend lulus. Browser
+  1440/900/768/390/320 memeriksa enam tab, urutan filter, pencarian/tanggal,
+  Reset tanpa overflow atau error JS. Hanya admin.css dibangun; cache
+  Blade diperbarui. Tidak ada migration/perubahan data bisnis.
+  Bukti/backup: /tmp/kent-cage-list-20261021/.

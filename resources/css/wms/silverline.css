@@ -669,3 +669,19 @@ body .wms-inbound-detail-drawer .fi-badge.fi-color-success { background-color: v
 .kent-gateout-table .kent-gateout-headings { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .kent-gateout-row-link { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; margin: -7px 0 -7px 8px; color: var(--wms-brand); font-size: 18px; vertical-align: middle; }
 .kent-gateout-row-link:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 2px; border-radius: 6px; }
+
+/* Cage list shares inbound tabs and a single always-visible filter row. */
+.fi-layout .kent-cage-list .kent-status-tabs .fi-badge { background-color: #d6e9df; color: #064635; }
+.kent-cage-list .fi-ta-header-toolbar { display: none; }
+.kent-cage-list .fi-ta-ctn > .fi-ta-content { border-top-width: 0; }
+.kent-cage-filters { grid-template-columns: minmax(230px, 1fr) minmax(130px, 160px) minmax(125px, 150px) minmax(170px, 195px) auto; }
+@media (min-width: 640px) and (max-width: 1199px) {
+ .kent-cage-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ .kent-cage-filters > .fi-ta-search-field { grid-column: 1 / -1; }
+ .kent-cage-filters .kent-inbound-reset { grid-column: 3; }
+}
+@media (max-width: 639px) {
+ .kent-cage-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+ .kent-cage-filters > .fi-ta-search-field { grid-column: 1 / -1; }
+ .kent-cage-filters > :nth-child(4), .kent-cage-filters .kent-inbound-reset { grid-column: 1 / -1; }
+}

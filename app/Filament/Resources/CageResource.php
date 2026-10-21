@@ -9,6 +9,8 @@ use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Location;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Form;
 use Filament\Infolists\Components\Livewire;
 use Filament\Infolists\Components\Section as InfolistSection;
@@ -166,6 +168,10 @@ class CageResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->header(fn () => view('filament.tables.cage-filters'))
+            ->searchable(false)
+            ->deferFilters(false)
+            ->hiddenFilterIndicators()
             ->emptyStateHeading('Tidak ada cage sesuai pilihan')
             ->emptyStateDescription('Ubah pencarian atau filter untuk melihat catatan cage lainnya.')
             ->emptyStateIcon('heroicon-o-archive-box')
@@ -232,6 +238,21 @@ class CageResource extends Resource
                     }),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('location_id')
+                    ->label('Lokasi')
+                    ->options(fn () => Location::orderBy('kode')->pluck('kode', 'id')),
+                Tables\Filters\SelectFilter::make('stack_position')
+                    ->label('Level Tumpukan')
+                    ->options(fn () => Cage::whereNotNull('stack_position')->distinct()->orderBy('stack_position')
+                        ->pluck('stack_position')->mapWithKeys(fn ($level) => [$level => 'Level '.$level])->all()),
+                Tables\Filters\Filter::make('tgl_masuk')
+                    ->form([DatePicker::make('value')->label('Tanggal Masuk')])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+                        $date = is_string($value) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+
+                        return $date && $date->format('Y-m-d') === $value ? $query->whereDate('tgl_masuk', $value) : $query;
+                    }),
                 Tables\Filters\SelectFilter::make('attention')
                     ->label('Perlu Perhatian')
                     ->options([

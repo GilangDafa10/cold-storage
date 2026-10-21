@@ -14,6 +14,7 @@ use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -309,5 +310,33 @@ class CageResourceTest extends TestCase
         Livewire::withQueryParams(['activeTab' => 'OUT'])->test(ListCages::class)
             ->assertSet('activeTab', 'OUT')
             ->assertCanSeeTableRecords([$out])->assertCanNotSeeTableRecords([$pending]);
+    }
+
+    public function test_visible_cage_filters_combine_and_reset_search_status_and_pagination(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $a = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1]);
+        $b = Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2]);
+        $match = $this->makeCage(['location_id' => $a->id, 'stack_position' => 2, 'tgl_masuk' => '2026-10-20']);
+        $otherLocation = $this->makeCage(['location_id' => $b->id, 'stack_position' => 2, 'tgl_masuk' => '2026-10-20']);
+        $otherLevel = $this->makeCage(['location_id' => $a->id, 'stack_position' => 1, 'tgl_masuk' => '2026-10-20']);
+        $otherDate = $this->makeCage(['location_id' => $a->id, 'stack_position' => 2, 'tgl_masuk' => '2026-10-19']);
+        $page = Livewire::test(ListCages::class)->set('activeTab', 'STORED')
+            ->filterTable('location_id', $a->id)->filterTable('stack_position', 2)
+            ->filterTable('tgl_masuk', ['value' => '2026-10-20'])
+            ->searchTable($match->cage_id)->assertCanSeeTableRecords([$match])
+            ->assertCanNotSeeTableRecords([$otherLocation, $otherLevel, $otherDate]);
+        $this->assertSame(1, $page->instance()->statusSummary['total']);
+        $page->call('resetCageFilters')->assertSet('activeTab', 'all')->assertSet('tableSearch', '')
+            ->assertCanSeeTableRecords([$match, $otherLocation, $otherLevel, $otherDate]);
+        $this->assertSame(4, $page->instance()->statusSummary['total']);
+    }
+
+    public function test_invalid_cage_filter_date_does_not_break_the_query(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $cage = $this->makeCage();
+        Livewire::test(ListCages::class)->filterTable('tgl_masuk', ['value' => '2026-99-99'])
+            ->assertCanSeeTableRecords([$cage]);
     }
 }
