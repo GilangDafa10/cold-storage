@@ -13,7 +13,7 @@
                     <p class="kent-gateout-context">Melewati {{ $warningMinutes }} menit. Invoice pelanggan terkait diblokir sampai waktu keluar dipastikan.</p>
                     <table class="kent-gateout-table">
                         <caption class="sr-only">Pengambilan tertua yang menunggu konfirmasi keluar gudang</caption>
-                        <thead>
+                        <thead class="kent-gateout-headings">
                             <tr><th scope="col">Cage</th><th scope="col">Pelanggan</th><th scope="col">Order</th><th scope="col">Diambil</th></tr>
                         </thead>
                         <tbody>
@@ -22,7 +22,7 @@
                                     <th scope="row" data-label="Cage">{{ $pick->cage?->cage_id ?? '—' }}</th>
                                     <td data-label="Pelanggan">{{ $pick->outboundOrder?->customer?->nama ?? '—' }}</td>
                                     <td data-label="Order">{{ $pick->outboundOrder?->no ?? '—' }}</td>
-                                    <td data-label="Diambil"><time datetime="{{ $pick->picked_at->toIso8601String() }}">{{ $pick->picked_at->format('d/m/Y H:i') }}</time></td>
+                                    <td data-label="Diambil"><time datetime="{{ $pick->picked_at->toIso8601String() }}">{{ $pick->picked_at->format('d/m/Y H:i') }}</time><a class="kent-gateout-row-link" href="{{ \App\Filament\Pages\ScanGateOut::getUrl() }}" wire:navigate aria-label="Konfirmasi keluar cage {{ $pick->cage?->cage_id ?? 'ini' }}"><span aria-hidden="true">→</span></a></td>
                                 </tr>
                             @endforeach
                         </tbody>

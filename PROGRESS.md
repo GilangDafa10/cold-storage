@@ -2930,3 +2930,15 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   memeriksa ukuran 1440/768/390/320, buka/tutup dan Escape tanpa overflow
   atau error JavaScript. Hanya admin.css dibangun, cache Blade diperbarui;
   tidak ada perubahan data bisnis. Bukti/backup: /tmp/cold-gateout-compact-20261021/.
+
+## [x] Rapikan pengingat gate-out dan preview peletakan — 21 Oktober 2026
+
+- Header kolom pengingat Home disembunyikan secara visual; label semantik
+  tetap tersedia. Setiap waktu diambil memiliki panah menuju menu
+  Konfirmasi Keluar Gudang. Warna peringatan live dipertahankan.
+- Tiga tes widget lulus (15 assertion), CSS admin dibangun dan Blade dicache.
+- Mockup terpisah berisi tiga konsep Konfirmasi Peletakan desktop/mobile:
+  langkah terpandu, meja kerja, kartu tugas. Kamera/input manual serta foto
+  unggahan/contoh tersedia sebagai simulasi; foto bukti ditandai usulan
+  tambahan. Enam alur konsep × ukuran lolos browser QA. Belum mengubah
+  alur peletakan produksi; menunggu pilihan pemilik.
