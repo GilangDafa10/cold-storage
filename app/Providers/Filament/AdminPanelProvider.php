@@ -123,7 +123,7 @@ class AdminPanelProvider extends PanelProvider
             // bawaan tetap ada (bukan mepet ke tepi browser).
             ->maxContentWidth(MaxWidth::Full)
             // Native collapsible sidebar keeps navigation state and role filtering in Filament.
-            ->sidebarWidth('15rem')
+            ->sidebarWidth('13rem')
             ->collapsedSidebarWidth('7.5rem')
             ->sidebarCollapsibleOnDesktop()
             // Start with a closed drawer/compact rail only when there is no saved preference.

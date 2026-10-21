@@ -3009,3 +3009,13 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   satu karakter pertama nama, uppercase dan mendukung Unicode.
 - Nama/role dropdown serta avatar foto tetap. Empat contoh nama dicek,
   termasuk spasi awal dan huruf beraksen; cache Blade diperbarui.
+
+## [x] Sidebar terbuka lebih sempit — 22 Oktober 2026
+
+- Lebar expanded desktop/mobile turun 240px → 208px (13rem). Logo
+  menjadi 88px, ruang brand dan jarak menu disesuaikan. Rail tertutup
+  tetap 94px, toggle dan navigasi tetap menggunakan state Filament.
+- Browser QA memeriksa lebar 208px pada viewport 1440/1024/390,
+  buka/tutup dan rail 94px tanpa overflow. Empat suite frontend lulus.
+  Hanya admin.css dibangun, cache Blade diperbarui. Tidak ada migration
+  atau perubahan data bisnis. Bukti/backup: /tmp/kent-sidebar-compact-20261022/.
