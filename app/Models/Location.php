@@ -11,6 +11,24 @@ class Location extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $location): void {
+            if (! $location->isDirty('kapasitas')) {
+                return;
+            }
+            $occupied = $location->exists ? $location->occupyingCages()->count() : 0;
+            validator(['kapasitas' => $location->getAttributes()['kapasitas'] ?? null], [
+                'kapasitas' => ['nullable', 'integer', 'min:'.max(1, $occupied)],
+            ], [
+                'kapasitas.integer' => 'Kapasitas harus berupa jumlah cage bulat.',
+                'kapasitas.min' => $occupied > 0
+                    ? "Kapasitas tidak boleh kurang dari {$occupied} cage yang sedang menempati lokasi ini."
+                    : 'Kapasitas minimal 1 cage.',
+            ])->validate();
+        });
+    }
+
     protected $fillable = [
         'kode',
         'chamber',

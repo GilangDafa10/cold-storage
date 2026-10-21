@@ -142,6 +142,13 @@ class PendingGateOutBillingTest extends TestCase
         Livewire::test(ScanGateOut::class)->call('selectPending', $pick->id)
             ->set('actualExitAt', '2026-09-26T16:00')->set('exitReason', '')
             ->call('confirmActualExit')->assertHasErrors(['exitReason']);
+        foreach (['2026-09-25T16:00:00', '2026-10-20T12:00:00'] as $at) {
+            Livewire::test(ScanGateOut::class)->call('selectPending', $pick->id)
+                ->assertSee('Validasi menggunakan jam server.')
+                ->set('actualExitAt', $at)->set('exitReason', 'Verifikasi surat jalan asli')
+                ->call('confirmActualExit')->assertHasErrors(['actualExitAt'])
+                ->assertSet('selectedPickId', $pick->id);
+        }
         foreach ([['2026-09-26 16:00:00', '   ', 'exitReason'], ['2026-09-25 16:00:00', 'Verifikasi surat jalan asli', 'actualExitAt'], ['2026-10-20 12:00:00', 'Verifikasi surat jalan asli', 'actualExitAt']] as [$at, $reason, $field]) {
             try {
                 app(GateOutService::class)->execute('A-0003', $admin, Carbon::parse($at), $reason, $pick->id);

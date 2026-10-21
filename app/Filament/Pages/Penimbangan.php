@@ -214,14 +214,21 @@ class Penimbangan extends Page implements HasForms
                     ->autofocus()
                     // Revisi B1: ganti cage -> tare & alasan kembali ke bawaan
                     // jenis palet cage BARU (jangan bawa tare hasil edit cage lain).
-                    ->afterStateUpdated(function ($state, callable $set) {
+                    ->afterStateUpdated(function ($state, callable $set, TextInput $component) {
                         $default = $this->defaultTareFor($state);
                         $set('tare_kg', $default);
                         $set('tare_alasan', null);
+                        $component->getLivewire()->validateOnly($component->getStatePath());
                     })
                     // Revisi A3: aset Rusak/Perbaikan/terisi ditolak di form.
                     ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail) {
                         $asset = $this->resolveCageAsset($value);
+
+                        if (! $asset) {
+                            $fail('Kode Cage tidak ditemukan di Master Data Cage Asset.');
+
+                            return;
+                        }
 
                         if ($asset && ($pesan = app(CageLookupService::class)->canBeFilled($asset))) {
                             $fail($pesan);

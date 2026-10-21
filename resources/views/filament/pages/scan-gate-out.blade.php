@@ -40,7 +40,8 @@
                     @php($selectedPick=\App\Models\Pick::with(['cage.cageAsset','outboundOrder'])->find($selectedPickId))
                     <form wire:submit="confirmActualExit" class="wms-floor-form">
                         <h3>Waktu keluar sebenarnya · {{ $selectedPick?->cage?->cage_id }} · {{ $selectedPick?->outboundOrder?->no }}</h3>
-                        <label for="actual-exit-at">Tanggal dan jam keluar ({{ config('app.timezone') }})</label><input id="actual-exit-at" type="datetime-local" wire:model="actualExitAt" required class="wms-floor-input">
+                        <label for="actual-exit-at">Tanggal dan jam keluar ({{ config('app.timezone') }})</label><input id="actual-exit-at" type="datetime-local" step="1" min="{{ $selectedPick?->picked_at?->format('Y-m-d\TH:i:s') }}" wire:model="actualExitAt" required aria-describedby="actual-exit-help" class="wms-floor-input">
+                        <p id="actual-exit-help" class="wms-floor-help">Diambil {{ $selectedPick?->picked_at?->format('d/m/Y H:i:s') }}. Waktu keluar tidak boleh sebelum pengambilan atau melewati waktu sekarang. Validasi menggunakan jam server.</p>
                         @error('actualExitAt')<p class="wms-floor-error">{{ $message }}</p>@enderror
                         <label for="exit-reason">Alasan pencatatan terlambat</label><textarea id="exit-reason" wire:model="exitReason" required minlength="5" maxlength="1000" class="wms-floor-input"></textarea>
                         @error('exitReason')<p class="wms-floor-error">{{ $message }}</p>@enderror

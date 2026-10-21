@@ -76,10 +76,15 @@ class LocationResource extends Resource
                                 : 'Isi Kamar, Baris dan Kolom'),
                         Forms\Components\TextInput::make('kapasitas')
                             ->label('Kapasitas (cage)')
-                            ->helperText('Kosongkan = tidak dibatasi (boleh menampung cage berapa pun).')
+                            ->helperText(fn (?Location $record): string => 'Batas cage per titik lantai, contoh 10 atau 12. '.($record ? 'Saat ini terisi '.$record->occupyingCages()->count().' cage. ' : '').'Kosongkan = tidak dibatasi.')
                             ->placeholder('Tidak dibatasi')
                             ->numeric()
-                            ->minValue(1),
+                            ->integer()
+                            ->minValue(fn (?Location $record): int => max(1, $record?->occupyingCages()->count() ?? 0))
+                            ->validationMessages([
+                                'integer' => 'Kapasitas harus berupa jumlah cage bulat.',
+                                'min' => 'Kapasitas minimal 1 cage dan tidak boleh kurang dari jumlah cage yang sedang menempati lokasi ini.',
+                            ]),
                         Forms\Components\Select::make('status')
                             ->label('Ketersediaan Lokasi')
                             ->helperText('Status Kosong/Terisi dihitung otomatis. Pilih Tidak Dapat Digunakan untuk lokasi rusak atau dalam perbaikan.')

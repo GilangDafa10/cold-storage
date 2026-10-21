@@ -41,8 +41,11 @@ class GateOutService
             }
             $pick = $pending->first();
             $actual = $occurredAt?->copy() ?? now();
-            if ($actual->isFuture() || $actual->lt($pick->picked_at)) {
-                throw ValidationException::withMessages(['actualExitAt' => 'Waktu keluar harus sesudah pengambilan dan tidak boleh di masa depan.']);
+            if ($actual->isFuture()) {
+                throw ValidationException::withMessages(['actualExitAt' => 'Waktu keluar tidak boleh di masa depan. Gunakan waktu sekarang atau sebelumnya.']);
+            }
+            if ($actual->lt($pick->picked_at)) {
+                throw ValidationException::withMessages(['actualExitAt' => 'Waktu keluar tidak boleh sebelum waktu pengambilan: '.$pick->picked_at->format('d/m/Y H:i:s').'.']);
             }
             if ($occurredAt !== null && (mb_strlen(trim($reason ?? '')) < 5 || mb_strlen($reason ?? '') > 1000)) {
                 throw ValidationException::withMessages(['exitReason' => 'Isi alasan pencatatan terlambat minimal 5 dan maksimal 1000 karakter.']);

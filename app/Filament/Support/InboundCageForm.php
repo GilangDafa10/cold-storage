@@ -57,12 +57,18 @@ class InboundCageForm
                         ->required()
                         ->live(onBlur: true)
                         ->autofocus()
-                        ->afterStateUpdated(function ($state, callable $set): void {
+                        ->afterStateUpdated(function ($state, callable $set, TextInput $component): void {
                             $set('tare_kg', self::defaultTareFor($state));
                             $set('tare_alasan', null);
+                            $component->getLivewire()->validateOnly($component->getStatePath());
                         })
                         ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail): void {
                             $asset = self::resolveAsset($value);
+                            if (! $asset) {
+                                $fail('Kode Cage tidak ditemukan di Master Data Cage Asset.');
+
+                                return;
+                            }
                             if ($asset && ($message = app(CageLookupService::class)->canBeFilled($asset))) {
                                 $fail($message);
                             }

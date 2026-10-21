@@ -395,7 +395,7 @@ body :is(.fi-layout, .fi-modal-window) :is(.fi-ta-header-cell-label, .fi-ta-head
 /* Floor locations and gate-out reconciliation use the existing Kent palette. */
 .wms-floor-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 .wms-floor-select,.wms-floor-input { border:1px solid var(--wms-line); border-radius:12px; padding:12px; min-height:44px; max-width:100%; background:var(--wms-panel); color:var(--wms-ink); }
-.wms-floor-select { min-width:160px; padding-right:40px; }
+.wms-floor-select { min-width:160px; padding-right:40px; background-repeat:no-repeat; background-position:right 12px center; background-size:20px 20px; }
 .wms-floor-review { padding:18px 0; border-bottom:1px solid var(--wms-line); }
 .wms-floor-input { min-width:0; flex:1; }
 .wms-floor-link { color:var(--wms-brand); font-weight:600; padding:10px 0; display:inline-block; }

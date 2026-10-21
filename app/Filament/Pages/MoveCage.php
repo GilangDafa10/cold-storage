@@ -8,6 +8,7 @@ use App\Models\CageLocationMovement;
 use App\Models\Location;
 use App\Services\CageLookupService;
 use App\Services\FloorLocationService;
+use App\Services\StackAccessibilityService;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Collection;
@@ -67,6 +68,8 @@ class MoveCage extends Page
     {
         abort_unless(static::canAccess(), 403);
         $this->reset('cageId', 'destinationId', 'sourceLocationId');
+        unset($this->cage);
+        $this->resetValidation();
         $asset = app(CageLookupService::class)->findAsset(trim($this->barcode));
         $cage = $asset ? Cage::where('cage_asset_id', $asset->id)->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])->latest('id')->first() : null;
         if (! $cage) {
@@ -74,7 +77,16 @@ class MoveCage extends Page
 
             return;
         }
-        $this->resetValidation();
+        $access = app(StackAccessibilityService::class);
+        $stacks = $access->buildStacks(collect([$cage]));
+        if (! $access->isTop($cage, $stacks)) {
+            $blocker = $access->blocker($cage, $stacks);
+            $this->addError('barcode', $blocker
+                ? "Cage masih tertutup {$blocker->cage_id}. Pindahkan cage paling atas terlebih dahulu."
+                : 'Cage tidak berada pada tumpukan lokasi yang dapat dipindahkan.');
+
+            return;
+        }
         $this->cageId = $cage->id;
         $this->sourceLocationId = $cage->location_id;
     }

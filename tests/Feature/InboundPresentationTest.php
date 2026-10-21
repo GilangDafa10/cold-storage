@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\CageStatus;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\CageResource;
@@ -16,6 +17,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
+use App\Models\StockMovement;
 use App\Models\User;
 use Filament\Support\Enums\MaxWidth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -95,6 +97,35 @@ class InboundPresentationTest extends TestCase
             ->assertTableActionMounted('detailInbound')
             ->assertSee('Pelanggan UI')
             ->assertSee('Cetak Tanda Terima');
+    }
+
+    public function test_cage_code_is_validated_on_update_without_submitting_the_drawer(): void
+    {
+        $customer = Customer::create(['kode' => 'UI', 'nama' => 'Pelanggan UI']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'UI', 'deskripsi' => 'Produk UI', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Palet UI', 'letter_prefix' => 'U', 'tare_kg' => 20]);
+        $available = CageAsset::create(['kode' => 'U-0001', 'barcode' => 'U-0001', 'pallet_type_id' => $pallet->id]);
+        $occupied = CageAsset::create(['kode' => 'U-0002', 'barcode' => 'U-0002', 'pallet_type_id' => $pallet->id]);
+        Cage::create(['cage_asset_id' => $occupied->id, 'customer_id' => $customer->id, 'product_id' => $product->id,
+            'inbound_id' => $order->id, 'pallet_type_id' => $pallet->id, 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10,
+            'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100, 'lot_no' => 'UI', 'status' => CageStatus::PENDING, 'tgl_masuk' => today()]);
+
+        Livewire::test(CagesRelationManager::class, ['ownerRecord' => $order, 'pageClass' => EditInboundOrder::class])
+            ->mountTableAction('tambahCage')
+            ->set('mountedTableActionsData.0.cage_asset_kode', 'UNKNOWN-CAGE')
+            ->assertHasErrors(['mountedTableActionsData.0.cage_asset_kode'])
+            ->assertSee('Kode Cage tidak ditemukan di Master Data Cage Asset.')
+            ->set('mountedTableActionsData.0.cage_asset_kode', $occupied->kode)
+            ->assertHasErrors(['mountedTableActionsData.0.cage_asset_kode'])
+            ->assertSee('sedang terisi')
+            ->set('mountedTableActionsData.0.cage_asset_kode', $available->kode)
+            ->assertHasNoErrors()
+            ->assertSet('mountedTableActionsData.0.tare_kg', 20.0)
+            ->assertSee('Jenis Palet: Palet UI');
+
+        $this->assertSame(1, Cage::count());
+        $this->assertSame(0, StockMovement::count());
     }
 
     public function test_grouped_cage_drawer_keeps_tare_validation_and_records_the_same_weights(): void

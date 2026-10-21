@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Filament\Pages\MoveCage;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
+use App\Filament\Resources\LocationResource\Pages\EditLocation;
 use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -58,6 +59,63 @@ class FloorLocationWorkflowTest extends TestCase
         $this->assertSame(6, Location::count());
     }
 
+    public function test_capacity_can_be_edited_to_ten_or_twelve_but_not_below_occupancy(): void
+    {
+        $user = User::factory()->supervisor()->create();
+        $this->actingAs($user);
+        $location = $this->location(1, 12);
+        $service = app(FloorLocationService::class);
+        foreach (range(1, 3) as $i) {
+            $service->place($this->cage('QA-CAP-'.$i)->id, $location->id, $user);
+        }
+
+        $page = Livewire::test(EditLocation::class, ['record' => $location->id]);
+        foreach ([10, 12] as $capacity) {
+            $page->fillForm(['kapasitas' => $capacity])->call('save')->assertHasNoFormErrors();
+            $this->assertSame($capacity, $location->fresh()->kapasitas);
+        }
+        foreach ([2, 0, 10.5] as $capacity) {
+            $page->fillForm(['kapasitas' => $capacity])->call('save')->assertHasFormErrors(['kapasitas']);
+            $this->assertSame(12, $location->fresh()->kapasitas);
+        }
+        try {
+            $location->fresh()->update(['kapasitas' => 2]);
+            $this->fail('Capacity below occupancy must be rejected outside the form too');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('kapasitas', $e->errors());
+        }
+        $this->assertSame(12, $location->fresh()->kapasitas);
+    }
+
+    public function test_twelve_cage_capacity_rejects_thirteenth_putaway_and_move(): void
+    {
+        $user = User::factory()->supervisor()->create();
+        $this->actingAs($user);
+        $location = $this->location(1, 12);
+        $source = $this->location(2, 10);
+        $service = app(FloorLocationService::class);
+        foreach (range(1, 12) as $i) {
+            $service->place($this->cage('QA-FULL-'.$i)->id, $location->id, $user);
+        }
+        $pending = $this->cage('QA-THIRTEENTH');
+        try {
+            $service->place($pending->id, $location->id, $user);
+            $this->fail('Thirteenth cage must not fit');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('location-full', $e->getMessage());
+        }
+        $service->place($pending->id, $source->id, $user);
+        try {
+            $service->move($pending->fresh(), $location, $user, 'Uji tujuan penuh');
+            $this->fail('Move into full location must be rejected');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('destinationId', $e->errors());
+        }
+        $this->assertSame(12, $location->occupyingCages()->count());
+        $this->assertSame($source->id, $pending->fresh()->location_id);
+        $this->assertSame(12, $location->occupyingCages()->max('stack_position'));
+    }
+
     public function test_putaway_assigns_levels_and_move_preserves_stock_and_identity(): void
     {
         $user = User::factory()->supervisor()->create();
@@ -105,6 +163,37 @@ class FloorLocationWorkflowTest extends TestCase
         }
         $this->assertSame(0, CageLocationMovement::count());
         $this->assertSame($from->id, $a->fresh()->location_id);
+    }
+
+    public function test_move_search_rejects_lower_cage_and_clears_previous_selection(): void
+    {
+        $user = User::factory()->supervisor()->create();
+        $this->actingAs($user);
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $lower = $this->cage('QA-LOWER');
+        $upper = $this->cage('QA-UPPER');
+        $service = app(FloorLocationService::class);
+        $service->place($lower->id, $from->id, $user);
+        $service->place($upper->id, $from->id, $user);
+
+        Livewire::test(MoveCage::class)
+            ->set('barcode', 'QA-UPPER')->call('findCage')
+            ->assertHasNoErrors()->assertSet('cageId', $upper->id)
+            ->assertSeeHtml('id="move-destination"')
+            ->set('destinationId', $to->id)
+            ->set('barcode', 'QA-LOWER')->call('findCage')
+            ->assertHasErrors(['barcode'])
+            ->assertSee('Cage masih tertutup QA-UPPER.')
+            ->assertSet('cageId', null)->assertSet('sourceLocationId', null)
+            ->assertSet('destinationId', null)
+            ->assertDontSeeHtml('id="move-destination"')
+            ->set('barcode', 'QA-UPPER')->call('findCage')
+            ->assertHasNoErrors()->assertSet('cageId', $upper->id)
+            ->assertSeeHtml('id="move-destination"');
+
+        $this->assertSame($from->id, $lower->fresh()->location_id);
+        $this->assertSame(0, CageLocationMovement::count());
     }
 
     public function test_reserved_cage_cannot_move(): void
