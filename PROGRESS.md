@@ -3001,3 +3001,11 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   Reset tanpa overflow atau error JS. Hanya admin.css dibangun; cache
   Blade diperbarui. Tidak ada migration/perubahan data bisnis.
   Bukti/backup: /tmp/kent-cage-list-20261021/.
+
+## [x] Avatar memakai satu inisial nama — 21 Oktober 2026
+
+- Inisial topbar sebelumnya mengambil huruf pertama dari dua kata,
+  sehingga nama seperti Supervisor (Admin) menghasilkan S(. Kini cukup
+  satu karakter pertama nama, uppercase dan mendukung Unicode.
+- Nama/role dropdown serta avatar foto tetap. Empat contoh nama dicek,
+  termasuk spasi awal dan huruf beraksen; cache Blade diperbarui.
