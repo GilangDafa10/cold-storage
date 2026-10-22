@@ -3156,3 +3156,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Replaced Forklift header with Kent green band: logo, PT Kent Cold Storage / Forklift, notification bell and profile avatar. Connection and queue indicators hidden from header; existing bottom queue navigation and offline engine IDs retained.
 - Added accessible profile and notification popovers with Escape/outside dismissal. Profile shows authenticated operator username/name/device; notifications derive from actual tasks and pending local events, with per-user read state.
 - Built and published PDA-only assets; refreshed Blade cache. Isolated PDA/role checks: 126 tests, 318 assertions passed. Frontend: all four suites passed. QA and live browser checks passed at 320/390/768px, including profile data, notifications, no horizontal overflow or JS errors; no live warehouse mutations submitted.
+
+### 2026-10-22 — Reverse PDA header rounding
+- Made green header straight and rounded the white content sheet's upper corners instead, consistently across workspace panes.
+- Published rebuilt PDA assets and refreshed Blade cache. Live browser checks passed for profile/notifications and 320/390/768px without overflow or JS errors.
