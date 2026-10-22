@@ -3230,3 +3230,6 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Replaced the location tile wall with chamber/row/column selection drawn from available locations. Selection still uses the existing server validation and final save path, including required override reasons and capacity/concurrency checks. Added a guarded restart action and a physical-check checkbox before the desktop confirmation button.
 - Scoped presentation to the back-office putaway view; PDA views and shared camera decoder remain unchanged. Published rebuilt assets, refreshed Blade cache and restarted the web process.
 - Validation: isolated SQLite peletakan/scanner checks passed (49 tests, 219 assertions); role/PDA checks passed (112 tests, 250 assertions); all seven frontend suites passed. Browser QA exercised camera, chamber/row/column changes, override reason, final save and responsive fit down to 320px. Live verification uses no warehouse save actions.
+
+### 2026-10-22 — Center putaway history table
+- Centered every history body cell to match the existing centered column headings. Rebuilt and published assets; live browser checked computed alignment for all headers and cells.
