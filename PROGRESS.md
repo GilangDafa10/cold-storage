@@ -3236,3 +3236,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 
 ### 2026-10-22 — Remove duplicate room-map header action
 - Removed the Pindah Lokasi header action from Peta Kamar; retained the existing warehouse tab and its role-based access. PHP syntax check and live browser verification passed.
+
+### 2026-10-22 — Deploy refined location sidebar
+- Applied approved mint header, compact vertical stack, distinct level colors (1 blue, 2 orange, 3 purple), and white selected-cage/detail surfaces outlined in the selected level color. Kept top-to-bottom ordering without a redundant Paling atas label on level buttons.
+- Placed PDA/map-management links side by side as outlined buttons and defaulted the selection to the highest actual cage. Preserved real cage drawer actions, role-based links, occupancy and map controls.
+- Rebuilt/published assets and refreshed Blade cache. All seven frontend suites passed. Live browser verified three distinct level colors, matching borders and white fills, level selection/detail navigation, footer alignment and 320/390px fit without JS errors or warehouse data mutations.

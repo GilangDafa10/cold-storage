@@ -57,12 +57,12 @@
                 </section>
                 <div class="wms-room-sidebar">
                     <aside class="wms-room-detail" aria-label="Detail lokasi terpilih">
-                        <span class="wms-room-eyebrow">DETAIL LOKASI</span>
+                        <header class="wms-room-detail-header"><span class="wms-room-eyebrow">DETAIL LOKASI</span>
                         <h3 data-detail-title>Pilih titik lantai</h3>
-                        <p data-detail-help>Klik kode atau petak lokasi pada peta untuk melihat detail cage.</p>
+                        <p data-detail-help>Klik kode atau petak lokasi pada peta untuk melihat detail cage.</p></header>
                         <div data-detail-content hidden>
                             <div class="wms-room-summary"><span data-detail-tone></span><strong data-detail-count></strong></div>
-                            <h4 class="wms-room-stack-heading" data-stack-heading>Urutan tumpukan cage</h4>
+                            <h4 class="wms-room-stack-heading" data-stack-heading>Urutan tumpukan cage <span>Atas → bawah</span></h4>
                             <div class="wms-room-stack-preview" data-stack></div>
                             <p data-stack-empty class="wms-room-note" hidden>Lokasi ini kosong.</p>
                             <div data-selected-cage class="wms-room-selected-cage" hidden>

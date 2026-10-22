@@ -7,6 +7,8 @@ import { createCageGeometry, CAGE_STYLES } from './room-map-cage';
 import { PLAN, roomNumber, roomLabel, mapped, placeLocations } from './room-map-layout';
 
 const TONES = { empty: '#dce5ec', occupied: '#438566', full: '#d7a74d', blocked: '#b9565f' };
+const LEVEL_COLORS = ['#1674c8', '#c77510', '#8046c1', '#008a83', '#c43875', '#5465b6'];
+const levelColor = level => LEVEL_COLORS[(Math.max(1, Number(level) || 1) - 1) % LEVEL_COLORS.length];
 const LABELS = { empty: 'Kosong', occupied: 'Terisi', full: 'Penuh', blocked: 'Diblokir' };
 const node = (tag, text, className) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; };
 
@@ -216,7 +218,7 @@ class RoomMap extends HTMLElement {
             const stack = this.q('[data-stack]'); stack.replaceChildren();
             for (const level of [...location.levels].sort((a,b) => b-a).slice(0,12)) {
                 const cage = location.cages?.find(cage => cage.level === level);
-                const tile = node(cage ? 'button' : 'div', `Level ${level}`, 'wms-room-stack-tile'); tile.dataset.tone = location.tone;
+                const tile = node(cage ? 'button' : 'div', `Level ${level}`, 'wms-room-stack-tile'); tile.dataset.tone = location.tone; tile.style.setProperty('--level-color', levelColor(level));
                 if (cage) {
                     tile.type = 'button';
                     tile.dataset.cageId = cage.id;
@@ -231,7 +233,7 @@ class RoomMap extends HTMLElement {
         this.q('[data-open-detail]').hidden = !hasCages;
         this.q('[data-stack-empty]').hidden = !location || hasCages;
         this.q('[data-stack-heading]').hidden = !hasCages;
-        this.selectCage(this.selectedCageId);
+        this.selectCage(this.selectedCageId ?? [...(location?.cages || [])].sort((a,b) => b.level-a.level)[0]?.id);
         for (const label of this.querySelectorAll('[data-map-location]')) label.setAttribute('aria-pressed', String(Number(label.dataset.mapLocation) === location?.id));
         this.q('.wms-room-detail').classList.toggle('has-selection', !!location);
         this.floorMap.select(location?.id ?? null);
@@ -253,6 +255,7 @@ class RoomMap extends HTMLElement {
         this.selectedCageId = this.selected?.cages?.some(cage => cage.id === cageId) ? cageId : null;
         for (const button of this.querySelectorAll('[data-cage-id]')) button.setAttribute('aria-pressed', String(Number(button.dataset.cageId) === this.selectedCageId));
         const cage = this.selected?.cages?.find(cage => cage.id === this.selectedCageId);
+        this.q('.wms-room-detail').style.setProperty('--level-color', levelColor(cage?.level));
         this.q('[data-selected-cage]').hidden = !cage;
         this.q('[data-selected-cage-code]').textContent = cage?.code || '';
         this.q('[data-selected-cage-meta]').textContent = cage ? `Level ${cage.level || '—'}${cage.type ? ` · ${cage.type}` : ''}` : '';
