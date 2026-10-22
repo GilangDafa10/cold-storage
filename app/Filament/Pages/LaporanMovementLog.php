@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
+use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\StockMovementExporter;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -52,6 +53,7 @@ use Illuminate\Support\Carbon;
 class LaporanMovementLog extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
+    use InteractsWithReportLayout;
     use InteractsWithTable;
 
     public static function canAccess(): bool
@@ -129,7 +131,7 @@ class LaporanMovementLog extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Riwayat pergerakan')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
@@ -137,7 +139,7 @@ class LaporanMovementLog extends Page implements HasTable
             ->filtersFormWidth('2xl')
             ->filtersFormColumns(['default' => 1, 'sm' => 2])
             ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
-            ->query(fn () => static::reportQuery())
+            ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
             ->columns([
                 Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('cage.cage_id')->label('Cage Number')->fontFamily('mono')
@@ -157,14 +159,12 @@ class LaporanMovementLog extends Page implements HasTable
                         'OUT' => 'danger',
                         default => 'gray',
                     }),
-                Tables\Columns\TextColumn::make('dus')->label('Jumlah Dus')->numeric()->alignEnd()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('dus')->label('Jumlah Dus')->numeric()->alignEnd(),
                 // Review 3 S3 (2026-09-08): reviewer eksternal lihat kolom
                 // ini menampilkan "195,5" -- 2 desimal eksplisit (lihat
                 // AppServiceProvider::boot() untuk fix pemisah desimal koma
                 // vs titik-nya).
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat (kg)')->numeric(2)->alignEnd()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat (kg)')->numeric(2)->alignEnd(),
                 Tables\Columns\TextColumn::make('user.name')->label('User')->placeholder('—'),
                 Tables\Columns\TextColumn::make('referensi')
                     ->label('Referensi')
@@ -229,7 +229,7 @@ class LaporanMovementLog extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->exporter(StockMovementExporter::class)
-                    ->formats([ExportFormat::Xlsx]),
+                    ->formats(fn (array $arguments): array => [($arguments['format'] ?? 'xlsx') === 'csv' ? ExportFormat::Csv : ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
                     ->color('gray')

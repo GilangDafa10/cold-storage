@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
+use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\LocationOccupancyExporter;
 use App\Models\Location;
 use App\Support\LocationCode;
@@ -42,6 +43,7 @@ use Illuminate\Database\Eloquent\Builder;
 class LaporanOkupansi extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
+    use InteractsWithReportLayout;
     use InteractsWithTable;
 
     /**
@@ -90,22 +92,26 @@ class LaporanOkupansi extends Page implements HasTable
         return Location::query()->withCount(['occupyingCages']);
     }
 
-    /**
-     * Ringkasan di atas tabel — delegasi ke `Location::occupancySummary()`
-     * (satu sumber kebenaran, dipakai juga oleh Dashboard
-     * `OperationalOverviewWidget`), bukan hitungan terpisah di sini lagi.
-     *
-     * @return array{total: int, kosong: int, sebagian: int, penuh: int, persen: float}
-     */
+    /** Summary follows the full filtered table; blocked and unlimited rules match the dashboard. */
     public function getOccupancySummary(): array
     {
-        return Location::occupancySummary();
+        $locations = (clone $this->getFilteredTableQuery())->where('status', '!=', 'blocked')->get();
+        $bounded = $locations->filter(fn (Location $location) => ! $location->isUnlimited());
+        $capacity = $bounded->sum('kapasitas');
+
+        return [
+            'total' => $locations->count(),
+            'kosong' => $locations->where('occupying_cages_count', 0)->count(),
+            'penuh' => $locations->filter(fn (Location $location) => $location->isFull($location->occupying_cages_count))->count(),
+            'sebagian' => $locations->filter(fn (Location $location) => $location->occupying_cages_count > 0 && ! $location->isFull($location->occupying_cages_count))->count(),
+            'persen' => $capacity > 0 ? round($bounded->sum('occupying_cages_count') / $capacity * 100, 1) : 0.0,
+        ];
     }
 
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Kapasitas lokasi')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
@@ -113,7 +119,7 @@ class LaporanOkupansi extends Page implements HasTable
             ->filtersFormWidth('2xl')
             ->filtersFormColumns(['default' => 1, 'sm' => 2])
             ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
-            ->query(fn () => static::reportQuery())
+            ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
             ->columns([
                 Tables\Columns\TextColumn::make('kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Kode Lokasi')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('chamber')->label('Chamber')->sortable(),
@@ -124,10 +130,8 @@ class LaporanOkupansi extends Page implements HasTable
                     ->formatStateUsing(fn (string $state) => $state === 'blocked' ? 'Tidak Dapat Digunakan' : 'Dapat Digunakan')
                     ->badge()
                     ->color(fn (string $state) => $state === 'blocked' ? 'danger' : 'success'),
-                Tables\Columns\TextColumn::make('kapasitas')->label('Kapasitas')->numeric()->alignEnd()->placeholder('Tidak dibatasi')->sortable()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('occupying_cages_count')->label('Terpakai')->numeric()->alignEnd()->sortable()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('kapasitas')->label('Kapasitas')->numeric()->alignEnd()->placeholder('Tidak dibatasi')->sortable(),
+                Tables\Columns\TextColumn::make('occupying_cages_count')->label('Terpakai')->numeric()->alignEnd()->sortable(),
                 Tables\Columns\TextColumn::make('kosong')
                     ->label('Kosong')
                     ->state(fn (Location $record) => $record->sisaKapasitas($record->occupying_cages_count) ?? 'Tidak dibatasi')
@@ -164,7 +168,7 @@ class LaporanOkupansi extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->exporter(LocationOccupancyExporter::class)
-                    ->formats([ExportFormat::Xlsx]),
+                    ->formats(fn (array $arguments): array => [($arguments['format'] ?? 'xlsx') === 'csv' ? ExportFormat::Csv : ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
                     ->color('gray')

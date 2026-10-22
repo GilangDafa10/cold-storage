@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
+use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\InboundOrderExporter;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -39,6 +40,7 @@ use Illuminate\Database\Eloquent\Builder;
 class LaporanInbound extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
+    use InteractsWithReportLayout;
     use InteractsWithTable;
 
     public static function canAccess(): bool
@@ -86,7 +88,7 @@ class LaporanInbound extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Riwayat penerimaan')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
@@ -94,16 +96,13 @@ class LaporanInbound extends Page implements HasTable
             ->filtersFormWidth('2xl')
             ->filtersFormColumns(['default' => 1, 'sm' => 2])
             ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
-            ->query(fn () => static::reportQuery())
+            ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
             ->columns([
                 Tables\Columns\TextColumn::make('no')->label('No. Order')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
-                Tables\Columns\TextColumn::make('total_berat')->label('Berat Masuk (kg)')->numeric(2)->alignEnd()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('total_dus')->label('Dus Masuk')->numeric()->alignEnd()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('cages_count')->label('Jumlah Cage')->numeric()->alignEnd()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                Tables\Columns\TextColumn::make('total_berat')->label('Berat Masuk (kg)')->numeric(2)->alignEnd(),
+                Tables\Columns\TextColumn::make('total_dus')->label('Dus Masuk')->numeric()->alignEnd(),
+                Tables\Columns\TextColumn::make('cages_count')->label('Jumlah Cage')->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('status')
                     ->badge()
@@ -120,7 +119,6 @@ class LaporanInbound extends Page implements HasTable
                 Tables\Columns\TextColumn::make('container_no')->label('No. Container')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('asn_no')->label('No. ASN')->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->description('Total berat berasal dari histori penerimaan. Gunakan Kolom untuk detail supplier, container, dan ASN.')
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
@@ -158,7 +156,7 @@ class LaporanInbound extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->exporter(InboundOrderExporter::class)
-                    ->formats([ExportFormat::Xlsx]),
+                    ->formats(fn (array $arguments): array => [($arguments['format'] ?? 'xlsx') === 'csv' ? ExportFormat::Csv : ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
                     ->color('gray')

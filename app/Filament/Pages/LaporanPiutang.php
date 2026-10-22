@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
+use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\InvoiceExporter;
 use App\Models\Customer;
 use App\Models\Invoice;
@@ -33,6 +34,7 @@ use Illuminate\Database\Eloquent\Builder;
 class LaporanPiutang extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
+    use InteractsWithReportLayout;
     use InteractsWithTable;
 
     /**
@@ -84,7 +86,7 @@ class LaporanPiutang extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Invoice belum lunas')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
@@ -92,7 +94,7 @@ class LaporanPiutang extends Page implements HasTable
             ->filtersFormWidth('2xl')
             ->filtersFormColumns(['default' => 1, 'sm' => 2])
             ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
-            ->query(fn () => static::reportQuery())
+            ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
             ->columns([
                 Tables\Columns\TextColumn::make('no')
                     ->label('No. Invoice')
@@ -122,8 +124,7 @@ class LaporanPiutang extends Page implements HasTable
                     ->alignEnd()
                     ->weight('semibold')
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
-                    ->sortable()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total Piutang')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))),
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('umur_hari')
                     ->label('Umur Piutang (Hari)')
                     // Review 3 P2 (2026-09-08): dulu dihitung langsung dari
@@ -161,7 +162,7 @@ class LaporanPiutang extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->exporter(InvoiceExporter::class)
-                    ->formats([ExportFormat::Xlsx]),
+                    ->formats(fn (array $arguments): array => [($arguments['format'] ?? 'xlsx') === 'csv' ? ExportFormat::Csv : ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
                     ->color('gray')

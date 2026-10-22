@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
+use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\CageExporter;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Builder;
 class LaporanAgingStock extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
+    use InteractsWithReportLayout;
     use InteractsWithTable;
 
     /**
@@ -77,7 +79,7 @@ class LaporanAgingStock extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Umur simpan stok')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
@@ -85,7 +87,7 @@ class LaporanAgingStock extends Page implements HasTable
             ->filtersFormWidth('2xl')
             ->filtersFormColumns(['default' => 1, 'sm' => 2])
             ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
-            ->query(fn () => LaporanStockByLocation::reportQuery())
+            ->query(fn () => $this->reportPeriodQuery(LaporanStockByLocation::reportQuery()))
             ->columns([
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage Number')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
@@ -130,7 +132,7 @@ class LaporanAgingStock extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->exporter(CageExporter::class)
-                    ->formats([ExportFormat::Xlsx]),
+                    ->formats(fn (array $arguments): array => [($arguments['format'] ?? 'xlsx') === 'csv' ? ExportFormat::Csv : ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
                     ->color('gray')

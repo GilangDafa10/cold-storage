@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
+use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\PickExporter;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
@@ -31,6 +32,7 @@ use Illuminate\Database\Eloquent\Builder;
 class LaporanOutbound extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
+    use InteractsWithReportLayout;
     use InteractsWithTable;
 
     public static function canAccess(): bool
@@ -76,7 +78,7 @@ class LaporanOutbound extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Riwayat pengambilan')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
@@ -84,7 +86,7 @@ class LaporanOutbound extends Page implements HasTable
             ->filtersFormWidth('2xl')
             ->filtersFormColumns(['default' => 1, 'sm' => 2])
             ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
-            ->query(fn () => static::reportQuery())
+            ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
             ->columns([
                 Tables\Columns\TextColumn::make('outboundOrder.no')
                     ->label('No. Outbound Order')
@@ -107,13 +109,11 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('Produk'),
                 Tables\Columns\TextColumn::make('dus_aktual')
                     ->label('Dus Keluar')
-                    ->numeric()->alignEnd()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                    ->numeric()->alignEnd(),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg_keluar')
                     ->label('Berat Keluar (kg)')
-                    ->numeric(2)->alignEnd()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
+                    ->numeric(2)->alignEnd(),
                 Tables\Columns\TextColumn::make('picked_at')
                     ->label('Tgl Pengambilan')
                     ->dateTime('d/m/Y H:i')
@@ -180,7 +180,7 @@ class LaporanOutbound extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->exporter(PickExporter::class)
-                    ->formats([ExportFormat::Xlsx]),
+                    ->formats(fn (array $arguments): array => [($arguments['format'] ?? 'xlsx') === 'csv' ? ExportFormat::Csv : ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
                     ->color('gray')

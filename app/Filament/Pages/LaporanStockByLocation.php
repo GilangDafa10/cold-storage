@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\CageStatus;
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
+use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\CageExporter;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -36,6 +37,7 @@ use Illuminate\Support\Carbon;
 class LaporanStockByLocation extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
+    use InteractsWithReportLayout;
     use InteractsWithTable;
 
     /**
@@ -128,7 +130,7 @@ class LaporanStockByLocation extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Stok per lokasi')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
@@ -136,21 +138,18 @@ class LaporanStockByLocation extends Page implements HasTable
             ->filtersFormWidth('2xl')
             ->filtersFormColumns(['default' => 1, 'sm' => 2])
             ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
-            ->query(fn () => static::reportQuery())
+            ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
             ->columns([
-                Tables\Columns\TextColumn::make('product.kode')->label('SKU')->searchable(),
-                Tables\Columns\TextColumn::make('cage_id')->label('Cage')->fontFamily('mono')
+                Tables\Columns\TextColumn::make('cage_id')->label('Cage ID')->weight('bold')->color('primary')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
+                Tables\Columns\TextColumn::make('product.kode')->label('SKU')->searchable(),
                 Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi')->sortable(),
-                Tables\Columns\TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2)->alignEnd()->sortable()
-                    ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
-                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Saldo Fisik Tercatat (dus)')->numeric()->alignEnd()->sortable(),
+                Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Saldo Fisik Tercatat (dus)')->weight('bold')->numeric()->alignEnd()->sortable(),
                 Tables\Columns\TextColumn::make('reserved_dus')->label('Direservasi (dus)')
                     ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['reserved_dus'])->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('unreserved_dus')->label('Bebas Reservasi (dus)')
-                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_dus'])->numeric()->alignEnd(),
-                Tables\Columns\TextColumn::make('auto_pickable_dus')->label('Syarat Dasar Auto-pick (dus)')
-                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['auto_pickable_dus'])->numeric()->alignEnd(),
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_dus'])->weight('bold')->numeric()->alignEnd(),
+                Tables\Columns\TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2)->alignEnd()->sortable(),
                 Tables\Columns\TextColumn::make('stock_status')
                     ->label('Kondisi Stok')
                     ->badge()
@@ -160,11 +159,13 @@ class LaporanStockByLocation extends Page implements HasTable
                         'Damaged' => 'danger',
                         default => 'gray',
                     }),
-                Tables\Columns\TextColumn::make('expiry_date')->label('Kedaluwarsa')->date('d/m/Y')->toggleable(),
-                Tables\Columns\TextColumn::make('expiry_status')->label('Status Expiry')->wrap()
+                Tables\Columns\TextColumn::make('expiry_date')->label('Kedaluwarsa')->date('d/m/Y')->extraCellAttributes(fn (Cage $record): array => ['class' => app(StockEligibilityService::class)->isExpired($record) ? 'wms-report-expired' : ''])->color(fn (Cage $record) => app(StockEligibilityService::class)->isExpired($record) ? 'danger' : null)->toggleable(),
+                Tables\Columns\TextColumn::make('auto_pickable_dus')->label('Syarat Dasar Auto-pick (dus)')
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['auto_pickable_dus'])->numeric()->alignEnd(),
+                Tables\Columns\TextColumn::make('expiry_status')->label('Status Expiry')->wrap()->toggleable(isToggledHiddenByDefault: true)
                     ->state(fn (Cage $record) => app(StockEligibilityService::class)->expiryLabel($record))
                     ->color(fn (Cage $record) => app(StockEligibilityService::class)->isExpired($record) ? 'danger' : null),
-                Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->wrap()->sortable()->toggleable(),
+                Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->wrap()->toggleable(isToggledHiddenByDefault: true)->sortable(),
                 Tables\Columns\TextColumn::make('product.deskripsi')->label('Deskripsi')->wrap()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('product.pallet_denomination')->label('Isi Palet (dus)')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('nomor_code')->label('Code')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
@@ -173,7 +174,6 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('inboundOrder.tanggal')->label('Tanggal Dokumen')->date('d/m/Y')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('inboundOrder.asn_no')->label('No. ASN')->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->description(StockEligibilityService::REPORT_DEFINITION)
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
@@ -209,7 +209,7 @@ class LaporanStockByLocation extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->exporter(CageExporter::class)
-                    ->formats([ExportFormat::Xlsx]),
+                    ->formats(fn (array $arguments): array => [($arguments['format'] ?? 'xlsx') === 'csv' ? ExportFormat::Csv : ExportFormat::Xlsx]),
                 Tables\Actions\Action::make('exportPdf')
                     ->label('Export PDF')
                     ->color('gray')
