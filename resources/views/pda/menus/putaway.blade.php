@@ -1,14 +1,16 @@
-<div class="pd-online-menu">
+<div class="pd-online-menu pd-putaway-approved" x-data="{ list: 'waiting' }">
     @php($stage = ['cage' => 1, 'location' => 2, 'confirm' => 3][$step])
-    <div class="pd-page-heading"><h1>Peletakan</h1></div>
+    <div class="pd-putaway-title"><h1>Peletakan</h1><span>{{ $this->pendingCages->count() }} menunggu</span></div>
     <p class="pd-muted">Pindai cage, lalu tentukan lokasi penyimpanannya.</p>
-    <section class="pd-menu-card">
+    <section class="pd-putaway-scan">
+        @if($step !== 'cage')
         <div class="pd-menu-step"><span>{{ $stage }}</span><div><h2>{{ ['cage' => 'Pindai cage', 'location' => 'Tentukan lokasi', 'confirm' => 'Konfirmasi peletakan'][$step] }}</h2><p>{{ $step === 'confirm' ? 'Periksa cage dan tujuan sebelum menyimpan.' : 'Gunakan barcode/QR atau input manual.' }}</p></div></div>
+        @endif
         @if($this->scannedCage)
             <div class="pd-menu-summary"><strong>{{ $this->scannedCage->cage_id }}</strong><p>{{ $this->scannedCage->product->kode }} · {{ $this->scannedCage->jumlah_dus_awal }} dus</p><small>Lokasi disarankan</small><b>{{ \App\Support\LocationCode::html($this->suggestedLocation?->kode, 'Belum tersedia') }}</b></div>
         @endif
         @if($step !== 'confirm')
-            <div wire:key="pda-putaway-scanner-{{ $step }}"><x-barcode-scan-input :label="$step === 'cage' ? 'Barcode / QR cage' : 'Barcode / QR lokasi'" :status="$status" :message="$message" :fallback-expanded="true" :capture-first="$step === 'cage'" /></div>
+            <div wire:key="pda-putaway-scanner-{{ $step }}"><x-barcode-scan-input :label="$step === 'cage' ? 'Barcode / QR cage' : 'Barcode / QR lokasi'" :status="$status" :message="$message" :camera-tile="true" /></div>
             @if($step === 'location')<p class="pd-menu-hint">Pilih lokasi, lalu periksa ringkasan sebelum menekan Simpan.</p>@endif
         @else
             <div class="pd-menu-summary"><small>Lokasi tujuan</small><b>{{ \App\Support\LocationCode::html($this->scannedLocation?->kode) }}</b></div>
@@ -27,6 +29,7 @@
             <div class="pd-menu-locations">@forelse($this->availableLocations as $location)<button type="button" wire:key="pda-location-{{ $location->id }}" wire:click="pickLocation({{ $location->id }})" wire:loading.attr="disabled"><strong>{{ \App\Support\LocationCode::html($location->kode) }}</strong><small>{{ $location->id === $suggestedLocationId ? 'Disarankan · ' : '' }}{{ $location->sisaKapasitas($location->cages_count) === null ? 'Tanpa batas' : 'Sisa '.$location->sisaKapasitas($location->cages_count) }}</small></button>@empty<p class="pd-muted">Tidak ada lokasi tersedia.</p>@endforelse</div>
         </section>
     @endif
-    <details class="pd-menu-card" @if($step === 'cage') open @endif><summary>Menunggu peletakan <b>{{ $this->pendingCages->count() }}</b></summary><div class="pd-menu-list">@forelse($this->pendingCages as $row)<button type="button" class="pd-menu-row" wire:key="pda-pending-{{ $row['cage']->id }}" wire:click="selectCage(@js($row['cage']->cage_id))" wire:loading.attr="disabled"><span><strong>{{ $row['cage']->cage_id }}</strong><small>{{ $row['cage']->product->kode }} · {{ $row['cage']->tgl_masuk->format('d/m/Y') }}</small></span><span><b>{{ \App\Support\LocationCode::html($row['suggested']?->kode) }}</b><small>Saran lokasi →</small></span></button>@empty<p class="pd-muted">Tidak ada cage menunggu peletakan.</p>@endforelse</div></details>
-    <details class="pd-menu-card"><summary>Riwayat peletakan saya <b>{{ $this->recentPutaways->count() }}</b></summary><p class="pd-muted">Riwayat peletakan Anda dalam 3 hari terakhir.</p><div class="pd-menu-list">@forelse($this->recentPutaways as $row)<article class="pd-menu-row"><span><strong>{{ $row['cage_code'] }}</strong><small>{{ $row['at']->format('d/m/Y H:i') }}</small></span><span><b>{{ \App\Support\LocationCode::html($row['location_code']) }}</b><small>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : 'Tersimpan' }}</small></span></article>@empty<p class="pd-muted">Belum ada riwayat peletakan.</p>@endforelse</div></details>
+    <div class="pd-putaway-switch" role="tablist" aria-label="Daftar peletakan"><button type="button" role="tab" @click="list = 'waiting'" :aria-selected="list === 'waiting'">Menunggu <b>{{ $this->pendingCages->count() }}</b></button><button type="button" role="tab" @click="list = 'history'" :aria-selected="list === 'history'">Riwayat <b>{{ $this->recentPutaways->count() }}</b></button></div>
+    <section x-show="list === 'waiting'"><div class="pd-menu-list">@forelse($this->pendingCages as $row)<button type="button" class="pd-menu-row" wire:key="pda-pending-{{ $row['cage']->id }}" wire:click="selectCage(@js($row['cage']->cage_id))" wire:loading.attr="disabled"><span><strong>{{ $row['cage']->cage_id }}</strong><small>{{ $row['cage']->product->kode }} · {{ $row['cage']->tgl_masuk->format('d/m/Y') }}</small></span><span><b>{{ \App\Support\LocationCode::html($row['suggested']?->kode) }}</b><small>Saran lokasi →</small></span></button>@empty<p class="pd-muted">Tidak ada cage menunggu peletakan.</p>@endforelse</div></section>
+    <section x-show="list === 'history'" x-cloak><p class="pd-muted">Riwayat peletakan Anda dalam 3 hari terakhir.</p><div class="pd-menu-list">@forelse($this->recentPutaways as $row)<article class="pd-menu-row"><span><strong>{{ $row['cage_code'] }}</strong><small>{{ $row['at']->format('d/m/Y H:i') }}</small></span><span><b>{{ \App\Support\LocationCode::html($row['location_code']) }}</b><small>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : 'Tersimpan' }}</small></span></article>@empty<p class="pd-muted">Belum ada riwayat peletakan.</p>@endforelse</div></section>
 </div>

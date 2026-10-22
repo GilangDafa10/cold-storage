@@ -3195,3 +3195,9 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Remove shared header horizontal seam
 - Extended the sticky header's white curved edge by 2px to cover the compositor seam where it meets the white content sheet across all PDA tabs.
 - Rebuilt/published PDA assets. Live responsive menu/header/navigation checks passed; inspected the resulting screenshot and confirmed the edge is continuous without a horizontal divider.
+
+### 2026-10-22 — Deploy approved camera-first Peletakan
+- Applied approved queue layout with Menunggu/Riwayat pill switch, visible pending cages and compact saved history. Replaced initial scan form with dashed camera tile; manual/HID input is collapsed by default.
+- Added opt-in shared barcode scanner presentation: tapping opens the real camera directly, with flash capability detection and gallery decoding inside the full-screen scanner. Successful server confirmation closes the camera; error/pending states remain visible. Streams stop on close, page hide and backgrounding. Existing admin/SPV scanner presentation remains default.
+- Reused existing QR/Code128 decoding and backend scan/override/location validation. No migrations or changes to warehouse business rules.
+- Validation: isolated SQLite putaway/PDA suites passed (37 tests, 155 assertions); frontend suites passed including added supported/unsupported torch checks. QA browser verified real gallery QR decoding, server validation, camera stream lifecycle, switch/manual fallback and 320/390/768px fit. Live read-only camera/menu check passed without warehouse mutations. Published PDA assets and refreshed Blade cache.

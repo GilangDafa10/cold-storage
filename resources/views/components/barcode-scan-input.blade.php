@@ -33,6 +33,7 @@
     'message' => null,
     'fallbackExpanded' => false,
     'captureFirst' => false,
+    'cameraTile' => false,
 ])
 
 @once
@@ -49,8 +50,19 @@
 @endonce
 
 <div
+    data-camera-tile="{{ $cameraTile ? 'true' : 'false' }}"
     x-data="{
         destroyed: false,
+        cameraTile: false,
+        manualOpen: false,
+        torchAvailable: false,
+        torchOn: false,
+        async toggleTorch() {
+            const track = this.videoStream?.getVideoTracks()[0];
+            if (!track || !this.torchAvailable) return;
+            try { await track.applyConstraints({ advanced: [{ torch: !this.torchOn }] }); this.torchOn = !this.torchOn; }
+            catch { this.scanError = 'Flash tidak tersedia pada perangkat ini.'; }
+        },
         ownedTimers: new Set(),
         cameraFrame: null,
         cameraGeneration: 0,
@@ -77,7 +89,7 @@
             });
         },
         focusInput() {
-            if (!this.destroyed && !this.cameraOpen) this.$refs.scanInput?.focus({ preventScroll: true });
+            if (!this.destroyed && !this.cameraOpen && (!this.cameraTile || this.manualOpen)) this.$refs.scanInput?.focus({ preventScroll: true });
         },
         destroy() {
             this.destroyed = true;
@@ -176,6 +188,7 @@
             }
         },
         init() {
+            this.cameraTile = this.$el?.dataset.cameraTile === 'true';
             this.offline = !navigator.onLine;
             this.startEarlyKeyCapture();
         },
@@ -370,6 +383,8 @@
                     return;
                 }
                 this.videoStream = stream;
+                this.torchAvailable = Boolean(stream.getVideoTracks?.()?.[0]?.getCapabilities?.().torch);
+                this.torchOn = false;
                 this.$refs.videoEl.srcObject = this.videoStream;
                 await this.$refs.videoEl.play();
                 if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) return;
@@ -392,6 +407,8 @@
             cancelAnimationFrame(this.cameraFrame);
             this.cameraFrame = null;
             this.cameraOpen = false;
+            this.torchOn = false;
+            this.torchAvailable = false;
             this.scanning = false;
             if (this.videoStream) {
                 this.videoStream.getTracks().forEach(t => t.stop());
@@ -603,10 +620,13 @@
     }"
     @scan-fed-back.window="
         confirmed();
+        if (cameraTile && $event.detail.status === 'success') closeCamera();
         beep($event.detail.status === 'success');
         scanning = false;
         later(() => focusInput(), $event.detail.status === 'error' ? 1200 : 300);
     "
+    @pagehide.window="if(cameraTile) closeCamera()"
+    @visibilitychange.document="if(cameraTile && document.hidden) closeCamera()"
     @offline.window="offline = true"
     @online.window="offline = false"
 >
@@ -625,6 +645,9 @@
         di status idle TETAP class biasa karena itu TERBUKTI ada di
         compiled CSS (dicek juga).
     --}}
+    @if($cameraTile)
+        @include('components.pda-camera-scan-tile')
+    @else
     <div
         @class([
             'wms-scan-surface rounded-lg border-2 p-6 transition-colors duration-150',
@@ -891,4 +914,5 @@
             </p>
         @endif
     </div>
+    @endif
 </div>
