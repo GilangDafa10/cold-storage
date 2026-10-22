@@ -43,6 +43,14 @@ class InvoicePresentationTest extends TestCase
         $this->assertSame(['total' => 2, 'draft' => 0, 'terbit' => 2, 'lunas' => 0], $page->instance()->statusSummary);
         $page->searchTable('UI-0009');
         $this->assertSame(['total' => 1, 'draft' => 0, 'terbit' => 1, 'lunas' => 0], $page->instance()->statusSummary);
+        $page->call('removeTableFilters')->assertSet('tableSearch', '');
+        $this->assertSame(12, $page->instance()->statusSummary['total']);
+        $page->filterTable('belum_lunas', ['isActive' => 1]);
+        $this->assertSame(10, $page->instance()->statusSummary['total']);
+        $page->filterTable('status', 'lunas');
+        $this->assertSame(0, $page->instance()->statusSummary['total']);
+        $page->call('removeTableFilters');
+        $this->assertSame(12, $page->instance()->statusSummary['total']);
     }
 
     public function test_line_update_refreshes_totals_without_discarding_unsaved_dates(): void

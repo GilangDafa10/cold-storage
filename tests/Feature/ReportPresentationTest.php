@@ -40,8 +40,10 @@ class ReportPresentationTest extends TestCase
             ->searchTable('TIDAK-ADA-ORDER')
             ->assertSeeHtml('data-testid="report-result-count">0</strong>')
             ->assertSee('Tidak ada data sesuai pilihan')
-            ->searchTable('')
-            ->call('resetTableFiltersForm')
+            ->set('reportPeriod', 'quarter')
+            ->call('removeTableFilters')
+            ->assertSet('tableSearch', '')
+            ->assertSet('reportPeriod', 'quarter')
             ->assertSeeHtml('data-testid="report-result-count">30</strong>');
     }
 

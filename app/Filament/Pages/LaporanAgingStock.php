@@ -84,9 +84,7 @@ class LaporanAgingStock extends Page implements HasTable
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
             ->searchPlaceholder('Cari di laporan')
-            ->filtersFormWidth('2xl')
-            ->filtersFormColumns(['default' => 1, 'sm' => 2])
-            ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
+            ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(LaporanStockByLocation::reportQuery()))
             ->columns([
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage Number')->fontFamily('mono')

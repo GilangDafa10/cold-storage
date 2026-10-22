@@ -29,6 +29,24 @@ class KentTable extends Table
 
     private bool $usesRecordDrawer = true;
 
+    private bool $hasInlineFilters = false;
+
+    /** Reuse the filter schema in a single toolbar, without a second hidden form. */
+    public function inlineFilters(): static
+    {
+        $this->hasInlineFilters = true;
+
+        return $this->header(fn () => view('filament.tables.inline-filters'))
+            ->searchable(false)
+            ->deferFilters(false)
+            ->hiddenFilterIndicators();
+    }
+
+    public function isFilterable(): bool
+    {
+        return ! $this->hasInlineFilters && parent::isFilterable();
+    }
+
     public function withoutRecordDrawer(): static
     {
         $this->usesRecordDrawer = false;

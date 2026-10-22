@@ -24,3 +24,11 @@ body.wms-reports-screen .fi-ta-filter-indicators { font-size: var(--wms-text-sm)
 
 body.wms-reports-screen .fi-table-cell-cage-id .fi-ta-text-item-label { color: var(--wms-brand); font-weight: 700; }
 body.wms-reports-screen .wms-report-expired .fi-ta-text-item-label { color: var(--wms-status-danger-ink); }
+
+/* Stock by Location uses one bright blue room prefix in its location column. */
+body.wms-stock-location-report [class~="fi-table-cell-location.kode"] .wms-location-room { color: #0072e5 !important; }
+@media (min-width: 1024px) {
+    body.wms-reports-screen .wms-report-header { flex-wrap: nowrap; }
+    body.wms-reports-screen .wms-report-header > .fi-header { flex: 1; min-width: 0; }
+    body.wms-reports-screen .wms-report-controls { margin-inline-start: auto; flex-shrink: 0; flex-wrap: nowrap; }
+}

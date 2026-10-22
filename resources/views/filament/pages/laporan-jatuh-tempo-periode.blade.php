@@ -5,9 +5,10 @@
             <div><p class="wms-invoice-eyebrow">Pratinjau tanpa menyimpan</p><h2 class="wms-invoice-title">Pratinjau Tagihan — {{ \Illuminate\Support\Carbon::parse($bulan)->translatedFormat('F Y') }}</h2><p class="wms-invoice-note">Tinjau perkiraan baris baru dan kendala penagihan setiap pelanggan.</p></div>
             <div><p class="wms-invoice-note">Total perkiraan baris baru</p><p class="wms-invoice-amount">Rp {{ number_format($this->totalPerkiraan(), 0, ',', '.') }}</p></div>
         </div>
-        <div class="wms-workspace-toolbar">
+        <div class="wms-workspace-toolbar kent-billing-preview-filters">
             <div class="wms-workspace-label"><label for="invoice-preview-month">Bulan Tagihan</label><select id="invoice-preview-month" wire:model.live="bulan" class="wms-workspace-control">@foreach ($this->bulanOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></div>
             <div class="wms-workspace-label"><label for="invoice-preview-customer">Pelanggan</label><select id="invoice-preview-customer" wire:model.live="customerId" class="wms-workspace-control"><option value="">Semua pelanggan</option>@foreach ($this->customers as $customer)<option value="{{ $customer->id }}">{{ $customer->kode }} — {{ $customer->nama }}</option>@endforeach</select></div>
+            <x-filament::button color="gray" icon="heroicon-o-arrow-path" wire:click="resetPreviewFilters" wire:loading.attr="disabled">Reset</x-filament::button>
         </div>
         <p class="wms-invoice-note">Tidak ada data yang disimpan. Generate hanya untuk bulan yang sudah berakhir, berurutan dari bulan sebelumnya. Angka di sini mencakup baris baru, bukan keseluruhan nilai invoice yang sudah ada.</p>
     </section>

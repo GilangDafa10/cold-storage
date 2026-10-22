@@ -1,0 +1,49 @@
+/* Reports and invoices share the visible, labelled Activity Log toolbar. */
+.kent-inline-table-filters {
+    display: grid;
+    grid-template-columns: minmax(180px, 1.8fr) repeat(var(--kent-filter-count), minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 12px;
+    padding: 18px 20px;
+}
+.kent-inline-table-filters > *,
+.kent-inline-table-filter :is(.fi-fo-field-wrp, .fi-fo-select, .choices) { min-width: 0; }
+body .kent-inline-table-filters .fi-fo-field-wrp-label > span {
+    color: var(--wms-muted);
+    font: 400 12px/18px var(--wms-font-body);
+}
+body .kent-inline-table-filters .fi-input-wrp { min-height: 40px; border-radius: 12px; }
+body .kent-inline-table-filters :is(.fi-input, .fi-select-input),
+body .kent-inline-table-filters .fi-fo-select .choices__inner {
+    height: 40px;
+    min-height: 40px;
+    font-size: 13px;
+}
+body .kent-inline-table-filters .kent-inline-filter-reset {
+    min-height: 40px;
+    border-radius: 12px;
+    white-space: nowrap;
+}
+.kent-inline-table-filters .choices__list--single .choices__item {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.kent-billing-preview-filters { align-items: end; }
+@media (max-width: 1279px) {
+    .kent-inline-table-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .kent-inline-table-filters > .fi-ta-search-field { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+    .kent-inline-table-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; }
+    .kent-inline-table-filters > .kent-inline-filter-reset { grid-column: 1 / -1; }
+}
+@media (max-width: 479px) {
+    .kent-inline-table-filters { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px), (pointer: coarse) {
+    body .kent-inline-table-filters :is(.fi-input-wrp, .fi-input, .fi-select-input, .kent-inline-filter-reset),
+    body .kent-inline-table-filters .fi-fo-select .choices__inner { min-height: 44px; height: 44px; }
+    body .kent-inline-table-filters :is(.fi-input, .fi-select-input),
+    body .kent-inline-table-filters .fi-fo-select .choices__inner { font-size: 16px; }
+}

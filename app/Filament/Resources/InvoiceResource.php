@@ -244,6 +244,8 @@ class InvoiceResource extends Resource
     {
         return $table
             ->defaultSort('id', 'desc')
+            ->inlineFilters()
+            ->searchPlaceholder('Cari invoice, pelanggan, atau referensi')
             ->emptyStateHeading('Belum ada invoice sesuai pilihan')
             ->emptyStateDescription('Gunakan pratinjau untuk memeriksa tagihan, lalu generate invoice untuk bulan yang sudah berakhir.')
             ->columns([
@@ -328,6 +330,14 @@ class InvoiceResource extends Resource
                     ]),
                 Tables\Filters\Filter::make('belum_lunas')
                     ->label('Belum Lunas (Piutang)')
+                    ->form([
+                        Forms\Components\Select::make('isActive')
+                            ->label('Piutang')
+                            ->options([0 => 'Semua invoice', 1 => 'Belum lunas'])
+                            ->default(0)
+                            ->selectablePlaceholder(false),
+                    ])
+                    ->resetState(['isActive' => 0])
                     ->query(fn ($query) => $query->where('status', '!=', 'lunas')),
             ])
             ->actions([

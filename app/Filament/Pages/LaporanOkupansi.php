@@ -116,9 +116,7 @@ class LaporanOkupansi extends Page implements HasTable
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
             ->emptyStateIcon('heroicon-o-document-magnifying-glass')
             ->searchPlaceholder('Cari di laporan')
-            ->filtersFormWidth('2xl')
-            ->filtersFormColumns(['default' => 1, 'sm' => 2])
-            ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
+            ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
             ->columns([
                 Tables\Columns\TextColumn::make('kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Kode Lokasi')->searchable()->sortable(),

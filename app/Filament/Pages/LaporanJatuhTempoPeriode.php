@@ -76,6 +76,12 @@ class LaporanJatuhTempoPeriode extends Page
         $this->bulan = now()->startOfMonth()->toDateString();
     }
 
+    public function resetPreviewFilters(): void
+    {
+        $this->bulan = now()->startOfMonth()->toDateString();
+        $this->customerId = null;
+    }
+
     /** @return array<string, string> */
     #[Computed]
     public function bulanOptions(): array
