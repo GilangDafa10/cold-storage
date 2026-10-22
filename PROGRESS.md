@@ -3172,3 +3172,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Kent green navigation with glass active menu
 - Set bottom navigation background to Kent green. Active menu uses the scan button's translucent white surface, subtle border and 7px backdrop blur; labels stay below icons.
 - Published PDA assets and passed live browser checks at 320/390/768px without overflow or JS errors.
+
+### 2026-10-22 — Match Forklift typography to admin/SPV
+- Confirmed admin panel uses Inter. Replaced Forklift display font with existing local Inter throughout and enlarged “Siap ambil tugas?” from 22px to 28px (26px on narrow phones), with semibold emphasis.
+- Published PDA assets; live browser checks passed at 320/390/768px with functioning profile/notifications, no overflow or JS errors.
