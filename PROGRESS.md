@@ -3164,3 +3164,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Remove green bottom strip on Forklift workspace
 - Restored neutral white workspace background through bottom navigation area; green remains in header and controls, with white sheet's rounded upper corners preserved.
 - Published PDA asset rebuild. Live browser checks passed at 320/390/768px with functioning popovers and no overflow or JS errors.
+
+### 2026-10-22 — White bottom navigation with green active action
+- Corrected the navigation tray itself to white, muted inactive labels/icons and Kent green fill only on the active action. Labels remain below icons.
+- Published rebuilt assets; live responsive browser checks passed at 320/390/768px without JS errors or horizontal overflow.

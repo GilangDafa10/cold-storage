@@ -6,3 +6,5 @@
 
 /* White content sheet rounds into the straight green header. */
 #pda-app[data-forklift]{background:#f7f8fa}.pd-header{border-radius:0;margin-bottom:0;padding-bottom:38px;background:linear-gradient(#07543e,#07543e);box-shadow:0 18px 0 #07543e}.pd-content-sheet{position:relative;min-height:calc(100dvh - 95px);margin-top:-18px;padding-top:28px;padding-bottom:20px;border-radius:24px 24px 0 0;background:#f7f8fa}@media(max-width:379px){.pd-header{padding-bottom:36px}.pd-content-sheet{border-radius:22px 22px 0 0;padding-top:24px}}
+/* White navigation tray with only the current action filled Kent green. */
+.pd-nav{background:#fff;color:#758579;border:1px solid #e2e8e0;padding:7px;gap:3px}.pd-nav button,.pd-nav a{color:#758579!important;border-radius:20px;min-height:54px;padding:7px 0!important}.pd-nav [aria-current=page]{background:#07543e;color:#fff!important}
