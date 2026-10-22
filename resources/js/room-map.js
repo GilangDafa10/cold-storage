@@ -166,9 +166,11 @@ class RoomMap extends HTMLElement {
     }
 
     updateBackButton() {
-        this.q('[data-map-back]').hidden = this.mode !== '3d' || !this.selectedRoom;
-        this.q('[data-map-back-label]').textContent = this.locationFocused && (this.selected || this.focusedRow)
+        this.q('[data-map-back]').hidden = this.mode !== '3d' || !this.selectedRoom || !this.locationFocused || !(this.selected || this.focusedRow);
+        const label = this.locationFocused && (this.selected || this.focusedRow)
             ? `Kembali ke ${roomLabel(this.selected?.room || this.selectedRoom)}` : 'Lihat Semua Kamar';
+        this.q('[data-map-back-label]').textContent = label;
+        this.q('[data-map-back]').setAttribute('aria-label', label);
     }
 
     updateViews() {

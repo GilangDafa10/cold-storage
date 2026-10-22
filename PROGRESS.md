@@ -3215,3 +3215,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Vibrant room digits in location codes
 - Increased shared room accent saturation for location-code first segments: blue #006fe6, green #008a36, purple #7c25d9, orange #c76000, teal #008f83 and pink #d12772. Updated unknown-room fallback consistently in PHP/JS; preserved soft floor fills and red row / black column segments.
 - Published full rebuilt assets and refreshed Blade cache. PHP location formatting checks passed (3 tests, 37 assertions); all 42 frontend checks passed. Live browser verified computed room digit colors in the cage table with no JS/server errors and no business mutations.
+
+### 2026-10-22 — Align room-map controls in the map viewport
+- Moved zoom in/out, reset and fullscreen into the map's top overlay aligned with the left back button. Converted the separate all-rooms text action into the fifth icon button in the right group.
+- Left back appears only for row/location focus, avoiding a duplicate all-rooms action. Added its dynamic accessible label; on narrow screens its icon remains while all five right actions stay aligned without overlap.
+- Published rebuilt assets and refreshed Blade cache. Frontend suites passed. QA and live browser checks verified alignment, exactly five right controls, all-rooms navigation, zoom/reset/fullscreen and 320/390px layout with no JS errors.

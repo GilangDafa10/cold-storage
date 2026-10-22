@@ -219,3 +219,16 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 .wms-room-selected-cage strong { color: var(--wms-brand); font-size: 14px; }
 .wms-room-selected-cage span { color: var(--wms-muted); font-size: 12px; line-height: 1.6; }
 .wms-room-detail :is([data-selected-cage], [data-open-detail], [data-stack-heading])[hidden] { display: none; }
+
+/* Shared in-map toolbar: back on the left, five view actions on the right. */
+.wms-room-stage>.wms-room-toolbar { position:absolute; top:16px; left:16px; right:16px; z-index:5; padding:0; border:0; gap:12px; flex-direction:row; flex-wrap:nowrap; align-items:center; pointer-events:none; }
+.wms-room-stage>.wms-room-toolbar .wms-room-back { position:static; max-width:none; min-width:0; flex-shrink:1; margin:0; pointer-events:auto; }
+.wms-room-stage>.wms-room-toolbar .wms-room-tools { margin-left:auto; width:auto; flex-shrink:0; justify-content:flex-end; gap:6px; pointer-events:auto; }
+.wms-room-stage>.wms-room-toolbar .wms-room-tools>button { background:var(--wms-panel); width:44px; min-width:44px; height:44px; }
+@media(max-width:639px) {
+    .wms-room-stage>.wms-room-toolbar { top:12px; left:12px; right:12px; gap:8px; }
+    .wms-room-stage>.wms-room-toolbar .wms-room-back { padding:8px; min-width:36px; min-height:40px; justify-content:center; }
+    .wms-room-stage>.wms-room-toolbar .wms-room-back span { display:none; }
+    .wms-room-stage>.wms-room-toolbar .wms-room-tools { gap:4px; }
+    .wms-room-stage>.wms-room-toolbar .wms-room-tools>button { width:36px; min-width:36px; height:40px; }
+}
