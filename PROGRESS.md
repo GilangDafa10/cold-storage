@@ -3084,3 +3084,14 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   preview tanpa aksi tambah dan form Tambah Cage pada edit tetap terbuka.
   Empat suite frontend lulus. Hanya CSS admin/Blade diperbarui; data bisnis
   tidak diubah. Bukti/backup: /tmp/kent-cage-inline-20261022/.
+
+## [x] Drawer tanda terima: header hijau dan footer berwarna — 22 Oktober 2026
+
+- Header hijau lembut mengikuti drawer inbound. Unduh (biru), Cetak
+  (oranye), Kembali (hijau) dipindahkan ke satu footer tetap, tanpa tombol
+  duplikat di atas dokumen. Preview label cage tetap memakai kontrol lama.
+- PDF dan isi cetak tetap sama; Kembali membuka kembali drawer order.
+- 14 tes / 200 assertions lulus pada SQLite terisolasi; empat suite frontend
+  lulus. Browser 1440/390/320 memeriksa header, urutan footer, fungsi cetak,
+  kembali ke order dan tanpa overflow. Asset admin dan cache Blade diperbarui.
+- Backup dan bukti: /tmp/kent-receipt-drawer-20261022/.

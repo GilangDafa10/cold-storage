@@ -154,3 +154,15 @@ body .kent-order-cage-actions .fi-btn-icon { width: 15px; height: 15px; }
 .kent-order-cage-info > span:not([aria-hidden]), .kent-order-cage-position { white-space: nowrap; }
 .kent-order-cage-position { font: 600 12px/19px var(--wms-font-body); color: var(--wms-ink); }
 .kent-order-cage-meta { flex-shrink: 0; }
+/* Receipt drawer: green header with download / print / back in one footer. */
+body .fi-modal .fi-modal-window.kent-receipt-drawer .fi-modal-header { padding: 16px; background: #e5f0e9; }
+body .fi-modal .fi-modal-window.kent-receipt-drawer .fi-modal-header .fi-modal-heading { color: #07543e; }
+body .fi-modal .fi-modal-window.kent-receipt-drawer .fi-modal-content { padding: 12px 10px; }
+body .fi-modal .fi-modal-window.kent-receipt-drawer .fi-modal-footer { padding: 10px; }
+body .kent-receipt-drawer .fi-modal-footer-actions { display: flex; flex-wrap: nowrap; gap: 8px; }
+body .kent-receipt-drawer .fi-modal-footer-actions > .fi-btn { flex: 1 1 0; min-width: 0; width: auto; }
+body .kent-receipt-drawer .kent-receipt-download { background: #2374c9; color: white; }
+body .kent-receipt-drawer .kent-receipt-print { background: #ed9d2c; color: #51330a; }
+body .kent-receipt-drawer .kent-receipt-back { background: #07543e; color: white; }
+body .kent-receipt-drawer .kent-receipt-download .fi-btn-icon, body .kent-receipt-drawer .kent-receipt-back .fi-btn-icon { color: white; }
+body .kent-receipt-drawer .kent-receipt-print .fi-btn-icon { color: #51330a; }

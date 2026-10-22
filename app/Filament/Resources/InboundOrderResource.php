@@ -12,6 +12,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Setting;
 use App\Services\CreateInboundCage;
+use Filament\Actions\StaticAction;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Infolists\Components\Section;
@@ -200,11 +201,22 @@ class InboundOrderResource extends Resource
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
             ->modalHeading('Tanda terima')
             ->modalDescription(fn (InboundOrder $record): string => $record->no)
-            ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-document-drawer'])
-            ->modalSubmitAction(false)->modalCancelActionLabel('Kembali ke order')
+            ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-document-drawer kent-receipt-drawer'])
+            ->modalSubmitAction(false)->modalCancelActionLabel('Kembali')
+            ->modalFooterActions(fn ($action, InboundOrder $record): array => [
+                StaticAction::make('unduhReceipt')->label('Unduh')->button()
+                    ->icon('heroicon-o-arrow-down-tray')->url(route('inbound-orders.receipt', $record))
+                    ->extraAttributes(['class' => 'kent-receipt-download', 'download' => '']),
+                StaticAction::make('printReceipt')->label('Cetak')->button()
+                    ->icon('heroicon-o-printer')
+                    ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()')
+                    ->extraAttributes(['class' => 'kent-receipt-print']),
+                $action->getModalCancelAction()->color('success')->extraAttributes(['class' => 'kent-receipt-back']),
+            ])
             ->modalContent(fn (InboundOrder $record) => view('filament.inbound.document-preview', [
                 'documentUrl' => route('inbound-orders.receipt', $record),
                 'documentTitle' => 'Tanda terima '.$record->no,
+                'footerControls' => true,
                 'documentHtml' => view('pdf.tanda-terima', [
                     'order' => $record->load(['customer', 'cages' => fn ($query) => $query->withInboundWeight()->with(['product', 'cageAsset'])]),
                     'lembar' => Setting::current()->lembarFor('tanda_terima'),

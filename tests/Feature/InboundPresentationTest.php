@@ -198,7 +198,8 @@ class InboundPresentationTest extends TestCase
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
         $page = Livewire::test(ListInboundOrders::class)
             ->mountTableAction(['detailInbound', 'cetakTandaTerima'], $order)
-            ->assertNoRedirect()->assertSee('Unduh PDF')->assertSee('Cetak')
+            ->assertNoRedirect()->assertSee('Unduh')->assertSee('Cetak')->assertSee('Kembali')
+            ->assertSee('kent-receipt-drawer')->assertDontSee('wms-inbound-document-actions')
             ->assertSee('Identitas perusahaan belum diisi')->assertSee('srcdoc=', false)
             ->assertSee('data:image/png;base64,', false);
         $this->assertNull($page->instance()->getMountedTableAction()->getUrl());

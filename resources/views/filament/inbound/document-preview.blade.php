@@ -13,6 +13,7 @@
             <p>{{ \App\Filament\Support\CompanyIdentityWarning::modalDescription() }}</p>
         </div>
     @endif
+    @unless ($footerControls ?? false)
     <div class="wms-inbound-document-actions">
         <x-filament::button color="gray" tag="a" :href="$documentUrl" :spa-mode="false" download icon="heroicon-o-arrow-down-tray">
             Unduh PDF
@@ -21,6 +22,7 @@
             Cetak
         </x-filament::button>
     </div>
+    @endunless
     <iframe
         x-ref="documentFrame"
         class="wms-inbound-document-frame"
