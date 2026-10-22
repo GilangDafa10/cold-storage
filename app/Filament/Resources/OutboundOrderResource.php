@@ -245,12 +245,6 @@ class OutboundOrderResource extends Resource
                 Tables\Columns\TextColumn::make('tujuan')
                     ->alignLeft()
                     ->wrap()
-                    ->formatStateUsing(function (?string $state): HtmlString {
-                        $parts = preg_split('/\s+[-–—]\s+/u', $state ?? '', 2);
-
-                        return new HtmlString('<strong>'.e($parts[0]).'</strong>'.(isset($parts[1]) ? ' - '.e($parts[1]) : ''));
-                    })
-                    ->tooltip(fn (OutboundOrder $record): ?string => $record->tujuan)
                     ->toggleable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('no_kendaraan')

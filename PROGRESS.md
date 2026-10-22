@@ -3254,3 +3254,6 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Replaced desktop movement history cards with a mint-header table: date, Cage ID, level change, source→destination location, reason, operator and time. Added case-insensitive cage/location/reason search, operator/date filters, reset and 20-row pagination.
 - Kept the original PDA history collection and movement business flow intact. New audit queries retain operator visibility restrictions; invalid date filters yield no results rather than a database error.
 - Validation: isolated SQLite floor/PDA tests passed (36 tests, 284 assertions), including filter/reset/visibility coverage; case-insensitive search check passed separately. Frontend checks passed. Live browser verified populated table, search/no-results, operator/date/reset and 320/390px fit without submitting movements. Published assets, refreshed Blade cache and restarted the web process.
+
+### 2026-10-22 — Simplify outbound destination text
+- Removed the redundant destination tooltip and bold city formatting; kept destination left aligned, wrapped and searchable. Refreshed Blade cache/restarted web. PHP syntax and live browser checks confirmed regular text with no tooltip markup.
