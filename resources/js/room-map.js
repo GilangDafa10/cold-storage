@@ -1,5 +1,5 @@
 import '../css/wms/pages/room-map.css';
-import { placeLabel } from './room-map-labels';
+import { placeLabel, overlaps } from './room-map-labels';
 import { RoomMap2D } from './room-map-2d';
 import { searchMap } from './room-map-search';
 import { createCageGeometry, CAGE_STYLES } from './room-map-cage';
@@ -52,7 +52,7 @@ class RoomMap extends HTMLElement {
         });
         on(this.q('[data-open-detail]'), 'click', () => this.openDetail());
         on(this.q('[data-map-back]'), 'click', () => {
-            this.chooseRoom(this.locationFocused && this.selected ? this.selected.room : '');
+            this.chooseRoom(this.locationFocused ? (this.selected?.room || this.selectedRoom) : '');
             if (this.q('[data-map-back]').hidden) this.q('[data-room-select]').focus({preventScroll:true});
         });
         this.setMode(this.mode);
@@ -162,8 +162,8 @@ class RoomMap extends HTMLElement {
 
     updateBackButton() {
         this.q('[data-map-back]').hidden = this.mode !== '3d' || !this.selectedRoom;
-        this.q('[data-map-back-label]').textContent = this.locationFocused && this.selected
-            ? `Kembali ke ${roomLabel(this.selected.room)}` : 'Lihat Semua Kamar';
+        this.q('[data-map-back-label]').textContent = this.locationFocused && (this.selected || this.focusedRow)
+            ? `Kembali ke ${roomLabel(this.selected?.room || this.selectedRoom)}` : 'Lihat Semua Kamar';
     }
 
     updateViews() {
@@ -190,6 +190,7 @@ class RoomMap extends HTMLElement {
     }
 
     selectLocation(location, { focus = true } = {}) {
+        if (focus) this.focusedRow = null;
         if (location && focus && this.mode === '3d' && this.selectedRoom !== location.room) {
             this.chooseRoom(location.room);
             this.selectLocation(location);
@@ -390,10 +391,11 @@ class RoomMap extends HTMLElement {
         const T=this.THREE; this.clearScene(); this.pickables=[]; this.points=[];
         this.scene.add(new T.HemisphereLight(0xffffff,0x9aafc5,1.8)); const sun=new T.DirectionalLight(0xfff7e8,2.4); sun.position.set(-30,100,60); sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-100,right:100,top:100,bottom:-100,near:1,far:300});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;this.scene.add(sun);
         const box=(x,y,z,w,h,d,color)=>{const mesh=new T.Mesh(new this.RoundedBoxGeometry(w,h,d,3,Math.min(.18,h*.2,w*.04,d*.04)),new T.MeshStandardMaterial({color,roughness:.65}));mesh.position.set(x,y,z);mesh.receiveShadow=true;mesh.castShadow=h>1;this.scene.add(mesh);return mesh;};
-        const label=(text,x,y,z,width,color='#07513d')=>{
-            const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const c=canvas.getContext('2d');c.fillStyle=color;c.beginPath();c.roundRect(0,0,512,96,18);c.fill();c.fillStyle='#fff';c.font='600 44px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,256,50,490);
+        const label=(text,x,y,z,width,color='#07513d',subtitle='')=>{
+            const canvas=document.createElement('canvas');canvas.width=512;canvas.height=subtitle?144:96;const c=canvas.getContext('2d');c.fillStyle=color;c.beginPath();c.roundRect(0,0,512,canvas.height,18);c.fill();c.fillStyle='#fff';c.font='600 44px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,256,50,490);
+            if(subtitle){c.font='400 29px sans-serif';c.fillText(subtitle,256,108,490);}
             const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
-            const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false}));sprite.position.set(x,y,z);sprite.scale.set(width,width*96/512,1);sprite.renderOrder=2;this.scene.add(sprite);
+            const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false}));sprite.position.set(x,y,z);sprite.scale.set(width,width*canvas.height/512,1);sprite.renderOrder=2;this.scene.add(sprite);
         };
         let rooms;
         if(this.selectedRoom){const physical=PLAN.find(r=>r.number===roomNumber(this.selectedRoom));rooms=[{...(physical||{x:0,z:0,width:36,depth:28}),key:this.selectedRoom}];}
@@ -436,7 +438,8 @@ class RoomMap extends HTMLElement {
             box(room.x+room.width/2,.7,room.z,.4,1.2,room.depth,'#e0e9f0');
             const front=room.z+room.depth/2;box(room.x-room.width*.3,.7,front,room.width*.4,1.2,.4,'#e0e9f0');box(room.x+room.width*.3,.7,front,room.width*.4,1.2,.4,'#e0e9f0');
             box(room.x,.1+wallHeight,room.z-room.depth/2,room.width,.16,.5,accent);
-            label(roomLabel(room.key),room.x,wallHeight+1.2,room.z-room.depth/2+2.5,Math.min(room.width*.7,18),accent);
+            label(roomLabel(room.key),room.x,wallHeight+1.2,room.z-room.depth/2+2.5,Math.min(room.width*.7,18),accent,
+                this.selectedRoom?'':`${locations.length} lokasi · ${locations.filter(location=>location.count>0).length} terisi`);
             this.points.push(...placeLocations(locations,room));
             if(!locations.some(mapped))label(locations.length ? 'Koordinat belum diisi' : 'Belum ada lokasi',room.x,.4,room.z,Math.min(room.width*.65,17),'#70869c');
         }
@@ -530,6 +533,52 @@ class RoomMap extends HTMLElement {
             const leader = node('span', undefined, 'wms-room-label-leader'); leader.hidden = true; container.append(leader);
             this.mapLabels.push({ button, point, leader });
         }
+        const rows=this.q('[data-row-labels]');rows.replaceChildren();this.rowLabels=[];
+        const groups=new Map();
+        for(const point of this.points){const key=`${point.location.room}:${point.location.row}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(point);}
+        for(const points of groups.values()){
+            points.sort((a,b)=>a.location.column-b.location.column);
+            const first=points[0],last=points[points.length-1],row=String(first.location.row).padStart(2,'0');
+            const range=`Kolom ${String(first.location.column).padStart(2,'0')}–${String(last.location.column).padStart(2,'0')}`;
+            const button=node('button',undefined,'wms-room-row-label');button.type='button';button.dataset.mapRow=first.location.row;
+            button.setAttribute('aria-label',`Lihat Baris ${row}, ${range}, ${roomLabel(first.location.room)}`);
+            button.append(node('strong',`Baris ${row} →`),node('span',`${range} · ${points.length} lokasi`));
+            button.addEventListener('click',()=>this.focusRow(first.location.room,first.location.row));rows.append(button);
+            this.rowLabels.push({button,room:first.location.room,row:first.location.row,points});
+        }
+    }
+
+    focusRow(room,row) {
+        if(this.selectedRoom!==room)this.chooseRoom(room);
+        this.selectLocation(null);
+        const points=this.points.filter(point=>point.location.room===room&&point.location.row===row);
+        if(!this.ready||!points.length)return;
+        const T=this.THREE,bounds=new T.Box3();
+        for(const point of points){const size=point.size,height=Math.max(2,...point.location.levels.map(level=>level*size*.7+.6));bounds.expandByPoint(new T.Vector3(point.x-size,0,point.z-size));bounds.expandByPoint(new T.Vector3(point.x+size,height,point.z+size));}
+        this.focusedRow=row;this.locationFocused=true;this.updateRoomLabels();this.updateBackButton();
+        this.q('[data-detail-title]').textContent=`Baris ${String(row).padStart(2,'0')}`;
+        this.q('[data-detail-help]').textContent=`${roomLabel(room)} · ${points.length} lokasi. Pilih petak atau kode lokasi untuk melihat detail.`;
+        this.fitView(bounds,new T.Vector3(0,1.1,1.05).normalize(),true);
+    }
+
+    positionRowLabels(rect,occupied) {
+        const container=this.q('[data-row-labels]');
+        container.hidden=this.mode!=='3d'||!this.selectedRoom||!!this.selected;
+        if(container.hidden)return;
+        const markers=[];
+        for(const overlay of [this.q('[data-map-back]'),this.q('[data-gesture]')]){
+            if(!overlay.hidden){const r=overlay.getBoundingClientRect();markers.push({left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top});}
+        }
+        for(const {button,row,points} of this.rowLabels||[]){
+            const first=points[0],anchor=new this.THREE.Vector3(first.x-first.size*.8,.35,first.z).project(this.camera);
+            button.hidden=anchor.z<-1||anchor.z>1;
+            if(button.hidden)continue;
+            button.setAttribute('aria-pressed',String(this.focusedRow===row));
+            const x=(anchor.x+1)*rect.width/2,y=(1-anchor.y)*rect.height/2;
+            const bounds={left:x-button.offsetWidth-8,right:x-8,top:y-button.offsetHeight/2,bottom:y+button.offsetHeight/2};
+            if(bounds.left<6||bounds.right>rect.width-6||bounds.top<6||bounds.bottom>rect.height-6||markers.some(box=>overlaps(bounds,box))){button.hidden=true;continue;}
+            button.style.left=`${bounds.left}px`;button.style.top=`${bounds.top}px`;markers.push(bounds);occupied.push(bounds);
+        }
     }
 
     projectedCages(rect) {
@@ -551,8 +600,15 @@ class RoomMap extends HTMLElement {
         const container = this.q('[data-map-labels]');
         if (!container) return;
         const rect = this.q('[data-canvas]').getBoundingClientRect();
-        container.hidden = this.mode !== '3d' || (rect.width < 640 && !this.selectedRoom);
+        container.hidden = this.mode !== '3d' || !this.selectedRoom;
         container.classList.toggle('is-overview', !this.selectedRoom);
+        container.classList.toggle('has-selection', !!this.selected);
+        if (container.hidden) {
+            this.q('[data-row-labels]').hidden=true;
+            for (const {button,leader} of this.mapLabels || []) {button.hidden=true;leader.hidden=true;}
+            if(this.mode==='3d')this.q('[data-label-help]').textContent='Pilih kamar untuk melihat kode lokasi. Gunakan pencarian untuk langsung menuju cage atau lokasi.';
+            return;
+        }
         const occupied = this.projectedCages(rect);
         for (const overlay of [this.q('[data-gesture]'), this.q('[data-map-back]')]) {
             if (!overlay.hidden) {const r=overlay.getBoundingClientRect();occupied.push({left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top});}
@@ -564,18 +620,23 @@ class RoomMap extends HTMLElement {
             const scale=rect.height/(2*Math.tan(this.camera.fov*Math.PI/360)*depth),x=(position.x+1)*rect.width/2,y=(1-position.y)*rect.height/2;
             occupied.push({left:x-sprite.scale.x*scale/2,right:x+sprite.scale.x*scale/2,top:y-sprite.scale.y*scale/2,bottom:y+sprite.scale.y*scale/2});
         });
+        this.positionRowLabels(rect,occupied);
         let hidden=0;
         const labels = [...(this.mapLabels || [])].sort((a,b) => (Number(b.point.location.id === this.selected?.id)*2+Number(b.button===document.activeElement)) - (Number(a.point.location.id === this.selected?.id)*2+Number(a.button===document.activeElement)));
         for (const { button, point, leader } of labels) {
             const position = new this.THREE.Vector3(point.x, .35, point.z + point.size * .7).project(this.camera);
             const anchorX = (position.x + 1) * rect.width / 2, anchorY = (1 - position.y) * rect.height / 2;
             button.hidden = position.z < -1 || position.z > 1 || anchorX < 0 || anchorX > rect.width || anchorY < 0 || anchorY > rect.height;
-            leader.hidden=true;button.classList.remove('is-compact');
+            const selected=point.location.id===this.selected?.id, focused=button===document.activeElement;
+            leader.hidden=true;button.classList.toggle('is-compact',!selected&&!focused);
             if(button.hidden||container.hidden)continue;
-            let bounds=placeLabel({x:anchorX,y:anchorY},button.offsetWidth,button.offsetHeight,rect,occupied);
+            const depth=-new this.THREE.Vector3(point.x,.35,point.z).applyMatrix4(this.camera.matrixWorldInverse).z;
+            const tilePixels=point.size*rect.height/(2*Math.tan(this.camera.fov*Math.PI/360)*Math.max(depth,.1));
+            if(!selected&&!focused&&tilePixels<(this.focusedRow===point.location.row?38:60)){button.hidden=true;hidden++;continue;}
+            let bounds=placeLabel({x:anchorX,y:anchorY},button.offsetWidth,button.offsetHeight,rect,occupied,selected||focused?120:48);
             if(!bounds){
                 button.classList.add('is-compact');
-                bounds=placeLabel({x:anchorX,y:anchorY},button.offsetWidth,button.offsetHeight,rect,occupied);
+                bounds=placeLabel({x:anchorX,y:anchorY},button.offsetWidth,button.offsetHeight,rect,occupied,selected||focused?120:48);
             }
             if(!bounds){button.hidden=true;hidden++;continue;}
             occupied.push(bounds);
@@ -590,7 +651,7 @@ class RoomMap extends HTMLElement {
         }
         const help=this.q('[data-label-help]');
         if(help){
-            const text=container.hidden?'Pilih kamar melalui dropdown untuk melihat kode lokasi.':hidden?'Perbesar peta untuk melihat kode lainnya. Semua lokasi tetap dapat dipilih melalui petaknya.':'Klik kode atau petak lokasi untuk melihat detail. Arahkan kursor ke kode untuk melihat status singkat.';
+            const text=container.hidden?'Pilih kamar melalui dropdown untuk melihat kode lokasi.':hidden?'Klik penanda baris untuk mendekat, atau perbesar peta untuk melihat kode lokasi. Semua petak tetap dapat dipilih.':'Klik penanda baris untuk mendekat. Klik kode atau petak lokasi untuk melihat detail.';
             if(help.textContent!==text)help.textContent=text;
         }
     }
@@ -598,7 +659,7 @@ class RoomMap extends HTMLElement {
     reset(animate = false) {
         if (this.mode === '2d') {this.floorMap.reset();return;}
         if(!this.ready||this.failed)return;
-        this.locationFocused=false;this.updateRoomLabels();this.updateBackButton();
+        this.locationFocused=false;this.focusedRow=null;this.updateRoomLabels();this.updateBackButton();
         // Frame the warehouse itself; the surrounding yard remains available by panning.
         this.fitView(this.roomBounds || this.bounds, new this.THREE.Vector3(0,1.1,1.05).normalize(), animate, this.selectedRoom ? 1.13 : 1.03);
     }
@@ -630,6 +691,7 @@ class RoomMap extends HTMLElement {
         this.q('[data-gesture]').hidden=false;
         if(mode==='2d')this.floorMap.paintView();
         this.q('[data-map-labels]').hidden=mode!=='3d';
+        this.q('[data-row-labels]').hidden=mode!=='3d';
         this.q('[data-tone-note]').textContent=mode==='2d' ? 'Warna lantai membedakan kamar, sama seperti 3D. Titik warna menunjukkan status lokasi; bar hijau menunjukkan kapasitas terpakai.' : 'Warna lantai membedakan kamar; warna petak menunjukkan status lokasi.';
         this.q('[data-gesture-3d]').hidden=mode!=='3d';this.q('[data-gesture-2d]').hidden=mode!=='2d';
         for (const note of this.querySelectorAll('[data-3d-note]')) note.hidden=mode!=='3d';

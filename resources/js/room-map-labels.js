@@ -4,7 +4,7 @@ export function overlaps(a, b, gap = 5) {
 
 // Find a nearby callout that stays in the viewport and off stock/other labels.
 // Return null when the available space is exhausted instead of overlapping data.
-export function placeLabel(anchor, width, height, viewport, obstacles) {
+export function placeLabel(anchor, width, height, viewport, obstacles, maxDistance = 80) {
     const margin = 6;
     if (width > viewport.width - margin*2 || height > viewport.height - margin*2) return null;
     const candidates = [];
@@ -26,5 +26,6 @@ export function placeLabel(anchor, width, height, viewport, obstacles) {
         }
     }
     candidates.sort((a,b) => Math.hypot((a.left+a.right)/2-anchor.x,a.top-anchor.y)-Math.hypot((b.left+b.right)/2-anchor.x,b.top-anchor.y));
-    return candidates.find(candidate => !obstacles.some(obstacle => overlaps(candidate,obstacle))) ?? null;
+    return candidates.find(candidate => Math.hypot((candidate.left+candidate.right)/2-anchor.x,candidate.top-anchor.y) <= maxDistance
+        && !obstacles.some(obstacle => overlaps(candidate,obstacle))) ?? null;
 }

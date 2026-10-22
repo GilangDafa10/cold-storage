@@ -33,6 +33,7 @@
                     <div class="wms-room-stage" data-stage>
                         <div class="wms-room-canvas" data-canvas aria-label="Peta 3D gudang. Geser untuk memindahkan peta, cubit atau gunakan tombol untuk memperbesar."></div>
                         <div data-map-labels class="wms-room-map-labels"></div>
+                        <div data-row-labels class="wms-room-row-labels" hidden></div>
                         <div data-grid class="wms-room-grid" hidden></div>
                         <div class="wms-room-status" data-status role="status">Memuat peta…</div>
                         <button type="button" class="wms-room-back" data-map-back hidden><x-heroicon-o-arrow-left width="20" height="20" /><span data-map-back-label>Lihat Semua Kamar</span></button>
