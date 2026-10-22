@@ -6,17 +6,28 @@ use App\CageStatus;
 use App\Models\Cage;
 use App\Models\CageLocationMovement;
 use App\Models\Location;
+use App\Models\User;
 use App\Services\CageLookupService;
 use App\Services\FloorLocationService;
 use App\Services\StackAccessibilityService;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\WithPagination;
 
 class MoveCage extends Page
 {
+    use WithPagination;
+
+    public string $historySearch = '';
+
+    public string $historyActor = '';
+
+    public string $historyDate = '';
+
     protected static ?string $navigationIcon = 'heroicon-o-arrows-right-left';
 
     protected static ?string $navigationGroup = 'Warehouse';
@@ -109,6 +120,68 @@ class MoveCage extends Page
         return CageLocationMovement::with(['cage.cageAsset', 'fromLocation', 'toLocation', 'user'])->when(! auth()->user()->role->canAccessBackOffice(), fn ($q) => $q->where('user_id', auth()->id()))->latest()->orderByDesc('id')->limit(20)->get();
     }
 
+    #[Computed]
+    public function historyActors(): Collection
+    {
+        $movements = CageLocationMovement::query()->when(! auth()->user()->role->canAccessBackOffice(), fn ($q) => $q->where('user_id', auth()->id()));
+
+        return User::whereIn('id', $movements->select('user_id'))->orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function historyTable(): LengthAwarePaginator
+    {
+        $query = CageLocationMovement::with(['cage.cageAsset', 'fromLocation', 'toLocation', 'user'])
+            ->when(! auth()->user()->role->canAccessBackOffice(), fn ($q) => $q->where('user_id', auth()->id()));
+        $search = trim($this->historySearch);
+        if ($search !== '') {
+            $query->where(fn ($q) => $q->whereLike('reason', '%'.$search.'%')
+                ->orWhereHas('cage.cageAsset', fn ($q) => $q->whereLike('kode', '%'.$search.'%'))
+                ->orWhereHas('fromLocation', fn ($q) => $q->whereLike('kode', '%'.$search.'%'))
+                ->orWhereHas('toLocation', fn ($q) => $q->whereLike('kode', '%'.$search.'%')));
+        }
+        if ($this->historyActor !== '') {
+            $query->where('user_id', (int) $this->historyActor);
+        }
+        if ($this->historyDate !== '') {
+            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $this->historyDate);
+            if ($date && $date->format('Y-m-d') === $this->historyDate) {
+                $query->whereDate('created_at', $this->historyDate);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+
+        return $query->latest()->orderByDesc('id')->paginate(20, pageName: 'movementHistoryPage');
+    }
+
+    public function updatedHistorySearch(): void
+    {
+        $this->resetHistoryPage();
+    }
+
+    public function updatedHistoryActor(): void
+    {
+        $this->resetHistoryPage();
+    }
+
+    public function updatedHistoryDate(): void
+    {
+        $this->resetHistoryPage();
+    }
+
+    protected function resetHistoryPage(): void
+    {
+        $this->resetPage('movementHistoryPage');
+        unset($this->historyTable);
+    }
+
+    public function resetHistoryFilters(): void
+    {
+        $this->reset('historySearch', 'historyActor', 'historyDate');
+        $this->resetHistoryPage();
+    }
+
     public function findCage(): void
     {
         abort_unless(static::canAccess(), 403);
@@ -153,7 +226,7 @@ class MoveCage extends Page
         }
         app(FloorLocationService::class)->move(Cage::findOrFail($this->cageId), $destination, auth()->user(), $this->reason, $this->sourceLocationId);
         $this->reset('barcode', 'cageId', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason');
-        unset($this->history, $this->destinations, $this->cage, $this->destinationRooms, $this->destinationRows, $this->destinationColumns);
+        unset($this->history, $this->historyTable, $this->historyActors, $this->destinations, $this->cage, $this->destinationRooms, $this->destinationRows, $this->destinationColumns);
         Notification::make()->success()->title('Cage berhasil dipindahkan')->send();
     }
 

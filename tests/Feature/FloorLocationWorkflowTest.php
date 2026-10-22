@@ -545,9 +545,48 @@ class FloorLocationWorkflowTest extends TestCase
         $this->actingAs($driver);
         $page = Livewire::test(MoveCage::class)->assertSee('HISTORY-CAGE')
             ->assertSee('Rapikan jalur pengambilan')->assertSee($driver->name)
-            ->assertSee('Level 3 → 2');
+            ->assertSee('Level 3 → Level 2');
         $this->assertSame([$ids[2], $ids[0]], $page->instance()->history->modelKeys());
         $this->actingAs($admin);
         $this->assertSame(array_reverse($ids), Livewire::test(MoveCage::class)->instance()->history->modelKeys());
+    }
+
+    public function test_history_table_filters_search_actor_date_and_resets_without_leaking_other_operators(): void
+    {
+        $driver = User::factory()->forkliftDriver()->create();
+        $admin = User::factory()->admin()->create();
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $cage = $this->cage('FILTER-CAGE');
+        foreach ([$driver, $admin] as $actor) {
+            $movement = CageLocationMovement::create(['cage_id' => $cage->id,
+                'from_location_id' => $from->id, 'to_location_id' => $to->id,
+                'from_position' => 3, 'to_position' => 1, 'user_id' => $actor->id,
+                'reason' => $actor->id === $driver->id ? 'Rapikan rak' : 'Pindah untuk inspeksi']);
+            if ($actor->id === $driver->id) {
+                $movement->created_at = now()->subDay();
+                $movement->save();
+            }
+        }
+        $this->actingAs($admin);
+        $page = Livewire::test(MoveCage::class);
+        $this->assertSame(2, $page->instance()->historyTable->total());
+        $page->set('historySearch', 'filter-cage');
+        $this->assertSame(2, $page->instance()->historyTable->total());
+        $page->set('historySearch', 'inspeksi');
+        $this->assertSame(1, $page->instance()->historyTable->total());
+        $page->call('resetHistoryFilters')->set('historyActor', (string) $driver->id)
+            ->set('historyDate', now()->subDay()->format('Y-m-d'));
+        $this->assertSame(1, $page->instance()->historyTable->total());
+        $page->set('historyDate', today()->format('Y-m-d'));
+        $this->assertSame(0, $page->instance()->historyTable->total());
+        $page->call('resetHistoryFilters');
+        $this->assertSame(2, $page->instance()->historyTable->total());
+        $page->set('historyDate', '2026-02-31');
+        $this->assertSame(0, $page->instance()->historyTable->total());
+        $this->actingAs($driver);
+        $restricted = Livewire::test(MoveCage::class)->set('historyActor', (string) $admin->id);
+        $this->assertSame(0, $restricted->instance()->historyTable->total());
+        $this->assertSame([$driver->id], $restricted->instance()->historyActors->modelKeys());
     }
 }

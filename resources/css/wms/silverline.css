@@ -728,3 +728,23 @@ body .wms-inbound-detail-drawer .fi-badge.fi-color-success { background-color: v
  .wms-move-history-route,.wms-move-history-reason,.wms-move-history-meta { grid-column:auto; grid-row:auto; }
  .wms-move-history-meta { padding-top:4px; }
 }
+
+/* Movement audit table follows the mint cage-list presentation. */
+.wms-move-history-section .fi-section-content { padding:0; }
+.wms-movement-filters { display:grid; grid-template-columns:minmax(200px,1fr) minmax(160px,200px) minmax(160px,190px) auto; gap:12px; padding:18px 20px; align-items:center; }
+.wms-movement-filters label { min-width:0; }
+.wms-movement-filters input,.wms-movement-filters select { width:100%; min-width:0; min-height:44px; border:1px solid var(--wms-line); border-radius:12px; background:var(--wms-panel); color:var(--wms-ink); font:400 13px/20px var(--wms-font-body); padding:10px 12px; }
+.wms-movement-search { display:flex; align-items:center; gap:10px; border:1px solid var(--wms-line); border-radius:12px; padding-left:12px; }
+.wms-movement-search svg,.wms-movement-reset svg { width:18px; height:18px; flex-shrink:0; color:var(--wms-muted); }
+.wms-movement-search input { border:0; background:transparent; }
+.wms-movement-reset { display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid var(--wms-line); border-radius:12px; min-height:44px; padding:10px 14px; font-size:13px; color:var(--wms-ink); }
+.wms-movement-table-scroll { overflow-x:auto; }
+.wms-movement-table { width:100%; min-width:1000px; border-collapse:collapse; font-size:13px; line-height:1.6; }
+.wms-movement-table th { background:var(--wms-selected); color:var(--wms-brand); font-weight:600; padding:12px 16px; text-align:center; white-space:nowrap; }
+.wms-movement-table td { border-bottom:1px solid var(--wms-line); padding:14px 16px; text-align:center; vertical-align:middle; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.wms-movement-table td:nth-child(2) strong { color:var(--wms-brand); font-family:var(--wms-font-mono); font-weight:600; }
+.wms-movement-table .wms-movement-reason { white-space:normal; min-width:230px; max-width:360px; text-align:left; overflow-wrap:anywhere; }
+.wms-movement-table .wms-movement-empty { padding:24px; color:var(--wms-muted); }
+.wms-movement-pagination { padding:14px 20px; }
+@media(max-width:900px) { .wms-movement-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; } .wms-movement-search { grid-column:1 / -1; } }
+@media(max-width:480px) { .wms-movement-filters { grid-template-columns:minmax(0,1fr) auto; padding:16px; gap:10px; } .wms-movement-filters>label:nth-child(2) { grid-column:1 / -1; } .wms-movement-filters input,.wms-movement-filters select { font-size:16px; } }

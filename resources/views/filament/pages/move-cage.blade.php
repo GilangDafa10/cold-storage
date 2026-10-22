@@ -40,24 +40,34 @@
             </form>
         @endif
     </x-filament::section>
-    <x-filament::section heading="Riwayat perpindahan terbaru" class="wms-move-history-section">
-        <div class="wms-floor-history wms-move-history">
-            @forelse($this->history as $movement)
-                <article wire:key="move-history-{{ $movement->id }}">
-                    <strong class="wms-move-history-cage">{{ $movement->cage?->cage_id ?? '—' }}</strong>
-                    <div class="wms-move-history-route">
-                        <span>{{ \App\Support\LocationCode::html($movement->fromLocation?->kode) }} <span aria-label="ke">→</span> {{ \App\Support\LocationCode::html($movement->toLocation?->kode) }}</span>
-                        <small>Level {{ $movement->from_position ?? '—' }} → {{ $movement->to_position ?? '—' }}</small>
-                    </div>
-                    <p class="wms-move-history-reason">{{ $movement->reason }}</p>
-                    <div class="wms-move-history-meta">
-                        <span>{{ $movement->user?->name ?? '—' }}</span>
-                        <time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $movement->created_at->format('d/m/Y H:i') }}</time>
-                    </div>
-                </article>
-            @empty
-                <p class="wms-move-history-empty">Belum ada perpindahan.</p>
-            @endforelse
+    <x-filament::section heading="Riwayat perpindahan" class="wms-move-history-section">
+        <div class="wms-movement-filters">
+            <label class="wms-movement-search"><span class="sr-only">Cari riwayat perpindahan</span><x-heroicon-o-magnifying-glass /><input type="search" wire:model.live.debounce.350ms="historySearch" placeholder="Cari cage, lokasi, atau alasan" aria-label="Cari riwayat perpindahan"></label>
+            <label><span class="sr-only">Petugas</span><select wire:model.live="historyActor" aria-label="Petugas"><option value="">Semua petugas</option>@foreach($this->historyActors as $actor)<option value="{{ $actor->id }}">{{ $actor->name }}</option>@endforeach</select></label>
+            <label><span class="sr-only">Tanggal perpindahan</span><input type="date" wire:model.live="historyDate" aria-label="Tanggal perpindahan"></label>
+            <button type="button" wire:click="resetHistoryFilters" class="wms-movement-reset"><x-heroicon-o-arrow-path />Reset</button>
         </div>
+        @php($movements = $this->historyTable)
+        <div class="wms-movement-table-scroll" role="region" aria-label="Riwayat perpindahan" tabindex="0">
+            <table class="wms-movement-table">
+                <thead><tr><th>Tanggal</th><th>Cage ID</th><th>Perubahan level</th><th>Lokasi awal → baru</th><th>Alasan</th><th>Petugas</th><th>Waktu</th></tr></thead>
+                <tbody>
+                    @forelse($movements as $movement)
+                        <tr wire:key="move-history-{{ $movement->id }}">
+                            <td>{{ $movement->created_at->format('d/m/Y') }}</td>
+                            <td><strong>{{ $movement->cage?->cage_id ?? '—' }}</strong></td>
+                            <td>Level {{ $movement->from_position ?? '—' }} → Level {{ $movement->to_position ?? '—' }}</td>
+                            <td>{{ \App\Support\LocationCode::html($movement->fromLocation?->kode) }} → {{ \App\Support\LocationCode::html($movement->toLocation?->kode) }}</td>
+                            <td class="wms-movement-reason">{{ $movement->reason }}</td>
+                            <td>{{ $movement->user?->name ?? '—' }}</td>
+                            <td><time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $movement->created_at->format('H:i:s') }}</time></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7" class="wms-movement-empty">{{ $historySearch !== '' || $historyActor !== '' || $historyDate !== '' ? 'Tidak ada perpindahan sesuai filter.' : 'Belum ada perpindahan.' }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="wms-movement-pagination">{{ $movements->links() }}</div>
     </x-filament::section>
 </x-filament-panels::page>

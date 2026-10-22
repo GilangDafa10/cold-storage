@@ -3249,3 +3249,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Deploy compact two-column map cage drawer
 - Applied selected concept one to the room-map cage drawer: maximum width 460px, content-driven height, mint header with localized status/stock-condition pills, location/level and stock summary, and compact two-column identity/date fields. Scoped geometry changes to this drawer only.
 - Preserved existing read-only cage data and stale-cage fallback. Published rebuilt assets and refreshed Blade cache. All seven frontend suites passed; live browser verified 460px width, approximately 600px content height, full field groups, two-column fit at 320/390px, and footer close behavior without JS errors or warehouse mutations.
+
+### 2026-10-22 — Movement history table and filters
+- Replaced desktop movement history cards with a mint-header table: date, Cage ID, level change, source→destination location, reason, operator and time. Added case-insensitive cage/location/reason search, operator/date filters, reset and 20-row pagination.
+- Kept the original PDA history collection and movement business flow intact. New audit queries retain operator visibility restrictions; invalid date filters yield no results rather than a database error.
+- Validation: isolated SQLite floor/PDA tests passed (36 tests, 284 assertions), including filter/reset/visibility coverage; case-insensitive search check passed separately. Frontend checks passed. Live browser verified populated table, search/no-results, operator/date/reset and 320/390px fit without submitting movements. Published assets, refreshed Blade cache and restarted the web process.
