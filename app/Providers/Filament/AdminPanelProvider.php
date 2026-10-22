@@ -175,6 +175,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Laporan')->icon('heroicon-o-chart-bar-square'),
                 NavigationGroup::make('Invoicing')->icon('heroicon-o-document-currency-dollar'),
                 NavigationGroup::make('Master Data')->icon('heroicon-o-squares-2x2'),
+                NavigationGroup::make('Log Aktivitas')->icon('heroicon-o-clock'),
                 NavigationGroup::make('Pengaturan')->icon('heroicon-o-cog-6-tooth'),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')

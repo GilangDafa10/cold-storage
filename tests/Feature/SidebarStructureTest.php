@@ -98,7 +98,8 @@ class SidebarStructureTest extends TestCase
             // Review 3 S13 (2026-09-08): label menu "Identitas Perusahaan"
             // diganti "Pengaturan" -- isi halamannya 3 seksi, bukan cuma
             // identitas, lihat komentar lengkap di App\Filament\Pages\Pengaturan.
-            'Pengaturan' => ['Pengaturan', ['Log Aktivitas', 'Pengaturan', 'Users']],
+            'Pengaturan' => ['Pengaturan', ['Pengaturan', 'Users']],
+            'Log Aktivitas' => ['Log Aktivitas', ['Log Aktivitas']],
         ];
     }
 
@@ -139,7 +140,7 @@ class SidebarStructureTest extends TestCase
         $groups = collect(filament()->getNavigation())->map(fn ($g) => $g->getLabel())->values();
 
         $this->assertSame(
-            [null, 'Inbound', 'Cage', 'Warehouse', 'Outbound', 'Laporan', 'Invoicing', 'Master Data', 'Pengaturan'],
+            [null, 'Inbound', 'Cage', 'Warehouse', 'Outbound', 'Laporan', 'Invoicing', 'Master Data', 'Log Aktivitas', 'Pengaturan'],
             $groups->all(),
             'Urutan grup sidebar harus: Home, Inbound, Cage, Warehouse, Outbound, Laporan, Invoicing, Master Data, Pengaturan.'
         );

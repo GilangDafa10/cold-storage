@@ -24,6 +24,35 @@ class LogAktivitasTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_role_date_action_filters_combine_and_reset_without_changing_logs(): void
+    {
+        $supervisor = User::factory()->supervisor()->create();
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($supervisor);
+        $logs = collect([
+            ActivityLog::create(['user_id' => $admin->id, 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 1, 'waktu' => now()]),
+            ActivityLog::create(['user_id' => $supervisor->id, 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 2, 'waktu' => now()]),
+            ActivityLog::create(['user_id' => $admin->id, 'aksi' => 'inbound.buat_cage', 'tabel' => 'cages', 'record_id' => 3, 'waktu' => now()->subDays(7)]),
+        ]);
+        $page = Livewire::test(LogAktivitas::class)->filterTable('role', 'admin')
+            ->filterTable('waktu', ['dari' => today()->toDateString(), 'sampai' => today()->toDateString()])
+            ->filterTable('aksi', 'putaway.scan')->assertCanSeeTableRecords([$logs[0]])
+            ->assertCanNotSeeTableRecords([$logs[1], $logs[2]]);
+        $page->call('resetActivityFilters')->assertCanSeeTableRecords($logs);
+        $this->assertDatabaseCount('activity_logs', 3);
+    }
+
+    public function test_related_data_shows_document_identity_and_keeps_deleted_source_visible(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $customer = Customer::create(['kode' => 'LOG', 'nama' => 'Pelanggan Uji Log']);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
+        $known = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'inbound.buat_order', 'tabel' => 'inbound_orders', 'record_id' => $order->id, 'waktu' => now()]);
+        $deleted = ActivityLog::create(['user_id' => null, 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 99999, 'waktu' => now()]);
+        Livewire::test(LogAktivitas::class)->assertTableColumnStateSet('related_data', $order->no, $known)
+            ->assertCanSeeTableRecords([$deleted])->assertSee('Catatan #99999')->assertSee('Pengguna dihapus');
+    }
+
     public function test_backoffice_can_access_but_forklift_and_gate_cannot(): void
     {
         $this->actingAs(User::factory()->supervisor()->create())

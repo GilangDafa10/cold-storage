@@ -84,3 +84,21 @@ body .kent-cage-detail-section .fi-section-header-heading { text-align: start; }
 }
 body .fi-modal-window .fi-btn.kent-cage-drawer-print { background: #f3c64e; color: #59400b; --c-400: 243,198,78; --c-500: 243,198,78; --c-600: 243,198,78; }
 body .fi-modal-window .kent-cage-drawer-print .fi-btn-icon { color: #59400b; }
+
+/* Activity controls are visible above one compact audit table. */
+.kent-activity-screen .fi-ta-header-toolbar { display: none; }
+body.kent-activity-screen .kent-activity-filters { grid-template-columns: minmax(200px,1fr) minmax(130px,150px) 140px 140px minmax(170px,210px) auto; }
+body.kent-activity-screen .fi-ta-table { min-width: 900px; }
+body.kent-activity-screen .fi-table-cell-user-name .fi-ta-text-item-label { font-weight: 700; }
+body.kent-activity-screen .fi-table-cell-user-name .fi-badge { width: fit-content; }
+@media (max-width: 1279px) {
+    body.kent-activity-screen .kent-activity-filters { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    body.kent-activity-screen .kent-activity-filters > .fi-ta-search-field { grid-column: 1 / -1; }
+}
+@media (max-width: 639px) {
+    body.kent-activity-screen .kent-activity-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    body.kent-activity-screen .kent-activity-filters > :is(:first-child,:nth-child(2),:nth-child(5),:last-child) { grid-column: 1 / -1; }
+}
+
+body.kent-activity-screen .kent-activity-filters { align-items: end; }
+.kent-activity-filter-label { display: block; margin-bottom: 6px; color: var(--wms-muted); font: 400 12px/18px var(--wms-font-body); }

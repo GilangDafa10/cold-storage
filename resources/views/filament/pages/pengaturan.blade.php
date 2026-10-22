@@ -1,13 +1,4 @@
 <x-filament-panels::page>
-    <aside class="wms-settings-notice" aria-label="Tentang pengaturan">
-        <x-heroicon-o-adjustments-horizontal aria-hidden="true" />
-        <div>
-            <h2>Konfigurasi operasional gudang</h2>
-            <p>Pilih kategori untuk mengubah pengaturan. Tombol Simpan Pengaturan menyimpan seluruh kategori sekaligus.</p>
-        </div>
-        <span class="wms-settings-role">Supervisor / Owner</span>
-    </aside>
-
     <form wire:submit="save" class="wms-settings-form">
         {{ $this->form }}
 

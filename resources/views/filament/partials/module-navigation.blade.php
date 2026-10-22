@@ -16,7 +16,7 @@
         $links = $links->sortBy(fn ($link) => array_search($link['label'], $order));
     }
     if ($groupLabel === 'Pengaturan') {
-        $order = ['Pengaturan', 'Users', 'Log Aktivitas'];
+        $order = ['Pengaturan', 'Users'];
         $links = $links->sortBy(fn ($link) => array_search($link['label'], $order));
     }
 @endphp

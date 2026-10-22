@@ -24,3 +24,20 @@
 }
 .wms-settings-address { display: block; width: 100%; min-height: 5.5rem; padding: 0.75rem; border: 0; border-radius: var(--wms-radius-control); background: transparent; color: var(--wms-ink); font: inherit; font-size: var(--wms-text-base); line-height: 1.7; resize: vertical; box-shadow: none; }
 .wms-settings-address:focus { outline: none; box-shadow: none; }
+
+/* Settings categories follow the same underline tabs as operational modules. */
+body.wms-settings-screen .kent-settings-tabs > .fi-tabs {
+    display: flex; justify-content: flex-start; flex-wrap: nowrap; max-width: 100%;
+    padding: 0; gap: 8px; margin: 0; overflow-x: auto; scrollbar-width: thin;
+    border: 0; border-bottom: 1px solid var(--wms-line); border-radius: 0; box-shadow: none; background: transparent;
+}
+body.wms-settings-screen .kent-settings-tabs > .fi-tabs .fi-tabs-item {
+    min-height: 48px; padding: 13px 16px; border-radius: 0; border-bottom: 3px solid transparent;
+    background: transparent; color: var(--wms-muted); box-shadow: none;
+}
+body.wms-settings-screen .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active { border-bottom-color: var(--wms-brand); color: var(--wms-brand); }
+body.wms-settings-screen .kent-settings-tabs .fi-tabs-item-label { color: inherit; font-size: 14px; line-height: 20px; }
+body.wms-settings-screen .fi-fo-tabs-tab.fi-active { margin-top: 16px; }
+body.kent-users-screen .fi-table-cell-name .fi-ta-text-item-label { font-weight: 700; }
+body.kent-users-screen .fi-table-cell-name .fi-ta-text-item-description { font-weight: 400; font-size: 12px; overflow-wrap: anywhere; }
+body.kent-users-screen .fi-ta-table { min-width: 1000px; }

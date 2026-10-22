@@ -6,6 +6,8 @@ use App\Models\ActivityLog;
 use App\Models\OrderDateCorrection;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Support\ActivityLogDisplay;
+use App\UserRole;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
@@ -14,7 +16,10 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
+use Livewire\Attributes\Computed;
 
 /**
  * Log Aktivitas (Review #1 T-9, 2026-08-31) — layar viewer untuk tabel
@@ -43,7 +48,7 @@ class LogAktivitas extends Page implements HasTable
 
     protected static ?string $navigationIcon = 'heroicon-o-clock';
 
-    protected static ?string $navigationGroup = 'Pengaturan';
+    protected static ?string $navigationGroup = 'Log Aktivitas';
 
     protected static ?string $navigationLabel = 'Log Aktivitas';
 
@@ -54,18 +59,33 @@ class LogAktivitas extends Page implements HasTable
 
     protected static string $view = 'filament.pages.log-aktivitas';
 
-    protected array $extraBodyAttributes = ['class' => 'wms-activity-screen'];
+    protected array $extraBodyAttributes = ['class' => 'wms-activity-screen kent-activity-screen'];
 
     public function getSubheading(): string
     {
         return 'Telusuri siapa yang melakukan aktivitas, kapan terjadi, dan catatan yang terkait.';
     }
 
+    #[Computed]
+    public function relatedLabels(): array
+    {
+        $records = $this->getTableRecords();
+
+        return ActivityLogDisplay::labels($records instanceof Paginator ? $records->getCollection() : collect($records));
+    }
+
+    public function resetActivityFilters(): void
+    {
+        $this->resetTableSearch();
+        $this->resetTableFiltersForm();
+    }
+
     public function table(Table $table): Table
     {
         return $table
-            ->heading('Riwayat aktivitas')
-            ->description('Gunakan filter Aksi untuk mencari aktivitas berdasarkan nama tindakan. Pencarian juga menerima kode aksi asli.')
+            ->heading(null)->description(null)
+            ->header(fn () => view('filament.tables.activity-filters'))
+            ->deferFilters(false)
             ->emptyStateHeading('Tidak ada aktivitas sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter pengguna, aksi, dan tanggal.')
             ->emptyStateIcon('heroicon-o-clock')
@@ -76,35 +96,23 @@ class LogAktivitas extends Page implements HasTable
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->query(fn () => ActivityLog::query()->with('user'))
             ->columns([
-                Tables\Columns\TextColumn::make('waktu')
-                    ->label('Waktu')
-                    ->dateTime('d/m/Y H:i:s')
+                Tables\Columns\TextColumn::make('waktu')->label('Waktu')->date('d/m/Y')
+                    ->timezone(config('app.timezone'))->width('150px')
+                    ->description(fn (ActivityLog $record): string => $record->waktu->copy()->timezone(config('app.timezone'))->format('H:i:s').' WIB')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('user.name')
-                    ->searchable()
-                    ->wrap()
-                    ->label('Pengguna')
-                    ->placeholder('—')
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('aksi')
-                    ->label('Aksi')
-                    // Review 3 S4 (2026-09-08): dulu tampil kode mentah
-                    // ("inbound.buat_order") -- lihat ActivityLogger::label()
-                    // untuk daftar & alasan lengkap. ->searchable() tetap
-                    // cari di kolom `aksi` MENTAH di database (tidak
-                    // berubah), cuma yang DITAMPILKAN yang diformat.
-                    ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))
-                    ->badge()
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('tabel')
-                    ->label('Tabel')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('record_id')
-                    ->label('ID Catatan')
-                    ->fontFamily('mono')
-                    ->toggleable(),
+                Tables\Columns\TextColumn::make('user.name')->label('Pengguna')->searchable()->wrap()->weight('bold')
+                    ->placeholder('Pengguna dihapus')->width('210px')
+                    ->description(fn (ActivityLog $record) => $record->user
+                        ? new HtmlString(view('filament.activity.user-role', ['role' => $record->user->role])->render()) : null),
+                Tables\Columns\TextColumn::make('aksi')->label('Aktivitas')->wrap()
+                    ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))->searchable(['aksi', 'tabel']),
+                Tables\Columns\TextColumn::make('related_data')->label('Data Terkait')->wrap()
+                    ->state(fn (ActivityLog $record): string => $this->relatedLabels[$record->id] ?? 'Catatan #'.$record->record_id),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('role')->label('Role')
+                    ->options(collect(UserRole::cases())->mapWithKeys(fn ($role) => [$role->value => $role->label()]))
+                    ->query(fn (Builder $query, array $data): Builder => $query->when($data['value'] ?? null, fn (Builder $q, $role) => $q->whereHas('user', fn (Builder $u) => $u->where('role', $role)))),
                 Tables\Filters\SelectFilter::make('user_id')
                     ->searchable()
                     ->label('Pengguna')

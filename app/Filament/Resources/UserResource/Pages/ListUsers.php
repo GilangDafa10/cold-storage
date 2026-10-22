@@ -2,18 +2,16 @@
 
 namespace App\Filament\Resources\UserResource\Pages;
 
-use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\UserResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Tables;
 
 class ListUsers extends ListRecords
 {
-    use OpensRecordDrawers;
-
     protected static string $resource = UserResource::class;
 
-    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen kent-users-screen'];
 
     public function getSubheading(): string
     {
@@ -25,5 +23,17 @@ class ListUsers extends ListRecords
         return [
             Actions\CreateAction::make()->label('Tambah User'),
         ];
+    }
+
+    protected function configureCreateAction(Actions\CreateAction|Tables\Actions\CreateAction $action): void
+    {
+        parent::configureCreateAction($action);
+        $action->url(null)->modalWidth('2xl')->modalHeading('Tambah User')->stickyModalFooter();
+    }
+
+    protected function configureEditAction(Tables\Actions\EditAction $action): void
+    {
+        parent::configureEditAction($action);
+        $action->url(null)->slideOver(false);
     }
 }

@@ -95,6 +95,7 @@ class Pengaturan extends Page implements HasForms
             ->schema([
                 Tabs::make('Kategori pengaturan')
                     ->id('settings-tabs')
+                    ->extraAttributes(['class' => 'kent-settings-tabs'])
                     ->persistTabInQueryString('pengaturan')
                     ->contained(false)
                     ->extraAlpineAttributes([
@@ -107,18 +108,18 @@ class Pengaturan extends Page implements HasForms
                     ->tabs([
                         Tab::make('Perusahaan')
                             ->id('perusahaan')
-                            ->icon('heroicon-o-building-office')
+
                             ->schema([
-                                Section::make('Identitas Perusahaan')
-                                    ->description('Tercetak di kop semua dokumen: Label Cage, Tanda Terima, Surat Jalan, Invoice.')
+                                Section::make('Identitas Perusahaan')->columns(['default' => 1, 'md' => 2])
+                                    ->description('Identitas yang tampil pada dokumen cetak.')
                                     ->schema([
                                         TextInput::make('company_name')
-                                            ->label('Nama Perusahaan')
+                                            ->label('Nama Perusahaan')->columnSpanFull()
                                             ->helperText('Gunakan nama yang akan tampil pada kop dokumen.')
                                             ->maxLength(255),
                                         Textarea::make('company_address')
                                             ->view('filament.forms.settings-address')
-                                            ->label('Alamat')
+                                            ->label('Alamat')->columnSpanFull()
                                             ->rows(3),
                                         TextInput::make('company_npwp')
                                             ->label('NPWP')
@@ -144,22 +145,22 @@ class Pengaturan extends Page implements HasForms
                                         // dua hal yang belum pernah dikerjakan sebelum ini,
                                         // persis risiko yang disebut helper text lama.
                                         FileUpload::make('company_logo_path')
-                                            ->label('Logo Perusahaan')
+                                            ->label('Logo Perusahaan')->columnSpanFull()
                                             ->columnSpanFull()
                                             ->image()
                                             ->imageEditor()
                                             ->disk('public')
                                             ->directory('company-logo')
                                             ->maxSize(2048)
-                                            ->helperText('PNG/JPG, maks 2MB. Kosongkan kalau belum ada logo — dokumen tetap tercetak tanpa logo.'),
+                                            ->helperText('PNG/JPG, maksimal 2 MB.'),
                                     ])->columns(2),
                             ]),
                         Tab::make('Cetak Dokumen')
                             ->id('cetak')
-                            ->icon('heroicon-o-printer')
+
                             ->schema([
                                 Section::make('Margin Cetak (mm)')
-                                    ->description('Atur jarak isi dari tepi kertas A4. Label Cage memakai ukuran stiker tersendiri. Kosongkan untuk menggunakan nilai bawaan yang tertera pada kolom.')
+                                    ->description('Margin A4. Kosongkan untuk memakai nilai bawaan.')
                                     // Review 3 S12 (2026-09-08): keempat field ini dulu
                                     // kosong TANPA nilai apa pun ditampilkan -- padahal
                                     // kalau kosong, aplikasi TIDAK PERNAH benar-benar
@@ -183,7 +184,7 @@ class Pengaturan extends Page implements HasForms
                                     ])->columns(['default' => 2, 'md' => 4]),
 
                                 Section::make('Rangkap Dokumen')
-                                    ->description('Jumlah lembar per cetak dan label tiap lembar (dipisah koma, urut Lembar 1, 2, ...). Berlaku untuk Invoice, Tanda Terima, dan Surat Jalan.')
+                                    ->description('Jumlah rangkap dan nama lembar, dipisahkan koma.')
                                     ->schema([
                                         TextInput::make('copies_invoice')->label('Rangkap Invoice')
                                             ->numeric()->integer()->minValue(1)->maxValue(10)->required(),
@@ -201,10 +202,10 @@ class Pengaturan extends Page implements HasForms
                             ]),
                         Tab::make('Penomoran')
                             ->id('penomoran')
-                            ->icon('heroicon-o-hashtag')
+
                             ->schema([
                                 Section::make('Format Nomor Dokumen')
-                                    ->description('Mengubah awalan nomor untuk dokumen baru. Nomor dokumen yang sudah ada tetap. Kosongkan untuk memakai awalan bawaan.')
+                                    ->description('Awalan nomor untuk dokumen baru.')
                                     ->schema([
                                         TextInput::make('doc_prefix_inbound_order')
                                             ->helperText('Contoh format: IN-260907-0001')
@@ -224,7 +225,7 @@ class Pengaturan extends Page implements HasForms
                                     ])->columns(3),
 
                                 Section::make('Format Nomor Code')
-                                    ->description('Code dibentuk saat peletakan dikonfirmasi. Perubahan hanya berlaku untuk Code baru; kode cage fisik dan barcode tetap.')
+                                    ->description('Format Code untuk peletakan baru.')
                                     ->schema([
                                         TextInput::make('code_format')->label('Format')
                                             ->helperText('Token: {tgl} tanggal masuk · {sku} produk · {cage} kode cage fisik · {lokasi} kamar · {qty} jumlah dus. Contoh: {tgl}.{sku}.{cage}.{lokasi}.{qty}')
@@ -239,18 +240,17 @@ class Pengaturan extends Page implements HasForms
                                             ->helperText('j/n/Y → 18/8/2026 · d/m/Y → 18/08/2026 · j/n/y → 18/8/26'),
                                     ])->columns(2),
                             ]),
-                        Tab::make('Operasional')->icon('heroicon-o-clock')->schema([
+                        Tab::make('Operasional')->schema([
                             Section::make('Peringatan Keluar Gudang')->schema([
                                 TextInput::make('gateout_warning_minutes')->label('Batas menunggu gate-out (menit)')->required()->integer()->minValue(1)->maxValue(10080)->default(120)
-                                    ->helperText('Pengambilan yang melewati batas ditandai terlambat. Supervisor dapat mencatat tanggal/jam asli jika keberangkatan terlambat diinput.'),
+                                    ->helperText('Pengambilan melewati batas ini ditandai terlambat.'),
                             ]),
                         ]),
                         Tab::make('PPN')
                             ->id('ppn')
-                            ->icon('heroicon-o-calculator')
                             ->schema([
                                 Section::make('PPN Otomatis')
-                                    ->description('Berlaku untuk invoice yang dibuat SETELAH disimpan. Invoice yang sudah ada tidak berubah (tarif tersimpan di tiap invoice).')
+                                    ->description('Berlaku untuk invoice baru setelah pengaturan disimpan.')
                                     ->schema([
                                         TextInput::make('ppn_rate')
                                             ->label('Tarif PPN (%)')

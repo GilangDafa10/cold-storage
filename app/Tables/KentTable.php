@@ -27,6 +27,15 @@ class KentTable extends Table
 
     private bool $hasCustomRecordActions = false;
 
+    private bool $usesRecordDrawer = true;
+
+    public function withoutRecordDrawer(): static
+    {
+        $this->usesRecordDrawer = false;
+
+        return $this;
+    }
+
     /** Register row-click actions without rendering a separate action column. */
     public function recordOnlyActions(array $actions): static
     {
@@ -41,7 +50,7 @@ class KentTable extends Table
 
     private function configureRecordDrawer(): void
     {
-        if ($this->drawerConfigured || $this->hasCustomRecordActions) {
+        if (! $this->usesRecordDrawer || $this->drawerConfigured || $this->hasCustomRecordActions) {
             return;
         }
 
@@ -188,7 +197,7 @@ class KentTable extends Table
     {
         $this->configureRecordDrawer();
 
-        return $this->hasCustomRecordActions ? parent::getActions() : [];
+        return ($this->hasCustomRecordActions || ! $this->usesRecordDrawer) ? parent::getActions() : [];
     }
 
     public function getAction(string|array $name): ?Action
@@ -200,6 +209,9 @@ class KentTable extends Table
 
     public function getRecordAction(Model $record): ?string
     {
+        if (! $this->usesRecordDrawer) {
+            return null;
+        }
         $this->configureRecordDrawer();
 
         return parent::getRecordAction($record);
@@ -207,6 +219,9 @@ class KentTable extends Table
 
     public function getRecordUrl(Model $record): ?string
     {
+        if (! $this->usesRecordDrawer) {
+            return null;
+        }
         $this->configureRecordDrawer();
 
         return parent::getRecordUrl($record);

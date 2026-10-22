@@ -40,7 +40,7 @@ class SupervisorUsersTest extends TestCase
         $user = User::factory()->create(['is_active' => false]);
         $this->assertSame('Pengaturan', UserResource::getNavigationGroup());
         $this->get(UserResource::getUrl())->assertOk()->assertSee('Navigasi Pengaturan')->assertDontSee('Jenis master data')
-            ->assertSee('Users')->assertSee('Status')->assertSee('Aktivitas Terakhir')->assertSee('Tanggal Dibuat');
+            ->assertSee('Users')->assertSee('Status')->assertSee('Last Activity')->assertSee('Joined At');
         Livewire::test(ListUsers::class)->assertCanSeeTableRecords([$user])->assertSee('Nonaktif')->assertSee('Belum tercatat')
             ->filterTable('is_active', '1')->assertCanNotSeeTableRecords([$user]);
     }
@@ -48,7 +48,7 @@ class SupervisorUsersTest extends TestCase
     public function test_supervisor_can_create_inactive_account_and_it_cannot_login(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
-        Livewire::test(CreateUser::class)->fillForm(['name' => 'QA Nonaktif', 'username' => 'qa-nonaktif', 'role' => 'forklift_driver', 'is_active' => false, 'password' => 'test-password'])
+        Livewire::test(CreateUser::class)->fillForm(['name' => 'QA Nonaktif', 'username' => 'qa-nonaktif', 'role' => 'forklift_driver', 'is_active' => false, 'password' => 'test-password', 'pda_pin' => '428615'])
             ->call('create')->assertHasNoFormErrors();
         $user = User::where('username', 'qa-nonaktif')->firstOrFail();
         $this->assertFalse($user->is_active);

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\UserRole;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -105,7 +106,8 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Daftar Users')
+            ->withoutRecordDrawer()
+            ->heading(null)
             ->emptyStateHeading('Tidak ada user sesuai pilihan')
             ->emptyStateDescription(fn (): string => static::canCreate()
                 ? 'Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah User.'
@@ -117,31 +119,24 @@ class UserResource extends Resource
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->wrap()
-                    ->label('Nama')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('username')
-                    ->label('Username')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('email')
-                    ->label('Email')
-                    ->placeholder('—')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('role')
-                    ->label('Role')
-                    ->badge()
-                    ->formatStateUsing(fn (UserRole $state) => $state->label()),
-                Tables\Columns\TextColumn::make('is_active')
-                    ->label('Status')->badge()
+                    ->wrap()->label('Nama & Email')->weight('bold')
+                    ->description(fn (User $record): string => $record->email ?: 'Email belum diisi')
+                    ->searchable(['name', 'email'])
+                    ->width('240px')->extraCellAttributes(['style' => 'min-width: 210px']),
+                Tables\Columns\TextColumn::make('username')->label('Username')->searchable(),
+                Tables\Columns\TextColumn::make('role')->label('Role')->badge()
+                    ->formatStateUsing(fn (UserRole $state) => $state->label())
+                    ->color(fn (UserRole $state): string => match ($state) {
+                        UserRole::SUPERVISOR => 'success', UserRole::ADMIN => 'info',
+                        UserRole::FORKLIFT_DRIVER => 'warning', default => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('is_active')->label('Status')->badge()
                     ->formatStateUsing(fn (bool $state): string => $state ? 'Aktif' : 'Nonaktif')
                     ->color(fn (bool $state): string => $state ? 'success' : 'danger'),
-                Tables\Columns\TextColumn::make('last_activity_at')
-                    ->label('Aktivitas Terakhir')->dateTime('d/m/Y H:i')->timezone(config('app.timezone'))
-                    ->placeholder('Belum tercatat'),
-                Tables\Columns\TextColumn::make('created_at')
-                    ->label('Tanggal Dibuat')
-                    ->dateTime('d/m/Y H:i')
-                    ->timezone(config('app.timezone')),
+                Tables\Columns\TextColumn::make('created_at')->label('Joined At')
+                    ->dateTime('d/m/Y H:i')->timezone(config('app.timezone')),
+                Tables\Columns\TextColumn::make('last_activity_at')->label('Last Activity')
+                    ->dateTime('d/m/Y H:i')->timezone(config('app.timezone'))->placeholder('Belum tercatat'),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('is_active')->label('Status')->options(['1' => 'Aktif', '0' => 'Nonaktif']),
@@ -149,20 +144,42 @@ class UserResource extends Resource
                     ->options(collect(UserRole::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()])),
             ])
             ->actions([
-                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
                 Tables\Actions\ActionGroup::make([
-                    GuardedDelete::action()
+                    Tables\Actions\Action::make('changePassword')->label('Ubah Password')->icon('heroicon-o-key')
+                        ->authorize(fn (User $record): bool => static::canEdit($record))
+                        ->modalHeading('Ubah Password')->modalDescription(fn (User $record): string => $record->name.' · @'.$record->username)
+                        ->modalWidth('md')->modalSubmitActionLabel('Simpan Password')
+                        ->form([
+                            Forms\Components\TextInput::make('password')->label('Password Baru')
+                                ->password()->revealable()->required()->minLength(8)->maxLength(255)->confirmed(),
+                            Forms\Components\TextInput::make('password_confirmation')->label('Konfirmasi Password')
+                                ->password()->revealable()->required()->dehydrated(false),
+                        ])
+                        ->action(function (User $record, array $data): void {
+                            Gate::authorize('update', $record);
+                            $record->update(['password' => Hash::make($data['password'])]);
+                            Notification::make()->success()->title('Password berhasil diperbarui')->send();
+                        }),
+                    Tables\Actions\EditAction::make()->label('Edit User')->icon('heroicon-o-pencil-square')
+                        ->url(null)->slideOver(false)->modalWidth('2xl')
+                        ->modalHeading('Edit User')->modalSubmitActionLabel('Simpan Perubahan')
+                        ->mutateRecordDataUsing(function (array $data): array {
+                            $data['password'] = null;
+                            $data['pda_pin'] = null;
+
+                            return $data;
+                        }),
+                    GuardedDelete::action()->label('Delete User')->icon('heroicon-o-trash')
+                        ->modalHeading('Hapus User')
+                        ->modalDescription(fn (User $record): string => 'Hapus '.$record->name.' (@'.$record->username.')?')
                         ->authorize(fn (): bool => static::canViewAny())
                         ->disabled(fn (User $record): bool => ! static::canDelete($record))
                         ->tooltip(fn (User $record): ?string => static::canDelete($record) ? null : 'Anda tidak memiliki izin menghapus akun ini.')
                         ->before(fn (User $record) => Gate::authorize('delete', $record)),
-                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
+                ])->label('Tindakan User')->tooltip('Tindakan User')->extraAttributes(['aria-label' => 'Tindakan User'])
+                    ->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
             ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                ]),
-            ]);
+            ->bulkActions([]);
     }
 
     public static function getPages(): array

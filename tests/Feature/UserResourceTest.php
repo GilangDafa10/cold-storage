@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Filament\Resources\UserResource\Pages\EditUser;
+use App\Filament\Resources\UserResource\Pages\ListUsers;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,6 +15,43 @@ use Tests\TestCase;
 class UserResourceTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_user_menu_updates_profile_without_changing_password_or_pin(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $target = User::factory()->forkliftDriver()->create(['pda_pin' => Hash::make('428615')]);
+        $before = $target->getAttributes();
+        $page = Livewire::test(ListUsers::class);
+        $this->assertNull($page->instance()->getTable()->getRecordAction($target));
+        $this->assertNull($page->instance()->getTable()->getRecordUrl($target));
+        $page->mountTableAction('edit', $target)->assertTableActionMounted('edit');
+        $this->assertFalse($page->instance()->getMountedTableAction()->isModalSlideOver());
+        $this->assertNull($page->instance()->getMountedTableAction()->getUrl());
+        $page->setTableActionData(['name' => 'Nama Direvisi'])->callMountedTableAction()->assertHasNoTableActionErrors();
+        $this->assertSame('Nama Direvisi', $target->fresh()->name);
+        $this->assertSame($before['password'], $target->fresh()->password);
+        $this->assertSame($before['pda_pin'], $target->fresh()->pda_pin);
+    }
+
+    public function test_password_menu_requires_confirmation_and_hashes_new_password(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $target = User::factory()->admin()->create();
+        $oldHash = $target->password;
+        Livewire::test(ListUsers::class)
+            ->callTableAction('changePassword', $target, data: ['password' => 'password-baru-uji', 'password_confirmation' => 'tidak-sama'])
+            ->assertHasTableActionErrors(['password' => 'confirmed']);
+        $this->assertSame($oldHash, $target->fresh()->password);
+        Livewire::test(ListUsers::class)
+            ->callTableAction('changePassword', $target, data: ['password' => 'password-baru-uji', 'password_confirmation' => 'password-baru-uji'])
+            ->assertHasNoTableActionErrors();
+        $this->assertTrue(Hash::check('password-baru-uji', $target->fresh()->password));
+
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::test(ListUsers::class)->assertTableActionHidden('changePassword', $target)
+            ->call('mountTableAction', 'changePassword', $target->id);
+        $this->assertTrue(Hash::check('password-baru-uji', $target->fresh()->password));
+    }
 
     protected function setUp(): void
     {
