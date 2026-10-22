@@ -210,11 +210,10 @@ class PickListTest extends TestCase
         $this->assertCount(1, $results);
         $this->assertSame($other->id, $results->first()->id);
 
-        // Pilih dari hasil pencarian -- order aktif ke-set, search box
-        // dikosongkan lagi (siap dipakai buat "Ganti Order" berikutnya).
+        // Opening and closing a drawer preserves the queue search.
         $component->call('selectOrder', $other->id)
             ->assertSet('outboundOrderId', $other->id)
-            ->assertSet('orderSearch', '');
+            ->assertSet('orderSearch', 'OUT-OTHER');
     }
 
     public function test_ganti_order_clears_selection_back_to_search(): void
@@ -314,5 +313,81 @@ class PickListTest extends TestCase
 
         $pick->refresh();
         $this->assertSame($beforeCageId, $pick->cage_id);
+    }
+
+    public function test_queue_is_populated_on_entry_and_drawer_preserves_filters(): void
+    {
+        $page = Livewire::test(PickList::class)->assertSee($this->order->no)
+            ->assertSee('Perlu Alokasi')->assertSee('kent-pick-queue-row', false);
+        $this->assertSame(1, $page->instance()->queueCounts['allocate']);
+        $page->set('orderSearch', $this->order->no)->set('shippingDate', today()->toDateString())
+            ->call('selectOrder', $this->order->id)->assertDispatched('open-modal', id: 'pick-order-detail')
+            ->assertSee('Generate Pick List')->call('selectOrder', null)
+            ->assertSet('orderSearch', $this->order->no)->assertSet('shippingDate', today()->toDateString());
+        $page->set('orderSearch', 'not-found');
+        $this->assertSame(0, $page->instance()->queueOrders->total());
+        $page->call('resetQueueFilters');
+        $this->assertSame(1, $page->instance()->queueOrders->total());
+    }
+
+    public function test_queue_tracks_generation_claim_partial_pick_and_completion(): void
+    {
+        $page = Livewire::test(PickList::class)->call('selectOrder', $this->order->id)->call('generate');
+        $this->assertSame('ready', $page->instance()->selectedQueueOrder->queue_stage);
+        $pick = $this->order->picks()->firstOrFail();
+        $pick->update(['pda_device_id' => 'test-device']);
+        $page->call('$refresh');
+        $this->assertSame(1, $page->instance()->queueCounts['picking']);
+        $pick->update(['picked_at' => now(), 'dus_aktual' => $pick->dus_rencana]);
+        $page->call('$refresh');
+        $this->assertSame(1, $page->instance()->queueCounts['done']);
+        $page->call('setQueueStage', 'allocate');
+        $this->assertSame(0, $page->instance()->queueOrders->total());
+        $page->call('setQueueStage', 'done');
+        $this->assertSame(1, $page->instance()->queueOrders->total());
+        $this->assertSame('proses', $this->order->fresh()->status); // Queue completion does not imply gate-out completion.
+    }
+
+    public function test_queue_requires_full_coverage_per_line_even_when_other_lines_are_overallocated(): void
+    {
+        $line = $this->order->lines()->firstOrFail();
+        $second = OutboundLine::create(['outbound_id' => $this->order->id, 'product_id' => $this->product->id, 'qty_diminta' => 5, 'uom' => 'dus']);
+        $cage = Cage::firstOrFail();
+        Pick::create(['outbound_id' => $this->order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10]);
+        $page = Livewire::test(PickList::class);
+        $this->assertSame(1, $page->instance()->queueCounts['allocate']);
+        $this->product->update(['berat_per_dus' => 10]);
+        $second->update(['qty_diminta' => 15, 'uom' => 'kg']);
+        $pick = Pick::create(['outbound_id' => $this->order->id, 'outbound_line_id' => $second->id, 'cage_id' => $cage->id, 'dus_rencana' => 1]);
+        $page->call('$refresh');
+        $this->assertSame(1, $page->instance()->queueCounts['allocate']);
+        $pick->update(['dus_rencana' => 2]);
+        $page->call('$refresh');
+        $this->assertSame(1, $page->instance()->queueCounts['ready']);
+        $this->assertSame(1, (int) $page->instance()->queueOrders->first()->cage_count);
+    }
+
+    public function test_confirmed_partial_quantity_does_not_mark_the_order_complete(): void
+    {
+        $line = $this->order->lines()->firstOrFail();
+        Pick::create(['outbound_id' => $this->order->id, 'outbound_line_id' => $line->id,
+            'cage_id' => Cage::firstOrFail()->id, 'dus_rencana' => 5, 'dus_aktual' => 2, 'picked_at' => now()]);
+        $page = Livewire::test(PickList::class);
+        $this->assertSame(0, $page->instance()->queueCounts['done']);
+        $this->assertSame(1, $page->instance()->queueCounts['picking']);
+        $this->assertSame(1, (int) $page->instance()->queueOrders->first()->unallocated_count);
+    }
+
+    public function test_queue_filters_reset_pagination_and_reject_invalid_stage(): void
+    {
+        foreach (range(1, 11) as $i) {
+            OutboundOrder::create(['no' => 'QUEUE-'.$i, 'customer_id' => $this->customer->id, 'tanggal' => today()->subDay()]);
+        }
+        $page = Livewire::test(PickList::class)->call('setPage', 2, 'orderQueuePage');
+        $this->assertSame(2, $page->instance()->queueOrders->currentPage());
+        $page->set('shippingDate', today()->toDateString());
+        $this->assertSame(1, $page->instance()->queueOrders->currentPage());
+        $this->assertSame(1, $page->instance()->queueCounts['all']);
+        $page->call('setQueueStage', 'invalid')->assertStatus(422);
     }
 }

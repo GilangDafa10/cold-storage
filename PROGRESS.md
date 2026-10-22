@@ -3103,3 +3103,25 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   Teks di-escape sebelum markup tebal agar input tetap aman.
 - OutboundPresentationTest: 4 tes / 31 assertions pada SQLite terisolasi.
   Tidak ada perubahan data bisnis atau format dokumen cetak.
+
+## [x] Pick List langsung menampilkan antrean order — 22 Oktober 2026
+
+- Antrean berpaginasi langsung terisi saat dibuka, dengan tab Semua,
+  Perlu Alokasi, Siap Diambil, Sedang Diambil, Selesai; pencarian order/
+  pelanggan, tanggal kirim dan Reset. Filter tetap tersimpan saat drawer
+  ditutup. Jumlah dus rencana memakai konversi kg/ton yang dibulatkan ke dus.
+- Order dibuka lewat floating drawer dengan header hijau, ringkasan dan
+  daftar cage ringkas. Rincian FIFO/expiry/berat, peringatan, Ganti Cage dan
+  penanganan kendala PDA tetap tersedia. Link ?outboundOrderId tetap membuka
+  order terkait. Generate/Perbarui Alokasi memakai FifoService asli.
+- Tahap antrean dihitung dari cakupan tiap baris SKU, actual dus untuk pick
+  terkonfirmasi, klaim PDA dan progres pick. Kekurangan pada satu SKU tidak
+  tertutup kelebihan SKU lain; cage yang dipakai beberapa baris dihitung sekali.
+  Selesai di sini berarti pengambilan lengkap, bukan konfirmasi keluar gudang.
+- 162 tes / 356 assertions lulus pada SQLite terisolasi (FIFO, PDA, role,
+  presentasi, pagination/filter, lifecycle antrean dan shortage). Browser QA
+  1440/390/320: antrean, drawer, kembali, cari/reset tanpa error JS/overflow;
+  Generate nyata dan form Ganti Cage diuji hanya pada data SQLite QA.
+- PostgreSQL live melalui GET read-only berhasil menampilkan antrean (200).
+  CSS admin/Blade diperbarui; tanpa migration/perubahan data bisnis live.
+  Backup dan bukti: /tmp/kent-pick-queue-20261022/.
