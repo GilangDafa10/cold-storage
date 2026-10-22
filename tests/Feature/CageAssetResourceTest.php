@@ -20,6 +20,23 @@ class CageAssetResourceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_label_download_has_pdf_attachment_headers_and_inline_preview_still_works(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $pallet = PalletType::create(['nama' => 'Pallet Uji', 'tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'PDF-0001', 'barcode' => 'PDF-0001', 'pallet_type_id' => $pallet->id]);
+
+        $download = $this->get(route('cage-assets.label', ['cageAsset' => $asset->id, 'download' => 1]))->assertOk();
+        $download->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('attachment;', $download->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('label-PDF-0001.pdf', $download->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF', $download->getContent());
+
+        $inline = $this->get(route('cage-assets.label', $asset))->assertOk();
+        $inline->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('inline;', $inline->headers->get('Content-Disposition'));
+    }
+
     public function test_generate_massal_creates_sequential_kode_per_pallet_type(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());

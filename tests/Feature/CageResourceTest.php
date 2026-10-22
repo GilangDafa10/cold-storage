@@ -6,10 +6,10 @@ use App\CageStatus;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\CageResource\Pages\ViewCage;
-use App\Filament\Resources\CageResource\RelationManagers\StockMovementsRelationManager;
 use App\Filament\Resources\InboundOrderResource;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use App\Filament\Resources\InboundOrderResource\RelationManagers\CagesRelationManager;
+use App\Livewire\RecordDrawer;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -33,6 +33,23 @@ use Tests\TestCase;
 class CageResourceTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_search_keeps_matching_lot_and_code_with_the_compact_column_layout(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $match = $this->makeCage(['lot_no' => 'LOT-SEARCH-UNIQUE', 'nomor_code' => 'CODE-SEARCH-UNIQUE']);
+        $other = $this->makeCage(['lot_no' => 'LOT-OTHER', 'nomor_code' => 'CODE-OTHER']);
+
+        $page = Livewire::test(ListCages::class);
+        foreach ([$match->lot_no, $match->nomor_code, $match->cageAsset->kode] as $search) {
+            $this->assertNotEmpty($search);
+            $page->searchTable($search)
+                ->assertCanSeeTableRecords([$match])
+                ->assertCanNotSeeTableRecords([$other]);
+        }
+
+        $page->searchTable('')->assertCanSeeTableRecords([$match, $other]);
+    }
 
     public function test_row_drawer_keeps_rich_cage_details_and_full_detail_link(): void
     {
@@ -135,14 +152,33 @@ class CageResourceTest extends TestCase
      * awal, cuma dobel. Dua test ini dipindah dari
      * CetakLabelCageTest (dihapus) supaya cakupannya tidak hilang.
      */
-    public function test_cetak_label_action_links_to_cage_label_route(): void
+    public function test_cetak_label_opens_preview_before_printing(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-
         $cage = $this->makeCage();
 
-        Livewire::test(ListCages::class)
-            ->assertTableActionHasUrl('cetakLabel', route('cage-assets.label', $cage->cage_asset_id), record: $cage);
+        $page = Livewire::test(ListCages::class)->mountTableAction('cetakLabel', $cage)
+            ->assertTableActionMounted('cetakLabel')
+            ->assertSee('Pratinjau Label Cage')
+            ->assertSeeHtml('srcdoc=')
+            ->assertSee(route('cage-assets.label', $cage->cage_asset_id), false)
+            ->assertSee('Unduh PDF')->assertSee('Cetak');
+        $this->assertNull($page->instance()->getMountedTableAction()->getUrl());
+        $this->assertTrue($page->instance()->getMountedTableAction()->isModalSlideOver());
+        $this->assertSame(10, $cage->fresh()->jumlah_dus_sisa);
+    }
+
+    public function test_shared_cage_drawer_keeps_label_access_limited_to_back_office(): void
+    {
+        $cage = $this->makeCage();
+        foreach (['admin' => 1, 'forkliftDriver' => 0] as $factoryState => $expectedActions) {
+            $this->actingAs(User::factory()->{$factoryState}()->create());
+            $page = Livewire::test(RecordDrawer::class)
+                ->call('open', 'cage', $cage->id)->assertActionMounted('details');
+            $action = $page->instance()->getMountedAction();
+            $this->assertCount($expectedActions, $action->getExtraModalFooterActions());
+            $this->assertNull($action->getModalCancelAction());
+        }
     }
 
     public function test_customer_filter_narrows_results(): void
@@ -181,20 +217,39 @@ class CageResourceTest extends TestCase
             ->assertSee('Riwayat pergerakan');
     }
 
-    public function test_view_page_shows_movement_history_relation_manager(): void
+    public function test_drawer_shows_all_movements_without_nested_table_or_pagination(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-
         $cage = $this->makeCage();
-        StockMovement::create([
-            'cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 10, 'net_kg' => 200,
-            'tanggal' => now(), 'ref_type' => InboundOrder::class, 'ref_id' => $cage->inbound_id,
+        $other = $this->makeCage();
+        foreach (range(1, 14) as $day) {
+            StockMovement::create([
+                'cage_id' => $cage->id, 'tipe' => $day % 2 ? 'IN' : 'OUT', 'dus' => $day,
+                'net_kg' => $day * 10, 'tanggal' => today()->subDays($day),
+                'ref_type' => InboundOrder::class, 'ref_id' => $cage->inbound_id,
+            ]);
+        }
+        $otherMovement = StockMovement::create([
+            'cage_id' => $other->id, 'tipe' => 'IN', 'dus' => 99, 'net_kg' => 999,
+            'tanggal' => today(),
         ]);
-
-        Livewire::test(StockMovementsRelationManager::class, [
-            'ownerRecord' => $cage,
-            'pageClass' => ViewCage::class,
-        ])->assertCanSeeTableRecords($cage->stockMovements);
+        $page = Livewire::test(ListCages::class)->mountTableAction('view', $cage)
+            ->assertSeeHtml('data-testid="cage-movement-timeline"')
+            ->assertDontSeeHtml('data-movement-id="'.$otherMovement->id.'"');
+        $components = $page->instance()->getMountedTableAction()->getInfolist()->getComponents();
+        foreach ($components as $section) {
+            $this->assertFalse($section->isCollapsible());
+            $this->assertFalse($section->isCollapsed());
+            $this->assertNull($section->getDescription());
+            $this->assertCount(1, $section->getHeaderActions());
+        }
+        $this->assertNull($page->instance()->getMountedTableAction()->getModalCancelAction());
+        $movements = $cage->stockMovements()->orderByDesc('tanggal')->get();
+        foreach ($movements as $movement) {
+            $page->assertSeeHtml('data-movement-id="'.$movement->id.'"');
+        }
+        Livewire::test(ViewCage::class, ['record' => $cage->getRouteKey()])
+            ->assertSeeHtml('data-testid="cage-movement-timeline"');
     }
 
     /**

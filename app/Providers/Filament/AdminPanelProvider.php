@@ -59,6 +59,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->spa()
+            ->spaUrlExceptions(fn (): array => [url('cold-storage/cage-assets/*/label*')])
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->globalSearchFieldSuffix(fn (): string => str_contains(request()->userAgent() ?? '', 'Macintosh') ? '⌘ K' : 'Ctrl K')
             ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.partials.session-recovery'))

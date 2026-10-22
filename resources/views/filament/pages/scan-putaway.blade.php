@@ -31,7 +31,7 @@
                                     </div>
                                     <div class="wms-putaway-queue-location">
                                         <span>Lokasi Disarankan</span>
-                                        <strong>{{ $row['suggested']?->kode ?? '—' }}</strong>
+                                        <strong>{{ \App\Support\LocationCode::html($row['suggested']?->kode ?? '—') }}</strong>
                                         @unless ($row['suggested']) <span>Tidak ada lokasi kosong</span> @endunless
                                     </div>
                                 </li>
@@ -61,7 +61,7 @@
                         </div>
                         <dl class="wms-putaway-suggestion">
                             <dt>Lokasi disarankan</dt>
-                            <dd>{{ $this->suggestedLocation?->kode ?? 'Belum tersedia' }}</dd>
+                            <dd>{{ \App\Support\LocationCode::html($this->suggestedLocation?->kode ?? 'Belum tersedia') }}</dd>
                         </dl>
                     </section>
                 @endif
@@ -109,7 +109,7 @@
                                             wire:loading.attr="disabled"
                                             @class(['wms-putaway-location', 'wms-putaway-location-suggested' => $disarankan])
                                         >
-                                            <span class="wms-putaway-location-code">{{ $lokasi->kode }}</span>
+                                            <span class="wms-putaway-location-code">{{ \App\Support\LocationCode::html($lokasi->kode) }}</span>
                                             @if ($disarankan)
                                                 <span class="wms-putaway-location-label"><x-heroicon-o-check-circle /> Disarankan</span>
                                             @endif
@@ -128,7 +128,7 @@
                         </div>
                         <dl class="wms-putaway-confirm-summary">
                             <div><dt>Cage</dt><dd>{{ $this->scannedCage?->cage_id }}</dd></div>
-                            <div><dt>Lokasi tujuan</dt><dd>{{ $this->scannedLocation?->kode }}</dd></div>
+                            <div><dt>Lokasi tujuan</dt><dd>{{ \App\Support\LocationCode::html($this->scannedLocation?->kode) }}</dd></div>
                             <div><dt>Pelanggan</dt><dd>{{ $this->scannedCage?->customer?->nama }}</dd></div>
                             <div><dt>Jumlah</dt><dd>{{ $this->scannedCage?->jumlah_dus_sisa }} dus</dd></div>
                         </dl>
@@ -172,7 +172,7 @@
                             @foreach ($this->recentPutaways as $row)
                                 <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
                                     <td>@if ($row['cage'])<button type="button" x-on:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $row['cage']->id }} })">{{ $row['cage_code'] }}</button>@else{{ $row['cage_code'] }}@endif</td>
-                                    <td>{{ $row['location_code'] ?? '—' }}</td>
+                                    <td>{{ \App\Support\LocationCode::html($row['location_code'] ?? '—') }}</td>
                                     <td>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : '—' }}</td>
                                     <td>{{ $row['at']->format('d/m/Y H:i:s') }}</td>
                                 </tr>

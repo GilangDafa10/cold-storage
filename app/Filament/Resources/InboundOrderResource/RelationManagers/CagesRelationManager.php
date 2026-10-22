@@ -7,8 +7,8 @@ use App\Filament\Resources\CageResource;
 use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
 use App\Filament\Support\InboundCageForm;
 use App\Models\Cage;
-use App\Services\BarcodeService;
 use App\Services\CreateInboundCage;
+use App\Support\LocationCode;
 use Filament\Infolists\Infolist;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -44,28 +44,9 @@ class CagesRelationManager extends RelationManager
                 ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
                 ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-cage-detail-drawer'])
                 ->modalHeading(fn (Cage $record): string => 'Detail Cage '.$record->cage_id)
-                ->modalSubmitAction(false)->modalCancelAction(fn ($action) => $action->label('Kembali ke order'))
+                ->modalSubmitAction(false)->modalCancelAction(false)
                 ->infolist(fn (Infolist $infolist): Infolist => CageResource::infolist($infolist, linkInbound: ! $this->inDrawer)),
-            // Revisi P0 Item 1 (2026-09-22): mengarah ke label
-            // CageAsset (aset permanen) -- reprint tag rusak/hilang,
-            // bukan lagi cetak rutin per-inbound.
-            Tables\Actions\Action::make('cetakLabel')
-                ->label('Cetak Label')
-                ->icon('heroicon-o-printer')
-                ->visible(fn (Cage $record) => $record->cage_asset_id !== null)
-                ->url($this->inDrawer ? null : fn (Cage $record) => route('cage-assets.label', $record->cage_asset_id))
-                ->openUrlInNewTab(! $this->inDrawer)
-                ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
-                ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-document-drawer'])
-                ->modalHeading('Label Cage')->modalSubmitAction(false)->modalCancelActionLabel('Kembali ke order')
-                ->modalContent(fn (Cage $record) => view('filament.inbound.document-preview', [
-                    'documentUrl' => route('cage-assets.label', $record->cage_asset_id),
-                    'documentTitle' => 'Label Cage '.$record->cage_id,
-                    'documentHtml' => view('pdf.label-cage-asset', [
-                        'assets' => collect([$record->cageAsset->load('palletType')]),
-                        'barcodeDataUri' => fn ($asset) => app(BarcodeService::class)->toSvgDataUri($asset->barcode),
-                    ])->render(),
-                ])),
+            CageResource::labelPreviewAction(Tables\Actions\Action::make('cetakLabel')),
         ];
 
         $table = $table
@@ -93,7 +74,7 @@ class CagesRelationManager extends RelationManager
                     ->label('Bersih Masuk (kg)')->numeric(2),
                 Tables\Columns\TextColumn::make('lot_no')
                     ->label('Nomor Lot')->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('location.kode')
+                Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))
                     ->label('Lokasi')
                     ->toggleable(isToggledHiddenByDefault: true)
                     ->placeholder('—'),
@@ -149,7 +130,7 @@ class CagesRelationManager extends RelationManager
                 ->columns([
                     Tables\Columns\TextColumn::make('cage_id')->label('Cage / SKU')->fontFamily('mono')
                         ->description(fn (Cage $record): string => ($record->product?->kode ?? '—').' · '.$record->jumlah_dus_awal.' dus'),
-                    Tables\Columns\TextColumn::make('location.kode')->label('Lokasi')->placeholder('—'),
+                    Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi')->placeholder('—'),
                     Tables\Columns\TextColumn::make('status')->label('Status')->badge()
                         ->formatStateUsing(fn (CageStatus $state): string => $state->label())
                         ->color(fn (CageStatus $state): string => match ($state) {

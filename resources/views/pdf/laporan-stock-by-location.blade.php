@@ -28,7 +28,7 @@
             <tbody>
                 <tr>
                     <td>{{ $cage->product->kode }}</td><td>{{ $cage->cage_id }}</td>
-                    <td>{{ $cage->location->kode ?? '-' }}</td><td class="number">{{ $cage->net_kg }}</td>
+                    <td>{{ \App\Support\LocationCode::html($cage->location->kode ?? '-') }}</td><td class="number">{{ $cage->net_kg }}</td>
                     <td class="number">{{ $qty['physical_dus'] }}</td><td class="number">{{ $qty['reserved_dus'] }}</td>
                     <td class="number">{{ $qty['unreserved_dus'] }}</td><td class="number">{{ $qty['auto_pickable_dus'] }}</td>
                     <td>{{ $cage->stock_status }}</td><td>{{ $cage->expiry_date?->format('d/m/Y') ?? '-' }}</td>

@@ -8,6 +8,7 @@ use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Product;
+use App\Support\LocationCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Pages\Page;
@@ -90,7 +91,7 @@ class LaporanAgingStock extends Page implements HasTable
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('product.kode')->label('Product')->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
-                Tables\Columns\TextColumn::make('location.kode')->label('Location'),
+                Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Location'),
                 Tables\Columns\TextColumn::make('tgl_masuk')->label('Tgl Masuk')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('aging_hari')
                     ->label('Aging (Hari)')

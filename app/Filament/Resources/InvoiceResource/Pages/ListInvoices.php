@@ -4,17 +4,21 @@ namespace App\Filament\Resources\InvoiceResource\Pages;
 
 use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Concerns\OpensRecordDrawers;
+use App\Filament\Exports\EFakturInvoiceExporter;
 use App\Filament\Resources\InvoiceResource;
+use App\Models\Customer;
+use App\Services\Billing\BillingBlocked;
+use App\Services\InvoiceGenerationService;
+use Filament\Actions;
+use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Carbon;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 
-/**
- * Tidak ada CreateAction/halaman create — invoice HANYA dibuat lewat tombol
- * "Generate Invoice Bulanan" (App\Services\InvoiceGenerationService), bukan
- * diisi manual dari kosong, supaya baris tagihan otomatis (periode/kg-hari)
- * selalu konsisten dengan billing_periods & stock_movements.
- */
+/** Invoice drafts are generated from a customer/month preview, never entered manually. */
 class ListInvoices extends ListRecords
 {
     use HasStatusTabs;
@@ -54,23 +58,105 @@ class ListInvoices extends ListRecords
             'terbit' => (int) $summary->issued_count, 'lunas' => (int) $summary->paid_count];
     }
 
-    /**
-     * Review 2 Y13 (2026-09-07): view kustom (bukan default vendor)
-     * supaya bisa menyisipkan <x-invoicing-tabs> -- InvoiceResource &
-     * LaporanJatuhTempoPeriode digabung jadi satu menu sidebar "Invoice"
-     * lewat navigasi tab (lihat resources/views/components/invoicing-tabs.blade.php).
-     */
-    /**
-     * Billing C8: hasil Pratinjau Tagihan (tidak disimpan) -- ditampilkan sebagai
-     * panel di atas tabel; null = tidak ada pratinjau.
-     *
-     * @var array<string, mixed>|null
-     */
+    #[Locked]
     public ?array $preview = null;
 
-    public function tutupPratinjau(): void
+    protected function getHeaderActions(): array
     {
+        return [
+            Actions\ExportAction::make('exportEFaktur')
+                ->label('Export e-Faktur')->color('gray')->icon('heroicon-o-document-arrow-down')
+                ->authorize(fn (): bool => InvoiceResource::canViewAny())
+                ->modalHeading('Export e-Faktur')
+                ->modalDescription('Export mencakup invoice Terbit dan Lunas. Invoice Draft dikecualikan.')
+                ->modalSubmitActionLabel('Export e-Faktur')->stickyModalHeader()
+                ->exporter(EFakturInvoiceExporter::class)
+                ->modifyQueryUsing(fn ($query) => $query->where('status', '!=', 'draft')),
+            Actions\Action::make('generate')
+                ->label('Invoice')->icon('heroicon-o-plus')
+                ->authorize(fn (): bool => InvoiceResource::canCreate())
+                ->modalHeading('Buat Invoice')->modalWidth('4xl')
+                ->modalDescription('Pilih pelanggan dan periode, periksa tagihan, lalu buat invoice Draft.')
+                ->modalSubmitActionLabel('Generate Draft')->stickyModalHeader()->stickyModalFooter()
+                ->beforeFormFilled(fn () => $this->preview = null)
+                ->modifyWizardUsing(fn (Forms\Components\Wizard $wizard) => $wizard
+                    ->nextAction(fn ($action) => $action->label('Lihat Pratinjau'))
+                    ->previousAction(fn ($action) => $action->label('Ubah Pilihan')))
+                ->steps([
+                    Forms\Components\Wizard\Step::make('Pelanggan & Periode')
+                        ->schema([
+                            Forms\Components\Select::make('customer_id')->label('Pelanggan')
+                                ->options(fn () => Customer::orderBy('nama')->pluck('nama', 'id'))
+                                ->searchable()->required()->live()->afterStateUpdated(fn () => $this->preview = null),
+                            Forms\Components\Select::make('bulan')->label('Bulan Tagihan')
+                                ->options(fn () => InvoiceResource::bulanOptions())
+                                ->default(fn () => now()->subMonthNoOverflow()->startOfMonth()->toDateString())
+                                ->required()->live()->afterStateUpdated(fn () => $this->preview = null)
+                                ->helperText('Bulan berjalan dapat dipratinjau. Generate hanya untuk bulan yang sudah berakhir.'),
+                        ])->columns(['default' => 1, 'md' => 2])
+                        ->afterValidation(fn (Forms\Get $get) => $this->prepareInvoicePreview((int) $get('customer_id'), $get('bulan'))),
+                    Forms\Components\Wizard\Step::make('Pratinjau Tagihan')
+                        ->schema([
+                            Forms\Components\View::make('filament.invoices.creation-preview')
+                                ->viewData(fn (): array => ['preview' => $this->preview]),
+                        ]),
+                ])
+                ->modalSubmitAction(fn (Actions\StaticAction $action) => $action
+                    ->disabled(fn (): bool => $this->preview !== null && (filled($this->preview['blocked']) || $this->preview['lines'] === []))
+                    ->extraAttributes([
+                        // Preserve the billing block alongside Filament's form-processing state.
+                        'x-bind:disabled' => 'isProcessing || !$wire.preview || !!$wire.preview?.blocked || !($wire.preview?.lines?.length)',
+                    ]))
+                ->action(fn (array $data) => $this->generateDraft($data)),
+        ];
+    }
+
+    public function prepareInvoicePreview(int $customerId, string $month): void
+    {
+        abort_unless(InvoiceResource::canCreate(), 403);
+        $customer = Customer::findOrFail($customerId);
+        $result = app(InvoiceGenerationService::class)->previewForCustomer($customer, Carbon::parse($month));
+        $this->preview = [
+            'customer' => $customer->kode.' — '.$customer->nama,
+            'bulan' => $result['month']->translatedFormat('F Y'),
+            'blocked' => $result['blocked'], 'warnings' => $result['warnings'], 'lines' => $result['lines'],
+            'subtotal' => $result['subtotal'], 'dpp' => $result['dpp'], 'ppn' => $result['ppn'], 'total' => $result['total'],
+        ];
+    }
+
+    protected function generateDraft(array $data): void
+    {
+        abort_unless(InvoiceResource::canCreate(), 403);
+        try {
+            $customer = Customer::findOrFail($data['customer_id']);
+            $service = app(InvoiceGenerationService::class);
+            // Recompute under the existing billing locks; the preview never supplies amounts.
+            $invoices = $service->generateForCustomer($customer, Carbon::parse($data['bulan']));
+        } catch (BillingBlocked $e) {
+            Notification::make()->title('Generate ditolak')->body($e->getMessage())->warning()->persistent()->send();
+
+            return;
+        } catch (\Throwable $e) {
+            report($e);
+            Notification::make()->title('Gagal generate invoice')->body('Invoice belum dapat dibuat. Silakan coba kembali.')->danger()->persistent()->send();
+
+            return;
+        }
+        if ($service->warnings !== []) {
+            Notification::make()->title(count($service->warnings).' cage tidak bisa ditagih')
+                ->body(implode("\n", array_slice($service->warnings, 0, 8)))->warning()->persistent()->send();
+        }
+        if ($invoices->isEmpty()) {
+            Notification::make()->title('Tidak ada yang perlu ditagih')->body('Tidak ada baris tagihan baru untuk pelanggan dan bulan ini.')->warning()->send();
+
+            return;
+        }
         $this->preview = null;
+        $this->flushCachedTableRecords();
+        unset($this->statusSummary);
+        Notification::make()->title($service->appendedToExisting
+            ? 'Invoice Draft bulan ini diperbarui (baris baru ditambahkan)'
+            : $invoices->count().' invoice berhasil dibuat')->success()->send();
     }
 
     protected static string $view = 'filament.resources.invoice-resource.pages.list-invoices';

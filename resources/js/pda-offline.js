@@ -1,3 +1,4 @@
+import { locationCodeNode } from './location-code.js';
 // This workspace is independent of Livewire so its UI remains usable without WiFi.
 export class ServerClock {
     constructor(serverTime, monotonic = () => performance.now(), maxElapsedMs = 16 * 3600 * 1000) {
@@ -150,13 +151,14 @@ async function start(root) {
         $('saved-at').textContent=snapshot?'Terakhir diperbarui: '+new Date(snapshot.server_time).toLocaleString('id-ID',{timeZone:snapshot.timezone}):'Belum ada data tersimpan. Hubungkan untuk memperbarui.';
         for(let task of snapshot?.tasks||[]) {
             if(pending.has(task.id))continue;
-            const card=node('article','','card');card.append(node('h3',task.code),node('p',task.sku+' · '+(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')),
+            const position=node('p',task.sku+' · ');position.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')));
+            const card=node('article','','card');card.append(node('h3',task.code),position,
                 node('p','Rencana '+task.planned+' dus · sisa '+task.remaining+' dus'),node('p',task.own?'Disiapkan untuk PDA ini':task.claimed?'Dikunci ke PDA lain':'Belum disiapkan','muted'));
             if(task.block_reason)card.append(node('p',task.block_reason,'error'));
             if(task.own) card.append(action('Konfirmasi Pengambilan',async()=>{
                 if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
                 if(!ready)throw new Error('Penyimpanan offline belum siap. Hubungkan untuk menyiapkannya.');
-                selected=task;$('capture').hidden=false;$('capture-title').textContent=task.code+' · '+task.location;
+                selected=task;$('capture').hidden=false;$('capture-title').replaceChildren(document.createTextNode(task.code+' · '),locationCodeNode(task.location));
                 $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.remaining;$('gross').value='';
                 $('capture').scrollIntoView({behavior:'smooth'});$('barcode').focus();
             },!!task.block_reason));
@@ -195,7 +197,7 @@ async function start(root) {
         for(const loc of snapshot?.locations||[]) {
             if(loc.room!==$('room').value)continue;
             const el=document.createElement('details');el.className=loc.blocked?'blocked':loc.capacity&&loc.cages.length>=loc.capacity?'full':'';
-            el.append(node('summary',loc.code+' · '+loc.cages.length+'/'+(loc.capacity??'∞')+' cage'));
+            const summary=node('summary');summary.append(locationCodeNode(loc.code),document.createTextNode(' · '+loc.cages.length+'/'+(loc.capacity??'∞')+' cage'));el.append(summary);
             if(!loc.column)el.append(node('p','Lokasi lama belum dipetakan','muted'));
             for(const cage of loc.cages)el.append(node('p',cage.code+' · Level '+(cage.level??'—')+' · '+cage.sku));
             $('map').append(el);

@@ -101,8 +101,8 @@ class EFakturInvoiceExporterTest extends TestCase
         $draft = $this->makeInvoice(['status' => 'draft']);
 
         Livewire::test(ListInvoices::class)
-            ->callTableAction('exportEFaktur')
-            ->assertHasNoTableActionErrors();
+            ->callAction('exportEFaktur')
+            ->assertHasNoActionErrors();
 
         $export = $this->runQueueUntilExportCompletes();
 
@@ -119,8 +119,8 @@ class EFakturInvoiceExporterTest extends TestCase
         $this->makeInvoice(['customer' => $customer]);
 
         Livewire::test(ListInvoices::class)
-            ->callTableAction('exportEFaktur')
-            ->assertHasNoTableActionErrors();
+            ->callAction('exportEFaktur')
+            ->assertHasNoActionErrors();
 
         $export = $this->runQueueUntilExportCompletes();
 

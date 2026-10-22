@@ -104,6 +104,12 @@ body .fi-badge { border-radius: 999px; padding: 4px 9px; font-size: 12px; font-w
 body .fi-table-cell-status .fi-badge.fi-color-warning { background-color: var(--wms-status-warning-surface); color: var(--wms-status-warning-ink); }
 body .fi-table-cell-status .fi-badge.fi-color-gray { background-color: var(--wms-status-gray-surface); color: var(--wms-status-gray-ink); }
 body .fi-table-cell-status .fi-badge.fi-color-success { background-color: var(--wms-status-success-surface); color: var(--wms-status-success-ink); }
+/* Semantic status pills use the same palette in every operational table. */
+body .fi-ta-cell .fi-badge.fi-color-warning { background-color: var(--wms-status-warning-surface); color: var(--wms-status-warning-ink); }
+body .fi-ta-cell .fi-badge.fi-color-gray { background-color: var(--wms-status-gray-surface); color: var(--wms-status-gray-ink); }
+body .fi-ta-cell .fi-badge.fi-color-success { background-color: var(--wms-status-success-surface); color: var(--wms-status-success-ink); }
+body .fi-ta-cell .fi-badge.fi-color-danger { background-color: var(--wms-status-danger-surface); color: var(--wms-status-danger-ink); }
+body .fi-ta-cell .fi-badge.fi-color-info { background-color: var(--wms-status-info-surface); color: var(--wms-status-info-ink); }
 body .fi-modal-window { border-radius: 26px; background: var(--wms-panel); }
 body .wms-inbound-detail-drawer.fi-modal-slide-over-window { border-radius: 26px 0 0 26px; }
 body .wms-record-detail-drawer.fi-modal-slide-over-window { border-radius: 26px 0 0 26px; }

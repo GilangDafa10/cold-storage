@@ -69,7 +69,7 @@ class InvoiceResourceTest extends TestCase
     public function test_generate_invoice_action_creates_invoice(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -88,7 +88,7 @@ class InvoiceResourceTest extends TestCase
     public function test_invoice_line_links_to_its_source_cage(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -114,7 +114,7 @@ class InvoiceResourceTest extends TestCase
     public function test_manual_line_shows_no_cage_link(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -156,7 +156,7 @@ class InvoiceResourceTest extends TestCase
         });
 
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ])
@@ -186,7 +186,7 @@ class InvoiceResourceTest extends TestCase
         $customerWithNothingDue = Customer::create(['kode' => 'CUSTNODUE', 'nama' => 'PT Belum Jatuh Tempo']);
 
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $customerWithNothingDue->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ])
@@ -210,7 +210,7 @@ class InvoiceResourceTest extends TestCase
         // invoice bulanan bisa gabungan beberapa pricing type sekaligus,
         // lihat InvoiceGenerationService::generateForCustomer().
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -232,7 +232,7 @@ class InvoiceResourceTest extends TestCase
         // (Placeholder), dihitung dari data yang sudah ada, bukan field
         // yang diisi manual.
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -255,7 +255,7 @@ class InvoiceResourceTest extends TestCase
     public function test_edit_form_shows_jatuh_tempo_field_and_can_be_updated(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -277,7 +277,7 @@ class InvoiceResourceTest extends TestCase
     public function test_print_route_returns_pdf(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -299,7 +299,7 @@ class InvoiceResourceTest extends TestCase
         // sebelumnya. Dites lewat render Blade langsung (bukan parse byte
         // PDF biner) supaya bisa assertSee String HTML mentahnya.
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -330,7 +330,7 @@ class InvoiceResourceTest extends TestCase
     public function test_print_pdf_and_table_column_label_period_honestly_not_as_billed_period(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -358,7 +358,7 @@ class InvoiceResourceTest extends TestCase
     public function test_setting_diskon_recalculates_total_subtracted_before_ppn(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -380,7 +380,7 @@ class InvoiceResourceTest extends TestCase
     public function test_print_pdf_shows_diskon_line_only_when_greater_than_zero(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);
@@ -403,7 +403,7 @@ class InvoiceResourceTest extends TestCase
     public function test_adding_manual_line_recalculates_total(): void
     {
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: [
+            ->callAction('generate', data: [
                 'customer_id' => $this->customer->id,
                 'bulan' => now()->subMonthNoOverflow()->startOfMonth()->toDateString(),
             ]);

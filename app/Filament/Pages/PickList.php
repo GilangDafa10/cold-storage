@@ -11,6 +11,7 @@ use App\Services\FifoService;
 use App\Services\PdaPickService;
 use App\Services\PickOverrideService;
 use App\Services\StackAccessibilityService;
+use App\Support\LocationCode;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -342,7 +343,7 @@ class PickList extends Page implements HasTable
                     ->label('Cage')
                     ->fontFamily('mono')
                     ->action(fn (Pick $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->cage_id)),
-                Tables\Columns\TextColumn::make('cage.location.kode')
+                Tables\Columns\TextColumn::make('cage.location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))
                     ->label('Lokasi'),
                 Tables\Columns\TextColumn::make('dus_rencana')
                     ->label('Dus Rencana')

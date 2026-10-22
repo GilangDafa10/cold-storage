@@ -10,6 +10,7 @@ use App\Filament\Support\GuardedDelete;
 use App\Models\Location;
 use App\Services\FloorLocationService;
 use App\Services\LocationBatchGenerator;
+use App\Support\LocationCode;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
@@ -123,7 +124,7 @@ class LocationResource extends Resource
             // menentukan kosong/terisi — lihat Location::occupancyStatus().
             ->modifyQueryUsing(fn (Builder $query) => $query->withCount('occupyingCages'))
             ->columns([
-                Tables\Columns\TextColumn::make('kode')
+                Tables\Columns\TextColumn::make('kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))
                     ->weight('semibold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('chamber')

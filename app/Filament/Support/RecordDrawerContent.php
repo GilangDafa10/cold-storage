@@ -8,6 +8,7 @@ use App\Filament\Resources\InvoiceResource;
 use App\Models\Cage;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
+use App\Support\LocationCode;
 use App\UserRole;
 use Filament\Infolists\Components\Livewire;
 use Filament\Infolists\Components\Section;
@@ -46,7 +47,7 @@ class RecordDrawerContent
                         TextEntry::make('status')->formatStateUsing(fn ($state) => $state->label())->badge(),
                         TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
                         TextEntry::make('product.kode')->label('SKU'),
-                        TextEntry::make('location.kode')->label('Lokasi')->placeholder('—'),
+                        TextEntry::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi')->placeholder('—'),
                         TextEntry::make('stack_position')->label('Level')->placeholder('—'),
                         TextEntry::make('jumlah_dus_sisa')->label('Dus sisa'),
                         TextEntry::make('net_kg')->label('Berat bersih (kg)')->numeric(2),

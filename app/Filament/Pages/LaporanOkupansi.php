@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\LocationOccupancyExporter;
 use App\Models\Location;
+use App\Support\LocationCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Pages\Page;
@@ -114,7 +115,7 @@ class LaporanOkupansi extends Page implements HasTable
             ->filtersTriggerAction(fn ($action) => $action->label('Filter laporan')->button()->color('gray'))
             ->query(fn () => static::reportQuery())
             ->columns([
-                Tables\Columns\TextColumn::make('kode')->label('Kode Lokasi')->searchable()->sortable(),
+                Tables\Columns\TextColumn::make('kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Kode Lokasi')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('chamber')->label('Chamber')->sortable(),
                 Tables\Columns\TextColumn::make('baris')->label('Baris'),
                 Tables\Columns\TextColumn::make('kolom')->label('Kolom')->placeholder('Belum dipetakan'),

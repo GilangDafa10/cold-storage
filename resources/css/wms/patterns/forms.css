@@ -52,6 +52,43 @@ body .wms-scan-workbench .wms-scan-submit { min-height: var(--wms-form-control-h
 body .wms-room-search-input { min-height: var(--wms-form-control-height); border-radius: var(--wms-form-radius); }
 body .wms-room-search-input input { min-height: var(--wms-form-control-height); padding-block: 9px; font-size: var(--wms-form-input-size); line-height: var(--wms-form-input-line-height); }
 body .wms-login-form { padding: 24px; }
+/* Focus belongs to the rounded wrapper, never to a second rectangle inside it. */
+body .fi-layout .fi-input-wrp :is(.fi-input,.fi-select-input,textarea,.choices__input,.choices__inner):focus,
+body .fi-modal .fi-input-wrp :is(.fi-input,.fi-select-input,textarea,.choices__input,.choices__inner):focus {
+    outline: none;
+    box-shadow: none;
+}
+body .fi-layout .fi-input-wrp:not(.fi-disabled):not(:has(.fi-ac-action:focus)):focus-within,
+body .fi-modal .fi-input-wrp:not(.fi-disabled):not(:has(.fi-ac-action:focus)):focus-within {
+    outline: none;
+    border-color: var(--wms-brand);
+    box-shadow: 0 0 0 2px var(--wms-brand);
+}
+body .fi-layout .fi-input-wrp.fi-invalid,
+body .fi-modal .fi-input-wrp.fi-invalid {
+    border-color: var(--wms-danger);
+    box-shadow: 0 0 0 1px var(--wms-danger);
+}
+body .fi-layout .fi-input-wrp.fi-invalid:not(.fi-disabled):not(:has(.fi-ac-action:focus)):focus-within,
+body .fi-modal .fi-input-wrp.fi-invalid:not(.fi-disabled):not(:has(.fi-ac-action:focus)):focus-within {
+    box-shadow: 0 0 0 2px var(--wms-danger);
+}
+/* Table search and dropdown filters share the Inbound toolbar geometry. */
+body .fi-layout :is(.fi-ta-header-toolbar,.kent-inbound-filters) .fi-input-wrp {
+    min-height: var(--wms-form-control-height);
+    border-radius: 12px;
+}
+body .fi-layout :is(.fi-ta-header-toolbar,.kent-inbound-filters) :is(.fi-input,.fi-select-input),
+body .fi-layout .fi-ta-header-toolbar .fi-ta-search-field .fi-input {
+    min-height: var(--wms-form-control-height);
+    font-size: var(--wms-form-input-size);
+    line-height: var(--wms-form-input-line-height);
+}
+body .fi-layout .fi-ta-header-toolbar .fi-btn {
+    min-height: var(--wms-form-control-height);
+    border-radius: 12px;
+    font-size: 13px;
+}
 @media (max-width: 639px), (pointer: coarse) {
     :root { --wms-form-control-height: 44px; --wms-form-input-height: 42px; --wms-form-input-size: 16px; --wms-form-input-line-height: 24px; }
     body .fi-fo-field-wrp .fi-fo-select .choices__inner { padding-block: 9px; }

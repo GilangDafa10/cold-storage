@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Product;
 use App\Services\StockEligibilityService;
+use App\Support\LocationCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\DatePicker;
@@ -140,7 +141,7 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('product.kode')->label('SKU')->searchable(),
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
-                Tables\Columns\TextColumn::make('location.kode')->label('Lokasi')->sortable(),
+                Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi')->sortable(),
                 Tables\Columns\TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2)->alignEnd()->sortable()
                     ->summarize(Tables\Columns\Summarizers\Sum::make()->label('Total')),
                 Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Saldo Fisik Tercatat (dus)')->numeric()->alignEnd()->sortable(),

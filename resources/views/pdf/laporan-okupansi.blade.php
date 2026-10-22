@@ -30,7 +30,7 @@
         <tbody>
             @foreach ($rows as $location)
                 <tr>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->kode }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px;">{{ \App\Support\LocationCode::html($location->kode) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->chamber }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->baris ?? '-' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->kolom ?? 'Belum dipetakan' }}</td>

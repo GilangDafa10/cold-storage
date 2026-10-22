@@ -35,3 +35,52 @@
     .wms-cage-stat strong { font-size: 24px; line-height: 28px; }
     .wms-cage-stat svg { width: 14px; height: 14px; }
 }
+
+/* Keep the cage identity visible while the remaining operational columns scroll. */
+body .fi-layout .kent-cage-list .fi-ta-table { min-width: 1320px; }
+body .fi-layout .kent-cage-list :is(.kent-cage-id-heading,.kent-cage-id-cell) {
+    position: sticky;
+    inset-inline-start: 0;
+    width: 152px;
+    min-width: 152px;
+    max-width: 152px;
+    box-shadow: 1px 0 0 var(--wms-line), 5px 0 8px -6px rgba(32,55,53,.3);
+}
+body .fi-layout .kent-cage-list .kent-cage-id-heading { z-index: 2; background: var(--wms-selected); }
+body .fi-layout .kent-cage-list .kent-cage-id-cell { z-index: 1; background: var(--wms-panel); }
+body .fi-layout .kent-cage-list .fi-ta-row:hover .kent-cage-id-cell { background: var(--wms-surface-muted); }
+body .fi-layout .kent-cage-list .kent-cage-id-cell .fi-ta-text-item-label {
+    color: var(--wms-brand);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+body .fi-layout .kent-cage-list .fi-table-cell-jumlah-dus-sisa .fi-ta-text-item-label { font-weight: 700; }
+body .fi-layout .kent-cage-list .fi-ta-content { scrollbar-width: thin; scrollbar-color: var(--wms-scrollbar) var(--wms-surface-muted); }
+body .fi-layout .kent-cage-list .fi-ta-content::-webkit-scrollbar { height: 6px; }
+body .fi-layout .kent-cage-list .fi-ta-content::-webkit-scrollbar-track { background: var(--wms-surface-muted); }
+body .fi-layout .kent-cage-list .fi-ta-content::-webkit-scrollbar-thumb { background: var(--wms-scrollbar); border-radius: 999px; }
+
+/* Cage history is readable in one drawer scroll, without nested tables. */
+.kent-cage-movements ol { list-style: none; margin: 0; padding: 0; }
+.kent-cage-movement { position: relative; margin-inline-start: 5px; padding: 0 0 18px 20px; border-inline-start: 1px solid var(--wms-line); }
+.kent-cage-movement:last-child { padding-bottom: 0; border-inline-start-color: transparent; }
+.kent-cage-movement-dot { position: absolute; inset-inline-start: -5px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--wms-positive-ink); box-shadow: 0 0 0 3px #fff; }
+.kent-cage-movement[data-type=OUT] .kent-cage-movement-dot { background: var(--wms-danger); }
+.kent-cage-movement-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font: 500 13px/20px var(--wms-font-body); }
+.kent-cage-movement-top strong { color: var(--wms-brand); }
+.kent-cage-movement[data-type=OUT] .kent-cage-movement-top strong { color: var(--wms-danger); }
+.kent-cage-movement time, .kent-cage-movement-meta, .kent-cage-movement-empty { color: var(--wms-muted); font: 400 12px/18px var(--wms-font-body); }
+.kent-cage-movement-amount { margin-top: 4px; font: 400 13px/20px var(--wms-font-body); color: var(--wms-ink); }
+.kent-cage-movement-meta { margin-top: 3px; overflow-wrap: anywhere; }
+body .wms-cage-detail-drawer .fi-section-header-heading { text-align: start; }
+body .wms-cage-detail-drawer .fi-section-header-actions { margin-inline-start: auto; }
+/* Keep the information icon beside its title on both desktop and PDA. */
+body .kent-cage-detail-section > .fi-section-header > div:first-child > .hidden { display: block; }
+body .kent-cage-detail-section > .fi-section-header > [class~="sm:hidden"] { display: none; }
+body .kent-cage-detail-section .fi-section-header-heading { text-align: start; }
+@media (max-width: 639px), (pointer: coarse) {
+    body .kent-cage-detail-section .fi-section-header .fi-icon-btn { min-width: 44px; min-height: 44px; }
+}
+body .fi-modal-window .fi-btn.kent-cage-drawer-print { background: #f3c64e; color: #59400b; --c-400: 243,198,78; --c-500: 243,198,78; --c-600: 243,198,78; }
+body .fi-modal-window .kent-cage-drawer-print .fi-btn-icon { color: #59400b; }

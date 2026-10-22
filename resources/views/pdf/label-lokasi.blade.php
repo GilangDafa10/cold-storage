@@ -90,7 +90,7 @@
                 <img src="{{ $barcodeDataUri($location) }}" alt="Barcode {{ $location->kode }}">
             </div>
 
-            <div class="kode">{{ $location->kode }}</div>
+            <div class="kode">{{ \App\Support\LocationCode::html($location->kode) }}</div>
 
             <hr class="sep">
 

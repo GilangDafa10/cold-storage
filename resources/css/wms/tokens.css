@@ -42,6 +42,10 @@
     --wms-status-gray-ink: #415654;
     --wms-status-success-surface: #c7e8d5;
     --wms-status-success-ink: #145c38;
+    --wms-status-danger-surface: #ffd6d6;
+    --wms-status-danger-ink: #8c2525;
+    --wms-status-info-surface: #d0e8ff;
+    --wms-status-info-ink: #174f7c;
     --wms-text-xs: 0.75rem;
     --wms-text-sm: 0.875rem;
     --wms-text-base: 1rem;

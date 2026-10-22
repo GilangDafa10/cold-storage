@@ -41,7 +41,9 @@ class CageAssetLabelController extends Controller
             'barcodeDataUri' => fn (CageAsset $a) => $barcode->toSvgDataUri($a->barcode),
         ])->setPaper([0, 0, $widthPoints, $heightPoints]);
 
-        return $pdf->stream("label-{$cageAsset->kode}.pdf");
+        $filename = "label-{$cageAsset->kode}.pdf";
+
+        return request()->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
     }
 
     /**

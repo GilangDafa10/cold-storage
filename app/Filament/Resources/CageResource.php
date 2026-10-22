@@ -4,17 +4,21 @@ namespace App\Filament\Resources;
 
 use App\CageStatus;
 use App\Filament\Resources\CageResource\Pages;
-use App\Filament\Resources\CageResource\RelationManagers\StockMovementsRelationManager;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
+use App\Services\BarcodeService;
+use App\Support\LocationCode;
+use Filament\Actions\MountableAction;
+use Filament\Actions\StaticAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Form;
-use Filament\Infolists\Components\Livewire;
+use Filament\Infolists\Components\Actions\Action as InfolistAction;
 use Filament\Infolists\Components\Section as InfolistSection;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -92,8 +96,7 @@ class CageResource extends Resource
     {
         return $infolist
             ->schema([
-                InfolistSection::make('Identitas & produk')
-                    ->description('Identitas cage fisik dan barang dalam siklus penerimaan ini.')
+                static::detailSection('Identitas & produk', 'cage-identity', 'Identitas cage fisik dan barang dalam siklus penerimaan ini.')
                     ->columnSpanFull()
                     ->schema([
                         TextEntry::make('cage_id')->label('Cage ID')->fontFamily('mono'),
@@ -119,8 +122,7 @@ class CageResource extends Resource
                             ->placeholder('Belum dipilih — mengikuti aturan pelanggan bila tersedia'),
                     ])->columns(['default' => 1, 'md' => 3]),
 
-                InfolistSection::make('Saldo & penimbangan')
-                    ->description('Saldo dan berat yang tercatat saat ini. Jumlah awal tetap tersedia sebagai pembanding.')
+                static::detailSection('Saldo & penimbangan', 'cage-balance', 'Saldo dan berat yang tercatat saat ini. Jumlah awal tetap tersedia sebagai pembanding.')
                     ->columnSpanFull()
                     ->schema([
                         TextEntry::make('jumlah_dus_awal')->label('Jumlah Dus Awal')->numeric(),
@@ -134,8 +136,7 @@ class CageResource extends Resource
                             ->columnSpanFull(),
                     ])->columns(['default' => 2, 'md' => 3]),
 
-                InfolistSection::make('Lokasi & dokumen')
-                    ->description('Tanggal serta dokumen sumber siklus ini. Lokasi tercatat dapat tetap muncul sebagai riwayat setelah cage keluar.')
+                static::detailSection('Lokasi & dokumen', 'cage-location', 'Tanggal serta dokumen sumber siklus ini. Lokasi tercatat dapat tetap muncul sebagai riwayat setelah cage keluar.')
                     ->columnSpanFull()
                     ->schema([
                         TextEntry::make('inboundOrder.no')
@@ -145,7 +146,7 @@ class CageResource extends Resource
                                 'x-on:keydown.enter.prevent' => "\$dispatch('open-record-drawer', { kind: 'inbound', id: ".(int) $record->inbound_id.' })',
                                 'role' => 'button', 'tabindex' => 0,
                             ] : []),
-                        TextEntry::make('location.kode')->label('Lokasi Tercatat')->placeholder(fn (Cage $record) => match ($record->status) {
+                        TextEntry::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi Tercatat')->placeholder(fn (Cage $record) => match ($record->status) {
                             CageStatus::PENDING => '— (menunggu peletakan)',
                             CageStatus::OUT => '— (sudah keluar)',
                             default => 'Lokasi belum tersedia',
@@ -155,12 +156,14 @@ class CageResource extends Resource
                         TextEntry::make('tgl_keluar')->label('Tanggal Keluar')->date('d/m/Y')->placeholder('— (masih di gudang)'),
                         TextEntry::make('expiry_date')->label('Tanggal Kedaluwarsa')->date('d/m/Y')->placeholder('—'),
                     ])->columns(['default' => 1, 'md' => 3]),
-                InfolistSection::make('Riwayat pergerakan')->icon('heroicon-o-arrows-right-left')
-                    ->collapsible()->collapsed()->columnSpanFull()
+                static::detailSection('Riwayat pergerakan', 'cage-movements', 'Transaksi stok masuk dan keluar pada siklus cage ini. Urutan mengikuti tanggal transaksi, kemudian waktu pencatatan.')
+                    ->columnSpanFull()
                     ->schema([
-                        Livewire::make(StockMovementsRelationManager::class, fn (Cage $record): array => [
-                            'ownerRecord' => $record, 'pageClass' => Pages\ViewCage::class,
-                        ])->key(fn (Cage $record): string => 'cage-drawer-movements-'.$record->id),
+                        ViewEntry::make('movementTimeline')->hiddenLabel()->columnSpanFull()
+                            ->state(fn (Cage $record) => $record->stockMovements()
+                                ->with(['user', 'inboundReference', 'pickReference.outboundOrder'])
+                                ->orderByDesc('tanggal')->orderByDesc('created_at')->orderByDesc('id')->get())
+                            ->view('filament.cages.movement-timeline'),
                     ]),
             ]);
     }
@@ -181,47 +184,35 @@ class CageResource extends Resource
             ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
-                // Revisi P0 Item 1 (2026-09-22): dot-notation ke cage_assets
-                // (bukan lagi accessor 'cage_id') -- ->searchable() butuh
-                // kolom DB sungguhan, accessor tidak cukup untuk itu.
                 Tables\Columns\TextColumn::make('cageAsset.kode')
                     ->label('Cage ID')
-                    ->weight('semibold')
+                    ->width('152px')
+                    ->extraHeaderAttributes(['class' => 'kent-cage-id-heading'])
+                    ->extraCellAttributes(['class' => 'kent-cage-id-cell'])
+                    ->weight('bold')
                     ->searchable()
-                    ->fontFamily('mono'),
-                Tables\Columns\TextColumn::make('nomor_code')
-                    ->label('Code')
-                    ->width('240px')
-                    ->extraCellAttributes(['style' => 'min-width: 240px'])
                     ->wrap()
-                    ->searchable()
-                    ->placeholder('—')
-                    ->toggleable(),
+                    ->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('customer.nama')
                     ->label('Pelanggan')
-                    ->width('220px')
-                    ->extraCellAttributes(['style' => 'min-width: 220px'])
+                    ->width('200px')
+                    ->extraCellAttributes(['style' => 'min-width: 200px'])
                     ->wrap()
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('product.kode')
                     ->label('SKU')
                     ->searchable(),
-                Tables\Columns\TextColumn::make('lot_no')
-                    ->label('Nomor Lot')
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('location.kode')
+                Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))
                     ->label('Lokasi')
+                    ->placeholder('—'),
+                Tables\Columns\TextColumn::make('stack_position')
+                    ->label('Level')
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('jumlah_dus_sisa')
                     ->label('Dus Sisa')
+                    ->weight('bold')
                     ->numeric()->alignEnd()
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('stack_position')->label('Level Tumpukan')->placeholder('—'),
-                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
-                Tables\Columns\TextColumn::make('net_kg')
-                    ->label('Berat Bersih (kg)')
-                    ->numeric(2)->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tgl_masuk')
                     ->label('Tanggal Masuk')
@@ -236,6 +227,19 @@ class CageResource extends Resource
                         CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
                         CageStatus::OUT => 'danger',
                     }),
+                Tables\Columns\TextColumn::make('net_kg')
+                    ->label('Berat Bersih')
+                    ->suffix(' kg')
+                    ->numeric(2)->alignEnd()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('nomor_code')
+                    ->label('Code')
+                    ->width('240px')
+                    ->extraCellAttributes(['style' => 'min-width: 240px'])
+                    ->wrap()
+                    // Lot remains searchable while its detail is available in the drawer.
+                    ->searchable(['nomor_code', 'lot_no'])
+                    ->placeholder('—'),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('location_id')
@@ -284,29 +288,70 @@ class CageResource extends Resource
                         fn (CageStatus $s) => [$s->value => $s->label()]
                     )),
             ])
-            ->actions([
-                Tables\Actions\ViewAction::make()->label('Detail')->color('gray'),
-                // Revisi P0 Item 1 (2026-09-22): mengarah ke label
-                // CageAsset (aset permanen) -- reprint tag rusak/hilang,
-                // bukan lagi cetak rutin per-inbound.
-                CompanyIdentityWarning::confirmBeforePrint(
-                    Tables\Actions\Action::make('cetakLabel')
-                        ->label('Cetak Label')
-                        ->color('gray')
-                        ->icon('heroicon-o-printer')
-                        ->visible(fn (Cage $record) => $record->cage_asset_id !== null)
-                        ->url(fn (Cage $record) => route('cage-assets.label', $record->cage_asset_id))
-                        ->openUrlInNewTab()
-                ),
+            ->actions([])
+            ->recordOnlyActions([
+                Tables\Actions\ViewAction::make('view')->label('Detail')->url(null)
+                    ->authorize(fn (Cage $record): bool => static::canView($record))
+                    ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
+                    ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer wms-cage-detail-drawer'])
+                    ->modalSubmitAction(false)->modalCancelAction(false)
+                    ->extraModalFooterActions([static::labelPreviewAction(Tables\Actions\Action::make('cetakLabel'))])
+                    ->infolist(fn (Infolist $infolist): Infolist => static::infolist($infolist)),
+                static::labelPreviewAction(Tables\Actions\Action::make('cetakLabel')),
             ])
+            ->recordUrl(null)->recordAction('view')
             ->defaultSort('tgl_masuk', 'desc');
+    }
+
+    private static function detailSection(string $title, string $key, string $description): InfolistSection
+    {
+        return InfolistSection::make($title)->key($key)->collapsible(false)
+            ->extraAttributes(['class' => 'kent-cage-detail-section'])
+            ->headerActions([
+                InfolistAction::make('information')->label('Informasi '.str_replace('&', 'dan', $title))
+                    ->icon('heroicon-o-information-circle')->iconButton()->color('gray')
+                    ->alpineClickHandler(fn ($livewire): string => '$dispatch("cage-section-help", '.json_encode([
+                        'id' => $livewire->getId().'-cage-information',
+                        'title' => $title,
+                        'description' => $description,
+                    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT).')'),
+            ]);
+    }
+
+    public static function labelPreviewAction(MountableAction $action): MountableAction
+    {
+        return $action->label('Cetak Label')->icon('heroicon-o-printer')->color('warning')->button()
+            ->extraAttributes(['class' => 'kent-drawer-print kent-cage-drawer-print'])
+            ->authorize(fn (Cage $record): bool => static::canView($record))
+            ->visible(fn (Cage $record): bool => $record->cage_asset_id !== null)
+            ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
+            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer wms-inbound-document-drawer wms-cage-label-drawer'])
+            ->modalHeading('Pratinjau Label Cage')
+            ->modalDescription(fn (Cage $record): string => $record->cage_id)
+            ->modalSubmitAction(false)->modalCancelActionLabel('Kembali')
+            ->modalFooterActions(fn ($action, Cage $record): array => [
+                StaticAction::make('unduhLabel')->label('Unduh PDF')->button()->color('gray')
+                    ->icon('heroicon-o-arrow-down-tray')->url(route('cage-assets.label', ['cageAsset' => $record->cage_asset_id, 'download' => 1]))
+                    ->extraAttributes(['download' => '']),
+                StaticAction::make('printLabel')->label('Cetak')->button()->icon('heroicon-o-printer')
+                    ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()'),
+                $action->getModalCancelAction(),
+            ])
+            ->modalContent(fn (Cage $record) => view('filament.inbound.document-preview', [
+                'documentUrl' => route('cage-assets.label', $record->cage_asset_id),
+                'documentTitle' => 'Label Cage '.$record->cage_id,
+                'footerControls' => true,
+                'identityWarning' => CompanyIdentityWarning::isIncomplete(),
+                'documentHtml' => view('pdf.label-cage-asset', [
+                    'assets' => collect([$record->cageAsset->load('palletType')]),
+                    'barcodeDataUri' => fn ($asset) => app(BarcodeService::class)->toSvgDataUri($asset->barcode),
+                ])->render(),
+            ]));
     }
 
     public static function getRelations(): array
     {
-        return [
-            StockMovementsRelationManager::class,
-        ];
+        return [];
     }
 
     public static function getPages(): array

@@ -76,11 +76,11 @@
         <noscript><p>Peta interaktif memerlukan JavaScript.</p></noscript>
     </div>
     <x-filament::modal id="room-location-detail" slide-over width="2xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class'=>'wms-record-detail-drawer'])">
-        <x-slot name="heading">{{ $this->selectedCage?->cage_id ?? $this->selectedLocation?->kode ?? 'Detail lokasi' }}</x-slot>
+        <x-slot name="heading">{{ $this->selectedCage?->cage_id ?? ($this->selectedLocation ? \App\Support\LocationCode::html($this->selectedLocation->kode) : 'Detail lokasi') }}</x-slot>
         @if($this->selectedCageId)
             @if($cage = $this->selectedCage)
                 <dl class="wms-room-cage-detail">
-                    <div><dt>Lokasi</dt><dd>{{ $this->selectedLocation->kode }}</dd></div>
+                    <div><dt>Lokasi</dt><dd>{{ \App\Support\LocationCode::html($this->selectedLocation->kode) }}</dd></div>
                     <div><dt>Level</dt><dd>{{ $cage->stack_position }}{{ $cage->stack_position === 1 ? ' · Di lantai' : '' }}</dd></div>
                     <div><dt>Jenis Palet</dt><dd>{{ $cage->cageAsset?->palletType?->nama ?? '—' }}</dd></div>
                     <div><dt>Status</dt><dd>{{ $cage->status->value }} · {{ $cage->stock_status }}</dd></div>

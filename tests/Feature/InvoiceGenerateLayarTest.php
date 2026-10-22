@@ -80,85 +80,95 @@ class InvoiceGenerateLayarTest extends TestCase
         $c = $this->customer('AAA', '2026-09-10');
 
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: ['customer_id' => $c->id, 'bulan' => '2026-10-01'])
+            ->callAction('generate', data: ['customer_id' => $c->id, 'bulan' => '2026-10-01'])
             ->assertNotified('Generate ditolak');
         $this->assertSame(0, Invoice::count());
 
         Livewire::test(ListInvoices::class)
-            ->callTableAction('generate', data: ['customer_id' => $c->id, 'bulan' => '2026-09-01'])
+            ->callAction('generate', data: ['customer_id' => $c->id, 'bulan' => '2026-09-01'])
             ->assertNotified();
         $this->assertSame('AAA-202609', Invoice::firstOrFail()->billing_reference);
         $this->assertSame('draft', Invoice::firstOrFail()->status);
     }
 
-    public function test_generate_all_processes_each_customer_and_a_refusal_does_not_stop_the_others(): void
+    public function test_only_new_header_actions_are_available(): void
     {
-        $a = $this->customer('AAA', '2026-09-10');
-        $b = $this->customer('BBB', '2026-08-10'); // Agustus belum di-generate -> September ditolak
-        $ok = $this->customer('CCC', '2026-09-12');
-
-        Livewire::test(ListInvoices::class)
-            ->callTableAction('generateSemua', data: ['bulan' => '2026-09-01'])
-            ->assertNotified('Generate September 2026: 2 invoice dibuat/diperbarui, 1 ditolak');
-
-        $this->assertSame(['AAA', 'CCC'], Invoice::with('customer')->get()->pluck('customer.kode')->sort()->values()->all());
-        $this->assertSame(0, Invoice::where('customer_id', $b->id)->count());
+        Livewire::test(ListInvoices::class)->assertActionExists('generate')->assertActionExists('exportEFaktur')
+            ->assertTableActionDoesNotExist('generate')->assertTableActionDoesNotExist('generateSemua')
+            ->assertTableActionDoesNotExist('pratinjau')->assertTableActionDoesNotExist('exportEFaktur');
     }
 
-    public function test_generate_all_for_an_unfinished_month_refuses_everyone_and_writes_nothing(): void
+    private function preview(Customer $customer, string $month)
     {
-        $this->customer('AAA', '2026-10-01');
-        $this->customer('BBB', '2026-10-02');
-
-        Livewire::test(ListInvoices::class)
-            ->callTableAction('generateSemua', data: ['bulan' => '2026-10-01'])
-            ->assertNotified('Generate Oktober 2026: 0 invoice dibuat/diperbarui, 2 ditolak');
-
-        $this->assertSame(0, Invoice::count());
-        $this->assertSame(0, InvoiceLine::count());
+        return Livewire::test(ListInvoices::class)->mountAction('generate')
+            ->setActionData(['customer_id' => $customer->id, 'bulan' => $month])
+            ->goToNextWizardStep('mountedActionForm')->assertHasNoActionErrors();
     }
 
-    public function test_preview_action_shows_the_panel_without_saving_and_can_be_closed(): void
+    public function test_wizard_preview_does_not_save_and_cancelling_discards_the_flow(): void
     {
-        $c = $this->customer('AAA', '2026-10-01'); // Oktober belum berakhir: pratinjau tetap boleh
-
-        $t = Livewire::test(ListInvoices::class)
-            ->callTableAction('pratinjau', data: ['customer_id' => $c->id, 'bulan' => '2026-10-01'])
-            ->assertSee('Pratinjau Tagihan — Oktober 2026')
-            ->assertSee('belum berakhir')
-            ->assertSee('Total (perkiraan)')
-            ->assertSee('belum disimpan');
-
-        $this->assertNotNull($t->get('preview'));
+        $customer = $this->customer('AAA', '2026-09-10');
+        $page = $this->preview($customer, '2026-09-01')
+            ->assertSee('Total Pratinjau')->assertSee('belum disimpan');
+        $this->assertNotNull($page->get('preview'));
         $this->assertSame(0, Invoice::count());
         $this->assertSame(0, InvoiceLine::count());
         $this->assertNull(Cage::first()->tgl_tertagih_sampai);
+        $page->unmountAction()->assertActionNotMounted('generate');
+        $this->assertSame(0, Invoice::count());
+    }
 
-        $t->call('tutupPratinjau')->assertDontSee('Pratinjau Tagihan — Oktober 2026');
+    public function test_changing_the_period_clears_the_old_preview_and_reopening_starts_fresh(): void
+    {
+        $customer = $this->customer('AAA', '2026-09-10');
+        $page = $this->preview($customer, '2026-09-01')
+            ->goToPreviousWizardStep('mountedActionForm')
+            ->setActionData(['bulan' => '2026-10-01'])->assertSet('preview', null)
+            ->goToNextWizardStep('mountedActionForm');
+        $this->assertSame('Oktober 2026', $page->get('preview')['bulan']);
+        $this->assertStringContainsString('September 2026', $page->get('preview')['blocked']);
+        $page->unmountAction()->mountAction('generate')->assertSet('preview', null);
+        $this->assertDatabaseCount('invoices', 0);
+    }
+
+    public function test_generation_recalculates_rates_changed_after_preview(): void
+    {
+        $customer = $this->customer('AAA', '2026-09-10');
+        $page = $this->preview($customer, '2026-09-01');
+        $oldSubtotal = $page->get('preview')['subtotal'];
+        RateCard::where('customer_id', $customer->id)->update(['tarif' => 200000]);
+        $page->callMountedAction()->assertHasNoActionErrors();
+        $invoice = Invoice::sole();
+        $this->assertGreaterThan($oldSubtotal, (float) $invoice->subtotal);
+        $this->assertSame('draft', $invoice->status);
+    }
+
+    public function test_current_month_can_be_previewed_but_draft_generation_is_blocked(): void
+    {
+        $customer = $this->customer('AAA', '2026-10-01');
+        $page = $this->preview($customer, '2026-10-01')->assertSee('belum berakhir');
+        $this->assertTrue($page->instance()->getMountedAction()->getModalSubmitAction()->isDisabled());
+        $page->callMountedAction()->assertNotified('Generate ditolak');
+        $this->assertSame(0, Invoice::count());
     }
 
     public function test_preview_shows_the_blocking_month_message(): void
     {
-        $c = $this->customer('AAA', '2026-08-10');
-
-        Livewire::test(ListInvoices::class)
-            ->callTableAction('pratinjau', data: ['customer_id' => $c->id, 'bulan' => '2026-09-01'])
-            ->assertSee('Agustus 2026')
-            ->assertSee('di-generate lebih dulu');
+        $customer = $this->customer('AAA', '2026-08-10');
+        $this->preview($customer, '2026-09-01')->assertSee('Agustus 2026')->assertSee('di-generate lebih dulu');
+        $this->assertSame(0, Invoice::count());
     }
 
-    public function test_preview_totals_equal_what_generate_then_creates(): void
+    public function test_admin_generates_draft_after_preview_with_matching_totals(): void
     {
-        $c = $this->customer('AAA', '2026-09-10');
-
-        $t = Livewire::test(ListInvoices::class)->callTableAction('pratinjau', data: ['customer_id' => $c->id, 'bulan' => '2026-09-01']);
-        $preview = $t->get('preview');
-
-        Livewire::test(ListInvoices::class)->callTableAction('generate', data: ['customer_id' => $c->id, 'bulan' => '2026-09-01']);
+        $this->actingAs(User::factory()->admin()->create());
+        $customer = $this->customer('AAA', '2026-09-10');
+        $page = $this->preview($customer, '2026-09-01');
+        $preview = $page->get('preview');
+        $page->callMountedAction()->assertHasNoActionErrors();
         $invoice = Invoice::firstOrFail();
-
+        $this->assertSame('draft', $invoice->status);
         $this->assertEqualsWithDelta((float) $invoice->subtotal, $preview['subtotal'], 0.01);
-        $this->assertEqualsWithDelta((float) $invoice->total, (float) $preview['total'], 1.0);
-        $this->assertNull($preview['blocked']);
+        $this->assertEqualsWithDelta((float) $invoice->total, $preview['total'], 1.0);
     }
 }

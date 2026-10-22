@@ -1,3 +1,4 @@
+import { locationCodeNode } from './location-code.js';
 import { PLAN, mapped, roomNumber, roomLabel, placeLocations } from './room-map-layout';
 
 const el=(tag,attributes={},text)=>{
@@ -77,7 +78,8 @@ export class RoomMap2D {
                 tile.append(el('rect',{x:point.x-width/2,y:point.z-height/2,width,height,rx:.5,class:'wms-floorplan-tile'}));
                 tile.append(el('circle',{cx:point.x-width/2+.4,cy:point.z-height*.36,r:Math.min(.16,height*.065),class:'wms-floorplan-status'}));
                 const font=Math.min(1.18,width/(location.code.length*.62+1.4),height*.25);
-                tile.append(el('text',{x:point.x,y:point.z-height*.05,'text-anchor':'middle','font-size':font,class:'wms-floorplan-code'},location.code));
+                const codeLabel=el('text',{x:point.x,y:point.z-height*.05,'text-anchor':'middle','font-size':font,class:'wms-floorplan-code'});
+                codeLabel.append(locationCodeNode(location.code,true));tile.append(codeLabel);
                 tile.append(el('text',{x:point.x,y:point.z+height*.23,'text-anchor':'middle','font-size':Math.min(1.05,font*.9),class:'wms-floorplan-count'},`${location.count}/${location.capacity??'∞'}`));
                 if(location.capacity>0){
                     const track={x:point.x-width*.35,y:point.z+height*.37,width:width*.7,height:Math.min(.13,height*.04),rx:.06};

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Filament\Resources\CageResource;
 use App\Filament\Support\DrawerEdit;
 use App\Filament\Support\RecordDrawerContent;
 use Filament\Actions\Action;
@@ -59,12 +60,15 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
             ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'])
             ->modalHeading(fn (?Model $record): string => (string) ($record?->no ?? $record?->cage_id ?? 'Detail'))
-            ->modalSubmitAction(false)->modalCancelActionLabel('Tutup')
+            ->modalSubmitAction(false)->modalCancelAction(fn ($action) => $this->kind === 'cage' ? false : $action->label('Tutup'))
             ->infolist(fn (Infolist $infolist, Model $record): Infolist => RecordDrawerContent::infolist($infolist, $record))
             ->extraModalFooterActions(function (): array {
                 $resource = RecordDrawerContent::resource($this->kind);
                 $record = $this->drawerRecord();
-                if (! $record || $this->kind === 'cage' || ! $resource::canEdit($record)) {
+                if ($record && $this->kind === 'cage') {
+                    return $resource::canView($record) ? [CageResource::labelPreviewAction(Action::make('cetakLabel')->record($record))] : [];
+                }
+                if (! $record || ! $resource::canEdit($record)) {
                     return [];
                 }
 

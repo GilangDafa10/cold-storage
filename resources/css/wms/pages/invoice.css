@@ -56,3 +56,13 @@
     .wms-invoice-desktop { display: none; }
     .wms-invoice-mobile { display: grid; gap: var(--wms-space-3); }
 }
+
+/* Invoice creation: compact customer/period, lines, totals, then native wizard actions. */
+.wms-invoice-creation-preview { display: grid; gap: 16px; min-width: 0; }
+.wms-invoice-preview-context { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
+.wms-invoice-preview-context > div { display: grid; gap: 4px; min-width: 0; }
+.wms-invoice-preview-context span { color: var(--wms-muted); font-size: 12px; }
+.wms-invoice-preview-context strong { color: var(--wms-ink); font-size: 14px; overflow-wrap: anywhere; }
+.wms-invoice-creation-preview .wms-invoice-note { font-size: 12px; line-height: 1.6; margin: 0; }
+.wms-invoice-creation-preview .wms-invoice-totals > div:last-child dd { color: var(--wms-brand); font-size: 20px; }
+@media (max-width: 639px) { .wms-invoice-preview-context { grid-template-columns: minmax(0, 1fr); } }

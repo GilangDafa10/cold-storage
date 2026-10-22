@@ -4,7 +4,7 @@
         <form wire:submit="findCage" class="wms-floor-toolbar wms-move-search"><div class="wms-move-field"><label for="move-barcode">Barcode cage</label><input id="move-barcode" wire:model="barcode" required autocomplete="off" class="wms-floor-input"></div><x-filament::button type="submit" wire:loading.attr="disabled">Cari Cage</x-filament::button></form>
         @error('barcode')<p class="wms-floor-error">{{ $message }}</p>@enderror
         @if($this->cage)
-            <p class="wms-floor-help">{{ $this->cage->cage_id }} · {{ $this->cage->product?->kode }} · {{ $this->cage->location?->kode }} · Level {{ $this->cage->stack_position ?? '—' }}</p>
+            <p class="wms-floor-help">{{ $this->cage->cage_id }} · {{ $this->cage->product?->kode }} · {{ \App\Support\LocationCode::html($this->cage->location?->kode) }} · Level {{ $this->cage->stack_position ?? '—' }}</p>
             <form wire:submit="move" class="wms-floor-form">
                 <fieldset class="wms-move-destination">
                     <legend>Tujuan</legend>
@@ -40,5 +40,5 @@
             </form>
         @endif
     </x-filament::section>
-    <x-filament::section heading="Riwayat perpindahan terbaru"><div class="wms-floor-history">@forelse($this->history as $movement)<article><strong>{{ $movement->cage?->cage_id }}</strong><span>{{ $movement->fromLocation?->kode }} → {{ $movement->toLocation?->kode }} · Level {{ $movement->to_position }}</span><p>{{ $movement->reason }}</p><small>{{ $movement->user?->name }} · {{ $movement->created_at->format('d/m/Y H:i') }}</small></article>@empty<p>Belum ada perpindahan.</p>@endforelse</div></x-filament::section>
+    <x-filament::section heading="Riwayat perpindahan terbaru"><div class="wms-floor-history">@forelse($this->history as $movement)<article><strong>{{ $movement->cage?->cage_id }}</strong><span>{{ \App\Support\LocationCode::html($movement->fromLocation?->kode) }} → {{ \App\Support\LocationCode::html($movement->toLocation?->kode) }} · Level {{ $movement->to_position }}</span><p>{{ $movement->reason }}</p><small>{{ $movement->user?->name }} · {{ $movement->created_at->format('d/m/Y H:i') }}</small></article>@empty<p>Belum ada perpindahan.</p>@endforelse</div></x-filament::section>
 </x-filament-panels::page>

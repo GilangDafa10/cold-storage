@@ -1,11 +1,11 @@
 import '../css/wms/pages/room-map.css';
+import { roomColors as ROOM_COLORS, locationCodeNode } from './location-code.js';
 import { placeLabel, overlaps } from './room-map-labels';
 import { RoomMap2D } from './room-map-2d';
 import { searchMap } from './room-map-search';
 import { createCageGeometry, CAGE_STYLES } from './room-map-cage';
 import { PLAN, roomNumber, roomLabel, mapped, placeLocations } from './room-map-layout';
 
-const ROOM_COLORS = { 1: ['#8db9dd','#416b8b'], 2: ['#96c9ae','#397755'], 3: ['#baa5d9','#736094'], 4: ['#e0bb82','#a97b3e'], 5: ['#90ccc2','#3d8278'], 6: ['#d9a5b4','#a2687d'] };
 const TONES = { empty: '#dce5ec', occupied: '#438566', full: '#d7a74d', blocked: '#b9565f' };
 const LABELS = { empty: 'Kosong', occupied: 'Terisi', full: 'Penuh', blocked: 'Diblokir' };
 const node = (tag, text, className) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = text; if (className) el.className = className; return el; };
@@ -72,7 +72,11 @@ class RoomMap extends HTMLElement {
         if (!input.value.trim()) { this.closeSearch(); this.q('[data-search-status]').textContent = ''; return; }
         for (const match of matches.slice(0,8)) {
             const button = node('button'); button.type = 'button';
-            button.append(node('strong', match.code), node('span', `${roomLabel(match.location.room)} · ${match.cage ? `${match.location.code} · Level ${match.cage.level || '—'}` : 'Lokasi'}`));
+            const title = node('strong'); title.append(match.cage ? document.createTextNode(match.code) : locationCodeNode(match.code));
+            const description = node('span', `${roomLabel(match.location.room)} · `);
+            if (match.cage) description.append(locationCodeNode(match.location.code), document.createTextNode(` · Level ${match.cage.level || '—'}`));
+            else description.append(document.createTextNode('Lokasi'));
+            button.append(title, description);
             button.addEventListener('click', () => this.pickSearchResult(match));
             results.append(button);
         }
@@ -200,7 +204,7 @@ class RoomMap extends HTMLElement {
         if (!location?.cages?.some(cage => cage.id === this.selectedCageId)) this.selectedCageId = null;
         if (!location) this.locationFocused = false;
         this.selected = location || null;
-        this.q('[data-detail-title]').textContent = location?.code || 'Pilih titik lantai';
+        this.q('[data-detail-title]').replaceChildren(location ? locationCodeNode(location.code) : document.createTextNode('Pilih titik lantai'));
         this.q('[data-detail-help]').textContent = location ? `${roomLabel(location.room)}${mapped(location) ? ` · Baris ${String(location.row).padStart(2,'0')} · Kolom ${String(location.column).padStart(2,'0')}` : ' · Belum dipetakan'}` : 'Klik kode atau petak lokasi pada peta untuk melihat detail cage.';
         this.q('[data-detail-content]').hidden = !location;
         if (location) {
@@ -538,7 +542,8 @@ class RoomMap extends HTMLElement {
             button.title = `${point.location.code} · ${LABELS[point.location.tone]} · ${point.location.count} cage`;
             button.addEventListener('focus', () => this.render());
             button.addEventListener('blur', () => this.render());
-            button.append(node('strong', point.location.code), node('span', point.location.count ? `${point.location.count} cage · ${LABELS[point.location.tone]}` : LABELS[point.location.tone]));
+            const codeLabel = node('strong'); codeLabel.append(locationCodeNode(point.location.code));
+            button.append(codeLabel, node('span', point.location.count ? `${point.location.count} cage · ${LABELS[point.location.tone]}` : LABELS[point.location.tone]));
             button.addEventListener('click', () => this.selectLocation(point.location)); container.append(button);
             const leader = node('span', undefined, 'wms-room-label-leader'); leader.hidden = true; container.append(leader);
             this.mapLabels.push({ button, point, leader });
