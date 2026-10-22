@@ -183,3 +183,5 @@ body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer)
 body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item { position:relative; }
 body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item-header { position:absolute; top:50%; right:10px; transform:translateY(-50%); padding:0; border:0; min-height:0; background:transparent; }
 body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item-content { padding:12px 44px 12px 12px; }
+/* Match inbound's joined status-tab/table surface and mint counts. */
+.fi-layout .kent-outbound-orders .kent-status-tabs .fi-badge { background-color:#d6e9df; color:#064635; }
