@@ -255,3 +255,10 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 .wms-room-detail-links a { justify-content:center; text-align:center; border:1px solid var(--wms-line); background:var(--wms-panel); border-radius:24px; padding:10px 8px; font-size:12px; line-height:1.5; min-height:46px; }
 .wms-room-detail-links a svg { flex-shrink:0; }
 @media(max-width:639px) { .wms-room-detail-header { padding:20px; } .wms-room-detail [data-detail-content] { padding:20px; } .wms-room-detail .wms-room-detail-links { padding:16px 18px 20px; gap:8px; } }
+
+/* Location-panel typography and action hierarchy. */
+.wms-room-detail-header .wms-room-eyebrow { font-weight:700; }
+.wms-room-detail-header h3,.wms-room-detail-header p { text-align:center; }
+.wms-room-detail [data-open-detail] { background:var(--wms-selected); border-color:var(--wms-selected); color:var(--wms-brand); }
+.wms-room-detail [data-open-detail] svg { color:var(--wms-brand); }
+.wms-room-detail .wms-room-detail-links a { background:var(--wms-brand); border-color:var(--wms-brand); color:#fff; font-weight:700; }
