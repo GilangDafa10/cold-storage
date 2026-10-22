@@ -17,6 +17,7 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\HtmlString;
 
 class OutboundOrderResource extends Resource
 {
@@ -216,7 +217,13 @@ class OutboundOrderResource extends Resource
                     ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tujuan')
-                    ->limit(32)
+                    ->alignLeft()
+                    ->wrap()
+                    ->formatStateUsing(function (?string $state): HtmlString {
+                        $parts = preg_split('/\s+[-–—]\s+/u', $state ?? '', 2);
+
+                        return new HtmlString('<strong>'.e($parts[0]).'</strong>'.(isset($parts[1]) ? ' - '.e($parts[1]) : ''));
+                    })
                     ->tooltip(fn (OutboundOrder $record): ?string => $record->tujuan)
                     ->toggleable()
                     ->searchable(),

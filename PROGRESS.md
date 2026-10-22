@@ -3095,3 +3095,11 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   lulus. Browser 1440/390/320 memeriksa header, urutan footer, fungsi cetak,
   kembali ke order dan tanpa overflow. Asset admin dan cache Blade diperbarui.
 - Backup dan bukti: /tmp/kent-receipt-drawer-20261022/.
+
+## [x] Kolom Tujuan outbound rata kiri — 22 Oktober 2026
+
+- Isi tujuan rata kiri; bagian kota sebelum pemisah ditampilkan tebal,
+  contoh Surabaya - Modern Trade. Deskripsi tetap normal dan bisa wrap.
+  Teks di-escape sebelum markup tebal agar input tetap aman.
+- OutboundPresentationTest: 4 tes / 31 assertions pada SQLite terisolasi.
+  Tidak ada perubahan data bisnis atau format dokumen cetak.

@@ -222,7 +222,8 @@ class KentTable extends Table
             // Share the approved inbound alignment, including nested report customers.
             $isCustomerName = str_ends_with($column->getName(), 'customer.nama')
                 || (($this->getModel() === Customer::class) && ($column->getName() === 'nama'));
-            $column->alignment($isCustomerName ? 'start' : 'center');
+            $isOutboundDestination = ($this->getModel() === OutboundOrder::class) && ($column->getName() === 'tujuan');
+            $column->alignment(($isCustomerName || $isOutboundDestination) ? 'start' : 'center');
         }
 
         return $columns;
