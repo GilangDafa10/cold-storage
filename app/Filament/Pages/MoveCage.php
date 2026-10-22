@@ -39,6 +39,10 @@ class MoveCage extends Page
 
     public ?int $destinationId = null;
 
+    public ?string $destinationRoom = null;
+
+    public ?string $destinationRow = null;
+
     public string $reason = '';
 
     public static function canAccess(): bool
@@ -55,7 +59,48 @@ class MoveCage extends Page
     #[Computed]
     public function destinations(): Collection
     {
-        return Location::whereNotNull('kolom')->where('status', '!=', 'blocked')->hasRoom()->naturalOrder()->get();
+        return Location::whereNotNull('baris')->whereNotNull('kolom')->where('status', '!=', 'blocked')
+            ->when($this->sourceLocationId, fn ($query) => $query->whereKeyNot($this->sourceLocationId))
+            ->hasRoom()->naturalOrder()->get();
+    }
+
+    #[Computed]
+    public function destinationRooms(): array
+    {
+        return $this->destinations->pluck('chamber')->filter()->unique()->values()->all();
+    }
+
+    #[Computed]
+    public function destinationRows(): array
+    {
+        return $this->destinations->where('chamber', $this->destinationRoom)
+            ->map(fn (Location $location) => sprintf('%02d', (int) $location->baris))
+            ->unique()->values()->all();
+    }
+
+    #[Computed]
+    public function destinationColumns(): Collection
+    {
+        if (blank($this->destinationRoom) || blank($this->destinationRow)) {
+            return new Collection;
+        }
+
+        return $this->destinations->filter(fn (Location $location) => $location->chamber === $this->destinationRoom
+            && sprintf('%02d', (int) $location->baris) === $this->destinationRow)->values();
+    }
+
+    public function updatedDestinationRoom(): void
+    {
+        $this->reset('destinationRow', 'destinationId');
+        $this->resetValidation(['destinationRoom', 'destinationRow', 'destinationId']);
+        unset($this->destinationRows, $this->destinationColumns);
+    }
+
+    public function updatedDestinationRow(): void
+    {
+        $this->reset('destinationId');
+        $this->resetValidation(['destinationRow', 'destinationId']);
+        unset($this->destinationColumns);
     }
 
     #[Computed]
@@ -67,8 +112,8 @@ class MoveCage extends Page
     public function findCage(): void
     {
         abort_unless(static::canAccess(), 403);
-        $this->reset('cageId', 'destinationId', 'sourceLocationId');
-        unset($this->cage);
+        $this->reset('cageId', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason');
+        unset($this->cage, $this->destinations, $this->destinationRooms, $this->destinationRows, $this->destinationColumns);
         $this->resetValidation();
         $asset = app(CageLookupService::class)->findAsset(trim($this->barcode));
         $cage = $asset ? Cage::where('cage_asset_id', $asset->id)->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])->latest('id')->first() : null;
@@ -94,10 +139,21 @@ class MoveCage extends Page
     public function move(): void
     {
         abort_unless(static::canAccess(), 403);
-        $this->validate(['cageId' => 'required|integer', 'destinationId' => 'required|integer', 'reason' => 'required|string|min:5|max:1000']);
-        app(FloorLocationService::class)->move(Cage::findOrFail($this->cageId), Location::findOrFail($this->destinationId), auth()->user(), $this->reason, $this->sourceLocationId);
-        $this->reset('barcode', 'cageId', 'destinationId', 'sourceLocationId', 'reason');
-        unset($this->history,$this->destinations,$this->cage);
+        $this->validate([
+            'cageId' => 'required|integer', 'destinationRoom' => 'required|string',
+            'destinationRow' => 'required|string', 'destinationId' => 'required|integer',
+            'reason' => 'required|string|min:5|max:1000',
+        ], attributes: ['destinationRoom' => 'kamar tujuan', 'destinationRow' => 'baris tujuan', 'destinationId' => 'kolom tujuan']);
+        unset($this->destinations, $this->destinationColumns);
+        $destination = $this->destinationColumns->firstWhere('id', $this->destinationId);
+        if (! $destination) {
+            $this->addError('destinationId', 'Pilih kolom yang tersedia pada kamar dan baris tujuan. Muat ulang pilihan jika lokasi berubah.');
+
+            return;
+        }
+        app(FloorLocationService::class)->move(Cage::findOrFail($this->cageId), $destination, auth()->user(), $this->reason, $this->sourceLocationId);
+        $this->reset('barcode', 'cageId', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason');
+        unset($this->history, $this->destinations, $this->cage, $this->destinationRooms, $this->destinationRows, $this->destinationColumns);
         Notification::make()->success()->title('Cage berhasil dipindahkan')->send();
     }
 

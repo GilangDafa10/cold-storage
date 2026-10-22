@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Responses\Auth\LogoutResponse;
 use App\Models\Setting;
 use App\Session\PdaDatabaseSessionHandler;
 use App\Tables\KentTable;
@@ -23,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(\Filament\Http\Responses\Auth\Contracts\LogoutResponse::class, LogoutResponse::class);
         $this->app->bind(Table::class, KentTable::class);
 
         $this->app->afterResolving('session', function (SessionManager $manager) {

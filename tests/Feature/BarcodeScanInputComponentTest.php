@@ -106,7 +106,7 @@ class BarcodeScanInputComponentTest extends TestCase
 
         // '?.' ditambahkan 2026-09-08 (lihat test_scan_input_focus_calls_use_optional_chaining_...
         // di bawah) -- assertion ini diupdate supaya tetap match pola sumber saat ini.
-        $this->assertStringContainsString('$refs.scanInput?.focus()', $html);
+        $this->assertStringContainsString('$refs.scanInput?.focus({ preventScroll: true })', $html);
         $this->assertStringContainsString('Pakai kamera (cadangan)', $html);
         $this->assertStringContainsString('Tutup kamera', $html);
         $this->assertStringContainsString('Pindai barcode/QR', $html);
@@ -292,7 +292,7 @@ class BarcodeScanInputComponentTest extends TestCase
         // Pastikan varian yang BENAR (dengan ?.) memang ada -- bukti test
         // ini sungguhan menguji sesuatu, bukan false-positive karena
         // pola lama sudah tidak ada sama sekali di manapun.
-        $this->assertStringContainsString('$refs.scanInput?.focus()', $html);
+        $this->assertStringContainsString('$refs.scanInput?.focus({ preventScroll: true })', $html);
     }
 
     /**
@@ -354,6 +354,7 @@ class BarcodeScanInputComponentTest extends TestCase
             ->call('scan', 'CG-TEST-0001')
             ->assertSet('step', 'location')
             ->call('scan', $location->kode)
+            ->assertSet('step', 'confirm')->call('savePutaway')
             ->assertSet('step', 'cage');
 
         $cage->refresh();
@@ -389,7 +390,7 @@ class BarcodeScanInputComponentTest extends TestCase
         Livewire::test(ScanPick::class)
             ->call('scan', 'CG-TEST-0001')
             ->assertSet('step', 'confirm-dus')
-            ->call('confirmDus')
+            ->call('confirmDus')->call('savePick')
             ->assertSet('step', 'cage');
 
         $pick->refresh();
@@ -427,7 +428,7 @@ class BarcodeScanInputComponentTest extends TestCase
         ]);
 
         Livewire::test(ScanGateOut::class)
-            ->call('scan', 'CG-TEST-0001')
+            ->call('scan', 'CG-TEST-0001')->call('confirmExit')
             ->assertSet('status', 'success');
 
         $cage->refresh();

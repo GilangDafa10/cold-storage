@@ -324,7 +324,7 @@ class StockReservationTest extends TestCase
             ->assertSet('step', 'confirm-dus');
         $this->reserve($cage, 2);
 
-        $component->set('dusAktual', 10)->call('confirmDus')
+        $component->set('dusAktual', 10)->call('confirmDus')->call('savePick')
             ->assertSet('status', 'error')
             ->assertSet('step', 'cage')
             ->assertSet('message', 'Pengambilan ditolak karena sebagian stok cage sudah dialokasikan ke pick lain. Kurangi jumlah pengambilan atau hubungi admin untuk meninjau pick list.')
@@ -348,11 +348,11 @@ class StockReservationTest extends TestCase
         $pick = $this->reserve($cage, 8);
         $component = Livewire::test(ScanPick::class)->call('scan', $cage->cage_id);
         if ($reweigh) {
-            $component->call('confirmDus')->assertSet('step', 'reweigh')->set('grossBaru', 40);
+            $component->call('confirmDus')->call('savePick')->assertSet('step', 'reweigh')->set('grossBaru', 40);
         }
         app(FifoService::class)->generatePickList($pick->outboundOrder);
 
-        $component->call($reweigh ? 'confirmReweigh' : 'confirmDus')
+        $component->call($reweigh ? 'confirmReweigh' : 'confirmDus')->call('savePick')
             ->assertSet('status', 'error')->assertSet('step', 'cage')
             ->assertSet('message', 'Pick list sudah berubah. Pindai ulang cage dan coba lagi.');
 

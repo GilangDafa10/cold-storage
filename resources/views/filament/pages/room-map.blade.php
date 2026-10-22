@@ -47,8 +47,13 @@
                         <p data-detail-help>Klik kode atau petak lokasi pada peta untuk melihat detail cage.</p>
                         <div data-detail-content hidden>
                             <div class="wms-room-summary"><span data-detail-tone></span><strong data-detail-count></strong></div>
-                            <h4 class="wms-room-stack-heading">Urutan tumpukan cage</h4>
+                            <h4 class="wms-room-stack-heading" data-stack-heading>Urutan tumpukan cage</h4>
                             <div class="wms-room-stack-preview" data-stack></div>
+                            <p data-stack-empty class="wms-room-note" hidden>Lokasi ini kosong.</p>
+                            <div data-selected-cage class="wms-room-selected-cage" hidden>
+                                <strong data-selected-cage-code></strong>
+                                <span data-selected-cage-meta></span>
+                            </div>
                             <button type="button" data-open-detail class="wms-room-action">Lihat Detail Cage <x-heroicon-o-arrow-right width="20" height="20" /></button>
                         </div>
                         <div class="wms-room-detail-links">

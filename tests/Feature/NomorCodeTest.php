@@ -140,7 +140,7 @@ class NomorCodeTest extends TestCase
 
         Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)
-            ->call('scan', $loc->kode);
+            ->call('scan', $loc->kode)->call('savePutaway');
 
         $cage->refresh();
         $this->assertSame(CageStatus::STORED, $cage->status);

@@ -52,13 +52,19 @@ class ScanPutawayTest extends TestCase
         ]);
     }
 
-    public function test_scan_cage_then_matching_suggested_location_stores_immediately(): void
+    public function test_scan_cage_then_matching_suggested_location_waits_for_explicit_save(): void
     {
-        Livewire::test(ScanPutaway::class)
+        $component = Livewire::test(ScanPutaway::class)
             ->call('scan', 'CG-TEST-0001')
             ->assertSet('step', 'location')
             ->call('scan', $this->suggested->kode)
-            ->assertSet('step', 'cage'); // reset setelah sukses
+            ->assertSet('step', 'confirm');
+
+        $this->assertSame(CageStatus::PENDING, $this->cage->fresh()->status);
+        $this->assertNull($this->cage->fresh()->location_id);
+        $this->assertDatabaseMissing('activity_logs', ['aksi' => 'putaway.scan']);
+
+        $component->call('savePutaway')->assertSet('step', 'cage'); // reset setelah sukses
 
         $this->cage->refresh();
         $this->assertEquals(CageStatus::STORED, $this->cage->status);
@@ -71,7 +77,7 @@ class ScanPutawayTest extends TestCase
         Livewire::test(ScanPutaway::class)
             ->call('scan', 'CG-TEST-0001')
             ->call('scan', $this->other->kode)
-            ->assertSet('step', 'confirm-reason');
+            ->assertSet('step', 'confirm');
 
         $this->cage->refresh();
         $this->assertEquals(CageStatus::PENDING, $this->cage->status, 'Belum boleh STORED sebelum alasan diisi');
@@ -82,8 +88,8 @@ class ScanPutawayTest extends TestCase
         Livewire::test(ScanPutaway::class)
             ->call('scan', 'CG-TEST-0001')
             ->call('scan', $this->other->kode)
-            ->call('confirmReason')
-            ->assertSet('step', 'confirm-reason'); // tetap di step ini, belum tersimpan
+            ->call('savePutaway')
+            ->assertSet('step', 'confirm'); // tetap di step ini, belum tersimpan
 
         $this->cage->refresh();
         $this->assertEquals(CageStatus::PENDING, $this->cage->status);
@@ -95,7 +101,7 @@ class ScanPutawayTest extends TestCase
             ->call('scan', 'CG-TEST-0001')
             ->call('scan', $this->other->kode)
             ->set('reason', 'lokasi_penuh')
-            ->call('confirmReason');
+            ->call('savePutaway');
 
         $this->cage->refresh();
         $this->assertEquals(CageStatus::STORED, $this->cage->status);
@@ -114,7 +120,7 @@ class ScanPutawayTest extends TestCase
             ->call('scan', 'CG-TEST-0001')
             ->call('scan', $this->other->kode)
             ->set('reason', 'lokasi_penuh')
-            ->call('confirmReason');
+            ->call('savePutaway');
 
         $html = $component->html();
         $this->assertStringContainsString('Lokasi penuh', $html);
@@ -136,7 +142,7 @@ class ScanPutawayTest extends TestCase
         // Putaway pertama sukses.
         Livewire::test(ScanPutaway::class)
             ->call('scan', 'CG-TEST-0001')
-            ->call('scan', $this->suggested->kode);
+            ->call('scan', $this->suggested->kode)->call('savePutaway');
 
         $this->cage->refresh();
         $this->assertEquals(CageStatus::STORED, $this->cage->status);
@@ -147,6 +153,41 @@ class ScanPutawayTest extends TestCase
             ->call('scan', 'CG-TEST-0001')
             ->assertSet('step', 'cage')
             ->assertSet('status', 'error');
+    }
+
+    public function test_cancelling_confirmation_and_saving_without_a_selected_location_do_not_write(): void
+    {
+        $component = Livewire::test(ScanPutaway::class)
+            ->call('savePutaway')
+            ->call('scan', 'CG-TEST-0001')
+            ->call('scan', $this->suggested->kode)
+            ->call('cancelReason')->assertSet('step', 'location')
+            ->call('savePutaway');
+
+        $this->assertSame(CageStatus::PENDING, $this->cage->fresh()->status);
+        $this->assertNull($this->cage->fresh()->location_id);
+        $this->assertDatabaseMissing('activity_logs', ['aksi' => 'putaway.scan']);
+    }
+
+    public function test_save_rechecks_a_destination_blocked_after_selection(): void
+    {
+        $component = Livewire::test(ScanPutaway::class)
+            ->call('scan', 'CG-TEST-0001')->call('scan', $this->suggested->kode);
+        $this->suggested->update(['status' => 'blocked']);
+
+        $component->call('savePutaway')->assertSet('status', 'error');
+        $this->assertSame(CageStatus::PENDING, $this->cage->fresh()->status);
+        $this->assertDatabaseMissing('activity_logs', ['aksi' => 'putaway.scan']);
+    }
+
+    public function test_invalid_override_reason_is_rejected(): void
+    {
+        Livewire::test(ScanPutaway::class)
+            ->call('scan', 'CG-TEST-0001')->call('scan', $this->other->kode)
+            ->set('reason', 'unknown-reason')->call('savePutaway')
+            ->assertSet('step', 'confirm')->assertSet('status', 'error');
+
+        $this->assertSame(CageStatus::PENDING, $this->cage->fresh()->status);
     }
 
     public function test_full_location_is_rejected(): void
@@ -185,7 +226,7 @@ class ScanPutawayTest extends TestCase
 
         Livewire::test(ScanPutaway::class)
             ->call('scan', 'CG-TEST-0001')
-            ->call('scan', $this->suggested->kode);
+            ->call('scan', $this->suggested->kode)->call('savePutaway');
 
         $this->assertEquals('selesai', $order->fresh()->status);
     }

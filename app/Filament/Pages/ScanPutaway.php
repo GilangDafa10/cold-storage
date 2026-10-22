@@ -12,6 +12,7 @@ use App\Services\LocationSuggestionService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 
 /**
  * Layar Scan Putaway (screen 12, prd.md §5.3) — mobile, dipakai driver
@@ -72,18 +73,22 @@ class ScanPutaway extends Page
         'lainnya' => 'Lainnya',
     ];
 
-    /** cage | location | confirm-reason */
+    /** cage | location | confirm */
+    #[Locked]
     public string $step = 'cage';
 
+    #[Locked]
     public ?int $scannedCageId = null;
 
+    #[Locked]
     public ?int $suggestedLocationId = null;
 
+    #[Locked]
     public ?int $scannedLocationId = null;
 
     public ?string $reason = null;
 
-    /** Revisi B2: filter kamar untuk daftar pilihan lokasi (null = semua). */
+    /** Revisi B2: filter satu kamar untuk daftar pilihan lokasi. */
     public ?string $kamarFilter = null;
 
     /** idle | success | error — prop untuk <x-barcode-scan-input> */
@@ -146,6 +151,10 @@ class ScanPutaway extends Page
     #[Computed]
     public function availableLocations(): Collection
     {
+        if (blank($this->kamarFilter)) {
+            return collect();
+        }
+
         $locations = app(LocationSuggestionService::class)->availableLocations($this->kamarFilter);
 
         return $locations->sortBy(fn (Location $l) => $l->id === $this->suggestedLocationId ? 0 : 1)->values();
@@ -160,6 +169,7 @@ class ScanPutaway extends Page
     public function setKamarFilter(?string $kamar): void
     {
         $this->kamarFilter = filled($kamar) ? $kamar : null;
+        unset($this->availableLocations);
     }
 
     /**
@@ -194,8 +204,16 @@ class ScanPutaway extends Page
      * Kontrak wajib untuk <x-barcode-scan-input> (lihat komponen shared di
      * Fase 0) — method publik scan(string $value).
      */
+    public function selectCage(string $value): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->resetFlow();
+        $this->handleCageScan(trim($value));
+    }
+
     public function scan(string $value): void
     {
+        abort_unless(static::canAccess(), 403);
         $value = trim($value);
 
         if ($value === '') {
@@ -205,7 +223,7 @@ class ScanPutaway extends Page
         match ($this->step) {
             'cage' => $this->handleCageScan($value),
             'location' => $this->handleLocationScan($value),
-            default => null, // step confirm-reason tidak pakai scan input
+            default => null, // Konfirmasi tidak menerima scan tambahan.
         };
     }
 
@@ -231,6 +249,8 @@ class ScanPutaway extends Page
 
         $this->scannedCageId = $cage->id;
         $this->suggestedLocationId = $suggestion?->id;
+        $this->kamarFilter = $suggestion?->chamber ?? ($this->availableChambers[0] ?? null);
+        unset($this->availableLocations);
         $this->step = 'location';
 
         $suggestionText = $suggestion ? "Lokasi disarankan: {$suggestion->kode}." : 'Tidak ada lokasi kosong tersedia — hubungi admin.';
@@ -265,27 +285,27 @@ class ScanPutaway extends Page
 
         $this->scannedLocationId = $location->id;
 
-        if ($this->suggestedLocationId && $location->id === $this->suggestedLocationId) {
-            $this->finalizePutaway(null);
-
-            return;
-        }
-
-        // Lokasi aktual beda dari saran — wajib isi alasan sebelum simpan
-        // (AGENTS-developer-A.md §4.5, prd.md §5.3 poin 3).
-        $this->step = 'confirm-reason';
-        $this->feedback('error', "Lokasi {$location->kode} berbeda dari saran ({$this->suggestedLocation?->kode}). Pilih alasan lalu simpan.");
+        $this->reason = null;
+        $this->kamarFilter = $location->chamber;
+        $this->step = 'confirm';
+        $this->feedback('idle', 'Periksa cage dan lokasi tujuan, lalu tekan Simpan.');
     }
 
-    public function confirmReason(): void
+    public function savePutaway(): void
     {
-        if (blank($this->reason)) {
-            $this->feedback('error', 'Alasan wajib diisi kalau lokasi beda dari saran.');
+        abort_unless(static::canAccess(), 403);
+        if ($this->step !== 'confirm' || ! $this->scannedCageId || ! $this->scannedLocationId) {
+            return;
+        }
+
+        $different = $this->scannedLocationId !== $this->suggestedLocationId;
+        if ($different && ! array_key_exists((string) $this->reason, self::REASON_LABELS)) {
+            $this->feedback('error', 'Alasan perubahan lokasi wajib dipilih sebelum menyimpan.');
 
             return;
         }
 
-        $this->finalizePutaway($this->reason);
+        $this->finalizePutaway($different ? $this->reason : null);
     }
 
     public function cancelReason(): void
@@ -294,6 +314,7 @@ class ScanPutaway extends Page
         // sudah discan tetap dipertahankan supaya driver tidak perlu
         // scan ulang cage-nya.
         $this->scannedLocationId = null;
+        unset($this->scannedLocation);
         $this->reason = null;
         $this->step = 'location';
         $this->feedback('idle', null);
@@ -317,7 +338,7 @@ class ScanPutaway extends Page
             return;
         }
 
-        unset($this->recentPutaways);
+        unset($this->recentPutaways, $this->pendingCages);
 
         $this->feedback('success', "Peletakan cage {$cage->cage_id} di lokasi {$cage->location->kode} berhasil dikonfirmasi.");
         $this->resetFlow(keepMessage: true);
@@ -338,6 +359,7 @@ class ScanPutaway extends Page
         $this->scannedLocationId = null;
         $this->reason = null;
         $this->kamarFilter = null;
+        unset($this->scannedCage, $this->suggestedLocation, $this->scannedLocation, $this->availableLocations);
 
         if (! $keepMessage) {
             $this->status = 'idle';

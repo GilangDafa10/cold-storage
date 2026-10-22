@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 
 /** Konfirmasi keberangkatan per pick, termasuk pencatatan terlambat dengan audit. */
 class ScanGateOut extends Page
@@ -50,6 +51,12 @@ class ScanGateOut extends Page
 
     public Collection $recentGateOuts;
 
+    #[Locked]
+    public string $step = 'cage';
+
+    #[Locked]
+    public ?int $scannedPickId = null;
+
     public ?int $selectedPickId = null;
 
     public ?string $actualExitAt = null;
@@ -71,6 +78,7 @@ class ScanGateOut extends Page
     {
         abort_unless(auth()->user()?->role?->canRecordActualGateOut() ?? false, 403);
         app(PendingGateOutService::class)->query()->findOrFail($id);
+        $this->cancelScan();
         $this->selectedPickId = $id;
         $this->actualExitAt = null;
         $this->exitReason = '';
@@ -137,47 +145,83 @@ class ScanGateOut extends Page
     /**
      * Kontrak wajib untuk <x-barcode-scan-input>.
      */
+    #[Computed]
+    public function scannedPick(): ?Pick
+    {
+        return $this->scannedPickId ? Pick::with(['cage.product', 'cage.customer', 'cage.cageAsset', 'outboundOrder'])->find($this->scannedPickId) : null;
+    }
+
+    public function cancelScan(): void
+    {
+        $this->reset('step', 'scannedPickId', 'selectedPickId', 'actualExitAt', 'exitReason', 'status', 'message');
+        $this->resetValidation();
+        unset($this->scannedPick);
+    }
+
     public function scan(string $value): void
     {
+        abort_unless(static::canAccess(), 403);
         $value = trim($value);
-
-        if ($value === '') {
+        if ($value === '' || $this->step !== 'cage' || $this->selectedPickId) {
             return;
         }
-
         try {
-            $pick = app(GateOutService::class)->execute($value, auth()->user());
-        } catch (ValidationException $e) {
-            $this->status = 'error';
-            $this->message = collect($e->errors())->flatten()->first();
-            $this->dispatch('scan-fed-back', status: 'error');
-
-            return;
+            $pick = app(GateOutService::class)->preview($value, auth()->user());
         } catch (\RuntimeException $e) {
-            $this->status = 'error';
-            $this->message = $e instanceof ExpiredStockException ? $e->userMessage : match ($e->getMessage()) {
-                'not-found' => 'Barcode cage tidak ditemukan.',
-                'already-out' => 'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
-                'not-ready' => 'Cage belum siap keluar gudang (pengambilan belum selesai atau statusnya tidak sesuai).',
-                'ambiguous-pick' => 'Ada beberapa pengambilan untuk cage ini. Minta Supervisor memilih transaksi yang akan dikonfirmasi.',
-                'stock-busy', 'stock-context-changed' => 'Data stok sedang diproses atau berubah. Pindai ulang cage dan coba lagi.',
-                default => 'Gagal mengonfirmasi keluar gudang, coba lagi.',
-            };
-            $this->dispatch('scan-fed-back', status: 'error');
+            $this->scanError($e);
 
             return;
         }
-
-        $cage = $pick->cage;
-
-        $this->recentGateOuts->prepend([
-            'cage' => $cage,
-            'pick' => $pick,
-            'at' => now(),
-        ]);
-
-        $this->status = 'success';
-        $this->message = "Cage {$cage->cage_id} berhasil dikonfirmasi keluar gudang dan boleh naik truk.";
+        $this->scannedPickId = $pick->id;
+        unset($this->scannedPick);
+        $this->step = 'confirm';
+        $this->status = 'idle';
+        $this->message = null;
         $this->dispatch('scan-fed-back', status: 'success');
+    }
+
+    public function confirmExit(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if ($this->step !== 'confirm' || ! $this->scannedPickId) {
+            return;
+        }
+        unset($this->scannedPick);
+        $selected = $this->scannedPick;
+        if (! $selected) {
+            $this->cancelScan();
+            $this->scanError(new \RuntimeException('not-ready'));
+
+            return;
+        }
+        try {
+            // Time is captured by the server only when this button is pressed.
+            $pick = app(GateOutService::class)->execute($selected->cage->barcode, auth()->user(), pickId: $selected->id);
+        } catch (ValidationException|\RuntimeException $e) {
+            $this->cancelScan();
+            $this->scanError($e);
+
+            return;
+        }
+        $this->cancelScan();
+        unset($this->pendingGateOuts);
+        $this->recentGateOuts->prepend(['cage' => $pick->cage, 'pick' => $pick, 'at' => $pick->gateout_at]);
+        $this->status = 'success';
+        $this->message = "Cage {$pick->cage->cage_id} berhasil dikonfirmasi keluar gudang.";
+        $this->dispatch('scan-fed-back', status: 'success');
+    }
+
+    protected function scanError(ValidationException|\RuntimeException $e): void
+    {
+        $this->status = 'error';
+        $this->message = $e instanceof ValidationException ? collect($e->errors())->flatten()->first() : ($e instanceof ExpiredStockException ? $e->userMessage : match ($e->getMessage()) {
+            'not-found' => 'Barcode cage tidak ditemukan.',
+            'already-out' => 'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
+            'not-ready' => 'Cage belum siap keluar gudang (pengambilan belum selesai atau statusnya tidak sesuai).',
+            'ambiguous-pick' => 'Ada beberapa pengambilan untuk cage ini. Minta Supervisor memilih transaksi yang akan dikonfirmasi.',
+            'stock-busy', 'stock-context-changed' => 'Data stok sedang diproses atau berubah. Pindai ulang cage dan coba lagi.',
+            default => 'Gagal mengonfirmasi keluar gudang, coba lagi.',
+        });
+        $this->dispatch('scan-fed-back', status: 'error');
     }
 }

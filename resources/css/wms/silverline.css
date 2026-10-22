@@ -687,3 +687,15 @@ body .wms-inbound-detail-drawer .fi-badge.fi-color-success { background-color: v
 }
 
 .fi-layout .fi-sidebar.fi-sidebar-open :is(.fi-sidebar-item-button, .kent-module-link) { gap: 10px; padding-inline: 12px; }
+
+/* Cascading destination fields for cage moves. */
+.wms-move-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.wms-move-field { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.wms-move-field :is(input, select) { width: 100%; min-width: 0; }
+.wms-move-field label, .wms-move-destination legend { font-size: var(--wms-form-label-size); font-weight: 500; color: var(--wms-ink); }
+.wms-move-destination { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; min-width: 0; border: 0; padding: 0; margin: 0; }
+.wms-move-destination legend { margin-bottom: 12px; }
+.wms-move-field select:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 639px) {
+ .wms-move-search, .wms-move-destination { grid-template-columns: minmax(0, 1fr); }
+}

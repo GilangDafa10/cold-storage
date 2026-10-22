@@ -99,9 +99,9 @@ class ScanPickTest extends TestCase
         // finalize (lihat test_scan_matching_cage_then_partial_dus_requires_reweigh).
         Livewire::test(ScanPick::class)
             ->call('scan', 'CG-TEST-1')
-            ->call('confirmDus')
+            ->call('confirmDus')->call('savePick')
             ->set('grossBaru', 176)
-            ->call('confirmReweigh');
+            ->call('confirmReweigh')->call('savePick');
 
         $queue = Livewire::test(ScanPick::class)->get('pendingPicksQueue');
 
@@ -120,6 +120,34 @@ class ScanPickTest extends TestCase
         $this->assertNull(Pick::first()->picked_at);
     }
 
+    public function test_partial_review_and_edit_do_not_change_stock_before_explicit_save(): void
+    {
+        $pick = Pick::where('cage_id', $this->cage->id)->firstOrFail();
+        $component = Livewire::test(ScanPick::class)->call('scan', 'CG-TEST-1')
+            ->call('confirmDus')->set('grossBaru', 190)->call('confirmReweigh')
+            ->assertSet('step', 'confirm')->assertSee('Ringkasan pengambilan');
+        $this->assertNull($pick->fresh()->picked_at);
+        $this->assertSame(20, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $component->call('editQuantity')->assertSet('step', 'confirm-dus')
+            ->assertSet('grossBaru', null)->call('confirmDus')->set('grossBaru', 190)
+            ->call('confirmReweigh')->call('savePick')->call('savePick');
+        $this->assertNotNull($pick->fresh()->picked_at);
+        $this->assertSame(8, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertDatabaseCount('stock_movements', 1);
+    }
+
+    public function test_full_pick_requires_final_confirmation_and_cancel_leaves_stock_unchanged(): void
+    {
+        $pick = Pick::where('cage_id', $this->cage->id)->firstOrFail();
+        $component = Livewire::test(ScanPick::class)->call('scan', 'CG-TEST-1')
+            ->set('dusAktual', 20)->call('confirmDus')->assertSet('step', 'confirm');
+        $this->assertNull($pick->fresh()->picked_at);
+        $component->call('cancelScan')->assertSet('step', 'cage');
+        $this->assertSame(20, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
     public function test_scan_matching_cage_auto_resolves_order_without_preselecting(): void
     {
         // Order minta 12, cage punya 20 -- driver ambil semua 20 (bukan
@@ -131,7 +159,7 @@ class ScanPickTest extends TestCase
             ->assertSet('step', 'confirm-dus')
             ->assertSet('outboundOrderId', $this->order->id)
             ->set('dusAktual', 20)
-            ->call('confirmDus')
+            ->call('confirmDus')->call('savePick')
             ->assertSet('status', 'success');
 
         $pick = Pick::where('cage_id', $this->cage->id)->firstOrFail();
@@ -148,10 +176,10 @@ class ScanPickTest extends TestCase
         Livewire::test(ScanPick::class, ['outboundOrderId' => $this->order->id])
             ->call('scan', 'CG-TEST-1')
             ->set('dusAktual', 12)
-            ->call('confirmDus')
+            ->call('confirmDus')->call('savePick')
             ->assertSet('step', 'reweigh')
             ->set('grossBaru', 190)
-            ->call('confirmReweigh')
+            ->call('confirmReweigh')->call('savePick')
             ->assertSet('status', 'success')
             ->assertSet('step', 'cage');
 
@@ -170,10 +198,10 @@ class ScanPickTest extends TestCase
         Livewire::test(ScanPick::class, ['outboundOrderId' => $this->order->id])
             ->call('scan', 'CG-TEST-1')
             ->set('dusAktual', 12)
-            ->call('confirmDus')
+            ->call('confirmDus')->call('savePick')
             ->assertSet('step', 'reweigh')
             ->set('grossBaru', null)
-            ->call('confirmReweigh')
+            ->call('confirmReweigh')->call('savePick')
             ->assertSet('status', 'error')
             ->assertSet('step', 'reweigh');
 
@@ -207,11 +235,14 @@ class ScanPickTest extends TestCase
 
         $component = Livewire::test(ScanPick::class)
             ->call('scan', 'CG-TEST-1')
-            ->call('confirmDus')
+            ->call('confirmDus')->call('savePick')
             ->assertSet('step', 'reweigh')
             ->set('grossBaru', $gross)
-            ->call('confirmReweigh')
-            ->assertSet('status', 'error')
+            ->call('confirmReweigh');
+        if ($component->get('step') === 'confirm') {
+            $component->call('savePick');
+        }
+        $component->assertSet('status', 'error')
             ->assertSet('step', 'reweigh')
             ->assertSet('scannedPickId', $pick->id)
             ->assertSet('dusAktual', 12)
@@ -226,7 +257,7 @@ class ScanPickTest extends TestCase
         $this->assertSame($logCount, ActivityLog::count());
         $this->assertTrue($component->get('recentPicks')->isEmpty());
 
-        $component->set('grossBaru', 190)->call('confirmReweigh')
+        $component->set('grossBaru', 190)->call('confirmReweigh')->call('savePick')
             ->assertSet('status', 'success')->assertSet('step', 'cage')
             ->assertSet('scannedPickId', null);
         $this->assertSame(8, $this->cage->fresh()->jumlah_dus_sisa);
@@ -234,15 +265,15 @@ class ScanPickTest extends TestCase
         $this->assertSame($movementCount + 1, StockMovement::count());
 
         // Pengulangan request setelah sukses tidak boleh membuat movement kedua.
-        $component->call('confirmReweigh');
+        $component->call('confirmReweigh')->call('savePick');
         $this->assertSame($movementCount + 1, StockMovement::count());
     }
 
     public function test_cancel_reweigh_after_weight_error_returns_to_quantity_confirmation(): void
     {
         Livewire::test(ScanPick::class)
-            ->call('scan', 'CG-TEST-1')->call('confirmDus')
-            ->set('grossBaru', 450)->call('confirmReweigh')
+            ->call('scan', 'CG-TEST-1')->call('confirmDus')->call('savePick')
+            ->set('grossBaru', 450)->call('confirmReweigh')->call('savePick')
             ->assertSet('step', 'reweigh')
             ->call('cancelReweigh')
             ->assertSet('step', 'confirm-dus')
@@ -258,10 +289,10 @@ class ScanPickTest extends TestCase
     {
         $pick = Pick::firstOrFail();
         $component = Livewire::test(ScanPick::class)
-            ->call('scan', 'CG-TEST-1')->call('confirmDus');
+            ->call('scan', 'CG-TEST-1')->call('confirmDus')->call('savePick');
 
         $this->cage->update(['gross_kg' => 170, 'net_kg' => 150]);
-        $component->set('grossBaru', 190)->call('confirmReweigh')
+        $component->set('grossBaru', 190)->call('confirmReweigh')->call('savePick')
             ->assertSet('status', 'error')->assertSet('step', 'reweigh')
             ->assertSet('scannedPickId', $pick->id)
             ->assertSee('lebih kecil dari berat sebelum pengambilan');
@@ -269,7 +300,7 @@ class ScanPickTest extends TestCase
         $this->assertEquals(150, $this->cage->fresh()->net_kg);
         $this->assertDatabaseCount('stock_movements', 0);
 
-        $component->set('grossBaru', 100)->call('confirmReweigh')->assertSet('status', 'success');
+        $component->set('grossBaru', 100)->call('confirmReweigh')->call('savePick')->assertSet('status', 'success');
         $this->assertEquals(70, $pick->fresh()->net_kg_keluar);
         $this->assertEquals(80, $this->cage->fresh()->net_kg);
     }
@@ -279,7 +310,7 @@ class ScanPickTest extends TestCase
         Livewire::test(ScanPick::class, ['outboundOrderId' => $this->order->id])
             ->call('scan', 'CG-TEST-1')
             ->set('dusAktual', 999)
-            ->call('confirmDus')
+            ->call('confirmDus')->call('savePick')
             ->assertSet('status', 'error')
             ->assertSet('step', 'confirm-dus');
     }
@@ -352,7 +383,7 @@ class ScanPickTest extends TestCase
             ->set('dusAktual', $fullPick ? 20 : 12);
 
         if (! $fullPick) {
-            $component->call('confirmDus')->assertSet('step', 'reweigh');
+            $component->call('confirmDus')->call('savePick')->assertSet('step', 'reweigh');
         }
 
         $this->cage->update(['stock_status' => $stockStatus]);
@@ -366,6 +397,9 @@ class ScanPickTest extends TestCase
             $component->call('confirmDus');
         } else {
             $component->set('grossBaru', 190)->call('confirmReweigh');
+        }
+        if ($component->get('step') === 'confirm') {
+            $component->call('savePick');
         }
 
         $component

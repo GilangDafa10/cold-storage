@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\Auth\Login;
 use App\Models\User;
+use App\UserRole;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -31,6 +32,38 @@ use Tests\TestCase;
 class ColdStorageLoginRedirectTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_each_role_can_logout_and_login_as_the_next_role_without_reusing_the_previous_session(): void
+    {
+        $users = collect(UserRole::cases())->map(fn (UserRole $role) => User::factory()->create([
+            'role' => $role,
+        ]));
+
+        foreach ($users as $index => $user) {
+            $this->actingAs($user);
+            $this->withSession(['previous_role_marker' => $user->id]);
+            $oldSessionId = session()->getId();
+            $oldToken = session()->token();
+
+            $this->post(route('filament.admin.auth.logout'))
+                ->assertRedirect(route('cold-storage.login'))
+                ->assertSessionMissing('previous_role_marker');
+
+            $this->assertGuest();
+            $this->assertNotSame($oldSessionId, session()->getId());
+            $this->assertNotSame($oldToken, session()->token());
+            $this->get('/cold-storage/login')->assertOk()->assertSee('Username');
+
+            $nextUser = $users[($index + 1) % $users->count()];
+            Livewire::test(Login::class)
+                ->fillForm(['username' => $nextUser->username, 'password' => 'password'])
+                ->call('authenticate')
+                ->assertHasNoFormErrors();
+
+            $this->assertAuthenticatedAs($nextUser);
+            $this->get('/cold-storage/admin')->assertOk();
+        }
+    }
 
     public function test_bare_cold_storage_redirects_guest_to_login(): void
     {

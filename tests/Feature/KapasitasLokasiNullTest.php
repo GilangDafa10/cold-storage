@@ -103,7 +103,7 @@ class KapasitasLokasiNullTest extends TestCase
 
         Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)
-            ->call('scan', $bebas->kode);
+            ->call('scan', $bebas->kode)->call('savePutaway');
 
         $this->assertSame(CageStatus::STORED, $cage->fresh()->status);
         $this->assertSame($bebas->id, $cage->fresh()->location_id);

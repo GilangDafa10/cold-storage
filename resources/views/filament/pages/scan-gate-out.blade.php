@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="wms-outbound-stack wms-scan-workspace">
+    <div class="wms-outbound-stack wms-scan-workspace wms-outbound-flow">
         <x-scan-workbench label="Antrean dan detail konfirmasi keluar gudang" :queue-count="$this->pendingGateOuts->count()">
             <x-slot:queue>
                 <section class="wms-workspace-panel wms-outbound-stack">
@@ -34,8 +34,31 @@
                 </section>
             </x-slot:queue>
             <section class="wms-workspace-panel wms-outbound-scan-panel">
-                <header class="wms-scan-stage-heading"><span class="wms-scan-step-number"><x-heroicon-o-truck /></span><div><h2>Verifikasi cage sebelum naik truk</h2><p>Pindai cage yang pengambilannya sudah dikonfirmasi. Scan yang sah langsung mencatat barang keluar gudang.</p></div></header>
-                <x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" />
+                <ol class="wms-scan-progress" aria-label="Tahapan keluar gudang">
+                    <li class="is-active" @if($step === 'cage' && !$selectedPickId) aria-current="step" @endif><span>1</span>Identifikasi</li>
+                    <li @class(['is-active' => $step === 'confirm' || $selectedPickId]) @if($step === 'confirm' || $selectedPickId) aria-current="step" @endif><span>2</span>Konfirmasi</li>
+                </ol>
+                @if(!$selectedPickId && $step === 'cage')
+                    <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">1</span><div><h2>Identifikasi cage keluar</h2><p>Pindai cage untuk memeriksa pengambilan sebelum mengonfirmasi keluar.</p></div></header>
+                    <div wire:key="gate-scanner"><x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" :capture-first="true" /></div>
+                @elseif(!$selectedPickId && $step === 'confirm')
+                    @php($pick = $this->scannedPick)
+                    <section class="wms-outbound-stack" data-outbound-step="gate-confirm">
+                        <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">2</span><div><h2>Ringkasan keluar gudang</h2><p>Pastikan cage dan transaksi pengambilan sudah sesuai.</p></div></header>
+                        <h3 class="wms-outbound-cage">{{ $pick?->cage?->cage_id }}</h3>
+                        <dl class="wms-outbound-meta">
+                            <div><dt>Outbound</dt><dd>{{ $pick?->outboundOrder?->no }}</dd></div>
+                            <div><dt>SKU</dt><dd>{{ $pick?->cage?->product?->kode }}</dd></div>
+                            <div><dt>Jumlah keluar</dt><dd>{{ $pick?->dus_aktual }} dus</dd></div>
+                            <div><dt>Diambil</dt><dd>{{ $pick?->picked_at?->format('d/m/Y H:i:s') }}</dd></div>
+                        </dl>
+                        <p class="wms-outbound-note">Waktu keluar menggunakan jam server saat tombol konfirmasi ditekan.</p>
+                        <div class="wms-outbound-actions">
+                            <x-filament::button wire:click="confirmExit" wire:loading.attr="disabled" icon="heroicon-o-check">Konfirmasi Keluar Sekarang</x-filament::button>
+                            <x-filament::button wire:click="cancelScan" wire:loading.attr="disabled" color="gray" outlined>Batal dan Pindai Ulang</x-filament::button>
+                        </div>
+                    </section>
+                @endif
                 @if($selectedPickId && auth()->user()->role->canRecordActualGateOut())
                     @php($selectedPick=\App\Models\Pick::with(['cage.cageAsset','outboundOrder'])->find($selectedPickId))
                     <form wire:submit="confirmActualExit" class="wms-floor-form">
@@ -47,11 +70,11 @@
                         @error('exitReason')<p class="wms-floor-error">{{ $message }}</p>@enderror
                         <div class="wms-outbound-actions">
                             <x-filament::button type="submit" wire:loading.attr="disabled">Simpan Waktu Keluar</x-filament::button>
-                            <x-filament::button type="button" color="gray" wire:click="$set('selectedPickId', null)">Batal</x-filament::button>
+                            <x-filament::button type="button" color="gray" wire:click="cancelScan">Batal</x-filament::button>
                         </div>
                     </form>
                 @endif
-                <p class="wms-outbound-note">Jika cage ditolak, periksa pesan hasil pemindaian dan selesaikan kendalanya sebelum memindai ulang.</p>
+
             </section>
 
         </x-scan-workbench>

@@ -136,7 +136,7 @@ class ExpiredStockPolicyTest extends StockAuditTestCase
             ->call('scan', $cage->cage_id)->assertSet('status', 'error')->assertSet('scannedPickId', $pick->id)
             ->assertSee('Batal dan pindai ulang')->assertSee('Kondisi: Normal');
         $this->assertMatchesRegularExpression('/<button[^>]*disabled[^>]*wire:click="confirmDus"|<button[^>]*wire:click="confirmDus"[^>]*disabled/s', $component->html());
-        $component->call('confirmDus')->assertSet('status', 'error');
+        $component->call('confirmDus')->call('savePick')->assertSet('status', 'error');
         $component->call('cancelScan')->assertSet('step', 'cage')->assertSet('scannedPickId', null);
         $this->assertSame($before, $this->stockSnapshot());
     }
@@ -148,11 +148,11 @@ class ExpiredStockPolicyTest extends StockAuditTestCase
             $pick = $this->reserve($cage, $dus);
             $component = Livewire::test(ScanPick::class)->call('scan', $cage->cage_id);
             if ($dus === 5) {
-                $component->call('confirmDus')->assertSet('step', 'reweigh')->set('grossBaru', 70);
+                $component->call('confirmDus')->call('savePick')->assertSet('step', 'reweigh')->set('grossBaru', 70);
             }
             $cage->update(['expiry_date' => today()->subDay()]);
             $before = $this->stockSnapshot();
-            $component->call($dus === 10 ? 'confirmDus' : 'confirmReweigh')->assertSet('status', 'error')->assertSee('kedaluwarsa');
+            $component->call($dus === 10 ? 'confirmDus' : 'confirmReweigh')->call('savePick')->assertSet('status', 'error')->assertSee('kedaluwarsa');
             $this->assertNull($pick->fresh()->picked_at);
             $this->assertSame($before, $this->stockSnapshot());
         }

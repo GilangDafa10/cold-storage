@@ -175,3 +175,9 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 .wms-room-map-label:focus-visible:not(.is-compact) span { display:block; }
 .wms-room-map-labels.is-overview .wms-room-map-label[aria-pressed=true]:not(.is-compact) span { display:block; }
 .wms-room-label-leader { background:#657a73; opacity:.8; }
+
+/* Selection updates the side panel; only its detail button opens the drawer. */
+.wms-room-selected-cage { display: grid; gap: 4px; margin-top: 12px; padding: 12px; border: 1px solid var(--wms-line); border-radius: var(--wms-radius-control); background: var(--wms-selected-soft); overflow-wrap: anywhere; }
+.wms-room-selected-cage strong { color: var(--wms-brand); font-size: 14px; }
+.wms-room-selected-cage span { color: var(--wms-muted); font-size: 12px; line-height: 1.6; }
+.wms-room-detail :is([data-selected-cage], [data-open-detail], [data-stack-heading])[hidden] { display: none; }

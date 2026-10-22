@@ -188,7 +188,7 @@ class PendingGateOutBillingTest extends TestCase
         $pick = $this->pick();
         $gate = User::factory()->gateSecurity()->create();
         $this->actingAs($gate);
-        Livewire::test(ScanGateOut::class)->call('scan', 'A-0003')->assertSet('status', 'success');
+        Livewire::test(ScanGateOut::class)->call('scan', 'A-0003')->call('confirmExit')->assertSet('status', 'success');
         $this->assertSame(now()->format('Y-m-d H:i:s'), $pick->fresh()->gateout_at->format('Y-m-d H:i:s'));
         Livewire::test(ScanGateOut::class)->call('selectPending', $pick->id)->assertForbidden();
     }

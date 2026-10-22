@@ -87,7 +87,7 @@ class ActivityLogTest extends TestCase
 
         Livewire::test(ScanPutaway::class)
             ->call('scan', 'CG-1')
-            ->call('scan', 'LOC-01');
+            ->call('scan', 'LOC-01')->call('savePutaway');
 
         $this->assertDatabaseHas('activity_logs', [
             'user_id' => $user->id,

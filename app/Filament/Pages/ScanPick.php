@@ -10,6 +10,7 @@ use App\Services\StockEligibilityService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 
 /**
@@ -82,9 +83,11 @@ class ScanPick extends Page
     #[Url]
     public ?int $outboundOrderId = null;
 
-    /** cage | confirm-dus | reweigh | disambiguate */
+    /** cage | confirm-dus | reweigh | confirm | disambiguate */
+    #[Locked]
     public string $step = 'cage';
 
+    #[Locked]
     public ?int $scannedPickId = null;
 
     public ?int $dusAktual = null;
@@ -99,6 +102,7 @@ class ScanPick extends Page
      *
      * @var array<int, array{pick_id: int, order_no: string}>
      */
+    #[Locked]
     public array $ambiguousPicks = [];
 
     /** idle | success | error — prop untuk <x-barcode-scan-input> */
@@ -190,6 +194,10 @@ class ScanPick extends Page
      */
     public function scan(string $value): void
     {
+        abort_unless(static::canAccess(), 403);
+        if ($this->step !== 'cage') {
+            return;
+        }
         $value = trim($value);
 
         if ($value === '') {
@@ -293,6 +301,10 @@ class ScanPick extends Page
 
     public function confirmDus(): void
     {
+        abort_unless(static::canAccess(), 403);
+        if ($this->step !== 'confirm-dus') {
+            return;
+        }
         unset($this->scannedPick, $this->pickBlockReason);
         $pick = $this->scannedPick;
 
@@ -320,7 +332,9 @@ class ScanPick extends Page
 
         if ((int) $this->dusAktual === $pick->cage->jumlah_dus_sisa) {
             // Ambil semuanya -- tidak perlu timbang ulang.
-            $this->finalize(null);
+            $this->grossBaru = null;
+            $this->step = 'confirm';
+            $this->feedback('idle', null);
 
             return;
         }
@@ -332,6 +346,10 @@ class ScanPick extends Page
 
     public function confirmReweigh(): void
     {
+        abort_unless(static::canAccess(), 403);
+        if ($this->step !== 'reweigh') {
+            return;
+        }
         if ($this->grossBaru === null) {
             $this->feedback('error', 'Berat kotor sisa cage wajib diisi. Masukkan hasil timbang ulang termasuk tare cage.');
 
@@ -344,7 +362,34 @@ class ScanPick extends Page
             return;
         }
 
-        $this->finalize((float) $this->grossBaru);
+        $this->step = 'confirm';
+        $this->feedback('idle', null);
+    }
+
+    public function savePick(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if ($this->step !== 'confirm') {
+            return;
+        }
+        unset($this->scannedPick, $this->pickBlockReason);
+        if ($this->pickBlockReason) {
+            $this->feedback('error', $this->pickBlockReason);
+            $this->resetFlow(keepMessage: true);
+
+            return;
+        }
+        $this->finalize($this->grossBaru);
+    }
+
+    public function editQuantity(): void
+    {
+        if ($this->step !== 'confirm') {
+            return;
+        }
+        $this->grossBaru = null;
+        $this->step = 'confirm-dus';
+        $this->feedback('idle', null);
     }
 
     public function cancelReweigh(): void
@@ -405,7 +450,7 @@ class ScanPick extends Page
 
         $this->feedback('success', "Pengambilan {$result->dus_aktual} dus dari cage {$result->cage->cage_id} berhasil dikonfirmasi.");
         $this->resetFlow(keepMessage: true);
-        unset($this->pendingPicks);
+        unset($this->pendingPicks, $this->pendingPicksQueue);
     }
 
     protected function feedback(string $status, ?string $message): void

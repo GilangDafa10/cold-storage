@@ -82,3 +82,18 @@
 @media (max-width: 639px) {
  .wms-putaway-screen .wms-putaway .wms-putaway-mobile-hero h1 { color: #fff; }
 }
+
+/* Three-stage confirmation; camera/gallery keep the shared decoder. */
+.wms-putaway .wms-scan-stage-heading { padding-right: 88px; }
+.wms-putaway-room-field { display: grid; gap: 8px; margin-bottom: 14px; }
+.wms-putaway-room-field label { color: var(--wms-ink); font-size: 13px; font-weight: 600; }
+.wms-putaway-confirm-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.wms-putaway-confirm-summary dt { color: var(--wms-muted); font-size: 12px; }
+.wms-putaway-confirm-summary dd { color: var(--wms-ink); font-weight: 600; margin: 4px 0 0; overflow-wrap: anywhere; }
+.wms-putaway-capture { display: grid; gap: 8px; margin-bottom: 18px; }
+.wms-putaway-capture button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; border: 1px solid var(--wms-control-border); border-radius: var(--wms-radius-control); background: var(--wms-panel); color: var(--wms-brand); }
+.wms-putaway-capture button:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 3px; }
+.wms-putaway-capture .wms-putaway-capture-camera { flex-direction: column; min-height: 130px; border-style: dashed; background: var(--wms-selected-soft); }
+.wms-putaway-capture svg { width: 24px; height: 24px; }
+.wms-putaway-capture span { font-size: 12px; }
+.wms-putaway .wms-scan-submit > span { position: static; width: auto; height: auto; clip-path: none; }

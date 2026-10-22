@@ -196,6 +196,73 @@ class FloorLocationWorkflowTest extends TestCase
         $this->assertSame(0, CageLocationMovement::count());
     }
 
+    public function test_destination_choices_follow_room_and_row_and_clear_dependent_selections(): void
+    {
+        $this->actingAs($user = User::factory()->supervisor()->create());
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $secondRow = Location::create(['kode' => '4K-04-01', 'chamber' => '4K', 'baris' => '04', 'kolom' => 1, 'kapasitas' => 12]);
+        $otherRoom = Location::create(['kode' => '5-01-01', 'chamber' => '5', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 12]);
+        $cage = $this->cage('QA-CASCADE');
+        app(FloorLocationService::class)->place($cage->id, $from->id, $user);
+        $page = Livewire::test(MoveCage::class)->set('barcode', 'QA-CASCADE')->call('findCage');
+        $this->assertCount(0, $page->get('destinationColumns'));
+        $this->assertFalse($page->get('destinations')->contains('id', $from->id));
+        $page->set('destinationRoom', '4K');
+        $this->assertSame(['03', '04'], $page->get('destinationRows'));
+        $page->set('destinationRow', '03');
+        $this->assertSame([$to->id], $page->get('destinationColumns')->pluck('id')->all());
+        $page->set('destinationId', $to->id)->set('destinationRow', '04')->assertSet('destinationId', null);
+        $this->assertSame([$secondRow->id], $page->get('destinationColumns')->pluck('id')->all());
+        $page->set('destinationId', $secondRow->id)->set('destinationRoom', '5')
+            ->assertSet('destinationRow', null)->assertSet('destinationId', null);
+        $page->set('destinationRow', '01');
+        $this->assertSame([$otherRoom->id], $page->get('destinationColumns')->pluck('id')->all());
+        $this->assertSame($from->id, $cage->fresh()->location_id);
+        $this->assertDatabaseCount('cage_location_movements', 0);
+    }
+
+    public function test_move_rejects_destination_from_another_room_then_saves_valid_cascade(): void
+    {
+        $this->actingAs($user = User::factory()->supervisor()->create());
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $otherRoom = Location::create(['kode' => '5-01-01', 'chamber' => '5', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 12]);
+        $cage = $this->cage('QA-CASCADE');
+        app(FloorLocationService::class)->place($cage->id, $from->id, $user);
+        $page = Livewire::test(MoveCage::class)->set('barcode', 'QA-CASCADE')->call('findCage')
+            ->set('destinationRoom', '4K')->set('destinationRow', '03')->set('destinationId', $otherRoom->id)
+            ->set('reason', 'Pindah lokasi pengujian')->call('move')->assertHasErrors(['destinationId']);
+        $this->assertSame($from->id, $cage->fresh()->location_id);
+        $this->assertDatabaseCount('cage_location_movements', 0);
+        $page->set('destinationId', $to->id)->call('move')->assertHasNoErrors()
+            ->assertSet('destinationRoom', null)->assertSet('destinationRow', null)->assertSet('destinationId', null);
+        $this->assertSame($to->id, $cage->fresh()->location_id);
+        $this->assertDatabaseHas('cage_location_movements', ['cage_id' => $cage->id, 'from_location_id' => $from->id, 'to_location_id' => $to->id]);
+    }
+
+    public function test_unavailable_destinations_are_hidden_and_stale_blocked_selection_cannot_save(): void
+    {
+        $this->actingAs($user = User::factory()->supervisor()->create());
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $full = $this->location(3, 1);
+        $blocked = $this->location(4);
+        $blocked->update(['status' => 'blocked']);
+        $cage = $this->cage('QA-CASCADE');
+        $service = app(FloorLocationService::class);
+        $service->place($cage->id, $from->id, $user);
+        $service->place($this->cage('QA-FULL')->id, $full->id, $user);
+        $page = Livewire::test(MoveCage::class)->set('barcode', 'QA-CASCADE')->call('findCage')
+            ->set('destinationRoom', '4K')->set('destinationRow', '03');
+        $this->assertSame([$to->id], $page->get('destinationColumns')->pluck('id')->all());
+        $page->set('destinationId', $to->id)->set('reason', 'Pindah lokasi pengujian');
+        $to->update(['status' => 'blocked']);
+        $page->call('move')->assertHasErrors(['destinationId']);
+        $this->assertSame($from->id, $cage->fresh()->location_id);
+        $this->assertDatabaseCount('cage_location_movements', 0);
+    }
+
     public function test_reserved_cage_cannot_move(): void
     {
         $user = User::factory()->supervisor()->create();
@@ -248,7 +315,7 @@ class FloorLocationWorkflowTest extends TestCase
         Livewire::test(ScanPutaway::class)->call('scan', 'QA-A')->call('scan', 'OLD-L3');
         // A different physical location requires the existing override reason flow.
         if ($cage->fresh()->status === CageStatus::PENDING) {
-            Livewire::test(ScanPutaway::class)->call('scan', 'QA-A')->call('scan', 'OLD-L3')->set('reason', 'lokasi_penuh')->call('confirmReason');
+            Livewire::test(ScanPutaway::class)->call('scan', 'QA-A')->call('scan', 'OLD-L3')->set('reason', 'lokasi_penuh')->call('savePutaway');
         }
         $this->assertSame($old->id, $cage->fresh()->location_id);
         $this->assertSame(1, $cage->fresh()->stack_position);

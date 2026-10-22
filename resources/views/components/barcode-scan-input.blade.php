@@ -32,6 +32,7 @@
     'status' => 'idle', // idle | success | error
     'message' => null,
     'fallbackExpanded' => false,
+    'captureFirst' => false,
 ])
 
 @once
@@ -685,6 +686,17 @@
             </div>
         </div>
 
+        @if ($captureFirst)
+            <div class="wms-putaway-capture" x-show="!cameraOpen">
+                <button type="button" @click="openCamera()" class="wms-putaway-capture-camera">
+                    <x-heroicon-o-camera /><strong>Pindai dengan kamera</strong><span>Arahkan kamera ke barcode atau QR cage</span>
+                </button>
+                <button type="button" @click="triggerGallery()" :disabled="galleryDecoding" class="wms-putaway-capture-gallery">
+                    <x-heroicon-o-photo /><span x-text="galleryDecoding ? 'Membaca gambar…' : 'Pilih dari galeri'"></span>
+                </button>
+            </div>
+        @endif
+
         <label for="barcode-scan-input" class="block text-base font-semibold mb-4">{{ $label }}</label>
 
         {{--
@@ -729,10 +741,10 @@
 
         {{-- Kamera & galeri -- OPSI CADANGAN, sengaja kecil & netral warnanya
              (bukan tombol utama) supaya tidak menyaingi input di atas. --}}
-        <button type="button" class="wms-scan-fallback-toggle" x-init="fallbackOpen = @js((bool) $fallbackExpanded)" x-show="!cameraOpen" @click="fallbackOpen = !fallbackOpen" :aria-expanded="fallbackOpen.toString()" aria-expanded="false">
+        <button type="button" class="wms-scan-fallback-toggle" x-init="fallbackOpen = @js((bool) $fallbackExpanded)" x-show="!cameraOpen && !@js($captureFirst)" @click="fallbackOpen = !fallbackOpen" :aria-expanded="fallbackOpen.toString()" aria-expanded="false">
             Cara lain <x-heroicon-o-chevron-down />
         </button>
-        <div x-show="!cameraOpen && fallbackOpen" x-cloak class="wms-scan-fallback-actions mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div x-show="!cameraOpen && fallbackOpen && !@js($captureFirst)" x-cloak class="wms-scan-fallback-actions mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
                 type="button"
                 @click="openCamera()"

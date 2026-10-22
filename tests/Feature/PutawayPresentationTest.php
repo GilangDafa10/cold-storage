@@ -75,8 +75,8 @@ class PutawayPresentationTest extends TestCase
             ->assertSee('10 dus')->assertSee($suggested->kode)
             ->assertSee('Pindai / ketik barcode/QR lokasi')
             ->assertSee('Atau pilih lokasi tersedia')
-            ->assertSee('Filter kamar')
-            ->assertSee('Lokasi sesuai saran langsung tersimpan.');
+            ->assertSee('Kamar')
+            ->assertSee('Memilih lokasi belum menyimpan peletakan.');
 
         $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
         $this->assertNull($cage->fresh()->location_id);
@@ -88,12 +88,12 @@ class PutawayPresentationTest extends TestCase
 
         Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)->call('scan', $other->kode)
-            ->assertSet('step', 'confirm-reason')
-            ->assertSee('Konfirmasi lokasi berbeda')
+            ->assertSet('step', 'confirm')
+            ->assertSee('Ringkasan peletakan')
             ->assertSee('Alasan perubahan lokasi')
             ->assertDontSeeHtml('id="barcode-scan-input"')
-            ->call('confirmReason')
-            ->assertSee('Alasan wajib diisi kalau lokasi beda dari saran.')
+            ->call('savePutaway')
+            ->assertSee('Alasan perubahan lokasi wajib dipilih sebelum menyimpan.')
             ->call('cancelReason')
             ->assertSet('step', 'location')->assertSet('scannedCageId', $cage->id)
             ->assertSee('Pindai / ketik barcode/QR lokasi');
@@ -106,7 +106,7 @@ class PutawayPresentationTest extends TestCase
         [$cage, $suggested] = $this->fixture();
 
         Livewire::test(ScanPutaway::class)
-            ->call('scan', $cage->cage_id)->call('pickLocation', $suggested->id)
+            ->call('scan', $cage->cage_id)->call('pickLocation', $suggested->id)->call('savePutaway')
             ->assertSet('step', 'cage')->assertSet('status', 'success')
             ->assertSee('Riwayat Peletakan Saya')
             ->assertSeeHtml('open-record-drawer')->assertSeeHtml("kind: 'cage', id: {$cage->id}")
@@ -129,7 +129,7 @@ class PutawayPresentationTest extends TestCase
     {
         [$cage, $suggested, $other] = $this->fixture();
         Livewire::test(ScanPutaway::class)->call('scan', $cage->cage_id)
-            ->call('scan', $other->kode)->set('reason', 'lainnya')->call('confirmReason');
+            ->call('scan', $other->kode)->set('reason', 'lainnya')->call('savePutaway');
         $log = ActivityLog::where('aksi', 'putaway.scan')->sole();
         $this->assertSame($other->kode, $log->metadata['location_code']);
         $this->assertSame('lainnya', $log->metadata['reason']);

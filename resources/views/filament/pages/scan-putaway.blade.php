@@ -25,7 +25,7 @@
                             @foreach ($this->pendingCages as $row)
                                 <li class="wms-putaway-queue-row" wire:key="pending-cage-{{ $row['cage']->id }}">
                                     <div class="wms-putaway-queue-cage">
-                                        <button type="button" class="wms-putaway-queue-select" wire:click="scan(@js($row['cage']->cage_id))" wire:loading.attr="disabled" aria-label="Pilih cage {{ $row['cage']->cage_id }}">{{ $row['cage']->cage_id }} <span aria-hidden="true">→</span></button>
+                                        <button type="button" class="wms-putaway-queue-select" wire:click="selectCage(@js($row['cage']->cage_id))" wire:loading.attr="disabled" aria-label="Pilih cage {{ $row['cage']->cage_id }}">{{ $row['cage']->cage_id }} <span aria-hidden="true">→</span></button>
                                         <span>{{ $row['cage']->product->kode }}</span>
                                         <span>Tgl Masuk {{ $row['cage']->tgl_masuk->format('d/m/Y') }}</span>
                                     </div>
@@ -41,14 +41,15 @@
                 </section>
             </x-slot:queue>
             <div class="wms-putaway-main">
-                <div class="wms-putaway-progress" aria-label="Langkah {{ $step === 'cage' ? '1' : '2' }} dari 2">
-                    <span class="wms-putaway-progress-active"></span><span @class(['wms-putaway-progress-active' => $step !== 'cage'])></span>
+                @php($stage = ['cage' => 1, 'location' => 2, 'confirm' => 3][$step])
+                <div class="wms-putaway-progress" aria-label="Langkah {{ $stage }} dari 3">
+                    @foreach ([1, 2, 3] as $number)<span @class(['wms-putaway-progress-active' => $stage >= $number])></span>@endforeach
                 </div>
                 <header class="wms-scan-stage-heading">
-                    <span class="wms-scan-step-number">{{ $step === 'cage' ? '1' : '2' }}</span>
+                    <span class="wms-scan-step-number">{{ $stage }}</span>
                     <div>
-                        <h2>{{ $step === 'cage' ? 'Pindai cage' : 'Tentukan lokasi' }}</h2>
-                        <p>{{ $step === 'cage' ? 'Mulai dari barcode atau QR pada cage.' : 'Cocokkan tujuan dengan lokasi fisik penyimpanan.' }}</p>
+                        <h2>{{ ['cage' => 'Identifikasi cage', 'location' => 'Pilih lokasi', 'confirm' => 'Konfirmasi peletakan'][$step] }}</h2>
+                        <p>{{ $step === 'confirm' ? 'Periksa ringkasan sebelum menyimpan.' : 'Pindai barcode/QR atau gunakan input manual.' }}</p>
                     </div>
                 </header>
                 @if ($this->scannedCage)
@@ -65,17 +66,18 @@
                     </section>
                 @endif
 
-                @if ($step !== 'confirm-reason')
+                @if ($step !== 'confirm')
                     <section class="wms-putaway-panel wms-putaway-scanner" aria-label="Pemindaian peletakan">
                         {{-- The shared HID/camera component and its Livewire lifecycle stay unchanged. --}}
-                        <x-barcode-scan-input
+                        <div wire:key="putaway-scanner-{{ $step }}"><x-barcode-scan-input
                             :label="$step === 'cage' ? 'Pindai barcode/QR cage' : 'Pindai / ketik barcode/QR lokasi'"
                             :status="$status"
                             :message="$message"
                             :fallback-expanded="true"
-                        />
+                            :capture-first="$step === 'cage'"
+                        /></div>
                         @if ($step === 'location')
-                            <p class="wms-putaway-save-hint">Lokasi sesuai saran langsung tersimpan. Lokasi berbeda memerlukan alasan.</p>
+                            <p class="wms-putaway-save-hint">Memilih lokasi belum menyimpan peletakan. Periksa kembali pada langkah konfirmasi.</p>
                         @endif
                     </section>
 
@@ -85,19 +87,15 @@
                                 <h2 id="putaway-location-heading">Atau pilih lokasi tersedia</h2>
                                 <p>Pilih tujuan peletakan jika tidak menggunakan scanner lokasi.</p>
                             </div>
-                            @if (count($this->availableChambers) > 1)
-                                <div class="wms-putaway-chambers" role="group" aria-label="Filter kamar">
-                                    @foreach (array_merge([null], $this->availableChambers) as $kamar)
-                                        <button
-                                            type="button"
-                                            wire:key="kamar-{{ $kamar ?? 'semua' }}"
-                                            wire:click="setKamarFilter({{ $kamar === null ? 'null' : "'".$kamar."'" }})"
-                                            aria-pressed="{{ $kamarFilter === $kamar ? 'true' : 'false' }}"
-                                            class="wms-putaway-chamber"
-                                        >{{ $kamar === null ? 'Semua kamar' : 'Kamar '.$kamar }}</button>
+                            <div class="wms-putaway-room-field">
+                                <label for="putaway-room">Kamar</label>
+                                <select id="putaway-room" class="wms-floor-select" wire:change="setKamarFilter($event.target.value)">
+                                    <option value="" @selected(blank($kamarFilter))>Pilih kamar</option>
+                                    @foreach ($this->availableChambers as $kamar)
+                                        <option value="{{ $kamar }}" @selected($kamarFilter === $kamar)>Kamar {{ $kamar }}</option>
                                     @endforeach
-                                </div>
-                            @endif
+                                </select>
+                            </div>
                             @if ($this->availableLocations->isEmpty())
                                 <p class="wms-putaway-empty">Tidak ada lokasi tersedia{{ $kamarFilter ? ' di kamar '.$kamarFilter : '' }}.</p>
                             @else
@@ -123,31 +121,37 @@
                         </section>
                     @endif
                 @else
-                    <section class="wms-putaway-panel wms-putaway-override" aria-labelledby="putaway-reason-heading">
+                    <section class="wms-putaway-panel" aria-labelledby="putaway-confirm-heading" data-testid="putaway-confirm">
                         <div class="wms-putaway-panel-heading">
-                            <h2 id="putaway-reason-heading"><x-heroicon-o-exclamation-triangle /> Konfirmasi lokasi berbeda</h2>
-                            <p>Lokasi <strong>{{ $this->scannedLocation?->kode }}</strong> berbeda dari saran
-                                <strong>{{ $this->suggestedLocation?->kode ?? '—' }}</strong>. Pilih alasan:</p>
+                            <h2 id="putaway-confirm-heading">Ringkasan peletakan</h2>
+                            <p>Data baru tersimpan setelah Anda menekan Simpan.</p>
                         </div>
-                        @if ($message)
+                        <dl class="wms-putaway-confirm-summary">
+                            <div><dt>Cage</dt><dd>{{ $this->scannedCage?->cage_id }}</dd></div>
+                            <div><dt>Lokasi tujuan</dt><dd>{{ $this->scannedLocation?->kode }}</dd></div>
+                            <div><dt>Pelanggan</dt><dd>{{ $this->scannedCage?->customer?->nama }}</dd></div>
+                            <div><dt>Jumlah</dt><dd>{{ $this->scannedCage?->jumlah_dus_sisa }} dus</dd></div>
+                        </dl>
+                        @if ($status === 'error' && $message)
                             <p class="wms-putaway-reason-feedback" role="alert">{{ $message }}</p>
                         @endif
-                        <fieldset class="wms-putaway-reasons">
-                            <legend>Alasan perubahan lokasi</legend>
-                            @foreach (\App\Filament\Pages\ScanPutaway::REASON_LABELS as $value => $label)
-                                <label class="wms-putaway-reason">
-                                    <input type="radio" wire:model="reason" name="putaway-reason" value="{{ $value }}">
-                                    <span>{{ $label }}</span>
-                                </label>
-                            @endforeach
-                        </fieldset>
+                        @if ($scannedLocationId !== $suggestedLocationId)
+                            <p class="wms-putaway-save-hint">Tujuan berbeda dari lokasi disarankan. Pilih alasan perubahan.</p>
+                            <fieldset class="wms-putaway-reasons">
+                                <legend>Alasan perubahan lokasi <span aria-hidden="true">*</span></legend>
+                                @foreach (\App\Filament\Pages\ScanPutaway::REASON_LABELS as $value => $label)
+                                    <label class="wms-putaway-reason">
+                                        <input type="radio" wire:model="reason" name="putaway-reason" value="{{ $value }}" required>
+                                        <span>{{ $label }}</span>
+                                    </label>
+                                @endforeach
+                            </fieldset>
+                        @else
+                            <p class="wms-putaway-save-hint">Lokasi tujuan sesuai rekomendasi.</p>
+                        @endif
                         <div class="wms-putaway-reason-actions">
-                            <x-filament::button wire:click="confirmReason" wire:loading.attr="disabled" color="warning" icon="heroicon-o-check">
-                                Simpan dengan Alasan Ini
-                            </x-filament::button>
-                            <x-filament::button wire:click="cancelReason" wire:loading.attr="disabled" color="gray" outlined icon="heroicon-o-arrow-uturn-left">
-                                Batal, Pilih Lokasi Lain
-                            </x-filament::button>
+                            <x-filament::button wire:click="savePutaway" wire:loading.attr="disabled" icon="heroicon-o-check">Simpan</x-filament::button>
+                            <x-filament::button wire:click="cancelReason" wire:loading.attr="disabled" color="gray" outlined icon="heroicon-o-arrow-uturn-left">Ubah Lokasi</x-filament::button>
                         </div>
                     </section>
                 @endif

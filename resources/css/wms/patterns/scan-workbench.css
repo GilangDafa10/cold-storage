@@ -93,3 +93,34 @@
 .wms-scan-detail .wms-scan-fallback-actions > button { white-space: normal; text-align: left; }
 .wms-scan-detail :is(video, select) { max-width: 100%; }
 .wms-scan-workspace > .wms-gateout-alert { margin-bottom: 0; font-size: 14px; overflow-wrap: anywhere; }
+
+/* Outbound confirmation follows the compact putaway workbench. */
+.wms-outbound-flow .wms-scan-workbench { grid-template-columns: minmax(200px, 25%) minmax(0, 1fr); gap: 20px; }
+.wms-outbound-flow .wms-scan-queue { padding: 18px; border: 1px solid var(--wms-line); border-radius: 20px; background: var(--wms-panel); }
+.wms-outbound-flow .wms-scan-detail { padding: 22px; border: 1px solid var(--wms-line); border-radius: 22px; }
+.wms-outbound-flow .wms-scan-detail :is(.wms-outbound-stack, .wms-outbound-scan-panel) { gap: 16px; }
+.wms-outbound-flow .wms-scan-stage-heading h2 { font-size: 20px; line-height: 28px; }
+.wms-outbound-flow .wms-scan-stage-heading p { font-size: 12px; line-height: 20px; }
+.wms-outbound-flow .wms-scan-step-number { width: 28px; height: 28px; flex-basis: 28px; font-size: 13px; }
+.wms-outbound-flow .wms-scan-input-row { flex-direction: row; gap: 8px; }
+.wms-outbound-flow .wms-scan-input-row input { min-width: 0; min-height: 46px; font-size: 16px; }
+.wms-outbound-flow .wms-scan-submit { width: auto; min-height: 46px; padding: 10px 14px; }
+.wms-outbound-flow .wms-outbound-meta { gap: 12px; }
+.wms-scan-progress { display: flex; gap: 12px; list-style: none; padding: 0 0 16px; margin: 0; border-bottom: 1px solid var(--wms-line); }
+.wms-scan-progress li { display: flex; align-items: center; gap: 6px; color: var(--wms-muted); font-size: 12px; }
+.wms-scan-progress li > span { display: grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; background: var(--wms-surface-muted); }
+.wms-scan-progress .is-active { color: var(--wms-brand); font-weight: 600; }
+.wms-scan-progress .is-active > span { background: var(--wms-selected-soft); }
+@media (max-width: 1099px) {
+ .wms-outbound-flow .wms-scan-workbench { grid-template-columns: minmax(0, 1fr); }
+ .wms-outbound-flow .wms-scan-queue { padding: 8px 16px; }
+}
+@media (max-width: 639px) {
+ .wms-outbound-flow .wms-scan-detail { padding: 18px 16px; }
+ .wms-outbound-flow .wms-scan-stage-heading h2 { font-size: 18px; line-height: 26px; }
+ .wms-outbound-flow .wms-scan-input-row { flex-direction: column; align-items: stretch; }
+ .wms-outbound-flow .wms-scan-input-row #barcode-scan-input { flex: none; width: 100%; font-size: 16px; line-height: 24px; }
+ .wms-outbound-flow .wms-scan-submit { width: 100%; }
+ .wms-scan-progress { gap: 8px; flex-wrap: wrap; }
+ .wms-scan-progress li { font-size: 11px; }
+}

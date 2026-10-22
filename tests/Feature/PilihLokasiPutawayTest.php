@@ -121,11 +121,12 @@ class PilihLokasiPutawayTest extends TestCase
         $t = Livewire::test(ScanPutaway::class)->call('scan', $cage->cage_id);
 
         $this->assertSame('4K-L2', $t->get('availableLocations')->first()->kode);
-        $this->assertSame('3K-L1', $t->get('availableLocations')->get(1)->kode);
+        $this->assertSame('4K', $t->get('kamarFilter'));
+        $this->assertSame(['4K-L2'], $t->get('availableLocations')->pluck('kode')->all());
         $this->assertSame($t->get('suggestedLocationId'), $t->get('availableLocations')->first()->id);
     }
 
-    public function test_picking_suggested_location_stores_immediately(): void
+    public function test_picking_suggested_location_requires_save(): void
     {
         $saran = $this->lokasi('4K-L1');
         $cage = $this->cage();
@@ -133,6 +134,7 @@ class PilihLokasiPutawayTest extends TestCase
         Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)
             ->call('pickLocation', $saran->id)
+            ->assertSet('step', 'confirm')->call('savePutaway')
             ->assertSet('step', 'cage');
 
         $this->assertSame(CageStatus::STORED, $cage->fresh()->status);
@@ -149,14 +151,14 @@ class PilihLokasiPutawayTest extends TestCase
         $t = Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)
             ->call('pickLocation', $lain->id)
-            ->assertSet('step', 'confirm-reason');
+            ->assertSet('step', 'confirm');
 
         $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
 
-        $t->call('confirmReason'); // tanpa alasan
+        $t->call('savePutaway'); // tanpa alasan
         $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
 
-        $t->set('reason', 'lainnya')->call('confirmReason');
+        $t->set('reason', 'lainnya')->call('savePutaway');
         $this->assertSame(CageStatus::STORED, $cage->fresh()->status);
         $this->assertSame($lain->id, $cage->fresh()->location_id);
     }
@@ -189,7 +191,7 @@ class PilihLokasiPutawayTest extends TestCase
 
         Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)
-            ->call('pickLocation', $bebas->id);
+            ->call('pickLocation', $bebas->id)->call('savePutaway');
 
         $this->assertSame($bebas->id, $cage->fresh()->location_id);
     }
@@ -203,7 +205,7 @@ class PilihLokasiPutawayTest extends TestCase
         $t->call('pickLocation', $saran->id); // step 'cage' -> diabaikan
         $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
 
-        $t->call('scan', $cage->cage_id)->call('pickLocation', $saran->id)->call('pickLocation', $saran->id);
+        $t->call('scan', $cage->cage_id)->call('pickLocation', $saran->id)->call('pickLocation', $saran->id)->call('savePutaway')->call('savePutaway');
 
         $this->assertSame(1, Cage::where('location_id', $saran->id)->count());
         $this->assertSame(1, ActivityLog::where('aksi', 'putaway.scan')->count());
@@ -221,7 +223,7 @@ class PilihLokasiPutawayTest extends TestCase
 
         $this->assertSame(['5K-L1'], $t->get('availableLocations')->pluck('kode')->all());
 
-        $t->call('pickLocation', Location::where('kode', '4K-L1')->value('id'));
+        $t->call('pickLocation', Location::where('kode', '4K-L1')->value('id'))->call('savePutaway');
         $t->assertSet('kamarFilter', null);
     }
 }

@@ -90,12 +90,12 @@ class RoomMap extends HTMLElement {
         if (this.selectedRoom !== location.room) this.chooseRoom(location.room);
         this.selectLocation(location);
         this.q('[data-search-status]').textContent = `${match.code} dipilih di ${location.code}.`;
-        if (match.cage) this.openDetail(match.cage.id);
+        if (match.cage) this.selectCage(match.cage.id);
     }
 
-    async openDetail(cageId = null) {
-        if (!this.selected || this.detailBusy) return;
-        this.selectCage(cageId);
+    async openDetail() {
+        if (!this.selected?.cages?.length || this.detailBusy) return;
+        const cageId = this.selectedCageId;
         this.detailBusy = true;
         this.q('[data-open-detail]').disabled = true;
         try {
@@ -214,12 +214,17 @@ class RoomMap extends HTMLElement {
                     tile.type = 'button';
                     tile.dataset.cageId = cage.id;
                     tile.setAttribute('aria-pressed', String(cage.id === this.selectedCageId));
-                    tile.setAttribute('aria-label', `Lihat cage ${cage.code || ''} Level ${level}`);
-                    tile.addEventListener('click', () => this.openDetail(cage.id));
+                    tile.setAttribute('aria-label', `Pilih cage ${cage.code || ''} Level ${level}`);
+                    tile.addEventListener('click', () => this.selectCage(cage.id));
                 }
                 stack.append(tile);
             }
         }
+        const hasCages = !!location?.cages?.length;
+        this.q('[data-open-detail]').hidden = !hasCages;
+        this.q('[data-stack-empty]').hidden = !location || hasCages;
+        this.q('[data-stack-heading]').hidden = !hasCages;
+        this.selectCage(this.selectedCageId);
         for (const label of this.querySelectorAll('[data-map-location]')) label.setAttribute('aria-pressed', String(Number(label.dataset.mapLocation) === location?.id));
         this.q('.wms-room-detail').classList.toggle('has-selection', !!location);
         this.floorMap.select(location?.id ?? null);
@@ -240,6 +245,11 @@ class RoomMap extends HTMLElement {
     selectCage(cageId) {
         this.selectedCageId = this.selected?.cages?.some(cage => cage.id === cageId) ? cageId : null;
         for (const button of this.querySelectorAll('[data-cage-id]')) button.setAttribute('aria-pressed', String(Number(button.dataset.cageId) === this.selectedCageId));
+        const cage = this.selected?.cages?.find(cage => cage.id === this.selectedCageId);
+        this.q('[data-selected-cage]').hidden = !cage;
+        this.q('[data-selected-cage-code]').textContent = cage?.code || '';
+        this.q('[data-selected-cage-meta]').textContent = cage ? `Level ${cage.level || '—'}${cage.type ? ` · ${cage.type}` : ''}` : '';
+
         const point = this.points?.find(point => point.location.id === this.selected?.id);
         if (this.ready && point) { this.showHighlight(point); this.render(); }
     }
@@ -361,7 +371,7 @@ class RoomMap extends HTMLElement {
                 const hit=ray.intersectObjects(this.pickables)[0]; if(!hit)return;
                 const target=hit.object.userData.locations?.[hit.instanceId];
                 const cageId=hit.object.userData.cageIds?.[hit.instanceId];
-                if(target){this.selectLocation(target);if(cageId)this.openDetail(cageId);} else if(hit.object.userData.room)this.chooseRoom(hit.object.userData.room);
+                if(target){this.selectLocation(target);if(cageId)this.selectCage(cageId);} else if(hit.object.userData.room)this.chooseRoom(hit.object.userData.room);
             }, {signal:this.abort.signal});
             canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.failed=true; this.setMode('2d'); this.status('Tampilan 3D terhenti. Lokasi tetap tersedia dalam mode 2D.'); }, {signal:this.abort.signal});
             this.ready = true;

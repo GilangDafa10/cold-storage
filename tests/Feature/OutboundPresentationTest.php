@@ -90,7 +90,7 @@ class OutboundPresentationTest extends TestCase
             ->assertDontSee('Pelanggan privat')
             ->call('scan', 'OUT-UI-001')->assertSet('step', 'confirm-dus')
             ->assertSee('for="pick-dus-actual"', false)
-            ->set('dusAktual', 10)->call('confirmDus')->assertSet('step', 'reweigh')
+            ->set('dusAktual', 10)->call('confirmDus')->call('savePick')->assertSet('step', 'reweigh')
             ->assertSee('for="pick-gross-remaining"', false)
             ->call('cancelReweigh')->assertSet('step', 'confirm-dus');
         $this->assertNull($pick->fresh()->picked_at);
@@ -105,7 +105,7 @@ class OutboundPresentationTest extends TestCase
         $this->actingAs(User::factory()->gateSecurity()->create());
         Livewire::test(ScanGateOut::class)
             ->assertSee('OUT-UI-001')->assertSee('Siap verifikasi')
-            ->call('scan', 'OUT-UI-001')->assertSet('status', 'success')
+            ->call('scan', 'OUT-UI-001')->call('confirmExit')->assertSet('status', 'success')
             ->assertSee('Sudah keluar')->assertSee('1 konfirmasi')
             ->assertSee('Tidak ada cage yang menunggu keluar gudang.');
         $this->assertNotNull($pick->fresh()->gateout_at);

@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     <a href="{{ route('pda.workspace') }}" class="wms-floor-link">Mode PDA / Offline</a>
-    <div class="wms-outbound-stack wms-scan-workspace">
+    <div class="wms-outbound-stack wms-scan-workspace wms-outbound-flow">
         @php($queue = $outboundOrderId ? $this->pendingPicks : $this->pendingPicksQueue)
         <x-scan-workbench label="Antrean dan detail pengambilan" :queue-count="$queue->count()">
             <x-slot:queue>
@@ -18,6 +18,10 @@
                 </section>
             </x-slot:queue>
             <div class="wms-outbound-stack">
+                @php($stage = match($step) { 'cage', 'disambiguate' => 1, 'confirm-dus', 'reweigh' => 2, default => 3 })
+                <ol class="wms-scan-progress" aria-label="Tahapan pengambilan">
+                    @foreach(['Identifikasi', 'Jumlah & timbang', 'Konfirmasi'] as $label)<li @class(['is-active' => $stage >= $loop->iteration]) @if($stage === $loop->iteration) aria-current="step" @endif><span>{{ $loop->iteration }}</span>{{ $label }}</li>@endforeach
+                </ol>
                 @if ($pick = $this->scannedPick)
                     <section class="wms-workspace-panel wms-outbound-stack" aria-label="Cage yang sedang diproses">
                         <div>
@@ -40,7 +44,7 @@
                 @if ($step === 'cage')
                     <section class="wms-workspace-panel wms-outbound-scan-panel">
                         <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">1</span><div><h2>Pindai cage pengambilan</h2><p>Cocokkan cage dengan tugas pengambilan sebelum mengonfirmasi jumlah.</p></div></header>
-                        <x-barcode-scan-input label="Pindai barcode/QR cage" :status="$status" :message="$message" />
+                        <x-barcode-scan-input label="Pindai barcode/QR cage" :status="$status" :message="$message" :capture-first="true" />
                     </section>
                 @elseif ($step === 'disambiguate')
                     <section class="wms-workspace-panel wms-outbound-stack">
@@ -57,23 +61,38 @@
                         <div class="wms-scan-stage-heading"><span class="wms-scan-step-number">2</span><div><h2>Konfirmasi jumlah pengambilan</h2><p class="wms-outbound-note" id="pick-dus-help">Isi jumlah yang benar-benar diambil. Pengambilan parsial dilanjutkan dengan timbang ulang sisa cage.</p></div></div>
                         <label for="pick-dus-actual" class="wms-workspace-label">Jumlah dus aktual diambil</label>
                         <div class="wms-outbound-quantity"><input type="number" id="pick-dus-actual" wire:model="dusAktual" min="1" max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}" aria-describedby="pick-dus-help" x-init="$nextTick(() => $el.focus())"><span>dus</span></div>
-                        @if ($message && $message !== $this->pickBlockReason)
+                        @if ($status === 'error' && $message && $message !== $this->pickBlockReason)
                             <p class="wms-outbound-error" role="alert">{{ $message }}</p>
                         @endif
-                        <div class="wms-outbound-actions"><x-filament::button wire:click="confirmDus" wire:loading.attr="disabled" wire:target="confirmDus" :disabled="$this->pickBlockReason !== null" icon="heroicon-o-check">Konfirmasi Jumlah</x-filament::button></div>
+                        <div class="wms-outbound-actions"><x-filament::button wire:click="confirmDus" wire:loading.attr="disabled" wire:target="confirmDus" :disabled="$this->pickBlockReason !== null" icon="heroicon-o-check">Lanjut</x-filament::button></div>
                     </section>
                 @elseif ($step === 'reweigh')
                     <section class="wms-workspace-panel wms-outbound-stack" data-outbound-step="reweigh">
-                        <div class="wms-scan-stage-heading"><span class="wms-scan-step-number">3</span><div><h2>Timbang ulang sisa cage</h2><p class="wms-outbound-note">Catat berat aktual sisa barang agar saldo stok tetap sesuai hasil penimbangan.</p></div></div>
+                        <div class="wms-scan-stage-heading"><span class="wms-scan-step-number">2</span><div><h2>Timbang ulang sisa cage</h2><p class="wms-outbound-note">Catat berat aktual sisa barang agar saldo stok tetap sesuai hasil penimbangan.</p></div></div>
                         <p class="wms-outbound-notice">Partial pick — cage sisa ({{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus) wajib ditimbang ulang.</p>
                         <label for="pick-gross-remaining" class="wms-workspace-label">Berat kotor (gross) sisa cage — kg</label>
                         <div class="wms-outbound-quantity"><input type="number" step="0.01" id="pick-gross-remaining" wire:model="grossBaru" x-init="$nextTick(() => $el.focus())"><span>kg</span></div>
-                        @if ($message && $message !== $this->pickBlockReason)
+                        @if ($status === 'error' && $message && $message !== $this->pickBlockReason)
                             <p class="wms-outbound-error" role="alert">{{ $message }}</p>
                         @endif
                         <div class="wms-outbound-actions">
-                            <x-filament::button wire:click="confirmReweigh" wire:loading.attr="disabled" wire:target="confirmReweigh" :disabled="$this->pickBlockReason !== null" icon="heroicon-o-check">Simpan Hasil Timbang Ulang</x-filament::button>
+                            <x-filament::button wire:click="confirmReweigh" wire:loading.attr="disabled" wire:target="confirmReweigh" :disabled="$this->pickBlockReason !== null" icon="heroicon-o-check">Lanjut ke Konfirmasi</x-filament::button>
                             <x-filament::button wire:click="cancelReweigh" color="gray" outlined>Batal</x-filament::button>
+                        </div>
+                    </section>
+                @elseif ($step === 'confirm')
+                    <section class="wms-workspace-panel wms-outbound-stack" data-outbound-step="confirm">
+                        <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">3</span><div><h2>Ringkasan pengambilan</h2><p>Periksa data berikut. Pengambilan baru tercatat setelah Simpan.</p></div></header>
+                        <dl class="wms-outbound-meta">
+                            <div><dt>Outbound</dt><dd>{{ $this->scannedPick?->outboundOrder?->no }}</dd></div>
+                            <div><dt>Jumlah diambil</dt><dd>{{ $dusAktual }} dus</dd></div>
+                            <div><dt>Sisa setelah diambil</dt><dd>{{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus</dd></div>
+                            @if($grossBaru !== null)<div><dt>Berat kotor sisa</dt><dd>{{ number_format($grossBaru, 2, ',', '.') }} kg</dd></div>@endif
+                        </dl>
+                        @if($status === 'error' && $message)<p class="wms-outbound-error" role="alert">{{ $message }}</p>@endif
+                        <div class="wms-outbound-actions">
+                            <x-filament::button wire:click="savePick" wire:loading.attr="disabled" icon="heroicon-o-check">Simpan Pengambilan</x-filament::button>
+                            <x-filament::button wire:click="editQuantity" wire:loading.attr="disabled" color="gray" outlined>Ubah Jumlah</x-filament::button>
                         </div>
                     </section>
                 @endif

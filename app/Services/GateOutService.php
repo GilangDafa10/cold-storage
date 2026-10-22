@@ -12,6 +12,31 @@ use Illuminate\Validation\ValidationException;
 
 class GateOutService
 {
+    /** Read-only check for the confirmation screen; execute() revalidates under locks. */
+    public function preview(string $barcode, User $user): Pick
+    {
+        abort_unless($user->role->canScanGateOut(), 403);
+        $asset = app(CageLookupService::class)->findAsset($barcode);
+        $cage = $asset ? Cage::where('cage_asset_id', $asset->id)->latest('id')->first() : null;
+        if (! $cage) {
+            throw new \RuntimeException('not-found');
+        }
+        $pending = Pick::where('cage_id', $cage->id)->whereNotNull('picked_at')->whereNull('gateout_at')
+            ->with(['cage.product', 'cage.customer', 'cage.cageAsset', 'outboundOrder'])->orderBy('picked_at')->limit(2)->get();
+        if ($pending->isEmpty()) {
+            throw new \RuntimeException($cage->status === CageStatus::OUT || Pick::where('cage_id', $cage->id)->whereNotNull('gateout_at')->exists() ? 'already-out' : 'not-ready');
+        }
+        if ($pending->count() > 1) {
+            throw new \RuntimeException('ambiguous-pick');
+        }
+        if (! in_array($cage->status, [CageStatus::PICKED, CageStatus::PARTIAL, CageStatus::OUT], true)) {
+            throw new \RuntimeException('not-ready');
+        }
+        app(StockEligibilityService::class)->assertNotExpired($cage, today()->toDateString());
+
+        return $pending->first();
+    }
+
     public function execute(string $barcode, User $user, ?Carbon $occurredAt = null, ?string $reason = null, ?int $pickId = null): Pick
     {
         abort_unless($user->role->canScanGateOut(), 403);
