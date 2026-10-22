@@ -3257,3 +3257,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 
 ### 2026-10-22 — Simplify outbound destination text
 - Removed the redundant destination tooltip and bold city formatting; kept destination left aligned, wrapped and searchable. Refreshed Blade cache/restarted web. PHP syntax and live browser checks confirmed regular text with no tooltip markup.
+
+### 2026-10-22 — Deploy approved compact outbound form
+- Applied concept one: mint heading, compact customer/date/status/shipping fields, visible SKU rows with wider product selection and inline delete controls, followed by collapsed optional Plug In/Overtime fields. Removed redundant modal/section descriptions and service helper paragraphs.
+- Retained required fields, customer-specific products, service duration validation, date-correction controls, locked confirmed-pick fields and transactional edit/create services.
+- Validation: isolated SQLite outbound create/presentation/edit-guard tests passed (39 tests, 180 assertions); frontend suites passed. Live read-only browser checked modal width, removed descriptions, SKU addition, service expand/edit, cancellation and 320/390px fit without JS errors or creating orders. Published assets and refreshed Blade cache/restarted web.

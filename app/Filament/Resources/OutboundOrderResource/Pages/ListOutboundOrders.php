@@ -33,7 +33,7 @@ class ListOutboundOrders extends ListRecords
     {
         return [
             Actions\CreateAction::make()->label('Outbound Order')->icon('heroicon-o-plus')
-                ->modalHeading('Outbound Order baru')->modalDescription('Catat pengiriman tanpa meninggalkan daftar.')
+                ->modalHeading('Outbound Order baru')->modalDescription(null)
                 ->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
                 ->extraModalWindowAttributes(['class' => 'kent-inbound-create-modal kent-outbound-create-modal'])
                 ->modalSubmitActionLabel('Simpan outbound')->modalFooterActionsAlignment(Alignment::End)

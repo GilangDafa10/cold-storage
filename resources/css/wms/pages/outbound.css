@@ -162,3 +162,24 @@ body .kent-pick-cage { padding-block: 12px; }
     body .kent-pick-drawer .fi-modal-content { padding-inline: 14px; }
     body .kent-pick-search input, body .kent-pick-date input { font-size: 16px; }
 }
+
+/* Approved compact outbound form: order, products, optional services. */
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) { max-width:min(610px,calc(100% - 32px)); }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-modal-header { background:var(--wms-selected); padding:20px 22px; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-modal-content { padding:22px; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-component-ctn { gap:16px; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) :is(.kent-outbound-order-fields,.kent-outbound-product-fields,.kent-outbound-service-fields) { border:0; background:transparent; border-radius:0; box-shadow:none; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) :is(.kent-outbound-order-fields,.kent-outbound-product-fields)>.fi-section-content-ctn>.fi-section-content { padding:0; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .kent-outbound-product-fields>.fi-section-header { padding:2px 0 12px; min-height:0; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-section-header-heading { font-size:14px; line-height:22px; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .kent-outbound-service-fields { border:1px solid var(--wms-line); border-radius:13px; background:var(--wms-panel); }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .kent-outbound-service-fields>.fi-section-header { padding:12px 14px; min-height:0; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .kent-outbound-service-fields>.fi-section-content-ctn>.fi-section-content { padding:0 14px 16px; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item { background:var(--wms-selected-soft); border:1px solid var(--wms-line); border-radius:12px; box-shadow:none; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item-content { padding:12px; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-field-wrp-label { font-size:12px; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-modal-footer { padding:15px 22px; }
+@media(max-width:639px) { body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) { max-width:calc(100% - 16px); } body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) :is(.fi-modal-header,.fi-modal-content,.fi-modal-footer) { padding:17px; } }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item { position:relative; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item-header { position:absolute; top:50%; right:10px; transform:translateY(-50%); padding:0; border:0; min-height:0; background:transparent; }
+body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item-content { padding:12px 44px 12px 12px; }
