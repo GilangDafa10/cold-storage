@@ -2,10 +2,13 @@
 
 namespace App\Tables;
 
+use App\Filament\Support\DrawerEdit;
+use App\Filament\Support\RecordDrawerContent;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\OutboundOrder;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Infolist;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Enums\IconPosition;
 use Filament\Tables\Actions\Action;
@@ -53,6 +56,14 @@ class KentTable extends Table
         }
         $view = collect($originalActions)->first(fn (Action $action) => $action instanceof ViewAction);
         $resource = $this->getLivewire() instanceof ListRecords ? $this->getLivewire()::getResource() : null;
+
+        if ($resource) {
+            foreach ($originalActions as $action) {
+                if ($action instanceof EditAction) {
+                    DrawerEdit::configure($action, $resource);
+                }
+            }
+        }
 
         if ($view) {
             // Keep existing rich infolists, including Cage and audit details.
@@ -124,15 +135,19 @@ class KentTable extends Table
                 ->action(fn () => null);
         }
 
+        if ($this->getModel() === Invoice::class) {
+            $drawer->infolist(fn (Infolist $infolist, Invoice $record) => RecordDrawerContent::infolist($infolist, $record));
+        }
+
         $drawer
             ->slideOver()
-            ->modalWidth('lg')
+            ->modalWidth('2xl')
             ->stickyModalHeader()
             ->stickyModalFooter()
             ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'], merge: true)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
-            ->extraModalFooterActions(function (?Model $record) use ($originalActions): array {
+            ->extraModalFooterActions(function (?Model $record) use ($originalActions, $resource): array {
                 if (! $record) {
                     return [];
                 }
@@ -142,16 +157,18 @@ class KentTable extends Table
                     $original->record($record);
                     $original->getRootGroup()?->record($record);
 
-                    if (! $original->isVisible() || (($original instanceof ViewAction) && ! $original->getUrl())) {
+                    if (! $original->isVisible() || $original instanceof ViewAction) {
                         continue;
                     }
 
-                    $action = (clone $original)->group(null)->button();
-                    if ($original instanceof ViewAction) {
-                        $action->label('Halaman detail');
-                    }
+                    // Native action callbacks are bound to their original instance.
+                    $action = $original->group(null)->button();
                     if ($action instanceof EditAction) {
-                        $action->label('Ubah')->color('primary');
+                        if ($resource) {
+                            DrawerEdit::configure($action, $resource);
+                        } else {
+                            $action->url(null)->label('Ubah')->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter();
+                        }
                     }
                     if ($action instanceof DeleteAction) {
                         $action->cancelParentActions();
@@ -205,7 +222,8 @@ class KentTable extends Table
             // Share the approved inbound alignment, including nested report customers.
             $isCustomerName = str_ends_with($column->getName(), 'customer.nama')
                 || (($this->getModel() === Customer::class) && ($column->getName() === 'nama'));
-            $column->alignment($isCustomerName ? 'start' : 'center');
+            $isOutboundDestination = ($this->getModel() === OutboundOrder::class) && ($column->getName() === 'tujuan');
+            $column->alignment(($isCustomerName || $isOutboundDestination) ? 'start' : 'center');
         }
 
         return $columns;

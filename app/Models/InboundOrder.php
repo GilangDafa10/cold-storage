@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\CageStatus;
+use App\Models\Concerns\GuardsOrderDateCorrections;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class InboundOrder extends Model
 {
+    use GuardsOrderDateCorrections;
     use HasFactory;
 
     protected static function booted(): void
@@ -48,6 +50,7 @@ class InboundOrder extends Model
         'customer_id',
         'supplier',
         'tanggal',
+        'date_correction_reason',
         'container_no',
         'asn_no',
         'estimasi_jumlah',

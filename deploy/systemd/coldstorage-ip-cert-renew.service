@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew cold-storage IP HTTPS certificate
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/coldstorage/storage/app/private/certbot-runtime/bin/certbot renew --quiet --config-dir /home/coldstorage/storage/app/private/letsencrypt --work-dir /home/coldstorage/storage/app/private/letsencrypt-work --logs-dir /home/coldstorage/storage/logs/certbot --deploy-hook "/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx"

@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Models\ActivityLog;
+use App\Models\OrderDateCorrection;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Filament\Forms\Components\DatePicker;
@@ -141,6 +142,14 @@ class LogAktivitas extends Page implements HasTable
                         TextEntry::make('aksi')->label('Aktivitas')->formatStateUsing(fn (string $state) => ActivityLogger::label($state)),
                         TextEntry::make('tabel')->label('Tabel sumber')->fontFamily('mono'),
                         TextEntry::make('record_id')->label('ID Catatan'),
+                        TextEntry::make('date_correction_detail')
+                            ->label('Koreksi tanggal dan alasan')->columnSpanFull()
+                            ->visible(fn (ActivityLog $record): bool => $record->aksi === 'order.date_correction' && $record->tabel === 'order_date_corrections')
+                            ->state(function (ActivityLog $record): ?string {
+                                $correction = OrderDateCorrection::find($record->record_id);
+
+                                return $correction ? $correction->old_date->format('d/m/Y').' → '.$correction->new_date->format('d/m/Y').' — '.$correction->reason.' ('.$correction->actor_name.')' : null;
+                            }),
                         TextEntry::make('kode_aksi')->label('Kode Aksi')->state(fn (ActivityLog $record) => $record->aksi)->fontFamily('mono'),
                     ])->columns(2)),
             ])

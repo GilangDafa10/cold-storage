@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\ProductResource\Pages;
 
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\ProductResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
 class ListProducts extends ListRecords
 {
+    use OpensRecordDrawers;
+
     protected static string $resource = ProductResource::class;
 
     protected static string $view = 'filament.resources.master-data.list-records';

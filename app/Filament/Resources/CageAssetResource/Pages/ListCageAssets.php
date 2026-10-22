@@ -2,11 +2,14 @@
 
 namespace App\Filament\Resources\CageAssetResource\Pages;
 
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\CageAssetResource;
 use Filament\Resources\Pages\ListRecords;
 
 class ListCageAssets extends ListRecords
 {
+    use OpensRecordDrawers;
+
     protected static string $resource = CageAssetResource::class;
 
     protected static string $view = 'filament.resources.master-data.list-records';

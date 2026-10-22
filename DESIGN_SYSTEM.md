@@ -44,7 +44,10 @@ Mengikuti pengukuran browser Site v14 pada 20 Oktober 2026: judul halaman memaka
 | Keterangan KPI Home | 12 / 18 · 400 |
 | Body · Teks utama | 16 / 24 · 400 |
 | Small · Pendukung | 14 / 20 · 400 |
-| Label · Form & navigasi | 14 / 20 · 500 |
+| Label · Navigasi | 14 / 20 · 500 |
+| Label · Form | 12 / 18 · 500 |
+| Input · Form desktop | 13 / 20 · 400 |
+| Bantuan · Form | 11 / 16 · 400 |
 | Eyebrow · Kategori | 12 / 18 · 600 |
 | Mono · Kode & angka | 13 / 20 · 400 |
 
@@ -123,7 +126,7 @@ Sidebar ciut berupa rail melayang selebar 94 px di dalam kolom 120 px: offset 14
 
 Pilihan pengguna: konsep 2, Antrean & Detail. Konfirmasi Peletakan, Konfirmasi Pengambilan, dan Konfirmasi Keluar Gudang memakai komponen `scan-workbench`: satu permukaan rounded 22 px, antrean berlatar Raised di kiri (36%) dan area proses di kanan (64%). Langkah aktif melekat pada judul proses, tanpa baris stepper terpisah. Antrean pengambilan/gate-out tetap tabel dengan metadata digabung per cage agar seluruh informasi muat; riwayat sesi dan drawer detail dipertahankan.
 
-Pada viewport di bawah 1100 px, antrean menjadi bagian yang dapat dibuka-tutup di atas form, tertutup secara default agar scanner segera terlihat. Input mono 20 px, tombol Lanjut serta target sentuh minimal 44 px; kamera/galeri berada di Cara lain. Klik Lanjut dan Enter memakai fungsi submit scanner yang sama. Validasi stok, izin, HID, decode kamera/galeri, feedback/offline, simpan lokasi sesuai saran, alasan override, pengambilan parsial, dan pencatatan gate-out tetap mengikuti proses server yang sudah ada. Font, warna, header, serta navigasi Garis Minimal mengikuti sistem ini.
+Pada viewport di bawah 1100 px, antrean menjadi bagian yang dapat dibuka-tutup di atas form, tertutup secara default agar scanner segera terlihat. Input mono mengikuti standar form ringkas: 13/20 px di desktop, 16/24 px pada HP/perangkat sentuh; tombol Lanjut serta target sentuh minimal 44 px; kamera/galeri berada di Cara lain. Klik Lanjut dan Enter memakai fungsi submit scanner yang sama. Validasi stok, izin, HID, decode kamera/galeri, feedback/offline, simpan lokasi sesuai saran, alasan override, pengambilan parsial, dan pencatatan gate-out tetap mengikuti proses server yang sudah ada. Font, warna, header, serta navigasi Garis Minimal mengikuti sistem ini.
 
 ## Lokasi lantai dan audit keluar — 19 Oktober 2026
 
@@ -162,13 +165,55 @@ Baris inventory Home: Status Cage 30%, Arus Barang 50%, Activity 20% mulai 1280 
 
 Home dimulai dengan filter 7 Hari saat dibuka melalui URL dasarnya. Pilihan periode tidak disimpan di sesi; pilihan aktif tetap dapat diubah selama halaman terbuka dan parameter periode eksplisit pada URL mengikuti perilaku native Filament.
 
-Daftar Inbound Order mempertahankan status tabs yang menyatu dengan tabel: Semua, Perlu ditimbang, Putaway, Selesai. Toolbar langsung berisi pencarian, tanggal inbound (satu tanggal), Reset; tanpa dropdown status. Teks petunjuk klik baris dan garis pemisah di atas toolbar dihapus; tab memakai status order asli: draft → Perlu ditimbang, proses → Putaway, selesai → Selesai. Filter memakai state/query tabel native dan saling digabung; Reset menghapus search/tanggal, mengaktifkan Semua dan mengembalikan pagination. Baris desktop 44 px, padding isi 8 px, font 13/20; header 10 px. Pada tablet toolbar dua kolom, pada HP satu kolom agar tanggal utuh; tabel tetap dapat digulir horizontal. Drawer detail beserta izin tindakan dipertahankan. Perubahan hanya pada daftar Inbound Order.
+Daftar Inbound Order mempertahankan status tabs yang menyatu dengan tabel: Semua, Perlu ditimbang, Putaway, Selesai. Bubble jumlah pada keempat tab memakai latar hijau lembut #d6e9df dan angka hijau tua #064635, baik aktif maupun tidak aktif (pilihan pengguna, 21 Oktober 2026); bentuk, ukuran dan posisi tab tetap. Toolbar langsung berisi pencarian, tanggal inbound (satu tanggal), Reset; tanpa dropdown status. Teks petunjuk klik baris dan garis pemisah di atas toolbar dihapus; tab memakai status order asli: draft → Perlu ditimbang, proses → Putaway, selesai → Selesai. Filter memakai state/query tabel native dan saling digabung; Reset menghapus search/tanggal, mengaktifkan Semua dan mengembalikan pagination. Baris desktop 44 px, padding isi 8 px, font 13/20; header 10 px. Pada tablet toolbar dua kolom, pada HP satu kolom agar tanggal utuh; tabel tetap dapat digulir horizontal. Drawer detail beserta izin tindakan dipertahankan. Perubahan hanya pada daftar Inbound Order.
+
+Pill kolom Status pada tabel memakai latar yang lebih tegas: warning/Proses amber #ffdfa0 dengan teks #7a4800, gray/Draft abu kehijauan #e0e7e7 dengan teks #415654, success/Selesai hijau #c7e8d5 dengan teks #145c38. Palet mengikuti warna semantik native di kolom status, melalui token --wms-status-*. Ukuran, bentuk pill dan bubble jumlah pada tab tetap. Kontras teks ketiganya minimal 5,92:1.
+
+Tombol tambah pada daftar Inbound berlabel `+ Inbound Order` dan membuka modal tengah ringkas, bukan navigasi ke halaman tambah (pilihan Modal ringkas, 21 Oktober 2026). Pelanggan membentang penuh; field lain dua kolom mulai 640 px dan satu kolom pada HP. Layanan tambahan selalu terbuka, tanpa accordion, dengan Plug In dan Overtime langsung dapat diisi. Desktop memakai lebar maksimal 600 px, input 40 px dengan teks 13/20 px, label 12/18 px dan gap field 14 px. Header memakai judul 22/28 px; radius input 11 px. Pada HP/perangkat sentuh, input tetap 44 px dengan teks 16 px, padding sisi 18 px dan gap 12 px. Header dan footer modal tetap terlihat ketika form digulir; Batal berada sebelum Simpan inbound. Simpan menutup modal dan memperbarui daftar tanpa redirect; validasi, nomor otomatis dan log aktivitas tetap melalui backend aplikasi.
 
 Header kolom pada tabel Inbound Order memakai latar Selected yang sama dengan menu Inbound aktif di sidebar, judul hijau brand dengan bobot 600 yang diratakan ke tengah, dan garis horizontal tipis 1 px di atas serta bawah header. Header tetap rapat 10/14 px; gaya tabel modul lain tidak diubah.
 
 Isi kolom daftar Inbound Order rata tengah melalui alignment native Filament, kecuali Pelanggan tetap rata kiri. Judul seluruh kolom tetap rata tengah.
 
 Footer pagination Inbound Order mengikuti konsep Nomor ringan: dropdown jumlah baris berbentuk kotak di kiri tanpa teks /halaman, diikuti rentang hasil (angka awal–akhir tebal) dan total, lalu nomor halaman rata kanan. Nomor halaman tanpa bingkai kelompok atau garis vertikal; halaman aktif memakai Selected. Halaman pertama/terakhir dan tetangga halaman aktif tetap dapat diakses, dengan elipsis untuk jarak yang dilewati. Dropdown, angka dan jumlah hasil mengikuti paginator database native; pada HP navigasi membungkus ke baris berikutnya bila perlu, target sentuh 44 px. Daftar modul lain mempertahankan pagination sebelumnya.
+
+## Standar form seluruh aplikasi — 21 Oktober 2026
+
+### Drawer Inbound — Kartu lembut (pilihan pengguna, 21 Oktober 2026)
+
+Detail Inbound memakai drawer melayang 620 px dengan header/footer sticky, label 12/18 px,
+nilai 13/20 px, dan gap 12 px. Ringkasan order selalu terbuka tanpa panel tambahan.
+Pengiriman dan dokumen, Layanan tambahan, Cage dalam order, serta Catatan waktu
+menjadi kartu native Filament yang bisa dibuka-tutup masing-masing, awalnya
+tertutup. Kartu bersudut 13 px, header sekitar 60 px, ikon 32 px beralas Selected;
+header yang terbuka mendapat latar hijau lembut. Tidak memakai deskripsi baris
+kedua pada kartu tertutup. Pada HP drawer memenuhi lebar layar dan tombol bawah
+memiliki tinggi minimal 44 px. Detail, edit, penimbangan, detail cage serta
+pratinjau dokumen dalam alur Inbound memakai jarak 16 px dari atas/kanan/bawah
+di desktop, 8 px pada HP. Keempat sudut membulat (22 px desktop, 18 px HP)
+dengan bayangan lembut; tinggi mengikuti 100dvh dikurangi dua kali jarak tepi.
+Lebar juga menyisakan jarak di kiri pada layar kecil. Area isi dapat digulir
+dan header/footer tetap berada di dalam bingkai melayang.
+
+Ubah membuka form dalam drawer bertumpuk pada daftar yang sama; Simpan/Batal
+kembali ke detail order. Form memakai validasi dan komponen field resource yang
+sama, dengan Ringkasan selalu terbuka dan dua kartu lain dapat dilipat. Ini
+menggantikan keputusan layanan tambahan selalu terbuka khusus untuk drawer
+edit; modal tambah Inbound tetap menampilkan layanan tambahan langsung.
+
+Cage dalam order memuat workspace penimbangan yang sudah ada. Tambah Cage,
+detail cage, serta pratinjau label memakai drawer dan dapat kembali ke order.
+Tanda terima juga mempunyai pratinjau drawer, Cetak melalui dialog browser,
+serta Unduh PDF tanpa navigasi SPA. Dokumen menggunakan template cetak yang
+sama, termasuk salinan, berat inbound asli dan peringatan identitas perusahaan.
+Tautan nomor Inbound pada detail cage di dalam drawer tidak membuka halaman.
+Hak akses dan aksi Hapus mengikuti aturan sebelumnya.
+
+Gaya modal Inbound ringkas menjadi standar semua form halaman, modal dan drawer: input desktop 40 px, teks 13/20 px, label 12/18 px, bantuan 11/16 px, radius 11 px, gap grid 14 px dan jarak kolom 16 px. Textarea mempertahankan jumlah baris/autosize dengan tipografi yang sama. Bagian form memakai padding 14–16 px, judul bagian 14/20 px dan header modal 22/28 px. Lebar halaman, modal, drawer dan repeater tetap mengikuti kebutuhan masing-masing.
+
+Pada HP atau pointer sentuh, input menjadi 44 px dengan teks 16/24 px; gap HP 12 px dan padding modal 18 px. Pilihan, validasi, indikator wajib, tombol hapus repeater, toggle/checkbox, unggah file dan kalender tetap komponen native. Layanan tambahan Inbound tetap langsung terbuka.
+
+Token `--wms-form-*` berada di `resources/css/wms/tokens.css`; aturan utama `resources/css/wms/patterns/forms.css` diimpor terakhir oleh admin.css, setelah pola scan. Form sederhana scan/perpindahan/pratinjau tagihan/peta mengikuti ukuran yang sama. Login PIN dan workspace PDA memakai komponen Blade bersama `compact-plain-forms`; checkbox tetap 18 px dengan label bertarget 44 px. Perubahan tema tidak mengubah binding, submit, autentikasi, antrean PDA atau aturan bisnis.
 
 ## Standar tabel seluruh panel — 20 Oktober 2026
 
@@ -233,6 +278,53 @@ dengan kode, jumlah/kapasitas, status dan indikator terpakai. CSS denah tetap
 khusus entry room-map; tidak mengambil seluruh silverline upstream. Klik atau
 Enter/Space memilih lokasi/kamar, zoom/geser dan reset bekerja di denah; detail
 cage mengikuti level nyata. Kamar di luar denah tetap dapat dipilih melalui
-pilihan kamar. Default halaman tetap 3D, dengan sudut kamera dekat, CSS di head
+pilihan kamar. Default desktop tetap 3D; HP/perangkat sentuh membuka 2D.
+Mode 3D menyediakan tombol kembali dari fokus lokasi ke kamar, lalu ke semua
+kamar (pembaruan repo 21 Oktober 2026). Rotasi horizontal dibatasi −90° sampai
+90° untuk tampak depan dan samping (13b8c12). Sudut kamera dekat, CSS di head
 dan ukuran ikon yang sudah diperbaiki. Data 2D/3D memakai record lokasi dan cage
 yang sama di database; tidak ada data contoh atau angka status di dalam renderer.
+
+
+## Penuntasan checklist handover — 21 Oktober 2026
+
+Form edit Inbound (termasuk drawer) dan Outbound menampilkan alasan koreksi
+ringkas. Alasan wajib 5–1000 karakter bila tanggal dimundurkan; server
+membatasi koreksi ke Admin/Supervisor aktif dan mencatat tanggal lama/baru,
+alasan, aktor dan waktu secara atomik. Rincian dapat dibaca di Log Aktivitas.
+Dropdown pelanggan pada drawer tetap searchable dan memakai opsi yang sudah
+dimuat agar validasi tidak memicu request Choices setelah drawer ditutup.
+Layout, kartu, ukuran form, warna status serta drawer melayang tetap.
+
+Semua 81 titik live memakai kode Kamar–Baris–Kolom, koordinat administratif
+lengkap dan kapasitas awal 10 cage (tetap dapat diubah per titik, termasuk 12).
+ID lokasi, referensi cage dan titik bernomor lama dipertahankan; 58 kode lama
+menjadi alias barcode. A/B dipetakan ke Kamar 1/2; grid DMO1–DMO3 ditambahkan
+pada baris kosong di Kamar 1–3 sesuai delegasi pemilik. Ini pemetaan data,
+bukan pengukuran posisi fisik gudang.
+
+Akses live memakai https://151.245.85.180:8100/cold-storage; HTTP lama
+mengalihkan otomatis. Mode PDA memakai IndexedDB, meminta penyimpanan
+persisten bila didukung, dan memerlukan konteks HTTPS. Tugas/kiriman
+bertahan setelah browser/perangkat dinyalakan ulang; kiriman hanya dihapus
+sesudah receipt cocok. Setelah boot ulang offline, hubungkan sebentar
+sebelum mencatat pengambilan baru untuk menyelaraskan jam server. PIN wajib
+untuk akun Forklift baru; satu akun live yang belum memiliki PIN sudah
+mendapat PIN acak personal, disimpan sebagai hash.
+
+
+## Standar semua drawer — 21 Oktober 2026
+
+Drawer Inbound menjadi acuan global melalui patterns/drawers.css, dimuat
+setelah aturan form. Semua fi-modal-slide-over-window memakai lebar maksimal
+620 px, gap 16 px di desktop/8 px pada layar kecil, sudut 22/18 px, header
+dan footer terpisah serta isi yang bisa digulir. Label 12/18 px, nilai dan
+placeholder 13/20 px, tombol footer 40 px desktop/44 px HP. Warna status
+memakai token pill Inbound yang sama. Kartu bagian memakai sudut 13 px.
+
+KentTable, tabel manual dan drawer detail cage Warehouse memakai ukuran
+2xl yang dibatasi standar bersama. Detail Warehouse dua kolom pada desktop
+dan satu kolom di HP. Aturan berlaku pada Cage, pelanggan, lokasi, Outbound,
+invoice, laporan, log aktivitas, penimbangan, dokumen dan drawer berikutnya
+yang memakai komponen native yang sama. Alur dan otorisasi tetap mengikuti
+modul masing-masing.

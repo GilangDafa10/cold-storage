@@ -59,23 +59,23 @@ class WarehouseActivityChartWidget extends ChartWidget
             'datasets' => [
                 [
                     'type' => 'bar', 'label' => 'Inbound Order', 'unit' => 'order',
-                    'data' => $series['inbound'], 'backgroundColor' => '#07513D',
+                    'data' => $series['inbound'], 'backgroundColor' => '#259465',
                     'borderRadius' => ['topLeft' => 9, 'topRight' => 9, 'bottomLeft' => 0, 'bottomRight' => 0], 'borderSkipped' => 'bottom', 'borderWidth' => 0, 'maxBarThickness' => 26, 'order' => 1,
                     'putawayWaiting' => $series['waiting'], 'putawayPlaced' => $series['placed'],
                 ],
                 [
                     'type' => 'bar', 'label' => 'Outbound Order', 'unit' => 'order',
-                    'data' => $series['outbound'], 'backgroundColor' => '#9ABAAE',
+                    'data' => $series['outbound'], 'backgroundColor' => '#D8663E',
                     'borderRadius' => ['topLeft' => 9, 'topRight' => 9, 'bottomLeft' => 0, 'bottomRight' => 0], 'borderSkipped' => 'bottom', 'borderWidth' => 0, 'maxBarThickness' => 26, 'order' => 1,
                 ],
                 [
                     'type' => 'line', 'label' => 'Cage Dibuat', 'unit' => 'cage',
-                    'data' => $series['cages'], 'borderColor' => '#315E7A', 'backgroundColor' => '#315E7A',
+                    'data' => $series['cages'], 'borderColor' => '#074E37', 'backgroundColor' => '#074E37', 'pointBackgroundColor' => '#074E37', 'pointBorderColor' => '#074E37',
                     'cubicInterpolationMode' => 'monotone', 'borderWidth' => 2, 'pointRadius' => 3, 'fill' => false, 'order' => 0,
                 ],
                 [
                     'type' => 'line', 'label' => 'Pick Terkonfirmasi', 'unit' => 'pick',
-                    'data' => $series['picks'], 'borderColor' => '#A77C34', 'backgroundColor' => '#A77C34',
+                    'data' => $series['picks'], 'borderColor' => '#9D3B21', 'backgroundColor' => '#9D3B21', 'pointBackgroundColor' => '#9D3B21', 'pointBorderColor' => '#9D3B21',
                     'cubicInterpolationMode' => 'monotone', 'borderWidth' => 2, 'borderDash' => [5, 4], 'pointRadius' => 3, 'fill' => false, 'order' => 0,
                 ],
             ],

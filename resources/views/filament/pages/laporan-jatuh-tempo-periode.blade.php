@@ -23,7 +23,7 @@
                         <x-filament::badge :color="\App\Filament\Pages\LaporanJatuhTempoPeriode::statusColor($row['status'])">{{ \App\Filament\Pages\LaporanJatuhTempoPeriode::statusLabel($row['status']) }}</x-filament::badge>
                     </div>
                     @if ($row['invoice'])
-                        <div class="wms-invoice-heading"><p class="wms-invoice-note">Invoice bulan ini: {{ $row['invoice']->no }} ({{ ucfirst($row['invoice']->status) }})</p><x-filament::button tag="a" :href="\App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $row['invoice']])" color="gray" outlined>Buka invoice</x-filament::button></div>
+                        <div class="wms-invoice-heading"><p class="wms-invoice-note">Invoice bulan ini: {{ $row['invoice']->no }} ({{ ucfirst($row['invoice']->status) }})</p><x-filament::button x-on:click="$dispatch('open-record-drawer', { kind: 'invoice', id: {{ $row['invoice']->id }} })" color="gray" outlined>Buka invoice</x-filament::button></div>
                     @endif
                     @if ($p['blocked'])
                         <div @class(['wms-invoice-notice', 'wms-invoice-blocked' => $row['status'] === 'diblokir']) role="status"><x-heroicon-o-exclamation-triangle /><p>{{ $p['blocked'] }}</p></div>

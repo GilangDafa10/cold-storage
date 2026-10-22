@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
+use App\Http\Middleware\RedirectRecordPagesToDrawers;
 use App\Http\Middleware\TrackUserActivity;
 use Filament\Enums\ThemeMode;
 use Filament\FontProviders\LocalFontProvider;
@@ -61,6 +62,7 @@ class AdminPanelProvider extends PanelProvider
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->globalSearchFieldSuffix(fn (): string => str_contains(request()->userAgent() ?? '', 'Macintosh') ? '⌘ K' : 'Ctrl K')
             ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.partials.session-recovery'))
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => Blade::render('@auth @livewire(\'record-drawer\') @endauth'))
             ->path('cold-storage/admin')
             // UI redesign (2026-09-03): halaman login default Filament
             // (kartu putih terpusat) diganti custom split-screen sesuai
@@ -121,7 +123,7 @@ class AdminPanelProvider extends PanelProvider
             // bawaan tetap ada (bukan mepet ke tepi browser).
             ->maxContentWidth(MaxWidth::Full)
             // Native collapsible sidebar keeps navigation state and role filtering in Filament.
-            ->sidebarWidth('15rem')
+            ->sidebarWidth('13rem')
             ->collapsedSidebarWidth('7.5rem')
             ->sidebarCollapsibleOnDesktop()
             // Start with a closed drawer/compact rail only when there is no saved preference.
@@ -218,6 +220,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                RedirectRecordPagesToDrawers::class,
             ])
             ->authMiddleware([TrackUserActivity::class], isPersistent: true);
     }

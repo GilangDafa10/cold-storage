@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Filament\Resources\OutboundOrderResource\Pages\EditOutboundOrder;
 use App\Filament\Resources\OutboundOrderResource\Pages\ListOutboundOrders;
+use App\Livewire\RecordDrawer;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -60,6 +61,46 @@ class OutboundEditGuardTest extends TestCase
             $pick = $this->order->picks()->create(['outbound_line_id' => $line->id, 'cage_id' => $this->cage->id, 'dus_rencana' => $qty]);
             $this->pick ??= $pick;
         }
+    }
+
+    public function test_drawer_rejects_stale_structure_without_repeater_deleting_picks(): void
+    {
+        $page = Livewire::test(ListOutboundOrders::class)->mountTableAction('edit', $this->order);
+        $this->confirm();
+        $before = $this->snapshot();
+        $page->set('mountedTableActionsData.0.lines.record-'.$this->pick->outbound_line_id.'.qty_diminta', 6)
+            ->call('callMountedTableAction')->assertHasTableActionErrors(['lines']);
+        $this->assertEquals($before, $this->snapshot());
+    }
+
+    public function test_drawer_saves_metadata_on_confirmed_order_without_changing_history(): void
+    {
+        $this->confirm();
+        $lines = $this->order->lines()->get()->toArray();
+        $picks = $this->order->picks()->get()->toArray();
+        Livewire::test(ListOutboundOrders::class)->callTableAction('edit', $this->order, data: ['tujuan' => 'Alamat drawer', 'no_kendaraan' => 'B 4321 QA'])
+            ->assertHasNoTableActionErrors()->assertNoRedirect();
+        $this->assertSame('Alamat drawer', $this->order->fresh()->tujuan);
+        $this->assertEquals($lines, $this->order->lines()->get()->toArray());
+        $this->assertEquals($picks, $this->order->picks()->get()->toArray());
+    }
+
+    public function test_drawer_updates_pending_lines_through_the_guarded_service(): void
+    {
+        $line = $this->order->lines()->first();
+        Livewire::test(ListOutboundOrders::class)->mountTableAction('edit', $this->order)
+            ->set('mountedTableActionsData.0.lines.record-'.$line->id.'.qty_diminta', 4)
+            ->call('callMountedTableAction')->assertHasNoTableActionErrors()->assertNoRedirect();
+        $this->assertEquals(4, $line->fresh()->qty_diminta);
+        $this->assertSame(0, $this->order->picks()->count());
+        $this->assertEquals(10, $this->cage->fresh()->jumlah_dus_sisa);
+    }
+
+    public function test_floor_drawer_shows_cage_without_rates_or_back_office_links(): void
+    {
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        Livewire::test(RecordDrawer::class)->call('open', 'cage', $this->cage->id)
+            ->assertSee('F09-CAGE')->assertDontSee('Jenis Tarif')->assertDontSee('Baris tagihan')->assertNoRedirect();
     }
 
     private function confirm(): void

@@ -4,7 +4,6 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\InvoiceExporter;
-use App\Filament\Resources\InvoiceResource;
 use App\Models\Customer;
 use App\Models\Invoice;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -186,8 +185,7 @@ class LaporanPiutang extends Page implements HasTable
                     ->label('Lihat Invoice')
                     ->icon('heroicon-o-eye')
                     ->color('gray')
-                    ->url(fn (Invoice $record) => InvoiceResource::getUrl('edit', ['record' => $record]))
-                    ->openUrlInNewTab(),
+                    ->action(fn (Invoice $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'invoice', id: $record->id)),
             ])
             // Piutang paling lama duluan -- yang paling perlu ditagih.
             ->defaultSort('periode_akhir', 'asc');

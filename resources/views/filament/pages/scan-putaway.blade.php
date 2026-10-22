@@ -1,6 +1,11 @@
 <x-filament-panels::page>
     <div class="wms-putaway wms-scan-workspace">
         <x-inbound-tabs active="putaway" />
+        <header class="wms-putaway-mobile-hero">
+            <span>INBOUND / PELETAKAN</span>
+            <h1>Konfirmasi Peletakan</h1>
+            <p>Pindai cage, lalu pindai atau pilih lokasi tujuan penyimpanan.</p>
+        </header>
 
         <x-scan-workbench label="Antrean dan detail peletakan" class="wms-putaway-workspace" :queue-count="$this->pendingCages->count()">
             <x-slot:queue>
@@ -20,7 +25,7 @@
                             @foreach ($this->pendingCages as $row)
                                 <li class="wms-putaway-queue-row" wire:key="pending-cage-{{ $row['cage']->id }}">
                                     <div class="wms-putaway-queue-cage">
-                                        <strong>{{ $row['cage']->cage_id }}</strong>
+                                        <button type="button" class="wms-putaway-queue-select" wire:click="scan(@js($row['cage']->cage_id))" wire:loading.attr="disabled" aria-label="Pilih cage {{ $row['cage']->cage_id }}">{{ $row['cage']->cage_id }} <span aria-hidden="true">→</span></button>
                                         <span>{{ $row['cage']->product->kode }}</span>
                                         <span>Tgl Masuk {{ $row['cage']->tgl_masuk->format('d/m/Y') }}</span>
                                     </div>
@@ -36,6 +41,9 @@
                 </section>
             </x-slot:queue>
             <div class="wms-putaway-main">
+                <div class="wms-putaway-progress" aria-label="Langkah {{ $step === 'cage' ? '1' : '2' }} dari 2">
+                    <span class="wms-putaway-progress-active"></span><span @class(['wms-putaway-progress-active' => $step !== 'cage'])></span>
+                </div>
                 <header class="wms-scan-stage-heading">
                     <span class="wms-scan-step-number">{{ $step === 'cage' ? '1' : '2' }}</span>
                     <div>
@@ -64,6 +72,7 @@
                             :label="$step === 'cage' ? 'Pindai barcode/QR cage' : 'Pindai / ketik barcode/QR lokasi'"
                             :status="$status"
                             :message="$message"
+                            :fallback-expanded="true"
                         />
                         @if ($step === 'location')
                             <p class="wms-putaway-save-hint">Lokasi sesuai saran langsung tersimpan. Lokasi berbeda memerlukan alasan.</p>
@@ -145,22 +154,23 @@
             </div>
         </x-scan-workbench>
 
-        @if ($recentPutaways->isNotEmpty())
+        @if ($this->recentPutaways->isNotEmpty())
             <section class="wms-putaway-panel wms-putaway-recent" aria-labelledby="putaway-recent-heading">
                 <div class="wms-putaway-panel-heading">
-                    <h2 id="putaway-recent-heading"><x-heroicon-o-check-circle /> Berhasil Diletakkan Sesi Ini</h2>
+                    <h2 id="putaway-recent-heading"><x-heroicon-o-check-circle /> Riwayat Peletakan Saya</h2>
+                    <p>50 peletakan terakhir Anda, tetap tersimpan setelah pindah menu. Lokasi data lama yang belum tercatat ditampilkan sebagai tanda —.</p>
                 </div>
-                <div class="wms-putaway-table-scroll" role="region" aria-label="Riwayat peletakan sesi ini" tabindex="0">
+                <div class="wms-putaway-table-scroll" role="region" aria-label="Riwayat peletakan tersimpan" tabindex="0">
                     <x-table-row-details>
 <table class="wms-putaway-table">
-                        <thead><tr><th scope="col">Cage ID</th><th scope="col">Lokasi</th><th scope="col">Alasan Override</th><th scope="col">Jam</th></tr></thead>
+                        <thead><tr><th scope="col">Cage ID</th><th scope="col">Lokasi</th><th scope="col">Alasan Override</th><th scope="col">Tanggal &amp; waktu</th></tr></thead>
                         <tbody>
-                            @foreach ($recentPutaways as $row)
+                            @foreach ($this->recentPutaways as $row)
                                 <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
-                                    <td><a href="{{ \App\Filament\Resources\CageResource::getUrl('view', ['record' => $row['cage']]) }}" target="_blank" rel="noopener">{{ $row['cage']->cage_id }}</a></td>
-                                    <td>{{ $row['location']->kode }}</td>
+                                    <td>@if ($row['cage'])<button type="button" x-on:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $row['cage']->id }} })">{{ $row['cage_code'] }}</button>@else{{ $row['cage_code'] }}@endif</td>
+                                    <td>{{ $row['location_code'] ?? '—' }}</td>
                                     <td>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : '—' }}</td>
-                                    <td>{{ $row['at']->format('H:i:s') }}</td>
+                                    <td>{{ $row['at']->format('d/m/Y H:i:s') }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

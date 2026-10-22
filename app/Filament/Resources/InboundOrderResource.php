@@ -6,15 +6,24 @@ use App\Filament\Resources\InboundOrderResource\Pages;
 use App\Filament\Resources\InboundOrderResource\RelationManagers;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Filament\Support\GuardedDelete;
+use App\Filament\Support\InboundCageForm;
+use App\Filament\Support\OrderDateCorrectionFields;
+use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Setting;
+use App\Services\CreateInboundCage;
+use Filament\Actions\StaticAction;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class InboundOrderResource extends Resource
 {
@@ -44,101 +53,178 @@ class InboundOrderResource extends Resource
         return ['no', 'container_no', 'asn_no'];
     }
 
-    public static function form(Form $form): Form
+    public static function form(Form $form, bool $compact = false, bool $drawer = false): Form
     {
-        return $form
-            ->schema([
-                Forms\Components\Section::make('Informasi order')
-                    ->description('Data pelanggan, pengiriman, dan dokumen inbound.')
-                    ->columns(['default' => 1, 'md' => 2, 'xl' => 3])
+        $schema = [
+            Forms\Components\Section::make('Informasi order')
+                ->heading($compact ? null : 'Informasi order')
+                ->description($compact ? null : 'Data pelanggan, pengiriman, dan dokumen inbound.')
+                ->extraAttributes($compact ? ['class' => 'kent-inbound-create-fields'] : [])
+                ->columns($compact ? ['default' => 1, 'sm' => 2] : ['default' => 1, 'md' => 2, 'xl' => 3])
+                ->schema([
+                    // 'no' sengaja tidak ada di sini — auto-generate di
+                    // InboundOrder::booted() (format IN-YYMMDD-NNNN), bukan
+                    // input manual. Muncul lagi otomatis di form Edit karena
+                    // sudah terisi di record.
+                    Forms\Components\Select::make('customer_id')
+                        ->label('Pelanggan')
+                        ->when(
+                            $drawer,
+                            fn (Forms\Components\Select $field) => $field->options(Customer::query()->orderBy('nama')->pluck('nama', 'id')->all()),
+                            fn (Forms\Components\Select $field) => $field->relationship('customer', 'nama'),
+                        )
+                        ->searchable()
+                        ->preload()
+                        ->columnSpan($compact ? 'full' : 1)
+                        ->required(),
+                    Forms\Components\TextInput::make('supplier')
+                        ->label('Supplier')
+                        ->maxLength(255),
+                    Forms\Components\DatePicker::make('tanggal')
+                        ->label('Tanggal')
+                        ->required()
+                        ->default(now()),
+                    OrderDateCorrectionFields::reason(),
+                    Forms\Components\TextInput::make('container_no')
+                        ->label('No. Container/Lot')
+                        ->maxLength(255),
+                    Forms\Components\TextInput::make('asn_no')
+                        ->label('No. ASN')
+                        ->maxLength(255),
+                    Forms\Components\TextInput::make('estimasi_jumlah')
+                        ->label('Estimasi Jumlah')
+                        ->numeric()
+                        ->minValue(0),
+                    Forms\Components\Select::make('status')
+                        ->label('Status')
+                        ->columnSpan($compact ? 1 : 'full')
+                        ->options([
+                            'draft' => 'Draft',
+                            'proses' => 'Proses',
+                            'selesai' => 'Selesai',
+                        ])
+                        ->required()
+                        ->default('draft')
+                        // Review #1 D-7: begitu order punya cage, status
+                        // dihitung otomatis dari status cage-nya (lihat
+                        // App\Models\InboundOrder::syncStatusFromCages) —
+                        // tidak boleh diinjak manual lagi supaya bisa jadi
+                        // pegangan. Sebelum cage pertama dibuat, field ini
+                        // tetap manual (mis. tandai 'draft').
+                        ->disabled(fn (?InboundOrder $record) => $record && $record->cages()->exists())
+                        ->helperText(fn (?InboundOrder $record) => $record && $record->cages()->exists()
+                            ? 'Otomatis: mengikuti status cage di order ini (proses selama masih ada cage PENDING, selesai setelah semua peletakan dikonfirmasi).'
+                            : null),
+                ]),
+            Forms\Components\Section::make('Layanan tambahan')
+                ->description($compact ? null : 'Isi durasi layanan yang digunakan untuk order ini.')
+                ->extraAttributes($compact ? ['class' => 'kent-inbound-create-services'] : [])
+                ->collapsible(false)
+                ->columns($compact ? ['default' => 1, 'sm' => 2] : ['default' => 1, 'md' => 2])
+                ->schema([
+                    // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
+                    // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
+                    // (Master Tarif). 0 = tidak dipakai.
+                    Forms\Components\TextInput::make('plugin_jam')
+                        ->label('Plug In (jam)')
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(0.25)
+                        ->default(0)
+                        ->helperText($compact ? 'Isi 0 jika tidak digunakan.' : 'Lama sumber listrik sementara dipakai. Contoh: 2,5. Isi 0 bila tidak dipakai.'),
+                    Forms\Components\TextInput::make('overtime_jam')
+                        ->label('Overtime (jam)')
+                        ->numeric()
+                        ->minValue(0)
+                        ->step(0.25)
+                        ->default(0)
+                        ->helperText($compact ? 'Isi 0 jika tidak ada.' : 'Lama proses inbound di luar jam kerja normal. Isi 0 bila tidak ada.'),
+                ]),
+        ];
+
+        if ($drawer) {
+            $fields = collect($schema[0]->getChildComponents())->keyBy(fn ($field) => $field->getName());
+            $schema = [
+                Forms\Components\Section::make('Ringkasan order')
+                    ->extraAttributes(['class' => 'wms-inbound-drawer-summary'])
+                    ->columns(['default' => 1, 'sm' => 2])
+                    ->schema([$fields['customer_id']->columnSpanFull(), $fields['tanggal'], $fields['status'], $fields['estimasi_jumlah'], $fields['date_correction_reason']]),
+                Forms\Components\Section::make('Pengiriman dan dokumen')
+                    ->icon('heroicon-o-truck')->collapsible()->collapsed()
+                    ->extraAttributes(['class' => 'wms-inbound-drawer-card'])
+                    ->columns(['default' => 1, 'sm' => 2])
+                    ->schema([$fields['supplier']->columnSpanFull(), $fields['container_no'], $fields['asn_no']]),
+                $schema[1]->icon('heroicon-o-bolt')->collapsible()->collapsed()
+                    ->extraAttributes(['class' => 'wms-inbound-drawer-card']),
+                Forms\Components\Section::make('Cage dalam order')
+                    ->icon('heroicon-o-archive-box')->collapsible()->collapsed()
+                    ->extraAttributes(['class' => 'wms-inbound-drawer-card'])
                     ->schema([
-                        // 'no' sengaja tidak ada di sini — auto-generate di
-                        // InboundOrder::booted() (format IN-YYMMDD-NNNN), bukan
-                        // input manual. Muncul lagi otomatis di form Edit karena
-                        // sudah terisi di record.
-                        Forms\Components\Select::make('customer_id')
-                            ->label('Pelanggan')
-                            ->relationship('customer', 'nama')
-                            ->searchable()
-                            ->preload()
-                            ->required(),
-                        Forms\Components\TextInput::make('supplier')
-                            ->label('Supplier')
-                            ->maxLength(255),
-                        Forms\Components\DatePicker::make('tanggal')
-                            ->label('Tanggal')
-                            ->required()
-                            ->default(now()),
-                        Forms\Components\TextInput::make('container_no')
-                            ->label('No. Container/Lot')
-                            ->maxLength(255),
-                        Forms\Components\TextInput::make('asn_no')
-                            ->label('No. ASN')
-                            ->maxLength(255),
-                        Forms\Components\TextInput::make('estimasi_jumlah')
-                            ->label('Estimasi Jumlah')
-                            ->numeric()
-                            ->minValue(0),
-                        Forms\Components\Select::make('status')
-                            ->label('Status')
-                            ->columnSpanFull()
-                            ->options([
-                                'draft' => 'Draft',
-                                'proses' => 'Proses',
-                                'selesai' => 'Selesai',
-                            ])
-                            ->required()
-                            ->default('draft')
-                            // Review #1 D-7: begitu order punya cage, status
-                            // dihitung otomatis dari status cage-nya (lihat
-                            // App\Models\InboundOrder::syncStatusFromCages) —
-                            // tidak boleh diinjak manual lagi supaya bisa jadi
-                            // pegangan. Sebelum cage pertama dibuat, field ini
-                            // tetap manual (mis. tandai 'draft').
-                            ->disabled(fn (?InboundOrder $record) => $record && $record->cages()->exists())
-                            ->helperText(fn (?InboundOrder $record) => $record && $record->cages()->exists()
-                                ? 'Otomatis: mengikuti status cage di order ini (proses selama masih ada cage PENDING, selesai setelah semua peletakan dikonfirmasi).'
-                                : null),
+                        Forms\Components\ViewField::make('cage_list')->view('filament.inbound.edit-cage-list')->dehydrated(false),
                     ]),
-                Forms\Components\Section::make('Layanan tambahan')
-                    ->description('Isi durasi layanan yang digunakan untuk order ini.')
-                    ->columns(['default' => 1, 'md' => 2])
-                    ->schema([
-                        // Billing C6 (KB6): Plug In / Overtime = JAM per order (desimal), menggantikan
-                        // centang. Ditagih otomatis sebagai jam x tarif tipe Plug In / Overtime customer
-                        // (Master Tarif). 0 = tidak dipakai.
-                        Forms\Components\TextInput::make('plugin_jam')
-                            ->label('Plug In (jam)')
-                            ->numeric()
-                            ->minValue(0)
-                            ->step(0.25)
-                            ->default(0)
-                            ->helperText('Lama sumber listrik sementara dipakai. Contoh: 2,5. Isi 0 bila tidak dipakai.'),
-                        Forms\Components\TextInput::make('overtime_jam')
-                            ->label('Overtime (jam)')
-                            ->numeric()
-                            ->minValue(0)
-                            ->step(0.25)
-                            ->default(0)
-                            ->helperText('Lama proses inbound di luar jam kerja normal. Isi 0 bila tidak ada.'),
-                    ]),
-            ]);
+            ];
+        }
+
+        return $form->schema($schema);
     }
 
     public static function table(Table $table): Table
     {
-        $edit = Tables\Actions\EditAction::make()->label('Ubah')->button();
-        $print = CompanyIdentityWarning::confirmBeforePrint(
-            Tables\Actions\Action::make('cetakTandaTerima')
-                ->label('Cetak Tanda Terima')
-                ->icon('heroicon-o-printer')
-                ->color('gray')
-                ->button()
-                ->authorize(fn (InboundOrder $record): bool => static::canView($record))
-                ->url(fn (InboundOrder $record) => route('inbound-orders.receipt', $record))
-                ->openUrlInNewTab()
-        );
-        $delete = GuardedDelete::action()->button()->cancelParentActions();
+        $edit = Tables\Actions\EditAction::make()->label('Ubah')->button()
+            ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
+            ->modalHeading('Ubah Inbound Order')
+            ->modalDescription(fn (InboundOrder $record): string => $record->no)
+            ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-edit-drawer'])
+            ->modalSubmitActionLabel('Simpan perubahan')
+            ->modalCancelActionLabel('Batal')
+            ->successNotificationTitle('Inbound order berhasil diperbarui')
+            ->databaseTransaction();
+        $addCage = Tables\Actions\Action::make('tambahCage')
+            ->label('Tambah Cage')->icon('heroicon-o-plus')
+            ->visible(fn ($livewire): bool => in_array('edit', $livewire->mountedTableActions ?? [], true))
+            ->authorize(fn (InboundOrder $record): bool => static::canEdit($record))
+            ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
+            ->extraModalWindowAttributes(['class' => 'wms-inbound-cage-drawer'])
+            ->modalHeading('Tambah Cage')->modalSubmitActionLabel('Simpan Cage')
+            ->form(fn (InboundOrder $record): array => InboundCageForm::schema($record))
+            ->fillForm(fn (InboundOrder $record): array => ['pricing_type_id' => $record->customer?->default_pricing_type_id, 'stock_status' => 'Normal'])
+            ->action(function (array $data, InboundOrder $record, $livewire): void {
+                $cage = app(CreateInboundCage::class)->handle($record, $data);
+                Notification::make()->success()->title('Cage '.$cage->cage_id.' berhasil ditambahkan')->send();
+                $livewire->dispatch('inbound-cages-updated');
+            });
+        $edit->registerModalActions([$addCage]);
+        $print = Tables\Actions\Action::make('cetakTandaTerima')
+            ->label('Cetak Tanda Terima')->icon('heroicon-o-printer')->color('warning')->button()
+            ->extraAttributes(['class' => 'kent-drawer-print'])
+            ->authorize(fn (InboundOrder $record): bool => static::canView($record))
+            ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
+            ->modalHeading('Tanda terima')
+            ->modalDescription(fn (InboundOrder $record): string => $record->no)
+            ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-document-drawer kent-receipt-drawer'])
+            ->modalSubmitAction(false)->modalCancelActionLabel('Kembali')
+            ->modalFooterActions(fn ($action, InboundOrder $record): array => [
+                StaticAction::make('unduhReceipt')->label('Unduh')->button()
+                    ->icon('heroicon-o-arrow-down-tray')->url(route('inbound-orders.receipt', $record))
+                    ->extraAttributes(['class' => 'kent-receipt-download', 'download' => '']),
+                StaticAction::make('printReceipt')->label('Cetak')->button()
+                    ->icon('heroicon-o-printer')
+                    ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()')
+                    ->extraAttributes(['class' => 'kent-receipt-print']),
+                $action->getModalCancelAction()->color('success')->extraAttributes(['class' => 'kent-receipt-back']),
+            ])
+            ->modalContent(fn (InboundOrder $record) => view('filament.inbound.document-preview', [
+                'documentUrl' => route('inbound-orders.receipt', $record),
+                'documentTitle' => 'Tanda terima '.$record->no,
+                'footerControls' => true,
+                'documentHtml' => view('pdf.tanda-terima', [
+                    'order' => $record->load(['customer', 'cages' => fn ($query) => $query->withInboundWeight()->with(['product', 'cageAsset'])]),
+                    'lembar' => Setting::current()->lembarFor('tanda_terima'),
+                ])->render(),
+                'identityWarning' => CompanyIdentityWarning::isIncomplete(),
+            ]));
+        $delete = GuardedDelete::action()->label('Hapus order')->icon('heroicon-o-trash')->hiddenLabel()->button()
+            ->extraAttributes(['class' => 'kent-drawer-trash', 'aria-label' => 'Hapus order'])->cancelParentActions();
 
         return $table
             ->header(fn () => view('filament.tables.inbound-order-filters'))
@@ -220,51 +306,57 @@ class InboundOrderResource extends Resource
             ])
             ->actions([])
             ->recordOnlyActions([
-                $edit, $print, $delete,
+                $edit, $print, $delete, $addCage,
                 Tables\Actions\ViewAction::make('detailInbound')
                     ->label('Detail Inbound')
-                    ->modalHeading(fn (InboundOrder $record): string => $record->no)
+                    ->modalHeading(fn (InboundOrder $record) => new HtmlString(view('filament.inbound.drawer-heading', ['record' => $record])->render()))
                     ->modalDescription('Detail Inbound Order')
                     ->slideOver()
-                    ->modalWidth('lg')
+                    ->modalWidth('2xl')
                     ->stickyModalHeader()
                     ->stickyModalFooter()
-                    ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer'])
+                    ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-inbound-hybrid'])
                     ->modalCancelAction(false)
-                    ->extraModalFooterActions([$edit, $print, $delete])
-                    ->infolist([
-                        Section::make('Ringkasan order')->columns(2)->schema([
-                            TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
-                            TextEntry::make('tanggal')->label('Tanggal')->date('d/m/Y'),
-                            TextEntry::make('status')->badge()
-                                ->formatStateUsing(fn (string $state): string => InboundOrder::statusLabel($state))
-                                ->color(fn (string $state): string => match ($state) {
-                                    'proses' => 'warning', 'selesai' => 'success', default => 'gray',
-                                }),
-                            TextEntry::make('jumlah_cage')->label('Jumlah Cage')
-                                ->state(fn (InboundOrder $record): int => $record->cages()->count()),
-                            TextEntry::make('estimasi_jumlah')->label('Estimasi Jumlah')->placeholder('—'),
-                        ]),
-                        Section::make('Pengiriman dan dokumen')->columns(2)->schema([
-                            TextEntry::make('supplier')->label('Supplier')->placeholder('—')->columnSpanFull(),
-                            TextEntry::make('container_no')->label('No. Container/Lot')->placeholder('—'),
-                            TextEntry::make('asn_no')->label('No. ASN')->placeholder('—'),
-                        ]),
-                        Section::make('Layanan tambahan')->columns(2)->schema([
-                            TextEntry::make('plugin_jam')->label('Plug In')->suffix(' jam'),
-                            TextEntry::make('overtime_jam')->label('Overtime')->suffix(' jam'),
-                        ]),
-                        Section::make('Catatan waktu')->columns(2)->schema([
-                            TextEntry::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
-                            TextEntry::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
-                        ]),
-                    ]),
+                    ->extraModalFooterActions([$print, $edit, $delete])
+                    ->infolist(static::detailSchema()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     GuardedDelete::bulkAction(),
                 ]),
             ]);
+    }
+
+    public static function detailSchema(): array
+    {
+        return [
+            ViewEntry::make('summary')->hiddenLabel()->view('filament.inbound.drawer-summary')->columnSpanFull(),
+            Section::make('Pengiriman dan dokumen')->icon('heroicon-o-truck')->collapsible()
+                ->description(fn (InboundOrder $record): string => implode(' · ', array_filter([$record->supplier, $record->container_no])))
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 2, 'sm' => 2])->schema([
+                    TextEntry::make('supplier')->label('Supplier')->placeholder('—')->columnSpanFull(),
+                    TextEntry::make('container_no')->label('No. Container/Lot')->placeholder('—'),
+                    TextEntry::make('asn_no')->label('No. ASN')->placeholder('—'),
+                ]),
+            Section::make('Layanan tambahan')->icon('heroicon-o-bolt')->collapsible()->collapsed()
+                ->description(fn (InboundOrder $record): string => 'Plug In '.$record->plugin_jam.' jam · Overtime '.$record->overtime_jam.' jam')
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 2, 'sm' => 2])->schema([
+                    TextEntry::make('plugin_jam')->label('Plug In')->suffix(' jam'),
+                    TextEntry::make('overtime_jam')->label('Overtime')->suffix(' jam'),
+                ]),
+            Section::make('Cage dalam order')->icon('heroicon-o-archive-box')->collapsible()->collapsed()
+                ->description(fn (InboundOrder $record): string => $record->cages()->count().' cage dalam order')
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card wms-inbound-drawer-cages'])
+                ->schema([
+                    ViewEntry::make('cage_list')->hiddenLabel()->view('filament.inbound.preview-cage-list'),
+                ]),
+            Section::make('Catatan waktu')->icon('heroicon-o-clock')->collapsible()->collapsed()
+                ->description(fn (InboundOrder $record): string => 'Diperbarui '.$record->updated_at->format('d/m/Y H:i'))
+                ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 2, 'sm' => 2])->schema([
+                    TextEntry::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
+                    TextEntry::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
+                ]),
+        ];
     }
 
     public static function getRelations(): array

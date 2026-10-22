@@ -195,15 +195,7 @@ class AttentionWidgetTest extends TestCase
         }
     }
 
-    /**
-     * "Home dibagusin lagi" (2026-09-03) -- baris cage/invoice yang
-     * sebelumnya teks polos tidak bisa diklik, sekarang link ke halaman
-     * detail sungguhan (CageResource view / InvoiceResource edit -- lihat
-     * resources/views/filament/widgets/attention-widget.blade.php).
-     * Assert URL-nya benar-benar mengarah ke record yang tepat, bukan
-     * cuma "ada tag <a>".
-     */
-    public function test_rows_link_to_the_correct_cage_and_invoice_detail_pages(): void
+    public function test_rows_open_the_correct_cage_and_invoice_in_a_drawer(): void
     {
         $this->actingAs(User::factory()->create());
 
@@ -218,14 +210,16 @@ class AttentionWidgetTest extends TestCase
 
         $html = Livewire::test(AttentionWidget::class)->html();
 
-        $this->assertStringContainsString(
-            CageResource::getUrl('view', ['record' => $hold]),
-            $html,
-        );
-        $this->assertStringContainsString(
-            InvoiceResource::getUrl('edit', ['record' => $invoice]),
-            $html,
-        );
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+        $xpath = new \DOMXPath($dom);
+        foreach (['hold' => ['cage', $hold->id], 'invoice' => ['invoice', $invoice->id]] as $category => [$kind, $id]) {
+            $card = $xpath->query("//section[@data-category='{$category}']//button[contains(@class,'wms-kanban-card')]")->item(0);
+            $this->assertNotNull($card);
+            $this->assertStringContainsString('open-record-drawer', $card->getAttribute('x-on:click'));
+            $this->assertStringContainsString("kind: '{$kind}'", $card->getAttribute('x-on:click'));
+            $this->assertStringContainsString("id: {$id}", $card->getAttribute('x-on:click'));
+        }
     }
 
     /**

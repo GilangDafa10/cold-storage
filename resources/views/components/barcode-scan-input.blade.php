@@ -31,6 +31,7 @@
     'label' => 'Scan barcode',
     'status' => 'idle', // idle | success | error
     'message' => null,
+    'fallbackExpanded' => false,
 ])
 
 @once
@@ -728,7 +729,7 @@
 
         {{-- Kamera & galeri -- OPSI CADANGAN, sengaja kecil & netral warnanya
              (bukan tombol utama) supaya tidak menyaingi input di atas. --}}
-        <button type="button" class="wms-scan-fallback-toggle" x-show="!cameraOpen" @click="fallbackOpen = !fallbackOpen" :aria-expanded="fallbackOpen.toString()" aria-expanded="false">
+        <button type="button" class="wms-scan-fallback-toggle" x-init="fallbackOpen = @js((bool) $fallbackExpanded)" x-show="!cameraOpen" @click="fallbackOpen = !fallbackOpen" :aria-expanded="fallbackOpen.toString()" aria-expanded="false">
             Cara lain <x-heroicon-o-chevron-down />
         </button>
         <div x-show="!cameraOpen && fallbackOpen" x-cloak class="wms-scan-fallback-actions mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

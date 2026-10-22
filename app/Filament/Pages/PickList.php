@@ -2,8 +2,8 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Resources\CageResource;
 use App\Models\Cage;
+use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Services\FifoGroupingService;
@@ -18,46 +18,13 @@ use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
-/**
- * Pick List + FIFO (screen 14, prd.md §5.4 poin 2-3). Admin pilih Outbound
- * Order, klik "Generate Pick List" -> FifoService pilih cage FIFO otomatis
- * per baris SKU. Admin boleh override SATU baris (ganti cage lain) tapi
- * wajib isi alasan (prd.md §5.4 poin 3) -- lihat action `override` di
- * bawah, kolom `alasan_override` di tabel `picks`.
- *
- * Tidy-up (2026-09-03, user lapor lewat screenshot): pemilih order
- * SEBELUMNYA `<select>` HTML polos (bukan komponen Filament resmi) --
- * daftar semua order langsung ditumpuk mentah tanpa pencarian, jadi
- * berat dipakai begitu Outbound Order sudah banyak. BEDA dari Scan Pick
- * (App\Filament\Pages\ScanPick, redesign terpisah hari yang sama) --
- * di sana masalahnya kebocoran data customer ke Forklift Driver via
- * dropdown yang TIDAK PERLU ADA SAMA SEKALI (scan cage cukup). Di sini
- * halaman ini MEMANG back-office-only (canAccess() di bawah) dan
- * tugasnya sendiri adalah "cari & pilih satu Outbound Order" -- jadi
- * pemilih order itu sendiri TETAP DIPERLUKAN, bukan dihapus seperti
- * Scan Pick.
- *
- * Percobaan pertama (masih di commit yang sama sesi ini, sudah dibatalkan):
- * `Forms\Components\Select` resmi Filament (searchable). SECARA TEKNIS
- * jalan (dicek: elemen & search textbox-nya beneran ada di DOM/a11y
- * tree), TAPI panel dropdown-nya tidak pernah kebuka secara visual saat
- * diklik/diketik di halaman custom ini (dicek langsung lewat browser
- * sungguhan -- klik & ketik tidak menghasilkan perubahan apa pun,
- * tanpa error console). Kemungkinan isu inisialisasi JS spesifik untuk
- * custom Page (bukan Resource) yang tidak sempat ditelusuri akarnya.
- * Daripada gantung ke komponen yang terbukti tidak reliable di konteks
- * ini, **user eksplisit minta "langsung search aja"** -- diganti ke
- * search box polos (`wire:model.live`) + daftar hasil pencarian
- * langsung di bawahnya, TANPA langkah "klik dulu buat buka dropdown"
- * sama sekali. Livewire reactivity biasa, tidak bergantung JS pihak
- * ketiga yang bermasalah di atas.
- */
 class PickList extends Page implements HasTable
 {
     protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
@@ -83,18 +50,6 @@ class PickList extends Page implements HasTable
 
     protected static string $view = 'filament.pages.pick-list';
 
-    /**
-     * Review 2 Y13 (2026-09-07): dihapus dari sidebar sebagai menu
-     * berdiri sendiri -- OutboundOrderResource sudah punya tombol row
-     * action "Pick List" (lihat `pickList` action di sana) yang link ke
-     * halaman ini persis dengan `?outboundOrderId=` sudah terisi
-     * (properti #[Url] $outboundOrderId di atas), jadi dari sidebar
-     * langsung buka halaman kosong yang minta user cari/pilih order
-     * manual itu langkah ekstra yang tidak perlu -- akses SATU-SATUNYA
-     * yang masuk akal ke halaman ini adalah lewat baris Outbound Order
-     * yang sudah jelas order-nya. Route & halaman TIDAK dihapus, cuma
-     * tidak lagi didaftarkan ke nav.
-     */
     public static function shouldRegisterNavigation(): bool
     {
         return false;
@@ -107,7 +62,113 @@ class PickList extends Page implements HasTable
 
     public function getSubheading(): string
     {
-        return 'Tinjau alokasi FIFO, lokasi cage, dan progres pengambilan untuk satu outbound order.';
+        return 'Antrean alokasi dan pengambilan barang.';
+    }
+
+    public string $queueStage = 'all';
+
+    public string $shippingDate = '';
+
+    public const QUEUE_STAGES = [
+        'all' => 'Semua', 'allocate' => 'Perlu Alokasi', 'ready' => 'Siap Diambil',
+        'picking' => 'Sedang Diambil', 'done' => 'Selesai',
+    ];
+
+    private const STAGE_SQL = "CASE
+        WHEN picks_count > 0 AND picked_count = picks_count AND unallocated_count = 0 THEN 'done'
+        WHEN picked_count > 0 OR claimed_count > 0 THEN 'picking'
+        WHEN picks_count = 0 OR unallocated_count > 0 THEN 'allocate'
+        ELSE 'ready' END";
+
+    /** Compare coverage per SKU line, using the same dus rounding as FifoService. */
+    private function queueQuery(): Builder
+    {
+        $weight = '(SELECT products.berat_per_dus FROM products WHERE products.id = outbound_lines.product_id)';
+        $target = "CEIL(CASE outbound_lines.uom WHEN 'kg' THEN outbound_lines.qty_diminta * 1.0 / NULLIF({$weight}, 0) WHEN 'ton' THEN outbound_lines.qty_diminta * 1000.0 / NULLIF({$weight}, 0) ELSE outbound_lines.qty_diminta END)";
+        $allocated = '(SELECT COALESCE(SUM(CASE WHEN picks.picked_at IS NULL THEN picks.dus_rencana ELSE COALESCE(picks.dus_aktual, 0) END), 0) FROM picks WHERE picks.outbound_line_id = outbound_lines.id)';
+        $base = OutboundOrder::query()->whereIn('status', ['draft', 'proses', 'selesai'])
+            ->withCount([
+                'picks',
+                'picks as picked_count' => fn (Builder $q) => $q->whereNotNull('picked_at'),
+                'picks as claimed_count' => fn (Builder $q) => $q->whereNull('picked_at')->whereNotNull('pda_device_id'),
+                'lines as unallocated_count' => fn (Builder $q) => $q->whereRaw("({$target} IS NULL OR {$allocated} < {$target})"),
+            ])->withSum('picks as planned_dus', 'dus_rencana')
+            ->addSelect([
+                'cage_count' => Pick::query()->selectRaw('COUNT(DISTINCT cage_id)')->whereColumn('picks.outbound_id', 'outbound_orders.id'),
+                'requested_dus' => OutboundLine::query()->selectRaw("COALESCE(SUM({$target}), 0)")->whereColumn('outbound_lines.outbound_id', 'outbound_orders.id'),
+            ]);
+
+        return OutboundOrder::query()->fromSub($base->toBase(), 'outbound_orders');
+    }
+
+    private function filteredQueueQuery(): Builder
+    {
+        return $this->queueQuery()
+            ->when(trim($this->orderSearch) !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
+                ->where('no', 'like', '%'.trim($this->orderSearch).'%')
+                ->orWhereHas('customer', fn (Builder $q) => $q->where('nama', 'like', '%'.trim($this->orderSearch).'%'))))
+            ->when(preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->shippingDate), fn (Builder $q) => $q->whereDate('tanggal', $this->shippingDate));
+    }
+
+    #[Computed]
+    public function queueCounts(): array
+    {
+        $counts = $this->filteredQueueQuery()->selectRaw(self::STAGE_SQL.' AS queue_stage, COUNT(*) AS total')
+            ->groupByRaw(self::STAGE_SQL)->pluck('total', 'queue_stage')->map(fn ($count) => (int) $count)->all();
+
+        return array_merge(array_fill_keys(array_keys(self::QUEUE_STAGES), 0), $counts, ['all' => array_sum($counts)]);
+    }
+
+    #[Computed]
+    public function queueOrders(): LengthAwarePaginator
+    {
+        return $this->filteredQueueQuery()->selectRaw('outbound_orders.*, '.self::STAGE_SQL.' AS queue_stage')
+            ->when($this->queueStage !== 'all', fn (Builder $q) => $q->whereRaw('('.self::STAGE_SQL.') = ?', [$this->queueStage]))
+            ->with('customer')->orderByDesc('tanggal')->orderByDesc('id')->paginate(10, ['*'], 'orderQueuePage');
+    }
+
+    #[Computed]
+    public function selectedQueueOrder(): ?OutboundOrder
+    {
+        return $this->outboundOrderId ? $this->queueQuery()
+            ->selectRaw('outbound_orders.*, '.self::STAGE_SQL.' AS queue_stage')->find($this->outboundOrderId) : null;
+    }
+
+    public function setQueueStage(string $stage): void
+    {
+        abort_unless(array_key_exists($stage, self::QUEUE_STAGES), 422);
+        $this->queueStage = $stage;
+        $this->resetPage('orderQueuePage');
+        unset($this->queueOrders);
+    }
+
+    public function updatedOrderSearch(): void
+    {
+        $this->resetPage('orderQueuePage');
+        unset($this->queueOrders, $this->queueCounts, $this->searchResults);
+    }
+
+    public function updatedShippingDate(): void
+    {
+        $this->validateOnly('shippingDate', ['shippingDate' => ['nullable', 'date_format:Y-m-d']]);
+        $this->resetPage('orderQueuePage');
+        unset($this->queueOrders, $this->queueCounts);
+    }
+
+    public function resetQueueFilters(): void
+    {
+        $this->orderSearch = '';
+        $this->shippingDate = '';
+        $this->resetValidation('shippingDate');
+        $this->resetPage('orderQueuePage');
+        unset($this->queueOrders, $this->queueCounts);
+    }
+
+    public function mount(): void
+    {
+        if ($this->outboundOrderId) {
+            OutboundOrder::findOrFail($this->outboundOrderId);
+        }
     }
 
     /** Counts cover the entire order, not just the visible table page. */
@@ -167,8 +228,15 @@ class PickList extends Page implements HasTable
     public function selectOrder(?int $orderId): void
     {
         unset($this->allocationSummary);
+        if ($orderId) {
+            OutboundOrder::findOrFail($orderId);
+        }
         $this->outboundOrderId = $orderId;
-        $this->orderSearch = '';
+        $this->resetTable();
+        unset($this->selectedQueueOrder);
+        if ($orderId) {
+            $this->dispatch('open-modal', id: 'pick-order-detail');
+        }
         unset($this->outboundOrder);
         unset($this->fifoWarnings);
         unset($this->expiryAlternatives);
@@ -251,7 +319,8 @@ class PickList extends Page implements HasTable
 
         unset($this->outboundOrder);
         unset($this->fifoWarnings);
-        unset($this->expiryAlternatives);
+        unset($this->expiryAlternatives, $this->queueOrders, $this->queueCounts, $this->selectedQueueOrder);
+        $this->resetTable();
     }
 
     public function table(Table $table): Table
@@ -272,8 +341,7 @@ class PickList extends Page implements HasTable
                 Tables\Columns\TextColumn::make('cage.cage_id')
                     ->label('Cage')
                     ->fontFamily('mono')
-                    ->url(fn (Pick $record) => CageResource::getUrl('view', ['record' => $record->cage]))
-                    ->openUrlInNewTab(),
+                    ->action(fn (Pick $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->cage_id)),
                 Tables\Columns\TextColumn::make('cage.location.kode')
                     ->label('Lokasi'),
                 Tables\Columns\TextColumn::make('dus_rencana')

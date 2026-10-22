@@ -1,0 +1,67 @@
+/* Shared form density, matching the approved compact Inbound modal. */
+body .fi-fo-component-ctn {
+    --wms-control-height: var(--wms-form-input-height);
+    --wms-text-base: var(--wms-form-input-size);
+    gap: var(--wms-form-gap) var(--wms-form-column-gap);
+}
+body .fi-fo-field-wrp > .grid { row-gap: 6px; }
+body .fi-input-wrp, body .fi-fo-field-wrp .fi-input-wrp { min-height: var(--wms-form-control-height); border-radius: var(--wms-form-radius); }
+body .fi-input-wrp :is(.fi-input,.fi-select-input) { min-height: var(--wms-form-input-height); height: var(--wms-form-input-height); padding-block: 8px; font-size: var(--wms-form-input-size); line-height: var(--wms-form-input-line-height); }
+body .fi-fo-field-wrp .fi-fo-select .choices__inner { min-height: var(--wms-form-input-height); padding-block: 8px; font-size: var(--wms-form-input-size); line-height: var(--wms-form-input-line-height); }
+body .fi-fo-select .choices__list--single { padding-block: 0; }
+body .fi-fo-select .choices__list--dropdown .choices__item { font-size: var(--wms-form-input-size); line-height: var(--wms-form-input-line-height); }
+body .fi-fo-field-wrp .fi-fo-field-wrp-label, body .fi-fo-field-wrp .fi-fo-field-wrp-label > span { font-size: var(--wms-form-label-size); line-height: var(--wms-form-label-line-height); color: var(--wms-ink); }
+body .fi-fo-field-wrp .fi-fo-field-wrp-helper-text { font-size: var(--wms-form-helper-size); line-height: 16px; }
+body .fi-fo-field-wrp .fi-fo-field-wrp-error-message { font-size: 12px; line-height: 18px; }
+body .fi-fo-field-wrp :is(textarea,.wms-settings-address) { padding: 10px 12px; font-size: var(--wms-form-input-size); line-height: var(--wms-form-input-line-height); border-radius: var(--wms-form-radius); }
+body .fi-input-wrp.fi-fo-textarea { min-height: 0; border-radius: var(--wms-form-radius); }
+body .fi-layout .fi-fo-component-ctn .fi-section-header { padding: 14px 16px; }
+body .fi-layout .fi-fo-component-ctn .fi-section-content { padding: 16px; }
+body .fi-fo-component-ctn .fi-section-header .fi-section-header-heading { font: 500 14px/20px var(--wms-font-body); }
+body .fi-fo-component-ctn .fi-section-header-description { font-size: 12px; line-height: 18px; }
+body .fi-fo-component-ctn .fi-fo-tabs-tab { padding: 16px; }
+body .fi-fo-component-ctn .fi-fo-repeater-item-header { padding: 10px 14px; }
+body .fi-fo-component-ctn .fi-fo-repeater-item-content { padding: 14px; }
+body .fi-fo-repeater { gap: var(--wms-form-gap); }
+body :is(.fi-fo-actions,.fi-form-actions,.fi-modal-footer,.wms-settings-actions,.wms-login-form,.wms-floor-form,.wms-floor-toolbar) .fi-btn { min-height: var(--wms-form-control-height); padding: 9px 14px; font-size: 13px; line-height: 20px; }
+body .fi-modal .fi-modal-window .fi-modal-header { padding: 20px 24px 16px; }
+body .fi-modal-window .fi-modal-header .fi-modal-heading { font: 500 22px/28px var(--wms-font-heading); color: var(--wms-ink); letter-spacing: -.02em; }
+body .fi-modal-window .fi-modal-header .fi-modal-description { font-size: 12px; line-height: 18px; color: var(--wms-muted); }
+body .fi-modal .fi-modal-window .fi-modal-content { padding: 16px 24px 18px; }
+body .fi-modal .fi-modal-window .fi-modal-footer { padding: 14px 24px; }
+body .fi-modal-window .fi-modal-footer-actions { gap: 8px; }
+body .fi-modal-window .fi-fo-component-ctn .fi-section-content { padding: 14px 16px; }
+body .fi-modal-window .fi-fo-component-ctn .fi-section-header { padding: 12px 16px; }
+/* The compact create modal deliberately has no extra section panels. */
+body .kent-inbound-create-modal .fi-fo-component-ctn :is(.kent-inbound-create-fields,.kent-inbound-create-services) .fi-section-content { padding: 0; }
+body .kent-inbound-create-modal .fi-fo-component-ctn .kent-inbound-create-services .fi-section-header { padding: 0 0 12px; }
+body .kent-inbound-create-modal .fi-fo-component-ctn .kent-inbound-create-services .fi-section-header-heading { font: 500 13px/20px var(--wms-font-body); }
+/* Plain controls in operational workspaces use the same geometry. */
+body :is(.wms-floor-input,.wms-floor-select,.wms-workspace-control), body .wms-outbound-quantity input, body .wms-room-picker select {
+    min-height: var(--wms-form-control-height); height: var(--wms-form-control-height); border-radius: var(--wms-form-radius); padding: 9px 12px;
+    font-size: var(--wms-form-input-size); line-height: var(--wms-form-input-line-height); font-weight: 400;
+}
+body .wms-floor-select, body select.wms-workspace-control, body .wms-room-picker select { padding-inline-end: 36px; }
+body textarea.wms-floor-input { height: auto; min-height: 88px; resize: vertical; }
+body .wms-floor-form label, body .wms-floor-toolbar label, body .wms-workspace-label label, body .wms-scan-label { font-size: var(--wms-form-label-size); line-height: var(--wms-form-label-line-height); }
+body .wms-floor-form { gap: var(--wms-form-gap); }
+body .wms-scan-workbench #barcode-scan-input { min-height: var(--wms-form-control-height); height: var(--wms-form-control-height); padding: 9px 12px; border-radius: var(--wms-form-radius); font-size: var(--wms-form-input-size); line-height: var(--wms-form-input-line-height); }
+body .wms-scan-workbench label[for="barcode-scan-input"] { margin-bottom: 6px; font-size: var(--wms-form-label-size); line-height: var(--wms-form-label-line-height); }
+body .wms-scan-workbench #barcode-scan-help { font-size: var(--wms-form-helper-size); line-height: 16px; }
+body .wms-scan-workbench .wms-scan-submit { min-height: var(--wms-form-control-height); padding-block: 9px; font-size: 13px; }
+body .wms-room-search-input { min-height: var(--wms-form-control-height); border-radius: var(--wms-form-radius); }
+body .wms-room-search-input input { min-height: var(--wms-form-control-height); padding-block: 9px; font-size: var(--wms-form-input-size); line-height: var(--wms-form-input-line-height); }
+body .wms-login-form { padding: 24px; }
+@media (max-width: 639px), (pointer: coarse) {
+    :root { --wms-form-control-height: 44px; --wms-form-input-height: 42px; --wms-form-input-size: 16px; --wms-form-input-line-height: 24px; }
+    body .fi-fo-field-wrp .fi-fo-select .choices__inner { padding-block: 9px; }
+}
+@media (max-width: 639px) {
+    :root { --wms-form-gap: 12px; }
+    body .fi-modal .fi-modal-window .fi-modal-header { padding: 18px 18px 14px; }
+    body .fi-modal .fi-modal-window .fi-modal-content { padding: 14px 18px 16px; }
+    body .fi-modal .fi-modal-window .fi-modal-footer { padding: 12px 18px; }
+    body .fi-layout .fi-fo-component-ctn .fi-section-header { padding: 12px 14px; }
+    body .fi-layout .fi-fo-component-ctn .fi-section-content { padding: 14px; }
+    body .fi-modal-window.kent-inbound-create-modal .fi-fo-component-ctn :is(.kent-inbound-create-fields,.kent-inbound-create-services) .fi-section-content { padding: 0; }
+}

@@ -30,7 +30,7 @@ use App\Models\ActivityLog;
  */
 class ActivityLogger
 {
-    public static function record(string $aksi, string $tabel, int $recordId): ActivityLog
+    public static function record(string $aksi, string $tabel, int $recordId, ?array $metadata = null): ActivityLog
     {
         return ActivityLog::create([
             'user_id' => auth()->id(),
@@ -38,6 +38,7 @@ class ActivityLogger
             'tabel' => $tabel,
             'record_id' => $recordId,
             'waktu' => now(),
+            'metadata' => $metadata,
         ]);
     }
 
@@ -72,6 +73,8 @@ class ActivityLogger
             'outbound.gate_out_late' => 'Catat Waktu Keluar Sebenarnya',
             'invoicing.review_exit' => 'Tinjau Tagihan Setelah Koreksi Keluar',
             'location.move' => 'Pindah Lokasi Cage',
+            'pda.pin_initialized' => 'Inisialisasi PIN PDA',
+            'order.date_correction' => 'Koreksi Tanggal Order',
             'location.map' => 'Petakan Lokasi Lantai',
             'location.delete' => 'Hapus Lokasi',
             'invoicing.generate' => 'Generate Invoice',

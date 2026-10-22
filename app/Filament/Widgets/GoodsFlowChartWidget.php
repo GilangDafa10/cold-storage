@@ -109,8 +109,10 @@ class GoodsFlowChartWidget extends ChartWidget
                     'type' => 'line',
                     'label' => 'Selisih Masuk − Keluar (kg)',
                     'data' => array_map(fn ($masuk, $keluar) => round($masuk - $keluar, 2), $series['masuk'], $series['keluar']),
-                    'borderColor' => '#315E7A',
-                    'backgroundColor' => '#315E7A',
+                    'borderColor' => '#315F4D',
+                    'backgroundColor' => '#315F4D',
+                    'pointBackgroundColor' => '#315F4D',
+                    'pointBorderColor' => '#315F4D',
                     'borderWidth' => 2,
                     'pointRadius' => 3,
                     'cubicInterpolationMode' => 'monotone',
@@ -122,14 +124,9 @@ class GoodsFlowChartWidget extends ChartWidget
                     'order' => 1,
                     'label' => 'Berat Masuk (kg)',
                     'data' => $series['masuk'],
-                    // Warna DISAMAKAN dengan palet panel (lihat
-                    // AdminPanelProvider::colors()): primary #07513D &
-                    // success Emerald-500 rgb(16,185,129). Ditulis
-                    // literal di sini karena Chart.js butuh warna
-                    // sungguhan di payload JS, bukan CSS variable --
-                    // sama pola dengan RevenueChartWidget yang sudah ada.
-                    'backgroundColor' => 'rgba(7, 81, 61, 0.85)',
-                    'borderColor' => '#07513D',
+                    // Forest & Clay vibrant: the same inbound/outbound colors as Home activity.
+                    'backgroundColor' => '#259465',
+                    'borderColor' => '#259465',
                     'borderRadius' => ['topLeft' => 9, 'topRight' => 9, 'bottomLeft' => 0, 'bottomRight' => 0], 'borderSkipped' => 'bottom', 'borderWidth' => 0,
                     'maxBarThickness' => 28,
                 ],
@@ -138,8 +135,8 @@ class GoodsFlowChartWidget extends ChartWidget
                     'order' => 1,
                     'label' => 'Berat Keluar (kg)',
                     'data' => $series['keluar'],
-                    'backgroundColor' => 'rgba(16, 185, 129, 0.85)',
-                    'borderColor' => '#10B981',
+                    'backgroundColor' => '#D8663E',
+                    'borderColor' => '#D8663E',
                     'borderRadius' => ['topLeft' => 9, 'topRight' => 9, 'bottomLeft' => 0, 'bottomRight' => 0], 'borderSkipped' => 'bottom', 'borderWidth' => 0,
                     'maxBarThickness' => 28,
                 ],

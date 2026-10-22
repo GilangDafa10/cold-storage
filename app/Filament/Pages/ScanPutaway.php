@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\Location;
 use App\Services\CageLookupService;
@@ -90,11 +91,22 @@ class ScanPutaway extends Page
 
     public ?string $message = null;
 
-    public Collection $recentPutaways;
-
-    public function mount(): void
+    #[Computed]
+    public function recentPutaways(): Collection
     {
-        $this->recentPutaways = collect();
+        $logs = ActivityLog::query()
+            ->where('user_id', auth()->id())
+            ->where('aksi', 'putaway.scan')->where('tabel', 'cages')
+            ->orderByDesc('waktu')->orderByDesc('id')->limit(50)->get();
+        $cages = Cage::whereIn('id', $logs->pluck('record_id'))->get()->keyBy('id');
+
+        return $logs->map(fn (ActivityLog $log) => [
+            'cage' => $cages->get($log->record_id),
+            'cage_code' => $log->metadata['cage_code'] ?? $cages->get($log->record_id)?->cage_id ?? 'Cage #'.$log->record_id,
+            'location_code' => $log->metadata['location_code'] ?? null,
+            'reason' => $log->metadata['reason'] ?? null,
+            'at' => $log->waktu,
+        ]);
     }
 
     #[Computed]
@@ -293,7 +305,7 @@ class ScanPutaway extends Page
         $locationId = $this->scannedLocationId;
 
         try {
-            $cage = app(FloorLocationService::class)->place($cageId, $locationId, auth()->user());
+            $cage = app(FloorLocationService::class)->place($cageId, $locationId, auth()->user(), $reason);
         } catch (\RuntimeException $e) {
             $this->feedback('error', match ($e->getMessage()) {
                 'already-processed' => 'Peletakan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak disimpan ulang.',
@@ -305,12 +317,7 @@ class ScanPutaway extends Page
             return;
         }
 
-        $this->recentPutaways->prepend([
-            'cage' => $cage,
-            'location' => $cage->location,
-            'reason' => $reason,
-            'at' => now(),
-        ]);
+        unset($this->recentPutaways);
 
         $this->feedback('success', "Peletakan cage {$cage->cage_id} di lokasi {$cage->location->kode} berhasil dikonfirmasi.");
         $this->resetFlow(keepMessage: true);

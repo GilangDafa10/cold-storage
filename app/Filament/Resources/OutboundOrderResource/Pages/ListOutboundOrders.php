@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\OutboundOrderResource\Pages;
 
 use App\Filament\Concerns\HasStatusTabs;
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\OutboundOrderResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
@@ -10,6 +11,7 @@ use Filament\Resources\Pages\ListRecords;
 class ListOutboundOrders extends ListRecords
 {
     use HasStatusTabs;
+    use OpensRecordDrawers;
 
     protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
 

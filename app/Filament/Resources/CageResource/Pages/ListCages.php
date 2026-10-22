@@ -4,13 +4,17 @@ namespace App\Filament\Resources\CageResource\Pages;
 
 use App\CageStatus;
 use App\Filament\Concerns\HasStatusTabs;
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\CageResource;
 use Filament\Resources\Pages\ListRecords;
 use Livewire\Attributes\Computed;
 
 class ListCages extends ListRecords
 {
-    use HasStatusTabs;
+    use HasStatusTabs {
+        getTabs as protected baseStatusTabs;
+    }
+    use OpensRecordDrawers;
 
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen wms-cage-screen'];
 
@@ -28,7 +32,7 @@ class ListCages extends ListRecords
         return 'Telusuri isi cage, lokasi tercatat, dan tahap penyimpanannya dari masuk hingga keluar gudang.';
     }
 
-    /** Counts follow search/filters across all pages, independently of the selected status card. */
+    /** Counts follow search/filters across all pages, independently of the selected status tab. */
     #[Computed]
     public function statusSummary(): array
     {
@@ -39,6 +43,24 @@ class ListCages extends ListRecords
         }
 
         return array_map(fn ($value) => (int) $value, (array) $query->first());
+    }
+
+    public function getTabs(): array
+    {
+        $tabs = $this->baseStatusTabs();
+        foreach ($tabs as $status => $tab) {
+            $tab->badge(fn () => $this->statusSummary[$status === 'all' ? 'total' : strtolower($status)] ?? 0);
+        }
+
+        return $tabs;
+    }
+
+    public function resetCageFilters(): void
+    {
+        $this->activeTab = 'all';
+        $this->tableSearch = '';
+        $this->removeTableFilters();
+        $this->resetPage();
     }
 
     protected function statusTabOptions(): array

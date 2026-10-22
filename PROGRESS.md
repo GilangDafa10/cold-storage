@@ -2528,3 +2528,600 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Bukti pengujian: /tmp/coldstorage-ui-push-full-tests.log dan
   /tmp/coldstorage-ui-push-baseline-tests.log. Aset admin/peta hasil build
   integrasi sama hash-nya dengan aset yang sudah diverifikasi live.
+
+
+## [x] Bubble jumlah Inbound hijau lembut — 21 Oktober 2026
+
+- Mengikuti pilihan pengguna pada mockup: hanya bubble angka Semua, Perlu
+  ditimbang, Putaway dan Selesai pada daftar Inbound memakai latar #d6e9df
+  dengan teks #064635. Selector dibatasi ke kent-inbound-orders; bentuk,
+  ukuran, posisi tab, angka, filter dan badge status tabel tetap.
+- Build stylesheet admin terpisah lulus tanpa memerlukan dependency Three.js
+  lokal yang belum tersedia. Selain satu aturan warna baru, CSS hasil build
+  identik dengan stylesheet sebelumnya. Manifest lokal hanya mengganti entry
+  admin.css; aset lama dan entry JS/peta lainnya dipertahankan.
+- Empat suite frontend dan diff-check lulus. Browser pada markup Inbound
+  tersimpan memeriksa empat bubble di 1440/1024/390/320 px: warna sesuai,
+  geometri sebelum/sesudah identik, badge tabel tetap, dan keempat keadaan
+  tab aktif mempertahankan warna bubble, tanpa error JavaScript. Pemeriksaan
+  tidak mengakses database. Bukti: /tmp/cold-bubble-qa-results.json dan
+  /tmp/cold-bubble-inbound-after.png. Belum commit/push/deploy ke server remote.
+
+## [x] Tambah Inbound melalui Modal ringkas — 21 Oktober 2026
+
+- Mengikuti pilihan konsep pertama pengguna. Tombol header daftar menjadi
+  ikon plus + Inbound Order dan membuka CreateAction Filament di tengah,
+  tanpa URL halaman tambah atau redirect setelah simpan. Form tetap memakai
+  schema resource yang sama, dengan tata letak modal dua kolom/pelanggan
+  penuh; halaman lama dan form edit tetap memakai tata letak sebelumnya.
+- Layanan tambahan selalu terbuka dan tidak collapsible. Plug In/Overtime
+  langsung dapat diisi, default nol, batas minimum dan step tetap. Header
+  serta Batal/Simpan tetap terlihat saat form digulir. Gaya modal dibatasi
+  ke kent-inbound-create-modal; bubble hijau lembut sebelumnya dipertahankan.
+- Hak akses native CreateAction, nomor order otomatis, dan audit
+  inbound.buat_order dipertahankan. Pembuatan order dan audit dibungkus satu
+  transaksi; Admin/Supervisor menyimpan seluruh sembilan field. Validasi
+  yang gagal mempertahankan modal dan tidak membuat order maupun audit.
+- 145 tes terkait lulus (628 assertion), termasuk tiga tes modal baru;
+  sesudah penyempurnaan header/footer, tiga tes tersebut diulang dan lulus
+  (80 assertion). Empat suite frontend, build CSS admin, Pint/diff-check
+  lulus. Manifest lokal hanya mengganti admin.css; entry lain tetap.
+- Browser aplikasi nyata memakai SQLite QA terpisah: buka modal tanpa
+  pindah URL, validasi, pilih pelanggan, simpan seluruh field, audit actor,
+  daftar bertambah tepat satu, Batal/Escape dan buka ulang lulus. Lebar
+  1440/1024/768/390/320 px tanpa overflow, error JS atau respons 5xx; layanan
+  tambahan tidak perlu dibuka, footer tetap di viewport. Tidak memakai
+  database operasional. Bukti: /tmp/cold-inbound-modal-browser-results.json,
+  /tmp/cold-inbound-create-modal-{1440,390}.png. Server QA dihentikan setelah
+  pemeriksaan. Belum commit/push/deploy ke server remote.
+
+
+## [x] Kepadatan modal tambah Inbound sesuai mockup — 21 Oktober 2026
+
+- Merapatkan hanya kent-inbound-create-modal: lebar desktop 672 → 600 px,
+  tinggi terukur 806 → 641 px (sekitar 20,5% lebih pendek), gap grid
+  24 → 14 px, input 46 → 40 px dan font input 16 → 13 px. Label 12/18,
+  judul 22/28, radius input 11 px; padding header/content/footer diperkecil.
+- Layanan tambahan tetap langsung terbuka. Header/footer sticky dan urutan
+  Batal/Simpan dipertahankan. Input HP/perangkat sentuh tetap 44 px dengan
+  teks 16 px; gap HP 12 px. Ukuran/style pencarian tabel sebelum/sesudah
+  identik. Tidak mengubah schema form, validasi, penyimpanan atau database.
+- Build CSS admin, empat suite frontend dan diff-check lulus. Browser QA
+  aplikasi nyata pada 1440/1024/768/390/320 px membuktikan dropdown pelanggan
+  berfungsi, kedua layanan tetap terlihat, footer di viewport, Batal/Escape
+  bekerja dan tidak ada overflow/error JS. Database SQLite QA terpisah;
+  tidak membuat order saat pemeriksaan kepadatan. Server QA dihentikan.
+- Manifest lokal hanya memperbarui stylesheet admin; entry lain dan aset
+  lama dipertahankan. Bukti ukuran/before-after: /tmp/cold-inbound-density-
+  {before,after}.json dan .png; tampilan HP: /tmp/cold-inbound-density-mobile.png.
+  Backup manifest/CSS sebelumnya: /tmp/cold-inbound-density-backup/.
+  Belum commit/push/deploy ke server remote.
+
+
+## [x] Standar form ringkas seluruh aplikasi — 21 Oktober 2026
+
+- Atas permintaan pengguna, kepadatan modal Inbound diterapkan melalui
+  token --wms-form-* dan patterns/forms.css yang diimpor terakhir. Form
+  halaman, modal, drawer, repeater dan tab Pengaturan memakai input desktop
+  40 px, font 13/20, label 12/18, helper 11/16, radius 11 px dan gap 14 px.
+  HP/perangkat sentuh memakai input 44 px/font 16; gap HP 12 px. Aturan
+  khusus modal Inbound kini hanya menyimpan presentasi/struktur uniknya.
+- Kontrol manual scan, perpindahan, peninjauan gate-out, pratinjau tagihan
+  dan peta mengikuti standar. Login PIN/workspace PDA memakai partial Blade
+  bersama yang dibuat melalui Artisan; checkbox/radio tetap 18 px dengan
+  target label 44 px. Binding, validasi, alur simpan, role, upload, autosize,
+  antrean/idempotensi PDA serta aturan stok/tagihan tidak diubah.
+- Build CSS admin dan empat suite frontend lulus; pengujian grafik import
+  diperbarui menjadi 23 modul. 81 tes fitur terkait lulus (567 assertion).
+  Pint dan diff-check lulus. Manifest lokal hanya memperbarui admin.css;
+  entry JS/peta lain serta aset lama tetap tersedia.
+- Browser QA dengan SQLite terpisah menyelesaikan 64 pemeriksaan/261 field:
+  login, seluruh 10 halaman create resource, lima tab Pengaturan, modal
+  Inbound/Generate Massal/Generate Invoice, drawer Tambah Cage, ketiga layar
+  scan, perpindahan, pratinjau billing, login PIN dan capture/laporan PDA.
+  Lebar desktop/390/320 px memverifikasi font dan radius seragam, tanpa
+  overflow/error JavaScript/respons 5xx. PIN login benar-benar diuji; capture
+  PDA hanya dibuka untuk inspeksi dan tidak disubmit. Data bisnis tidak
+  dibuat/diubah saat penyisiran. Database operasional tidak dipakai.
+- Bukti: /tmp/cold-global-forms-browser-results.json dan tangkapan layar
+  /tmp/cold-global-forms-{customers-create,outbound-orders-create,settings}.png.
+  Backup manifest/CSS: /tmp/cold-global-forms-backup/. Server QA dihentikan.
+  Belum commit/push/deploy ke server remote.
+
+
+## [x] Warna pill Status lebih terlihat — 21 Oktober 2026
+
+- Kolom status tabel memakai token semantik untuk latar amber Proses,
+  abu kehijauan Draft dan hijau Selesai yang lebih tegas. Selector dibatasi
+  pada badge kolom status; bubble jumlah tab tetap hijau lembut sebelumnya.
+  Ukuran, font, bentuk dan logika status tidak berubah.
+- Build CSS admin, empat suite frontend dan diff-check lulus. Browser QA
+  SQLite terpisah pada 1440/390/320 px memverifikasi warna, tidak ada
+  overflow/error JavaScript, dimensi pill identik dan bubble tab tidak
+  berubah. Kontras teks 5,92–6,24:1. Data contoh status hanya ditambahkan
+  di database QA; database operasional tidak dipakai.
+- Bukti: /tmp/cold-status-pills-{before,after}.json dan .png serta
+  /tmp/cold-status-pills-mobile.png. Manifest lokal hanya memperbarui
+  admin.css, backup /tmp/cold-status-pills-backup/. Server QA dihentikan
+  setelah pemeriksaan. Belum commit/push/deploy ke server remote.
+
+
+## [x] Drawer Inbound Kartu lembut dan alur tanpa pindah halaman — 21 Oktober 2026
+
+- Menerapkan pilihan Kartu lembut: Ringkasan selalu terbuka; Pengiriman,
+  Layanan tambahan, Cage dan Catatan waktu menjadi empat kartu berikon
+  yang awalnya tertutup. Drawer 620 px, label 12 px/nilai 13 px, kartu
+  radius 13 px/header 60 px, header/footer sticky serta target HP 44 px.
+- EditAction tetap memakai otorisasi dan field resource yang sama, tetapi
+  membuka drawer; Simpan dan Batal kembali ke detail tanpa redirect.
+  Validasi membuka section yang memiliki error. Status otomatis dari
+  cage tetap terkunci. Modal tambah sebelumnya tetap menampilkan layanan
+  tambahan langsung; layanan pada drawer edit kini dapat dilipat sesuai
+  pilihan pengguna terbaru.
+- Workspace penimbangan yang ada dimuat dalam kartu Cage. Tambah Cage,
+  detail cage dan label di konteks ini memakai drawer; tautan halaman
+  Inbound pada detail cage dihilangkan khusus konteks drawer. Jalur legacy
+  dan daftar Cage tetap memiliki perilaku sebelumnya. Pembaruan cage
+  menyegarkan ringkasan/status/jumlah pada drawer induk.
+- Tanda terima dan label mempunyai pratinjau drawer menggunakan template
+  cetak asli, tombol Cetak browser dan Unduh PDF tanpa navigasi SPA.
+  Logo filesystem disematkan untuk browser; jumlah salinan, berat inbound
+  dan peringatan identitas perusahaan tetap dipertahankan. Tidak mengubah
+  route PDF, skema database, layanan stok, aturan tare atau hak akses.
+- 146 tes fitur terkait lulus (819 assertion), termasuk edit Admin dan
+  Supervisor, validasi/batal, status cage otomatis, otorisasi, penimbangan,
+  detail/label serta route PDF. Tes pratinjau diulang setelah menambah
+  verifikasi logo dan lulus (12 assertion). Empat suite frontend, build
+  CSS admin, Pint dan diff-check lulus.
+- Browser aplikasi nyata dengan SQLite QA terpisah menguji buka/tutup
+  empat kartu, edit/simpan/batal, validasi layanan dalam kartu tertutup,
+  pembuatan cage dan refresh jumlah, detail cage/label, pratinjau tanda
+  terima, pemanggilan cetak serta unduh PDF. URL daftar tetap; pada
+  1440/1024/768/390/320 px tidak ada overflow/error JS/5xx dan footer
+  terlihat. Tombol cetak diperiksa dengan stub print browser; dialog
+  printer fisik tidak dijalankan. Database operasional tidak digunakan.
+- Bukti /tmp/cold-drawer-soft-browser-results.json dan tangkapan layar
+  /tmp/cold-drawer-soft-{desktop,mobile,receipt}.png. Manifest hanya
+  mengganti admin.css; backup /tmp/cold-drawer-soft-backup/. Server QA
+  dihentikan setelah pengujian. Belum commit/push/deploy ke server remote.
+
+
+## [x] Drawer Inbound melayang — 21 Oktober 2026
+
+- Drawer detail, edit, penimbangan, detail cage dan pratinjau dokumen pada
+  alur Inbound kini berjarak 16 px dari atas/kanan/bawah desktop dan 8 px
+  di HP. Keempat sudut membulat (22/18 px), ditambah bayangan lembut.
+  Tinggi/lebar menghitung ruang tepi dengan 100dvh; isi tetap dapat
+  digulir dan header/footer sticky berada di dalam drawer.
+- Perubahan dibatasi pada CSS drawer Inbound. Susunan Kartu lembut,
+  schema form, data, route, role dan logika simpan/cetak tetap.
+- Build CSS admin, empat suite frontend serta diff-check lulus. Browser
+  aplikasi nyata dengan SQLite QA terpisah menyelesaikan 35 pemeriksaan
+  pada 1440/1024/768/390/320 px (termasuk tinggi 568 px): detail, edit,
+  scroll form panjang, tanda terima, Tambah Cage, detail cage dan label.
+  Semua jarak/sudut sesuai; header/footer terlihat, tanpa overflow,
+  error JavaScript atau 5xx. Drawer bertumpuk dapat kembali ke order
+  dan Escape menutup drawer. Tidak menyimpan perubahan/data QA baru.
+- Bukti /tmp/cold-floating-drawer-browser-results.json dan tangkapan
+  layar /tmp/cold-floating-drawer-{1440,390}.png. Manifest lokal hanya
+  memperbarui admin.css; backup /tmp/cold-floating-drawer-backup/.
+  Server QA dihentikan. Belum commit/push/deploy ke server remote.
+
+
+## [x] Integrasi main terbaru sambil mempertahankan UI live — 21 Oktober 2026
+
+- Fetch origin/main c7d8a25 dan integrasi pada checkout terpisah. Memasukkan
+  validasi cage/penimbangan, akses tumpukan saat pindah, waktu gate-out,
+  kapasitas dan koordinat lokasi, penguatan antrean PDA, serta tombol
+  kembali peta 3D dan default 2D HP. Perintah pemetaan/penomoran lokasi
+  dan seeder ikut sebagai source tanpa dijalankan pada database live.
+  Tidak ada migration maupun perubahan dependency lockfile.
+- Konflik PROGRESS dan InboundPresentationTest digabung dengan menjaga
+  kedua sisi. Bubble hijau lembut, pill status, modal tambah, form rapat,
+  Kartu lembut serta drawer melayang tetap. Source UI hari ini identik
+  dengan snapshot, kecuali perbaikan ikon dropdown native upstream pada
+  silverline.css. Dokumentasi default peta diselaraskan. HEAD maju ke
+  c7d8a25; UI lokal tetap di working tree, tanpa commit atau push baru.
+- Candidate: 235 tes PHP lulus, 1 skipped (2.145 assertion), empat suite
+  frontend serta build seluruh entry Vite lulus. Dependency PHP/JS yang
+  ada dipakai read-only dengan autoload QA eksplisit ke candidate;
+  Three.js versi/integrity lockfile dipakai sementara khusus build.
+  Browser melewati 35 pemeriksaan drawer pada 1440–320 px serta peta
+  3D/tombol kembali/HP 2D, tanpa overflow/error JavaScript/5xx.
+- Deploy 30 source/test/dokumentasi (termasuk tiga file baru); aset lama
+  dipertahankan, manifest diperbarui atomik. Empat entry lain identik
+  hash-nya; admin.css hanya bertambah deklarasi ikon. Route/view cache
+  dibangun ulang; hanya PM2 cold-storage dan cold-storage-queue direstart.
+  Environment/config produksi tetap. Live /up/login HTTP 200 dan render
+  berautentikasi Inbound/Cage/Warehouse/Lokasi dalam transaksi rollback
+  HTTP 200. HTTP aset admin/peta/PDA cocok dengan build.
+- Snapshot read-only sebelum/sesudah deploy dan smoke membuktikan 22
+  tabel/1.960 record bisnis identik. Tidak menjalankan migration/seeder
+  atau penomoran ulang live. Backup dan bukti ada di
+  /tmp/cold-repo-integration-20261021/: local-before.patch/.tar.gz,
+  source-deploy-before.tar.gz, assets-before.tar.gz, promotion-plan.json,
+  preservation-report.json, related-tests-verified.log, frontend.log,
+  build.log, drawers-browser.log, map-browser.log, business-*.json dan
+  live-verification.json. Server QA dihentikan; artefak paket/build
+  sementara dibersihkan setelah publikasi. Disk server hampir penuh dan
+  sempat ENOSPC; PROGRESS dipulihkan penuh dari candidate terverifikasi
+  sebelum mencatat hasil akhir. Tidak membersihkan log/data project lain.
+
+
+## [x] Pembaruan rotasi peta 3D live — 21 Oktober 2026
+
+- Fetch dan fast-forward ke origin/main 13b8c12: hanya dua baris pada
+  resources/js/room-map.js, membatasi OrbitControls ke azimuth ±90°.
+  Kamera menampilkan depan dan samping tanpa berputar ke belakang.
+- Build khusus entry peta dengan Three.js sesuai lockfile; aset baru
+  room-map-CO2qH7ck.js dipublikasikan melalui manifest atomik. Entry
+  manifest lain, CSS peta, dan semua source UI lokal hari ini tetap identik.
+  Aset lama dipertahankan; tidak perlu restart proses atau perubahan DB.
+- Empat suite frontend dan git diff --check lulus. Browser menguji tujuh
+  sudut kamera termasuk di luar batas, tombol kembali, 3D desktop serta
+  2D HP 390 px; tanpa overflow/error JavaScript. Live /up/login/aset
+  HTTP 200, byte aset cocok dengan build; render berautentikasi Inbound,
+  Cage, Warehouse dan Lokasi HTTP 200 dalam transaksi rollback.
+- Backup source/manifest, hash preservasi dan bukti build/browser/live
+  disimpan di /tmp/cold-map-rotation-20261021/. Server QA dihentikan;
+  dependency build sementara dibersihkan. Tidak commit/push perubahan lokal.
+
+
+## [x] Penuntasan 17 revisi handover dan aktivasi HTTPS IP — 21 Oktober 2026
+
+- Pemilik mengizinkan seluruh kekurangan dibereskan, pemetaan lokasi
+  ditentukan implementor, kapasitas awal dalam rentang 10–12, dan akses
+  tetap melalui IP/port lama. Tidak commit/push perubahan lokal.
+- 81 lokasi dinormalisasi: 0 tanpa koordinat, 0 kode nonangka, seluruhnya
+  kapasitas awal 10. Titik numerik lama tetap; A/B dipetakan ke 1/2, grid
+  DMO1–DMO3 ditambahkan pada baris kosong Kamar 1–3 tanpa bentrok. Semua
+  barcode lama tetap menemukan ID yang sama. Cage/referensi/stok tidak
+  dipindah; eksekusi ulang menghasilkan 0 perubahan. Command pratinjau
+  locations:normalize-warehouse tersedia dan default tidak menulis.
+- Migration order_date_corrections menambah riwayat tanggal. Trait model
+  menolak koreksi mundur tanpa alasan atau oleh role selain Admin/
+  Supervisor aktif, mengunci order, dan menyimpan koreksi+audit dalam
+  transaksi. Form Inbound/Outbound meneruskan alasan; termasuk drawer
+  Inbound. Log Aktivitas menampilkan tanggal lama/baru, alasan dan aktor.
+  Opsi pelanggan pada drawer dimuat statis agar request Choices tidak
+  tertinggal sesudah validasi/tutup drawer; UI searchable dipertahankan.
+- pda:initialize-pins hanya mengisi PIN kosong pada Forklift aktif, tanpa
+  menyentuh PIN/password lama. Satu akun diinisialisasi; file penyerahan
+  privat storage/app/private/pda-pins-20261021.txt bermode 0600, tidak
+  dipublikasikan ke web/git. Pembuatan Forklift melalui form mewajibkan PIN.
+- Sertifikat IP Let’s Encrypt terbit memakai runtime Certbot 5.4 khusus
+  project. HTTPS tepercaya aktif di IP 151.245.85.180 port 8100; URL HTTP
+  lama 308 ke HTTPS. PHP hanya mendengarkan 127.0.0.1:18100 di belakang
+  nginx. APP_URL menjadi HTTPS dan SESSION_SECURE_COOKIE=true; nilai
+  environment lainnya dipertahankan. PM2 cold-storage dan queue online.
+- Timer coldstorage-ip-cert-renew berjalan setiap enam jam, hook menguji
+  dan reload nginx. Simulasi pembaruan sertifikat berhasil. Contoh nginx,
+  unit systemd dan PM2 disimpan di deploy/. Sertifikat/key/config ACME
+  berada di storage/app/private; tidak mengubah sertifikat host lain.
+- PDA meminta persistensi storage jika browser mendukung dan menampilkan
+  arahan HTTPS jika konteks tidak aman. Build hanya entry PDA, manifest
+  lain (termasuk admin.css dan room-map) identik; aset lama dipertahankan.
+- 277 tes PHP lulus (1.422 assertion), empat suite frontend dan build PDA
+  lulus. Sesudah stabilisasi dropdown, 31 tes form diulang dan lulus
+  (374 assertion). Browser QA membuktikan login PIN, scan offline, antrean
+  pulih setelah browser restart, receipt sengaja diputus lalu retry tanpa
+  duplikasi, alasan wajib, serta edit tetap pada drawer melayang tanpa
+  error JS. Tes lama format kamar/log diselaraskan dengan aturan upstream.
+- Browser live memverifikasi redirect HTTPS dengan pemeriksaan sertifikat
+  normal, secure context/Service Worker/randomUUID tersedia, login PIN,
+  jam server, worker offline aktif, peta HP 2D tanpa overflow, dan akses
+  invoice Forklift 403. Pengaman koreksi/audit diuji pada PostgreSQL dalam
+  transaksi rollback. Inbound/Cage/Warehouse/Lokasi HTTP 200.
+- Hash sebelum/sesudah membuktikan 15 tabel bisnis transaksi identik dan
+  558 source lain utuh. Hanya metadata lokasi, PIN operator, migration dan
+  log administratif yang berubah. Warna bubble/pill, form rapat, modal
+  tambah dan drawer melayang yang disetujui hari ini tetap.
+- Backup database-before.dump (0600), source-before.tar.gz, manifest dan
+  environment/config privat sebelum deploy, rencana pemetaan serta semua
+  bukti disimpan di /tmp/cold-handover-fixes-20261021/. Disk bersama sempat
+  penuh: cache npm sementara dan dependency duplikat release QA lama
+  dibersihkan; log Laravel September diarsipkan gzip sebelum rotasi,
+  tanpa menghapus transaksi. Server QA dihentikan setelah verifikasi.
+
+
+## [x] Samakan seluruh drawer dengan Inbound dan publikasi kode hari ini — 21 Oktober 2026
+
+- Permintaan pemilik: drawer Inbound menjadi patokan semua drawer, lalu
+  seluruh perubahan hari ini dipush ke Git. Aturan visual disatukan pada
+  resources/css/wms/patterns/drawers.css; termasuk wrapper, jarak tepi,
+  radius, ukuran, font, placeholder, kartu, pill dan footer. KentTable,
+  tabel manual dan detail Warehouse menyatakan ukuran 2xl yang sama.
+- Build khusus admin.css dan empat suite frontend lulus. 44 tes PHP
+  terkait drawer, Inbound, lokasi/peta, tema serta aset lulus (397
+  assertion). Sebanyak 40 pemeriksaan browser untuk 10 jenis drawer pada
+  1440/768/390/320 px lulus: dimensi, gap, font, footer dan overflow;
+  tanpa error JavaScript. Browser live juga menguji login PIN, worker
+  PDA, peta 2D HP, drawer cage Warehouse dan penolakan invoice Forklift.
+- Source terkait dipromosikan; manifest hanya mengganti admin.css, aset
+  lama dipertahankan. Cache Blade diperbarui. Inbound/Cage/Warehouse/
+  Lokasi live HTTP 200. Tidak ada migration atau perubahan data bisnis
+  pada penyamaan style ini. Backup/bukti: /tmp/cold-drawers-unify-20261021/.
+- Seluruh source/UI/perbaikan handover hari ini disiapkan pada branch
+  codex/handover-3-ui-2026-10-21, berdasarkan origin/main 13b8c12. Runtime
+  environment, sertifikat, PIN asli, database dan artefak build tetap
+  privat dan tidak dimasukkan ke commit.
+
+## [x] Detail dan Ubah langsung di drawer — 21 Oktober 2026
+
+- Permintaan pemilik: tidak membuka halaman detail tersendiri. Tombol
+  Halaman detail dihapus dari KentTable dan tabel manual. Ubah pada
+  resource membuka form pada drawer dengan schema, policy dan validasi
+  resource yang sama. Style melayang Inbound dan aset hari ini tetap.
+- Tautan Cage/Invoice/Inbound pada laporan, dashboard, Pick List, scan
+  putaway, peninjauan gate-out dan baris invoice membuka drawer bersama.
+  Riwayat pergerakan cage dan baris tagihan tersedia di dalam drawer;
+  perubahan baris invoice menyegarkan ringkasan nominal. Forklift hanya
+  menerima informasi stok operasional tanpa tarif atau akses invoice.
+- URL View/Edit lama dialihkan ke daftar dengan record yang sama langsung
+  terbuka dalam drawer. Drawer bookmark dipasang sebelum render, lalu
+  dibuka setelah modal Alpine tabel siap, agar tidak berlomba dengan
+  lazy loading. Halaman lama tidak dirender melalui URL tersebut.
+- Simpan Outbound tetap memakai OutboundOrderEditService, dengan snapshot
+  repeater sebelum Filament memuat ulang relasi; autosave repeater drawer
+  dinonaktifkan. Pengambilan terkonfirmasi tetap mengunci struktur, dan
+  perubahan pending membatalkan alokasi lama tanpa mengubah stok fisik.
+  Transisi invoice dan audit status tetap mengikuti hak akses.
+- 113 tes PHP lulus (985 assertion), termasuk simpan drawer, stale form
+  Outbound, akses role, relasi dan redirect lama. Enam alur browser QA
+  desktop/HP lulus tanpa error JavaScript. Live memverifikasi redirect
+  dan drawer HTTP 200 pada Customer, Cage, Inbound, Outbound dan Invoice
+  dalam transaksi rollback. Hash 15 tabel bisnis sebelum/sesudah identik.
+- Source dipromosikan, cache route/Blade diperbarui. Tidak ada perubahan
+  migration, data transaksi atau manifest aset pada revisi ini. Backup
+  source/cache route dan bukti QA ada di /tmp/cold-detail-drawers-20261021/.
+  Dependency vendor duplikat pada tiga salinan QA lama diganti symlink
+  ke dependency project yang identik untuk memulihkan ruang disk; source
+  backup, database dan dependency live dipertahankan.
+
+## [x] Warna status dan hierarki kartu perhatian sesuai mockup — 21 Oktober 2026
+
+- Pemilik menyetujui mockup: alas empat kolom tetap hijau lembut, pill
+  Expired/Damaged merah, Hold amber, Segera expiry oranye dan Belum lunas
+  biru dengan teks semibold serta border halus. Judul/kode/pelanggan dan
+  nominal diberi hierarki bobot; nominal tetap hijau gelap.
+- Tanggal expired/tempo lewat merah, expiry/tempo dalam tujuh hari oranye.
+  Tanggal masuk tetap netral. Tanggal memakai elemen time dengan datetime
+  ISO; status dan tanggal tetap dibaca dari data, tanpa perubahan query.
+- 21 tes terkait lulus (126 assertion), empat suite frontend lulus.
+  Browser pada 1440/768/390/320 px memverifikasi warna aktual, bobot teks,
+  tidak ada overflow, dan kartu tetap membuka drawer tanpa navigasi/error
+  JavaScript. Tes widget lama diperbarui mengikuti alur drawer yang sudah
+  disetujui, menggantikan ekspektasi tautan halaman detail.
+- Build hanya admin.css; entry aset lain identik, aset lama dipertahankan.
+  Cache Blade diperbarui. Tidak ada perubahan data bisnis/migration.
+  Backup source/manifest, screenshot dan bukti QA disimpan pada
+  /tmp/cold-attention-colors-20261021/.
+
+## [x] Terapkan palet grafik Forest & Clay vibrant — 21 Oktober 2026
+
+- Pemilik memilih opsi 3 dari Site preview. Grafik Aktivitas Gudang dan
+  Arus Barang kini memakai batang masuk hijau #259465, keluar terracotta
+  #D8663E, garis cage #074E37, pick #9D3B21 dan selisih #315F4D.
+- Titik garis menetapkan pointBackgroundColor/pointBorderColor secara
+  eksplisit agar warna bawaan primary Filament tidak membuat legenda
+  semua seri tampak hijau. Status cage memakai amber, hijau hutan,
+  terracotta, dan jade; status invoice abu netral, amber, hijau hutan.
+  Ringkasan invoice Home dan doughnut Invoicing memakai palet yang sama.
+- 31 tes terkait lulus (132 assertion), empat suite frontend lulus.
+  Browser memeriksa tiga grafik Chart.js asli, warna titik/legenda,
+  ringkasan invoice, interaksi status serta empat ukuran layar tanpa
+  overflow atau error JavaScript. Grafik di bawah layar digulir agar
+  inisialisasi chart yang menunggu visibilitas ikut diuji.
+- Hanya admin.css dibangun ulang; entry aset lain identik dan aset lama
+  dipertahankan. Source dipromosikan dan cache Blade diperbarui. Query,
+  angka, filter periode, layout, serta warna kartu perhatian sebelumnya
+  tetap. Tidak ada migration atau perubahan data bisnis. Backup/bukti:
+  /tmp/kent-palette3-apply-20261021/.
+
+## [x] Pengingat gate-out memakai tabel rapat — 21 Oktober 2026
+
+- Pilihan pemilik: konsep 1, dengan warna amber/teks/border dan tautan
+  hijau yang sudah live. Isi dibagi menjadi Cage, Pelanggan, Order,
+  Diambil; padding header, baris dan footer dipadatkan. Pada HP data
+  mengalir dua kolom tanpa scroll horizontal.
+- Default tertutup, klik/Escape, jumlah total, lima pengambilan tertua,
+  polling, peringatan invoice dan tujuan tautan tetap menggunakan alur lama.
+- 12 tes terkait lulus (63 assertion). Browser QA SQLite terisolasi
+  memeriksa ukuran 1440/768/390/320, buka/tutup dan Escape tanpa overflow
+  atau error JavaScript. Hanya admin.css dibangun, cache Blade diperbarui;
+  tidak ada perubahan data bisnis. Bukti/backup: /tmp/cold-gateout-compact-20261021/.
+
+## [x] Rapikan pengingat gate-out dan preview peletakan — 21 Oktober 2026
+
+- Header kolom pengingat Home disembunyikan secara visual; label semantik
+  tetap tersedia. Setiap waktu diambil memiliki panah menuju menu
+  Konfirmasi Keluar Gudang. Warna peringatan live dipertahankan.
+- Tiga tes widget lulus (15 assertion), CSS admin dibangun dan Blade dicache.
+- Mockup terpisah berisi tiga konsep Konfirmasi Peletakan desktop/mobile:
+  langkah terpandu, meja kerja, kartu tugas. Kamera/input manual serta foto
+  unggahan/contoh tersedia sebagai simulasi; foto bukti ditandai usulan
+  tambahan. Enam alur konsep × ukuran lolos browser QA. Belum mengubah
+  alur peletakan produksi; menunggu pilihan pemilik.
+
+## [x] Peletakan desktop konsep 2 / mobile gabungan 2+3 — 21 Oktober 2026
+
+- Desain preview disetujui pemilik: antrean desktop di kiri dan area kerja
+  di kanan; mobile memakai header hijau dengan kartu mengambang dan
+  antrean tertutup yang dapat dibuka. Jarak/input/lokasi lebih ringkas.
+- Opsi kamera serta galeri langsung terlihat pada Peletakan melalui prop
+  fallbackExpanded; default halaman scanner lain tetap tertutup. Decoder,
+  lifecycle kamera, scan HID/manual, simpan lokasi saran, alasan override,
+  antrean offline dan riwayat tetap memakai implementasi lama. Tombol kode
+  cage di antrean memanggil scan yang sama, tanpa melewati validasi.
+- 24 tes terkait lulus (93 assertion); empat suite frontend lulus.
+  Dua assertion lama yang masih meminta URL detail disesuaikan dengan
+  drawer yang sudah diterapkan sebelumnya. Asset graph mencakup stylesheet
+  baru yang dibatasi pada Peletakan.
+- Browser aplikasi QA SQLite memeriksa 1440/900/768/390/320, scan cage,
+  lokasi, opsi kamera/galeri, posisi antrean desktop dan toggle mobile,
+  tanpa overflow/error JavaScript. Build hanya admin.css, cache Blade
+  diperbarui. Tidak ada migration atau perubahan data bisnis live.
+  Backup/screenshot: /tmp/kent-putaway-live-20261021/.
+
+## [x] Riwayat peletakan bertahan setelah navigasi — 21 Oktober 2026
+
+- Penyebab: recentPutaways sebelumnya Collection pada instance Livewire,
+  selalu kosong pada mount baru. Kini computed history membaca 50 log
+  putaway.scan terakhir milik akun login, terurut waktu/id terbaru.
+- Peletakan baru menyimpan snapshot kode cage, lokasi, serta alasan dalam
+  metadata log pada transaksi peletakan yang sama. Riwayat tidak berubah
+  ketika cage dipindahkan kemudian. Log lama tetap tampil; lokasi yang
+  dulu tidak direkam diberi tanda —, tanpa menebak lokasi historis.
+- Judul menjadi Riwayat Peletakan Saya, lengkap tanggal/jam dan drawer
+  cage. Riwayat pengguna lain tidak ikut ditampilkan.
+- 52 tes terkait lulus (265 assertion), termasuk mount baru, snapshot
+  setelah cage berpindah, isolasi akun, dan log legacy. Browser SQLite QA
+  membuat peletakan, berpindah Home, kembali, lalu reload: catatan tetap
+  terlihat tanpa error JS. Smoke render live 200.
+- Database dicadangkan; migration nullable metadata saja dijalankan,
+  tanpa mengubah status/lokasi cage live. Cache Blade diperbarui.
+  Backup/bukti: /tmp/kent-putaway-history-20261021/.
+
+## [x] Daftar Cage mengikuti style Inbound — 21 Oktober 2026
+
+- Kartu statistik diganti tab status dengan bubble hijau lembut memakai
+  komponen tab Inbound yang sama. Jumlah mengikuti pencarian/filter,
+  independen dari status terpilih; pagination dan drawer tetap.
+- Toolbar langsung berurutan: pencarian, lokasi, level tumpukan,
+  kalender tanggal masuk, Reset. Pilihan lokasi dari master lokasi dan
+  level dari nilai stack_position yang tercatat. Filter lama untuk link
+  perhatian/customer/inbound tetap didukung; Reset membersihkan semuanya,
+  pencarian dan status lalu kembali ke halaman pertama.
+- Desktop satu baris; tablet/mobile menyesuaikan lebar. Kalender mobile
+  mendapat lebar penuh agar tanggal tidak terpotong. Toolbar filter popup
+  bawaan disembunyikan, gaya tabel/warna tetap mengikuti Inbound.
+- 16 tes CageResource lulus (120 assertion), termasuk kombinasi filter,
+  tanggal invalid, Reset dan status. Empat suite frontend lulus. Browser
+  1440/900/768/390/320 memeriksa enam tab, urutan filter, pencarian/tanggal,
+  Reset tanpa overflow atau error JS. Hanya admin.css dibangun; cache
+  Blade diperbarui. Tidak ada migration/perubahan data bisnis.
+  Bukti/backup: /tmp/kent-cage-list-20261021/.
+
+## [x] Avatar memakai satu inisial nama — 21 Oktober 2026
+
+- Inisial topbar sebelumnya mengambil huruf pertama dari dua kata,
+  sehingga nama seperti Supervisor (Admin) menghasilkan S(. Kini cukup
+  satu karakter pertama nama, uppercase dan mendukung Unicode.
+- Nama/role dropdown serta avatar foto tetap. Empat contoh nama dicek,
+  termasuk spasi awal dan huruf beraksen; cache Blade diperbarui.
+
+## [x] Sidebar terbuka lebih sempit — 22 Oktober 2026
+
+- Lebar expanded desktop/mobile turun 240px → 208px (13rem). Logo
+  menjadi 88px, ruang brand dan jarak menu disesuaikan. Rail tertutup
+  tetap 94px, toggle dan navigasi tetap menggunakan state Filament.
+- Browser QA memeriksa lebar 208px pada viewport 1440/1024/390,
+  buka/tutup dan rail 94px tanpa overflow. Empat suite frontend lulus.
+  Hanya admin.css dibangun, cache Blade diperbarui. Tidak ada migration
+  atau perubahan data bisnis. Bukti/backup: /tmp/kent-sidebar-compact-20261022/.
+
+## [x] Deploy drawer Inbound gabungan 2+3 — 22 Oktober 2026
+
+- Pilihan pemilik dari Site: header hijau lembut dengan status di samping
+  nomor order, ringkasan pelanggan dan tiga fakta ringkas. Bagian bawah
+  berupa accordion ber-preview dengan border tipis, gutter 14px/10px,
+  dokumen terbuka awal; layanan, cage dan waktu tertutup.
+- Footer: Cetak kuning, Ubah hijau, trash merah tanpa label panjang.
+  Konfirmasi dan proteksi GuardedDelete, otorisasi, alur edit serta cetak
+  tetap memakai action yang sama. Field detail dua kolom termasuk mobile.
+- 27 tes terkait lulus (360 assertion); empat suite frontend lulus.
+  Browser QA SQLite pada 1440/768/390/320 memeriksa render heading,
+  ringkasan, posisi drawer di dalam viewport, warna tombol dan konfirmasi
+  hapus tanpa mengeksekusi penghapusan; tidak ada error JavaScript.
+- Build hanya admin.css, cache Blade diperbarui. Tidak ada migration atau
+  perubahan data bisnis live. Backup/bukti: /tmp/kent-drawer-live-20261022/.
+
+## [x] Koreksi gutter dan isi Cage drawer agar sesuai mockup — 22 Oktober 2026
+
+- Padding form generik sebelumnya lebih spesifik dari aturan drawer.
+  Override kini memakai scope modal dan hybrid: gutter isi 10px, header
+  14px, section content 10px dan jarak accordion 8px.
+- RelationManager saat inDrawer memakai tiga kolom Cage/SKU+dus, Lokasi,
+  Status. Judul besar Hasil Penimbangan dan uraian total dihapus hanya
+  dari drawer. Tambah Cage tetap tersedia lebih kecil; klik baris tetap
+  membuka detail dan cetak label. Pagination aktif bila lebih dari 10 cage.
+- Lebar minimum tabel halaman penuh dihapus pada tabel cage di drawer;
+  kolom memakai lebar proporsional agar ketiganya terbaca di mobile.
+- 14 tes terkait lulus (208 assertion), empat suite frontend lulus.
+  Browser memeriksa 1440/390/320: gutter computed 10px, tiga kolom,
+  tanpa judul/pagination berulang untuk order kecil, tombol Tambah Cage,
+  tidak ada error JS. Pembulatan layout 320px ditoleransi sampai 1px.
+  Build hanya admin.css, cache Blade diperbarui; data bisnis tidak diubah.
+  Bukti/backup: /tmp/kent-drawer-density-20261022/.
+
+## [x] Cage dalam order: preview minimal, tambah hanya mode edit — 22 Oktober 2026
+
+- Preview mengganti RelationManager tabel dengan daftar tanpa header kolom,
+  tombol tambah, atau pagination. Setiap baris menampilkan kode/SKU/dus,
+  lokasi dan status; klik membuka drawer detail cage yang terotorisasi.
+- Edit memiliki bagian Cage dalam order dengan tombol Tambah Cage.
+  Action terdaftar sebagai anak action edit pada drawer induk, memakai
+  InboundCageForm serta CreateInboundCage yang sama. Context edit dan hak
+  canEdit diperiksa sebelum action tampil/dijalankan. Save cage kembali
+  ke edit; event memperbarui ringkasan order. Form induk tidak bersarang
+  dengan komponen Livewire RelationManager baru.
+- 27 tes lulus (304 assertion), termasuk preview tanpa akses tambah,
+  penambahan nyata pada SQLite lalu kembali ke edit, berat bersih,
+  dan regression CageResource. Empat suite frontend lulus.
+- Browser QA 1440/390/320 memeriksa preview list-only, drawer detail cage,
+  edit, tombol tambah dan form asli. Build admin.css dan cache Blade
+  diperbarui; tidak ada migration atau perubahan data bisnis live.
+  Backup/bukti: /tmp/kent-cage-modes-live-20261022/.
+
+## [x] Format cage lebih rapat: SKU · dus · lokasi — 22 Oktober 2026
+
+- Baris atas tetap kode cage; baris bawah menjadi SKU · jumlah dus masuk ·
+  lokasi (lokasi ditebalkan). Status tetap di sisi paling kanan. Padding
+  baris turun 13px → 9px dan gap antarteks 4px → 2px. Berlaku preview/edit.
+- Sesuai arahan terakhir bahwa detail cage tidak perlu dibuka dari sini,
+  baris menjadi informasi statis. Tambah Cage tetap hanya pada edit.
+- Browser QA 1440/390/320 memeriksa format, tanpa overflow/error JS,
+  preview tanpa aksi tambah dan form Tambah Cage pada edit tetap terbuka.
+  Empat suite frontend lulus. Hanya CSS admin/Blade diperbarui; data bisnis
+  tidak diubah. Bukti/backup: /tmp/kent-cage-inline-20261022/.
+
+## [x] Drawer tanda terima: header hijau dan footer berwarna — 22 Oktober 2026
+
+- Header hijau lembut mengikuti drawer inbound. Unduh (biru), Cetak
+  (oranye), Kembali (hijau) dipindahkan ke satu footer tetap, tanpa tombol
+  duplikat di atas dokumen. Preview label cage tetap memakai kontrol lama.
+- PDF dan isi cetak tetap sama; Kembali membuka kembali drawer order.
+- 14 tes / 200 assertions lulus pada SQLite terisolasi; empat suite frontend
+  lulus. Browser 1440/390/320 memeriksa header, urutan footer, fungsi cetak,
+  kembali ke order dan tanpa overflow. Asset admin dan cache Blade diperbarui.
+- Backup dan bukti: /tmp/kent-receipt-drawer-20261022/.
+
+## [x] Kolom Tujuan outbound rata kiri — 22 Oktober 2026
+
+- Isi tujuan rata kiri; bagian kota sebelum pemisah ditampilkan tebal,
+  contoh Surabaya - Modern Trade. Deskripsi tetap normal dan bisa wrap.
+  Teks di-escape sebelum markup tebal agar input tetap aman.
+- OutboundPresentationTest: 4 tes / 31 assertions pada SQLite terisolasi.
+  Tidak ada perubahan data bisnis atau format dokumen cetak.
+
+## [x] Pick List langsung menampilkan antrean order — 22 Oktober 2026
+
+- Antrean berpaginasi langsung terisi saat dibuka, dengan tab Semua,
+  Perlu Alokasi, Siap Diambil, Sedang Diambil, Selesai; pencarian order/
+  pelanggan, tanggal kirim dan Reset. Filter tetap tersimpan saat drawer
+  ditutup. Jumlah dus rencana memakai konversi kg/ton yang dibulatkan ke dus.
+- Order dibuka lewat floating drawer dengan header hijau, ringkasan dan
+  daftar cage ringkas. Rincian FIFO/expiry/berat, peringatan, Ganti Cage dan
+  penanganan kendala PDA tetap tersedia. Link ?outboundOrderId tetap membuka
+  order terkait. Generate/Perbarui Alokasi memakai FifoService asli.
+- Tahap antrean dihitung dari cakupan tiap baris SKU, actual dus untuk pick
+  terkonfirmasi, klaim PDA dan progres pick. Kekurangan pada satu SKU tidak
+  tertutup kelebihan SKU lain; cage yang dipakai beberapa baris dihitung sekali.
+  Selesai di sini berarti pengambilan lengkap, bukan konfirmasi keluar gudang.
+- 162 tes / 356 assertions lulus pada SQLite terisolasi (FIFO, PDA, role,
+  presentasi, pagination/filter, lifecycle antrean dan shortage). Browser QA
+  1440/390/320: antrean, drawer, kembali, cari/reset tanpa error JS/overflow;
+  Generate nyata dan form Ganti Cage diuji hanya pada data SQLite QA.
+- PostgreSQL live melalui GET read-only berhasil menampilkan antrean (200).
+  CSS admin/Blade diperbarui; tanpa migration/perubahan data bisnis live.
+  Backup dan bukti: /tmp/kent-pick-queue-20261022/.

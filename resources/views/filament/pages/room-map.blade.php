@@ -70,7 +70,7 @@
         </wms-room-map>
         <noscript><p>Peta interaktif memerlukan JavaScript.</p></noscript>
     </div>
-    <x-filament::modal id="room-location-detail" slide-over width="lg" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class'=>'wms-record-detail-drawer'])">
+    <x-filament::modal id="room-location-detail" slide-over width="2xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class'=>'wms-record-detail-drawer'])">
         <x-slot name="heading">{{ $this->selectedCage?->cage_id ?? $this->selectedLocation?->kode ?? 'Detail lokasi' }}</x-slot>
         @if($this->selectedCageId)
             @if($cage = $this->selectedCage)
@@ -92,6 +92,6 @@
         @elseif($this->selectedLocation)
             <p>Urutan cage dari paling atas. Level 1 adalah cage paling bawah, di lantai; level berikutnya berada di atasnya.</p><ol class="wms-floor-stack">@forelse($this->selectedLocation->occupyingCages as $cage)<li><strong>{{ $cage->cage_id }}</strong><span>Tumpukan {{ $cage->stack_position ?? '—' }}{{ $cage->stack_position === 1 ? ' (di lantai)' : '' }} · {{ $cage->status->value }}</span><span>{{ $cage->cageAsset?->palletType?->nama ?? 'Jenis belum tercatat' }}</span><span>{{ $cage->product?->kode }} · {{ $cage->jumlah_dus_sisa }} dus</span><span>{{ $cage->customer?->nama }}</span></li>@empty<li>Titik ini kosong.</li>@endforelse</ol>
         @endif
-        <x-slot name="footer"><x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: 'room-location-detail' })">Tutup</x-filament::button></x-slot>
+        <x-slot name="footer"><div class="fi-modal-footer-actions"><x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: 'room-location-detail' })">Tutup</x-filament::button></div></x-slot>
     </x-filament::modal>
 </x-filament-panels::page>

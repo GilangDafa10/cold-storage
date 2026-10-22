@@ -31,6 +31,7 @@ class UserResourceTest extends TestCase
                 'email' => 'driver1@getcore.id',
                 'role' => UserRole::FORKLIFT_DRIVER->value,
                 'password' => 'rahasia123',
+                'pda_pin' => '428615',
             ])
             ->call('create')
             ->assertHasNoFormErrors();
@@ -39,6 +40,16 @@ class UserResourceTest extends TestCase
         $this->assertNotNull($user);
         $this->assertSame(UserRole::FORKLIFT_DRIVER, $user->role);
         $this->assertTrue(Hash::check('rahasia123', $user->password));
+        $this->assertTrue(Hash::check('428615', $user->pda_pin));
+    }
+
+    public function test_forklift_creation_requires_a_personal_pin(): void
+    {
+        Livewire::test(CreateUser::class)->fillForm([
+            'name' => 'Driver Baru', 'username' => 'driverbaru',
+            'role' => UserRole::FORKLIFT_DRIVER->value, 'password' => 'password-uji',
+        ])->call('create')->assertHasFormErrors(['pda_pin' => 'required']);
+        $this->assertDatabaseMissing('users', ['username' => 'driverbaru']);
     }
 
     public function test_editing_user_without_password_keeps_old_password(): void

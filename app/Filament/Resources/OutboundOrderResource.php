@@ -6,6 +6,7 @@ use App\Filament\Pages\PickList;
 use App\Filament\Resources\OutboundOrderResource\Pages;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Filament\Support\GuardedDelete;
+use App\Filament\Support\OrderDateCorrectionFields;
 use App\Models\OutboundOrder;
 use App\Models\Product;
 use Filament\Forms;
@@ -16,6 +17,7 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\HtmlString;
 
 class OutboundOrderResource extends Resource
 {
@@ -71,7 +73,7 @@ class OutboundOrderResource extends Resource
         return ['no', 'tujuan', 'no_kendaraan'];
     }
 
-    public static function form(Form $form): Form
+    public static function form(Form $form, bool $drawer = false): Form
     {
         return $form
             ->schema([
@@ -96,6 +98,7 @@ class OutboundOrderResource extends Resource
                             ->label('Tanggal')
                             ->required()
                             ->default(now()),
+                        OrderDateCorrectionFields::reason(),
                         Forms\Components\TextInput::make('tujuan')
                             ->label('Tujuan')
                             ->maxLength(255),
@@ -147,6 +150,8 @@ class OutboundOrderResource extends Resource
                             ->columnSpanFull()
                             ->label('Baris SKU')
                             ->relationship()
+                            // Drawer saves run through the locked order service, never repeater autosave.
+                            ->when($drawer, fn ($field) => $field->saveRelationshipsUsing(fn () => null))
                             ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
                             ->schema([
                                 // Review 2 Y7 (2026-09-07): dulu cuma tampil kode
@@ -212,7 +217,13 @@ class OutboundOrderResource extends Resource
                     ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('tujuan')
-                    ->limit(32)
+                    ->alignLeft()
+                    ->wrap()
+                    ->formatStateUsing(function (?string $state): HtmlString {
+                        $parts = preg_split('/\s+[-–—]\s+/u', $state ?? '', 2);
+
+                        return new HtmlString('<strong>'.e($parts[0]).'</strong>'.(isset($parts[1]) ? ' - '.e($parts[1]) : ''));
+                    })
                     ->tooltip(fn (OutboundOrder $record): ?string => $record->tujuan)
                     ->toggleable()
                     ->searchable(),

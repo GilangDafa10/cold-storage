@@ -84,15 +84,8 @@ class InvoiceStatusChartWidget extends ChartWidget
             'datasets' => [
                 [
                     'data' => [$counts['draft'], $counts['terbit'], $counts['lunas']],
-                    // Rebrand (2026-09-03): konsisten dengan warna badge
-                    // status yang sama di InvoiceResource (draft=gray,
-                    // terbit=warning/amber, lunas=success/green) -- Slate
-                    // 400 & Emerald 500, sama persis dengan 'gray'/'success'
-                    // baru di AdminPanelProvider::colors(), bukan hex
-                    // terpisah yang bisa lupa diupdate lagi kalau
-                    // palet ganti lagi ke depannya. Amber (terbit) tidak
-                    // berubah dari sebelumnya.
-                    'backgroundColor' => ['#94A3B8', '#F59E0B', '#10B981'],
+                    // Match the Forest & Clay invoice summary on Home.
+                    'backgroundColor' => ['#8D968F', '#D2931F', '#12653F'],
                     'borderColor' => '#FAFBFC',
                     'borderWidth' => 2,
                     'hoverOffset' => 6,

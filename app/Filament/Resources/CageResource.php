@@ -9,7 +9,10 @@ use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Location;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Form;
+use Filament\Infolists\Components\Livewire;
 use Filament\Infolists\Components\Section as InfolistSection;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
@@ -85,7 +88,7 @@ class CageResource extends Resource
         return $form->schema([]);
     }
 
-    public static function infolist(Infolist $infolist): Infolist
+    public static function infolist(Infolist $infolist, bool $linkInbound = true): Infolist
     {
         return $infolist
             ->schema([
@@ -137,10 +140,11 @@ class CageResource extends Resource
                     ->schema([
                         TextEntry::make('inboundOrder.no')
                             ->label('No. Inbound Order')
-                            ->url(fn (Cage $record) => $record->inbound_id
-                                ? InboundOrderResource::getUrl('edit', ['record' => $record->inbound_id])
-                                : null)
-                            ->openUrlInNewTab(),
+                            ->extraAttributes(fn (Cage $record): array => $linkInbound && $record->inbound_id ? [
+                                'x-on:click' => "\$dispatch('open-record-drawer', { kind: 'inbound', id: ".(int) $record->inbound_id.' })',
+                                'x-on:keydown.enter.prevent' => "\$dispatch('open-record-drawer', { kind: 'inbound', id: ".(int) $record->inbound_id.' })',
+                                'role' => 'button', 'tabindex' => 0,
+                            ] : []),
                         TextEntry::make('location.kode')->label('Lokasi Tercatat')->placeholder(fn (Cage $record) => match ($record->status) {
                             CageStatus::PENDING => '— (menunggu peletakan)',
                             CageStatus::OUT => '— (sudah keluar)',
@@ -151,12 +155,23 @@ class CageResource extends Resource
                         TextEntry::make('tgl_keluar')->label('Tanggal Keluar')->date('d/m/Y')->placeholder('— (masih di gudang)'),
                         TextEntry::make('expiry_date')->label('Tanggal Kedaluwarsa')->date('d/m/Y')->placeholder('—'),
                     ])->columns(['default' => 1, 'md' => 3]),
+                InfolistSection::make('Riwayat pergerakan')->icon('heroicon-o-arrows-right-left')
+                    ->collapsible()->collapsed()->columnSpanFull()
+                    ->schema([
+                        Livewire::make(StockMovementsRelationManager::class, fn (Cage $record): array => [
+                            'ownerRecord' => $record, 'pageClass' => Pages\ViewCage::class,
+                        ])->key(fn (Cage $record): string => 'cage-drawer-movements-'.$record->id),
+                    ]),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->header(fn () => view('filament.tables.cage-filters'))
+            ->searchable(false)
+            ->deferFilters(false)
+            ->hiddenFilterIndicators()
             ->emptyStateHeading('Tidak ada cage sesuai pilihan')
             ->emptyStateDescription('Ubah pencarian atau filter untuk melihat catatan cage lainnya.')
             ->emptyStateIcon('heroicon-o-archive-box')
@@ -223,6 +238,21 @@ class CageResource extends Resource
                     }),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('location_id')
+                    ->label('Lokasi')
+                    ->options(fn () => Location::orderBy('kode')->pluck('kode', 'id')),
+                Tables\Filters\SelectFilter::make('stack_position')
+                    ->label('Level Tumpukan')
+                    ->options(fn () => Cage::whereNotNull('stack_position')->distinct()->orderBy('stack_position')
+                        ->pluck('stack_position')->mapWithKeys(fn ($level) => [$level => 'Level '.$level])->all()),
+                Tables\Filters\Filter::make('tgl_masuk')
+                    ->form([DatePicker::make('value')->label('Tanggal Masuk')])
+                    ->query(function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+                        $date = is_string($value) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+
+                        return $date && $date->format('Y-m-d') === $value ? $query->whereDate('tgl_masuk', $value) : $query;
+                    }),
                 Tables\Filters\SelectFilter::make('attention')
                     ->label('Perlu Perhatian')
                     ->options([

@@ -1,7 +1,7 @@
 @php($detailId = 'table-row-detail-'.\Illuminate\Support\Str::uuid())
 <div
     x-data="{
-        entries: [], link: null, modalId: @js($detailId),
+        entries: [], modalId: @js($detailId),
         openRow(row) {
             if (row.querySelectorAll(':scope > td').length < 2) return;
             const table = row.closest('table');
@@ -10,7 +10,6 @@
                 label: headers[index]?.innerText.trim() || 'Informasi',
                 value: cell.innerText.trim() || '—',
             }));
-            this.link = row.querySelector('a[href]')?.href || null;
             this.$dispatch('open-modal', { id: this.modalId });
         }
     }"
@@ -25,7 +24,7 @@
     "
 >
     <div x-ref="content">{{ $slot }}</div>
-    <x-filament::modal :id="$detailId" heading="Detail data" slide-over width="lg" sticky-header sticky-footer class="wms-manual-detail" :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer'])">
+    <x-filament::modal :id="$detailId" heading="Detail data" slide-over width="2xl" sticky-header sticky-footer class="wms-manual-detail" :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer'])">
         <dl class="wms-manual-detail-fields">
             <template x-for="(entry, index) in entries" :key="index">
                 <div><dt x-text="entry.label"></dt><dd x-text="entry.value"></dd></div>
@@ -33,7 +32,6 @@
         </dl>
         <x-slot name="footer">
             <div class="fi-modal-footer-actions">
-                <x-filament::button tag="a" x-show="link" x-bind:href="link" target="_blank" rel="noopener">Halaman detail</x-filament::button>
                 <x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: modalId })">Tutup</x-filament::button>
             </div>
         </x-slot>

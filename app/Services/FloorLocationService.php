@@ -20,12 +20,12 @@ class FloorLocationService
         return max((int) $cages->max('stack_position'), $cages->count()) + 1;
     }
 
-    public function place(int $cageId, int $locationId, User $user): Cage
+    public function place(int $cageId, int $locationId, User $user, ?string $reason = null): Cage
     {
         abort_unless($user->role->canScanPutaway(), 403);
         $customerId = Cage::findOrFail($cageId)->customer_id;
 
-        return app(StockReservationService::class)->run($customerId, function () use ($cageId, $locationId) {
+        return app(StockReservationService::class)->run($customerId, function () use ($cageId, $locationId, $reason) {
             $location = Location::whereKey($locationId)->lockForUpdate()->firstOrFail();
             $cage = Cage::whereKey($cageId)->lockForUpdate()->firstOrFail();
             if ($cage->status !== CageStatus::PENDING) {
@@ -37,7 +37,11 @@ class FloorLocationService
             $cage->update(['status' => CageStatus::STORED, 'location_id' => $location->id, 'stack_position' => $this->nextPosition($location), 'placed_at' => now()]);
             app(CageCodeGenerator::class)->assign($cage);
             $cage->inboundOrder?->syncStatusFromCages();
-            ActivityLogger::record('putaway.scan', 'cages', $cage->id);
+            ActivityLogger::record('putaway.scan', 'cages', $cage->id, [
+                'cage_code' => $cage->cage_id,
+                'location_code' => $location->kode,
+                'reason' => $reason,
+            ]);
 
             return $cage->fresh();
         });

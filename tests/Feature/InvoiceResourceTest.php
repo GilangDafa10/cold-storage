@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
-use App\Filament\Resources\CageResource;
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
 use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
@@ -107,7 +106,9 @@ class InvoiceResourceTest extends TestCase
             ->assertTableColumnStateSet('cage', 'CG-TEST-1', $line);
 
         $html = $component->html();
-        $this->assertStringContainsString(CageResource::getUrl('view', ['record' => $cage]), $html);
+        $this->assertNull($component->instance()->getTable()->getColumn('cage')->record($line)->getUrl());
+        $component->call('callTableColumnAction', 'cage', (string) $line->id)
+            ->assertDispatched('open-record-drawer', kind: 'cage', id: $cage->id);
     }
 
     public function test_manual_line_shows_no_cage_link(): void
@@ -345,7 +346,7 @@ class InvoiceResourceTest extends TestCase
         // Optional columns remain available in the row detail drawer.
         Livewire::test(ListInvoices::class)
             ->mountTableAction('recordDetails', $invoice)
-            ->assertSee('Periode Transaksi');
+            ->assertSee('Periode Awal')->assertSee('Periode Akhir');
     }
 
     /**

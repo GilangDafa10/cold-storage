@@ -5,7 +5,6 @@ namespace App\Filament\Pages;
 use App\CageStatus;
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Exports\CageExporter;
-use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\Location;
@@ -235,7 +234,7 @@ class LaporanStockByLocation extends Page implements HasTable
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
                     ->color('gray')
-                    ->url(fn (Cage $record) => CageResource::getUrl('view', ['record' => $record])),
+                    ->action(fn (Cage $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->id)),
             ])
             ->defaultSort('tgl_masuk');
     }
