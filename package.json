@@ -17,6 +17,7 @@
         "vite": "^7.0.7"
     },
     "dependencies": {
+        "@zxing/library": "0.21.3",
         "three": "^0.186.1"
     }
 }

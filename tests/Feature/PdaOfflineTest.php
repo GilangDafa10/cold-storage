@@ -178,6 +178,26 @@ class PdaOfflineTest extends TestCase
         $r = $this->get('/cold-storage/pda/sw.js')->assertOk();
         $this->assertStringContainsString('/cold-storage/pda/', $r->getContent());
         $this->assertStringNotContainsString('Customer rahasia', $r->getContent());
-        $this->get('/cold-storage/pda/workspace')->assertOk()->assertSee('Mode PDA / Offline')->assertDontSee('Customer rahasia');
+        $this->get('/cold-storage/pda/workspace')->assertOk()->assertSee('Forklift Workspace')->assertSee('data-forklift="true"', false)->assertDontSee('Customer rahasia');
+    }
+
+    public function test_new_workspace_only_applies_to_forklift_and_shell_contains_no_private_snapshot(): void
+    {
+        $this->get(route('pda.workspace'))->assertOk()->assertSee('Siap ambil tugas?')
+            ->assertSee('data-pda-pane="queue"', false)->assertDontSee('PDA-0001')->assertDontSee('Customer rahasia');
+        foreach ([User::factory()->admin()->create(), User::factory()->supervisor()->create()] as $user) {
+            $this->actingAs($user)->get(route('pda.workspace'))->assertOk()
+                ->assertSee('Mode PDA / Offline')->assertDontSee('data-forklift="true"', false);
+        }
+        $this->actingAs(User::factory()->gateSecurity()->create())->get(route('pda.workspace'))
+            ->assertOk()->assertDontSee('data-forklift="true"', false);
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertForbidden();
+    }
+
+    public function test_worker_is_javascript_and_includes_assets_needed_for_offline_forklift_ui(): void
+    {
+        $response = $this->get('/cold-storage/pda/sw.js')->assertOk();
+        $response->assertDontSee('<!doctype', false)->assertDontSee('@vite', false)
+            ->assertSee('login-background.webp', false)->assertSee('logo-pt-kent-128.webp', false);
     }
 }

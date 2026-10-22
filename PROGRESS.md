@@ -3125,3 +3125,29 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - PostgreSQL live melalui GET read-only berhasil menampilkan antrean (200).
   CSS admin/Blade diperbarui; tanpa migration/perubahan data bisnis live.
   Backup dan bukti: /tmp/kent-pick-queue-20261022/.
+
+## [x] Desain pilihan Forklift diterapkan ke workspace PDA — 22 Oktober 2026
+
+- Hanya role Forklift pada /cold-storage/pda/workspace memakai view baru:
+  header ringkas, kartu tugas bertumpuk kiri/kanan, daftar tugas berikutnya,
+  dan navigasi bawah berlabel Pengambilan/Peletakan/Pindah lokasi/Peta/Antrean.
+  Admin/Supervisor tetap memakai view PDA lama; back office tidak berubah.
+- Tugas, penguncian PDA, server clock, IndexedDB kent-pda-v1, ID event dan
+  sinkronisasi tetap memakai engine/service asli. Tidak ada reset antrean,
+  migration atau perubahan data bisnis live. Peletakan/Pindah Lokasi membuka
+  alur online asli; peta snapshot dan antrean dapat dibaca offline.
+- Form scan → dus/timbang sisa → tinjauan memakai validasi asli. ZXing 0.21.3
+  dibundel lokal untuk QR/barcode kamera/galeri; tidak tergantung CDN. Kamera
+  dihentikan saat ditutup/halaman ditinggalkan. Guard mencegah perpindahan
+  navigasi ketika form belum selesai. Laporan kendala tetap antre offline.
+- Service worker memasukkan dependency dinamis, CSS, font dan gambar shell
+  ke precache serta mengubah versi saat view berubah. API/login tidak dicache.
+- 126 tes / 318 assertions lulus pada SQLite terisolasi (offline, sesi, role,
+  kepemilikan/kendala dan view khusus Forklift); empat suite frontend lulus.
+- Browser QA: decode QR nyata dari gambar, mismatch ditolak, timbang sisa
+  wajib, antrean pengambilan bertahan reload offline lalu tersinkron online,
+  laporan kendala offline/online, guard form dan peta; 390/320/768 tanpa
+  overflow/error JS. Semua aksi bisnis uji hanya pada SQLite QA.
+- Live HTTPS: Forklift memuat UI, snapshot, service worker dan peta tanpa
+  error JS/overflow. Cek PostgreSQL read-only memverifikasi view khusus role.
+  Bukti/backup: /tmp/kent-pda-deploy-20261022/.

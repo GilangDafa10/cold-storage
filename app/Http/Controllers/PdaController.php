@@ -57,26 +57,34 @@ class PdaController extends Controller
     public function workspace()
     {
         // Generic shell only: private snapshots and credentials are never embedded in cached HTML.
-        return response()->view('pda.workspace')->header('Cache-Control', 'no-cache');
+        return response()->view(auth()->user()?->role === UserRole::FORKLIFT_DRIVER ? 'pda.workspace-forklift' : 'pda.workspace')->header('Cache-Control', 'no-cache');
     }
 
     public function worker()
     {
         $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true);
-        $assets = [route('pda.workspace')];
-        $visit = function (string $key) use (&$visit, &$assets, $manifest) {
+        $assets = [route('pda.workspace'), asset('images/logo-pt-kent-128.webp'), asset('images/login-background.webp')];
+        $visited = [];
+        $visit = function (string $key) use (&$visit, &$assets, &$visited, $manifest) {
+            if (isset($visited[$key])) {
+                return;
+            }
+            $visited[$key] = true;
             $entry = $manifest[$key];
             $assets[] = asset('build/'.$entry['file']);
             foreach ($entry['css'] ?? [] as $css) {
                 $assets[] = asset('build/'.$css);
             }
-            foreach ($entry['imports'] ?? [] as $import) {
+            foreach ($entry['assets'] ?? [] as $file) {
+                $assets[] = asset('build/'.$file);
+            }
+            foreach (array_merge($entry['imports'] ?? [], $entry['dynamicImports'] ?? []) as $import) {
                 $visit($import);
             }
         };
         $visit('resources/js/pda-offline.js');
         $assets = array_values(array_unique($assets));
-        $worker = str_replace(['__PDA_ASSETS__', '__PDA_VERSION__'], [json_encode($assets, JSON_UNESCAPED_SLASHES), hash('sha256', json_encode($assets).file_get_contents(resource_path('js/pda-worker.js')))], file_get_contents(resource_path('js/pda-worker.js')));
+        $worker = str_replace(['__PDA_ASSETS__', '__PDA_VERSION__'], [json_encode($assets, JSON_UNESCAPED_SLASHES), hash('sha256', json_encode($assets).file_get_contents(resource_path('js/pda-worker.js')).file_get_contents(resource_path('views/pda/workspace-forklift.blade.php')))], file_get_contents(resource_path('js/pda-worker.js')));
 
         return response($worker)->header('Content-Type', 'application/javascript')->header('Cache-Control', 'no-cache');
     }
