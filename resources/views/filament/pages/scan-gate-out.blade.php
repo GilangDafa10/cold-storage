@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="wms-outbound-stack wms-scan-workspace wms-outbound-flow">
+    <div class="wms-outbound-stack wms-scan-workspace wms-outbound-flow wms-confirmation-flow">
         <x-scan-workbench label="Antrean dan detail konfirmasi keluar gudang" :queue-count="$this->pendingGateOuts->count()">
             <x-slot:queue>
                 <section class="wms-workspace-panel wms-outbound-stack">
@@ -35,12 +35,12 @@
             </x-slot:queue>
             <section class="wms-workspace-panel wms-outbound-scan-panel">
                 <ol class="wms-scan-progress" aria-label="Tahapan keluar gudang">
-                    <li class="is-active" @if($step === 'cage' && !$selectedPickId) aria-current="step" @endif><span>1</span>Identifikasi</li>
-                    <li @class(['is-active' => $step === 'confirm' || $selectedPickId]) @if($step === 'confirm' || $selectedPickId) aria-current="step" @endif><span>2</span>Konfirmasi</li>
+                    <li @class(['is-current' => $step === 'cage' && !$selectedPickId, 'is-done' => $step === 'confirm' || $selectedPickId]) @if($step === 'cage' && !$selectedPickId) aria-current="step" @endif><span>1</span>Identifikasi</li>
+                    <li @class(['is-current' => $step === 'confirm' || $selectedPickId]) @if($step === 'confirm' || $selectedPickId) aria-current="step" @endif><span>2</span>Konfirmasi</li>
                 </ol>
                 @if(!$selectedPickId && $step === 'cage')
                     <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">1</span><div><h2>Identifikasi cage keluar</h2><p>Pindai cage untuk memeriksa pengambilan sebelum mengonfirmasi keluar.</p></div></header>
-                    <div wire:key="gate-scanner"><x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" :capture-first="true" /></div>
+                    <div wire:key="gate-scanner"><x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" :capture-first="false" :fallback-expanded="true" /></div>
                 @elseif(!$selectedPickId && $step === 'confirm')
                     @php($pick = $this->scannedPick)
                     <section class="wms-outbound-stack" data-outbound-step="gate-confirm">

@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     <a href="{{ route('pda.workspace') }}" class="wms-floor-link">Mode PDA / Offline</a>
-    <div class="wms-outbound-stack wms-scan-workspace wms-outbound-flow">
+    <div class="wms-outbound-stack wms-scan-workspace wms-outbound-flow wms-confirmation-flow">
         @php($queue = $outboundOrderId ? $this->pendingPicks : $this->pendingPicksQueue)
         <x-scan-workbench label="Antrean dan detail pengambilan" :queue-count="$queue->count()">
             <x-slot:queue>
@@ -20,7 +20,7 @@
             <div class="wms-outbound-stack">
                 @php($stage = match($step) { 'cage', 'disambiguate' => 1, 'confirm-dus', 'reweigh' => 2, default => 3 })
                 <ol class="wms-scan-progress" aria-label="Tahapan pengambilan">
-                    @foreach(['Identifikasi', 'Jumlah & timbang', 'Konfirmasi'] as $label)<li @class(['is-active' => $stage >= $loop->iteration]) @if($stage === $loop->iteration) aria-current="step" @endif><span>{{ $loop->iteration }}</span>{{ $label }}</li>@endforeach
+                    @foreach(['Identifikasi', 'Jumlah & timbang', 'Konfirmasi'] as $label)<li @class(['is-current' => $stage === $loop->iteration, 'is-done' => $stage > $loop->iteration]) @if($stage === $loop->iteration) aria-current="step" @endif><span>{{ $loop->iteration }}</span>{{ $label }}</li>@endforeach
                 </ol>
                 @if ($pick = $this->scannedPick)
                     <section class="wms-workspace-panel wms-outbound-stack" aria-label="Cage yang sedang diproses">
@@ -44,7 +44,7 @@
                 @if ($step === 'cage')
                     <section class="wms-workspace-panel wms-outbound-scan-panel">
                         <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">1</span><div><h2>Pindai cage pengambilan</h2><p>Cocokkan cage dengan tugas pengambilan sebelum mengonfirmasi jumlah.</p></div></header>
-                        <x-barcode-scan-input label="Pindai barcode/QR cage" :status="$status" :message="$message" :capture-first="true" />
+                        <x-barcode-scan-input label="Pindai barcode/QR cage" :status="$status" :message="$message" :capture-first="false" :fallback-expanded="true" />
                     </section>
                 @elseif ($step === 'disambiguate')
                     <section class="wms-workspace-panel wms-outbound-stack">

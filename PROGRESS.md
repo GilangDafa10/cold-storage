@@ -3290,3 +3290,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Denser Pick List table
 - Reduced row minimum height from 64px to 48px, vertical padding from 12px to 8px, header padding to 9px, column gaps to 12px and progress spacing to 4px; retained readable fonts and all seven columns.
 - Built and deployed CSS without restarting services. Live checks passed for compact row height, desktop/mobile overflow containment, column typography, stage filters and drawer open/close; no transactions changed.
+
+## 2026-10-23 — Match outbound confirmations to putaway
+- Applied the approved putaway visual layout to Scan Pick and Scan Gate Out: mint step strip with distinct current/completed stages, integrated white detail panel, 35% bounded queue, matching headings, spacing, rounded scanner actions and expanded manual scanner controls.
+- Kept existing Livewire actions, quantities, reweigh/expiry checks, actual gate-out permissions and save flow. Shared scanner implementation remains unchanged.
+- Frontend build and all seven frontend test suites passed. Live comparison of putaway/pick/gate-out verified mint headers, visible manual input, and no page overflow at 1440/390/320px with no JavaScript errors. Deployed assets and cached views without service restart or warehouse transactions.

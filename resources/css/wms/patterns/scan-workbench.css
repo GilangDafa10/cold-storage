@@ -124,3 +124,34 @@
  .wms-scan-progress { gap: 8px; flex-wrap: wrap; }
  .wms-scan-progress li { font-size: 11px; }
 }
+
+/* Match the approved putaway confirmation workspace on outbound pages. */
+.wms-confirmation-flow .wms-scan-workbench { grid-template-columns:minmax(250px,35%) minmax(0,1fr); }
+.wms-confirmation-flow .wms-scan-queue { padding:20px; }
+.wms-confirmation-flow .wms-scan-detail { padding:0; overflow:hidden; }
+.wms-confirmation-flow .wms-scan-detail>.wms-outbound-stack,
+.wms-confirmation-flow .wms-scan-detail>.wms-outbound-scan-panel { padding:0 24px 24px; gap:20px; }
+.wms-confirmation-flow .wms-scan-progress { justify-content:space-between; gap:10px; margin:0 -24px; padding:20px 24px; border:0; background:var(--wms-selected); }
+.wms-confirmation-flow .wms-scan-progress li { gap:8px; font-size:13px; }
+.wms-confirmation-flow .wms-scan-progress li>span { width:26px; height:26px; }
+.wms-confirmation-flow .wms-scan-progress :is(.is-current,.is-done) { color:var(--wms-brand); font-weight:600; }
+.wms-confirmation-flow .wms-scan-progress .is-current>span { background:var(--wms-brand); color:var(--wms-panel); }
+.wms-confirmation-flow .wms-scan-stage-heading>.wms-scan-step-number { display:none; }
+.wms-confirmation-flow .wms-scan-stage-heading h2 { font-size:22px; line-height:30px; }
+.wms-confirmation-flow .wms-scan-stage-heading p { font-size:14px; line-height:22px; }
+.wms-confirmation-flow .wms-scan-fallback-toggle { display:none; }
+.wms-confirmation-flow .wms-scan-fallback-actions { margin-top:16px; }
+.wms-confirmation-flow .wms-scan-secondary-action { border:1px solid var(--wms-line); border-radius:24px; padding:10px 14px; }
+.wms-confirmation-flow .wms-scan-submit { border-radius:24px; }
+.wms-confirmation-flow .wms-scan-queue-table td { padding:12px 8px; }
+.wms-confirmation-flow .wms-scan-queue-table strong { color:var(--wms-brand); font-weight:600; }
+@media(max-width:1099px) {
+ .wms-confirmation-flow .wms-scan-workbench { grid-template-columns:minmax(0,1fr); }
+ .wms-confirmation-flow .wms-scan-queue { padding:8px 16px; }
+}
+@media(max-width:767px) {
+ .wms-confirmation-flow .wms-scan-detail>.wms-outbound-stack,
+ .wms-confirmation-flow .wms-scan-detail>.wms-outbound-scan-panel { padding:0 16px 20px; }
+ .wms-confirmation-flow .wms-scan-progress { margin:0 -16px; padding:16px; gap:6px; }
+ .wms-confirmation-flow .wms-scan-progress li { font-size:12px; gap:5px; }
+}
