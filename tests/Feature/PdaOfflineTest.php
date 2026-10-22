@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Livewire\Pda\Move;
+use App\Livewire\Pda\Putaway;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -21,6 +23,7 @@ use App\Services\PdaPickService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class PdaOfflineTest extends TestCase
@@ -52,6 +55,50 @@ class PdaOfflineTest extends TestCase
         $order = OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today(), 'status' => 'proses']);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
         $this->pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10]);
+    }
+
+    public function test_online_menus_keep_private_livewire_content_out_of_offline_shell(): void
+    {
+        foreach (['putaway', 'move'] as $menu) {
+            $response = $this->get(route('pda.menu', $menu))->assertOk();
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+            $response->assertSee('pd-header')->assertSee('pd-online-menu');
+        }
+        $this->get(route('pda.workspace'))->assertOk()->assertDontSee('wire:snapshot', false);
+        $this->get(route('pda.worker'))->assertOk()->assertDontSee('/menus/putaway', false)->assertDontSee('/menus/move', false);
+    }
+
+    public function test_online_menus_reject_inactive_and_other_roles(): void
+    {
+        foreach (['admin', 'supervisor', 'gate_security'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]));
+            $this->get(route('pda.menu', 'putaway'))->assertForbidden();
+            $this->get(route('pda.menu', 'move'))->assertForbidden();
+        }
+        $this->driver->update(['is_active' => false]);
+        $this->actingAs($this->driver)->get(route('pda.menu', 'putaway'))->assertRedirect();
+        Livewire::test(Move::class)->assertForbidden();
+    }
+
+    public function test_pda_move_uses_existing_stack_lookup_and_revalidates_role_on_update(): void
+    {
+        $component = Livewire::test(Move::class)
+            ->call('scan', $this->pick->cage->cage_id)->assertSet('cageId', $this->pick->cage_id)->assertSet('status', 'success')
+            ->set('reason', '')->call('move')->assertHasErrors(['destinationId', 'reason']);
+        $this->driver->update(['is_active' => false]);
+        $component->call('scan', $this->pick->cage->cage_id)->assertForbidden();
+    }
+
+    public function test_pda_putaway_persists_history_using_existing_scan_workflow(): void
+    {
+        $cage = $this->pick->cage;
+        $location = $cage->location;
+        $cage->update(['status' => CageStatus::PENDING, 'location_id' => null, 'stack_position' => null]);
+        Livewire::test(Putaway::class)
+            ->call('scan', $cage->cage_id)->assertSet('step', 'location')
+            ->call('pickLocation', $location->id)->assertSet('step', 'cage');
+        $this->assertEquals(CageStatus::STORED, $cage->fresh()->status);
+        Livewire::test(Putaway::class)->assertSee($cage->cage_id)->assertSee($location->kode);
     }
 
     private function claim(): array

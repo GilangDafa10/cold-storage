@@ -60,6 +60,14 @@ class PdaController extends Controller
         return response()->view(auth()->user()?->role === UserRole::FORKLIFT_DRIVER ? 'pda.workspace-forklift' : 'pda.workspace')->header('Cache-Control', 'no-cache');
     }
 
+    public function menu(string $menu)
+    {
+        abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER, 403);
+        abort_unless(in_array($menu, ['putaway', 'move'], true), 404);
+
+        return response()->view('pda.workspace-forklift', ['onlineMenu' => $menu])->header('Cache-Control', 'no-store');
+    }
+
     public function worker()
     {
         $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true);

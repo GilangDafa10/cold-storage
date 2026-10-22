@@ -3180,3 +3180,9 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Sticky Forklift header
 - Kept header pinned to viewport top during scrolling, preserving the white rounded sheet edge. Anchored notification/profile popovers to viewport so they remain usable after scrolling.
 - Published PDA assets; live browser checks passed for responsive widths, header top position after scrolling and profile opening after scrolling, without JS errors or overflow.
+
+### 2026-10-22 — Consistent Forklift PDA menus
+- Added dedicated Forklift-only online Peletakan and Pindah Lokasi pages inside the existing PDA shell, with the same sticky Kent header, profile/notifications, Inter typography and glass active navigation. Bottom links now open these pages rather than the admin shell; map and offline queue remain in the existing workspace.
+- Reused ScanPutaway and MoveCage business operations through small Livewire presentation subclasses. Both pages use the shared HID/camera/gallery scanner; putaway keeps location suggestions, override reasons, pending cages and persisted operator history. Move keeps top-of-stack validation, destination/reason validation and movement history.
+- Authenticated online pages use no-store and are excluded from service-worker shell caching. Component boot checks revalidate active Forklift role on Livewire updates. Admin/SPV views are unchanged.
+- Validation: isolated SQLite PDA, roles, putaway and floor movement suites passed (170 tests, 548 assertions); all four frontend suites passed. QA browser exercised real scan validation; live read-only browser verified both menus, active navigation, sticky header/profile, scanner controls, map/queue navigation and 320/390/768px layouts without overflow or JS errors. Published assets and refreshed route/view caches.

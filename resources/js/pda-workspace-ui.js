@@ -43,6 +43,7 @@ export function init(root) {
         closeHeaderPopup();
         stopCamera();
         for (const pane of root.querySelectorAll('[data-pda-pane]')) pane.hidden = pane.dataset.pdaPane !== name;
+        for (const button of root.querySelectorAll('.pd-nav [data-menu]')) button.setAttribute('aria-current', button.dataset.menu === name ? 'page' : 'false');
         for (const button of root.querySelectorAll('.pd-nav [data-pane]')) {
             button.setAttribute('aria-current', button.dataset.pane === name || (button.dataset.pane === 'home' && ['tasks','capture','issue'].includes(name)) ? 'page' : 'false');
         }
@@ -68,6 +69,9 @@ export function init(root) {
         if (headerButton) { openHeaderPopup(headerButton.dataset.headerPopup); return; }
         if (event.target.closest('[data-header-close]')) { closeHeaderPopup(true); return; }
         const pane = event.target.closest('[data-pane]');
+        if (pane && ['putaway','move'].includes(root.dataset.initialPane)) {
+            event.preventDefault(); window.location.assign(root.dataset.base+'/workspace#'+pane.dataset.pane); return;
+        }
         if (pane) showPane(pane.dataset.pane);
         const link = event.target.closest('[data-online-link]');
         if (link && (editing || !navigator.onLine)) {
@@ -131,6 +135,8 @@ export function init(root) {
     };
     window.addEventListener('pagehide', stopCamera);
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
+    const initial = ['map','queue','operator','tasks'].includes(location.hash.slice(1)) ? location.hash.slice(1) : root.dataset.initialPane || 'home';
+    showPane(initial, true);
     return {
         setHandlers(value) { handlers = value; },
         state(connected) { root.querySelector('.pd-status').classList.toggle('offline', !connected); },
