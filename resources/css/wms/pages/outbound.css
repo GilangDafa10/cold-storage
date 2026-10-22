@@ -71,7 +71,7 @@
 
 /* Pick List opens as an order queue, with allocation in a floating drawer. */
 .kent-pick-tabs { display:flex; flex-wrap:wrap; gap:2px; }
-.kent-pick-tabs button { display:flex; align-items:center; gap:9px; padding:14px 18px; border-radius:20px 20px 0 0; color:var(--wms-muted); font-size:13px; }
+.kent-pick-tabs button { display:flex; align-items:center; gap:9px; padding:14px 18px; border-radius:20px 20px 0 0; color:var(--wms-muted); font:500 14px/20px var(--wms-font-body); }
 .kent-pick-tabs button[aria-pressed=true] { background:var(--wms-panel); color:var(--wms-brand); }
 .kent-pick-tabs button span { padding:3px 9px; border-radius:20px; background:var(--wms-selected); color:var(--wms-brand); font-size:12px; }
 .kent-pick-list { background:var(--wms-panel); border-radius:0 22px 22px 22px; overflow:hidden; }
@@ -80,13 +80,13 @@
 .kent-pick-search svg { width:19px; height:19px; color:var(--wms-muted); }
 .kent-pick-search input { width:100%; min-width:0; background:transparent; border:0; box-shadow:none; font-size:13px; padding:11px 0; }
 .kent-pick-date input { background:transparent; border:1px solid var(--wms-line); border-radius:13px; padding:10px 12px; color:var(--wms-ink); font-size:13px; }
-.kent-pick-queue-head,.kent-pick-queue-row { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1.2fr) .7fr .8fr 1fr; gap:14px; align-items:center; padding:13px 18px; font-size:13px; }
+.kent-pick-queue-head,.kent-pick-queue-row { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1.2fr) .7fr .8fr 1fr; gap:14px; align-items:center; padding:13px 18px; font:400 13px/20px var(--wms-font-body); }
 .kent-pick-queue-head { background:var(--wms-selected); color:var(--wms-brand); font-weight:600; }
 .kent-pick-queue-row { width:100%; text-align:left; border-bottom:1px solid var(--wms-line); min-height:78px; }
 .kent-pick-queue-row:hover { background:color-mix(in srgb,var(--wms-selected) 35%,var(--wms-panel)); }
 .kent-pick-queue-row>span { min-width:0; overflow-wrap:anywhere; }
 .kent-pick-queue-row strong { display:block; font-weight:600; margin-bottom:4px; }
-.kent-pick-order strong { color:var(--wms-brand); }
+.kent-pick-order strong { color:var(--wms-brand); font-weight:700; }
 .kent-pick-queue-row small { display:block; color:var(--wms-muted); font-size:12px; }
 .kent-pick-stage { display:inline-flex; padding:4px 10px; border-radius:20px; font:500 11px/18px var(--wms-font-body); background:var(--wms-status-success-surface); color:var(--wms-status-success-ink); }
 .kent-pick-stage-allocate { background:var(--wms-status-warning-surface); color:var(--wms-status-warning-ink); }

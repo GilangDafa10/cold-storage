@@ -3277,3 +3277,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Added source read and storage/cache write/default ACLs for the dedicated user without changing environment contents. Enabled FPM OPcache timestamp validation. Repeated reload testing exposed default worker shutdown timing; set global process_control_timeout=60s. Three subsequent 20-request authenticated reload tests all returned 200. Normal code deploys now leave web running; deploy helper reloads FPM only when RELOAD_PHP_FPM=1 is explicitly requested.
 - Handle Livewire 502/503/504 with a dismissible message that preserves current inputs and never auto-replays business requests; successful later requests clear it. Existing 419 recovery remains intact.
 - Validation: 14 recovery unit tests passed and frontend suites passed. Live injected-502 tests verified safe notice, no raw HTML error modal, no replay, dismissal and recovery. Admin reports/invoices/cages/putaway/move rendered normally; health and static assets returned 200. Runtime configuration and deployment instructions updated; GitHub CI/CD remains disabled.
+
+## 2026-10-22 — Consistent Pick List typography
+- Matched Pick List status tabs to Inbound/Outbound: Inter 14px, weight 500, 20px line height; normalized queue text to the shared 13px/20px table rhythm and order-number weight to 700.
+- Built and deployed frontend assets without restarting PHP-FPM. Live computed styles match Outbound tabs; stage filtering, order drawer and close passed, with no allocations changed (tab ready 350ms).
