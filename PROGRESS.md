@@ -3160,3 +3160,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Reverse PDA header rounding
 - Made green header straight and rounded the white content sheet's upper corners instead, consistently across workspace panes.
 - Published rebuilt PDA assets and refreshed Blade cache. Live browser checks passed for profile/notifications and 320/390/768px without overflow or JS errors.
+
+### 2026-10-22 — Remove green bottom strip on Forklift workspace
+- Restored neutral white workspace background through bottom navigation area; green remains in header and controls, with white sheet's rounded upper corners preserved.
+- Published PDA asset rebuild. Live browser checks passed at 320/390/768px with functioning popovers and no overflow or JS errors.
