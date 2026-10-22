@@ -148,7 +148,9 @@ class CageStatusChartWidget extends ChartWidget
                         },
                     },
                     tooltip: {
-                        padding: 12,
+                        padding: 14,
+                        titleMarginBottom: 8,
+                        bodySpacing: 6,
                         boxPadding: 6,
                         usePointStyle: true,
                         callbacks: {

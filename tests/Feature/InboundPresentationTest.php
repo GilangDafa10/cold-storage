@@ -37,6 +37,17 @@ class InboundPresentationTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
     }
 
+    public function test_home_shortcut_renders_the_existing_inbound_popup_with_the_list(): void
+    {
+        $this->get(Dashboard::getUrl())->assertOk()
+            ->assertSee(InboundOrderResource::getUrl('index', ['action' => 'create']), false);
+
+        Livewire::withQueryParams(['action' => 'create'])->test(ListInboundOrders::class)
+            ->assertActionMounted('create')
+            ->assertSee('Inbound Order baru')
+            ->assertSee('Simpan inbound');
+    }
+
     public function test_inbound_presentation_is_scoped_without_restyling_home(): void
     {
         $customer = Customer::create(['kode' => 'UI', 'nama' => 'Pelanggan UI']);

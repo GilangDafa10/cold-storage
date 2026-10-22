@@ -161,7 +161,7 @@ class GoodsFlowChartWidget extends ChartWidget
     {
         return RawJs::make(<<<'JS'
             {
-                aspectRatio: 1.2,
+                maintainAspectRatio: false,
                 animation: { duration: 600, easing: 'easeOutQuart' },
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
@@ -176,16 +176,8 @@ class GoodsFlowChartWidget extends ChartWidget
                         },
                     },
                     tooltip: {
-                        padding: 12,
-                        boxPadding: 6,
-                        usePointStyle: true,
-                        callbacks: {
-                            label: (context) => ' ' + context.dataset.label + ': ' +
-                                Number(context.parsed.y).toLocaleString('id-ID', {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                }) + ' kg',
-                        },
+                        enabled: false,
+                        external: (context) => window.kentDashboardTooltip(context),
                     },
                 },
                 // User lapor (2026-09-08): label sumbu-X numpuk tidak kebaca di

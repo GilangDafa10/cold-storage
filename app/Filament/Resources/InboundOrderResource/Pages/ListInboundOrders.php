@@ -13,18 +13,47 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\MaxWidth;
 use Filament\Tables;
+use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 
 class ListInboundOrders extends ListRecords
 {
     use HasStatusTabs;
-    use OpensRecordDrawers;
+    use OpensRecordDrawers {
+        getFooter as private getRecordDrawerFooter;
+        rendering as private renderBookmarkedRecord;
+    }
 
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen'];
 
     protected static string $resource = InboundOrderResource::class;
 
     protected static string $view = 'filament.resources.inbound-order-resource.pages.list-inbound-orders';
+
+    protected bool $openInboundFromHome = false;
+
+    public function rendering(): void
+    {
+        $this->renderBookmarkedRecord();
+
+        if ($this->defaultAction === 'create' && empty($this->mountedActions)) {
+            // Render the form with the page so an early SPA update cannot replace
+            // the table while its Alpine component is still loading.
+            $this->defaultAction = null;
+            $this->mountAction('create');
+            $this->openInboundFromHome = $this->getMountedAction()?->getName() === 'create';
+        }
+    }
+
+    public function getFooter(): ?View
+    {
+        // URL actions can mount before the SPA modal's Alpine component is ready.
+        if ($this->openInboundFromHome) {
+            return view('filament.partials.bookmarked-drawer', ['modalId' => $this->getId().'-action']);
+        }
+
+        return $this->getRecordDrawerFooter();
+    }
 
     public function getSubheading(): string
     {

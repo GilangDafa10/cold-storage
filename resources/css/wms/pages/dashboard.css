@@ -73,3 +73,33 @@
     .wms-dashboard .fi-wi-stats-overview-stat-label { font-size: var(--wms-text-sm); }
     .wms-dashboard .fi-wi-stats-overview-stat-description { font-size: var(--wms-text-xs); }
 }
+
+/* Home chart cards keep their content balanced instead of stretching empty canvas space. */
+body .wms-dashboard .fi-wi-chart > .fi-section { display: flex; flex-direction: column; }
+body .wms-dashboard .fi-wi-chart .fi-section-content-ctn { flex: 1; display: flex; flex-direction: column; }
+body .wms-dashboard .fi-wi-chart .fi-section-content { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-block: 12px 20px; }
+body .wms-dashboard .fi-wi-chart .fi-section-content [wire\:ignore] { position: relative; height: 300px; }
+body .wms-dashboard .fi-wi-chart .fi-section-content .kent-cage-chart { height: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+body .wms-dashboard .kent-cage-chart canvas { max-width: 240px; }
+body .wms-dashboard .kent-cage-legend { width: 100%; padding-top: 0; margin-top: auto; }
+body .wms-dashboard .kent-warehouse-summary { display: flex; align-items: center; }
+body .wms-dashboard .kent-warehouse-summary-stack { width: 100%; height: auto; grid-template-rows: auto auto; gap: 16px; }
+body .wms-dashboard .kent-warehouse-summary .fi-section-header { padding-block: 20px 12px; }
+body .wms-dashboard .kent-warehouse-summary .fi-section-content { padding-bottom: 20px; }
+.kent-dashboard-tooltip { position: absolute; z-index: 5; pointer-events: none; width: min(320px, calc(100% - 16px)); padding: 14px 16px; border: 1px solid rgba(255,255,255,.1); border-radius: var(--wms-radius-md); background: rgba(0,0,0,.8); color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.16); font: 400 12px/1.5 var(--wms-font-body); left: 0; top: 0; opacity: 0; visibility: hidden; transition: transform 180ms cubic-bezier(.2,.7,.3,1), opacity 120ms ease, visibility 0s linear 120ms; }
+.kent-dashboard-tooltip[data-visible="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .kent-dashboard-tooltip { transition: none; } }
+.kent-dashboard-tooltip-date { display: block; margin-bottom: 10px; font-size: 13px; }
+.kent-dashboard-tooltip-rows, .kent-dashboard-tooltip-status { display: grid; gap: 7px; }
+.kent-dashboard-tooltip-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.kent-dashboard-tooltip-row strong { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kent-dashboard-tooltip-dot { width: 8px; height: 8px; border-radius: 50%; }
+.kent-dashboard-tooltip-status { border-top: 1px solid rgba(255,255,255,.2); padding-top: 10px; margin-top: 12px; }
+.kent-dashboard-tooltip-status > span { margin-bottom: 2px; color: rgba(255,255,255,.75); }
+/* The global search keeps one rounded focus boundary, including keyboard focus. */
+body .fi-layout .fi-global-search-field .fi-input:is(:focus, :focus-visible) { border: 0; outline: none; box-shadow: none; background: transparent; }
+@media (max-width: 767px) {
+    body .wms-dashboard .fi-wi-chart .fi-section-content [wire\:ignore] { height: 260px; }
+    body .wms-dashboard .fi-wi-chart .fi-section-content .kent-cage-chart { height: auto; }
+    .kent-dashboard-tooltip { padding: 12px; font-size: 11px; }
+}

@@ -91,27 +91,14 @@ class WarehouseActivityChartWidget extends ChartWidget
     {
         return RawJs::make(<<<'JS'
             {
-                aspectRatio: 1.2,
+                maintainAspectRatio: false,
                 animation: { duration: 350 },
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
                     legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 14 } },
                     tooltip: {
-                        padding: 12,
-                        callbacks: {
-                            label: (context) => ' ' + context.dataset.label + ': ' + Number(context.parsed.y).toLocaleString('id-ID') + ' ' + context.dataset.unit,
-                            afterBody: (items) => {
-                                if (!items.length) return [];
-                                const source = items[0].chart.data.datasets.find(dataset => dataset.putawayWaiting);
-                                if (!source) return [];
-                                const index = items[0].dataIndex;
-                                return [
-                                    'Putaway cage masuk (status sekarang):',
-                                    'Sudah diletakkan: ' + source.putawayPlaced[index] + ' cage',
-                                    'Masih menunggu: ' + source.putawayWaiting[index] + ' cage',
-                                ];
-                            },
-                        },
+                        enabled: false,
+                        external: (context) => window.kentDashboardTooltip(context),
                     },
                 },
                 scales: {
