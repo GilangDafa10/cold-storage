@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\Models\Cage;
-use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Services\FifoGroupingService;
@@ -22,6 +21,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
@@ -84,20 +84,34 @@ class PickList extends Page implements HasTable
     /** Compare coverage per SKU line, using the same dus rounding as FifoService. */
     private function queueQuery(): Builder
     {
-        $weight = '(SELECT products.berat_per_dus FROM products WHERE products.id = outbound_lines.product_id)';
-        $target = "CEIL(CASE outbound_lines.uom WHEN 'kg' THEN outbound_lines.qty_diminta * 1.0 / NULLIF({$weight}, 0) WHEN 'ton' THEN outbound_lines.qty_diminta * 1000.0 / NULLIF({$weight}, 0) ELSE outbound_lines.qty_diminta END)";
-        $allocated = '(SELECT COALESCE(SUM(CASE WHEN picks.picked_at IS NULL THEN picks.dus_rencana ELSE COALESCE(picks.dus_aktual, 0) END), 0) FROM picks WHERE picks.outbound_line_id = outbound_lines.id)';
+        // Aggregate once per order/line instead of repeating correlated subqueries
+        // through every branch of the status CASE (expensive PostgreSQL JIT).
+        $pickTotals = DB::table('picks')->select('outbound_id')
+            ->selectRaw('COUNT(*) AS picks_count, COUNT(DISTINCT cage_id) AS cage_count')
+            ->selectRaw('SUM(CASE WHEN picked_at IS NOT NULL THEN 1 ELSE 0 END) AS picked_count')
+            ->selectRaw('SUM(CASE WHEN picked_at IS NULL AND pda_device_id IS NOT NULL THEN 1 ELSE 0 END) AS claimed_count')
+            ->selectRaw('SUM(dus_rencana) AS planned_dus')->groupBy('outbound_id');
+        $lineAllocations = DB::table('picks')->select('outbound_line_id')
+            ->selectRaw('SUM(CASE WHEN picked_at IS NULL THEN dus_rencana ELSE COALESCE(dus_aktual, 0) END) AS allocated_dus')
+            ->groupBy('outbound_line_id');
+        $target = "CEIL(CASE outbound_lines.uom WHEN 'kg' THEN outbound_lines.qty_diminta * 1.0 / NULLIF(queue_products.berat_per_dus, 0) WHEN 'ton' THEN outbound_lines.qty_diminta * 1000.0 / NULLIF(queue_products.berat_per_dus, 0) ELSE outbound_lines.qty_diminta END)";
+        $lineTotals = DB::table('outbound_lines')
+            ->leftJoin('products as queue_products', 'queue_products.id', '=', 'outbound_lines.product_id')
+            ->leftJoinSub($lineAllocations, 'line_allocations', 'line_allocations.outbound_line_id', '=', 'outbound_lines.id')
+            ->select('outbound_lines.outbound_id')
+            ->selectRaw("COALESCE(SUM({$target}), 0) AS requested_dus")
+            ->selectRaw("SUM(CASE WHEN {$target} IS NULL OR COALESCE(line_allocations.allocated_dus, 0) < {$target} THEN 1 ELSE 0 END) AS unallocated_count")
+            ->groupBy('outbound_lines.outbound_id');
         $base = OutboundOrder::query()->whereIn('status', ['draft', 'proses', 'selesai'])
-            ->withCount([
-                'picks',
-                'picks as picked_count' => fn (Builder $q) => $q->whereNotNull('picked_at'),
-                'picks as claimed_count' => fn (Builder $q) => $q->whereNull('picked_at')->whereNotNull('pda_device_id'),
-                'lines as unallocated_count' => fn (Builder $q) => $q->whereRaw("({$target} IS NULL OR {$allocated} < {$target})"),
-            ])->withSum('picks as planned_dus', 'dus_rencana')
-            ->addSelect([
-                'cage_count' => Pick::query()->selectRaw('COUNT(DISTINCT cage_id)')->whereColumn('picks.outbound_id', 'outbound_orders.id'),
-                'requested_dus' => OutboundLine::query()->selectRaw("COALESCE(SUM({$target}), 0)")->whereColumn('outbound_lines.outbound_id', 'outbound_orders.id'),
-            ]);
+            ->leftJoinSub($pickTotals, 'pick_totals', 'pick_totals.outbound_id', '=', 'outbound_orders.id')
+            ->leftJoinSub($lineTotals, 'line_totals', 'line_totals.outbound_id', '=', 'outbound_orders.id')
+            ->select('outbound_orders.*', 'pick_totals.planned_dus');
+        foreach (['picks_count', 'picked_count', 'claimed_count', 'cage_count'] as $column) {
+            $base->selectRaw("COALESCE(pick_totals.{$column}, 0) AS {$column}");
+        }
+        foreach (['requested_dus', 'unallocated_count'] as $column) {
+            $base->selectRaw("COALESCE(line_totals.{$column}, 0) AS {$column}");
+        }
 
         return OutboundOrder::query()->fromSub($base->toBase(), 'outbound_orders');
     }

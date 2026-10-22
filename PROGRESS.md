@@ -3266,3 +3266,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Join outbound status tabs with table
 - Matched inbound's status-tab/table wrapper spacing so the active tab joins the search/table surface without a gap. Matched count badges to inbound mint.
 - Published assets/refreshed Blade cache. Live browser verified zero gap at desktop/mobile and working Draft tab switching without overflow.
+
+### 2026-10-22 — Fix slow Pick List queue loading
+- Profiled live read-only queue queries: status counts took ~1,123ms; EXPLAIN showed ~1,002ms in PostgreSQL JIT compilation of repeated correlated subqueries.
+- Replaced correlated pick/line calculations with grouped aggregate joins, preserving per-line coverage, dus rounding, actual-vs-planned quantities, stage classification and uncached live results. Counts now take ~9ms; queue page query ~8ms. Aggregate values matched across all 118 live orders.
+- Isolated SQLite Pick List suite passed (17 tests, 79 assertions), including partial coverage, mixed units, claims and filters/pagination. Restarted web; live browser tab opened with rows in ~354ms including browser/network, and verified stage filter/details/close without changing allocations.
