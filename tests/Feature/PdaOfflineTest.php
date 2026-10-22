@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Livewire\Pda\Move;
+use App\Livewire\Pda\Putaway;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -21,6 +23,7 @@ use App\Services\PdaPickService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class PdaOfflineTest extends TestCase
@@ -52,6 +55,85 @@ class PdaOfflineTest extends TestCase
         $order = OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today(), 'status' => 'proses']);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
         $this->pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10]);
+    }
+
+    public function test_online_menus_keep_private_livewire_content_out_of_offline_shell(): void
+    {
+        foreach (['putaway', 'move'] as $menu) {
+            $response = $this->get(route('pda.menu', $menu))->assertOk();
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+            $response->assertSee('pd-header')->assertSee('pd-online-menu');
+        }
+        $this->get(route('pda.workspace'))->assertOk()->assertDontSee('wire:snapshot', false);
+        $this->get(route('pda.worker'))->assertOk()->assertDontSee('/menus/putaway', false)->assertDontSee('/menus/move', false);
+    }
+
+    public function test_online_menus_reject_inactive_and_other_roles(): void
+    {
+        foreach (['admin', 'supervisor', 'gate_security'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]));
+            $this->get(route('pda.menu', 'putaway'))->assertForbidden();
+            $this->get(route('pda.menu', 'move'))->assertForbidden();
+        }
+        $this->driver->update(['is_active' => false]);
+        $this->actingAs($this->driver)->get(route('pda.menu', 'putaway'))->assertRedirect();
+        Livewire::test(Move::class)->assertForbidden();
+    }
+
+    public function test_pda_move_uses_existing_stack_lookup_and_revalidates_role_on_update(): void
+    {
+        $component = Livewire::test(Move::class)
+            ->call('scan', $this->pick->cage->cage_id)->assertSet('cageId', $this->pick->cage_id)->assertSet('status', 'success')
+            ->set('reason', '')->call('move')->assertHasErrors(['destinationRoom', 'destinationRow', 'destinationId', 'reason']);
+        $this->driver->update(['is_active' => false]);
+        $component->call('scan', $this->pick->cage->cage_id)->assertForbidden();
+    }
+
+    public function test_pda_putaway_persists_history_using_existing_scan_workflow(): void
+    {
+        $cage = $this->pick->cage;
+        $location = $cage->location;
+        $cage->update(['status' => CageStatus::PENDING, 'location_id' => null, 'stack_position' => null]);
+        $component = Livewire::test(Putaway::class)
+            ->call('scan', $cage->cage_id)->assertSet('step', 'location')
+            ->call('pickLocation', $location->id)->assertSet('step', 'confirm')
+            ->assertSee('Simpan peletakan');
+        $this->assertEquals(CageStatus::PENDING, $cage->fresh()->status);
+        $component->call('savePutaway')->assertSet('step', 'cage');
+        $this->assertEquals(CageStatus::STORED, $cage->fresh()->status);
+        Livewire::test(Putaway::class)->assertSee($cage->cage_id)->assertSee($location->kode);
+    }
+
+    public function test_pda_putaway_override_requires_reason_and_can_return_to_location_selection(): void
+    {
+        $cage = $this->pick->cage;
+        $cage->location->update(['chamber' => '4', 'kode' => '4-03-05']);
+        $cage->update(['status' => CageStatus::PENDING, 'location_id' => null, 'stack_position' => null]);
+        $other = Location::create(['kode' => '5-01-01', 'chamber' => '5', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 12]);
+        $page = Livewire::test(Putaway::class)->call('scan', $cage->cage_id)
+            ->call('setKamarFilter', '5')->call('pickLocation', $other->id)
+            ->assertSet('step', 'confirm')->assertSee('Alasan perubahan lokasi')
+            ->call('savePutaway')->assertSet('step', 'confirm')->assertSet('status', 'error')
+            ->call('cancelReason')->assertSet('step', 'location');
+        $this->assertEquals(CageStatus::PENDING, $cage->fresh()->status);
+        $page->call('pickLocation', $other->id)->set('reason', 'lokasi_penuh')
+            ->call('savePutaway')->assertSet('step', 'cage');
+        $this->assertSame($other->id, $cage->fresh()->location_id);
+    }
+
+    public function test_pda_move_uses_room_row_column_and_preserves_stock(): void
+    {
+        $cage = $this->pick->cage;
+        $this->pick->delete();
+        $to = Location::create(['kode' => '5-02-03', 'chamber' => '5', 'baris' => '02', 'kolom' => 3, 'kapasitas' => 12]);
+        Livewire::test(Move::class)->call('scan', $cage->cage_id)
+            ->assertSeeHtml('id="pda-move-room"')->assertSeeHtml('id="pda-move-row"')
+            ->set('destinationRoom', '5')->set('destinationRow', '02')->set('destinationId', $to->id)
+            ->set('reason', 'Penataan lokasi PDA')->call('move')->assertHasNoErrors()->assertSet('saved', true);
+        $this->assertSame($to->id, $cage->fresh()->location_id);
+        $this->assertSame(1, $cage->fresh()->stack_position);
+        $this->assertSame(10, $cage->fresh()->jumlah_dus_sisa);
+        $this->assertDatabaseHas('cage_location_movements', ['cage_id' => $cage->id, 'to_location_id' => $to->id]);
     }
 
     private function claim(): array
@@ -178,6 +260,26 @@ class PdaOfflineTest extends TestCase
         $r = $this->get('/cold-storage/pda/sw.js')->assertOk();
         $this->assertStringContainsString('/cold-storage/pda/', $r->getContent());
         $this->assertStringNotContainsString('Customer rahasia', $r->getContent());
-        $this->get('/cold-storage/pda/workspace')->assertOk()->assertSee('Mode PDA / Offline')->assertDontSee('Customer rahasia');
+        $this->get('/cold-storage/pda/workspace')->assertOk()->assertSee('Forklift Workspace')->assertSee('data-forklift="true"', false)->assertDontSee('Customer rahasia');
+    }
+
+    public function test_new_workspace_only_applies_to_forklift_and_shell_contains_no_private_snapshot(): void
+    {
+        $this->get(route('pda.workspace'))->assertOk()->assertSee('Siap ambil tugas?')
+            ->assertSee('data-pda-pane="queue"', false)->assertDontSee('PDA-0001')->assertDontSee('Customer rahasia');
+        foreach ([User::factory()->admin()->create(), User::factory()->supervisor()->create()] as $user) {
+            $this->actingAs($user)->get(route('pda.workspace'))->assertOk()
+                ->assertSee('Mode PDA / Offline')->assertDontSee('data-forklift="true"', false);
+        }
+        $this->actingAs(User::factory()->gateSecurity()->create())->get(route('pda.workspace'))
+            ->assertOk()->assertDontSee('data-forklift="true"', false);
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertForbidden();
+    }
+
+    public function test_worker_is_javascript_and_includes_assets_needed_for_offline_forklift_ui(): void
+    {
+        $response = $this->get('/cold-storage/pda/sw.js')->assertOk();
+        $response->assertDontSee('<!doctype', false)->assertDontSee('@vite', false)
+            ->assertSee('login-background.webp', false)->assertSee('logo-pt-kent-128.webp', false);
     }
 }

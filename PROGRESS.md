@@ -3125,3 +3125,73 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - PostgreSQL live melalui GET read-only berhasil menampilkan antrean (200).
   CSS admin/Blade diperbarui; tanpa migration/perubahan data bisnis live.
   Backup dan bukti: /tmp/kent-pick-queue-20261022/.
+
+## [x] Desain pilihan Forklift diterapkan ke workspace PDA — 22 Oktober 2026
+
+- Hanya role Forklift pada /cold-storage/pda/workspace memakai view baru:
+  header ringkas, kartu tugas bertumpuk kiri/kanan, daftar tugas berikutnya,
+  dan navigasi bawah berlabel Pengambilan/Peletakan/Pindah lokasi/Peta/Antrean.
+  Admin/Supervisor tetap memakai view PDA lama; back office tidak berubah.
+- Tugas, penguncian PDA, server clock, IndexedDB kent-pda-v1, ID event dan
+  sinkronisasi tetap memakai engine/service asli. Tidak ada reset antrean,
+  migration atau perubahan data bisnis live. Peletakan/Pindah Lokasi membuka
+  alur online asli; peta snapshot dan antrean dapat dibaca offline.
+- Form scan → dus/timbang sisa → tinjauan memakai validasi asli. ZXing 0.21.3
+  dibundel lokal untuk QR/barcode kamera/galeri; tidak tergantung CDN. Kamera
+  dihentikan saat ditutup/halaman ditinggalkan. Guard mencegah perpindahan
+  navigasi ketika form belum selesai. Laporan kendala tetap antre offline.
+- Service worker memasukkan dependency dinamis, CSS, font dan gambar shell
+  ke precache serta mengubah versi saat view berubah. API/login tidak dicache.
+- 126 tes / 318 assertions lulus pada SQLite terisolasi (offline, sesi, role,
+  kepemilikan/kendala dan view khusus Forklift); empat suite frontend lulus.
+- Browser QA: decode QR nyata dari gambar, mismatch ditolak, timbang sisa
+  wajib, antrean pengambilan bertahan reload offline lalu tersinkron online,
+  laporan kendala offline/online, guard form dan peta; 390/320/768 tanpa
+  overflow/error JS. Semua aksi bisnis uji hanya pada SQLite QA.
+- Live HTTPS: Forklift memuat UI, snapshot, service worker dan peta tanpa
+  error JS/overflow. Cek PostgreSQL read-only memverifikasi view khusus role.
+  Bukti/backup: /tmp/kent-pda-deploy-20261022/.
+
+### 2026-10-22 — Approved compact Forklift header deployed
+- Replaced Forklift header with Kent green band: logo, PT Kent Cold Storage / Forklift, notification bell and profile avatar. Connection and queue indicators hidden from header; existing bottom queue navigation and offline engine IDs retained.
+- Added accessible profile and notification popovers with Escape/outside dismissal. Profile shows authenticated operator username/name/device; notifications derive from actual tasks and pending local events, with per-user read state.
+- Built and published PDA-only assets; refreshed Blade cache. Isolated PDA/role checks: 126 tests, 318 assertions passed. Frontend: all four suites passed. QA and live browser checks passed at 320/390/768px, including profile data, notifications, no horizontal overflow or JS errors; no live warehouse mutations submitted.
+
+### 2026-10-22 — Reverse PDA header rounding
+- Made green header straight and rounded the white content sheet's upper corners instead, consistently across workspace panes.
+- Published rebuilt PDA assets and refreshed Blade cache. Live browser checks passed for profile/notifications and 320/390/768px without overflow or JS errors.
+
+### 2026-10-22 — Remove green bottom strip on Forklift workspace
+- Restored neutral white workspace background through bottom navigation area; green remains in header and controls, with white sheet's rounded upper corners preserved.
+- Published PDA asset rebuild. Live browser checks passed at 320/390/768px with functioning popovers and no overflow or JS errors.
+
+### 2026-10-22 — White bottom navigation with green active action
+- Corrected the navigation tray itself to white, muted inactive labels/icons and Kent green fill only on the active action. Labels remain below icons.
+- Published rebuilt assets; live responsive browser checks passed at 320/390/768px without JS errors or horizontal overflow.
+
+### 2026-10-22 — Kent green navigation with glass active menu
+- Set bottom navigation background to Kent green. Active menu uses the scan button's translucent white surface, subtle border and 7px backdrop blur; labels stay below icons.
+- Published PDA assets and passed live browser checks at 320/390/768px without overflow or JS errors.
+
+### 2026-10-22 — Match Forklift typography to admin/SPV
+- Confirmed admin panel uses Inter. Replaced Forklift display font with existing local Inter throughout and enlarged “Siap ambil tugas?” from 22px to 28px (26px on narrow phones), with semibold emphasis.
+- Published PDA assets; live browser checks passed at 320/390/768px with functioning profile/notifications, no overflow or JS errors.
+
+### 2026-10-22 — Sticky Forklift header
+- Kept header pinned to viewport top during scrolling, preserving the white rounded sheet edge. Anchored notification/profile popovers to viewport so they remain usable after scrolling.
+- Published PDA assets; live browser checks passed for responsive widths, header top position after scrolling and profile opening after scrolling, without JS errors or overflow.
+
+### 2026-10-22 — Consistent Forklift PDA menus
+- Added dedicated Forklift-only online Peletakan and Pindah Lokasi pages inside the existing PDA shell, with the same sticky Kent header, profile/notifications, Inter typography and glass active navigation. Bottom links now open these pages rather than the admin shell; map and offline queue remain in the existing workspace.
+- Reused ScanPutaway and MoveCage business operations through small Livewire presentation subclasses. Both pages use the shared HID/camera/gallery scanner; putaway keeps location suggestions, override reasons, pending cages and persisted operator history. Move keeps top-of-stack validation, destination/reason validation and movement history.
+- Authenticated online pages use no-store and are excluded from service-worker shell caching. Component boot checks revalidate active Forklift role on Livewire updates. Admin/SPV views are unchanged.
+- Validation: isolated SQLite PDA, roles, putaway and floor movement suites passed (170 tests, 548 assertions); all four frontend suites passed. QA browser exercised real scan validation; live read-only browser verified both menus, active navigation, sticky header/profile, scanner controls, map/queue navigation and 320/390/768px layouts without overflow or JS errors. Published assets and refreshed route/view caches.
+
+### 2026-10-22 — Remove wrong-tab flash during PDA navigation
+- Loaded workspace CSS from the document head rather than waiting for the dynamic UI module. Online menu HTML now hides Pengambilan and marks the actual destination active before initialization.
+- Applied cached-shell hash destinations before first paint, preventing the home pane from briefly appearing when returning to Peta or Antrean.
+- Refreshed live Blade cache. Live browser checks passed for normal navigation/header/scanner/profile at 320/390/768px. Cold-load checks with PDA JavaScript blocked confirmed styled destination-only content and correct active state for Peletakan, Pindah Lokasi, Peta and Antrean. No live warehouse action submitted.
+
+### 2026-10-22 — Remove shared header horizontal seam
+- Extended the sticky header's white curved edge by 2px to cover the compositor seam where it meets the white content sheet across all PDA tabs.
+- Rebuilt/published PDA assets. Live responsive menu/header/navigation checks passed; inspected the resulting screenshot and confirmed the edge is continuous without a horizontal divider.

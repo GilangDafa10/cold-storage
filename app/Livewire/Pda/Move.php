@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Livewire\Pda;
+
+use App\Filament\Pages\MoveCage;
+use App\UserRole;
+use Illuminate\Contracts\View\View;
+
+class Move extends MoveCage
+{
+    public bool $saved = false;
+
+    public string $status = 'idle';
+
+    public ?string $message = null;
+
+    public function scan(string $value): void
+    {
+        $this->saved = false;
+        $this->barcode = $value;
+        $this->findCage();
+        $this->status = $this->cageId ? 'success' : 'error';
+        $this->message = $this->cageId ? 'Cage ditemukan. Pilih lokasi tujuan.' : $this->getErrorBag()->first('barcode');
+        $this->dispatch('scan-fed-back', status: $this->status);
+    }
+
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER, 403);
+    }
+
+    public function move(): void
+    {
+        $this->saved = false;
+        parent::move();
+        $this->saved = true;
+        $this->status = 'idle';
+        $this->message = null;
+    }
+
+    public function render(): View
+    {
+        return view('pda.menus.move');
+    }
+}

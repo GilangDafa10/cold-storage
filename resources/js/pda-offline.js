@@ -89,6 +89,7 @@ async function start(root) {
     if (!globalThis.isSecureContext || typeof crypto.randomUUID !== 'function' || !('serviceWorker' in navigator)) {
         throw new Error('Buka Mode PDA melalui HTTPS agar tugas dan antrean dapat disimpan saat offline.');
     }
+    const ui=root.dataset.forklift==='true' ? (await import('./pda-workspace-ui')).init(root) : null;
     const db=await openStore();
     await requestPersistentStorage(navigator.storage);
     const device=await storeOperation(db,'meta','readwrite',(s,done)=>{
@@ -96,8 +97,8 @@ async function start(root) {
     });
     let snapshot=await get(db,'meta','snapshot'), clock=null, csrf=null, busy=false, selected=null, reportSelected=null, ready=false, connected=false;
     $('device').textContent='PDA '+device.slice(0,8);
-    function notice(message,error=false) {$('notice').textContent=message;$('notice').className=error?'error':'';}
-    function state() {$('connection').textContent=connected?'Terhubung':'Offline / belum tersambung';}
+    function notice(message,error=false) {$('notice').textContent=message;$('notice').className=ui ? 'pd-notice'+(error?' error':'') : error?'error':'';}
+    function state() {$('connection').textContent=connected?'Terhubung':'Offline / belum tersambung';ui?.state(connected);}
     async function api(action,data={}) {
         const method=action==='snapshot'?'GET':'POST';
         const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),15000);
@@ -128,6 +129,7 @@ async function start(root) {
         snapshot=fresh;await put(db,'meta',snapshot,'snapshot');$('login').hidden=true;
     }
     async function sync() {
+        const hadEvents=(await allEvents(db)).length;
         await refresh();
         for(const item of (await allEvents(db)).sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
             try {
@@ -140,8 +142,43 @@ async function start(root) {
                 throw error;
             }
         }
-        await refresh();notice('Sinkronisasi selesai. Semua kiriman telah dikonfirmasi server.');
+        await refresh();notice(ui&&!hadEvents?'':'Sinkronisasi selesai. Semua kiriman telah dikonfirmasi server.');
     }
+    async function openTask(id) {
+        if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
+        if(!ready)throw new Error('Penyimpanan offline belum siap. Hubungkan untuk menyiapkannya.');
+        let task=snapshot?.tasks.find(task=>task.id===id);
+        if(!task)throw new Error('Tugas tidak tersedia. Perbarui daftar tugas.');
+        if((await allEvents(db)).some(event=>event.pick_id===id))throw new Error('Tugas sudah ada dalam antrean. Jangan ambil ulang.');
+        if(task.block_reason)throw new Error(task.block_reason);
+        if(!task.own) {
+            if(task.claimed)throw new Error('Tugas dikunci ke PDA lain.');
+            if(!connected||!navigator.onLine)throw new Error('Hubungkan PDA untuk menyiapkan tugas baru.');
+            await refresh();task=await api('claim',{pick_id:id});
+            snapshot.tasks=snapshot.tasks.map(item=>item.id===task.id?task:item);await put(db,'meta',snapshot,'snapshot');
+        }
+        selected=task;$('capture-title').replaceChildren(document.createTextNode(task.code+' · '),locationCodeNode(task.location));
+        $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.remaining;$('gross').value='';
+        ui.enterCapture(task);
+    }
+    async function openReport(task) {
+        if(!ready)throw new Error('Penyimpanan offline belum siap.');
+        if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
+        if(!task.own){await refresh();task=await api('report-claim',{pick_id:task.id});snapshot.tasks=snapshot.tasks.map(item=>item.id===task.id?task:item);await put(db,'meta',snapshot,'snapshot');}
+        reportSelected=task;$('issue-title').textContent=task.code+' · '+task.sku;$('issue-reason').value='';$('issue-not-picked').checked=false;ui.enterReport();
+    }
+    ui?.setHandlers({
+        notice,
+        scan:()=>{
+            if(!selected||![selected.code,selected.barcode].includes($('barcode').value.trim())){notice('Barcode tidak cocok dengan tugas yang dipilih.',true);return;}
+            ui.scanned();
+        },
+        review:()=>{
+            try {makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);ui.review();}
+            catch(error){notice(error.message,true);}
+        },
+        report:()=>run(async()=>{const task=selected;if(!task)return;selected=null;await openReport(task);}),
+    });
     async function render() {
         const events=await allEvents(db), pending=new Set(events.map(e=>e.pick_id));
         $('queue-count').textContent=events.length;
@@ -152,6 +189,16 @@ async function start(root) {
         for(let task of snapshot?.tasks||[]) {
             if(pending.has(task.id))continue;
             const position=node('p',task.sku+' · ');position.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')));
+            if(ui) {
+                const card=node('article','','pd-task');card.dataset.taskId=task.id;card.dataset.own=String(task.own);card.dataset.claimed=String(task.claimed);
+                const top=node('div','','pd-task-top');top.append(node('h3',task.code),node('span',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?'PDA lain':'Tersedia','pd-label'+(task.block_reason?' blocked':task.claimed&&!task.own?' locked':'')));
+                const location=node('p');location.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')+' · sisa '+task.remaining+' dus'));
+                card.append(top,node('p',task.sku+' · '+task.planned+' dus rencana'),location);
+                if(task.block_reason)card.append(node('p',task.block_reason,'error'));
+                card.append(action(task.own?'Lanjutkan':task.claimed?'Dikunci PDA lain':'Siapkan & mulai',()=>openTask(task.id),!ready||!clock||busy||!!task.block_reason||task.claimed&&!task.own||!task.own&&!connected));
+                if(!task.issue_pending&&(task.own||!task.claimed&&connected)){const report=action('Lapor Kendala',()=>openReport(task),!ready||!clock||busy);report.className='pd-report-button';card.append(report);}
+                $('tasks').append(card);continue;
+            }
             const card=node('article','','card');card.append(node('h3',task.code),position,
                 node('p','Rencana '+task.planned+' dus · sisa '+task.remaining+' dus'),node('p',task.own?'Disiapkan untuk PDA ini':task.claimed?'Dikunci ke PDA lain':'Belum disiapkan','muted'));
             if(task.block_reason)card.append(node('p',task.block_reason,'error'));
@@ -184,19 +231,20 @@ async function start(root) {
         }
         if(!$('tasks').children.length)$('tasks').append(node('p','Tidak ada tugas yang menunggu.'));
         for(const item of events) {
-            const card=node('article','','card');card.append(node('h3',item.code),node('p',(item.event.kind==='issue'?'Kendala: '+item.event.reason:item.event.quantity+' dus')+' · '+new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'})),
+            const card=node('article','',ui?'pd-event':'card');card.append(node('h3',item.code),node('p',(item.event.kind==='issue'?'Kendala: '+item.event.reason:item.event.quantity+' dus')+' · '+new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'})),
                 node('p',item.error||'Menunggu konfirmasi server',item.error?'error':'muted'));$('events').append(card);
         }
         if(!events.length)$('events').append(node('p','Tidak ada antrean.'));
         const rooms=[...new Set((snapshot?.locations||[]).map(l=>l.room))], current=$('room').value;
         $('room').replaceChildren(...rooms.map(room=>{const o=node('option',room);o.value=room;return o;}));
         if(rooms.includes(current))$('room').value=current;renderMap();
+        ui?.render(snapshot,events,(snapshot?.tasks||[]).filter(task=>!pending.has(task.id)),id=>run(()=>openTask(id)),ready&&!!clock&&!busy);
     }
     function renderMap() {
         $('map').replaceChildren();
         for(const loc of snapshot?.locations||[]) {
             if(loc.room!==$('room').value)continue;
-            const el=document.createElement('details');el.className=loc.blocked?'blocked':loc.capacity&&loc.cages.length>=loc.capacity?'full':'';
+            const el=document.createElement('details');el.className=loc.blocked?'blocked':loc.capacity&&loc.cages.length>=loc.capacity?'full':ui&&!loc.cages.length?'empty':'';
             const summary=node('summary');summary.append(locationCodeNode(loc.code),document.createTextNode(' · '+loc.cages.length+'/'+(loc.capacity??'∞')+' cage'));el.append(summary);
             if(!loc.column)el.append(node('p','Lokasi lama belum dipetakan','muted'));
             for(const cage of loc.cages)el.append(node('p',cage.code+' · Level '+(cage.level??'—')+' · '+cage.sku));
@@ -208,19 +256,19 @@ async function start(root) {
         if(![selected.code,selected.barcode].includes($('barcode').value.trim()))throw new Error('Barcode tidak cocok dengan tugas yang dipilih.');
         const event=makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
-        $('capture').hidden=true;selected=null;notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
+        $('capture').hidden=true;selected=null;ui?.finish('queue');notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
         await render();
         if(navigator.onLine)await sync();
     });};
-    $('barcode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('quantity').focus();}};
-    $('cancel').onclick=()=>{$('capture').hidden=true;selected=null;};
+    $('barcode').onkeydown=e=>{if(!ui&&e.key==='Enter'){e.preventDefault();$('quantity').focus();}};
+    $('cancel').onclick=()=>{$('capture').hidden=true;selected=null;ui?.finish();};
     $('issue-form').onsubmit=e=>{e.preventDefault();run(async()=>{
         if(!reportSelected||!$('issue-not-picked').checked)throw new Error('Pastikan barang belum diambil.');
         const event=makeIssueEvent(reportSelected,$('issue-reason').value,device,clock);
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:reportSelected.code,user_id:snapshot.user_id}));
-        reportSelected=null;$('issue-capture').hidden=true;notice('Laporan tersimpan di PDA. Menunggu penanganan Admin setelah terkirim.');await render();if(navigator.onLine)await sync();
+        reportSelected=null;$('issue-capture').hidden=true;ui?.finish('queue');notice('Laporan tersimpan di PDA. Menunggu penanganan Admin setelah terkirim.');await render();if(navigator.onLine)await sync();
     });};
-    $('issue-cancel').onclick=()=>{reportSelected=null;$('issue-capture').hidden=true;};
+    $('issue-cancel').onclick=()=>{reportSelected=null;$('issue-capture').hidden=true;ui?.finish();};
     $('switch-operator').onclick=()=>run(async()=>{
         assertCanSwitch(await allEvents(db),navigator.onLine,!!selected||!!reportSelected);
         await refresh();const result=await api('handover');

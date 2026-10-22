@@ -61,3 +61,24 @@ test('persistent storage is requested without discarding the queue if permission
  assert.equal(await requestPersistentStorage({persist:async()=>{throw new Error('Denied');}}),false);
  assert.equal(await requestPersistentStorage(undefined),false);
 });
+
+test('offline pane links reuse the cached generic shell while private menus and API stay uncached', async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const shell='https://warehouse.example/cold-storage/pda/workspace',handlers=new Map(),cached={ok:true};
+ const worker=readFileSync(new URL('../../resources/js/pda-worker.js',import.meta.url),'utf8')
+  .replace('__PDA_ASSETS__',JSON.stringify([shell])).replace('__PDA_VERSION__','test');
+ runInNewContext(worker,{URL,self:{addEventListener:(name,handler)=>handlers.set(name,handler)},
+  fetch:async()=>{throw new Error('Offline');},caches:{match:async url=>{assert.equal(url,shell);return cached;}}});
+ for(const pane of ['home','map','queue']){
+  let response;
+  handlers.get('fetch')({request:{method:'GET',url:shell+'#'+pane},respondWith:result=>{response=result;}});
+  assert.ok(response,'offline pane should use the generic cached shell');
+  assert.equal(await response,cached);
+ }
+ for(const url of [shell.replace('/workspace','/api'),shell.replace('/workspace','/menus/putaway'),shell.replace('/workspace','/menus/move')]){
+  let intercepted=false;
+  handlers.get('fetch')({request:{method:'GET',url},respondWith:()=>{intercepted=true;}});
+  assert.equal(intercepted,false,'private responses must stay outside the shell cache');
+ }
+});

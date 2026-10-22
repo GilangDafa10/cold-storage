@@ -9,10 +9,12 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
     const url = new URL(event.request.url);
+    // Pane fragments identify the same generic shell, including offline reloads.
+    url.hash = '';
     // Only the PDA shell and its versioned assets. Never cache API, login or admin responses.
     if (!ASSETS.includes(url.href)) return;
     event.respondWith(fetch(event.request).then(response => {
-        if (response.ok) { const copy = response.clone(); event.waitUntil(caches.open(CACHE).then(cache => cache.put(event.request, copy))); }
+        if (response.ok) { const copy = response.clone(); event.waitUntil(caches.open(CACHE).then(cache => cache.put(url.href, copy))); }
         return response;
-    }).catch(() => caches.match(event.request)));
+    }).catch(() => caches.match(url.href)));
 });
