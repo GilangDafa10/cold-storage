@@ -4,7 +4,6 @@ namespace App\Filament\Pages;
 
 use App\Models\Cage;
 use App\Models\Location;
-use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
@@ -24,17 +23,6 @@ class RoomMap extends Page
     public function getSubheading(): string
     {
         return 'Lihat ketersediaan lokasi dan tumpukan cage di setiap kamar penyimpanan.';
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            Action::make('moveLocation')
-                ->label('Pindah Lokasi')
-                ->icon('heroicon-o-arrows-right-left')
-                ->url(MoveCage::getUrl())
-                ->visible(fn (): bool => MoveCage::canAccess()),
-        ];
     }
 
     public static function getNavigationItems(): array

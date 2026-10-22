@@ -3233,3 +3233,6 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 
 ### 2026-10-22 — Center putaway history table
 - Centered every history body cell to match the existing centered column headings. Rebuilt and published assets; live browser checked computed alignment for all headers and cells.
+
+### 2026-10-22 — Remove duplicate room-map header action
+- Removed the Pindah Lokasi header action from Peta Kamar; retained the existing warehouse tab and its role-based access. PHP syntax check and live browser verification passed.
