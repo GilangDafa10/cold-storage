@@ -3072,3 +3072,15 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
   edit, tombol tambah dan form asli. Build admin.css dan cache Blade
   diperbarui; tidak ada migration atau perubahan data bisnis live.
   Backup/bukti: /tmp/kent-cage-modes-live-20261022/.
+
+## [x] Format cage lebih rapat: SKU · dus · lokasi — 22 Oktober 2026
+
+- Baris atas tetap kode cage; baris bawah menjadi SKU · jumlah dus masuk ·
+  lokasi (lokasi ditebalkan). Status tetap di sisi paling kanan. Padding
+  baris turun 13px → 9px dan gap antarteks 4px → 2px. Berlaku preview/edit.
+- Sesuai arahan terakhir bahwa detail cage tidak perlu dibuka dari sini,
+  baris menjadi informasi statis. Tambah Cage tetap hanya pada edit.
+- Browser QA 1440/390/320 memeriksa format, tanpa overflow/error JS,
+  preview tanpa aksi tambah dan form Tambah Cage pada edit tetap terbuka.
+  Empat suite frontend lulus. Hanya CSS admin/Blade diperbarui; data bisnis
+  tidak diubah. Bukti/backup: /tmp/kent-cage-inline-20261022/.
