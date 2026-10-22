@@ -3191,3 +3191,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Loaded workspace CSS from the document head rather than waiting for the dynamic UI module. Online menu HTML now hides Pengambilan and marks the actual destination active before initialization.
 - Applied cached-shell hash destinations before first paint, preventing the home pane from briefly appearing when returning to Peta or Antrean.
 - Refreshed live Blade cache. Live browser checks passed for normal navigation/header/scanner/profile at 320/390/768px. Cold-load checks with PDA JavaScript blocked confirmed styled destination-only content and correct active state for Peletakan, Pindah Lokasi, Peta and Antrean. No live warehouse action submitted.
+
+### 2026-10-22 — Remove shared header horizontal seam
+- Extended the sticky header's white curved edge by 2px to cover the compositor seam where it meets the white content sheet across all PDA tabs.
+- Rebuilt/published PDA assets. Live responsive menu/header/navigation checks passed; inspected the resulting screenshot and confirmed the edge is continuous without a horizontal divider.
