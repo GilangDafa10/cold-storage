@@ -47,6 +47,7 @@ class RoomMap extends HTMLElement {
         for (const button of this.querySelectorAll('[data-mode]')) on(button, 'click', () => this.setMode(button.dataset.mode));
         for (const button of this.querySelectorAll('[data-zoom]')) on(button, 'click', () => this.zoom(button.dataset.zoom === 'in' ? 1.25 : .8));
         on(this.q('[data-reset]'), 'click', () => this.reset());
+        on(this.q('[data-all-rooms]'), 'click', () => this.chooseRoom(''));
         on(this.q('[data-fullscreen]'), 'click', async () => {
             try { if (document.fullscreenElement) await document.exitFullscreen(); else await this.q('.wms-room-panel').requestFullscreen(); } catch { this.status('Perangkat tidak mendukung layar penuh. Gunakan tombol zoom.'); }
         });
@@ -148,7 +149,7 @@ class RoomMap extends HTMLElement {
         const select = this.q('[data-room-select]');
         const values = [...new Set(this.locations.map(l => l.room))].sort((a,b) => a.localeCompare(b, 'id', { numeric: true }));
         for (const room of PLAN) if (!values.some(value => roomNumber(value) === room.number)) values.push(`${room.number}K`);
-        select.replaceChildren(new Option('Semua kamar', ''), ...values.map(value => new Option(`${roomLabel(value)}${this.locations.some(l => l.room === value) ? '' : ' · belum ada data'}`, value)));
+        select.replaceChildren(new Option('Semua Kamar', ''), ...values.map(value => new Option(`${roomLabel(value)}${this.locations.some(l => l.room === value) ? '' : ' · belum ada data'}`, value)));
         if (!values.includes(this.selectedRoom)) this.selectedRoom = '';
         select.value = this.selectedRoom;
     }
