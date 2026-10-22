@@ -3186,3 +3186,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Reused ScanPutaway and MoveCage business operations through small Livewire presentation subclasses. Both pages use the shared HID/camera/gallery scanner; putaway keeps location suggestions, override reasons, pending cages and persisted operator history. Move keeps top-of-stack validation, destination/reason validation and movement history.
 - Authenticated online pages use no-store and are excluded from service-worker shell caching. Component boot checks revalidate active Forklift role on Livewire updates. Admin/SPV views are unchanged.
 - Validation: isolated SQLite PDA, roles, putaway and floor movement suites passed (170 tests, 548 assertions); all four frontend suites passed. QA browser exercised real scan validation; live read-only browser verified both menus, active navigation, sticky header/profile, scanner controls, map/queue navigation and 320/390/768px layouts without overflow or JS errors. Published assets and refreshed route/view caches.
+
+### 2026-10-22 — Remove wrong-tab flash during PDA navigation
+- Loaded workspace CSS from the document head rather than waiting for the dynamic UI module. Online menu HTML now hides Pengambilan and marks the actual destination active before initialization.
+- Applied cached-shell hash destinations before first paint, preventing the home pane from briefly appearing when returning to Peta or Antrean.
+- Refreshed live Blade cache. Live browser checks passed for normal navigation/header/scanner/profile at 320/390/768px. Cold-load checks with PDA JavaScript blocked confirmed styled destination-only content and correct active state for Peletakan, Pindah Lokasi, Peta and Antrean. No live warehouse action submitted.

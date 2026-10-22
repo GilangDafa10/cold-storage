@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f8fa"><title>Forklift Workspace — PT Kent</title>@vite('resources/js/pda-offline.js')@if(isset($onlineMenu)) @livewireStyles @endif</head>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f8fa"><title>Forklift Workspace — PT Kent</title>@vite(['resources/js/pda-offline.js', 'resources/js/pda-workspace-ui.js'])@if(isset($onlineMenu)) @livewireStyles @endif</head>
 <body class="pda-forklift-body"><main id="pda-app" data-base="{{ url('cold-storage/pda') }}" data-forklift="true" data-initial-pane="{{ $onlineMenu ?? 'home' }}">
     <header class="pd-header"><div class="pd-brand"><img src="{{ asset('images/logo-pt-kent-128.webp') }}" width="38" height="38" alt="PT Kent"><span>PT Kent Cold Storage<small>Forklift</small></span></div><div class="pd-header-actions"><button type="button" class="pd-notifications-button" data-header-popup="notifications" aria-label="Notifikasi" aria-controls="pd-notifications-popup" aria-expanded="false"><x-heroicon-o-bell /><i id="pd-notification-dot" hidden></i></button><button type="button" class="pd-profile" data-header-popup="profile" aria-label="Profil operator" aria-controls="pd-profile-popup" aria-expanded="false"><x-heroicon-o-user-circle /></button></div></header>
     <div class="pd-status" hidden><span id="connection" role="status">Memeriksa koneksi…</span><b id="queue-count">0</b></div>
@@ -7,7 +7,7 @@
     <section id="pd-notifications-popup" class="pd-header-popup" data-header-panel="notifications" role="dialog" aria-label="Notifikasi operator" hidden><header><h2>Notifikasi</h2><button type="button" data-header-close aria-label="Tutup notifikasi"><x-heroicon-o-x-mark /></button></header><div id="pd-notification-items" aria-live="polite"></div></section>
     <div class="pd-content-sheet">
     <p id="notice" class="pd-notice" role="status" aria-live="polite"></p><a id="login" class="pd-login" href="{{ route('pda.login') }}" hidden>Login kembali dengan akun yang sama</a>
-    <section data-pda-pane="home" class="pd-page">
+    <section data-pda-pane="home" class="pd-page" @if(isset($onlineMenu)) hidden @endif>
         <div class="pd-title"><h1>Siap ambil tugas?</h1><span id="task-count">Memuat tugas…</span></div>
         <div class="pd-stack"><div class="pd-stack-left"></div><div class="pd-stack-right"></div><article class="pd-hero"><span class="pd-hero-location"><x-heroicon-o-map-pin /><span id="hero-room">Peta tersimpan di PDA</span></span><span class="pd-hero-scan"><x-heroicon-o-qr-code /></span><div class="pd-hero-content"><small id="hero-status">PENGAMBILAN BARANG</small><h2 id="hero-code">Menyiapkan tugas</h2><p id="hero-description">Hubungkan untuk memuat pick list.</p><button type="button" id="hero-start" disabled><span>Mulai scan cage</span><b><x-heroicon-o-arrow-right /></b></button></div></article></div>
         <button type="button" id="home-queue" class="pd-queue-banner" data-pane="queue" hidden><x-heroicon-o-queue-list /><span><strong id="home-queue-count"></strong><small>Hasil tersimpan sampai dikonfirmasi server</small></span><x-heroicon-o-chevron-right /></button>
@@ -27,7 +27,19 @@
     <section class="pd-page" data-pda-pane="operator" hidden><div class="pd-page-heading"><button type="button" data-pane="home" aria-label="Kembali"><x-heroicon-o-arrow-left /></button><h1>Operator aktif</h1></div><div class="pd-operator"><p id="operator"></p><p id="device" class="pd-muted"></p><time id="clock" class="pd-muted"></time></div><button id="refresh" type="button" class="pd-primary"><x-heroicon-o-arrow-path />Perbarui tugas &amp; peta</button><p class="pd-info">Tugas baru disiapkan saat online. Antrean tetap milik operator yang mencatatnya.</p><button id="switch-operator" type="button" class="pd-secondary">Ganti operator</button></section>
     @if(isset($onlineMenu))<section class="pd-page" data-pda-pane="{{ $onlineMenu }}">@livewire($onlineMenu === 'putaway' ? \App\Livewire\Pda\Putaway::class : \App\Livewire\Pda\Move::class)</section>@endif
     </div>
-    <nav class="pd-nav" aria-label="Navigasi Forklift"><button type="button" data-pane="home" aria-current="page"><x-heroicon-o-qr-code /><span>Pengambilan</span></button><a href="{{ route('pda.menu', 'putaway') }}" data-online-link data-menu="putaway"><x-heroicon-o-archive-box /><span>Peletakan</span></a><a href="{{ route('pda.menu', 'move') }}" data-online-link data-menu="move"><x-heroicon-o-arrows-right-left /><span>Pindah lokasi</span></a><button type="button" data-pane="map"><x-heroicon-o-map /><span>Peta</span></button><button type="button" data-pane="queue"><x-heroicon-o-queue-list /><span>Antrean</span><b id="nav-queue-count" hidden>0</b></button></nav>
+    <nav class="pd-nav" aria-label="Navigasi Forklift"><button type="button" data-pane="home" aria-current="{{ isset($onlineMenu) ? 'false' : 'page' }}"><x-heroicon-o-qr-code /><span>Pengambilan</span></button><a href="{{ route('pda.menu', 'putaway') }}" data-online-link data-menu="putaway" aria-current="{{ ($onlineMenu ?? null) === 'putaway' ? 'page' : 'false' }}"><x-heroicon-o-archive-box /><span>Peletakan</span></a><a href="{{ route('pda.menu', 'move') }}" data-online-link data-menu="move" aria-current="{{ ($onlineMenu ?? null) === 'move' ? 'page' : 'false' }}"><x-heroicon-o-arrows-right-left /><span>Pindah lokasi</span></a><button type="button" data-pane="map"><x-heroicon-o-map /><span>Peta</span></button><button type="button" data-pane="queue"><x-heroicon-o-queue-list /><span>Antrean</span><b id="nav-queue-count" hidden>0</b></button></nav>
     <div id="pda-camera-dialog" class="pd-camera-dialog" role="dialog" aria-modal="true" aria-labelledby="pda-camera-title" hidden><div class="pd-camera-panel"><div class="pd-page-heading"><h2 id="pda-camera-title">Pindai cage</h2><button type="button" id="pda-camera-close" aria-label="Tutup kamera"><x-heroicon-o-x-mark /></button></div><video id="pda-video" autoplay muted playsinline></video><p id="pda-camera-status" role="status">Arahkan kamera ke QR / barcode.</p></div></div>
     <template id="pd-box-icon"><x-heroicon-o-archive-box /></template><template id="pd-arrow-icon"><x-heroicon-o-chevron-right /></template><template id="pd-lock-icon"><x-heroicon-o-lock-closed /></template>
-</main>@if(isset($onlineMenu)) @stack('scripts') @livewireScripts @endif</body></html>
+</main><script>
+// Apply the destination before the first paint, including cached offline-shell hash links.
+(() => {
+    const root = document.getElementById('pda-app');
+    const hash = location.hash.slice(1);
+    const pane = ['map', 'queue', 'operator', 'tasks'].includes(hash) ? hash : root.dataset.initialPane;
+    root.querySelectorAll('[data-pda-pane]').forEach(section => { section.hidden = section.dataset.pdaPane !== pane; });
+    root.querySelectorAll('.pd-nav [data-pane], .pd-nav [data-menu]').forEach(button => {
+        const target = button.dataset.pane || button.dataset.menu;
+        button.setAttribute('aria-current', target === pane || target === 'home' && pane === 'tasks' ? 'page' : 'false');
+    });
+})();
+</script>@if(isset($onlineMenu)) @stack('scripts') @livewireScripts @endif</body></html>
