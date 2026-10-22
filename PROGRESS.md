@@ -3286,3 +3286,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Split the queue into Order, Pelanggan, Tujuan, Cage, Dus, Progres and Status. Only the order number is bold green; destination and other data use normal text. Kept progress bars and status pills, and display the complete destination.
 - Added contained horizontal scrolling on narrow screens so all seven columns remain available. Built/deployed assets and cached Blade without service restart.
 - Live checks passed: seven headers/cells, font weights, status pills, no page overflow at 1440/390/320px, stage filter and drawer open/close. No transaction data changed.
+
+## 2026-10-23 — Denser Pick List table
+- Reduced row minimum height from 64px to 48px, vertical padding from 12px to 8px, header padding to 9px, column gaps to 12px and progress spacing to 4px; retained readable fonts and all seven columns.
+- Built and deployed CSS without restarting services. Live checks passed for compact row height, desktop/mobile overflow containment, column typography, stage filters and drawer open/close; no transactions changed.
