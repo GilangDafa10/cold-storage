@@ -158,30 +158,30 @@
             </div>
         </x-scan-workbench>
 
-        @if ($this->recentPutaways->isNotEmpty())
-            <section class="wms-putaway-panel wms-putaway-recent" aria-labelledby="putaway-recent-heading">
-                <div class="wms-putaway-panel-heading">
-                    <h2 id="putaway-recent-heading"><x-heroicon-o-check-circle /> Riwayat Peletakan Saya</h2>
-                    <p>50 peletakan terakhir Anda, tetap tersimpan setelah pindah menu. Lokasi data lama yang belum tercatat ditampilkan sebagai tanda —.</p>
-                </div>
-                <div class="wms-putaway-table-scroll" role="region" aria-label="Riwayat peletakan tersimpan" tabindex="0">
-                    <x-table-row-details>
-<table class="wms-putaway-table">
+        <section class="wms-putaway-panel wms-putaway-recent" aria-labelledby="putaway-recent-heading">
+            <div class="wms-putaway-panel-heading">
+                <h2 id="putaway-recent-heading"><x-heroicon-o-check-circle /> Riwayat Peletakan Saya</h2>
+                <p>Riwayat peletakan Anda dalam 3 hari terakhir.</p>
+            </div>
+            <div class="wms-putaway-table-scroll" role="region" aria-label="Riwayat peletakan tersimpan" tabindex="0">
+                <x-table-row-details>
+                    <table class="wms-putaway-table">
                         <thead><tr><th scope="col">Cage ID</th><th scope="col">Lokasi</th><th scope="col">Alasan Override</th><th scope="col">Tanggal &amp; waktu</th></tr></thead>
                         <tbody>
-                            @foreach ($this->recentPutaways as $row)
+                            @forelse ($this->recentPutaways as $row)
                                 <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
                                     <td>@if ($row['cage'])<button type="button" x-on:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $row['cage']->id }} })">{{ $row['cage_code'] }}</button>@else{{ $row['cage_code'] }}@endif</td>
                                     <td>{{ \App\Support\LocationCode::html($row['location_code'] ?? '—') }}</td>
                                     <td>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : '—' }}</td>
                                     <td>{{ $row['at']->format('d/m/Y H:i:s') }}</td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr><td colspan="4" class="wms-putaway-history-empty">Belum ada peletakan Anda dalam 3 hari terakhir.</td></tr>
+                            @endforelse
                         </tbody>
                     </table>
-</x-table-row-details>
-                </div>
-            </section>
-        @endif
+                </x-table-row-details>
+            </div>
+        </section>
     </div>
 </x-filament-panels::page>

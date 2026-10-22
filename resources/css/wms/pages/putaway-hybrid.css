@@ -97,3 +97,15 @@
 .wms-putaway-capture svg { width: 24px; height: 24px; }
 .wms-putaway-capture span { font-size: 12px; }
 .wms-putaway .wms-scan-submit > span { position: static; width: auto; height: auto; clip-path: none; }
+
+/* History matches the compact Inbound table without changing scan controls. */
+.wms-putaway .wms-putaway-recent { padding:18px 20px; }
+.wms-putaway .wms-putaway-recent .wms-putaway-panel-heading { margin-bottom:12px; }
+.wms-putaway-recent .wms-putaway-table-scroll { max-height:420px; overflow:auto; }
+.wms-putaway-recent .wms-putaway-table { font-size:13px; line-height:20px; }
+.wms-putaway .wms-putaway-recent .wms-putaway-table th { padding:10px 14px; background:var(--wms-selected); color:var(--wms-brand); font-size:13px; line-height:20px; text-align:center; position:sticky; top:0; z-index:1; }
+.wms-putaway .wms-putaway-recent .wms-putaway-table td { height:44px; padding:8px 14px; vertical-align:middle; }
+.wms-putaway-table td:first-child { font-family:var(--wms-font-mono); font-weight:500; }
+.wms-putaway-table td:last-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.wms-putaway .wms-putaway-table .wms-putaway-history-empty { font-family:var(--wms-font-body); text-align:center; color:var(--wms-muted); padding:16px 14px; }
+@media(max-width:639px) { .wms-putaway .wms-putaway-recent { padding:16px; } }

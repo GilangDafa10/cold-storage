@@ -40,5 +40,24 @@
             </form>
         @endif
     </x-filament::section>
-    <x-filament::section heading="Riwayat perpindahan terbaru"><div class="wms-floor-history">@forelse($this->history as $movement)<article><strong>{{ $movement->cage?->cage_id }}</strong><span>{{ \App\Support\LocationCode::html($movement->fromLocation?->kode) }} → {{ \App\Support\LocationCode::html($movement->toLocation?->kode) }} · Level {{ $movement->to_position }}</span><p>{{ $movement->reason }}</p><small>{{ $movement->user?->name }} · {{ $movement->created_at->format('d/m/Y H:i') }}</small></article>@empty<p>Belum ada perpindahan.</p>@endforelse</div></x-filament::section>
+    <x-filament::section heading="Riwayat perpindahan terbaru" class="wms-move-history-section">
+        <div class="wms-floor-history wms-move-history">
+            @forelse($this->history as $movement)
+                <article wire:key="move-history-{{ $movement->id }}">
+                    <strong class="wms-move-history-cage">{{ $movement->cage?->cage_id ?? '—' }}</strong>
+                    <div class="wms-move-history-route">
+                        <span>{{ \App\Support\LocationCode::html($movement->fromLocation?->kode) }} <span aria-label="ke">→</span> {{ \App\Support\LocationCode::html($movement->toLocation?->kode) }}</span>
+                        <small>Level {{ $movement->from_position ?? '—' }} → {{ $movement->to_position ?? '—' }}</small>
+                    </div>
+                    <p class="wms-move-history-reason">{{ $movement->reason }}</p>
+                    <div class="wms-move-history-meta">
+                        <span>{{ $movement->user?->name ?? '—' }}</span>
+                        <time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $movement->created_at->format('d/m/Y H:i') }}</time>
+                    </div>
+                </article>
+            @empty
+                <p class="wms-move-history-empty">Belum ada perpindahan.</p>
+            @endforelse
+        </div>
+    </x-filament::section>
 </x-filament-panels::page>

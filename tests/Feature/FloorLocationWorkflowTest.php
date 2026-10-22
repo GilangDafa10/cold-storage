@@ -527,4 +527,27 @@ class FloorLocationWorkflowTest extends TestCase
         $this->assertDatabaseHas('locations', ['id' => $four->id]);
         $this->assertSame('A-01-01', $a->fresh()->kode);
     }
+
+    public function test_movement_history_keeps_audit_fields_and_role_visibility_with_newest_first(): void
+    {
+        $driver = User::factory()->forkliftDriver()->create();
+        $admin = User::factory()->admin()->create();
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $cage = $this->cage('HISTORY-CAGE');
+        $ids = [];
+        foreach ([$driver, $admin, $driver] as $actor) {
+            $ids[] = CageLocationMovement::create(['cage_id' => $cage->id,
+                'from_location_id' => $from->id, 'to_location_id' => $to->id,
+                'from_position' => 3, 'to_position' => 2, 'user_id' => $actor->id,
+                'reason' => 'Rapikan jalur pengambilan'])->id;
+        }
+        $this->actingAs($driver);
+        $page = Livewire::test(MoveCage::class)->assertSee('HISTORY-CAGE')
+            ->assertSee('Rapikan jalur pengambilan')->assertSee($driver->name)
+            ->assertSee('Level 3 → 2');
+        $this->assertSame([$ids[2], $ids[0]], $page->instance()->history->modelKeys());
+        $this->actingAs($admin);
+        $this->assertSame(array_reverse($ids), Livewire::test(MoveCage::class)->instance()->history->modelKeys());
+    }
 }

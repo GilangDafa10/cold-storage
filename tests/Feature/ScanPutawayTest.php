@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\ScanPutaway;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -229,5 +230,46 @@ class ScanPutawayTest extends TestCase
             ->call('scan', $this->suggested->kode)->call('savePutaway');
 
         $this->assertEquals('selesai', $order->fresh()->status);
+    }
+
+    public function test_recent_history_only_shows_own_putaways_from_today_and_the_previous_two_days(): void
+    {
+        $this->travelTo(now()->setDate(2026, 10, 22)->setTime(12, 0));
+        $userId = auth()->id();
+        $otherUser = User::factory()->create();
+        foreach ([
+            ['old', today()->subDays(2)->subSecond(), $userId, 'putaway.scan', 'cages'],
+            ['boundary', today()->subDays(2), $userId, 'putaway.scan', 'cages'],
+            ['latest-a', now(), $userId, 'putaway.scan', 'cages'],
+            ['latest-b', now(), $userId, 'putaway.scan', 'cages'],
+            ['future', now()->addSecond(), $userId, 'putaway.scan', 'cages'],
+            ['other-user', now(), $otherUser->id, 'putaway.scan', 'cages'],
+            ['other-action', now(), $userId, 'pick.scan', 'cages'],
+            ['other-table', now(), $userId, 'putaway.scan', 'picks'],
+        ] as [$code, $time, $actor, $action, $table]) {
+            ActivityLog::create(['user_id' => $actor, 'aksi' => $action, 'tabel' => $table,
+                'record_id' => $this->cage->id, 'waktu' => $time,
+                'metadata' => ['cage_code' => $code, 'location_code' => '1-02-03']]);
+        }
+        $page = Livewire::test(ScanPutaway::class)
+            ->assertSee('Riwayat peletakan Anda dalam 3 hari terakhir.');
+        $this->assertSame(['latest-b', 'latest-a', 'boundary'], $page->instance()->recentPutaways->pluck('cage_code')->all());
+        $this->assertSame('1-02-03', $page->instance()->recentPutaways->first()['location_code']);
+    }
+
+    public function test_recent_history_does_not_silently_drop_entries_within_the_three_day_window(): void
+    {
+        foreach (range(1, 55) as $index) {
+            ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages',
+                'record_id' => $this->cage->id, 'waktu' => now()->subMinutes($index),
+                'metadata' => ['cage_code' => 'RECENT-'.$index]]);
+        }
+        $this->assertCount(55, Livewire::test(ScanPutaway::class)->instance()->recentPutaways);
+    }
+
+    public function test_recent_history_has_a_clear_empty_state(): void
+    {
+        Livewire::test(ScanPutaway::class)->assertSee('Riwayat Peletakan Saya')
+            ->assertSee('Belum ada peletakan Anda dalam 3 hari terakhir.');
     }
 }

@@ -102,7 +102,8 @@ class ScanPutaway extends Page
         $logs = ActivityLog::query()
             ->where('user_id', auth()->id())
             ->where('aksi', 'putaway.scan')->where('tabel', 'cages')
-            ->orderByDesc('waktu')->orderByDesc('id')->limit(50)->get();
+            ->whereBetween('waktu', [today()->subDays(2), now()])
+            ->orderByDesc('waktu')->orderByDesc('id')->get();
         $cages = Cage::whereIn('id', $logs->pluck('record_id'))->get()->keyBy('id');
 
         return $logs->map(fn (ActivityLog $log) => [

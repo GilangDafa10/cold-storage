@@ -106,7 +106,7 @@ class MoveCage extends Page
     #[Computed]
     public function history(): Collection
     {
-        return CageLocationMovement::with(['cage.cageAsset', 'fromLocation', 'toLocation', 'user'])->when(! auth()->user()->role->canAccessBackOffice(), fn ($q) => $q->where('user_id', auth()->id()))->latest()->limit(20)->get();
+        return CageLocationMovement::with(['cage.cageAsset', 'fromLocation', 'toLocation', 'user'])->when(! auth()->user()->role->canAccessBackOffice(), fn ($q) => $q->where('user_id', auth()->id()))->latest()->orderByDesc('id')->limit(20)->get();
     }
 
     public function findCage(): void
