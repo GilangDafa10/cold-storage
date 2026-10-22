@@ -212,6 +212,12 @@ class ScanPutaway extends Page
         $this->handleCageScan(trim($value));
     }
 
+    public function restartPutaway(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->resetFlow();
+    }
+
     public function scan(string $value): void
     {
         abort_unless(static::canAccess(), 403);

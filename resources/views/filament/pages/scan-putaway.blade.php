@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="wms-putaway wms-scan-workspace">
+    <div class="wms-putaway wms-scan-workspace wms-putaway-desktop-flow">
         <x-inbound-tabs active="putaway" />
         <header class="wms-putaway-mobile-hero">
             <span>INBOUND / PELETAKAN</span>
@@ -12,7 +12,7 @@
                 <section class="wms-putaway-panel wms-putaway-queue" aria-labelledby="putaway-queue-heading">
                     <div class="wms-putaway-panel-heading">
                         <h2 id="putaway-queue-heading">Menunggu Peletakan ({{ $this->pendingCages->count() }})</h2>
-                        <p>Hingga 20 cage sesuai urutan masuk.</p>
+                        <p>Pilih cage untuk menentukan lokasi.</p>
                     </div>
                     @if ($this->pendingCages->isEmpty())
                         <div class="wms-putaway-empty">
@@ -24,16 +24,10 @@
                         <ul class="wms-putaway-queue-list" aria-label="Cage menunggu peletakan">
                             @foreach ($this->pendingCages as $row)
                                 <li class="wms-putaway-queue-row" wire:key="pending-cage-{{ $row['cage']->id }}">
-                                    <div class="wms-putaway-queue-cage">
-                                        <button type="button" class="wms-putaway-queue-select" wire:click="selectCage(@js($row['cage']->cage_id))" wire:loading.attr="disabled" aria-label="Pilih cage {{ $row['cage']->cage_id }}">{{ $row['cage']->cage_id }} <span aria-hidden="true">→</span></button>
-                                        <span>{{ $row['cage']->product->kode }}</span>
-                                        <span>Tgl Masuk {{ $row['cage']->tgl_masuk->format('d/m/Y') }}</span>
-                                    </div>
-                                    <div class="wms-putaway-queue-location">
-                                        <span>Lokasi Disarankan</span>
-                                        <strong>{{ \App\Support\LocationCode::html($row['suggested']?->kode ?? '—') }}</strong>
-                                        @unless ($row['suggested']) <span>Tidak ada lokasi kosong</span> @endunless
-                                    </div>
+                                    <button type="button" class="wms-putaway-queue-select" wire:click="selectCage(@js($row['cage']->cage_id))" wire:loading.attr="disabled" aria-pressed="{{ $scannedCageId === $row['cage']->id ? 'true' : 'false' }}" aria-label="Pilih cage {{ $row['cage']->cage_id }}">
+                                        <span class="wms-putaway-queue-top"><strong>{{ $row['cage']->cage_id }}</strong><span class="wms-putaway-queue-location">{{ \App\Support\LocationCode::html($row['suggested']?->kode ?? '—') }}</span></span>
+                                        <span class="wms-putaway-queue-meta">{{ $row['cage']->product->kode }} · {{ $row['suggested'] ? 'Lokasi saran' : 'Tidak ada lokasi kosong' }}</span>
+                                    </button>
                                 </li>
                             @endforeach
                         </ul>
@@ -42,14 +36,16 @@
             </x-slot:queue>
             <div class="wms-putaway-main">
                 @php($stage = ['cage' => 1, 'location' => 2, 'confirm' => 3][$step])
-                <div class="wms-putaway-progress" aria-label="Langkah {{ $stage }} dari 3">
-                    @foreach ([1, 2, 3] as $number)<span @class(['wms-putaway-progress-active' => $stage >= $number])></span>@endforeach
-                </div>
+                <ol class="wms-putaway-desktop-steps" aria-label="Langkah {{ $stage }} dari 3">
+                    @foreach ([1 => 'Cage', 2 => 'Lokasi', 3 => 'Konfirmasi'] as $number => $label)
+                        <li @class(['is-current' => $stage === $number, 'is-done' => $stage > $number]) @if($stage === $number) aria-current="step" @endif><span>{{ $number }}</span>{{ $label }}</li>
+                    @endforeach
+                </ol>
                 <header class="wms-scan-stage-heading">
                     <span class="wms-scan-step-number">{{ $stage }}</span>
                     <div>
                         <h2>{{ ['cage' => 'Identifikasi cage', 'location' => 'Pilih lokasi', 'confirm' => 'Konfirmasi peletakan'][$step] }}</h2>
-                        <p>{{ $step === 'confirm' ? 'Periksa ringkasan sebelum menyimpan.' : 'Pindai barcode/QR atau gunakan input manual.' }}</p>
+                        <p>{{ ['cage' => 'Pilih dari antrean atau pindai kode cage.', 'location' => 'Periksa lokasi tujuan penyimpanannya.', 'confirm' => 'Pastikan cage dan lokasi sesuai kondisi fisik.'][$step] }}</p>
                     </div>
                 </header>
                 @if ($this->scannedCage)
@@ -74,7 +70,7 @@
                             :status="$status"
                             :message="$message"
                             :fallback-expanded="true"
-                            :capture-first="$step === 'cage'"
+                            :capture-first="false"
                         /></div>
                         @if ($step === 'location')
                             <p class="wms-putaway-save-hint">Memilih lokasi belum menyimpan peletakan. Periksa kembali pada langkah konfirmasi.</p>
@@ -99,32 +95,33 @@
                             @if ($this->availableLocations->isEmpty())
                                 <p class="wms-putaway-empty">Tidak ada lokasi tersedia{{ $kamarFilter ? ' di kamar '.$kamarFilter : '' }}.</p>
                             @else
-                                <div class="wms-putaway-locations">
-                                    @foreach ($this->availableLocations as $lokasi)
-                                        @php($disarankan = $lokasi->id === $suggestedLocationId)
-                                        <button
-                                            type="button"
-                                            wire:key="lokasi-{{ $lokasi->id }}"
-                                            wire:click="pickLocation({{ $lokasi->id }})"
-                                            wire:loading.attr="disabled"
-                                            @class(['wms-putaway-location', 'wms-putaway-location-suggested' => $disarankan])
-                                        >
-                                            <span class="wms-putaway-location-code">{{ \App\Support\LocationCode::html($lokasi->kode) }}</span>
-                                            @if ($disarankan)
-                                                <span class="wms-putaway-location-label"><x-heroicon-o-check-circle /> Disarankan</span>
-                                            @endif
-                                            <span class="wms-putaway-location-capacity">{{ $lokasi->sisaKapasitas($lokasi->cages_count) === null ? 'Tidak dibatasi' : 'Sisa '.$lokasi->sisaKapasitas($lokasi->cages_count) }}</span>
-                                        </button>
-                                    @endforeach
+                                @php($locationOptions = $this->availableLocations->map(fn ($location) => ['id' => $location->id, 'row' => (string) ($location->baris ?: 'Tanpa baris'), 'column' => (string) ($location->kolom ?: $location->kode), 'code' => $location->kode, 'capacity' => $location->sisaKapasitas($location->cages_count)])->values())
+                                <div class="wms-putaway-coordinate-picker" wire:key="putaway-coordinates-{{ $scannedCageId }}-{{ $kamarFilter }}" x-data="{
+                                    locations: @js($locationOptions),
+                                    chosenId: @js($this->availableLocations->firstWhere('id', $suggestedLocationId)?->id ?? $this->availableLocations->first()?->id),
+                                    get chosen() { return this.locations.find(l => l.id == this.chosenId); },
+                                    get rows() { return [...new Set(this.locations.map(l => l.row))].sort((a,b) => a.localeCompare(b, undefined, { numeric: true })); },
+                                    get columns() { return this.locations.filter(l => l.row === this.chosen?.row).sort((a,b) => a.column.localeCompare(b.column, undefined, { numeric: true })); },
+                                    chooseRow(value) { this.chosenId = this.locations.find(l => l.row === value)?.id; }
+                                }">
+                                    <div class="wms-putaway-coordinate-fields">
+                                        <label><span>Baris</span><select class="wms-floor-select" aria-label="Baris" :value="chosen?.row" @change="chooseRow($event.target.value)"><template x-for="row in rows" :key="row"><option :value="row" :selected="row === chosen?.row" x-text="row"></option></template></select></label>
+                                        <label><span>Kolom</span><select class="wms-floor-select" aria-label="Kolom" x-model="chosenId"><template x-for="location in columns" :key="location.id"><option :value="location.id" x-text="location.column"></option></template></select></label>
+                                    </div>
+                                    <p class="wms-putaway-coordinate-summary"><strong x-text="chosen?.code"></strong><span x-text="chosen?.capacity === null ? ' · Kapasitas tidak dibatasi' : ' · Sisa ' + chosen?.capacity + ' cage'"></span></p>
+                                    <div class="wms-putaway-desktop-actions">
+                                        <x-filament::button wire:click="restartPutaway" color="gray" outlined>Ganti cage</x-filament::button>
+                                        <button type="button" class="wms-scan-submit" @click="$wire.pickLocation(Number(chosenId))" :disabled="!chosenId" wire:loading.attr="disabled">Periksa peletakan <x-heroicon-o-arrow-right /></button>
+                                    </div>
                                 </div>
                             @endif
                         </section>
                     @endif
                 @else
-                    <section class="wms-putaway-panel" aria-labelledby="putaway-confirm-heading" data-testid="putaway-confirm">
+                    <section class="wms-putaway-panel" aria-labelledby="putaway-confirm-heading" data-testid="putaway-confirm" wire:key="putaway-confirm-{{ $scannedCageId }}-{{ $scannedLocationId }}" x-data="{ checked: false }">
                         <div class="wms-putaway-panel-heading">
                             <h2 id="putaway-confirm-heading">Ringkasan peletakan</h2>
-                            <p>Data baru tersimpan setelah Anda menekan Simpan.</p>
+                            <p>Data baru tersimpan setelah Anda menekan Konfirmasi peletakan.</p>
                         </div>
                         <dl class="wms-putaway-confirm-summary">
                             <div><dt>Cage</dt><dd>{{ $this->scannedCage?->cage_id }}</dd></div>
@@ -149,8 +146,9 @@
                         @else
                             <p class="wms-putaway-save-hint">Lokasi tujuan sesuai rekomendasi.</p>
                         @endif
+                        <label class="wms-putaway-physical-check"><input type="checkbox" x-model="checked">Saya sudah memeriksa cage dan lokasi tujuan.</label>
                         <div class="wms-putaway-reason-actions">
-                            <x-filament::button wire:click="savePutaway" wire:loading.attr="disabled" icon="heroicon-o-check">Simpan</x-filament::button>
+                            <x-filament::button wire:click="savePutaway" wire:loading.attr="disabled" x-bind:disabled="!checked" icon="heroicon-o-check">Konfirmasi peletakan</x-filament::button>
                             <x-filament::button wire:click="cancelReason" wire:loading.attr="disabled" color="gray" outlined icon="heroicon-o-arrow-uturn-left">Ubah Lokasi</x-filament::button>
                         </div>
                     </section>

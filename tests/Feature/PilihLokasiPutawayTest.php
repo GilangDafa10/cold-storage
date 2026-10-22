@@ -105,7 +105,7 @@ class PilihLokasiPutawayTest extends TestCase
             ->assertDontSee('Atau pilih lokasi tersedia')
             ->call('scan', $cage->cage_id)
             ->assertSee('Atau pilih lokasi tersedia')
-            ->assertSee('Disarankan');
+            ->assertSee('Baris')->assertSee('Kolom')->assertSee('Periksa peletakan');
     }
 
     public function test_suggestion_is_first_in_the_list(): void

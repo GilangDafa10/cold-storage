@@ -137,7 +137,23 @@ class PutawayPresentationTest extends TestCase
         Livewire::test(ScanPutaway::class)->assertSee('Riwayat Peletakan Saya')
             ->assertSee($other->kode)->assertSee('Lainnya')->assertSee($log->waktu->format('d/m/Y H:i:s'));
         $this->actingAs(User::factory()->forkliftDriver()->create());
-        Livewire::test(ScanPutaway::class)->assertDontSee('Riwayat Peletakan Saya');
+        $this->assertCount(0, Livewire::test(ScanPutaway::class)->instance()->recentPutaways);
+    }
+
+    public function test_restarting_putaway_clears_the_selection_without_saving(): void
+    {
+        [$cage, $suggested] = $this->fixture();
+        Livewire::test(ScanPutaway::class)
+            ->call('selectCage', $cage->cage_id)
+            ->assertSet('step', 'location')
+            ->call('pickLocation', $suggested->id)
+            ->assertSet('step', 'confirm')
+            ->call('restartPutaway')
+            ->assertSet('step', 'cage')
+            ->assertSet('scannedCageId', null)
+            ->assertSet('scannedLocationId', null);
+        $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
+        $this->assertNull($cage->fresh()->location_id);
     }
 
     public function test_legacy_logs_appear_without_inventing_an_original_location(): void
