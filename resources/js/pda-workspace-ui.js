@@ -1,4 +1,5 @@
 import '../css/pda-workspace.css';
+import { initRoomMap } from './pda-room-map.js';
 import { BrowserMultiFormatReader } from '@zxing/library';
 
 const el = (tag, text, className) => {
@@ -10,6 +11,7 @@ const el = (tag, text, className) => {
 export function init(root) {
     const $ = id => root.querySelector('#'+id);
     let handlers = {}, editing = false, filter = 'all', reader = null, cameraGeneration = 0, captureTask = null;
+    const roomMap = initRoomMap(root);
     let popup = null, notificationKey = '', seenNotificationKey = '', notificationOwner = null;
     function notify(message) { handlers.notice?.(message, true); }
     function stopCamera() {
@@ -139,6 +141,7 @@ export function init(root) {
     showPane(initial, true);
     return {
         setHandlers(value) { handlers = value; },
+        renderMap(locations) { roomMap.render(locations); },
         state(connected) { root.querySelector('.pd-status').classList.toggle('offline', !connected); },
         enterCapture(task) {
             captureTask = task; editing = true; $('capture-remaining').textContent = `Rencana ${task.planned} dus · Sisa cage ${task.remaining} dus`;

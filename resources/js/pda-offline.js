@@ -241,6 +241,7 @@ async function start(root) {
         ui?.render(snapshot,events,(snapshot?.tasks||[]).filter(task=>!pending.has(task.id)),id=>run(()=>openTask(id)),ready&&!!clock&&!busy);
     }
     function renderMap() {
+        if (ui) { ui.renderMap(snapshot?.locations || []); return; }
         $('map').replaceChildren();
         for(const loc of snapshot?.locations||[]) {
             if(loc.room!==$('room').value)continue;

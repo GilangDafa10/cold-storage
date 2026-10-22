@@ -3205,3 +3205,9 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Match Pindah Lokasi to camera-first Peletakan
 - Applied the same direct camera tile, hidden manual/HID input and in-scanner flash/gallery controls to Pindah Lokasi. Replaced history accordion with Perpindahan/Riwayat pill switch and retained destination/reason form and existing movement rules.
 - Isolated SQLite PDA/movement checks passed (39 tests, 245 assertions). QA browser validated camera stream lifecycle, gallery QR decode/error handling, manual fallback, switch and responsive widths. Live read-only camera/menu check passed without submitting movements. Refreshed Blade cache.
+
+### 2026-10-22 — Deploy Forklift Denah Lorong room map
+- Replaced the Forklift all-room tile wall with one selected room and row, row navigation arrows, and two-bank schematic showing at most eight locations per page. Long rows paginate; unassigned legacy rows remain accessible. Colors identify occupied, empty, full and blocked locations.
+- Location taps open a compact bottom sheet with actual snapshot cage codes, SKUs, stack levels and top cage. Layout is explicitly a schematic of location order, not an invented surveyed warehouse floorplan. Admin/SPV generic PDA map remains unchanged.
+- Preserved private snapshot/IndexedDB behavior. Fixed service-worker whitelist matching to strip tab fragments so offline reload of workspace#map uses the same cached shell while API/private online pages remain uncached.
+- Validation: all five frontend suites passed, including new room/row isolation, natural sorting, legacy location, occupancy and offline fragment-cache checks. Isolated SQLite PDA feature checks passed (18 tests, 102 assertions). QA and live read-only browsers passed room/row navigation, eight-location limit, cage details, 320/390/768px fit and offline reload/detail opening. Published PDA assets and refreshed Blade cache; no warehouse mutations submitted.
