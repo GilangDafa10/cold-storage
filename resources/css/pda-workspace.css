@@ -11,3 +11,5 @@
 
 /* Match the admin/SPV Inter family and emphasize the home heading. */
 .pd-title h1{font-family:KentInter,Arial,sans-serif;font-size:28px;font-weight:600;line-height:1.2;letter-spacing:-.7px}.pd-title>span{flex-shrink:0}@media(max-width:379px){.pd-title{align-items:flex-start}.pd-title h1{font-size:26px}.pd-title>span{padding-top:6px}}
+/* Keep branding and its popovers available while scrolling the workspace. */
+.pd-header{position:sticky;top:0;z-index:20;box-shadow:none}.pd-header:after{content:'';position:absolute;bottom:0;left:0;right:0;height:18px;background:#f7f8fa;border-radius:24px 24px 0 0;pointer-events:none}.pd-header-popup{position:fixed;left:50%;right:auto;transform:translateX(-50%);width:calc(100% - 26px);max-width:454px}@media(max-width:379px){.pd-header:after{border-radius:22px 22px 0 0}.pd-header-popup{left:50%;right:auto;width:calc(100% - 20px)}}

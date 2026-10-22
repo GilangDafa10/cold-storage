@@ -3176,3 +3176,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Match Forklift typography to admin/SPV
 - Confirmed admin panel uses Inter. Replaced Forklift display font with existing local Inter throughout and enlarged “Siap ambil tugas?” from 22px to 28px (26px on narrow phones), with semibold emphasis.
 - Published PDA assets; live browser checks passed at 320/390/768px with functioning profile/notifications, no overflow or JS errors.
+
+### 2026-10-22 — Sticky Forklift header
+- Kept header pinned to viewport top during scrolling, preserving the white rounded sheet edge. Anchored notification/profile popovers to viewport so they remain usable after scrolling.
+- Published PDA assets; live browser checks passed for responsive widths, header top position after scrolling and profile opening after scrolling, without JS errors or overflow.
