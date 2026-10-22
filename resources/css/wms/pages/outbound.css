@@ -129,3 +129,36 @@ body .kent-pick-drawer .fi-modal-content { padding:16px 12px; }
  .kent-pick-cage-top { align-items:flex-start; }
  .kent-pick-cage-details dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* Outbound uses the same list toolbar, centered creation and drawer rhythm as Inbound. */
+.kent-outbound-orders .fi-ta-header-toolbar { display: none; }
+body .kent-outbound-orders .fi-table-cell-no .fi-ta-text-item-label { color: var(--wms-brand); font-weight: 700; }
+.kent-outbound-detail { display: grid; gap: 18px; }
+.kent-outbound-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; background: var(--wms-selected); border-radius: 14px; }
+.kent-outbound-summary > strong { color: var(--wms-brand); font-size: 18px; }
+.kent-outbound-meta { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.kent-outbound-meta dt { color: var(--wms-muted); font-size: 12px; margin-bottom: 4px; }
+.kent-outbound-meta dd { color: var(--wms-ink); font-size: 14px; overflow-wrap: anywhere; }
+.kent-outbound-products { border: 1px solid var(--wms-line); border-radius: 14px; padding: 14px; }
+.kent-outbound-products h3 { font-weight: 600; margin-bottom: 8px; }
+.kent-outbound-products > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; }
+.kent-outbound-products > div + div { border-top: 1px solid var(--wms-line); }
+.kent-outbound-products small { display: block; color: var(--wms-muted); font-size: 12px; }
+.kent-outbound-products strong { color: var(--wms-brand); }
+body .kent-outbound-drawer .fi-modal-footer-actions { flex-wrap: wrap; }
+body .kent-outbound-edit-drawer .fi-section { box-shadow: none; border: 1px solid var(--wms-line); border-radius: 14px; }
+body .kent-outbound-create-modal .fi-section { box-shadow: none; }
+body .kent-pick-queue-row { min-height: 64px; padding-block: 12px; }
+body .kent-pick-search { min-height: 40px; border-radius: 12px; padding-inline: 12px; }
+body .kent-pick-search input { padding-block: 9px; font-size: 13px; outline: none; }
+body .kent-pick-search:focus-within { box-shadow: 0 0 0 2px var(--wms-brand); }
+body .kent-pick-search input:is(:focus,:focus-visible) { outline: none; box-shadow: none; }
+body .kent-pick-date input { min-height: 40px; border-radius: 12px; }
+body .kent-pick-drawer .fi-modal-header { background: var(--wms-selected); }
+body .kent-pick-drawer .fi-modal-content { padding: 16px 20px; }
+body .kent-pick-drawer-summary { margin-bottom: 16px; }
+body .kent-pick-cage { padding-block: 12px; }
+@media(max-width:639px) {
+    body .kent-pick-drawer .fi-modal-content { padding-inline: 14px; }
+    body .kent-pick-search input, body .kent-pick-date input { font-size: 16px; }
+}

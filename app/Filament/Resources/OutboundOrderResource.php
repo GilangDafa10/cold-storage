@@ -5,12 +5,16 @@ namespace App\Filament\Resources;
 use App\Filament\Pages\PickList;
 use App\Filament\Resources\OutboundOrderResource\Pages;
 use App\Filament\Support\CompanyIdentityWarning;
+use App\Filament\Support\DrawerEdit;
 use App\Filament\Support\GuardedDelete;
 use App\Filament\Support\OrderDateCorrectionFields;
 use App\Models\OutboundOrder;
 use App\Models\Product;
+use App\Models\Setting;
+use Filament\Actions\StaticAction;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -84,7 +88,7 @@ class OutboundOrderResource extends Resource
                     ->schema([
                         // 'no' auto-generate di OutboundOrder::booted() (format
                         // OUT-YYMMDD-NNNN), sama pola dengan InboundOrder.
-                        Forms\Components\Select::make('customer_id')
+                        Forms\Components\Select::make('customer_id')->extraAlpineAttributes(static::selectLifecycleAttributes())
                             ->label('Pelanggan')
                             ->relationship('customer', 'nama')
                             ->searchable()
@@ -158,7 +162,7 @@ class OutboundOrderResource extends Resource
                                 // ("AYM-01"), sementara Penimbangan (layar A) sudah
                                 // tampil "AYM-01 — Ayam Fillet Beku" -- disamakan ke
                                 // versi yang lebih informatif itu (pola persis sama).
-                                Forms\Components\Select::make('product_id')
+                                Forms\Components\Select::make('product_id')->extraAlpineAttributes(static::selectLifecycleAttributes())
                                     ->label('Produk')
                                     ->options(function (Forms\Get $get) {
                                         $customerId = $get('../../customer_id');
@@ -191,15 +195,37 @@ class OutboundOrderResource extends Resource
             ]);
     }
 
+    private static function selectLifecycleAttributes(): array
+    {
+        return ['x-init' => <<<'JS'
+            const node = $el;
+            const state = $data;
+            const getOptions = state.getExistingOptions.bind(state);
+            state.getExistingOptions = async (config) => {
+                if (!node.isConnected || !state.select) return [];
+                try {
+                    return await getOptions(config);
+                } catch (error) {
+                    // A pending Choices refresh can finish after its drawer was destroyed.
+                    if (!node.isConnected || !state.select) return [];
+                    throw error;
+                }
+            };
+        JS];
+    }
+
     public static function table(Table $table): Table
     {
         return $table
+            ->header(fn () => view('filament.tables.outbound-order-filters'))
+            ->searchable(false)->deferFilters(false)->hiddenFilterIndicators()
+            ->recordUrl(null)->recordAction('recordDetails')
             ->defaultSort('tanggal', 'desc')
             ->emptyStateHeading('Belum ada outbound order')
             ->emptyStateDescription('Buat order untuk menentukan pelanggan, tujuan, dan barang yang akan dikirim.')
             ->columns([
                 Tables\Columns\TextColumn::make('no')
-                    ->label('No. Order')
+                    ->label('No. Order')->color('primary')
                     ->weight('bold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('customer.nama')
@@ -263,6 +289,7 @@ class OutboundOrderResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Tables\Filters\Filter::make('tanggal')->query(fn ($query, array $data) => $query->when($data['value'] ?? null, fn ($query, $date) => $query->whereDate('tanggal', $date))),
                 Tables\Filters\SelectFilter::make('status')
                     ->options([
                         'draft' => 'Draft',
@@ -270,28 +297,29 @@ class OutboundOrderResource extends Resource
                         'selesai' => 'Selesai',
                     ]),
             ])
-            ->actions([
-                Tables\Actions\Action::make('pickList')
-                    ->label('Pick List')
-                    ->button()
-                    ->outlined()
-                    ->icon('heroicon-o-clipboard-document-check')
+            ->actions([])
+            ->recordOnlyActions([
+                Tables\Actions\ViewAction::make('recordDetails')->label('Detail Outbound')
+                    ->modalHeading(fn (OutboundOrder $record): string => $record->no)
+                    ->modalDescription('Detail Outbound Order')->slideOver()->modalWidth('2xl')
+                    ->stickyModalHeader()->stickyModalFooter()->modalCancelAction(false)
+                    ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer wms-inbound-detail-drawer kent-inbound-hybrid kent-outbound-drawer'])
+                    ->infolist([ViewEntry::make('summary')->hiddenLabel()->columnSpanFull()->view('filament.outbound.drawer-summary')])
+                    ->extraModalFooterActions([
+                        static::deliveryNoteAction(),
+                        Tables\Actions\Action::make('pickList')->label('Pick List')->icon('heroicon-o-clipboard-document-check')
+                            ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
+                        DrawerEdit::configure(Tables\Actions\EditAction::make()
+                            ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-outbound-edit-drawer']), static::class),
+                        GuardedDelete::action()->label('Hapus order')->icon('heroicon-o-trash')->hiddenLabel()->button()
+                            ->extraAttributes(['class' => 'kent-drawer-trash', 'aria-label' => 'Hapus order'])->cancelParentActions(),
+                    ]),
+                static::deliveryNoteAction(),
+                Tables\Actions\Action::make('pickList')->label('Pick List')->icon('heroicon-o-clipboard-document-check')
                     ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\ActionGroup::make([
-                    CompanyIdentityWarning::confirmBeforePrint(
-                        Tables\Actions\Action::make('cetakSuratJalan')
-                            ->label('Cetak Surat Jalan')
-                            ->icon('heroicon-o-printer')
-                            ->color('gray')
-                            ->url(fn (OutboundOrder $record) => route('outbound-orders.delivery-note', $record))
-                            ->openUrlInNewTab()
-                    ),
-                    GuardedDelete::action(),
-                ])
-                    ->label('Aksi lainnya')
-                    ->tooltip('Aksi lainnya')
-                    ->extraAttributes(['aria-label' => 'Aksi lainnya']),
+                DrawerEdit::configure(Tables\Actions\EditAction::make()
+                    ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-outbound-edit-drawer']), static::class),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -305,6 +333,35 @@ class OutboundOrderResource extends Resource
                         }),
                 ]),
             ]);
+    }
+
+    public static function deliveryNoteAction(): Tables\Actions\Action
+    {
+        return Tables\Actions\Action::make('cetakSuratJalan')->label('Cetak Surat Jalan')
+            ->icon('heroicon-o-printer')->color('warning')->extraAttributes(['class' => 'kent-drawer-print'])
+            ->authorize(fn (OutboundOrder $record): bool => static::canView($record))
+            ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
+            ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-document-drawer kent-receipt-drawer'])
+            ->modalHeading('Surat Jalan')->modalDescription(fn (OutboundOrder $record): string => $record->no)
+            ->modalSubmitAction(false)->modalCancelActionLabel('Kembali')
+            ->modalFooterActions(fn ($action, OutboundOrder $record): array => [
+                StaticAction::make('unduhSuratJalan')->label('Unduh')->button()->icon('heroicon-o-arrow-down-tray')
+                    ->url(route('outbound-orders.delivery-note', $record))->extraAttributes(['download' => '', 'class' => 'kent-receipt-download']),
+                StaticAction::make('printSuratJalan')->label('Cetak')->button()->icon('heroicon-o-printer')
+                    ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()')
+                    ->extraAttributes(['class' => 'kent-receipt-print']),
+                $action->getModalCancelAction()->color('success')->extraAttributes(['class' => 'kent-receipt-back']),
+            ])
+            ->modalContent(fn (OutboundOrder $record) => view('filament.inbound.document-preview', [
+                'documentUrl' => route('outbound-orders.delivery-note', $record),
+                'documentTitle' => 'Surat Jalan '.$record->no,
+                'footerControls' => true,
+                'identityWarning' => CompanyIdentityWarning::isIncomplete(),
+                'documentHtml' => view('pdf.surat-jalan', [
+                    'order' => $record->load(['customer', 'picks' => fn ($query) => $query->whereNotNull('picked_at')->with(['cage', 'outboundLine.product'])]),
+                    'lembar' => Setting::current()->lembarFor('surat_jalan'),
+                ])->render(),
+            ]));
     }
 
     public static function getPages(): array

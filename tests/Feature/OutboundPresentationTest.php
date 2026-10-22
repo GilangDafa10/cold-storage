@@ -55,10 +55,46 @@ class OutboundPresentationTest extends TestCase
             ->assertTableActionExists('pickList')
             ->assertTableActionExists('edit')
             ->assertTableActionExists('delete')
-            ->assertTableActionHasUrl('cetakSuratJalan', route('outbound-orders.delivery-note', $pick->outboundOrder), $pick->outboundOrder)
             ->assertDontSee('aria-label="Aksi lainnya"', false)
             ->mountTableAction('recordDetails', $pick->outboundOrder)
             ->assertTableActionMounted('recordDetails');
+    }
+
+    public function test_create_popup_saves_order_lines_and_audit_without_redirect(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $pick = $this->fixture();
+        Livewire::test(ListOutboundOrders::class)
+            ->mountAction('create')->set('mountedActionsData.0.lines', [])
+            ->setActionData([
+                'customer_id' => $pick->outboundOrder->customer_id,
+                'tanggal' => today()->toDateString(), 'status' => 'draft', 'tujuan' => 'Popup Tujuan',
+                'lines' => [['product_id' => $pick->outboundLine->product_id, 'qty_diminta' => 3, 'uom' => 'dus']],
+            ])->callMountedAction()->assertHasNoActionErrors()->assertNoRedirect();
+        $order = OutboundOrder::where('tujuan', 'Popup Tujuan')->firstOrFail();
+        $this->assertSame(1, $order->lines()->count());
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'outbound.buat_order', 'record_id' => $order->id]);
+    }
+
+    public function test_shipping_date_search_and_reset_follow_status_tabs(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $pick = $this->fixture();
+        $other = OutboundOrder::create(['customer_id' => $pick->outboundOrder->customer_id, 'tanggal' => today()->subDay()]);
+        Livewire::test(ListOutboundOrders::class)
+            ->filterTable('tanggal', ['value' => today()->toDateString()])
+            ->assertCanSeeTableRecords([$pick->outboundOrder])->assertCanNotSeeTableRecords([$other])
+            ->searchTable('TIDAK-ADA')->assertCanNotSeeTableRecords([$pick->outboundOrder])
+            ->call('resetOutboundFilters')->assertCanSeeTableRecords([$pick->outboundOrder, $other]);
+    }
+
+    public function test_delivery_note_opens_as_preview_inside_drawer(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $pick = $this->fixture();
+        Livewire::test(ListOutboundOrders::class)
+            ->mountTableAction(['recordDetails', 'cetakSuratJalan'], $pick->outboundOrder)
+            ->assertSee('wms-inbound-document-frame', false)->assertSee('srcdoc=', false)->assertSee('Surat Jalan');
     }
 
     public function test_allocation_summary_covers_all_rows_and_resets_when_switching_order(): void

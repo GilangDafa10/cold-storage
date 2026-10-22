@@ -28,7 +28,7 @@
         </section>
     </div>
     <div x-data="{}" x-init="@if($outboundOrderId) $nextTick(() => $dispatch('open-modal', { id: 'pick-order-detail' })) @endif" x-on:modal-closed.window="if ($event.detail.id === 'pick-order-detail') $wire.selectOrder(null)">
-        <x-filament::modal id="pick-order-detail" slide-over width="2xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer kent-pick-drawer'])">
+        <x-filament::modal id="pick-order-detail" slide-over width="2xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer wms-inbound-detail-drawer kent-pick-drawer'])">
             <x-slot name="heading"><span class="kent-pick-drawer-title">{{ $this->outboundOrder?->no ?? 'Pick List' }} @if($selected = $this->selectedQueueOrder)<span class="kent-pick-stage kent-pick-stage-{{ $selected->queue_stage }}">{{ \App\Filament\Pages\PickList::QUEUE_STAGES[$selected->queue_stage] }}</span>@endif</span></x-slot>
             <x-slot name="description">Alokasi pengambilan</x-slot>
             @if($order = $this->outboundOrder)

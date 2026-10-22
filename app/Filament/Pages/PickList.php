@@ -28,7 +28,7 @@ use Livewire\Attributes\Url;
 
 class PickList extends Page implements HasTable
 {
-    protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
+    protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen wms-inbound-screen'];
 
     use InteractsWithTable;
 
