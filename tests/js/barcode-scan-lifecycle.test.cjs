@@ -166,3 +166,26 @@ test('leaving and returning has exactly one early HID listener', () => {
     assert.deepEqual(fresh.scans, ['CG1']);
     assert.equal(fresh.listeners.size, 0);
 });
+
+test('torch toggles hardware constraint and resets on close', async () => {
+    const f = fixture();
+    const applied = [];
+    f.component.videoStream = { getVideoTracks: () => [{ applyConstraints: async value => applied.push(value) }], getTracks: () => [] };
+    f.component.torchAvailable = true;
+    await f.component.toggleTorch();
+    assert.equal(f.component.torchOn, true);
+    assert.equal(applied[0].advanced[0].torch, true);
+    await f.component.toggleTorch();
+    assert.equal(applied[1].advanced[0].torch, false);
+    f.component.closeCamera();
+    assert.equal(f.component.torchOn, false);
+    assert.equal(f.component.torchAvailable, false);
+});
+
+test('unsupported torch does not call hardware constraints', async () => {
+    const f = fixture();
+    let calls = 0;
+    f.component.videoStream = { getVideoTracks: () => [{ applyConstraints: async () => calls++ }] };
+    await f.component.toggleTorch();
+    assert.equal(calls, 0);
+});
