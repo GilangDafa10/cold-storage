@@ -17,6 +17,7 @@ class PdaPickService
     {
         return [
             'user_id' => $user->id,
+            'user_username' => $user->username,
             'user_name' => $user->name,
             'can_switch' => $user->role === UserRole::FORKLIFT_DRIVER,
             'supervisor' => $user->role === UserRole::SUPERVISOR,

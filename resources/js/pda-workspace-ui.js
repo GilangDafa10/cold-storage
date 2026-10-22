@@ -10,6 +10,7 @@ const el = (tag, text, className) => {
 export function init(root) {
     const $ = id => root.querySelector('#'+id);
     let handlers = {}, editing = false, filter = 'all', reader = null, cameraGeneration = 0, captureTask = null;
+    let popup = null, notificationKey = '', seenNotificationKey = '', notificationOwner = null;
     function notify(message) { handlers.notice?.(message, true); }
     function stopCamera() {
         cameraGeneration++;
@@ -19,8 +20,27 @@ export function init(root) {
         video.srcObject = null;
         $('pda-camera-dialog').hidden = true;
     }
+    function closeHeaderPopup(restoreFocus = false) {
+        const previous = popup; popup = null;
+        for (const panel of root.querySelectorAll('[data-header-panel]')) panel.hidden = true;
+        for (const button of root.querySelectorAll('[data-header-popup]')) button.setAttribute('aria-expanded', 'false');
+        if (restoreFocus && previous) root.querySelector(`[data-header-popup="${previous}"]`).focus();
+    }
+    function openHeaderPopup(name) {
+        if (popup === name) { closeHeaderPopup(true); return; }
+        closeHeaderPopup(); popup = name;
+        root.querySelector(`[data-header-panel="${name}"]`).hidden = false;
+        root.querySelector(`[data-header-popup="${name}"]`).setAttribute('aria-expanded', 'true');
+        root.querySelector(`[data-header-panel="${name}"] [data-header-close]`).focus();
+        if (name === 'notifications') {
+            seenNotificationKey = notificationKey;
+            $('pd-notification-dot').hidden = true;
+            try { localStorage.setItem('kent-pda-notification-read-'+notificationOwner, seenNotificationKey); } catch {}
+        }
+    }
     function showPane(name, force = false) {
         if (editing && !force) { notify('Selesaikan atau batalkan form yang sedang terbuka.'); return false; }
+        closeHeaderPopup();
         stopCamera();
         for (const pane of root.querySelectorAll('[data-pda-pane]')) pane.hidden = pane.dataset.pdaPane !== name;
         for (const button of root.querySelectorAll('.pd-nav [data-pane]')) {
@@ -44,6 +64,9 @@ export function init(root) {
     }
     function icon(name) { return $('pd-'+name+'-icon').content.cloneNode(true); }
     root.addEventListener('click', event => {
+        const headerButton = event.target.closest('[data-header-popup]');
+        if (headerButton) { openHeaderPopup(headerButton.dataset.headerPopup); return; }
+        if (event.target.closest('[data-header-close]')) { closeHeaderPopup(true); return; }
         const pane = event.target.closest('[data-pane]');
         if (pane) showPane(pane.dataset.pane);
         const link = event.target.closest('[data-online-link]');
@@ -54,6 +77,19 @@ export function init(root) {
         if (taskFilter) { filter = taskFilter.dataset.taskFilter; applyFilter(); }
         const back = event.target.closest('[data-capture-back]');
         if (back) showStep(Number(back.dataset.captureBack));
+    });
+    document.addEventListener('click', event => {
+        if (popup && !event.target.closest('[data-header-panel]') && !event.target.closest('[data-header-popup]')) closeHeaderPopup();
+    });
+    root.addEventListener('keydown', event => {
+        if (!popup) return;
+        if (event.key === 'Escape') { event.preventDefault(); closeHeaderPopup(true); }
+        if (event.key === 'Tab') {
+            const controls = [...root.querySelector(`[data-header-panel="${popup}"]`).querySelectorAll('button:not([disabled]), a[href]')];
+            const first = controls[0], last = controls.at(-1);
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
     });
     $('capture-next').onclick = () => handlers.scan?.();
     $('capture-review').onclick = () => handlers.review?.();
@@ -125,7 +161,31 @@ export function init(root) {
             $('home-queue-count').textContent = events.length+' hasil menunggu dikirim';
             $('nav-queue-count').hidden = !events.length; $('nav-queue-count').textContent = events.length;
             const name = snapshot?.user_name || 'Operator'; $('operator').textContent = name;
-            root.querySelector('.pd-profile').textContent = name.match(/\p{L}/u)?.[0]?.toUpperCase() || 'O';
+            root.querySelector('.pd-profile').setAttribute('aria-label', 'Profil '+name);
+            $('pd-profile-name').textContent = name;
+            $('pd-profile-username').textContent = snapshot?.user_username || '—';
+            $('pd-profile-device').textContent = $('device').textContent;
+            const messages = [];
+            const actionable = tasks.filter(task => !task.block_reason && (task.own || !task.claimed));
+            if (actionable.length) messages.push({key:'tasks:'+actionable.map(task=>task.id).join(','), title:actionable.length+' tugas pengambilan tersedia', detail:'Lihat cage, lokasi dan jumlah pada daftar tugas.', pane:'tasks'});
+            const blocked = tasks.filter(task=>task.block_reason);
+            if (blocked.length) messages.push({key:'blocked:'+blocked.map(task=>task.id+':'+task.block_reason).join(','),title:blocked.length+' tugas perlu perhatian',detail:'Periksa kendala dan kondisi cage sebelum mengambil.',pane:'tasks'});
+            if (events.length) messages.push({key:'events:'+events.map(event=>event.event_id+':'+(event.error||'')).join(','),title:events.length+' hasil belum dikonfirmasi server',detail:events.some(event=>event.error)?'Ada kiriman yang perlu diperiksa. Antrean tetap tersimpan.':'Hasil tersimpan di perangkat sampai diterima server.',pane:'queue'});
+            if (notificationOwner !== snapshot?.user_id) {
+                notificationOwner = snapshot?.user_id;
+                try { seenNotificationKey = localStorage.getItem('kent-pda-notification-read-'+notificationOwner) || ''; } catch { seenNotificationKey = ''; }
+            }
+            notificationKey = messages.map(message=>message.key).join('|');
+            $('pd-notification-dot').hidden = !messages.length || notificationKey === seenNotificationKey;
+            root.querySelector('.pd-notifications-button').setAttribute('aria-label', 'Notifikasi, '+messages.length+' pembaruan');
+            $('pd-notification-items').replaceChildren();
+            for (const message of messages) {
+                const button=el('button',undefined,'pd-notification-item');button.type='button';
+                button.append(el('strong',message.title),el('span',message.detail));button.onclick=()=>showPane(message.pane);
+                $('pd-notification-items').append(button);
+            }
+            if (!messages.length) $('pd-notification-items').append(el('p','Tidak ada notifikasi baru.','pd-muted'));
+
             $('next-tasks').replaceChildren();
             for (const task of tasks.filter(task => task.id !== featured?.id).slice(0, 3)) {
                 const row=el('button',undefined,'pd-next-row'); row.type='button';
