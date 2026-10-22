@@ -162,12 +162,12 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 
 /* Map controls and legend stay outside the interactive viewport. */
 .wms-room-sidebar { min-width:0; }
-.wms-room-controls { display:grid; grid-template-columns:minmax(180px,1.5fr) minmax(150px,1fr) minmax(150px,1fr) auto; align-items:end; gap:16px; padding:20px 20px 0; }
+.wms-room-controls { display:grid; grid-template-columns:minmax(180px,1.5fr) minmax(150px,1fr) minmax(150px,1fr) auto; align-items:center; gap:16px; padding:20px; }
 .wms-room-controls .wms-room-search { margin:0; min-width:0; }
-.wms-room-controls .wms-room-picker { display:grid; gap:8px; min-width:0; }
+.wms-room-controls .wms-room-picker { display:grid; min-width:0; }
 .wms-room-controls .wms-room-picker select { width:100%; max-width:none; min-width:0; }
-.wms-room-totals { align-self:center; padding-top:22px; font-size:13px; line-height:1.6; font-weight:600; color:var(--wms-brand); }
-.wms-room-controls .wms-room-modes { margin:0; align-self:end; }
+.wms-room-totals { align-self:center; padding-top:0; font-size:13px; line-height:1.6; font-weight:600; color:var(--wms-brand); }
+.wms-room-controls .wms-room-modes { margin:0; align-self:center; }
 .wms-room-toolbar { padding-block:14px; border-bottom:1px solid var(--wms-line); }
 .wms-room-all { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--wms-brand); font-size:13px; font-weight:600; }
 .wms-room-all svg { width:18px; height:18px; flex-shrink:0; }
@@ -187,10 +187,10 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 @media(min-width:1200px) and (max-width:1399px), (min-width:640px) and (max-width:899px) {
     .wms-room-controls { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
     .wms-room-controls .wms-room-search { grid-column:1 / -1; }
-    .wms-room-totals { padding-top:22px; }
+    .wms-room-totals { padding-top:0; }
 }
 @media(max-width:639px) {
-    .wms-room-controls { grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:14px 14px 0; }
+    .wms-room-controls { grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:16px 14px; }
     .wms-room-controls .wms-room-search { grid-column:1 / -1; }
     .wms-room-controls .wms-room-picker { width:auto; }
     .wms-room-totals { grid-row:3; grid-column:1 / -1; padding:0; font-size:12px; }

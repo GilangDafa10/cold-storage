@@ -3220,3 +3220,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Moved zoom in/out, reset and fullscreen into the map's top overlay aligned with the left back button. Converted the separate all-rooms text action into the fifth icon button in the right group.
 - Left back appears only for row/location focus, avoiding a duplicate all-rooms action. Added its dynamic accessible label; on narrow screens its icon remains while all five right actions stay aligned without overlap.
 - Published rebuilt assets and refreshed Blade cache. Frontend suites passed. QA and live browser checks verified alignment, exactly five right controls, all-rooms navigation, zoom/reset/fullscreen and 320/390px layout with no JS errors.
+
+### 2026-10-22 — Simplify and balance room-map filter bar
+- Hid the search and room labels visually while preserving their accessible label associations. Centered search, picker, totals and mode switch; balanced top/bottom spacing at desktop and mobile widths.
+- Published rebuilt assets and refreshed Blade cache. Live browser verified hidden labels, equal vertical padding and no horizontal overflow at 1440/768/390/320px; existing map navigation and view controls passed without JS errors.

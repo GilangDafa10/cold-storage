@@ -11,12 +11,12 @@
                 <section class="wms-room-panel" aria-label="Peta lokasi gudang">
                     <div class="wms-room-controls">
                         <form class="wms-room-search" data-map-search role="search" aria-label="Cari di peta">
-                            <label for="room-map-search">Cari cage atau lokasi</label>
+                            <label class="sr-only" for="room-map-search">Cari cage atau lokasi</label>
                             <div class="wms-room-search-input"><x-heroicon-o-magnifying-glass width="20" height="20" /><input id="room-map-search" data-search-input type="search" placeholder="Ketik kode cage atau lokasi…" autocomplete="off" aria-controls="room-map-results" aria-expanded="false"><button type="button" data-search-clear aria-label="Hapus pencarian" hidden><x-heroicon-o-x-mark width="20" height="20" /></button></div>
                             <div class="wms-room-search-results" id="room-map-results" data-search-results hidden></div>
                             <span class="sr-only" data-search-status role="status" aria-live="polite"></span>
                         </form>
-                        <div class="wms-room-picker"><label for="floor-room">Kamar</label><select id="floor-room" data-room-select><option value="">Semua Kamar</option>@foreach($this->rooms as $item)<option value="{{ $item }}">Kamar {{ $item }}</option>@endforeach</select></div>
+                        <div class="wms-room-picker"><label class="sr-only" for="floor-room">Kamar</label><select id="floor-room" data-room-select><option value="">Semua Kamar</option>@foreach($this->rooms as $item)<option value="{{ $item }}">Kamar {{ $item }}</option>@endforeach</select></div>
                         <p class="wms-room-totals" data-map-totals aria-live="polite"></p>
                         <div class="wms-room-modes" role="group" aria-label="Mode peta"><button type="button" data-mode="2d" aria-pressed="false">2D</button><button type="button" data-mode="3d" aria-pressed="true">3D</button></div>
                     </div>
