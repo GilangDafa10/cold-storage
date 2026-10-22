@@ -35,6 +35,6 @@ class LocationCodeTest extends TestCase
     {
         $html = LocationCode::html('12-01-11')->toHtml();
         $this->assertSame('12-01-11', strip_tags($html));
-        $this->assertStringContainsString('style="color:#416b8b">12</span>', $html);
+        $this->assertStringContainsString('style="color:#006fe6">12</span>', $html);
     }
 }

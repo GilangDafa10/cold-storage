@@ -6,7 +6,7 @@ export function locationCodeParts(code) {
     const text = String(code ?? '—');
     const parts = /^(\d+)-(\d+)-(\d+)$/.exec(text);
     return parts ? [
-        { text: parts[1], color: roomColors[Number(parts[1])]?.[1] || '#416b8b', part: 'room' },
+        { text: parts[1], color: roomColors[Number(parts[1])]?.[1] || '#006fe6', part: 'room' },
         { text: '-', color: '#607674' },
         { text: parts[2], color: '#dc2626', part: 'row' },
         { text: '-', color: '#607674' },

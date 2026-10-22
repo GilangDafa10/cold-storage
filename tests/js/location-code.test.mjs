@@ -13,7 +13,7 @@ test('location format preserves scanner code and shares map room accents', () =>
 });
 
 test('unknown rooms and legacy codes retain readable text', () => {
-    assert.equal(locationCodeParts('12-01-11')[0].color, '#416b8b');
+    assert.equal(locationCodeParts('12-01-11')[0].color, '#006fe6');
     for (const code of ['DMO1-01-01', '<img src=x onerror=alert(1)>', '2026-10-22-extra']) {
         assert.deepEqual(locationCodeParts(code), [{text: code, color: '#203735'}]);
     }
