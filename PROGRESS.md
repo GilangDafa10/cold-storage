@@ -3281,3 +3281,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-22 — Consistent Pick List typography
 - Matched Pick List status tabs to Inbound/Outbound: Inter 14px, weight 500, 20px line height; normalized queue text to the shared 13px/20px table rhythm and order-number weight to 700.
 - Built and deployed frontend assets without restarting PHP-FPM. Live computed styles match Outbound tabs; stage filtering, order drawer and close passed, with no allocations changed (tab ready 350ms).
+
+## 2026-10-22 — Seven-column Pick List queue
+- Split the queue into Order, Pelanggan, Tujuan, Cage, Dus, Progres and Status. Only the order number is bold green; destination and other data use normal text. Kept progress bars and status pills, and display the complete destination.
+- Added contained horizontal scrolling on narrow screens so all seven columns remain available. Built/deployed assets and cached Blade without service restart.
+- Live checks passed: seven headers/cells, font weights, status pills, no page overflow at 1440/390/320px, stage filter and drawer open/close. No transaction data changed.

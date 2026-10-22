@@ -12,18 +12,22 @@
                 <x-filament::button color="gray" outlined icon="heroicon-o-arrow-path" wire:click="resetQueueFilters">Reset</x-filament::button>
             </div>
             @error('shippingDate')<p class="text-danger-600" role="alert">{{ $message }}</p>@enderror
-            <div class="kent-pick-queue-head" aria-hidden="true"><span>Order / Pelanggan</span><span>Tujuan</span><span>Cage / Dus</span><span>Progres</span><span>Status</span></div>
+            <div class="kent-pick-table-scroll" role="region" aria-label="Daftar pick list" tabindex="0">
+            <div class="kent-pick-queue-head" aria-hidden="true"><span>Order</span><span>Pelanggan</span><span>Tujuan</span><span>Cage</span><span>Dus</span><span>Progres</span><span>Status</span></div>
             @forelse ($this->queueOrders as $queued)
                 <button type="button" class="kent-pick-queue-row" wire:click="selectOrder({{ $queued->id }})" wire:key="queued-order-{{ $queued->id }}" aria-label="Buka {{ $queued->no }}">
-                    <span class="kent-pick-order"><strong>{{ $queued->no }}</strong><small>{{ $queued->customer?->nama ?? '—' }}</small></span>
-                    <span class="kent-pick-destination">@php($destination = preg_split('/\s+[-–—]\s+/u', $queued->tujuan ?? '', 2))<strong>{{ $destination[0] ?: '—' }}</strong>@isset($destination[1])<small>{{ $destination[1] }}</small>@endisset</span>
-                    <span class="kent-pick-qty">{{ (int) $queued->cage_count }} cage<small>{{ (int) $queued->requested_dus }} dus rencana</small></span>
+                    <span class="kent-pick-order"><strong>{{ $queued->no }}</strong></span>
+                    <span class="kent-pick-customer">{{ $queued->customer?->nama ?? '—' }}</span>
+                    <span class="kent-pick-destination">{{ $queued->tujuan ?: '—' }}</span>
+                    <span class="kent-pick-qty">{{ (int) $queued->cage_count }}</span>
+                    <span class="kent-pick-dus">{{ (int) $queued->requested_dus }}</span>
                     <span class="kent-pick-progress">{{ $queued->picked_count }}/{{ $queued->picks_count }} baris<span class="kent-pick-progress-track"><i style="width: {{ $queued->picks_count ? min(100, $queued->picked_count / $queued->picks_count * 100) : 0 }}%"></i></span></span>
                     <span class="kent-pick-row-status"><span class="kent-pick-stage kent-pick-stage-{{ $queued->queue_stage }}">{{ \App\Filament\Pages\PickList::QUEUE_STAGES[$queued->queue_stage] }}</span></span>
                 </button>
             @empty
                 <p class="kent-pick-queue-empty">Tidak ada order yang cocok dengan filter ini.</p>
             @endforelse
+            </div>
             <div class="kent-pick-pagination"><x-filament::pagination :paginator="$this->queueOrders" /></div>
         </section>
     </div>
