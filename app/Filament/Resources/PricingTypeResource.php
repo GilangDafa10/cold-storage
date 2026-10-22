@@ -114,7 +114,7 @@ class PricingTypeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Daftar jenis tarif')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada jenis tarif sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Jenis Tarif.')
             ->emptyStateIcon('heroicon-o-folder-open')
@@ -124,6 +124,8 @@ class PricingTypeResource extends Resource
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('nama')
+                    ->color('primary')
+                    ->weight('semibold')
                     ->wrap()
                     ->label('Nama')
                     ->searchable()

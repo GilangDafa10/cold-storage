@@ -3,11 +3,11 @@
 namespace App\Filament\Resources\RateCardResource\Pages;
 
 use App\Filament\Concerns\OpensRecordDrawers;
+use App\Filament\Resources\Pages\MasterDataListRecords;
 use App\Filament\Resources\RateCardResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
 
-class ListRateCards extends ListRecords
+class ListRateCards extends MasterDataListRecords
 {
     use OpensRecordDrawers;
 

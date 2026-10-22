@@ -102,7 +102,7 @@ class RateCardResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Daftar tarif')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada tarif sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Tarif.')
             ->emptyStateIcon('heroicon-o-folder-open')
@@ -112,6 +112,8 @@ class RateCardResource extends Resource
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('customer.nama')
+                    ->color('primary')
+                    ->weight('semibold')
                     ->wrap()
                     ->label('Pelanggan')
                     ->searchable()

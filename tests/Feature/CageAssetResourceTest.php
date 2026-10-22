@@ -44,7 +44,7 @@ class CageAssetResourceTest extends TestCase
         $pt = PalletType::create(['nama' => 'Test Pallet', 'letter_prefix' => 'C', 'tare_kg' => 20]);
 
         Livewire::test(ListCageAssets::class)
-            ->callTableAction('generateMassal', data: ['pallet_type_id' => $pt->id, 'jumlah' => 3]);
+            ->callAction('generateMassal', data: ['pallet_type_id' => $pt->id, 'jumlah' => 3]);
 
         $this->assertSame(3, CageAsset::where('pallet_type_id', $pt->id)->count());
         $this->assertSame(
@@ -66,9 +66,9 @@ class CageAssetResourceTest extends TestCase
         $ptB = PalletType::create(['nama' => 'Palet B', 'letter_prefix' => 'B', 'tare_kg' => 15]);
 
         Livewire::test(ListCageAssets::class)
-            ->callTableAction('generateMassal', data: ['pallet_type_id' => $ptA->id, 'jumlah' => 2]);
+            ->callAction('generateMassal', data: ['pallet_type_id' => $ptA->id, 'jumlah' => 2]);
         Livewire::test(ListCageAssets::class)
-            ->callTableAction('generateMassal', data: ['pallet_type_id' => $ptB->id, 'jumlah' => 2]);
+            ->callAction('generateMassal', data: ['pallet_type_id' => $ptB->id, 'jumlah' => 2]);
 
         $this->assertSame(['A-0001', 'A-0002'], CageAsset::where('pallet_type_id', $ptA->id)->orderBy('kode')->pluck('kode')->all());
         $this->assertSame(['B-0001', 'B-0002'], CageAsset::where('pallet_type_id', $ptB->id)->orderBy('kode')->pluck('kode')->all());

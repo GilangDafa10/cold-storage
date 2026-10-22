@@ -70,7 +70,7 @@ class PalletTypeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Daftar jenis palet')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada jenis palet sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Jenis Palet.')
             ->emptyStateIcon('heroicon-o-folder-open')
@@ -80,6 +80,8 @@ class PalletTypeResource extends Resource
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('nama')
+                    ->color('primary')
+                    ->weight('semibold')
                     ->wrap()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('letter_prefix')

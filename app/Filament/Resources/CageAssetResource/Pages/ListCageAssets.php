@@ -3,10 +3,17 @@
 namespace App\Filament\Resources\CageAssetResource\Pages;
 
 use App\Filament\Concerns\OpensRecordDrawers;
+use App\Filament\Imports\CageAssetImporter;
 use App\Filament\Resources\CageAssetResource;
-use Filament\Resources\Pages\ListRecords;
+use App\Filament\Resources\Pages\MasterDataListRecords;
+use App\Models\PalletType;
+use App\Services\CageAssetIdGenerator;
+use Filament\Actions;
+use Filament\Forms;
+use Filament\Notifications\Actions\Action;
+use Filament\Notifications\Notification;
 
-class ListCageAssets extends ListRecords
+class ListCageAssets extends MasterDataListRecords
 {
     use OpensRecordDrawers;
 
@@ -23,11 +30,65 @@ class ListCageAssets extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        // Kosong -- header actions (Generate Massal + Create) sudah
-        // didaftarkan langsung di CageAssetResource::table()
-        // ->headerActions(), bukan di sini (pola beda dari resource lain
-        // supaya "Generate Massal" bisa tampil berdampingan dengan
-        // "Create" di toolbar tabel, bukan di atasnya).
-        return [];
+        return [
+            Actions\Action::make('generateMassal')
+                ->label('Generate')->authorize(fn (): bool => CageAssetResource::canCreate())
+                ->color('info')
+                ->modalHeading('Generate cage asset massal')
+                ->modalDescription('Buat cage fisik baru berdasarkan jenis palet. Kode dan barcode dibuat otomatis; label tersedia setelah proses selesai.')
+                ->modalSubmitActionLabel('Generate cage asset')
+                ->modalWidth('2xl')
+                ->stickyModalHeader()
+                ->stickyModalFooter()
+                ->icon('heroicon-o-squares-plus')
+                ->form([
+                    Forms\Components\Select::make('pallet_type_id')
+                        ->label('Jenis Palet')
+                        ->options(fn () => PalletType::whereNotNull('letter_prefix')->pluck('nama', 'id'))
+                        ->helperText('Cuma jenis palet yang sudah punya kode huruf yang muncul di sini.')
+                        ->required()
+                        ->searchable(),
+                    Forms\Components\TextInput::make('jumlah')
+                        ->label('Jumlah')
+                        ->numeric()
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(500)
+                        ->required(),
+                ])
+                ->action(function (array $data) {
+                    $palletType = PalletType::findOrFail($data['pallet_type_id']);
+                    $created = app(CageAssetIdGenerator::class)->generateBatch($palletType, (int) $data['jumlah']);
+
+                    Notification::make()
+                        ->success()
+                        ->title(count($created).' Cage Asset berhasil dibuat')
+                        ->body('Kode: '.$created->first()->kode.' s.d. '.$created->last()->kode)
+                        ->actions([
+                            Action::make('cetakBatch')
+                                ->label('Cetak Semua Label')
+                                ->url(route('cage-assets.label-batch', ['ids' => $created->pluck('id')->all()]), shouldOpenInNewTab: true)
+                                ->button(),
+                        ])
+                        ->persistent()
+                        ->send();
+                }),
+            Actions\ImportAction::make()
+                ->authorize(fn (): bool => CageAssetResource::canCreate())
+                ->label('Import')
+                ->color('warning')
+                ->modalHeading('Import Nomor Lama — Cage Asset')
+                ->modalDescription('Unggah nomor aset lama beserta jenis palet. Kode dan barcode baru tetap dibuat oleh sistem; nomor lama disimpan sebagai referensi.')
+                ->modalWidth('3xl')
+                ->stickyModalHeader()
+                ->stickyModalFooter()
+                ->importer(CageAssetImporter::class),
+            Actions\CreateAction::make()->label('+ Cage')->modalHeading('Tambah Cage Asset')
+                ->mutateFormDataUsing(function (array $data): array {
+                    $kode = app(CageAssetIdGenerator::class)->generate(PalletType::findOrFail($data['pallet_type_id']));
+
+                    return [...$data, 'kode' => $kode, 'barcode' => $kode];
+                }),
+        ];
     }
 }

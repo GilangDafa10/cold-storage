@@ -110,7 +110,7 @@ class CustomerResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Daftar pelanggan')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada pelanggan sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Pelanggan.')
             ->emptyStateIcon('heroicon-o-folder-open')
@@ -123,6 +123,8 @@ class CustomerResource extends Resource
                     ->weight('semibold')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('nama')
+                    ->color('primary')
+                    ->weight('semibold')
                     ->wrap()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('npwp')

@@ -56,7 +56,7 @@ test('production manifest contains the complete, independently built panel style
     assert.ok(manifest[entry]?.isEntry, 'Run npm run build before the asset tests.');
     assert.match(manifest[entry].file, /\.css$/);
     const css = source('public/build/' + manifest[entry].file);
-    for (const selector of ['.wms-dashboard', '.wms-putaway', '.wms-inbound-screen', '.wms-outbound-stats', '.wms-outbound-mobile', '.wms-invoice-stats', '.wms-invoice-mobile', '.wms-report-context', '.wms-settings-actions', '.wms-master-overview', '.wms-cage-summary', '.wms-activity-overview', '.fi-ta-actions-cell']) {
+    for (const selector of ['.wms-dashboard', '.wms-putaway', '.wms-inbound-screen', '.wms-outbound-stats', '.wms-outbound-mobile', '.wms-invoice-stats', '.wms-invoice-mobile', '.wms-report-context', '.wms-settings-actions', '.wms-master-note', '.wms-cage-summary', '.wms-activity-overview', '.fi-ta-actions-cell']) {
         assert.ok(css.includes(selector), `Missing compiled selector ${selector}`);
     }
     assert.ok(!css.includes('@import'), 'Local imports must be bundled, not fetched separately.');

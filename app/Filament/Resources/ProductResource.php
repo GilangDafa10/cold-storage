@@ -101,7 +101,7 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->heading('Daftar produk')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada produk sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Produk.')
             ->emptyStateIcon('heroicon-o-folder-open')
@@ -116,6 +116,7 @@ class ProductResource extends Resource
                     ->sortable()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('kode')
+                    ->color('primary')
                     ->weight('semibold')
                     ->label('Kode')
                     ->searchable(),

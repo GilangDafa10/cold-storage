@@ -97,7 +97,7 @@ class LokasiFormatBaruTest extends TestCase
     public function test_generate_massal_action_from_list_page(): void
     {
         Livewire::test(ListLocations::class)
-            ->callTableAction('generateMassal', data: ['kamar' => '2', 'jumlah_baris' => 3, 'jumlah_kolom' => 1, 'kapasitas' => 1])
+            ->callAction(['create', 'generateMassal'], data: ['kamar' => '2', 'jumlah_baris' => 3, 'jumlah_kolom' => 1, 'kapasitas' => 1])
             ->assertHasNoTableActionErrors();
 
         $this->assertSame(['2-01-01', '2-02-01', '2-03-01'], Location::orderBy('kode')->pluck('kode')->all());

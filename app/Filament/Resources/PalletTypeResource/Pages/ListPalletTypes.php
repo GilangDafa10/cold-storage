@@ -3,11 +3,11 @@
 namespace App\Filament\Resources\PalletTypeResource\Pages;
 
 use App\Filament\Concerns\OpensRecordDrawers;
+use App\Filament\Resources\Pages\MasterDataListRecords;
 use App\Filament\Resources\PalletTypeResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
 
-class ListPalletTypes extends ListRecords
+class ListPalletTypes extends MasterDataListRecords
 {
     use OpensRecordDrawers;
 

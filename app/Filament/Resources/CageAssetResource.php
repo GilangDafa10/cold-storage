@@ -4,16 +4,12 @@ namespace App\Filament\Resources;
 
 use App\CageAssetKondisi;
 use App\CageStatus;
-use App\Filament\Imports\CageAssetImporter;
 use App\Filament\Resources\CageAssetResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\CageAsset;
 use App\Models\PalletType;
-use App\Services\CageAssetIdGenerator;
 use Filament\Forms;
 use Filament\Forms\Form;
-use Filament\Notifications\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -61,7 +57,7 @@ class CageAssetResource extends Resource
                                 ? "{$pt->nama} (kode: {$pt->letter_prefix}, tare {$pt->tare_kg} kg)"
                                 : "{$pt->nama} — BELUM ada kode huruf, isi dulu di Master Jenis Palet"
                             )
-                            ->disableOptionWhen(fn (PalletType $pt) => ! $pt->letter_prefix)
+                            ->disableOptionWhen(fn ($value): bool => blank(PalletType::find($value)?->letter_prefix))
                             ->searchable()
                             ->required()
                             ->disabledOn('edit')
@@ -84,9 +80,9 @@ class CageAssetResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn ($query) => $query->withExists(['cages as has_active_contents' => fn ($cages) => $cages->where('status', '!=', CageStatus::OUT->value)]))
-            ->heading('Daftar cage asset')
+            ->heading(null)
             ->emptyStateHeading('Tidak ada cage asset sesuai pilihan')
-            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Cage Asset.')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Cage.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->searchPlaceholder('Cari cage asset')
             ->filtersFormWidth('lg')
@@ -94,6 +90,7 @@ class CageAssetResource extends Resource
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->columns([
                 Tables\Columns\TextColumn::make('kode')
+                    ->color('primary')
                     ->weight('semibold')
                     ->label('Kode')
                     ->fontFamily('mono')
@@ -131,72 +128,7 @@ class CageAssetResource extends Resource
                     ->label('Jenis Palet')
                     ->relationship('palletType', 'nama'),
             ])
-            ->headerActions([
-                // Kebutuhan eksplisit user: generate banyak aset sekaligus
-                // untuk instalasi awal / tambah armada cage, lengkap dengan
-                // barcode siap cetak langsung setelahnya.
-                Tables\Actions\Action::make('generateMassal')
-                    ->label('Generate Massal')
-                    ->color('gray')
-                    ->modalHeading('Generate cage asset massal')
-                    ->modalDescription('Buat cage fisik baru berdasarkan jenis palet. Kode dan barcode dibuat otomatis; label tersedia setelah proses selesai.')
-                    ->modalSubmitActionLabel('Generate cage asset')
-                    ->modalWidth('2xl')
-                    ->stickyModalHeader()
-                    ->stickyModalFooter()
-                    ->icon('heroicon-o-squares-plus')
-                    ->form([
-                        Forms\Components\Select::make('pallet_type_id')
-                            ->label('Jenis Palet')
-                            ->options(fn () => PalletType::whereNotNull('letter_prefix')->pluck('nama', 'id'))
-                            ->helperText('Cuma jenis palet yang sudah punya kode huruf yang muncul di sini.')
-                            ->required()
-                            ->searchable(),
-                        Forms\Components\TextInput::make('jumlah')
-                            ->label('Jumlah')
-                            ->numeric()
-                            ->integer()
-                            ->minValue(1)
-                            ->maxValue(500)
-                            ->required(),
-                    ])
-                    ->action(function (array $data) {
-                        $palletType = PalletType::findOrFail($data['pallet_type_id']);
-                        $created = app(CageAssetIdGenerator::class)->generateBatch($palletType, (int) $data['jumlah']);
 
-                        Notification::make()
-                            ->success()
-                            ->title(count($created).' Cage Asset berhasil dibuat')
-                            ->body('Kode: '.$created->first()->kode.' s.d. '.$created->last()->kode)
-                            ->actions([
-                                Action::make('cetakBatch')
-                                    ->label('Cetak Semua Label')
-                                    ->url(route('cage-assets.label-batch', ['ids' => $created->pluck('id')->all()]), shouldOpenInNewTab: true)
-                                    ->button(),
-                            ])
-                            ->persistent()
-                            ->send();
-                    }),
-                // Revisi P0 Item 1 §10 (2026-09-23): migrasi nomor cage
-                // fisik lama (Excel, 001-019) -- lihat komentar lengkap di
-                // CageAssetImporter (kode/barcode tetap selalu digenerate
-                // sistem, CSV cuma menyuplai nomor_lama + jenis palet).
-                Tables\Actions\ImportAction::make()
-                    ->label('Import Nomor Lama')
-                    ->color('gray')
-                    ->modalHeading('Import Nomor Lama — Cage Asset')
-                    ->modalDescription('Unggah nomor aset lama beserta jenis palet. Kode dan barcode baru tetap dibuat oleh sistem; nomor lama disimpan sebagai referensi.')
-                    ->modalWidth('3xl')
-                    ->stickyModalHeader()
-                    ->stickyModalFooter()
-                    ->importer(CageAssetImporter::class),
-                Tables\Actions\CreateAction::make()
-                    ->label('Tambah Cage Asset')
-                    ->modalHeading('Tambah Cage Asset')
-                    ->modalWidth('2xl')
-                    ->stickyModalHeader()
-                    ->stickyModalFooter(),
-            ])
             ->actions([
                 Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
                 Tables\Actions\ActionGroup::make([

@@ -3,11 +3,11 @@
 namespace App\Filament\Resources\ProductResource\Pages;
 
 use App\Filament\Concerns\OpensRecordDrawers;
+use App\Filament\Resources\Pages\MasterDataListRecords;
 use App\Filament\Resources\ProductResource;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
 
-class ListProducts extends ListRecords
+class ListProducts extends MasterDataListRecords
 {
     use OpensRecordDrawers;
 

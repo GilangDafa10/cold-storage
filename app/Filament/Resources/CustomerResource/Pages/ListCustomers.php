@@ -4,10 +4,10 @@ namespace App\Filament\Resources\CustomerResource\Pages;
 
 use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\CustomerResource;
+use App\Filament\Resources\Pages\MasterDataListRecords;
 use Filament\Actions;
-use Filament\Resources\Pages\ListRecords;
 
-class ListCustomers extends ListRecords
+class ListCustomers extends MasterDataListRecords
 {
     use OpensRecordDrawers;
 

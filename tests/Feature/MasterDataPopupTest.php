@@ -1,0 +1,93 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Resources\CageAssetResource\Pages\ListCageAssets;
+use App\Filament\Resources\CustomerResource\Pages\ListCustomers;
+use App\Filament\Resources\LocationResource\Pages\ListLocations;
+use App\Filament\Resources\PalletTypeResource\Pages\ListPalletTypes;
+use App\Filament\Resources\PricingTypeResource\Pages\ListPricingTypes;
+use App\Filament\Resources\ProductResource\Pages\ListProducts;
+use App\Filament\Resources\RateCardResource\Pages\ListRateCards;
+use App\Models\CageAsset;
+use App\Models\Location;
+use App\Models\PalletType;
+use App\Models\User;
+use Filament\Forms\Components\Select;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class MasterDataPopupTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_all_master_add_actions_open_centered_forms_without_redirects(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        foreach ([ListCustomers::class, ListProducts::class, ListLocations::class, ListCageAssets::class, ListPalletTypes::class, ListPricingTypes::class, ListRateCards::class] as $page) {
+            $component = Livewire::test($page);
+            $action = $component->instance()->getAction('create');
+            $this->assertNull($action->getUrl(), $page);
+            $this->assertFalse($action->isModalSlideOver(), $page);
+            $component->mountAction('create')->assertActionMounted('create');
+            $this->assertNotEmpty($component->instance()->getMountedActionForm()->getComponents());
+            $this->assertNull($component->instance()->getTable()->getHeading());
+        }
+    }
+
+    public function test_customer_popup_saves_and_stays_on_the_list(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        Livewire::test(ListCustomers::class)
+            ->callAction('create', data: ['kode' => 'POPUP', 'nama' => 'PT Popup'])
+            ->assertHasNoActionErrors()->assertNoRedirect();
+        $this->assertDatabaseHas('customers', ['kode' => 'POPUP', 'nama' => 'PT Popup']);
+    }
+
+    public function test_location_popup_preserves_canonical_coordinates_and_duplicate_validation(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $data = ['chamber' => '8', 'baris' => 3, 'kolom' => 5, 'kapasitas' => 12, 'status' => 'normal'];
+        Livewire::test(ListLocations::class)->callAction('create', data: $data)
+            ->assertHasNoActionErrors()->assertNoRedirect();
+        $this->assertDatabaseHas('locations', ['kode' => '8-03-05', 'baris' => '03', 'kapasitas' => 12]);
+        Livewire::test(ListLocations::class)->callAction('create', data: $data)->assertHasActionErrors(['kolom']);
+        $this->assertSame(1, Location::count());
+    }
+
+    public function test_cage_popup_generates_unique_permanent_code_and_barcode(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $pallet = PalletType::create(['nama' => 'Popup Pallet', 'letter_prefix' => 'P', 'tare_kg' => 20]);
+        foreach (['OLD-1', 'OLD-2'] as $old) {
+            Livewire::test(ListCageAssets::class)
+                ->callAction('create', data: ['pallet_type_id' => $pallet->id, 'kondisi' => 'baik', 'nomor_lama' => $old])
+                ->assertHasNoActionErrors()->assertNoRedirect();
+        }
+        $this->assertSame(['P-0001', 'P-0002'], CageAsset::orderBy('kode')->pluck('kode')->all());
+        $this->assertDatabaseHas('cage_assets', ['kode' => 'P-0002', 'barcode' => 'P-0002', 'nomor_lama' => 'OLD-2']);
+    }
+
+    public function test_cage_popup_only_disables_pallet_types_without_a_code_prefix(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $valid = PalletType::create(['nama' => 'Pallet Valid', 'letter_prefix' => 'V', 'tare_kg' => 20]);
+        $legacy = PalletType::create(['nama' => 'Pallet Legacy', 'tare_kg' => 20]);
+        $component = Livewire::test(ListCageAssets::class)->mountAction('create');
+        $select = collect($component->instance()->getMountedActionForm()->getFlatComponents())
+            ->first(fn ($field) => $field instanceof Select && $field->getName() === 'pallet_type_id');
+        $options = collect($select->getSearchResultsForJs('Pallet'))->keyBy('value');
+        $this->assertFalse($options[(string) $valid->id]['disabled']);
+        $this->assertTrue($options[(string) $legacy->id]['disabled']);
+    }
+
+    public function test_admin_cannot_mount_price_creation_actions(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        foreach ([ListPricingTypes::class, ListRateCards::class] as $page) {
+            Livewire::test($page)->assertForbidden();
+        }
+    }
+}

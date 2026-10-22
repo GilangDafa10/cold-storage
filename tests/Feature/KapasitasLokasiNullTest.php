@@ -211,7 +211,7 @@ class KapasitasLokasiNullTest extends TestCase
     public function test_generate_massal_action_with_blank_capacity(): void
     {
         Livewire::test(ListLocations::class)
-            ->callTableAction('generateMassal', data: ['kamar' => '2', 'jumlah_baris' => 2, 'jumlah_kolom' => 1, 'kapasitas' => null])
+            ->callAction(['create', 'generateMassal'], data: ['kamar' => '2', 'jumlah_baris' => 2, 'jumlah_kolom' => 1, 'kapasitas' => null])
             ->assertHasNoTableActionErrors();
 
         $this->assertSame(2, Location::whereNull('kapasitas')->count());
