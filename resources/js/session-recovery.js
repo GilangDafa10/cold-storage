@@ -2,9 +2,13 @@
 export function installSessionRecovery(win) {
     if (win.__wmsSessionRecovery) return win.__wmsSessionRecovery;
 
-    const state = { installed: false, expired: false };
+    const state = { installed: false, expired: false, unavailable: false };
     win.__wmsSessionRecovery = state;
     const show = () => {
+        if (state.unavailable) {
+            const notice = win.document.getElementById('wms-request-unavailable');
+            if (notice) notice.hidden = false;
+        }
         const banner = win.document.getElementById('wms-session-expired');
         if (!state.expired || !banner) return;
         const newlyVisible = banner.hidden;
@@ -14,8 +18,20 @@ export function installSessionRecovery(win) {
     const register = () => {
         if (state.installed || !win.Livewire) return;
         state.installed = true;
-        win.Livewire.hook('request', ({ fail }) => {
+        win.Livewire.hook('request', ({ fail, succeed }) => {
+            succeed?.(() => {
+                if (!state.unavailable) return;
+                state.unavailable = false;
+                const notice = win.document.getElementById('wms-request-unavailable');
+                if (notice) notice.hidden = true;
+            });
             fail(({ status, preventDefault }) => {
+                if ([502, 503, 504].includes(status)) {
+                    preventDefault();
+                    state.unavailable = true;
+                    show();
+                    return;
+                }
                 if (status !== 419) return;
                 // Must happen before displaying UI: suppress both native
                 // page-expired confirm and the HTML failure modal.

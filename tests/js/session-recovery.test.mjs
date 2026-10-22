@@ -5,11 +5,12 @@ import { installSessionRecovery } from '../../resources/js/session-recovery.js';
 function fixture(ready = true) {
     const listeners = new Map();
     let banner = { hidden: true, focus() { this.focusCount = (this.focusCount ?? 0) + 1; } };
+    const unavailable = { hidden: true };
     const hooks = [];
     const livewire = { hook(name, callback) { assert.equal(name, 'request'); hooks.push(callback); } };
     const win = {
         document: {
-            getElementById(id) { assert.equal(id, 'wms-session-expired'); return banner; },
+            getElementById(id) { if (id === 'wms-request-unavailable') return unavailable; assert.equal(id, 'wms-session-expired'); return banner; },
             addEventListener(name, handler) { listeners.set(name, [...(listeners.get(name) ?? []), handler]); },
         },
         fetch() { assert.fail('No business request may be replayed'); },
@@ -17,7 +18,7 @@ function fixture(ready = true) {
         location: { reload() { assert.fail('No automatic reload'); }, assign() { assert.fail('Login requires user action'); } },
         ...(ready ? { Livewire: livewire } : {}),
     };
-    return { win, hooks, livewire, listeners, banner: () => banner,
+    return { win, hooks, livewire, listeners, unavailable, banner: () => banner,
         replaceBanner() { banner = { hidden: true, focus() { this.focusCount = (this.focusCount ?? 0) + 1; } }; },
         emit(name) { for (const handler of listeners.get(name) ?? []) handler(); },
         fail(status) {
@@ -51,7 +52,7 @@ test('replacement SPA body keeps recovery visible without duplicate hooks', () =
     const f = fixture(); installSessionRecovery(f.win); f.fail(419); f.replaceBanner(); f.emit('livewire:navigated');
     assert.equal(f.banner().hidden, false); assert.equal(f.hooks.length, 1);
 });
-for (const status of [401, 403, 404, 422, 500, 503]) {
+for (const status of [401, 403, 404, 422, 500]) {
     test(`non-419 status ${status} retains normal failure handling`, () => {
         const f = fixture(); installSessionRecovery(f.win); assert.equal(f.fail(status), 0); assert.equal(f.banner().hidden, true);
     });
@@ -60,4 +61,23 @@ test('independent tabs maintain their own recovery state', () => {
     const a = fixture(); const b = fixture(); installSessionRecovery(a.win); installSessionRecovery(b.win);
     a.fail(419); assert.equal(a.banner().hidden, false); assert.equal(b.banner().hidden, true);
     b.fail(419); assert.equal(b.banner().hidden, false);
+});
+
+for (const status of [502, 503, 504]) {
+    test(`temporary gateway failure ${status} shows a safe notice without replaying`, () => {
+        const f = fixture(); installSessionRecovery(f.win);
+        assert.equal(f.fail(status), 1);
+        assert.equal(f.unavailable.hidden, false);
+        assert.equal(f.banner().hidden, true);
+        f.emit('livewire:navigated');
+        assert.equal(f.unavailable.hidden, false);
+    });
+}
+
+test('a subsequent successful request clears the temporary gateway notice', () => {
+    const f = fixture(); installSessionRecovery(f.win); f.fail(502);
+    f.hooks[0]({ fail() {}, succeed(callback) { callback(); } });
+    assert.equal(f.unavailable.hidden, true);
+    f.emit('livewire:navigated');
+    assert.equal(f.unavailable.hidden, true);
 });

@@ -1,5 +1,5 @@
 <style>
-    #wms-session-expired {
+    :is(#wms-session-expired,#wms-request-unavailable) {
         position: fixed;
         inset-inline: 1rem;
         bottom: 1rem;
@@ -15,10 +15,10 @@
         font-size: 1rem;
         line-height: 1.5;
     }
-    #wms-session-expired[hidden] { display: none; }
-    #wms-session-expired .wms-session-content { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
-    #wms-session-expired p { flex: 1 1 20rem; }
-    #wms-session-expired a {
+    :is(#wms-session-expired,#wms-request-unavailable)[hidden] { display: none; }
+    :is(#wms-session-expired,#wms-request-unavailable) .wms-session-content { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+    :is(#wms-session-expired,#wms-request-unavailable) p { flex: 1 1 20rem; }
+    :is(#wms-session-expired,#wms-request-unavailable) :is(a,button) {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -30,15 +30,21 @@
         font-weight: 600;
         text-decoration: none;
     }
-    #wms-session-expired a:hover { background: var(--wms-brand-ink, #04392b); }
-    #wms-session-expired:focus-visible,
-    #wms-session-expired a:focus-visible { outline: 2px solid var(--wms-brand, #064635); outline-offset: 3px; }
+    :is(#wms-session-expired,#wms-request-unavailable) a:hover { background: var(--wms-brand-ink, #04392b); }
+    :is(#wms-session-expired,#wms-request-unavailable):focus-visible,
+    :is(#wms-session-expired,#wms-request-unavailable) a:focus-visible { outline: 2px solid var(--wms-brand, #064635); outline-offset: 3px; }
 </style>
 <aside id="wms-session-expired" role="alert" aria-live="assertive" aria-atomic="true" tabindex="-1" hidden>
     <div class="wms-session-content">
         <p>Sesi Anda telah berakhir. Masuk kembali untuk melanjutkan. Perubahan yang belum disimpan perlu diisi ulang. Permintaan ini tidak akan dikirim ulang otomatis.</p>
         {{-- GET biasa: tidak memakai Livewire atau wire:navigate yang kedaluwarsa. --}}
         <a href="{{ route('cold-storage.login', absolute: false) }}">Masuk kembali</a>
+    </div>
+</aside>
+<aside id="wms-request-unavailable" role="alert" aria-live="assertive" hidden>
+    <div class="wms-session-content">
+        <p>Server sedang tidak dapat dihubungi. Isian formulir tetap ada di halaman ini. Jika tadi menyimpan atau mengonfirmasi, periksa status data sebelum mencoba lagi. Permintaan tidak dikirim ulang otomatis.</p>
+        <button type="button" x-data x-on:click="$el.closest('aside').hidden = true">Tutup</button>
     </div>
 </aside>
 @vite('resources/js/session-recovery.js')

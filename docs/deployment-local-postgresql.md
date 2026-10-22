@@ -1,13 +1,22 @@
 # Deployment Cold Storage — PostgreSQL lokal
 
-> Pembaruan server aktif (21 Oktober 2026): gunakan
+> Pembaruan server aktif (22 Oktober 2026): gunakan
 > **https://151.245.85.180:8100/cold-storage** di `/home/coldstorage`.
-> nginx melayani TLS pada 8100 dan meneruskan ke PHP `127.0.0.1:18100`;
-> HTTP lama mengalihkan 308. PM2 `cold-storage`/`cold-storage-queue` tetap.
-> Timer `coldstorage-ip-cert-renew.timer` memeriksa sertifikat IP setiap
-> enam jam. Konfigurasi aktual dicontohkan di `deploy/nginx/`,
-> `deploy/systemd/`, `deploy/pm2/`. Domain/path/port lama pada panduan di
-> bawah adalah catatan lingkungan terdahulu, bukan target deploy ini.
+> Nginx TLS 8100 memakai pool PHP-FPM `coldstorage` melalui
+> `/run/php/coldstorage.sock`, user OS `coldstorage-web` (maksimal 4 worker).
+> Web tidak lagi memakai `artisan serve`/PM2. Deploy kode biasa tidak
+> merestart web (OPcache memeriksa timestamp setiap request). Untuk perubahan
+> konfigurasi FPM saja, reload dengan
+> `php-fpm8.3 -t && systemctl reload php8.3-fpm`; request aktif diselesaikan
+> oleh worker lama (`process_control_timeout = 60s` di php-fpm.conf). PM2 `cold-storage-queue` tetap untuk pekerjaan antrean.
+> Jangan restart PM2 untuk perubahan web. CI/CD GitHub tetap dinonaktifkan.
+> Source/vendor diberi ACL baca untuk `coldstorage-web`; `.env` hanya ACL baca
+> khusus user tersebut. `storage` dan `bootstrap/cache` memiliki ACL tulis dan
+> default ACL agar cache/log yang dibuat CLI tetap dapat diakses FPM.
+> Konfigurasi aktif: `deploy/nginx/coldstorage-ip.conf`,
+> `deploy/php/cold-storage.conf`, `deploy/php/coldstorage-opcache.ini`.
+> Timer sertifikat IP tetap aktif. Rincian port/path pada panduan lama di bawah
+> merupakan catatan lingkungan terdahulu, bukan target deploy sekarang.
 
 
 Status diverifikasi pada 19 Oktober 2026 (WIB). Dokumentasi ini mencatat

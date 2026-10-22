@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-APP_DIR="${APP_DIR:-/home/cold-storage}"
+APP_DIR="${APP_DIR:-/home/coldstorage}"
 BRANCH="${DEPLOY_BRANCH:-main}"
 HEALTH_PORT="${APP_PORT:-8020}"
 PM2_NAME="${PM2_NAME:-cold-storage}"
@@ -115,7 +115,7 @@ php artisan optimize:clear
 # lewat tinker: ~47ms), jadi latency itu hampir pasti bukan soal query,
 # melainkan overhead bootstrap yang berulang di SETIAP request Livewire
 # (dan dropdown searchable ngirim 1 request per ketikan/buka). Ditambah
-# app ini di-serve lewat `php artisan serve` (server development bawaan
+# saat insiden lama app ini di-serve lewat `php artisan serve` (server development bawaan
 # Laravel, single-threaded, BUKAN server produksi sungguhan seperti
 # php-fpm+nginx atau Octane -- lihat catatan lain di PROGRESS.md/Fase 0)
 # yang membuat overhead per-request ini terasa jauh lebih berat lagi.
@@ -139,9 +139,20 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-log "Restarting cold-storage (pm2)"
-pm2 restart "$PM2_NAME"
-sleep 2
+if [[ -S /run/php/coldstorage.sock ]] && systemctl is-active --quiet php8.3-fpm; then
+  php-fpm8.3 -t
+  # OPcache validates timestamps on every request. Normal code deploys do not
+  # need any process restart; reload only for an explicit FPM config change.
+  if [[ "${RELOAD_PHP_FPM:-0}" == "1" ]]; then
+    log "Gracefully reloading PHP-FPM configuration"
+    systemctl reload php8.3-fpm
+  else
+    log "PHP-FPM stays running; updated PHP is loaded on the next request"
+  fi
+else
+  log "Restarting legacy cold-storage runtime (pm2)"
+  pm2 restart "$PM2_NAME"
+fi
 
 # QUEUE_CONNECTION=database (config/queue.php) means exports (and CSV import
 # row processing) are only ever *enqueued*, never processed, unless something
@@ -159,7 +170,11 @@ else
 fi
 pm2 save
 
-curl --fail --silent --show-error --max-time 15 -o /dev/null "http://127.0.0.1:$HEALTH_PORT/up"
+if [[ -S /run/php/coldstorage.sock ]] && systemctl is-active --quiet php8.3-fpm; then
+  curl --fail --silent --show-error --max-time 15 -o /dev/null "${HEALTH_URL:-https://151.245.85.180:8100/up}"
+else
+  curl --fail --silent --show-error --max-time 15 -o /dev/null "http://127.0.0.1:$HEALTH_PORT/up"
+fi
 
 trap - EXIT
 log "Deployment succeeded at $(git rev-parse HEAD)"
