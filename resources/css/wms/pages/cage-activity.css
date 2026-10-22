@@ -102,3 +102,8 @@ body.kent-activity-screen .fi-table-cell-user-name .fi-badge { width: fit-conten
 
 body.kent-activity-screen .kent-activity-filters { align-items: end; }
 .kent-activity-filter-label { display: block; margin-bottom: 6px; color: var(--wms-muted); font: 400 12px/18px var(--wms-font-body); }
+
+/* Cage footer follows Inbound: print, edit, then the delete icon. */
+body .fi-modal-footer-actions:has(> .kent-cage-edit) { flex-wrap:nowrap; align-items:center; }
+body .fi-modal-footer-actions > .kent-cage-delete { flex:0 0 44px; width:44px; height:44px; min-width:44px; }
+body .fi-modal-footer-actions > .kent-cage-delete svg { display:block; width:20px; height:20px; }

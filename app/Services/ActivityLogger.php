@@ -61,6 +61,8 @@ class ActivityLogger
         return match ($aksi) {
             'inbound.buat_order' => 'Buat Inbound Order',
             'inbound.buat_cage' => 'Buat Cage',
+            'cage.update' => 'Ubah Cage',
+            'cage.delete' => 'Hapus Cage',
             'putaway.scan' => 'Konfirmasi Peletakan',
             'outbound.buat_order' => 'Buat Outbound Order',
             'outbound.pick' => 'Konfirmasi Pengambilan',

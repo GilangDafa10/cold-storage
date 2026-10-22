@@ -8,6 +8,7 @@ use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Resources\CageResource;
 use Filament\Resources\Pages\ListRecords;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 
 class ListCages extends ListRecords
 {
@@ -21,6 +22,13 @@ class ListCages extends ListRecords
     protected static string $resource = CageResource::class;
 
     protected static string $view = 'filament.resources.cage-resource.pages.list-cages';
+
+    #[On('cage-record-updated')]
+    public function refreshCageRecords(): void
+    {
+        unset($this->statusSummary);
+        $this->flushCachedTableRecords();
+    }
 
     public function getTitle(): string
     {

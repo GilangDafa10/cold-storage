@@ -66,7 +66,7 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
                 $resource = RecordDrawerContent::resource($this->kind);
                 $record = $this->drawerRecord();
                 if ($record && $this->kind === 'cage') {
-                    return $resource::canView($record) ? [CageResource::labelPreviewAction(Action::make('cetakLabel')->record($record))] : [];
+                    return $resource::canView($record) ? CageResource::drawerActions($record) : [];
                 }
                 if (! $record || ! $resource::canEdit($record)) {
                     return [];

@@ -5,25 +5,34 @@ namespace App\Filament\Resources;
 use App\CageStatus;
 use App\Filament\Resources\CageResource\Pages;
 use App\Filament\Support\CompanyIdentityWarning;
+use App\Livewire\RecordDrawer;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Services\BarcodeService;
+use App\Services\CageManagementService;
 use App\Support\LocationCode;
+use Filament\Actions\Action;
 use Filament\Actions\MountableAction;
 use Filament\Actions\StaticAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
 use Filament\Infolists\Components\Actions\Action as InfolistAction;
 use Filament\Infolists\Components\Section as InfolistSection;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Infolists\Infolist;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Review #1 T-2 (2026-08-31): "Belum ada halaman Cage — /admin/cages →
@@ -33,12 +42,9 @@ use Illuminate\Database\Eloquent\Builder;
  * Putaway, diambil lewat Outbound, jadi dasar Invoice — tapi sebelum ini
  * cuma muncul sebagai baris di berbagai laporan yang tidak saling menunjuk.
  *
- * Sengaja READ-ONLY (list + view, TIDAK ada create/edit/delete) — cage
- * cuma boleh lahir lewat Penimbangan dan berubah status lewat Scan
- * Putaway/Pick/Gate-Out/PartialPickService (kontrak state machine di
- * CLAUDE.md §2), bukan lewat form CRUD generik yang bisa menabrak state
- * machine itu. Resource ini murni titik pusat untuk MELIHAT, bukan
- * mengubah.
+ * Revisi client poin 16: koreksi metadata melalui drawer dan hapus siklus
+ * PENDING yang belum diproses. Identitas, stok, lokasi, dan tanggal masuk
+ * tetap mengikuti alur operasional; mutasi dijaga CageManagementService.
  *
  * Belum menyambungkan link dari layar Pick List/Invoice (Developer B) ke
  * sini -- itu perlu koordinasi terpisah dengan B (CLAUDE.md §2), TIDAK
@@ -88,7 +94,7 @@ class CageResource extends Resource
 
     public static function form(Form $form): Form
     {
-        // Sengaja kosong -- tidak ada create/edit page (lihat docblock class).
+        // Mutasi terbatas memakai action drawer, tanpa halaman create/edit generik.
         return $form->schema([]);
     }
 
@@ -295,7 +301,7 @@ class CageResource extends Resource
                     ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
                     ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer wms-cage-detail-drawer'])
                     ->modalSubmitAction(false)->modalCancelAction(false)
-                    ->extraModalFooterActions([static::labelPreviewAction(Tables\Actions\Action::make('cetakLabel'))])
+                    ->extraModalFooterActions(fn (Cage $record): array => static::drawerActions($record, table: true))
                     ->infolist(fn (Infolist $infolist): Infolist => static::infolist($infolist)),
                 static::labelPreviewAction(Tables\Actions\Action::make('cetakLabel')),
             ])
@@ -316,6 +322,84 @@ class CageResource extends Resource
                         'description' => $description,
                     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT).')'),
             ]);
+    }
+
+    public static function drawerActions(Cage $record, bool $table = false): array
+    {
+        $action = $table ? Tables\Actions\Action::class : Action::class;
+
+        return [
+            static::labelPreviewAction($action::make('cetakLabel')->record($record)),
+            static::editCageAction($action::make('editCage')->record($record)),
+            static::deleteCageAction($action::make('deleteCage')->record($record)),
+        ];
+    }
+
+    public static function editCageAction(MountableAction $action): MountableAction
+    {
+        return $action->extraAttributes(['class' => 'kent-cage-edit'])->label('Ubah')->icon('heroicon-o-pencil-square')->button()->color('primary')
+            ->authorize(fn (Cage $record): bool => static::canEdit($record))
+            ->disabled(fn (Cage $record): bool => app(CageManagementService::class)->editBlockReason($record) !== null)
+            ->tooltip(fn (Cage $record): ?string => app(CageManagementService::class)->editBlockReason($record))
+            ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
+            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer wms-cage-edit-drawer'])
+            ->modalHeading(fn (Cage $record): string => 'Ubah Cage '.$record->cage_id)
+            ->modalDescription('Koreksi nomor lot, tanggal kedaluwarsa, dan kondisi stok.')
+            ->modalSubmitActionLabel('Simpan perubahan')->modalCancelActionLabel('Kembali')
+            ->form([
+                TextInput::make('lot_no')->label('Nomor Lot')->required()->maxLength(255),
+                DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa')->native(),
+                Select::make('stock_status')->label('Kondisi Stok')->options(['Normal' => 'Normal', 'Hold' => 'Hold', 'Damaged' => 'Damaged'])->native()->required(),
+                Hidden::make('revision')->required(),
+            ])
+            ->fillForm(fn (Cage $record): array => [
+                'lot_no' => $record->lot_no, 'expiry_date' => $record->expiry_date?->toDateString(),
+                'stock_status' => $record->stock_status,
+                'revision' => app(CageManagementService::class)->revision($record),
+            ])
+            ->action(function (Cage $record, array $data, $livewire): void {
+                try {
+                    app(CageManagementService::class)->save($record, $data, auth()->user());
+                } catch (ValidationException $error) {
+                    $form = $livewire instanceof HasTable
+                        ? $livewire->getMountedTableActionForm() : $livewire->getMountedActionForm();
+                    throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(
+                        fn ($messages, $key) => [$form->getStatePath().'.'.($key === 'cage' ? 'lot_no' : $key) => $messages]
+                    )->all());
+                }
+                $record->refresh();
+                $livewire->dispatch('cage-record-updated');
+                Notification::make()->success()->title('Cage berhasil diperbarui')->send();
+            });
+    }
+
+    public static function deleteCageAction(MountableAction $action): MountableAction
+    {
+        return $action->extraAttributes(['class' => 'kent-drawer-trash kent-cage-delete'])->label('Hapus Cage')->icon('heroicon-o-trash')->iconButton()->color('danger')
+            ->authorize(fn (Cage $record): bool => static::canDelete($record))
+            ->disabled(fn (Cage $record): bool => app(CageManagementService::class)->deleteBlockReason($record) !== null)
+            ->tooltip(fn (Cage $record): string => app(CageManagementService::class)->deleteBlockReason($record) ?? 'Hapus Cage')
+            ->requiresConfirmation()->modalWidth('md')
+            ->modalHeading(fn (Cage $record): string => 'Hapus Cage '.$record->cage_id.'?')
+            ->modalDescription('Siklus penerimaan dan catatan stok masuknya akan dihapus. Cage Asset tetap tersimpan.')
+            ->modalSubmitActionLabel('Hapus Cage')->modalCancelActionLabel('Batal')
+            ->cancelParentActions()
+            ->action(function (Cage $record, $livewire, $action): void {
+                try {
+                    app(CageManagementService::class)->delete($record, auth()->user());
+                } catch (ValidationException $error) {
+                    Notification::make()->danger()->title('Cage tidak dapat dihapus')->body($error->validator->errors()->first())->send();
+                    $action->halt();
+                }
+                if ($livewire instanceof RecordDrawer) {
+                    $livewire->recordId = null;
+                }
+                $livewire->dispatch('cage-record-updated');
+                Notification::make()->success()->title('Cage berhasil dihapus')->send();
+                if ($livewire instanceof Pages\ViewCage) {
+                    $livewire->redirect(static::getUrl('index'), navigate: true);
+                }
+            });
     }
 
     public static function labelPreviewAction(MountableAction $action): MountableAction

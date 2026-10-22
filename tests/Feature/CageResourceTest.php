@@ -171,12 +171,12 @@ class CageResourceTest extends TestCase
     public function test_shared_cage_drawer_keeps_label_access_limited_to_back_office(): void
     {
         $cage = $this->makeCage();
-        foreach (['admin' => 1, 'forkliftDriver' => 0] as $factoryState => $expectedActions) {
+        foreach (['admin' => 2, 'supervisor' => 3, 'forkliftDriver' => 0] as $factoryState => $expectedActions) {
             $this->actingAs(User::factory()->{$factoryState}()->create());
             $page = Livewire::test(RecordDrawer::class)
                 ->call('open', 'cage', $cage->id)->assertActionMounted('details');
             $action = $page->instance()->getMountedAction();
-            $this->assertCount($expectedActions, $action->getExtraModalFooterActions());
+            $this->assertCount($expectedActions, array_filter($action->getExtraModalFooterActions(), fn ($footer) => $footer->isVisible()));
             $this->assertNull($action->getModalCancelAction());
         }
     }

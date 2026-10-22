@@ -36,7 +36,7 @@ class ViewCage extends ViewRecord
             // CageAsset (aset permanen), bukan Cage (isi/stok) lagi --
             // tombol reprint di sini mengarah ke label ASET-nya, dipakai
             // untuk kasus tag fisik rusak/hilang, bukan cetak baru rutin.
-            CageResource::labelPreviewAction(Actions\Action::make('cetakLabel')),
+            ...CageResource::drawerActions($this->getRecord()),
         ];
     }
 }
