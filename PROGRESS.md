@@ -3245,3 +3245,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — Polish location-panel header and actions
 - Bolded DETAIL LOKASI and centered the location code and description. Matched the cage-detail button fill to the mint header; made both footer buttons dark green with bold white text and removed their arrows.
 - Published rebuilt assets and refreshed Blade cache. Live browser verified computed alignment, weights, matching mint fills, dark-green footer buttons, no footer icons, cage-detail navigation and mobile fit.
+
+### 2026-10-22 — Deploy compact two-column map cage drawer
+- Applied selected concept one to the room-map cage drawer: maximum width 460px, content-driven height, mint header with localized status/stock-condition pills, location/level and stock summary, and compact two-column identity/date fields. Scoped geometry changes to this drawer only.
+- Preserved existing read-only cage data and stale-cage fallback. Published rebuilt assets and refreshed Blade cache. All seven frontend suites passed; live browser verified 460px width, approximately 600px content height, full field groups, two-column fit at 320/390px, and footer close behavior without JS errors or warehouse mutations.

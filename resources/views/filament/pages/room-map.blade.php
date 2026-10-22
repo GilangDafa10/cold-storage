@@ -82,21 +82,27 @@
         </wms-room-map>
         <noscript><p>Peta interaktif memerlukan JavaScript.</p></noscript>
     </div>
-    <x-filament::modal id="room-location-detail" slide-over width="2xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class'=>'wms-record-detail-drawer'])">
-        <x-slot name="heading">{{ $this->selectedCage?->cage_id ?? ($this->selectedLocation ? \App\Support\LocationCode::html($this->selectedLocation->kode) : 'Detail lokasi') }}</x-slot>
+    <x-filament::modal id="room-location-detail" slide-over width="2xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class'=>'wms-record-detail-drawer wms-room-compact-drawer'])">
+        <x-slot name="heading">
+            <span class="wms-room-drawer-title">{{ $this->selectedCage?->cage_id ?? ($this->selectedLocation ? \App\Support\LocationCode::html($this->selectedLocation->kode) : 'Detail lokasi') }}</span>
+            @if($this->selectedCage)
+                <span class="wms-room-drawer-subtitle">Detail cage</span>
+                <span class="wms-room-drawer-badges"><span>{{ $this->selectedCage->status->label() }}</span><span>{{ $this->selectedCage->stock_status }}</span></span>
+            @endif
+        </x-slot>
         @if($this->selectedCageId)
             @if($cage = $this->selectedCage)
+                <div class="wms-room-drawer-summary">
+                    <div><span>Lokasi · Level {{ $cage->stack_position ?? '—' }}</span><strong>{{ \App\Support\LocationCode::html($this->selectedLocation->kode) }}</strong>@if($cage->stack_position === 1)<small>Di lantai</small>@endif</div>
+                    <div><span>Sisa stok</span><strong>{{ $cage->jumlah_dus_sisa }} dus</strong><small>{{ number_format((float) $cage->net_kg, 2, ',', '.') }} kg</small></div>
+                </div>
                 <dl class="wms-room-cage-detail">
-                    <div><dt>Lokasi</dt><dd>{{ \App\Support\LocationCode::html($this->selectedLocation->kode) }}</dd></div>
-                    <div><dt>Level</dt><dd>{{ $cage->stack_position }}{{ $cage->stack_position === 1 ? ' · Di lantai' : '' }}</dd></div>
-                    <div><dt>Jenis Palet</dt><dd>{{ $cage->cageAsset?->palletType?->nama ?? '—' }}</dd></div>
-                    <div><dt>Status</dt><dd>{{ $cage->status->value }} · {{ $cage->stock_status }}</dd></div>
                     <div><dt>Pelanggan</dt><dd>{{ $cage->customer?->nama ?? '—' }}</dd></div>
-                    <div><dt>Produk</dt><dd>{{ $cage->product?->kode ?? '—' }}</dd></div>
-                    <div><dt>Lot</dt><dd>{{ $cage->lot_no ?: '—' }}</dd></div>
-                    <div><dt>Sisa stok</dt><dd>{{ $cage->jumlah_dus_sisa }} dus · {{ number_format((float) $cage->net_kg, 2, ',', '.') }} kg</dd></div>
-                    <div><dt>Tanggal Masuk</dt><dd>{{ $cage->tgl_masuk?->format('d/m/Y') ?? '—' }}</dd></div>
-                    <div><dt>Expiry</dt><dd>{{ $cage->expiry_date?->format('d/m/Y') ?? '—' }}</dd></div>
+                    <div><dt>Produk / SKU</dt><dd>{{ $cage->product?->kode ?? '—' }}</dd></div>
+                    <div><dt>Nomor lot</dt><dd>{{ $cage->lot_no ?: '—' }}</dd></div>
+                    <div><dt>Jenis palet</dt><dd>{{ $cage->cageAsset?->palletType?->nama ?? '—' }}</dd></div>
+                    <div class="wms-room-drawer-date"><dt>Tanggal masuk</dt><dd>{{ $cage->tgl_masuk?->format('d/m/Y') ?? '—' }}</dd></div>
+                    <div class="wms-room-drawer-date"><dt>Kedaluwarsa</dt><dd>{{ $cage->expiry_date?->format('d/m/Y') ?? '—' }}</dd></div>
                 </dl>
             @else
                 <p>Cage sudah tidak berada di lokasi ini. Muat ulang peta untuk melihat posisi terbaru.</p>
@@ -104,6 +110,6 @@
         @elseif($this->selectedLocation)
             <p>Urutan cage dari paling atas. Level 1 adalah cage paling bawah, di lantai; level berikutnya berada di atasnya.</p><ol class="wms-floor-stack">@forelse($this->selectedLocation->occupyingCages as $cage)<li><strong>{{ $cage->cage_id }}</strong><span>Tumpukan {{ $cage->stack_position ?? '—' }}{{ $cage->stack_position === 1 ? ' (di lantai)' : '' }} · {{ $cage->status->value }}</span><span>{{ $cage->cageAsset?->palletType?->nama ?? 'Jenis belum tercatat' }}</span><span>{{ $cage->product?->kode }} · {{ $cage->jumlah_dus_sisa }} dus</span><span>{{ $cage->customer?->nama }}</span></li>@empty<li>Titik ini kosong.</li>@endforelse</ol>
         @endif
-        <x-slot name="footer"><div class="fi-modal-footer-actions"><x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: 'room-location-detail' })">Tutup</x-filament::button></div></x-slot>
+        <x-slot name="footer"><div class="fi-modal-footer-actions"><x-filament::button x-on:click="$dispatch('close-modal', { id: 'room-location-detail' })">Tutup</x-filament::button></div></x-slot>
     </x-filament::modal>
 </x-filament-panels::page>

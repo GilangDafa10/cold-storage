@@ -262,3 +262,23 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 .wms-room-detail [data-open-detail] { background:var(--wms-selected); border-color:var(--wms-selected); color:var(--wms-brand); }
 .wms-room-detail [data-open-detail] svg { color:var(--wms-brand); }
 .wms-room-detail .wms-room-detail-links a { background:var(--wms-brand); border-color:var(--wms-brand); color:#fff; font-weight:700; }
+
+/* Cage details: compact two-column drawer, scoped to the map only. */
+body .fi-modal-window.fi-modal-slide-over-window.wms-room-compact-drawer { max-width:min(460px,calc(100% - 2 * var(--wms-drawer-gap))); height:auto; align-self:flex-start; }
+body .fi-modal-window.wms-room-compact-drawer .fi-modal-header { padding:22px; background:var(--wms-selected); }
+body .fi-modal-window.wms-room-compact-drawer .fi-modal-content { padding:22px; }
+body .fi-modal-window.wms-room-compact-drawer .fi-modal-footer { padding:16px 22px; }
+.wms-room-drawer-title { display:block; font-size:26px; font-weight:650; color:var(--wms-brand); line-height:1.3; }
+.wms-room-drawer-subtitle { display:block; font-size:13px; font-weight:400; color:var(--wms-muted); margin-top:6px; }
+.wms-room-drawer-badges { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+.wms-room-drawer-badges>span { padding:5px 10px; border-radius:24px; font-size:12px; font-weight:600; line-height:1.5; background:var(--wms-panel); color:var(--wms-brand); }
+.wms-room-drawer-badges>span:first-child { background:var(--wms-selected-soft); }
+.wms-room-drawer-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; padding:16px; border-radius:16px; background:var(--wms-selected-soft); margin-bottom:22px; }
+.wms-room-drawer-summary>div { display:grid; gap:5px; align-content:start; min-width:0; }
+.wms-room-drawer-summary>div>span,.wms-room-drawer-summary small { font-size:12px; color:var(--wms-muted); line-height:1.6; }
+.wms-room-drawer-summary strong { font-size:20px; font-weight:650; color:var(--wms-brand); }
+body .fi-modal-window.wms-room-compact-drawer .wms-room-cage-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px 20px; margin:0; }
+body .fi-modal-window.wms-room-compact-drawer .wms-room-cage-detail dd { margin:5px 0 0; font-size:14px; }
+.wms-room-compact-drawer .wms-room-drawer-date { border-top:1px solid var(--wms-line); padding-top:18px; }
+body .fi-modal-window.wms-room-compact-drawer .fi-modal-footer-actions>.fi-btn { width:100%; border-radius:24px; background:var(--wms-brand); color:#fff; }
+@media(max-width:639px) { body .fi-modal-window.wms-room-compact-drawer .fi-modal-header,body .fi-modal-window.wms-room-compact-drawer .fi-modal-content { padding:18px; } body .fi-modal-window.wms-room-compact-drawer .wms-room-cage-detail { gap:20px 14px; } }
