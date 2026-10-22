@@ -3168,3 +3168,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ### 2026-10-22 — White bottom navigation with green active action
 - Corrected the navigation tray itself to white, muted inactive labels/icons and Kent green fill only on the active action. Labels remain below icons.
 - Published rebuilt assets; live responsive browser checks passed at 320/390/768px without JS errors or horizontal overflow.
+
+### 2026-10-22 — Kent green navigation with glass active menu
+- Set bottom navigation background to Kent green. Active menu uses the scan button's translucent white surface, subtle border and 7px backdrop blur; labels stay below icons.
+- Published PDA assets and passed live browser checks at 320/390/768px without overflow or JS errors.
