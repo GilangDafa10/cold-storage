@@ -218,7 +218,7 @@ class KentTable extends Table
                         ->alpineClickHandler('$dispatch("invoice-section", { id: '.(int) $record->id.' })');
                     $footer[] = \App\Filament\Support\GuardedDelete::action()->name('deleteInvoice')->record($record)
                         ->label('Hapus invoice')->icon('heroicon-o-trash')->iconButton()->color('danger')
-                        ->extraAttributes(['class' => 'kent-invoice-delete', 'aria-label' => 'Hapus invoice'])
+                        ->extraAttributes(['class' => 'kent-invoice-delete', 'aria-label' => 'Hapus invoice', 'title' => ''])
                         ->authorize(fn () => \App\Filament\Resources\InvoiceResource::canDelete($record))
                         ->before(fn () => \Illuminate\Support\Facades\Gate::authorize('delete', $record))
                         ->modalHeading('Hapus invoice?')->cancelParentActions();

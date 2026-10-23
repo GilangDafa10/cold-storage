@@ -3461,3 +3461,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Moved invoice form section descriptions and field helper paragraphs into labeled information-icon actions. Clicking an icon opens the original context (including record-specific tax/status help); no permanent explanatory paragraphs clutter the form.
 - Invoice edit drawers now reuse the same mint header, width and compact spacing as invoice detail, with tighter section headers/content. Existing live draft adjustments, status permissions and save behavior unchanged.
 - PHP syntax, Vite build and isolated drawer/lock suites passed (14 tests / 136 assertions). Live checks passed for matching mint headers, absent permanent helper/description elements, click-to-open due-date explanation and 1440/390/320px fit. No live edits saved; assets deployed without restart.
+
+## 2026-10-23 — Remove invoice trash hover label
+- Suppressed the native title tooltip on invoice trash actions in table/shared drawers, retaining the accessible Hapus invoice label and existing confirmation behavior.
+- PHP syntax and live title/tooltip/hover checks passed; deployed without restart or data changes.
