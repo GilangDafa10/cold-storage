@@ -3386,3 +3386,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Rounded billing search focus
 - Removed the inner rectangular input focus outline/ring; focus now highlights the existing rounded search container border.
 - Vite build and live focused computed-style checks passed (no inner outline or shadow); search/reset remained functional. Assets deployed without restart.
+
+## 2026-10-23 — Remove billing table heading
+- Removed “Daftar pelanggan” above the preview table, retaining the customer count at the right.
+- Blade cache compiled successfully and diff whitespace checks passed; deployed without restart.

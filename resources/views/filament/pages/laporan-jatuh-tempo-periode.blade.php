@@ -25,7 +25,7 @@
             @endforeach
         </nav>
         <section class="kent-billing-review-panel" data-testid="pratinjau-rows">
-            <div class="kent-billing-review-panel-heading"><h2>Daftar pelanggan</h2><span>{{ $this->visibleRows->count() }} pelanggan</span></div>
+            <div class="kent-billing-review-panel-heading"><span style="margin-inline-start:auto">{{ $this->visibleRows->count() }} pelanggan</span></div>
             <div class="kent-billing-review-scroll"><table class="kent-billing-review-table"><caption class="sr-only">Pratinjau tagihan pelanggan untuk {{ \Illuminate\Support\Carbon::parse($bulan)->translatedFormat('F Y') }}</caption>
                 <thead><tr><th>Pelanggan</th><th>Status</th><th>Baris baru</th><th>Perkiraan baru</th><th>Catatan</th><th><span class="sr-only">Rincian</span></th></tr></thead><tbody>
                 @forelse($this->visibleRows as $row)
