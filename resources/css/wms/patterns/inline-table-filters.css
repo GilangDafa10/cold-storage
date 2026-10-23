@@ -55,3 +55,8 @@ body .kent-inline-table-filters .kent-inline-filter-reset {
 .kent-report-calendar-switch button[aria-pressed=true] { background:var(--wms-brand); color:#fff; }
 .kent-report-calendar-summary { color:var(--wms-muted); font:400 12px/20px var(--wms-font-body); }
 .kent-report-calendar-count { padding:1px 6px; border-radius:12px; background:var(--wms-selected); color:var(--wms-brand); }
+
+body .kent-inline-table-filters .kent-report-calendar-trigger { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; min-height:40px; height:40px; padding:0 12px; border:1px solid var(--wms-line); border-radius:12px; background:var(--wms-panel); color:var(--wms-ink); font:400 13px/20px var(--wms-font-body); text-align:left; }
+.kent-report-calendar-trigger span { min-width:0; overflow-wrap:anywhere; }
+.kent-report-calendar-trigger svg { width:18px; height:18px; flex-shrink:0; }
+@media(max-width:639px),(pointer:coarse) { body .kent-inline-table-filters .kent-report-calendar-trigger { height:auto; min-height:44px; font-size:16px; } }

@@ -21,9 +21,10 @@
     @if($combineDates)
         <x-filament::dropdown placement="bottom-end" width="xs" :shift="true" class="kent-report-calendar" wire:key="{{ $this->getId() }}.date-range">
             <x-slot name="trigger">
-                <x-filament::button color="gray" outlined icon="heroicon-o-calendar-days" class="kent-report-calendar-trigger" aria-label="Filter rentang tanggal">
-                    Kalender @if($activeDates = $dateFields->filter(fn ($field) => filled($field->getState()))->count())<span class="kent-report-calendar-count">{{ $activeDates }}</span>@endif
-                </x-filament::button>
+                <button type="button" class="kent-report-calendar-trigger" aria-label="Filter rentang tanggal">
+                    <span>@php($selectedDate = $dateFields->first(fn ($field) => filled($field->getState()))?->getState()){{ $selectedDate && strtotime($selectedDate) !== false ? date('d/m/y', strtotime($selectedDate)) : 'dd/mm/yy' }}@if($dateFields->every(fn ($field) => filled($field->getState()))) · {{ date('d/m/y', strtotime($dateFields->last()->getState())) }}@endif</span>
+                    <x-heroicon-o-calendar-days />
+                </button>
             </x-slot>
             <div class="kent-report-calendar-body" x-data="{ boundary: 'from' }">
                 <div class="kent-report-calendar-switch" role="group" aria-label="Pilih batas rentang tanggal">

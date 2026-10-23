@@ -3331,3 +3331,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Bold outbound order numbers and bold brand-green cage numbers in the report table.
 - Replaced outbound-order selector with searchable distinct nonempty vehicle numbers. Filters picks through the related outbound order's exact vehicle number, preserving other filters and exports.
 - PHP syntax, build and live checks passed for order/cage styling, selecting a vehicle and verifying every returned row's vehicle, plus reset. Deployed without service restart.
+
+## 2026-10-23 — Match date control to neighboring filters
+- Replaced the Kalender pill with an input-style dd/mm/yy control and right-aligned calendar icon. Matched dropdown height (40px desktop/44px touch), 12px corners and normal text; selected dates display in day/month/year format.
+- Kept the existing Dari/Sampai dropdown and original date-filter bindings. Build, cached views and live checks passed on all four date-filtered reports, including exact control geometry, selecting/resetting dates and mobile fit. Deployed without restart.
