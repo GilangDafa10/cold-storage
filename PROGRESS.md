@@ -3403,3 +3403,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Stronger billing status pills
 - Applied shared WMS red/blue/gray/green status surface and text tokens to preview-table and detail-drawer badges so fills remain clearly visible, matching standard tables.
 - Vite build and live computed-color checks passed for current red/blue/gray statuses. Assets deployed without restart; no data changes.
+
+## 2026-10-23 — Proportionate billing detail sidebar
+- Reduced customer billing drawer width from 560px to 460px. Tightened header/body/footer spacing and typography, removed stacked margins between metadata/notices/totals, and aligned the final total in a single row.
+- Uses existing responsive billing-line cards within the narrow drawer, keeping descriptions and financial values readable. Empty state is compact; status palettes and billing calculations unchanged.
+- Vite build and live checks passed for two customer previews, 460px maximum width, 12px content gaps, close action, and drawer fit at 1440/390/320px. Assets deployed without restart.

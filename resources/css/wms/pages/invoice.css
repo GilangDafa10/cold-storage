@@ -150,3 +150,25 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { p
 .kent-billing-review-table .fi-badge.fi-color-info,.kent-billing-review-drawer .fi-badge.fi-color-info { background-color:var(--wms-status-info-surface); color:var(--wms-status-info-ink); }
 .kent-billing-review-table .fi-badge.fi-color-gray,.kent-billing-review-drawer .fi-badge.fi-color-gray { background-color:var(--wms-status-gray-surface); color:var(--wms-status-gray-ink); }
 .kent-billing-review-table .fi-badge.fi-color-success,.kent-billing-review-drawer .fi-badge.fi-color-success { background-color:var(--wms-status-success-surface); color:var(--wms-status-success-ink); }
+
+/* Compact, proportionate customer billing detail sidebar. */
+body .fi-modal .fi-modal-window.kent-billing-review-drawer { max-width:min(460px,calc(100% - 2 * var(--wms-drawer-gap))); }
+body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-header { padding:14px 16px; }
+body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-heading { font:600 20px/28px var(--wms-font-heading); overflow-wrap:anywhere; }
+body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-description { font:400 12px/18px var(--wms-font-body); }
+body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { padding:14px 16px; gap:12px; align-content:start; }
+.kent-billing-review-drawer .kent-billing-drawer-top { margin:0; flex-wrap:wrap; gap:8px; }
+.kent-billing-review-drawer .kent-billing-review-notice { margin:0; padding:10px; gap:8px; }
+.kent-billing-review-drawer .kent-billing-existing-invoice { margin:0; }
+.kent-billing-review-drawer .kent-billing-drawer-totals { margin:0; padding:12px 0; gap:10px; font:400 13px/20px var(--wms-font-body); }
+.kent-billing-review-drawer .kent-billing-drawer-totals dt { color:var(--wms-muted); font-size:12px; }
+.kent-billing-review-drawer .kent-billing-drawer-totals dd { margin-top:3px; }
+.kent-billing-review-drawer .kent-billing-drawer-totals>div:last-child { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:8px; border-top:1px solid var(--wms-line); }
+.kent-billing-review-drawer .kent-billing-lines-heading { margin:0; }
+.kent-billing-review-drawer .kent-billing-review-empty { padding:12px; margin:0; border-radius:10px; background:var(--wms-selected); font-size:12px; }
+.kent-billing-review-drawer .wms-invoice-desktop { display:none; }
+.kent-billing-review-drawer .wms-invoice-mobile { display:grid; gap:10px; min-width:0; }
+.kent-billing-review-drawer .wms-invoice-line-card { padding:10px; overflow-wrap:anywhere; }
+.kent-billing-review-drawer .wms-invoice-line-card h3 { font:500 13px/20px var(--wms-font-body); }
+body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-footer { padding:10px 16px; }
+@media(max-width:639px) { body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-heading { font-size:18px; line-height:26px; } body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { padding:12px; } }
