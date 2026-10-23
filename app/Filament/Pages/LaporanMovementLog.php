@@ -175,6 +175,10 @@ class LaporanMovementLog extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
+                    ->placeholder('Semua pelanggan')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id'))
@@ -186,6 +190,10 @@ class LaporanMovementLog extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('product')
+                    ->placeholder('Semua produk')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Produk')
                     ->options(fn () => Product::pluck('kode', 'id'))
@@ -197,10 +205,18 @@ class LaporanMovementLog extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('cage_id')
+                    ->placeholder('Semua cage')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Cage')
                     ->options(fn () => Cage::with('cageAsset')->get()->mapWithKeys(fn (Cage $cage) => [$cage->id => $cage->cage_id])),
                 Tables\Filters\SelectFilter::make('tipe')
+                    ->placeholder('Semua tipe')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->label('Tipe')
                     ->options([
                         'IN' => 'Masuk',

@@ -3308,3 +3308,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Applied concept one: 480px maximum drawer, compact order summary, bordered allocation cards, always-visible stock/expiry/weight facts and FIFO reason. Replaced the standalone Ganti Cage button with an integrated Ubah pilihan cage action.
 - Existing override form, validation, permissions, warnings, issue resolution and allocation actions are unchanged; no invented inventory fields.
 - Built/deployed assets and cached Blade without restarting services. Live checks passed for 480px width, visible details, 1440/390/320px drawer fit, and opening the original replacement form with no JavaScript errors or saved warehouse changes.
+
+## 2026-10-23 — Seamless report dropdown filters
+- Hidden visual labels for dropdown filters across all seven reports; supplied descriptive Semua pelanggan/produk/lokasi/kamar/status/cage/tipe/order outbound placeholders. Kept accessible input labels, date-range labels and all filter query behavior unchanged.
+- PHP syntax and diff checks passed. Live checks passed across stock/location, aging, inbound, outbound, movement, occupancy and receivables reports for placeholders and visually hidden dropdown labels (after searchable controls initialize). PHP changes are live without restart.

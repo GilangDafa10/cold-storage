@@ -175,14 +175,26 @@ class LaporanStockByLocation extends Page implements HasTable
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
+                    ->placeholder('Semua pelanggan')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('product_id')
+                    ->placeholder('Semua produk')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Produk')
                     ->options(fn () => Product::pluck('kode', 'id')),
                 Tables\Filters\SelectFilter::make('location_id')
+                    ->placeholder('Semua lokasi')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Lokasi')
                     ->options(fn () => Location::pluck('kode', 'id')),

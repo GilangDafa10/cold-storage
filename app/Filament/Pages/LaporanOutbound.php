@@ -126,6 +126,10 @@ class LaporanOutbound extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_filter')
+                    ->placeholder('Semua pelanggan')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id'))
@@ -143,6 +147,10 @@ class LaporanOutbound extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('product_filter')
+                    ->placeholder('Semua produk')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Produk')
                     ->options(fn () => Product::pluck('kode', 'id'))
@@ -154,6 +162,10 @@ class LaporanOutbound extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('outbound_id')
+                    ->placeholder('Semua order outbound')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Outbound Order')
                     ->options(fn () => OutboundOrder::pluck('no', 'id')),

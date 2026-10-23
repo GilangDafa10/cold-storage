@@ -146,6 +146,10 @@ class LaporanPiutang extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
+                    ->placeholder('Semua pelanggan')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),

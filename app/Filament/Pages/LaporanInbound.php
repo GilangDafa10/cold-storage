@@ -120,6 +120,10 @@ class LaporanInbound extends Page implements HasTable
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
+                    ->placeholder('Semua pelanggan')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id'))
@@ -128,6 +132,10 @@ class LaporanInbound extends Page implements HasTable
                         fn (Builder $query, $customerId) => $query->where('customer_id', $customerId)
                     )),
                 Tables\Filters\SelectFilter::make('status')
+                    ->placeholder('Semua status')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->options([
                         'draft' => 'Draft',
                         'proses' => 'Proses',

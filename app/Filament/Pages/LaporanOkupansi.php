@@ -147,9 +147,17 @@ class LaporanOkupansi extends Page implements HasTable
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('chamber')
+                    ->placeholder('Semua kamar')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->label('Chamber')
                     ->options(fn () => Location::query()->distinct()->pluck('chamber', 'chamber')->sortKeys(SORT_NATURAL)),
                 Tables\Filters\SelectFilter::make('status')
+                    ->placeholder('Semua status')
+                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->label('Status Lokasi')
                     ->options([
                         'normal' => 'Dapat Digunakan',
