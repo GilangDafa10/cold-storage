@@ -179,6 +179,7 @@ class KentTable extends Table
             ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($isCompactDetailDrawer ? ' kent-master-detail-drawer' : '')], merge: true)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
+            ->modalCancelAction(fn ($action) => $action->label('Tutup')->color('primary'))
             ->extraModalFooterActions(function (?Model $record) use ($originalActions, $resource): array {
                 if (! $record) {
                     return [];

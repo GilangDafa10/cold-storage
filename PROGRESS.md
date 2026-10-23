@@ -3427,3 +3427,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Replaced wide invoice-line relation tables with a single-column native card grid: description and amount above cage, quantity/unit, duration, tariff and period dates in two columns. Removed duplicate table heading and draft helper paragraph; retained a concise locked-invoice notice.
 - Existing Excel export and authorized draft-only manual create/edit/delete actions remain native Filament actions; manual-create label now uses plus icon + Baris Manual. Source cage remains clickable through the established detail drawer.
 - Updated structured-period display assertions for cards. Isolated invoice structure/lock suites passed (17 tests / 190 assertions), covering persisted periods, exports and locked direct-action rejection. Vite build, Blade compilation and live cards/export-control checks passed; drawer fits 1440/390/320px. No live invoice changes or exports executed; deployed without restart.
+
+## 2026-10-23 — Colored report drawer footer buttons
+- Detail source-record actions in stock/aging drawers now use the established blue info button; shared table detail drawer Tutup uses primary green.
+- PHP syntax and live computed-color/action checks passed in stock and aging reports; close behavior verified. Deployed without restart or data changes.

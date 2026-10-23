@@ -244,7 +244,7 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Actions\Action::make('lihatDetail')
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
-                    ->color('gray')
+                    ->color('info')
                     ->action(fn (Cage $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->id)),
             ])
             ->defaultSort('tgl_masuk');
