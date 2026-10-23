@@ -190,3 +190,28 @@ body .kent-outbound-pick-list-action.fi-btn .fi-btn-icon { color:inherit; }
 
 body .kent-outbound-add-product.fi-btn { background:var(--wms-brand); color:#fff; }
 body .kent-outbound-add-product.fi-btn:hover { background:var(--wms-brand-ink); }
+
+/* Approved compact allocation cards. Keep actual override actions unchanged. */
+body .fi-modal .fi-modal-window.kent-pick-compact-drawer { max-width:min(480px,calc(100% - 2 * var(--wms-drawer-gap))); }
+body .fi-modal .kent-pick-compact-drawer .fi-modal-content { padding:22px; }
+body .kent-pick-compact-drawer .kent-pick-drawer-title { align-items:flex-start; gap:8px; }
+body .kent-pick-compact-drawer .kent-pick-drawer-title .kent-pick-stage { flex-shrink:0; }
+body .kent-pick-compact-drawer .kent-pick-drawer-summary { display:flex; flex-wrap:wrap; gap:10px 18px; background:transparent; padding:0; margin-bottom:22px; font-size:12px; }
+body .kent-pick-compact-drawer .kent-pick-drawer-summary dt { color:var(--wms-muted); }
+body .kent-pick-compact-drawer .kent-pick-drawer-summary dd { margin-top:3px; overflow-wrap:anywhere; }
+body .kent-pick-compact-drawer .kent-pick-drawer-customer { margin-bottom:10px; }
+body .kent-pick-compact-drawer .kent-pick-cages-heading { margin-bottom:14px; }
+body .kent-pick-compact-drawer .kent-pick-cage { border:1px solid var(--wms-line); border-radius:16px; padding:16px; margin-bottom:14px; }
+body .kent-pick-compact-drawer .kent-pick-cage-top { flex-wrap:wrap; gap:10px; }
+body .kent-pick-compact-drawer .kent-pick-cage-top strong { font-size:18px; }
+body .kent-pick-compact-drawer .kent-pick-cage-details { border-top:1px solid var(--wms-line); padding-top:12px; margin-top:14px; }
+body .kent-pick-compact-drawer .kent-pick-cage-details dl { grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 0 12px; gap:12px; }
+body .kent-pick-compact-drawer .kent-pick-cage-details dt { color:var(--wms-muted); }
+body .kent-pick-compact-drawer .kent-pick-cage-details dd { color:var(--wms-ink); margin-top:3px; }
+body .kent-pick-compact-drawer .kent-pick-cage-details>p { background:var(--wms-surface-muted); border-radius:10px; padding:10px; margin-top:8px; }
+body .kent-pick-compact-drawer .kent-pick-cage-actions { border-top:1px solid var(--wms-line); padding-top:10px; margin-top:12px; }
+.kent-pick-change-cage { display:inline-flex; align-items:center; gap:8px; min-height:40px; border:0; background:transparent; color:var(--wms-brand); font:500 13px/20px var(--wms-font-body); text-align:left; }
+.kent-pick-change-cage svg { width:16px; height:16px; }
+body .kent-pick-compact-drawer .fi-modal-footer-actions { display:flex; flex-wrap:wrap; gap:8px; }
+body .kent-pick-compact-drawer .fi-modal-footer-actions>.fi-btn { flex:1 1 auto; padding-inline:12px; }
+@media(max-width:639px) { body .fi-modal .kent-pick-compact-drawer .fi-modal-content { padding:16px; } }

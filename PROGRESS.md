@@ -3303,3 +3303,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Green add-product button
 - Kept Tambah produk beneath the product list, separate from whole-order save actions, and styled its shared create/edit repeater action in brand green with white text.
 - Build and PHP syntax passed. Live create form checks passed for action styling, adding SKU rows, optional services and 320/390px layouts; no order saved. Deployed without service restart.
+
+## 2026-10-23 — Approved Pick List compact allocation cards
+- Applied concept one: 480px maximum drawer, compact order summary, bordered allocation cards, always-visible stock/expiry/weight facts and FIFO reason. Replaced the standalone Ganti Cage button with an integrated Ubah pilihan cage action.
+- Existing override form, validation, permissions, warnings, issue resolution and allocation actions are unchanged; no invented inventory fields.
+- Built/deployed assets and cached Blade without restarting services. Live checks passed for 480px width, visible details, 1440/390/320px drawer fit, and opening the original replacement form with no JavaScript errors or saved warehouse changes.
