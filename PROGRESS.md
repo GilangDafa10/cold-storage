@@ -3347,3 +3347,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Added Home-style dark floating tooltips to every report bar and line interval, showing full labels and exact values/units. Occupancy shows both occupied and capacity values together.
 - Supports pointer hover, keyboard focus/Escape and mobile tap; keeps tooltip within viewport and clears stale details on filter updates/navigation/scroll. Delegated handlers survive Livewire renders; content is created as safe text nodes.
 - Frontend build/all seven suites passed. Live checks passed for bar/line values, keyboard, hover leave, filter cleanup, occupancy detail, mobile tap/clamping and Home with no JS errors. Assets and cached Blade deployed without service restart.
+
+## 2026-10-23 — Compact report charts and orange tracks
+- Reduced chart minimum height 220→190px, line canvas 165→135px, bar top gap 22→14px and row gaps 14→12px; mobile minimum height 210→180px. Replaced muted bar remainders with orange #f5a623, retaining green actual values.
+- Build and live checks passed for compact card height, computed orange color, functioning tooltip and 390/320px layout. CSS deployed without restarting services.
