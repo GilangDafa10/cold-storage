@@ -3399,3 +3399,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Open billing details from the whole row
 - Removed the Lihat rincian action column and made customer rows open the existing validated detail drawer on click, Enter or Space. Added hover and keyboard-focus cues; empty state spans the remaining five columns.
 - Vite build, Blade compilation and live checks passed: five columns, no detail buttons, and row click/Enter/Space all open the drawer. Assets deployed without restart; no billing data modified.
+
+## 2026-10-23 — Stronger billing status pills
+- Applied shared WMS red/blue/gray/green status surface and text tokens to preview-table and detail-drawer badges so fills remain clearly visible, matching standard tables.
+- Vite build and live computed-color checks passed for current red/blue/gray statuses. Assets deployed without restart; no data changes.

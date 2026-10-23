@@ -144,3 +144,9 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { p
 .kent-billing-review-clickable { cursor:pointer; }
 .kent-billing-review-clickable:hover { background:var(--wms-selected); }
 .kent-billing-review-clickable:focus-visible { outline:2px solid var(--wms-brand); outline-offset:-2px; background:var(--wms-selected); }
+
+/* Custom preview table uses the same visible status palette as Filament tables. */
+.kent-billing-review-table .fi-badge.fi-color-danger,.kent-billing-review-drawer .fi-badge.fi-color-danger { background-color:var(--wms-status-danger-surface); color:var(--wms-status-danger-ink); }
+.kent-billing-review-table .fi-badge.fi-color-info,.kent-billing-review-drawer .fi-badge.fi-color-info { background-color:var(--wms-status-info-surface); color:var(--wms-status-info-ink); }
+.kent-billing-review-table .fi-badge.fi-color-gray,.kent-billing-review-drawer .fi-badge.fi-color-gray { background-color:var(--wms-status-gray-surface); color:var(--wms-status-gray-ink); }
+.kent-billing-review-table .fi-badge.fi-color-success,.kent-billing-review-drawer .fi-badge.fi-color-success { background-color:var(--wms-status-success-surface); color:var(--wms-status-success-ink); }
