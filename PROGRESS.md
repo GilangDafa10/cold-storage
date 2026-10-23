@@ -3299,3 +3299,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Outbound detail drawer spacing and Pick List action
 - Added 18px separation above the customer summary below the drawer header. Scoped override takes precedence over inherited hybrid drawer padding.
 - Changed Pick List actions to blue (#2563eb), keeping their existing destination. Build, PHP syntax and live computed spacing/button color/link checks passed; deployed without service restart.
+
+## 2026-10-23 — Green add-product button
+- Kept Tambah produk beneath the product list, separate from whole-order save actions, and styled its shared create/edit repeater action in brand green with white text.
+- Build and PHP syntax passed. Live create form checks passed for action styling, adding SKU rows, optional services and 320/390px layouts; no order saved. Deployed without service restart.

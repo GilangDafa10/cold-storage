@@ -188,7 +188,10 @@ class OutboundOrderResource extends Resource
                         ->columns(['default' => 1, 'md' => 4])
                         ->minItems(1)
                         ->required()
-                        ->addActionLabel('Tambah produk'),
+                        ->addActionLabel('Tambah produk')
+                        ->addAction(fn (Forms\Components\Actions\Action $action) => $action
+                            ->color('primary')
+                            ->extraAttributes(['class' => 'kent-outbound-add-product'])),
                 ]),
         ];
         $fields = collect($schema[0]->getChildComponents())->keyBy(fn ($field) => $field->getName());

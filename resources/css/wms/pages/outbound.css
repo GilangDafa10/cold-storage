@@ -187,3 +187,6 @@ body .fi-modal .fi-modal-window.kent-inbound-hybrid.kent-outbound-drawer .fi-mod
 body .kent-outbound-pick-list-action.fi-btn { background:#2563eb; color:#fff; }
 body .kent-outbound-pick-list-action.fi-btn:hover { background:#1d4ed8; }
 body .kent-outbound-pick-list-action.fi-btn .fi-btn-icon { color:inherit; }
+
+body .kent-outbound-add-product.fi-btn { background:var(--wms-brand); color:#fff; }
+body .kent-outbound-add-product.fi-btn:hover { background:var(--wms-brand-ink); }
