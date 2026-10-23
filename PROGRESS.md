@@ -3358,3 +3358,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 
 ## 2026-10-23 — Bold invoice totals
 - Set Total column text to bold, preserving currency formatting and amounts. PHP syntax and live computed font-weight (700) checks passed; deployed without service restart.
+
+## 2026-10-23 — Seamless invoice filter toolbar
+- Visually hidden Pelanggan/Status/Piutang dropdown labels, keeping accessible names. Placeholder text now reads Semua pelanggan, Semua status and Semua invoice, matching report filters.
+- PHP syntax and live toolbar/filter status/reset checks passed. No invoice values or query rules changed; PHP deployed without restart.

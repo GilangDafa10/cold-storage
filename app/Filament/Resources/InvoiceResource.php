@@ -325,9 +325,13 @@ class InvoiceResource extends Resource
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
+                    ->placeholder('Semua pelanggan')
+                    ->modifyFormFieldUsing(fn (Forms\Components\Select $field) => $field->hiddenLabel()->extraInputAttributes(['aria-label' => 'Pelanggan']))
                     ->label('Pelanggan')
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('status')
+                    ->placeholder('Semua status')
+                    ->modifyFormFieldUsing(fn (Forms\Components\Select $field) => $field->hiddenLabel()->extraInputAttributes(['aria-label' => 'Status']))
                     ->options([
                         'draft' => 'Draft',
                         'terbit' => 'Terbit',
@@ -337,7 +341,7 @@ class InvoiceResource extends Resource
                     ->label('Belum Lunas (Piutang)')
                     ->form([
                         Forms\Components\Select::make('isActive')
-                            ->label('Piutang')
+                            ->label('Piutang')->hiddenLabel()->extraInputAttributes(['aria-label' => 'Piutang'])
                             ->options([0 => 'Semua invoice', 1 => 'Belum lunas'])
                             ->default(0)
                             ->selectablePlaceholder(false),
