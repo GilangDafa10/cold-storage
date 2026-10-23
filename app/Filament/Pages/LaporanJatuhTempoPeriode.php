@@ -106,17 +106,22 @@ class LaporanJatuhTempoPeriode extends Page
     public function updatedPreviewStatus(): void { $this->closeCustomerPreview(); }
 
     #[Computed]
-    public function visibleRows(): Collection
+    public function summaryRows(): Collection
     {
         return $this->rows->filter(function ($row) {
             $haystack = $row['customer']->kode.' '.$row['customer']->nama;
-            if ($this->previewSearch !== '' && mb_stripos($haystack, $this->previewSearch) === false) return false;
-            return match ($this->previewStatus) {
-                'ready' => blank($row['preview']['blocked']) && count($row['preview']['lines']) > 0,
-                'issue' => filled($row['preview']['blocked']) || count($row['preview']['warnings']) > 0,
-                'existing' => $row['invoice'] !== null,
-                default => true,
-            };
+            return $this->previewSearch === '' || mb_stripos($haystack, $this->previewSearch) !== false;
+        })->values();
+    }
+
+    #[Computed]
+    public function visibleRows(): Collection
+    {
+        return $this->summaryRows->filter(fn ($row) => match ($this->previewStatus) {
+            'ready' => blank($row['preview']['blocked']) && count($row['preview']['lines']) > 0,
+            'issue' => filled($row['preview']['blocked']) || count($row['preview']['warnings']) > 0,
+            'existing' => $row['invoice'] !== null,
+            default => true,
         })->values();
     }
 

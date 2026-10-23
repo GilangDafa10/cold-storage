@@ -1,19 +1,25 @@
 <x-filament-panels::page>
     <x-invoicing-tabs active="jatuh-tempo-periode" />
     <div class="kent-billing-review">
+        <section class="kent-billing-review-metrics" aria-label="Ringkasan pratinjau">
+            <button type="button" class="kent-billing-review-metric" wire:click="$set('previewStatus', 'all')" aria-pressed="{{ $previewStatus === 'all' ? 'true' : 'false' }}">
+                <span>Perkiraan baris baru</span><strong>Rp {{ number_format($this->summaryRows->sum(fn ($r) => $r['preview']['total']), 0, ',', '.') }}</strong>
+            </button>
+            <button type="button" class="kent-billing-review-metric" wire:click="$set('previewStatus', 'ready')" aria-pressed="{{ $previewStatus === 'ready' ? 'true' : 'false' }}">
+                <span>Siap diproses</span><strong>{{ $this->summaryRows->filter(fn ($r) => blank($r['preview']['blocked']) && count($r['preview']['lines']) > 0)->count() }}</strong><small>pelanggan</small>
+            </button>
+            <button type="button" class="kent-billing-review-metric kent-billing-review-metric-warning" wire:click="$set('previewStatus', 'issue')" aria-pressed="{{ $previewStatus === 'issue' ? 'true' : 'false' }}">
+                <span>Perlu ditinjau</span><strong>{{ $this->summaryRows->filter(fn ($r) => count(\App\Filament\Pages\LaporanJatuhTempoPeriode::previewNotices($r['preview'])) > 0)->count() }}</strong><small>pelanggan</small>
+            </button>
+        </section>
         <div class="kent-billing-review-toolbar">
             <select wire:model.live="bulan" aria-label="Bulan tagihan">@foreach($this->bulanOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
             <label class="kent-billing-review-search"><x-heroicon-o-magnifying-glass /><input type="search" wire:model.live.debounce.350ms="previewSearch" placeholder="Cari pelanggan atau kode…" aria-label="Cari pelanggan atau kode" /></label>
             <select wire:model.live="customerId" aria-label="Pelanggan"><option value="">Semua pelanggan</option>@foreach($this->customers as $customer)<option value="{{ $customer->id }}">{{ $customer->nama }}</option>@endforeach</select>
             <x-filament::button color="gray" outlined icon="heroicon-o-arrow-path" wire:click="resetPreviewFilters">Reset</x-filament::button>
         </div>
+        <p class="kent-billing-review-mode">Pratinjau tanpa menyimpan <span>Baris baru saja</span></p>
         @error('bulan')<p class="wms-floor-error" role="alert">{{ $message }}</p>@enderror
-        <section class="kent-billing-review-overview" aria-label="Ringkasan pratinjau">
-            <div><span>Perkiraan baris baru</span><strong>Rp {{ number_format($this->visibleRows->sum(fn ($r) => $r['preview']['total']), 0, ',', '.') }}</strong></div>
-            <p><b>{{ $this->visibleRows->filter(fn ($r) => blank($r['preview']['blocked']) && count($r['preview']['lines']) > 0)->count() }}</b> siap diproses</p>
-            <p><b>{{ $this->visibleRows->filter(fn ($r) => count(\App\Filament\Pages\LaporanJatuhTempoPeriode::previewNotices($r['preview'])) > 0)->count() }}</b> perlu ditinjau</p>
-            <small>Pratinjau tanpa menyimpan</small>
-        </section>
         <nav class="kent-billing-review-status" aria-label="Filter kesiapan tagihan">
             @foreach(['all' => 'Semua', 'ready' => 'Siap diproses', 'issue' => 'Perlu ditinjau', 'existing' => 'Sudah ada invoice'] as $value => $label)
                 <button type="button" wire:click="$set('previewStatus', '{{ $value }}')" aria-pressed="{{ $previewStatus === $value ? 'true' : 'false' }}">{{ $label }}</button>

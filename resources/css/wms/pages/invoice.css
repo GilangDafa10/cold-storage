@@ -75,12 +75,15 @@
 .kent-billing-review-search { display:flex; flex:2; align-items:center; gap:8px; padding-inline:12px; min-width:200px; }
 .kent-billing-review-search svg { width:18px; height:18px; color:var(--wms-muted); flex-shrink:0; }
 .kent-billing-review-search input { width:100%; min-width:0; border:0; background:transparent; box-shadow:none; font:inherit; }
-.kent-billing-review-overview { display:flex; align-items:center; flex-wrap:wrap; gap:18px 28px; padding:14px 18px; border:1px solid var(--wms-line); border-radius:18px; background:var(--wms-panel); }
-.kent-billing-review-overview>div { display:grid; gap:4px; padding-right:26px; border-right:1px solid var(--wms-line); }
-.kent-billing-review-overview span,.kent-billing-review-overview p,.kent-billing-review-overview small { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
-.kent-billing-review-overview strong { color:var(--wms-brand); font:600 26px/32px var(--wms-font-body); letter-spacing:-.5px; }
-.kent-billing-review-overview b { font-weight:600; color:var(--wms-brand); font-size:18px; margin-right:5px; }
-.kent-billing-review-overview small { margin-inline-start:auto; }
+.kent-billing-review-metrics { display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:12px; }
+.kent-billing-review-metric { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:3px; min-width:0; padding:14px 16px; border:1px solid var(--wms-line); border-radius:16px; background:var(--wms-panel); text-align:left; }
+.kent-billing-review-metric span,.kent-billing-review-metric small { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.kent-billing-review-metric strong { color:var(--wms-brand); font:600 26px/34px var(--wms-font-body); overflow-wrap:anywhere; }
+.kent-billing-review-metric-warning { background:var(--wms-status-warning-surface); }
+.kent-billing-review-metric-warning span,.kent-billing-review-metric-warning strong,.kent-billing-review-metric-warning small { color:var(--wms-status-warning-ink); }
+.kent-billing-review-metric[aria-pressed=true] { border-color:var(--wms-brand); box-shadow:inset 0 0 0 1px var(--wms-brand); }
+.kent-billing-review-metric:focus-visible { outline:2px solid var(--wms-brand); outline-offset:3px; }
+.kent-billing-review-mode { display:flex; justify-content:space-between; gap:12px; margin-top:-8px; color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
 .kent-billing-review-status { display:flex; gap:20px; max-width:100%; overflow-x:auto; }
 .kent-billing-review-status button { flex-shrink:0; padding:6px 0 9px; border-bottom:2px solid transparent; color:var(--wms-muted); font:500 13px/20px var(--wms-font-body); }
 .kent-billing-review-status button[aria-pressed=true] { border-bottom-color:var(--wms-brand); color:var(--wms-brand); }
@@ -116,3 +119,5 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { p
 .kent-billing-lines-heading span { color:var(--wms-muted); font-size:12px; }
 .kent-billing-review-drawer .wms-workspace-table { font-size:12px; }
 @media(max-width:639px) { .kent-billing-review-toolbar>select { max-width:none; min-width:0; flex-basis:calc(50% - 10px); font-size:16px; min-height:44px; } .kent-billing-review-search { order:3; flex-basis:100%; min-width:0; min-height:44px; } .kent-billing-review-search input { font-size:16px; } .kent-billing-review-overview { padding:12px; gap:12px 18px; } .kent-billing-review-overview>div { flex-basis:100%; padding:0; border:0; } .kent-billing-review-overview small { margin-inline-start:0; } body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { padding:14px; } }
+
+@media(max-width:639px) { .kent-billing-review-metrics { grid-template-columns:1fr 1fr; gap:10px; } .kent-billing-review-metric:first-child { grid-column:1/-1; } .kent-billing-review-metric { padding:12px; } .kent-billing-review-metric strong { font-size:24px; } }
