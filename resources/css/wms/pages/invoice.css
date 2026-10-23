@@ -127,3 +127,6 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { p
 .kent-billing-review-toolbar .kent-billing-review-reset { height:40px; min-height:40px; border-radius:12px; padding:9px 14px; font:500 13px/20px var(--wms-font-body); }
 .kent-billing-review-toolbar .kent-billing-review-reset svg { width:18px; height:18px; }
 @media(max-width:639px) { .kent-billing-review-select select,.kent-billing-review-toolbar .kent-billing-review-reset { height:44px; min-height:44px; } .kent-billing-review-select select { font-size:16px; } }
+
+.kent-billing-review-search input:focus { outline:none; box-shadow:none; --tw-ring-shadow:0 0 transparent; --tw-ring-offset-shadow:0 0 transparent; }
+.kent-billing-review-search:focus-within { border-color:var(--wms-brand); }

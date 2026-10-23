@@ -3382,3 +3382,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Removed the preview-mode and new-lines-only captions. Added explicit downward chevrons to the month/customer native dropdowns, preserving accessible labels and keyboard interaction.
 - Matched Reset height, radius and typography to toolbar fields (40px desktop, 44px mobile).
 - Vite build and live browser checks passed: captions absent, both chevrons present, all toolbar controls have matching heights and fit at 1440/390/320px. Blade/assets deployed without restart.
+
+## 2026-10-23 — Rounded billing search focus
+- Removed the inner rectangular input focus outline/ring; focus now highlights the existing rounded search container border.
+- Vite build and live focused computed-style checks passed (no inner outline or shadow); search/reset remained functional. Assets deployed without restart.
