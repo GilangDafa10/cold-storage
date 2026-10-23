@@ -13,12 +13,11 @@
             </button>
         </section>
         <div class="kent-billing-review-toolbar">
-            <select wire:model.live="bulan" aria-label="Bulan tagihan">@foreach($this->bulanOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
+            <div class="kent-billing-review-select"><select wire:model.live="bulan" aria-label="Bulan tagihan">@foreach($this->bulanOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select><x-heroicon-m-chevron-down aria-hidden="true" /></div>
             <label class="kent-billing-review-search"><x-heroicon-o-magnifying-glass /><input type="search" wire:model.live.debounce.350ms="previewSearch" placeholder="Cari pelanggan atau kode…" aria-label="Cari pelanggan atau kode" /></label>
-            <select wire:model.live="customerId" aria-label="Pelanggan"><option value="">Semua pelanggan</option>@foreach($this->customers as $customer)<option value="{{ $customer->id }}">{{ $customer->nama }}</option>@endforeach</select>
-            <x-filament::button color="gray" outlined icon="heroicon-o-arrow-path" wire:click="resetPreviewFilters">Reset</x-filament::button>
+            <div class="kent-billing-review-select"><select wire:model.live="customerId" aria-label="Pelanggan"><option value="">Semua pelanggan</option>@foreach($this->customers as $customer)<option value="{{ $customer->id }}">{{ $customer->nama }}</option>@endforeach</select><x-heroicon-m-chevron-down aria-hidden="true" /></div>
+            <x-filament::button class="kent-billing-review-reset" color="gray" outlined icon="heroicon-o-arrow-path" wire:click="resetPreviewFilters">Reset</x-filament::button>
         </div>
-        <p class="kent-billing-review-mode">Pratinjau tanpa menyimpan <span>Baris baru saja</span></p>
         @error('bulan')<p class="wms-floor-error" role="alert">{{ $message }}</p>@enderror
         <nav class="kent-billing-review-status" aria-label="Filter kesiapan tagihan">
             @foreach(['all' => 'Semua', 'ready' => 'Siap diproses', 'issue' => 'Perlu ditinjau', 'existing' => 'Sudah ada invoice'] as $value => $label)

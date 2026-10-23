@@ -3377,3 +3377,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Moved three compact cards above the month/search/customer/reset toolbar: new estimate, ready customers and customers needing review. Review card uses the established warning palette; selected cards visibly filter the table. Existing-invoice status remains available.
 - Kept summary totals/counts scoped to month/customer/search, independently of the selected readiness status, so switching cards preserves the comparison. Calculations and invoice generation remain unchanged.
 - Validation: isolated preview suite passed (15 tests / 45 assertions), PHP syntax, Vite build and diff checks passed. Live browser checks passed for three cards, status actions, stable counts, search/reset and body fit at 1440/390/320px. Assets and Blade cache deployed without a PHP restart; no invoices created.
+
+## 2026-10-23 — Billing toolbar consistency
+- Removed the preview-mode and new-lines-only captions. Added explicit downward chevrons to the month/customer native dropdowns, preserving accessible labels and keyboard interaction.
+- Matched Reset height, radius and typography to toolbar fields (40px desktop, 44px mobile).
+- Vite build and live browser checks passed: captions absent, both chevrons present, all toolbar controls have matching heights and fit at 1440/390/320px. Blade/assets deployed without restart.
