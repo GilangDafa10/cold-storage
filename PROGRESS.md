@@ -3417,3 +3417,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Compared the shared Inbound/Outbound floating drawer styles and applied a scoped master-data detail variant: 480px maximum width, mint header, compact heading/body/footer and two-column fields. Names/addresses span the full width; timestamps use Dibuat/Diperbarui labels.
 - Applies to master-data list detail drawers, preserving rich operational drawers and all existing authorized edit/delete actions.
 - PHP syntax and isolated drawer-navigation tests passed (5 tests / 41 assertions). Live open/close and overflow checks passed for Customers, Products, Pallet Types, Pricing Types and Rate Cards at 1440/390/320px. Built assets deployed without restart; no records changed.
+
+## 2026-10-23 — Reuse existing detail drawer styling in all reports
+- Report row detail drawers now reuse the exact compact master-detail variant already approved in preceding menus: mint header, 480px width, existing footer controls and two-column generated field layout. No new visual style or report calculations introduced; existing operational-record links retain their established drawers.
+- PHP syntax and isolated drawer-navigation suite passed (5 tests / 41 assertions). Live row open/close and 1440/390/320px drawer overflow checks passed across all seven report tabs. Outbound verification used a non-link cell because its order link intentionally opens the existing operational drawer.
+- PHP change deployed without process restart; no report or operational data modified.
