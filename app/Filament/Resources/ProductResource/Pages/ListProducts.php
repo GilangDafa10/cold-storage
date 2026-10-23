@@ -25,7 +25,7 @@ class ListProducts extends MasterDataListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make()->label('Tambah Produk'),
+            Actions\CreateAction::make()->label('+ Produk'),
         ];
     }
 }

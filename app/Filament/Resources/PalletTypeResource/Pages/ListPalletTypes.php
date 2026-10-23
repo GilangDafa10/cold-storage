@@ -25,7 +25,7 @@ class ListPalletTypes extends MasterDataListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make()->label('Tambah Jenis Palet'),
+            Actions\CreateAction::make()->label('+ Jenis Palet'),
         ];
     }
 }

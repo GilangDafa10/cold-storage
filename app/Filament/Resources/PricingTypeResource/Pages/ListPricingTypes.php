@@ -25,7 +25,7 @@ class ListPricingTypes extends MasterDataListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make()->label('Tambah Jenis Tarif'),
+            Actions\CreateAction::make()->label('+ Jenis Tarif'),
         ];
     }
 }

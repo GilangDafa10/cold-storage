@@ -112,7 +112,7 @@ class CustomerResource extends Resource
         return $table
             ->heading(null)
             ->emptyStateHeading('Tidak ada pelanggan sesuai pilihan')
-            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Pelanggan.')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Pelanggan.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->searchPlaceholder('Cari pelanggan')
             ->filtersFormWidth('lg')

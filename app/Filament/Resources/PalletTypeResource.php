@@ -72,7 +72,7 @@ class PalletTypeResource extends Resource
         return $table
             ->heading(null)
             ->emptyStateHeading('Tidak ada jenis palet sesuai pilihan')
-            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Jenis Palet.')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Jenis Palet.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->searchPlaceholder('Cari jenis palet')
             ->filtersFormWidth('lg')

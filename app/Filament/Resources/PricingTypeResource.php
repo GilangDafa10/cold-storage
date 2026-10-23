@@ -116,7 +116,7 @@ class PricingTypeResource extends Resource
         return $table
             ->heading(null)
             ->emptyStateHeading('Tidak ada jenis tarif sesuai pilihan')
-            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Jenis Tarif.')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Jenis Tarif.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->searchPlaceholder('Cari jenis tarif')
             ->filtersFormWidth('lg')

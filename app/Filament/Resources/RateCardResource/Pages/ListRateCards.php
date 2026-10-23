@@ -25,7 +25,7 @@ class ListRateCards extends MasterDataListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make()->label('Tambah Tarif'),
+            Actions\CreateAction::make()->label('+ Tarif'),
         ];
     }
 }
