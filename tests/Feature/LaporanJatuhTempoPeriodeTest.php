@@ -181,7 +181,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $customer = $this->customer('AAA', '2026-09-10');
 
         $this->page()
-            ->assertSee('Daftar pelanggan')
+            ->assertSee($customer->nama)
             ->assertSee('Perkiraan baru')
             ->assertSee('Siap di-generate')
             ->call('openCustomerPreview', $customer->id)

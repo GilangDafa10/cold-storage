@@ -28,5 +28,5 @@
 
 @import './pages/putaway-hybrid.css';
 
-@import '../pda-progress.css';
+@import './patterns/pda-progress.css';
 @import './pages/gate-mobile.css';
