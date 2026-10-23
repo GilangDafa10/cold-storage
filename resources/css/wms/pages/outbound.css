@@ -215,3 +215,7 @@ body .kent-pick-compact-drawer .kent-pick-cage-actions { border-top:1px solid va
 body .kent-pick-compact-drawer .fi-modal-footer-actions { display:flex; flex-wrap:wrap; gap:8px; }
 body .kent-pick-compact-drawer .fi-modal-footer-actions>.fi-btn { flex:1 1 auto; padding-inline:12px; }
 @media(max-width:639px) { body .fi-modal .kent-pick-compact-drawer .fi-modal-content { padding:16px; } }
+
+/* Pick List: centered headings and identifier/count/status cells only. */
+.kent-pick-queue-head { text-align:center; }
+.kent-pick-queue-row :is(.kent-pick-order,.kent-pick-qty,.kent-pick-dus,.kent-pick-row-status) { text-align:center; }

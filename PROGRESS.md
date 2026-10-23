@@ -3317,3 +3317,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Applied Daftar ringkas to Scan Pick and Scan Gate Out using a shared queue component. Rows show cage/SKU and location or verification state, with planned dus or picked time aligned right; a single local selected detail appears below the list.
 - Preserved expiry/condition details, explicit expired warnings, original queue ordering/counts, and role-gated Catat Waktu Keluar action. No scan or confirmation business rules changed.
 - Built/deployed assets and cached views without restart. All seven frontend suites passed; live checks passed for single selected detail, desktop/390/320px containment, and opening the actual exit form. No warehouse transactions saved.
+
+## 2026-10-23 — Pick List column alignment
+- Centered every queue column heading and only Order, Cage, Dus and Status body cells; customer, destination and progress stay left aligned.
+- Frontend build and live computed alignment checks passed for all seven headers and cells. Assets deployed without restart.
