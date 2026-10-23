@@ -12,6 +12,56 @@ export function init(root) {
     const $ = id => root.querySelector('#'+id);
     let handlers = {}, editing = false, filter = 'all', reader = null, cameraGeneration = 0, captureTask = null;
     const roomMap = initRoomMap(root);
+    let activity = {connected:false, online:navigator.onLine, busy:false, syncing:false, sendingId:null, ready:false};
+    let queue = [], featuredTask = null, canStartTask = false, operatorTasks = [], operatorKnown = false;
+    function onlineFormOpen() { return !!root.querySelector('[data-pda-form-open="true"]'); }
+    function updateOperator() {
+        const online = activity.online && activity.connected;
+        const checks = [
+            [online, online ? 'Terhubung ke server' : 'Hubungkan PDA ke WiFi terlebih dahulu.'],
+            [!queue.length, queue.length ? queue.length+' kiriman belum diterima server. Sinkronkan antrean.' : 'Tidak ada kiriman tertunda'],
+            [!operatorTasks.length, operatorTasks.length ? operatorTasks.length+' tugas masih disiapkan di PDA ini. Selesaikan pengambilan atau laporkan kendala.' : 'Tidak ada tugas yang masih dikunci untuk Anda'],
+            [!(editing||onlineFormOpen()), (editing||onlineFormOpen()) ? 'Selesaikan atau batalkan form yang sedang terbuka.' : 'Tidak ada form yang sedang dikerjakan'],
+        ];
+        $('operator-checks').replaceChildren(...checks.map(([done, text]) => {
+            const item=el('li');item.dataset.ready=String(done);
+            item.append(el('span',done?'✓':'!','pd-check-symbol'),el('span',text));return item;
+        }));
+        const allowed=operatorKnown&&checks.every(([done])=>done);
+        $('switch-operator').disabled=activity.busy||!allowed;
+        $('operator-switch-hint').textContent = !operatorKnown ? 'Hubungkan PDA untuk memeriksa operator dan tugas.' : activity.busy ? 'Tunggu proses yang sedang berjalan selesai.' : allowed ? 'Anda akan keluar dan kembali ke login PDA. Operator berikutnya masuk memakai akun pribadinya.' : 'Selesaikan hal berikut sebelum keluar akun.';
+        $('operator-open-queue').hidden=!queue.length;
+        $('operator-open-tasks').hidden=!operatorTasks.length;
+        $('refresh').disabled=activity.busy||!activity.online;
+
+    }
+    function updateActivity() {
+        const online = activity.online && activity.connected;
+        const failed = queue.filter(item => item.error).length;
+        const status = !activity.online ? 'offline' : activity.syncing ? 'sending' : failed ? 'attention' : online ? 'online' : 'checking';
+        root.querySelector('.pd-status').dataset.status = status;
+        $('connection').textContent = status === 'offline' ? 'Offline · data tersimpan' : status === 'sending' ? (activity.sendingId ? 'Mengirim antrean…' : 'Memperbarui data…') : status === 'attention' ? 'Kiriman perlu perhatian' : status === 'online' ? 'Terhubung ke server' : 'Belum tersambung ke server';
+        $('queue-count').textContent = queue.length;
+        $('sync').disabled = activity.busy || !activity.online || !queue.length;
+        $('sync').setAttribute('aria-busy', String(activity.syncing));
+        $('sync-label').textContent = activity.syncing ? 'Sedang sinkronisasi…' : !queue.length ? 'Tidak ada kiriman tertunda' : !activity.online ? 'Menunggu koneksi' : failed ? 'Coba kirim ulang' : 'Kirim '+queue.length+' antrean';
+        $('queue-summary').textContent = queue.length ? queue.length+' kiriman belum dikonfirmasi server'+(failed ? ' · '+failed+' perlu perhatian' : '') : 'Semua kiriman sudah dikonfirmasi server.';
+        $('queue-help').textContent = !queue.length ? 'Hasil pengambilan berikutnya akan muncul di sini.' : !activity.online ? 'Kembali ke area dengan WiFi. Antrean akan dikirim otomatis saat tersambung.' : failed ? 'Periksa pesan pada kartu. Antrean tetap tersimpan; kiriman berikutnya menunggu kendala selesai.' : 'Antrean tersimpan di PDA sampai server mengonfirmasi. Jangan hapus data browser.';
+        $('hero-start').disabled = !featuredTask || !canStartTask || !activity.ready || activity.busy || !(featuredTask.own || online);
+        $('hero-start').querySelector('span').textContent = !featuredTask ? 'Belum ada tugas siap' : !activity.ready ? 'Menunggu persiapan PDA' : !featuredTask.own && !online ? 'Hubungkan untuk menyiapkan' : 'Mulai scan cage';
+        if(featuredTask?.own)$('hero-status').textContent = activity.ready ? 'TUGAS SIAP DILANJUTKAN' : 'PERLU SINKRONISASI';
+        $('home-queue-count').textContent = queue.length+' kiriman '+(activity.syncing ? 'sedang disinkronkan' : failed ? '· perlu perhatian' : 'menunggu konfirmasi');
+        updateOperator();
+        for (const row of $('next-tasks').querySelectorAll('[data-startable]')) {
+            row.disabled = row.dataset.startable === 'true' && (!activity.ready || activity.busy || row.dataset.own !== 'true' && !online);
+        }
+        for (const card of $('events').querySelectorAll('[data-event-id]')) {
+            const item = queue.find(item => item.event_id === card.dataset.eventId);
+            const sending = activity.sendingId === item.event_id;
+            card.dataset.status = sending ? 'sending' : item.error ? 'error' : 'pending';
+            card.querySelector('.pd-event-status').textContent = sending ? 'Sedang dikirim' : item.error ? 'Perlu perhatian' : 'Menunggu dikirim';
+        }
+    }
     let popup = null, notificationKey = '', seenNotificationKey = '', notificationOwner = null;
     function notify(message) { handlers.notice?.(message, true); }
     function stopCamera() {
@@ -29,6 +79,7 @@ export function init(root) {
         if (restoreFocus && previous) root.querySelector(`[data-header-popup="${previous}"]`).focus();
     }
     function openHeaderPopup(name) {
+        if(name==='profile'){$('pd-profile-notice').hidden=true;updateOperator();}
         if (popup === name) { closeHeaderPopup(true); return; }
         closeHeaderPopup(); popup = name;
         root.querySelector(`[data-header-panel="${name}"]`).hidden = false;
@@ -43,19 +94,30 @@ export function init(root) {
     function showPane(name, force = false) {
         if (editing && !force) { notify('Selesaikan atau batalkan form yang sedang terbuka.'); return false; }
         closeHeaderPopup();
+        root.dataset.activePane = name;
         stopCamera();
         for (const pane of root.querySelectorAll('[data-pda-pane]')) pane.hidden = pane.dataset.pdaPane !== name;
         for (const button of root.querySelectorAll('.pd-nav [data-menu]')) button.setAttribute('aria-current', button.dataset.menu === name ? 'page' : 'false');
         for (const button of root.querySelectorAll('.pd-nav [data-pane]')) {
             button.setAttribute('aria-current', button.dataset.pane === name || (button.dataset.pane === 'home' && ['tasks','capture','issue'].includes(name)) ? 'page' : 'false');
         }
+        updateOperator();
         window.scrollTo({top: 0, behavior: 'instant'});
         return true;
     }
     function showStep(step) {
+        $('pda-capture-feedback').hidden=true;
         for (const part of root.querySelectorAll('[data-capture-step]')) part.hidden = Number(part.dataset.captureStep) !== step;
-        for (const marker of root.querySelectorAll('[data-step-marker]')) marker.classList.toggle('current', Number(marker.dataset.stepMarker) <= step);
-        const input = step === 0 ? $('barcode') : step === 1 ? $('quantity') : $('save-pick');
+        const progress=$('capture-progress'), labels=JSON.parse(progress.dataset.progressLabels);
+        const percent=Math.round(step/labels.length*100), caption=`Langkah ${step+1} dari ${labels.length} · ${labels[step]}`;
+        progress.querySelector('[data-progress-caption]').textContent=caption;
+        for(const marker of progress.querySelectorAll('[data-progress-step]')) {
+            const index=Number(marker.dataset.progressStep);
+            marker.dataset.state=index<step?'done':index===step?'active':'waiting';
+            if(index===step)marker.setAttribute('aria-current','step');else marker.removeAttribute('aria-current');
+        }
+        const bar=progress.querySelector('[role=progressbar]');bar.setAttribute('aria-valuenow',String(percent));bar.setAttribute('aria-valuetext',caption);
+        const input = step === 0 ? ($('pda-manual-controls').hidden ? $('pda-camera') : $('barcode')) : step === 1 ? $('quantity') : $('save-pick');
         input.focus({preventScroll:true});
     }
     function updateGross() { $('gross-section').hidden = !captureTask || Number($('quantity').value) >= captureTask.remaining; }
@@ -71,6 +133,11 @@ export function init(root) {
         if (headerButton) { openHeaderPopup(headerButton.dataset.headerPopup); return; }
         if (event.target.closest('[data-header-close]')) { closeHeaderPopup(true); return; }
         const pane = event.target.closest('[data-pane]');
+        const profileDestination=event.target.closest('.pd-profile-menu-item');
+        if(profileDestination&&(editing||onlineFormOpen())) {
+            event.preventDefault();$('pd-profile-notice').hidden=false;
+            $('pd-profile-notice').textContent='Selesaikan atau batalkan form yang sedang terbuka.';return;
+        }
         if (pane && ['putaway','move'].includes(root.dataset.initialPane)) {
             event.preventDefault(); window.location.assign(root.dataset.base+'/workspace#'+pane.dataset.pane); return;
         }
@@ -97,6 +164,11 @@ export function init(root) {
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         }
     });
+    $('pda-manual-toggle').onclick = () => {
+        const controls=$('pda-manual-controls');controls.hidden=!controls.hidden;
+        $('pda-manual-toggle').setAttribute('aria-expanded',String(!controls.hidden));
+        if(!controls.hidden)$('barcode').focus();
+    };
     $('capture-next').onclick = () => handlers.scan?.();
     $('capture-review').onclick = () => handlers.review?.();
     $('capture-report').onclick = () => handlers.report?.();
@@ -126,7 +198,9 @@ export function init(root) {
         if (event.key === 'Escape') stopCamera();
         if (event.key === 'Tab') { event.preventDefault(); $('pda-camera-close').focus(); }
     });
-    $('pda-gallery-open').onclick = () => $('pda-gallery').click();
+    const openGallery = () => { stopCamera(); $('pda-gallery').click(); };
+    $('pda-gallery-open').onclick = openGallery;
+    root.querySelector('[data-pick-gallery]').onclick = openGallery;
     $('pda-gallery').onchange = async event => {
         const file = event.target.files?.[0];
         if (!file) return;
@@ -141,10 +215,19 @@ export function init(root) {
     showPane(initial, true);
     return {
         setHandlers(value) { handlers = value; },
+        feedback(message, error) {
+            const inline=error&&!$('capture').hidden;
+            $('pda-capture-feedback').hidden=!inline;
+            $('pda-capture-feedback').textContent=inline?message:'';
+            if(inline)$('pda-capture-feedback').scrollIntoView({block:'nearest',behavior:'smooth'});
+            return inline;
+        },
         renderMap(locations) { roomMap.render(locations); },
-        state(connected) { root.querySelector('.pd-status').classList.toggle('offline', !connected); },
+        state(value) { activity = value; updateActivity(); },
         enterCapture(task) {
-            captureTask = task; editing = true; $('capture-remaining').textContent = `Rencana ${task.planned} dus · Sisa cage ${task.remaining} dus`;
+            captureTask = task; editing = true;$('pick-complete').hidden=true;
+            $('capture-title').replaceChildren(el('strong',task.code),el('p',task.sku+' · '+task.planned+' dus rencana'),el('small','Lokasi asal'),el('b',(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')));
+            $('capture-remaining').textContent = `Rencana ${task.planned} dus · Sisa cage ${task.remaining} dus`;
             showPane('capture', true); showStep(0); updateGross();
         },
         enterReport() { editing = true; showPane('issue', true); },
@@ -155,23 +238,38 @@ export function init(root) {
             $('capture-review-values').replaceChildren(...rows.map(([label,value]) => { const row=el('div'); row.append(el('dt',label), el('dd',value)); return row; }));
             showStep(2);
         },
-        finish(pane = 'home') { editing = false; captureTask = null; showPane(pane, true); },
+        finish(pane = 'home', completed = false) { editing = false; captureTask = null; $('pick-complete').hidden=!completed; showPane(pane, true); },
         applyFilter,
         render(snapshot, events, tasks, openTask, canStart = false) {
             const own = tasks.find(task => task.own && !task.block_reason), available = tasks.find(task => !task.claimed && !task.block_reason), featured = own || available;
             $('task-count').textContent = tasks.length+' tugas';
-            $('hero-code').textContent = featured?.code || 'Tidak ada tugas siap';
-            $('hero-room').textContent = featured?.location ? 'Lokasi '+featured.location : 'Snapshot perangkat';
-            $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} dus rencana` : tasks.length ? 'Lihat daftar tugas dan kendala.' : 'Perbarui tugas saat terhubung.';
+            queue = events; featuredTask = featured; canStartTask = canStart; operatorTasks = tasks.filter(task=>task.own); operatorKnown=!!snapshot;
+            $('hero-code').textContent = featured?.code || (tasks.length ? 'Belum ada tugas siap' : 'Tidak ada pengambilan');
+            $('hero-room').textContent = featured?.location ? 'Lokasi '+featured.location : 'Peta tersimpan di PDA';
+            $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} dus rencana` : tasks.length ? tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason).length+' dikunci PDA lain · '+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru akan muncul setelah pick list diperbarui.';
             $('hero-status').textContent = own ? 'TUGAS SIAP DILANJUTKAN' : available ? 'TUGAS TERSEDIA' : 'PENGAMBILAN BARANG';
             $('hero-start').disabled = !featured || !canStart;
             $('hero-start').onclick = () => { if (featured) openTask(featured.id); };
             $('home-queue').hidden = !events.length;
-            $('home-queue-count').textContent = events.length+' hasil menunggu dikirim';
+            $('events').replaceChildren();
+            for (const item of [...events].sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
+                const card=el('article',undefined,'pd-event');card.dataset.eventId=item.event_id;
+                const heading=el('div',undefined,'pd-event-heading');heading.append(el('h3',item.code),el('span','Menunggu dikirim','pd-event-status'));
+                card.append(heading,el('p',item.event.kind==='issue'?'Laporan kendala · '+item.event.reason:'Pengambilan · '+item.event.quantity+' dus'));
+                card.append(el('p',new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}),'pd-event-time'));
+                if(item.error)card.append(el('p',item.error,'error'));
+                $('events').append(card);
+            }
+            if(!events.length) {
+                const empty=el('div',undefined,'pd-queue-empty');empty.append(icon('box'),el('h2','Antrean kosong'),el('p','Tidak ada kiriman yang menunggu. Anda dapat melanjutkan tugas berikutnya.'));
+                const back=el('button','Lihat tugas','pd-secondary');back.type='button';back.onclick=()=>showPane('tasks');empty.append(back);$('events').append(empty);
+            }
             $('nav-queue-count').hidden = !events.length; $('nav-queue-count').textContent = events.length;
             const name = snapshot?.user_name || 'Operator'; $('operator').textContent = name;
             root.querySelector('.pd-profile').setAttribute('aria-label', 'Profil '+name);
             $('pd-profile-name').textContent = name;
+            $('pd-header-operator').textContent=name;$('pd-header-operator').title=name;
+            $('operator-username').textContent='@'+(snapshot?.user_username||'—');
             $('pd-profile-username').textContent = snapshot?.user_username || '—';
             $('pd-profile-device').textContent = $('device').textContent;
             const messages = [];
@@ -201,10 +299,10 @@ export function init(root) {
                 const symbol=el('span',undefined,'pd-task-symbol');symbol.append(icon(task.claimed&&!task.own?'lock':'box'));
                 const info=el('span',undefined,'pd-task-info');info.append(el('strong',task.code),el('small',`${task.location || '—'} · ${task.planned} dus`));
                 const tail=el('span',undefined,'pd-task-tail');tail.append(el('em',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?'PDA lain':'Tersedia'),icon('arrow'));
-                row.append(symbol,info,tail);row.onclick=()=>{if(!task.block_reason&&(task.own||!task.claimed))openTask(task.id);else showPane('tasks');};$('next-tasks').append(row);
+                row.append(symbol,info,tail);row.dataset.startable=String(!task.block_reason&&(task.own||!task.claimed));row.dataset.own=String(task.own);row.onclick=()=>{if(!task.block_reason&&(task.own||!task.claimed))openTask(task.id);else showPane('tasks');};$('next-tasks').append(row);
             }
             if (!$('next-tasks').children.length) $('next-tasks').append(el('p', 'Tidak ada tugas berikutnya.', 'pd-muted'));
-            applyFilter();
+            applyFilter();updateActivity();
         },
     };
 }

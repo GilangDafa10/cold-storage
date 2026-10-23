@@ -122,7 +122,7 @@ class OutboundPresentationTest extends TestCase
         $this->actingAs(User::factory()->forkliftDriver()->create());
         $pick = $this->fixture();
         Livewire::test(ScanPick::class)
-            ->assertSee('wms-scan-queue-table', false)
+            ->assertSee('wms-compact-queue-list', false)
             ->assertDontSee('Pelanggan privat')
             ->call('scan', 'OUT-UI-001')->assertSet('step', 'confirm-dus')
             ->assertSee('for="pick-dus-actual"', false)

@@ -1,0 +1,16 @@
+.pd-progress{margin:22px 0 26px}
+.pd-stepper-list{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);list-style:none;margin:0;padding:0}
+.pd-stepper-list>li{position:relative;display:flex;flex-direction:column;align-items:center;gap:11px;min-width:0;text-align:center;color:#819187}
+.pd-stepper-list>li:not(:last-child):after{content:'';position:absolute;top:15px;left:calc(50% + 23px);width:calc(100% - 46px);height:2px;background:#dce5df;transition:background .2s ease}
+.pd-stepper-list>li[data-state=done]:not(:last-child):after{background:#07543e}
+.pd-stepper-marker{display:grid;place-items:center;width:32px;height:32px;border:1px solid #cdd9d1;border-radius:10px;background:#fff;color:#819187;font-size:13px;font-weight:600;transition:background .2s ease,border-color .2s ease,box-shadow .2s ease}
+.pd-stepper-marker .pd-stepper-check{display:none;width:17px!important;height:17px!important}
+.pd-stepper-list>[data-state=done] .pd-stepper-marker,.pd-stepper-list>[data-state=active] .pd-stepper-marker{background:#07543e;border-color:#07543e;color:#fff}
+.pd-stepper-list>[data-state=active] .pd-stepper-marker{box-shadow:0 0 0 4px #d5e9dd}
+.pd-stepper-list>[data-state=done] .pd-stepper-check{display:block}.pd-stepper-list>[data-state=done] .pd-stepper-number{display:none}
+.pd-stepper-label{padding:0 4px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.pd-stepper-list>[data-state=active] .pd-stepper-label,.pd-stepper-list>[data-state=done] .pd-stepper-label{color:#07543e;font-weight:500}
+#pda-app .pd-stepper-caption{margin-top:15px!important;font-size:12px;line-height:1.7;color:#315d49;text-align:center}
+.pd-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(max-width:359px){.pd-stepper-label{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.pd-stepper-marker,.pd-stepper-list>li:after{transition:none}}

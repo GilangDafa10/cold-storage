@@ -21,15 +21,24 @@ export function initRoomMap(root) {
     const $ = id => root.querySelector('#'+id);
     let locations = [], room = null, row = '', page = 0, selected = null, rows = [];
     const dialog = $('pd-map-dialog');
+    function setDialogOpen(open) {
+        dialog.hidden=!open;
+        document.body.classList.toggle('pd-map-modal-open',open);
+    }
     function close() {
-        dialog.hidden = true;
-        const code = selected; selected = null;
+        setDialogOpen(false);
+        const code = selected;
         [...$('map').querySelectorAll('[data-map-code]')].find(button => button.dataset.mapCode === code)?.focus({ preventScroll: true });
+    }
+    function markSelection() {
+        for(const button of $('map').querySelectorAll('[data-map-code]'))button.setAttribute('aria-pressed',String(button.dataset.mapCode===selected));
+        $('pd-map-selected').hidden=!selected;
+        $('pd-map-selected').textContent=selected?'Lokasi dipilih: '+selected:'';
     }
     function detail(code) {
         const location = locations.find(item => item.code === code && String(item.room) === String(room));
-        if (!location) { close(); return; }
-        selected = code; $('pd-map-title').textContent = code;
+        if (!location) { selected=null;markSelection();close();return; }
+        selected = code; markSelection(); $('pd-map-title').textContent = code;
         const capacity = location.capacity == null ? 'tanpa batas kapasitas' : 'kapasitas '+location.capacity;
         $('pd-map-description').textContent = `Kamar ${room} · ${row ? 'Baris '+row : 'Baris belum dipetakan'} · ${location.cages.length} cage · ${capacity}`;
         const body = $('pd-map-cages'); body.replaceChildren();
@@ -41,13 +50,13 @@ export function initRoomMap(root) {
             const identity = node('span'); identity.append(node('strong', cage.code),node('small', cage.sku || '—'));
             article.append(identity,node('span', 'Level '+(cage.level ?? '—')+(index===0 && Number(cage.level)>0 ? ' · teratas' : ''), 'pd-map-level'));body.append(article);
         });
-        const wasHidden = dialog.hidden; dialog.hidden = false;
+        const wasHidden = dialog.hidden; setDialogOpen(true);
         if (wasHidden) $('pd-map-close').focus({ preventScroll: true });
     }
     function render(nextLocations = locations) {
         locations = nextLocations;
         const nextRoom = $('room').value;
-        if (nextRoom !== room) { room = nextRoom; row = ''; page = 0; selected = null; dialog.hidden = true; }
+        if (nextRoom !== room) { room = nextRoom; row = ''; page = 0; selected = null; setDialogOpen(false); }
         rows = roomRows(locations, room);
         if (!rows.includes(row)) { row = rows[0] ?? ''; page = 0; }
         const index = rows.indexOf(row);
@@ -62,27 +71,32 @@ export function initRoomMap(root) {
         if (!all.length) $('map').append(node('p', 'Tidak ada lokasi untuk pilihan ini.', 'pd-muted'));
         else {
             const left = node('div', undefined, 'pd-map-bank'), right = node('div', undefined, 'pd-map-bank');
-            const aisle = node('span', 'LORONG', 'pd-map-aisle');
+            const gap = node('span');gap.setAttribute('aria-hidden','true');
             visible.forEach((location, index) => {
                 const state = locationState(location);
-                const button = node('button', location.column == null ? location.code : String(location.column).padStart(2,'0'), 'pd-map-tile '+state);
+                const button = node('button', undefined, 'pd-map-tile '+state);
+                const label=state==='blocked'?'Diblokir':state==='empty'?'Kosong':state==='full'?'Penuh':'Terisi';
+                button.append(node('strong',location.column == null ? location.code : 'Kolom '+String(location.column).padStart(2,'0')),node('small',location.cages.length+' / '+(location.capacity??'∞')+' cage'),node('span',label,'pd-map-tile-state'));
                 button.type = 'button'; button.dataset.mapCode = location.code;
-                button.setAttribute('aria-label', `${location.code}, ${state==='blocked'?'diblokir':state==='empty'?'kosong':location.cages.length+' cage'+(state==='full'?', penuh':'')}`);
+                button.setAttribute('aria-label', `${location.code}, ${label}, ${location.cages.length} cage, kapasitas ${location.capacity??'tanpa batas'}`);
+                button.setAttribute('aria-pressed',String(location.code===selected));
                 button.onclick = () => detail(location.code);
                 (index%2===0?left:right).append(button);
             });
-            $('map').append(left, aisle, right);
+            $('map').append(left, gap, right);
         }
         $('pd-map-pagination').hidden = all.length <= 8;
         $('pd-map-page-label').textContent = `${all.length ? page*8+1 : 0}–${Math.min(page*8+8, all.length)} dari ${all.length} lokasi`;
         $('pd-map-prev-page').disabled = page === 0;
         $('pd-map-next-page').disabled = (page+1)*8 >= all.length;
-        if (selected) detail(selected);
+        if(selected&&!locations.some(location=>location.code===selected&&String(location.room)===String(room))){selected=null;setDialogOpen(false);}
+        markSelection();
+        if (selected && !dialog.hidden) detail(selected);
     }
     function changeRow(delta) {
         const next = rows[rows.indexOf(row)+delta];
         if (next === undefined) return;
-        row = next; page = 0; dialog.hidden = true; selected = null; render();
+        row = next; page = 0; setDialogOpen(false); selected = null; render();
     }
     $('pd-map-prev-row').onclick = () => changeRow(-1);
     $('pd-map-next-row').onclick = () => changeRow(1);

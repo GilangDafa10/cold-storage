@@ -95,10 +95,10 @@ async function start(root) {
     const device=await storeOperation(db,'meta','readwrite',(s,done)=>{
         s.get('device').onsuccess=e=>{const id=e.target.result||crypto.randomUUID();s.put(id,'device');done(id);};
     });
-    let snapshot=await get(db,'meta','snapshot'), clock=null, csrf=null, busy=false, selected=null, reportSelected=null, ready=false, connected=false;
+    let snapshot=await get(db,'meta','snapshot'), clock=null, csrf=null, busy=false, selected=null, reportSelected=null, ready=false, connected=false, syncing=false, sendingId=null;
     $('device').textContent='PDA '+device.slice(0,8);
-    function notice(message,error=false) {$('notice').textContent=message;$('notice').className=ui ? 'pd-notice'+(error?' error':'') : error?'error':'';}
-    function state() {$('connection').textContent=connected?'Terhubung':'Offline / belum tersambung';ui?.state(connected);}
+    function notice(message,error=false) {$('notice').textContent=ui?.feedback(message,error)?'':message;$('notice').className=ui ? 'pd-notice'+(error?' error':'') : error?'error':'';}
+    function state() {$('connection').textContent=connected?'Terhubung':'Offline / belum tersambung';ui?.state({connected, online:navigator.onLine, busy, syncing, sendingId, ready:ready&&!!clock});}
     async function api(action,data={}) {
         const method=action==='snapshot'?'GET':'POST';
         const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),15000);
@@ -112,13 +112,16 @@ async function start(root) {
             const payload=await response.json();
             if(!response.ok||payload.status!=='success') throw new Error(payload.message||'Server belum menerima kiriman. Antrean tetap tersimpan.');
             connected=true;state();return payload.data;
+        } catch(error) {
+            if(error.name==='TypeError'||error.name==='AbortError'){connected=false;state();}
+            throw error;
         } finally {clearTimeout(timeout);}
     }
     function node(tag,text,cls) {const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;}
     function action(text,handler,disabled=false) {const b=node('button',text);b.disabled=disabled;b.onclick=()=>run(handler);return b;}
     async function run(fn) {
-        if(busy)return;busy=true;
-        try{await fn();}catch(error){notice(error.message,true);}finally{busy=false;await render();}
+        if(busy)return;busy=true;state();
+        try{await fn();}catch(error){notice(error.message,true);}finally{busy=false;await render();state();}
     }
     async function refresh() {
         const before=performance.now(), fresh=await api('snapshot');
@@ -130,19 +133,24 @@ async function start(root) {
     }
     async function sync() {
         const hadEvents=(await allEvents(db)).length;
-        await refresh();
-        for(const item of (await allEvents(db)).sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
-            try {
-                const receipt=await api(item.event.kind==='issue'?'report':'sync',item.event);
-                if(receipt.event_id!==item.event_id||receipt.pick_id!==item.pick_id)throw new Error('Konfirmasi server tidak cocok; antrean tetap disimpan.');
-                await removeEvent(db,item.event_id);
-            } catch(error) {
-                item.error=error.message;await put(db,'events',item);
-                // Preserve physical operation order: do not send later picks after a conflict.
-                throw error;
+        syncing=true;state();
+        try {
+            await refresh();
+            for(const item of (await allEvents(db)).sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
+                sendingId=item.event_id;state();
+                try {
+                    const receipt=await api(item.event.kind==='issue'?'report':'sync',item.event);
+                    if(receipt.event_id!==item.event_id||receipt.pick_id!==item.pick_id)throw new Error('Konfirmasi server tidak cocok; antrean tetap disimpan.');
+                    await removeEvent(db,item.event_id);
+                    sendingId=null;await render();
+                } catch(error) {
+                    item.error=error.message;await put(db,'events',item);
+                    // Preserve physical operation order: do not send later picks after a conflict.
+                    throw error;
+                }
             }
-        }
-        await refresh();notice(ui&&!hadEvents?'':'Sinkronisasi selesai. Semua kiriman telah dikonfirmasi server.');
+            await refresh();notice(ui&&!hadEvents?'':'Sinkronisasi selesai. Semua kiriman telah dikonfirmasi server.');
+        } finally {syncing=false;sendingId=null;state();}
     }
     async function openTask(id) {
         if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
@@ -171,10 +179,10 @@ async function start(root) {
         notice,
         scan:()=>{
             if(!selected||![selected.code,selected.barcode].includes($('barcode').value.trim())){notice('Barcode tidak cocok dengan tugas yang dipilih.',true);return;}
-            ui.scanned();
+            notice('');ui.scanned();
         },
         review:()=>{
-            try {makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);ui.review();}
+            try {makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);notice('');ui.review();}
             catch(error){notice(error.message,true);}
         },
         report:()=>run(async()=>{const task=selected;if(!task)return;selected=null;await openReport(task);}),
@@ -230,15 +238,16 @@ async function start(root) {
             $('tasks').append(card);
         }
         if(!$('tasks').children.length)$('tasks').append(node('p','Tidak ada tugas yang menunggu.'));
-        for(const item of events) {
+        if(!ui) for(const item of events) {
             const card=node('article','',ui?'pd-event':'card');card.append(node('h3',item.code),node('p',(item.event.kind==='issue'?'Kendala: '+item.event.reason:item.event.quantity+' dus')+' · '+new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'})),
                 node('p',item.error||'Menunggu konfirmasi server',item.error?'error':'muted'));$('events').append(card);
         }
-        if(!events.length)$('events').append(node('p','Tidak ada antrean.'));
+        if(!ui&&!events.length)$('events').append(node('p','Tidak ada antrean.'));
         const rooms=[...new Set((snapshot?.locations||[]).map(l=>l.room))], current=$('room').value;
         $('room').replaceChildren(...rooms.map(room=>{const o=node('option',room);o.value=room;return o;}));
         if(rooms.includes(current))$('room').value=current;renderMap();
         ui?.render(snapshot,events,(snapshot?.tasks||[]).filter(task=>!pending.has(task.id)),id=>run(()=>openTask(id)),ready&&!!clock&&!busy);
+        if(ui)state();
     }
     function renderMap() {
         if (ui) { ui.renderMap(snapshot?.locations || []); return; }
@@ -257,7 +266,7 @@ async function start(root) {
         if(![selected.code,selected.barcode].includes($('barcode').value.trim()))throw new Error('Barcode tidak cocok dengan tugas yang dipilih.');
         const event=makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
-        $('capture').hidden=true;selected=null;ui?.finish('queue');notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
+        $('capture').hidden=true;selected=null;ui?.finish('queue',true);notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
         await render();
         if(navigator.onLine)await sync();
     });};
@@ -280,7 +289,7 @@ async function start(root) {
     $('sync').onclick=()=>run(sync);
     window.addEventListener('offline',()=>{connected=false;state();notice('Offline. Gunakan tugas yang sudah disiapkan; kiriman tetap tersimpan.');});
     window.addEventListener('online',()=>run(sync));
-    setInterval(()=>{try{$('clock').textContent=clock?'Jam server: '+clock.now().toLocaleTimeString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}):'Hubungkan untuk menyelaraskan jam';}catch(e){clock=null;notice(e.message,true);}},1000);
+    setInterval(()=>{try{$('clock').textContent=clock?'Jam server: '+clock.now().toLocaleTimeString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}):'Hubungkan untuk menyelaraskan jam';}catch(e){clock=null;state();notice(e.message,true);}},1000);
     await render();state();
     if('serviceWorker' in navigator) {
         try {
