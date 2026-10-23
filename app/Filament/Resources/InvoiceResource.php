@@ -252,8 +252,12 @@ class InvoiceResource extends Resource
                 Tables\Columns\TextColumn::make('no')
                     ->label('No. Invoice')
                     ->weight('bold')
-                    ->description(fn (Invoice $record): string => $record->billing_month?->translatedFormat('F Y') ?? 'Tagihan historis')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('billing_month')
+                    ->label('Bulan / Tahun')
+                    ->date('F Y')
+                    ->placeholder('Tagihan historis')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('customer.nama')
                     ->label('Pelanggan')
                     ->wrap()

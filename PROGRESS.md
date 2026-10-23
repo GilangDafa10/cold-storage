@@ -3351,3 +3351,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Compact report charts and orange tracks
 - Reduced chart minimum height 220→190px, line canvas 165→135px, bar top gap 22→14px and row gaps 14→12px; mobile minimum height 210→180px. Replaced muted bar remainders with orange #f5a623, retaining green actual values.
 - Build and live checks passed for compact card height, computed orange color, functioning tooltip and 390/320px layout. CSS deployed without restarting services.
+
+## 2026-10-23 — Separate invoice billing month column
+- Moved the billing month/year from the invoice-number description into its own sortable Bulan / Tahun column immediately beside No. Invoice. Historical invoices retain a clear Tagihan historis placeholder.
+- PHP syntax and live checks passed for separate cells and localized month text (September 2026). PHP update deployed without restart; no invoice data changed.
