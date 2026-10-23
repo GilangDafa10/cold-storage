@@ -3312,3 +3312,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Seamless report dropdown filters
 - Hidden visual labels for dropdown filters across all seven reports; supplied descriptive Semua pelanggan/produk/lokasi/kamar/status/cage/tipe/order outbound placeholders. Kept accessible input labels, date-range labels and all filter query behavior unchanged.
 - PHP syntax and diff checks passed. Live checks passed across stock/location, aging, inbound, outbound, movement, occupancy and receivables reports for placeholders and visually hidden dropdown labels (after searchable controls initialize). PHP changes are live without restart.
+
+## 2026-10-23 — Approved compact outbound operational queues
+- Applied Daftar ringkas to Scan Pick and Scan Gate Out using a shared queue component. Rows show cage/SKU and location or verification state, with planned dus or picked time aligned right; a single local selected detail appears below the list.
+- Preserved expiry/condition details, explicit expired warnings, original queue ordering/counts, and role-gated Catat Waktu Keluar action. No scan or confirmation business rules changed.
+- Built/deployed assets and cached views without restart. All seven frontend suites passed; live checks passed for single selected detail, desktop/390/320px containment, and opening the actual exit form. No warehouse transactions saved.

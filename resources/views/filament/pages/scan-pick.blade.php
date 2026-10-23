@@ -6,13 +6,13 @@
             <x-slot:queue>
                 <section class="wms-workspace-panel wms-outbound-stack">
                     <div>
-                        <h2 class="wms-outbound-title">{{ $outboundOrderId ? 'Menunggu Pengambilan' : 'Pick List — Menunggu Pengambilan' }} ({{ $queue->count() }})</h2>
-                        <p class="wms-outbound-note">{{ $outboundOrderId ? 'Cage pada order yang sedang diproses.' : 'Maksimal 20 baris pengambilan yang menunggu, dari order yang sedang diproses.' }}</p>
+                        <h2 class="wms-outbound-title">Menunggu Pengambilan ({{ $queue->count() }})</h2>
+                        <p class="wms-outbound-note">Antrean terlama lebih dulu.</p>
                     </div>
                     @if ($queue->isEmpty())
                         <div class="wms-outbound-empty"><x-heroicon-o-check-circle /><p class="wms-outbound-title">{{ $outboundOrderId ? 'Semua pengambilan pada pick list sudah dikonfirmasi.' : 'Tidak ada pick list yang menunggu saat ini.' }}</p></div>
                     @else
-                        @include('filament.partials.outbound-pick-queue', ['queue' => $queue, 'compact' => true])
+                        <x-outbound-compact-queue :queue="$queue" mode="pick" />
                     @endif
                     <p class="wms-outbound-note">Periksa expiry dan kondisi sebelum mengambil cage. Cage kedaluwarsa, Hold, atau Damaged tidak boleh diambil. Pindai cage yang memenuhi syarat untuk konfirmasi.</p>
                 </section>

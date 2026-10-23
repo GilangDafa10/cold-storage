@@ -3,33 +3,11 @@
         <x-scan-workbench label="Antrean dan detail konfirmasi keluar gudang" :queue-count="$this->pendingGateOuts->count()">
             <x-slot:queue>
                 <section class="wms-workspace-panel wms-outbound-stack">
-                    <div><h2 class="wms-outbound-title">Menunggu Konfirmasi Keluar Gudang ({{ $this->pendingGateOuts->count() }})</h2><p class="wms-outbound-note">Maksimal 20 cage yang paling lama menunggu sejak pengambilan dikonfirmasi.</p></div>
+                    <div><h2 class="wms-outbound-title">Menunggu Keluar Gudang ({{ $this->pendingGateOuts->count() }})</h2><p class="wms-outbound-note">Antrean terlama lebih dulu.</p></div>
                     @if ($this->pendingGateOuts->isEmpty())
                         <div class="wms-outbound-empty"><x-heroicon-o-check-circle /><p class="wms-outbound-title">Tidak ada cage yang menunggu keluar gudang.</p><p class="wms-outbound-note">Cage muncul di sini setelah pengambilannya selesai dikonfirmasi.</p></div>
                     @else
-                        <x-table-row-details>
-                            <table class="wms-scan-queue-table">
-                                <caption class="sr-only">Cage yang siap dikonfirmasi keluar gudang</caption>
-                                <thead><tr><th scope="col">Cage / outbound</th><th scope="col">Diambil</th></tr></thead>
-                                <tbody>
-                                    @foreach ($this->pendingGateOuts as $pick)
-                                        <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris" wire:key="gate-queue-{{ $pick->id }}">
-                                            <td>
-                                                <strong>{{ $pick->cage->cage_id }}</strong>
-                                                <span>SKU: {{ $pick->cage->product->kode }}</span>
-                                                <span>Pelanggan: {{ $pick->cage->customer->nama }}</span>
-                                                <span>Outbound: {{ $pick->outboundOrder->no }}</span>
-                                                <span>Diambil {{ $pick->picked_at->format('d/m/Y H:i') }}</span>
-                                                @if(auth()->user()->role->canRecordActualGateOut())<button type="button" wire:click="selectPending({{ $pick->id }})" class="wms-floor-link">Catat Waktu Keluar</button>@endif
-                                                <div><x-filament::badge color="primary">Siap verifikasi</x-filament::badge></div>
-                                                <div>@include('filament.partials.cage-expiry', ['cage' => $pick->cage])</div>
-                                            </td>
-                                            <td>{{ $pick->picked_at->format('H:i:s') }}</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </x-table-row-details>
+                        <x-outbound-compact-queue :queue="$this->pendingGateOuts" mode="gate" />
                     @endif
                 </section>
             </x-slot:queue>
