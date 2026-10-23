@@ -211,3 +211,25 @@ body .fi-modal-window .kent-invoice-summary-section .fi-in-entry-wrp > .grid { r
 .kent-invoice-charge-card { text-align:left; }
 .kent-invoice-step-charges .fi-ta-content-grid { padding:0; }
 .kent-invoice-step-charges .fi-ta-header { padding:0 0 10px; }
+
+/* Approved create-invoice concept two: choices beside a live preview. */
+body .fi-modal .fi-modal-window.kent-invoice-create-modal { max-width:min(760px,calc(100% - 32px)); border-radius:20px; }
+body .fi-modal .kent-invoice-create-modal .fi-modal-header { background:var(--wms-selected); padding:16px 18px; }
+body .fi-modal .kent-invoice-create-modal .fi-modal-heading { color:var(--wms-brand); font:600 21px/28px var(--wms-font-heading); }
+body .fi-modal .kent-invoice-create-modal .fi-modal-content { padding:18px; gap:14px; }
+body .fi-modal .kent-invoice-create-modal .fi-modal-footer { padding:12px 18px; }
+.kent-invoice-create-fields { min-width:0; }
+.kent-invoice-create-preview { min-width:0; padding:14px; border-radius:12px; background:var(--wms-selected); color:var(--wms-ink); }
+.kent-invoice-create-preview h3 { margin:0 0 8px; font:600 14px/22px var(--wms-font-body); }
+.kent-invoice-create-context { margin:0 0 10px; color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.kent-invoice-create-empty { padding:18px 0; color:var(--wms-muted); font:400 13px/20px var(--wms-font-body); }
+.kent-invoice-create-notice { margin:8px 0; padding:10px; border-radius:10px; background:var(--wms-status-warning-surface); color:var(--wms-status-warning-ink); font:400 12px/18px var(--wms-font-body); overflow-wrap:anywhere; }
+.kent-invoice-create-lines summary { color:var(--wms-brand); font:500 12px/20px var(--wms-font-body); cursor:pointer; }
+.kent-invoice-create-lines>div { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:8px 0; border-bottom:1px solid var(--wms-line); font:400 12px/18px var(--wms-font-body); }
+.kent-invoice-create-lines>div span { min-width:0; overflow-wrap:anywhere; }
+.kent-invoice-create-lines strong { flex-shrink:0; font-weight:500; }
+.kent-invoice-create-totals { display:grid; gap:7px; margin:12px 0; font:400 13px/20px var(--wms-font-body); }
+.kent-invoice-create-totals>div { display:flex; justify-content:space-between; gap:10px; }
+.kent-invoice-create-totals>div:last-child { padding-top:9px; border-top:1px solid var(--wms-line); color:var(--wms-brand); font-weight:600; }
+.kent-invoice-create-preview small { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+@media(max-width:767px) { body .fi-modal .fi-modal-window.kent-invoice-create-modal { max-width:calc(100% - 16px); } body .fi-modal .kent-invoice-create-modal .fi-modal-content { padding:14px; } }
