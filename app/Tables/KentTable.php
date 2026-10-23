@@ -81,6 +81,7 @@ class KentTable extends Table
                 $originalActions[$action->getName()] = $action;
             }
         }
+        $isMasterDrawer = $this->getLivewire() instanceof \App\Filament\Resources\Pages\MasterDataListRecords;
         $view = collect($originalActions)->first(fn (Action $action) => $action instanceof ViewAction);
         $resource = $this->getLivewire() instanceof ListRecords ? $this->getLivewire()::getResource() : null;
 
@@ -105,7 +106,7 @@ class KentTable extends Table
                 }
 
                 $entry = TextEntry::make('detail_'.count($entries))
-                    ->label($column->getLabel())
+                    ->label(match ($column->getName()) { 'created_at' => 'Dibuat', 'updated_at' => 'Diperbarui', default => $column->getLabel() })
                     ->placeholder('—')
                     ->state(function (Model $record) use ($column) {
                         $column = (clone $column)->record($record);
@@ -129,6 +130,9 @@ class KentTable extends Table
                     }
                 }
 
+                if ($isMasterDrawer && $column->getName() === 'nama') {
+                    $entry->columnSpanFull();
+                }
                 $entries[] = $entry;
             }
 
@@ -158,7 +162,7 @@ class KentTable extends Table
                 ->modalHeading(fn (Model $record): string => (string) (
                     $record->no ?? $record->cage_id ?? $record->kode ?? $record->nama ?? 'Detail data'
                 ))
-                ->infolist($entries)
+                ->infolist(fn (Infolist $infolist) => $infolist->columns($isMasterDrawer ? 2 : 1)->schema($entries))
                 ->action(fn () => null);
         }
 
@@ -171,7 +175,7 @@ class KentTable extends Table
             ->modalWidth('2xl')
             ->stickyModalHeader()
             ->stickyModalFooter()
-            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'], merge: true)
+            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($isMasterDrawer ? ' kent-master-detail-drawer' : '')], merge: true)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
             ->extraModalFooterActions(function (?Model $record) use ($originalActions, $resource): array {

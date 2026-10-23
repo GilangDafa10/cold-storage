@@ -3412,3 +3412,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Consistent plus labels on top-right create buttons
 - Replaced Tambah with + on customer, product, pallet type, pricing type, rate and user header create buttons, matching existing + Lokasi/+ Cage actions. Updated their empty-state button references accordingly.
 - PHP syntax checks and live checks for all six header labels passed. No records created and no action behavior changed; deployed without restart.
+
+## 2026-10-23 — Align master detail drawers with operational drawers
+- Compared the shared Inbound/Outbound floating drawer styles and applied a scoped master-data detail variant: 480px maximum width, mint header, compact heading/body/footer and two-column fields. Names/addresses span the full width; timestamps use Dibuat/Diperbarui labels.
+- Applies to master-data list detail drawers, preserving rich operational drawers and all existing authorized edit/delete actions.
+- PHP syntax and isolated drawer-navigation tests passed (5 tests / 41 assertions). Live open/close and overflow checks passed for Customers, Products, Pallet Types, Pricing Types and Rate Cards at 1440/390/320px. Built assets deployed without restart; no records changed.
