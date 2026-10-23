@@ -3355,3 +3355,6 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Separate invoice billing month column
 - Moved the billing month/year from the invoice-number description into its own sortable Bulan / Tahun column immediately beside No. Invoice. Historical invoices retain a clear Tagihan historis placeholder.
 - PHP syntax and live checks passed for separate cells and localized month text (September 2026). PHP update deployed without restart; no invoice data changed.
+
+## 2026-10-23 — Bold invoice totals
+- Set Total column text to bold, preserving currency formatting and amounts. PHP syntax and live computed font-weight (700) checks passed; deployed without service restart.

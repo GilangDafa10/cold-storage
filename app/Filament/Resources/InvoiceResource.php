@@ -304,6 +304,7 @@ class InvoiceResource extends Resource
                     ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),
                 Tables\Columns\TextColumn::make('total')
                     ->label('Total')
+                    ->weight('bold')
                     ->alignEnd()
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
                     ->sortable(),
