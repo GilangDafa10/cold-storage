@@ -74,6 +74,7 @@ class LaporanAgingStockTest extends TestCase
         $new = $this->makeCage(['tgl_masuk' => now()->subDays(2)->toDateString()]);
 
         Livewire::test(LaporanAgingStock::class)
+            ->set('reportPeriod', 'quarter')
             ->assertCanSeeTableRecords([$old, $new], inOrder: true);
     }
 

@@ -32,3 +32,34 @@ body.wms-stock-location-report [class~="fi-table-cell-location.kode"] .wms-locat
     body.wms-reports-screen .wms-report-header > .fi-header { flex: 1; min-width: 0; }
     body.wms-reports-screen .wms-report-controls { margin-inline-start: auto; flex-shrink: 0; flex-wrap: nowrap; }
 }
+
+/* Approved report composition: stacked KPIs 20%, bar 40%, line 40%. */
+.wms-report-analytics { display:grid; grid-template-columns:minmax(0,20fr) minmax(0,40fr) minmax(0,40fr); gap:10px; min-width:0; }
+.wms-report-metric-stack { display:grid; grid-template-rows:1fr 1fr; gap:10px; min-width:0; }
+.wms-report-metric,.wms-report-chart { background:var(--wms-panel); border:1px solid var(--wms-line); border-radius:18px; min-width:0; }
+.wms-report-metric { display:grid; align-content:center; gap:4px; padding:10px 12px; }
+.wms-report-metric>span { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.wms-report-metric>strong { color:var(--wms-brand); font:600 25px/30px var(--wms-font-body); letter-spacing:-.7px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.wms-report-metric>small { color:var(--wms-muted); font:400 11px/16px var(--wms-font-body); overflow-wrap:anywhere; }
+.wms-report-chart { padding:12px 14px; min-height:220px; }
+.wms-report-chart>header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.wms-report-chart>header h3 { margin:0; font:500 13px/20px var(--wms-font-body); letter-spacing:0; }
+.wms-report-chart>header>span { color:var(--wms-muted); font-size:11px; flex-shrink:0; }
+.wms-report-bars { display:grid; gap:14px; margin-top:22px; }
+.wms-report-bar-row { display:grid; grid-template-columns:minmax(65px,1fr) minmax(25px,1.5fr) minmax(30px,auto); gap:8px; align-items:center; font:400 12px/18px var(--wms-font-body); }
+.wms-report-bar-row>span { overflow-wrap:anywhere; color:var(--wms-muted); }
+.wms-report-bar-row>strong { font-weight:400; text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.wms-report-bar-track { height:7px; border-radius:8px; background:var(--wms-surface-muted); overflow:hidden; }
+.wms-report-bar-track i { display:block; height:100%; border-radius:8px; background:var(--wms-brand); }
+.wms-report-line { display:block; width:100%; height:165px; margin-top:8px; }
+.wms-report-line text { fill:var(--wms-muted); font:11px var(--wms-font-body); }
+.wms-report-chart-grid { stroke:var(--wms-line); stroke-width:1; }
+.wms-report-line-primary,.wms-report-line-secondary { fill:none; stroke:var(--wms-brand); stroke-width:2; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.wms-report-line-secondary { stroke:var(--wms-muted); stroke-dasharray:5 4; }
+.wms-report-point { fill:var(--wms-brand); }
+.wms-report-chart-legend { display:flex; justify-content:flex-end; gap:12px; font:400 11px/16px var(--wms-font-body); color:var(--wms-muted); }
+.wms-report-chart-note,.wms-report-chart-empty { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.wms-report-chart-note { margin-top:-12px; padding-inline:2px; }
+@media(max-width:1100px) { .wms-report-metric>strong { font-size:21px; line-height:26px; } .wms-report-chart { padding:12px; } }
+@media(max-width:767px) { .wms-report-analytics { grid-template-columns:minmax(0,1fr); } .wms-report-metric-stack { grid-template-columns:1fr 1fr; grid-template-rows:auto; } .wms-report-metric { min-height:100px; } .wms-report-chart { min-height:210px; } }
+@media(max-width:399px) { .wms-report-metric-stack { grid-template-columns:minmax(0,1fr); } }

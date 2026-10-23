@@ -75,6 +75,11 @@ trait InteractsWithReportLayout
         };
     }
 
+    public function getReportAnalytics(): array
+    {
+        return app(\App\Services\ReportAnalyticsService::class)->forPage($this);
+    }
+
     /** Totals use the complete filtered query, including aggregate aliases, without pagination. */
     public function getReportSummary(): array
     {

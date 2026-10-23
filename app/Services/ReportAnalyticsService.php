@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Services;
+
+use App\Filament\Pages\{LaporanAgingStock, LaporanInbound, LaporanMovementLog, LaporanOkupansi, LaporanOutbound, LaporanPiutang, LaporanStockByLocation};
+use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/** Bounded SQL aggregates from the same filtered source as the report table. */
+class ReportAnalyticsService
+{
+    public function forPage(object $page): array
+    {
+        $source = (clone $page->getFilteredTableQuery())->reorder()->toBase();
+        $base = fn (): Builder => DB::query()->fromSub(clone $source, 'r');
+        $summary = $page->getReportSummary();
+        $metric = fn ($label, $value, $note = '', $decimals = 0) => compact('label', 'value', 'note', 'decimals');
+        $group = function (Builder $query, string $label, string $value): array {
+            return $query->selectRaw("{$label} AS label, {$value} AS value")->groupByRaw($label)->orderByDesc('value')->get()
+                ->map(fn ($row) => ['label' => (string) ($row->label ?? 'Tanpa data'), 'value' => (float) $row->value])->all();
+        };
+        $dateColumn = 'r.tanggal';
+        $lineValue = 'COUNT(*)';
+        $lineTitle = 'Tren transaksi';
+        $lineUnit = 'transaksi';
+        $note = $page->reportPeriodNote();
+        $secondary = [];
+        switch ($page::class) {
+            case LaporanStockByLocation::class:
+            case LaporanAgingStock::class:
+                $dateColumn = 'r.tgl_masuk';
+                $lineTitle = 'Tanggal masuk stok tersimpan';
+                $lineUnit = 'cage';
+                $daily = $this->daily($base(), $dateColumn, $lineValue);
+                if ($page instanceof LaporanAgingStock) {
+                    $counts = [0, 0, 0, 0];
+                    $weightedAge = 0;
+                    foreach ($daily as $row) {
+                        $age = max(0, (int) Carbon::parse($row['date'])->startOfDay()->diffInDays(today()));
+                        $counts[$age <= 30 ? 0 : ($age <= 60 ? 1 : ($age <= 90 ? 2 : 3))] += $row['value'];
+                        $weightedAge += $age * $row['value'];
+                    }
+                    $total = array_sum($counts);
+                    $metrics = [$metric('Usia rata-rata', $total ? $weightedAge / $total : 0, 'hari · '.$total.' cage tersimpan', 1), $metric('Stok > 90 hari', $counts[3], 'cage · total '.number_format($summary['Total Dus'], 0, ',', '.').' dus')];
+                    $bars = array_map(fn ($label, $value) => compact('label', 'value'), ['0–30 hari', '31–60 hari', '61–90 hari', '> 90 hari'], $counts);
+                    $barTitle = 'Kelompok umur stok';
+                } else {
+                    $metrics = [$metric('Total cage', $summary['Total Cage'], number_format($summary['Total Dus'], 0, ',', '.').' dus tersimpan'), $metric('Dus bebas reservasi', $summary['Dus Bebas Reservasi'], number_format($summary['Dus Direservasi'], 0, ',', '.').' dus direservasi')];
+                    $bars = $group($base()->leftJoin('locations as l', 'l.id', '=', 'r.location_id'), 'l.chamber', 'COUNT(*)');
+                    $bars = array_map(fn ($r) => ['label' => 'Kamar '.$r['label'], 'value' => $r['value']], $bars);
+                    $barTitle = 'Stok per kamar';
+                }
+                $barUnit = 'cage';
+                $note .= ' Grafik waktu menunjukkan tanggal masuk cage yang masih tersimpan, bukan saldo stok historis.';
+                break;
+            case LaporanInbound::class:
+                $metrics = [$metric('Order masuk', $summary['Total Order'], number_format($summary['Total Cage'], 0, ',', '.').' cage diterima'), $metric('Berat masuk (kg)', $summary['Berat Masuk (kg)'], number_format($summary['Dus Masuk'], 0, ',', '.').' dus masuk', 2)];
+                $bars = $group($base()->leftJoin('customers as c', 'c.id', '=', 'r.customer_id'), 'c.nama', 'COALESCE(SUM(r.total_berat), 0)');
+                $barTitle = 'Penerimaan per pelanggan'; $barUnit = 'kg';
+                $lineTitle = 'Tren berat masuk'; $lineUnit = 'kg'; $lineValue = 'COALESCE(SUM(r.total_berat), 0)';
+                break;
+            case LaporanOutbound::class:
+                $metrics = [$metric('Order outbound', $base()->distinct()->count('r.outbound_id'), $summary['Total Pengambilan'].' pengambilan'), $metric('Dus keluar', $summary['Dus Keluar'], number_format($summary['Berat Keluar (kg)'], 2, ',', '.').' kg keluar')];
+                $bars = $group($base()->leftJoin('outbound_lines as ol', 'ol.id', '=', 'r.outbound_line_id')->leftJoin('products as p', 'p.id', '=', 'ol.product_id'), 'p.kode', 'COALESCE(SUM(r.dus_aktual), 0)');
+                $barTitle = 'Produk keluar'; $barUnit = 'dus';
+                $dateColumn = 'r.picked_at'; $lineTitle = 'Tren dus keluar'; $lineUnit = 'dus'; $lineValue = 'COALESCE(SUM(r.dus_aktual), 0)';
+                break;
+            case LaporanMovementLog::class:
+                $metrics = [$metric('Total pergerakan', $summary['Total Pergerakan'], number_format($summary['Jumlah Dus'], 0, ',', '.').' dus bergerak'), $metric('Berat bergerak (kg)', $summary['Berat (kg)'], 'Seluruh jenis pergerakan terpilih', 2)];
+                $bars = $group($base(), 'r.tipe', 'COUNT(*)');
+                $barTitle = 'Jenis pergerakan'; $barUnit = 'transaksi';
+                $lineTitle = 'Tren pergerakan';
+                break;
+            case LaporanPiutang::class:
+                $metrics = [$metric('Total piutang (Rp)', $summary['Total Piutang (Rp)'], 'Invoice terbit yang belum lunas'), $metric('Invoice belum lunas', $summary['Total Invoice'], 'Dalam periode terpilih')];
+                $bars = $group($base()->leftJoin('customers as c', 'c.id', '=', 'r.customer_id'), 'c.nama', 'COALESCE(SUM(r.total), 0)');
+                $barTitle = 'Piutang per pelanggan'; $barUnit = 'Rp';
+                $dateColumn = 'COALESCE(r.tanggal, r.created_at)'; $lineTitle = 'Invoice terbit belum lunas'; $lineUnit = 'Rp'; $lineValue = 'COALESCE(SUM(r.total), 0)';
+                $note .= ' Grafik waktu mengikuti tanggal terbit, bukan riwayat saldo piutang.';
+                break;
+            case LaporanOkupansi::class:
+                $metrics = [$metric('Okupansi saat ini', $summary['Okupansi (%)'], 'Kapasitas berbatas · lokasi aktif', 1), $metric('Lokasi kosong', $summary['Kosong'], $summary['Lokasi Aktif'].' lokasi aktif')];
+                $rooms = $base()->where('r.status', '!=', 'blocked')->whereNotNull('r.kapasitas')->selectRaw('r.chamber AS label, SUM(r.kapasitas) AS capacity, SUM(r.occupying_cages_count) AS occupied')->groupBy('r.chamber')->orderBy('r.chamber')->get();
+                $bars = $rooms->map(fn ($r) => ['label' => 'Kamar '.$r->label, 'value' => $r->capacity > 0 ? round($r->occupied / $r->capacity * 100, 1) : 0])->all();
+                $line = $rooms->map(fn ($r) => ['label' => 'Kamar '.$r->label, 'value' => (float) $r->occupied])->all();
+                $secondary = $rooms->map(fn ($r) => ['label' => 'Kamar '.$r->label, 'value' => (float) $r->capacity])->all();
+                $barTitle = 'Okupansi per kamar'; $barUnit = '%';
+                $lineTitle = 'Terisi & kapasitas per kamar'; $lineUnit = 'cage';
+                $note .= ' Grafik membandingkan kamar saat ini; riwayat okupansi tidak direka.';
+                break;
+            default:
+                return [];
+        }
+        if (! isset($line)) {
+            $daily ??= $this->daily($base(), $dateColumn, $lineValue);
+            $line = $this->timeline($page, $daily);
+        }
+        if (count($bars) > 4) {
+            $remainder = array_slice($bars, 3);
+            $otherValue = array_sum(array_column($remainder, 'value'));
+            if ($page instanceof LaporanOkupansi) {
+                $otherRooms = $rooms->slice(3);
+                $capacity = (float) $otherRooms->sum('capacity');
+                $otherValue = $capacity > 0 ? round($otherRooms->sum('occupied') / $capacity * 100, 1) : 0;
+            }
+            $bars = [...array_slice($bars, 0, 3), ['label' => 'Lainnya', 'value' => $otherValue]];
+        }
+        return compact('metrics', 'bars', 'barTitle', 'barUnit', 'line', 'lineTitle', 'lineUnit', 'secondary', 'note');
+    }
+
+    private function daily(Builder $query, string $date, string $value): array
+    {
+        return $query->whereNotNull(DB::raw($date))->selectRaw("DATE({$date}) AS day, {$value} AS value")
+            ->groupByRaw("DATE({$date})")->orderBy('day')->get()
+            ->map(fn ($row) => ['date' => (string) $row->day, 'value' => (float) $row->value])->all();
+    }
+
+    private function timeline(object $page, array $daily): array
+    {
+        $start = match ($page->reportPeriod) {
+            'week' => today()->subDays(6), 'quarter' => today()->subDays(89), 'year' => today()->subYear()->addDay(), default => today()->subMonthNoOverflow()->addDay(),
+        };
+        $end = today();
+        foreach ($page->tableFilters ?? [] as $filter) {
+            if (! is_array($filter)) continue;
+            foreach (['dari', 'sampai'] as $boundary) {
+                if (empty($filter[$boundary])) continue;
+                try { $date = Carbon::parse($filter[$boundary])->startOfDay(); } catch (\Throwable) { continue; }
+                if ($boundary === 'dari' && $date->greaterThan($start)) $start = $date;
+                if ($boundary === 'sampai' && $date->lessThan($end)) $end = $date;
+            }
+        }
+        if ($start->greaterThan($end)) return [];
+        $days = (int) $start->diffInDays($end) + 1;
+        $step = max(1, (int) ceil($days / 10));
+        $buckets = [];
+        for ($i = 0; $i < $days; $i += $step) {
+            $label = $start->copy()->addDays($i)->format('d M');
+            $buckets[] = ['label' => $label, 'value' => 0.0];
+        }
+        foreach ($daily as $row) {
+            $offset = (int) $start->diffInDays(Carbon::parse($row['date']), false);
+            if ($offset >= 0 && $offset < $days) $buckets[(int) floor($offset / $step)]['value'] += $row['value'];
+        }
+        return $buckets;
+    }
+}

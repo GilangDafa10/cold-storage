@@ -147,9 +147,9 @@ class LaporanOkupansiTest extends TestCase
         $response = $this->get(LaporanOkupansi::getUrl());
 
         $response->assertOk();
-        $response->assertSee('class="wms-report-summary"', false);
+        $response->assertSee('class="wms-report-analytics"', false);
         $this->assertMatchesRegularExpression(
-            '/\.wms-report-summary\{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(min\(100%,11rem\),1fr\)\)/',
+            '/\.wms-report-analytics\{[^}]*grid-template-columns:minmax\(0,20fr\) minmax\(0,40fr\) minmax\(0,40fr\)/',
             $this->compiledPanelCss(),
         );
         $response->assertDontSee('grid grid-cols-2 gap-4 md:grid-cols-5', false);
