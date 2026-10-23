@@ -65,7 +65,7 @@ class ListInvoices extends ListRecords
     {
         return [
             Actions\ExportAction::make('exportEFaktur')
-                ->label('Export e-Faktur')->color('gray')->icon('heroicon-o-document-arrow-down')
+                ->label('Export e-Faktur')->color('primary')->icon('heroicon-o-document-arrow-down')
                 ->authorize(fn (): bool => InvoiceResource::canViewAny())
                 ->modalHeading('Export e-Faktur')
                 ->modalDescription('Export mencakup invoice Terbit dan Lunas. Invoice Draft dikecualikan.')

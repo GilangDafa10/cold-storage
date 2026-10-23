@@ -3362,3 +3362,6 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Seamless invoice filter toolbar
 - Visually hidden Pelanggan/Status/Piutang dropdown labels, keeping accessible names. Placeholder text now reads Semua pelanggan, Semua status and Semua invoice, matching report filters.
 - PHP syntax and live toolbar/filter status/reset checks passed. No invoice values or query rules changed; PHP deployed without restart.
+
+## 2026-10-23 — Green e-Faktur export action
+- Changed the e-Faktur header button to primary green, matching Invoice. PHP syntax and live matching background/white-text checks passed. No export ran and no invoice data changed.
