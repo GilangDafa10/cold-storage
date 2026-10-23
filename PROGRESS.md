@@ -3435,3 +3435,9 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Balance invoice summary sections
 - Made Ringkasan invoice and Rincian nominal headings semibold and reduced their section headers to 44px with 12px content padding, compact field gaps and tighter label/value spacing. Scoped to these two invoice sections, preserving existing drawer styling.
 - PHP syntax, Vite build and live computed-style/layout checks passed for both headings, compact headers and 1440/390/320px drawer fit. Deployed without restart or data changes.
+
+## 2026-10-23 — Fix actual invoice card grid and duplicate invoice navigation
+- Corrected invoice relation rendering to use Filament Stack layout: contentGrid alone still produced a wide one-column table around the card. Cards now render outside any table, so descriptions and financial details wrap inside the drawer.
+- Details expand per charge, with five charges per page by default, reducing vertical scanning. Native export and authorized create/edit/delete actions retained; financial values unchanged.
+- Lihat Invoice in receivables now opens the existing invoice print/document route in a new tab, retaining the established company-identity confirmation, instead of dispatching another identical record drawer.
+- Isolated structure/lock suites passed (17 tests / 195 assertions, including the grid-render regression assertion); live DOM checks confirmed no table ancestor, details expansion, card/drawer fit at 1440/390/320px and the invoice document URL/target. Built assets and Blade deployed without restart; no live billing writes.

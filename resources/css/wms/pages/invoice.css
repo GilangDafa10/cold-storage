@@ -198,3 +198,7 @@ body .fi-modal .fi-modal-window.fi-modal-slide-over-window .fi-section.kent-invo
 body .fi-modal .fi-modal-window.fi-modal-slide-over-window .fi-section.kent-invoice-summary-section > .fi-section-content-ctn > .fi-section-content { padding:12px; }
 body .fi-modal-window .kent-invoice-summary-section .fi-in-component-ctn { gap:12px 16px; }
 body .fi-modal-window .kent-invoice-summary-section .fi-in-entry-wrp > .grid { row-gap:3px; }
+.kent-invoice-charge-details { margin-top:8px; }
+.kent-invoice-charge-details summary { color:var(--wms-brand); font:500 12px/20px var(--wms-font-body); cursor:pointer; }
+.fi-ta:has(.kent-invoice-charge-card) .fi-ta-record { min-width:0; }
+.fi-ta:has(.kent-invoice-charge-card) .fi-ta-col { min-width:0; width:100%; }

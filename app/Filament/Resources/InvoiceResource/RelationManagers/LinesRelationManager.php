@@ -83,8 +83,11 @@ class LinesRelationManager extends RelationManager
             ->description(fn () => $this->isInvoiceDraft() ? null : 'Invoice Terbit/Lunas — baris terkunci.')
             ->withoutRecordDrawer()
             ->contentGrid(['default' => 1])
+            ->paginated([5, 10, 25])->defaultPaginationPageOption(5)
             ->columns([
-                Tables\Columns\ViewColumn::make('deskripsi')->view('filament.invoices.line-card'),
+                Tables\Columns\Layout\Stack::make([
+                    Tables\Columns\ViewColumn::make('deskripsi')->view('filament.invoices.line-card'),
+                ]),
             ])
             ->headerActions([
                 // Billing C2 (KB9): Excel per baris, 14 kolom spek 9.6 (aman untuk semua status).

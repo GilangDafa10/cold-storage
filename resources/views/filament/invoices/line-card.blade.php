@@ -8,6 +8,7 @@
         <strong @class(['kent-invoice-charge-negative' => $line->jumlah < 0])>Rp {{ number_format($line->jumlah, 0, ',', '.') }}</strong>
     </div>
     @if($line->manual)<span class="kent-invoice-charge-kind">Baris manual</span>@endif
+    <details class="kent-invoice-charge-details"><summary>Rincian perhitungan</summary>
     <dl>
         <div><dt>Cage</dt><dd>@if($cage)<button type="button" wire:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $cage->id }} })">{{ $cage->cage_id }}</button>@else — @endif</dd></div>
         <div><dt>Qty</dt><dd>{{ number_format($line->qty, 2, ',', '.') }} {{ $line->satuan }}</dd></div>
@@ -16,4 +17,5 @@
         <div><dt>Periode awal</dt><dd>{{ $line->periode_awal?->format('d/m/Y') ?? '—' }}</dd></div>
         <div><dt>Periode akhir</dt><dd>{{ $line->periode_akhir?->format('d/m/Y') ?? '—' }}</dd></div>
     </dl>
+    </details>
 </article>

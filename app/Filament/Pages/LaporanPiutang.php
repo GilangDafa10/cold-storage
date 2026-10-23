@@ -184,11 +184,14 @@ class LaporanPiutang extends Page implements HasTable
                     }),
             ])
             ->actions([
-                Tables\Actions\Action::make('lihatInvoice')
-                    ->label('Lihat Invoice')
-                    ->icon('heroicon-o-eye')
-                    ->color('gray')
-                    ->action(fn (Invoice $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'invoice', id: $record->id)),
+                \App\Filament\Support\CompanyIdentityWarning::confirmBeforePrint(
+                    Tables\Actions\Action::make('lihatInvoice')
+                        ->label('Lihat Invoice')
+                        ->icon('heroicon-o-document-text')
+                        ->color('info')
+                        ->url(fn (Invoice $record) => route('invoices.print', $record))
+                        ->openUrlInNewTab()
+                ),
             ])
             // Piutang paling lama duluan -- yang paling perlu ditagih.
             ->defaultSort('periode_akhir', 'asc');

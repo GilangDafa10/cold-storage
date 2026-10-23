@@ -226,6 +226,7 @@ class InvoiceLineStrukturTest extends TestCase
         Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class])
             ->assertCanSeeTableRecords([$line])
             ->assertSeeHtml('kent-invoice-charge-card')
+            ->assertSeeHtml('fi-ta-content-grid')
             ->assertSee('Periode awal')
             ->assertSee('Periode akhir')
             ->assertSee($start)
