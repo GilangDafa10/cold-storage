@@ -79,49 +79,13 @@ class LinesRelationManager extends RelationManager
             ->recordTitleAttribute('deskripsi')
             ->emptyStateHeading('Belum ada baris tagihan')
             ->emptyStateDescription('Baris dibuat saat generate invoice. Tambahkan baris manual hanya untuk layanan atau penyesuaian yang diperlukan.')
+            ->heading(null)
+            ->description(fn () => $this->isInvoiceDraft() ? null : 'Invoice Terbit/Lunas — baris terkunci.')
+            ->withoutRecordDrawer()
+            ->contentGrid(['default' => 1])
             ->columns([
-                Tables\Columns\TextColumn::make('deskripsi')
-                    ->wrap(),
-                // Review 2 Y11 (2026-09-07): "kalau customer protes tagihan,
-                // admin tidak bisa menelusuri dari invoice ke data
-                // sumbernya" -- kolom ini yang menutupnya, link langsung ke
-                // detail cage (CageResource::view). Placeholder "—" untuk
-                // baris manual (memang tidak punya sumber cage).
-                Tables\Columns\TextColumn::make('cage')
-                    ->label('Cage')
-                    ->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)
-                    ->action(function (InvoiceLine $record): void {
-                        if ($cage = $record->sourceCage()) {
-                            $this->dispatch('open-record-drawer', kind: 'cage', id: $cage->id);
-                        }
-                    })
-                    ->placeholder('—')
-                    ->fontFamily('mono'),
-                // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
-                Tables\Columns\TextColumn::make('qty')
-                    ->label('Qty')
-                    ->numeric(2),
-                Tables\Columns\TextColumn::make('hari')->label('Hari')->numeric()->placeholder('—'),
-                Tables\Columns\TextColumn::make('periode_awal')->label('Periode Awal')->date('d/m/Y')->placeholder('—')->toggleable(),
-                Tables\Columns\TextColumn::make('periode_akhir')->label('Periode Akhir')->date('d/m/Y')->placeholder('—')->toggleable(),
-                Tables\Columns\TextColumn::make('satuan'),
-                Tables\Columns\TextColumn::make('tarif')
-                    ->label('Tarif')
-                    ->alignEnd()
-                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
-                Tables\Columns\TextColumn::make('jumlah')
-                    ->label('Jumlah')
-                    ->alignEnd()
-                    ->weight('semibold')
-                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
-                    ->color(fn ($state) => $state < 0 ? 'danger' : null),
+                Tables\Columns\ViewColumn::make('deskripsi')->view('filament.invoices.line-card'),
             ])
-            // Revisi C1: baris hanya bisa ditambah/diubah/dihapus saat invoice
-            // Draft. Action yang tidak visible ditolak Filament walau dipanggil
-            // langsung lewat request.
-            ->description(fn () => $this->isInvoiceDraft()
-                ? 'Periksa cage sumber, qty, hari/periode, dan tarif. Penyesuaian baris tagihan hanya oleh Supervisor.'
-                : 'Invoice sudah Terbit/Lunas — baris terkunci. Buka kembali ke Draft (Supervisor) untuk mengubah.')
             ->headerActions([
                 // Billing C2 (KB9): Excel per baris, 14 kolom spek 9.6 (aman untuk semua status).
                 Tables\Actions\ExportAction::make('exportExcel')
@@ -133,7 +97,7 @@ class LinesRelationManager extends RelationManager
                     ->icon('heroicon-o-table-cells')
                     ->exporter(InvoiceLineExporter::class),
                 Tables\Actions\CreateAction::make()
-                    ->label('Tambah Baris Manual')
+                    ->label('Baris Manual')->icon('heroicon-o-plus')
                     ->modalHeading('Tambah Baris Manual')
                     ->modalDescription('Baris manual ditambahkan ke invoice Draft dan langsung memperbarui total tagihan.')
                     ->modalWidth('2xl')

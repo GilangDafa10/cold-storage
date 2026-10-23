@@ -3422,3 +3422,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Report row detail drawers now reuse the exact compact master-detail variant already approved in preceding menus: mint header, 480px width, existing footer controls and two-column generated field layout. No new visual style or report calculations introduced; existing operational-record links retain their established drawers.
 - PHP syntax and isolated drawer-navigation suite passed (5 tests / 41 assertions). Live row open/close and 1440/390/320px drawer overflow checks passed across all seven report tabs. Outbound verification used a non-link cell because its order link intentionally opens the existing operational drawer.
 - PHP change deployed without process restart; no report or operational data modified.
+
+## 2026-10-23 — Invoice charge cards from approved mockup
+- Replaced wide invoice-line relation tables with a single-column native card grid: description and amount above cage, quantity/unit, duration, tariff and period dates in two columns. Removed duplicate table heading and draft helper paragraph; retained a concise locked-invoice notice.
+- Existing Excel export and authorized draft-only manual create/edit/delete actions remain native Filament actions; manual-create label now uses plus icon + Baris Manual. Source cage remains clickable through the established detail drawer.
+- Updated structured-period display assertions for cards. Isolated invoice structure/lock suites passed (17 tests / 190 assertions), covering persisted periods, exports and locked direct-action rejection. Vite build, Blade compilation and live cards/export-control checks passed; drawer fits 1440/390/320px. No live invoice changes or exports executed; deployed without restart.

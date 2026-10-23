@@ -172,3 +172,22 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { p
 .kent-billing-review-drawer .wms-invoice-line-card h3 { font:500 13px/20px var(--wms-font-body); }
 body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-footer { padding:10px 16px; }
 @media(max-width:639px) { body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-heading { font-size:18px; line-height:26px; } body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { padding:12px; } }
+
+/* Invoice lines fit inside a narrow drawer without a wide nested table. */
+.kent-invoice-charge-card { min-width:0; width:100%; padding:12px; color:var(--wms-ink); }
+.kent-invoice-charge-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.kent-invoice-charge-heading h3 { min-width:0; margin:0; font:500 13px/20px var(--wms-font-body); overflow-wrap:anywhere; }
+.kent-invoice-charge-heading strong { flex-shrink:0; color:var(--wms-brand); font:600 14px/20px var(--wms-font-body); }
+.kent-invoice-charge-heading .kent-invoice-charge-negative { color:var(--wms-status-danger-ink); }
+.kent-invoice-charge-kind { font:400 12px/18px var(--wms-font-body); color:var(--wms-muted); }
+.kent-invoice-charge-card dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px; margin:10px 0 0; padding-top:10px; border-top:1px solid var(--wms-line); }
+.kent-invoice-charge-card dt { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.kent-invoice-charge-card dd { margin:2px 0 0; overflow-wrap:anywhere; font:400 13px/20px var(--wms-font-body); }
+.kent-invoice-charge-card dd button { color:var(--wms-brand); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.fi-ta:has(.kent-invoice-charge-card) .fi-ta-header { padding:0 0 10px; }
+.fi-ta:has(.kent-invoice-charge-card) .fi-ta-header-actions { width:100%; justify-content:flex-end; gap:8px; }
+.fi-ta:has(.kent-invoice-charge-card) .fi-ta-header-actions .fi-btn { min-height:36px; padding:8px 10px; font:500 12px/18px var(--wms-font-body); }
+.fi-ta:has(.kent-invoice-charge-card) .fi-ta-header-heading { display:none; }
+.fi-ta:has(.kent-invoice-charge-card) .fi-ta-header-description { font:400 12px/18px var(--wms-font-body); }
+.fi-ta:has(.kent-invoice-charge-card) .fi-ta-content-grid { padding:0; gap:10px; }
+@media(max-width:380px) { .kent-invoice-charge-heading { flex-wrap:wrap; gap:4px; } }
