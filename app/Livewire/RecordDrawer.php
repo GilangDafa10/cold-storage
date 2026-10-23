@@ -58,9 +58,9 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
     {
         return Action::make('details')->record(fn () => $this->drawerRecord())
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
-            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'])
+            ->extraModalWindowAttributes(fn () => ['class' => 'wms-record-detail-drawer'.($this->kind === 'invoice' ? ' kent-invoice-detail-drawer' : '')])
             ->modalHeading(fn (?Model $record): string => (string) ($record?->no ?? $record?->cage_id ?? 'Detail'))
-            ->modalSubmitAction(false)->modalCancelAction(fn ($action) => $this->kind === 'cage' ? false : $action->label('Tutup')->color('primary'))
+            ->modalSubmitAction(false)->modalCancelAction(fn ($action) => in_array($this->kind, ['cage', 'invoice']) ? false : $action->label('Tutup')->color('primary'))
             ->infolist(fn (Infolist $infolist, Model $record): Infolist => RecordDrawerContent::infolist($infolist, $record))
             ->extraModalFooterActions(function (): array {
                 $resource = RecordDrawerContent::resource($this->kind);
@@ -70,18 +70,24 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
                 }
                 if ($record instanceof \App\Models\Invoice) {
                     $actions = [
-                        Action::make('invoiceDocument')->label('Lihat Invoice')->color('info')->icon('heroicon-o-document-text')
+                        Action::make('invoiceDocument')->label('Lihat Invoice')->color('warning')->icon('heroicon-o-document-text')
                             ->url(route('invoices.print', $record))->openUrlInNewTab()
                             ->requiresConfirmation(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete())
                             ->modalHeading(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete() ? \App\Filament\Support\CompanyIdentityWarning::modalHeading() : null)
                             ->modalDescription(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete() ? \App\Filament\Support\CompanyIdentityWarning::modalDescription() : null)
                             ->modalSubmitActionLabel('Tetap Cetak'),
-                        Action::make('invoiceCharges')->label('Tagihan')->color('primary')->icon('heroicon-o-list-bullet')
+                        Action::make('invoiceCharges')->label('Tagihan')->color('info')->icon('heroicon-o-list-bullet')
                             ->alpineClickHandler('$dispatch("invoice-section", { id: '.(int) $record->id.' })'),
                     ];
                     if ($resource::canEdit($record)) {
                         $actions[] = DrawerEdit::configure(EditAction::make('edit')->record($record), $resource);
                     }
+                    $actions[] = \Filament\Actions\DeleteAction::make('deleteInvoice')->record($record)
+                        ->label('Hapus invoice')->icon('heroicon-o-trash')->iconButton()->color('danger')
+                        ->extraAttributes(['class' => 'kent-invoice-delete', 'aria-label' => 'Hapus invoice'])
+                        ->authorize(fn () => $resource::canDelete($record))
+                        ->before(fn () => \Illuminate\Support\Facades\Gate::authorize('delete', $record))
+                        ->modalHeading('Hapus invoice?')->cancelParentActions();
                     return $actions;
                 }
                 if (! $record || ! $resource::canEdit($record)) {

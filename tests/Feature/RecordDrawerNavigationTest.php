@@ -76,6 +76,25 @@ class RecordDrawerNavigationTest extends TestCase
         $this->assertSame('draft', $invoice->fresh()->status);
     }
 
+    public function test_invoice_delete_footer_requires_existing_permission_and_confirmation(): void
+    {
+        $invoice = $this->invoice();
+        foreach (['supervisor' => true, 'admin' => false] as $role => $allowed) {
+            $this->actingAs(User::factory()->{$role}()->create());
+            $page = Livewire::test(ListInvoices::class)->mountTableAction('recordDetails', $invoice);
+            $footer = $page->instance()->getMountedTableAction()->getModalFooterActions();
+            $this->assertArrayNotHasKey('cancel', $footer);
+            if ($allowed) {
+                $this->assertArrayHasKey('deleteInvoice', $footer);
+                $this->assertTrue($footer['deleteInvoice']->isVisible());
+                $this->assertNotNull($footer['deleteInvoice']->getModalIcon());
+            } else {
+                $this->assertTrue(! isset($footer['deleteInvoice']) || $footer['deleteInvoice']->isHidden());
+            }
+        }
+        $this->assertDatabaseHas('invoices', ['id' => $invoice->id]);
+    }
+
     public function test_drawer_rechecks_access_and_does_not_trust_client_kind_or_record(): void
     {
         $invoice = $this->invoice();

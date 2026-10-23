@@ -233,3 +233,11 @@ body .fi-modal .kent-invoice-create-modal .fi-modal-footer { padding:12px 18px; 
 .kent-invoice-create-totals>div:last-child { padding-top:9px; border-top:1px solid var(--wms-line); color:var(--wms-brand); font-weight:600; }
 .kent-invoice-create-preview small { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
 @media(max-width:767px) { body .fi-modal .fi-modal-window.kent-invoice-create-modal { max-width:calc(100% - 16px); } body .fi-modal .kent-invoice-create-modal .fi-modal-content { padding:14px; } }
+
+body .fi-modal .fi-modal-window.kent-invoice-detail-drawer { max-width:min(480px,calc(100% - 2 * var(--wms-drawer-gap))); }
+body .fi-modal .kent-invoice-detail-drawer .fi-modal-header { background:var(--wms-selected); padding:14px 16px; }
+body .fi-modal .kent-invoice-detail-drawer .fi-modal-heading { color:var(--wms-brand); font:600 21px/28px var(--wms-font-heading); overflow-wrap:anywhere; }
+body .fi-modal .kent-invoice-detail-drawer .fi-modal-content { padding:14px 16px; }
+body .fi-modal .kent-invoice-detail-drawer .fi-modal-footer { padding:10px 14px; }
+body .fi-modal .kent-invoice-detail-drawer .fi-modal-footer-actions>.kent-invoice-delete { flex:0 0 40px; width:40px; min-width:40px; padding:10px; background:#b64742; color:#fff; border-radius:12px; }
+body .fi-modal .kent-invoice-detail-drawer .kent-invoice-delete svg { display:block; width:18px; height:18px; color:inherit; }

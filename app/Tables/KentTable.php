@@ -176,10 +176,10 @@ class KentTable extends Table
             ->modalWidth('2xl')
             ->stickyModalHeader()
             ->stickyModalFooter()
-            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($isCompactDetailDrawer ? ' kent-master-detail-drawer' : '')], merge: true)
+            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($isCompactDetailDrawer ? ' kent-master-detail-drawer' : '').($this->getModel() === Invoice::class ? ' kent-invoice-detail-drawer' : '')], merge: true)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
-            ->modalCancelAction(fn ($action) => $action->label('Tutup')->color('primary'))
+            ->modalCancelAction(fn ($action) => $this->getModel() === Invoice::class ? false : $action->label('Tutup')->color('primary'))
             ->extraModalFooterActions(function (?Model $record) use ($originalActions, $resource): array {
                 if (! $record) {
                     return [];
@@ -206,13 +206,22 @@ class KentTable extends Table
                     if ($action instanceof DeleteAction) {
                         $action->cancelParentActions();
                     }
+                    if ($record instanceof Invoice) {
+                        $action->color($action instanceof EditAction ? 'primary' : 'warning');
+                    }
                     $footer[] = $action;
                 }
 
                 if ($record instanceof Invoice) {
-                    $footer[] = Action::make('invoiceCharges')->label('Tagihan')->color('primary')
+                    $footer[] = Action::make('invoiceCharges')->label('Tagihan')->color('info')
                         ->icon('heroicon-o-list-bullet')
                         ->alpineClickHandler('$dispatch("invoice-section", { id: '.(int) $record->id.' })');
+                    $footer[] = \App\Filament\Support\GuardedDelete::action()->name('deleteInvoice')->record($record)
+                        ->label('Hapus invoice')->icon('heroicon-o-trash')->iconButton()->color('danger')
+                        ->extraAttributes(['class' => 'kent-invoice-delete', 'aria-label' => 'Hapus invoice'])
+                        ->authorize(fn () => \App\Filament\Resources\InvoiceResource::canDelete($record))
+                        ->before(fn () => \Illuminate\Support\Facades\Gate::authorize('delete', $record))
+                        ->modalHeading('Hapus invoice?')->cancelParentActions();
                 }
                 return $footer;
             });
