@@ -110,7 +110,7 @@ class UserResource extends Resource
             ->heading(null)
             ->emptyStateHeading('Tidak ada user sesuai pilihan')
             ->emptyStateDescription(fn (): string => static::canCreate()
-                ? 'Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah User.'
+                ? 'Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + User.'
                 : 'Coba ubah pencarian atau filter pengguna.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->searchPlaceholder('Cari user')

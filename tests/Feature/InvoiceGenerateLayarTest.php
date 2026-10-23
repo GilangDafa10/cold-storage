@@ -102,10 +102,10 @@ class InvoiceGenerateLayarTest extends TestCase
     {
         return Livewire::test(ListInvoices::class)->mountAction('generate')
             ->setActionData(['customer_id' => $customer->id, 'bulan' => $month])
-            ->goToNextWizardStep('mountedActionForm')->assertHasNoActionErrors();
+            ->call('refreshInvoicePreview', (string) $customer->id, $month)->assertHasNoActionErrors();
     }
 
-    public function test_wizard_preview_does_not_save_and_cancelling_discards_the_flow(): void
+    public function test_live_preview_does_not_save_and_cancelling_discards_the_flow(): void
     {
         $customer = $this->customer('AAA', '2026-09-10');
         $page = $this->preview($customer, '2026-09-01')
@@ -122,12 +122,25 @@ class InvoiceGenerateLayarTest extends TestCase
     {
         $customer = $this->customer('AAA', '2026-09-10');
         $page = $this->preview($customer, '2026-09-01')
-            ->goToPreviousWizardStep('mountedActionForm')
-            ->setActionData(['bulan' => '2026-10-01'])->assertSet('preview', null)
-            ->goToNextWizardStep('mountedActionForm');
+            ->setActionData(['bulan' => '2026-10-01'])
+            ->call('refreshInvoicePreview', (string) $customer->id, '2026-10-01');
         $this->assertSame('Oktober 2026', $page->get('preview')['bulan']);
         $this->assertStringContainsString('September 2026', $page->get('preview')['blocked']);
         $page->unmountAction()->mountAction('generate')->assertSet('preview', null);
+        $this->assertDatabaseCount('invoices', 0);
+    }
+
+    public function test_customer_and_month_changes_refresh_preview_and_clearing_selection_disables_submit(): void
+    {
+        $customer = $this->customer('LIVE', '2026-09-10');
+        $page = Livewire::test(ListInvoices::class)->mountAction('generate')
+            ->set('mountedActionsData.0.customer_id', (string) $customer->id);
+        $this->assertSame('September 2026', $page->get('preview')['bulan']);
+        $page->set('mountedActionsData.0.bulan', '2026-10-01');
+        $this->assertSame('Oktober 2026', $page->get('preview')['bulan']);
+        $this->assertTrue($page->instance()->getMountedAction()->getModalSubmitAction()->isDisabled());
+        $page->set('mountedActionsData.0.customer_id', null)->assertSet('preview', null);
+        $this->assertTrue($page->instance()->getMountedAction()->getModalSubmitAction()->isDisabled());
         $this->assertDatabaseCount('invoices', 0);
     }
 

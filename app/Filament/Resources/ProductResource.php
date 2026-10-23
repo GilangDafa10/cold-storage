@@ -103,7 +103,7 @@ class ProductResource extends Resource
         return $table
             ->heading(null)
             ->emptyStateHeading('Tidak ada produk sesuai pilihan')
-            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Produk.')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Produk.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->searchPlaceholder('Cari produk')
             ->filtersFormWidth('lg')

@@ -59,9 +59,9 @@ class RecordDrawerNavigationTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice();
         Livewire::test(ListInvoices::class)->mountTableAction('recordDetails', $invoice)
-            ->assertSee('Baris tagihan')->assertSee('Baris detail lengkap')->assertSee('123.000');
+            ->assertDontSee('Baris detail lengkap')->assertSee('123.000');
         $page = Livewire::test(RecordDrawer::class)->call('open', 'invoice', $invoice->id)
-            ->assertActionMounted('details')->assertSee('Baris detail lengkap');
+            ->assertActionMounted('details')->assertDontSee('Baris detail lengkap');
         $page->callAction(['details', 'edit'], data: ['status' => 'terbit', 'periode_awal' => '2026-09-01', 'periode_akhir' => '2026-09-30'])
             ->assertHasNoActionErrors()->assertNoRedirect();
         $this->assertSame('terbit', $invoice->fresh()->status);
@@ -74,6 +74,25 @@ class RecordDrawerNavigationTest extends TestCase
         $invoice = $this->invoice();
         Livewire::test(ListInvoices::class)->callTableAction('edit', $invoice, data: ['status' => 'terbit'])->assertNoRedirect();
         $this->assertSame('draft', $invoice->fresh()->status);
+    }
+
+    public function test_invoice_delete_footer_requires_existing_permission_and_confirmation(): void
+    {
+        $invoice = $this->invoice();
+        foreach (['supervisor' => true, 'admin' => false] as $role => $allowed) {
+            $this->actingAs(User::factory()->{$role}()->create());
+            $page = Livewire::test(ListInvoices::class)->mountTableAction('recordDetails', $invoice);
+            $footer = $page->instance()->getMountedTableAction()->getModalFooterActions();
+            $this->assertArrayNotHasKey('cancel', $footer);
+            if ($allowed) {
+                $this->assertArrayHasKey('deleteInvoice', $footer);
+                $this->assertTrue($footer['deleteInvoice']->isVisible());
+                $this->assertNotNull($footer['deleteInvoice']->getModalIcon());
+            } else {
+                $this->assertTrue(! isset($footer['deleteInvoice']) || $footer['deleteInvoice']->isHidden());
+            }
+        }
+        $this->assertDatabaseHas('invoices', ['id' => $invoice->id]);
     }
 
     public function test_drawer_rechecks_access_and_does_not_trust_client_kind_or_record(): void

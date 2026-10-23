@@ -178,13 +178,15 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
 
     public function test_page_renders_rows_totals_and_lines_detail(): void
     {
-        $this->customer('AAA', '2026-09-10');
+        $customer = $this->customer('AAA', '2026-09-10');
 
         $this->page()
-            ->assertSee('Pratinjau Tagihan — September 2026')
-            ->assertSee('Total perkiraan')
+            ->assertSee('Daftar pelanggan')
+            ->assertSee('Perkiraan baru')
             ->assertSee('Siap di-generate')
-            ->assertSee('baris · subtotal');
+            ->call('openCustomerPreview', $customer->id)
+            ->assertSee('Komponen tagihan baru')
+            ->assertSee('Subtotal baru');
     }
 
     public function test_only_back_office_roles_can_open_the_page(): void
@@ -206,5 +208,31 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         foreach (['hover:underline', 'uppercase tracking-wide', '@if(', '@class(', '@style('] as $deadPattern) {
             $response->assertDontSee($deadPattern, false);
         }
+    }
+    public function test_review_drawer_is_read_only_and_closes_when_filters_change(): void
+    {
+        $customer = $this->customer('AAA', '2026-09-10');
+        $this->customer('BBB', '2026-09-12');
+        $cursor = Cage::first()->tgl_tertagih_sampai;
+        $page = $this->page()->call('openCustomerPreview', $customer->id)
+            ->assertSet('previewCustomerId', $customer->id)
+            ->assertDispatched('open-modal', id: 'billing-customer-preview');
+        $page->set('previewSearch', 'BBB')->assertSet('previewCustomerId', null);
+        $this->assertSame(['BBB'], $page->instance()->visibleRows->pluck('customer.kode')->all());
+        $this->assertDatabaseCount('invoices', 0);
+        $this->assertDatabaseCount('invoice_lines', 0);
+        $this->assertSame($cursor, Cage::first()->tgl_tertagih_sampai);
+    }
+
+    public function test_repeated_blocker_is_only_one_notice(): void
+    {
+        $preview = ['blocked' => 'Selesaikan gate-out.', 'warnings' => ['Selesaikan gate-out.', 'Periksa tarif.', 'Periksa tarif.']];
+        $this->assertSame(['Selesaikan gate-out.', 'Periksa tarif.'], LaporanJatuhTempoPeriode::previewNotices($preview));
+    }
+
+    public function test_drawer_rejects_customer_without_a_visible_rate_preview(): void
+    {
+        $customer = $this->customer('TNP', withRate: false);
+        $this->page()->call('openCustomerPreview', $customer->id)->assertStatus(404);
     }
 }

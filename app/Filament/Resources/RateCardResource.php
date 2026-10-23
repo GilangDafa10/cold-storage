@@ -104,7 +104,7 @@ class RateCardResource extends Resource
         return $table
             ->heading(null)
             ->emptyStateHeading('Tidak ada tarif sesuai pilihan')
-            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol Tambah Tarif.')
+            ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Tarif.')
             ->emptyStateIcon('heroicon-o-folder-open')
             ->searchPlaceholder('Cari tarif')
             ->filtersFormWidth('lg')

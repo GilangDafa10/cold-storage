@@ -10,6 +10,7 @@ use Filament\Pages\Page;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 
 /**
  * Billing C9: "Pratinjau Tagihan Bulan" (dulu "Cage Jatuh Tempo Periode
@@ -71,6 +72,72 @@ class LaporanJatuhTempoPeriode extends Page
     /** Filter customer (null = semua customer ber-tarif). */
     public ?int $customerId = null;
 
+    public string $previewSearch = '';
+
+    public string $previewStatus = 'all';
+
+    #[Locked]
+    public ?int $previewCustomerId = null;
+
+    public function openCustomerPreview(int $customerId): void
+    {
+        abort_unless($this->visibleRows->contains(fn ($row) => $row['customer']->id === $customerId), 404);
+        $this->previewCustomerId = $customerId;
+        unset($this->selectedPreview);
+        $this->dispatch('open-modal', id: 'billing-customer-preview');
+    }
+
+    public function closeCustomerPreview(): void
+    {
+        $wasOpen = $this->previewCustomerId !== null;
+        $this->previewCustomerId = null;
+        unset($this->selectedPreview);
+        if ($wasOpen) $this->dispatch('close-modal', id: 'billing-customer-preview');
+    }
+
+    public function updatedBulan(): void
+    {
+        $this->validate(['bulan' => ['required', \Illuminate\Validation\Rule::in(array_keys($this->bulanOptions))]]);
+        $this->closeCustomerPreview();
+    }
+
+    public function updatedCustomerId(): void { $this->closeCustomerPreview(); }
+    public function updatedPreviewSearch(): void { $this->closeCustomerPreview(); }
+    public function updatedPreviewStatus(): void { $this->closeCustomerPreview(); }
+
+    #[Computed]
+    public function summaryRows(): Collection
+    {
+        return $this->rows->filter(function ($row) {
+            $haystack = $row['customer']->kode.' '.$row['customer']->nama;
+            return $this->previewSearch === '' || mb_stripos($haystack, $this->previewSearch) !== false;
+        })->values();
+    }
+
+    #[Computed]
+    public function visibleRows(): Collection
+    {
+        return $this->summaryRows->filter(fn ($row) => match ($this->previewStatus) {
+            'ready' => blank($row['preview']['blocked']) && count($row['preview']['lines']) > 0,
+            'issue' => filled($row['preview']['blocked']) || count($row['preview']['warnings']) > 0,
+            'existing' => $row['invoice'] !== null,
+            default => true,
+        })->values();
+    }
+
+    #[Computed]
+    public function selectedPreview(): ?array
+    {
+        return $this->visibleRows->first(fn ($row) => $row['customer']->id === $this->previewCustomerId);
+    }
+
+    public static function previewNotices(array $preview): array
+    {
+        return array_values(array_unique(array_filter([
+            $preview['blocked'] ?? null, ...($preview['warnings'] ?? []),
+        ])));
+    }
+
     public function mount(): void
     {
         $this->bulan = now()->startOfMonth()->toDateString();
@@ -80,6 +147,9 @@ class LaporanJatuhTempoPeriode extends Page
     {
         $this->bulan = now()->startOfMonth()->toDateString();
         $this->customerId = null;
+        $this->previewSearch = '';
+        $this->previewStatus = 'all';
+        $this->closeCustomerPreview();
     }
 
     /** @return array<string, string> */
@@ -123,6 +193,7 @@ class LaporanJatuhTempoPeriode extends Page
                 $blocked = (string) $preview['blocked'];
                 $status = match (true) {
                     str_contains($blocked, 'di-generate lebih dulu') => 'diblokir',
+                    filled($blocked) && ! str_contains($blocked, 'belum berakhir') => 'tertahan',
                     $preview['lines'] === [] && $invoice !== null => 'sudah_ada',
                     $preview['lines'] === [] => 'kosong',
                     str_contains($blocked, 'belum berakhir') => 'belum_berakhir',
@@ -148,6 +219,7 @@ class LaporanJatuhTempoPeriode extends Page
             'lanjut_draft' => 'Melengkapi invoice Draft',
             'belum_berakhir' => 'Bulan belum berakhir',
             'diblokir' => 'Diblokir (bulan sebelumnya)',
+            'tertahan' => 'Tertahan · perlu ditinjau',
             'sudah_ada' => 'Sudah di-generate',
             default => 'Tidak ada tagihan',
         };
@@ -158,7 +230,7 @@ class LaporanJatuhTempoPeriode extends Page
         return match ($status) {
             'siap', 'lanjut_draft' => 'success',
             'belum_berakhir' => 'info',
-            'diblokir' => 'danger',
+            'diblokir', 'tertahan' => 'danger',
             'sudah_ada' => 'gray',
             default => 'gray',
         };

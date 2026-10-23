@@ -21,14 +21,19 @@ class DrawerEdit
 {
     public static function configure(EditAction|TableEditAction $action, string $resource): EditAction|TableEditAction
     {
+        if ($resource === \App\Filament\Resources\InvoiceResource::class) {
+            $action->modalHeading('Ubah Invoice')->modalDescription(fn (Model $record) => $record->no);
+        }
+
         return $action->url(null)->label('Ubah')->color('primary')
             ->authorize(fn (Model $record): bool => $resource::canEdit($record))
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
-            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'], merge: true)
+            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($resource === \App\Filament\Resources\InvoiceResource::class ? ' kent-invoice-detail-drawer kent-invoice-edit-drawer' : '')], merge: true)
             ->modalSubmitActionLabel('Simpan perubahan')
             ->form(fn (Form $form): Form => match ($resource) {
                 InboundOrderResource::class => $resource::form($form, compact: true, drawer: true),
                 OutboundOrderResource::class => $resource::form($form, drawer: true),
+                \App\Filament\Resources\InvoiceResource::class => $resource::form($form, compact: true),
                 default => $resource::form($form),
             })
             ->databaseTransaction()

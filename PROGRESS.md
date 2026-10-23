@@ -3342,3 +3342,143 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Stock/aging time charts show inbound dates of currently held inventory; receivables time chart shows issued dates of still-unpaid invoices. Occupancy compares current occupied vs bounded capacity per room, excludes blocked/unlimited locations from percentages and uses weighted aggregation for additional rooms. No historical snapshots are invented.
 - Kept original getReportSummary API for existing totals, and added regression coverage for all-page/filter/period consistency, vehicle-filtered distinct outbound orders and real occupancy capacities. Updated existing layout and aging-period tests to the approved design/current period semantics.
 - Validation: isolated SQLite report suite 79 tests / 373 assertions passed; all seven frontend suites passed. Live PostgreSQL browser checks passed on all seven tabs for 20/40/40 geometry, search/empty/reset, period changes and 390/320px layout with no JS errors. Existing date-picker regression checks passed on all four date-filtered reports. Built assets and cached Blade deployed without restarting PHP-FPM; no warehouse/financial data changed.
+
+## 2026-10-23 — Interactive report chart tooltips
+- Added Home-style dark floating tooltips to every report bar and line interval, showing full labels and exact values/units. Occupancy shows both occupied and capacity values together.
+- Supports pointer hover, keyboard focus/Escape and mobile tap; keeps tooltip within viewport and clears stale details on filter updates/navigation/scroll. Delegated handlers survive Livewire renders; content is created as safe text nodes.
+- Frontend build/all seven suites passed. Live checks passed for bar/line values, keyboard, hover leave, filter cleanup, occupancy detail, mobile tap/clamping and Home with no JS errors. Assets and cached Blade deployed without service restart.
+
+## 2026-10-23 — Compact report charts and orange tracks
+- Reduced chart minimum height 220→190px, line canvas 165→135px, bar top gap 22→14px and row gaps 14→12px; mobile minimum height 210→180px. Replaced muted bar remainders with orange #f5a623, retaining green actual values.
+- Build and live checks passed for compact card height, computed orange color, functioning tooltip and 390/320px layout. CSS deployed without restarting services.
+
+## 2026-10-23 — Separate invoice billing month column
+- Moved the billing month/year from the invoice-number description into its own sortable Bulan / Tahun column immediately beside No. Invoice. Historical invoices retain a clear Tagihan historis placeholder.
+- PHP syntax and live checks passed for separate cells and localized month text (September 2026). PHP update deployed without restart; no invoice data changed.
+
+## 2026-10-23 — Bold invoice totals
+- Set Total column text to bold, preserving currency formatting and amounts. PHP syntax and live computed font-weight (700) checks passed; deployed without service restart.
+
+## 2026-10-23 — Seamless invoice filter toolbar
+- Visually hidden Pelanggan/Status/Piutang dropdown labels, keeping accessible names. Placeholder text now reads Semua pelanggan, Semua status and Semua invoice, matching report filters.
+- PHP syntax and live toolbar/filter status/reset checks passed. No invoice values or query rules changed; PHP deployed without restart.
+
+## 2026-10-23 — Green e-Faktur export action
+- Changed the e-Faktur header button to primary green, matching Invoice. PHP syntax and live matching background/white-text checks passed. No export ran and no invoice data changed.
+
+## 2026-10-23 — Approved billing review table with Inbound-style drawer
+- Replaced tall customer preview cards with concept-one compact table: customer/code, status, new line count, new estimated total, concise notes and Lihat rincian. Added customer/code search, readiness tabs and a compact overview while preserving month/customer filters and the existing preview calculator.
+- Added a locked selected customer and validated drawer-opening action restricted to visible, rate-backed previews. Filtering clears stale selection. Drawer follows Inbound floating 560px geometry, mint header, sticky footer, totals and shared responsive billing-line details.
+- Separated existing invoice references/amounts from new estimates. Deduplicated blocker/warning text, and correctly surfaces gate-out blockers as Tertahan instead of no-charge/ready status. No generation/calculation rules changed. Existing invoice action opens the established invoice drawer; eligible new previews link to the existing creation workflow without creating anything automatically.
+- Validation: 15 preview tests / 45 assertions and 27 generation/gate-out tests / 107 assertions passed in isolated SQLite; all seven frontend suites passed. Live checks passed for review table, 560px mint drawer, unique notices, search/reset/status filters, close and body/drawer fit at desktop/390/320px. Actual page content and long table scroll stay bounded; no invoices or billing cursors modified.
+- Built assets and cached Blade deployed without restarting PHP-FPM.
+
+## 2026-10-23 — Billing preview concept three: clickable summary cards
+- Moved three compact cards above the month/search/customer/reset toolbar: new estimate, ready customers and customers needing review. Review card uses the established warning palette; selected cards visibly filter the table. Existing-invoice status remains available.
+- Kept summary totals/counts scoped to month/customer/search, independently of the selected readiness status, so switching cards preserves the comparison. Calculations and invoice generation remain unchanged.
+- Validation: isolated preview suite passed (15 tests / 45 assertions), PHP syntax, Vite build and diff checks passed. Live browser checks passed for three cards, status actions, stable counts, search/reset and body fit at 1440/390/320px. Assets and Blade cache deployed without a PHP restart; no invoices created.
+
+## 2026-10-23 — Billing toolbar consistency
+- Removed the preview-mode and new-lines-only captions. Added explicit downward chevrons to the month/customer native dropdowns, preserving accessible labels and keyboard interaction.
+- Matched Reset height, radius and typography to toolbar fields (40px desktop, 44px mobile).
+- Vite build and live browser checks passed: captions absent, both chevrons present, all toolbar controls have matching heights and fit at 1440/390/320px. Blade/assets deployed without restart.
+
+## 2026-10-23 — Rounded billing search focus
+- Removed the inner rectangular input focus outline/ring; focus now highlights the existing rounded search container border.
+- Vite build and live focused computed-style checks passed (no inner outline or shadow); search/reset remained functional. Assets deployed without restart.
+
+## 2026-10-23 — Remove billing table heading
+- Removed “Daftar pelanggan” above the preview table, retaining the customer count at the right.
+- Blade cache compiled successfully and diff whitespace checks passed; deployed without restart.
+
+## 2026-10-23 — Joined billing readiness tabs and toolbar
+- Matched the inventory reference: rounded active readiness tabs connect directly to the shared filter/table surface; each status has a mint count badge scoped to month/customer/search.
+- Moved filters inside the table panel and removed the redundant customer-count heading strip. Existing summary cards and billing logic remain intact.
+- Vite build, Blade compilation and live browser checks passed: four counts, joined geometry, status/search/reset behavior and 1440/390/320px fit. Deployed without restart.
+
+## 2026-10-23 — Open billing details from the whole row
+- Removed the Lihat rincian action column and made customer rows open the existing validated detail drawer on click, Enter or Space. Added hover and keyboard-focus cues; empty state spans the remaining five columns.
+- Vite build, Blade compilation and live checks passed: five columns, no detail buttons, and row click/Enter/Space all open the drawer. Assets deployed without restart; no billing data modified.
+
+## 2026-10-23 — Stronger billing status pills
+- Applied shared WMS red/blue/gray/green status surface and text tokens to preview-table and detail-drawer badges so fills remain clearly visible, matching standard tables.
+- Vite build and live computed-color checks passed for current red/blue/gray statuses. Assets deployed without restart; no data changes.
+
+## 2026-10-23 — Proportionate billing detail sidebar
+- Reduced customer billing drawer width from 560px to 460px. Tightened header/body/footer spacing and typography, removed stacked margins between metadata/notices/totals, and aligned the final total in a single row.
+- Uses existing responsive billing-line cards within the narrow drawer, keeping descriptions and financial values readable. Empty state is compact; status palettes and billing calculations unchanged.
+- Vite build and live checks passed for two customer previews, 460px maximum width, 12px content gaps, close action, and drawer fit at 1440/390/320px. Assets deployed without restart.
+
+## 2026-10-23 — Consistent plus labels on top-right create buttons
+- Replaced Tambah with + on customer, product, pallet type, pricing type, rate and user header create buttons, matching existing + Lokasi/+ Cage actions. Updated their empty-state button references accordingly.
+- PHP syntax checks and live checks for all six header labels passed. No records created and no action behavior changed; deployed without restart.
+
+## 2026-10-23 — Align master detail drawers with operational drawers
+- Compared the shared Inbound/Outbound floating drawer styles and applied a scoped master-data detail variant: 480px maximum width, mint header, compact heading/body/footer and two-column fields. Names/addresses span the full width; timestamps use Dibuat/Diperbarui labels.
+- Applies to master-data list detail drawers, preserving rich operational drawers and all existing authorized edit/delete actions.
+- PHP syntax and isolated drawer-navigation tests passed (5 tests / 41 assertions). Live open/close and overflow checks passed for Customers, Products, Pallet Types, Pricing Types and Rate Cards at 1440/390/320px. Built assets deployed without restart; no records changed.
+
+## 2026-10-23 — Reuse existing detail drawer styling in all reports
+- Report row detail drawers now reuse the exact compact master-detail variant already approved in preceding menus: mint header, 480px width, existing footer controls and two-column generated field layout. No new visual style or report calculations introduced; existing operational-record links retain their established drawers.
+- PHP syntax and isolated drawer-navigation suite passed (5 tests / 41 assertions). Live row open/close and 1440/390/320px drawer overflow checks passed across all seven report tabs. Outbound verification used a non-link cell because its order link intentionally opens the existing operational drawer.
+- PHP change deployed without process restart; no report or operational data modified.
+
+## 2026-10-23 — Invoice charge cards from approved mockup
+- Replaced wide invoice-line relation tables with a single-column native card grid: description and amount above cage, quantity/unit, duration, tariff and period dates in two columns. Removed duplicate table heading and draft helper paragraph; retained a concise locked-invoice notice.
+- Existing Excel export and authorized draft-only manual create/edit/delete actions remain native Filament actions; manual-create label now uses plus icon + Baris Manual. Source cage remains clickable through the established detail drawer.
+- Updated structured-period display assertions for cards. Isolated invoice structure/lock suites passed (17 tests / 190 assertions), covering persisted periods, exports and locked direct-action rejection. Vite build, Blade compilation and live cards/export-control checks passed; drawer fits 1440/390/320px. No live invoice changes or exports executed; deployed without restart.
+
+## 2026-10-23 — Colored report drawer footer buttons
+- Detail source-record actions in stock/aging drawers now use the established blue info button; shared table detail drawer Tutup uses primary green.
+- PHP syntax and live computed-color/action checks passed in stock and aging reports; close behavior verified. Deployed without restart or data changes.
+
+## 2026-10-23 — Balance invoice summary sections
+- Made Ringkasan invoice and Rincian nominal headings semibold and reduced their section headers to 44px with 12px content padding, compact field gaps and tighter label/value spacing. Scoped to these two invoice sections, preserving existing drawer styling.
+- PHP syntax, Vite build and live computed-style/layout checks passed for both headings, compact headers and 1440/390/320px drawer fit. Deployed without restart or data changes.
+
+## 2026-10-23 — Fix actual invoice card grid and duplicate invoice navigation
+- Corrected invoice relation rendering to use Filament Stack layout: contentGrid alone still produced a wide one-column table around the card. Cards now render outside any table, so descriptions and financial details wrap inside the drawer.
+- Details expand per charge, with five charges per page by default, reducing vertical scanning. Native export and authorized create/edit/delete actions retained; financial values unchanged.
+- Lihat Invoice in receivables now opens the existing invoice print/document route in a new tab, retaining the established company-identity confirmation, instead of dispatching another identical record drawer.
+- Isolated structure/lock suites passed (17 tests / 195 assertions, including the grid-render regression assertion); live DOM checks confirmed no table ancestor, details expansion, card/drawer fit at 1440/390/320px and the invoice document URL/target. Built assets and Blade deployed without restart; no live billing writes.
+
+## 2026-10-23 — Approved invoice concept one: continue inside the same drawer
+- Split invoice infolists into summary and charge steps inside the same drawer. Tagihan footer action opens the charges; Kembali ke ringkasan restores the summary and resets scroll. Report footer keeps Lihat Invoice / Tagihan / Tutup; existing authorized edit actions remain available where previously present.
+- Removed charge pagination, retaining compact expandable per-line calculations and all native export/draft adjustment permissions. The document action stays separate from drawer navigation and retains company-identity confirmation.
+- Isolated structure, lock and record-navigation suites passed (22 tests / 236 assertions). Live checks passed from receivables and invoice lists: summary/charges/back, no pagination, close and 1440/390/320px fit. PHP syntax, Vite build and Blade compilation passed. Deployed without restart or billing writes.
+
+## 2026-10-23 — Approved create-invoice concept two: live split preview
+- Replaced the oversized two-step wizard with a compact 760px mint-header modal: customer/month fields on the left, immediate dry-run preview on the right; stacks on mobile. Removed repeated introductory copy and large step controls.
+- Selection changes clear/recompute preview; empty/blocked/no-line states disable Buat Draft. Preview keeps unique blockers/warnings, expandable actual line details, subtotal/DPP/PPN/total, and the existing recalculation/locking generation path.
+- Updated preview tests for immediate flow and added actual Livewire change/clear coverage. Isolated generation-screen tests passed (10 tests / 86 assertions), covering unfinished-month/prior-month blocking, read-only preview and generation recalculation. Live real-combobox/customer/month checks and 1440/390/320px modal fit passed; no live invoices created. Vite/Blade deployed without restart.
+
+## 2026-10-23 — Invoice drawer mint header and distinct footer actions
+- Added a scoped 480px mint-header invoice detail variant to list/report/shared record drawers. Print/document uses warning yellow, edit primary green, charges info blue. Removed footer Tutup for invoices (header close remains) and added a compact red trash action with existing delete authorization, server-side policy recheck and native confirmation.
+- Table deletion uses GuardedDelete for friendly foreign-key failures; no policy or billing rules relaxed.
+- Isolated drawer/lock tests passed (14 tests / 136 assertions), including Supervisor/Admin delete visibility and confirmation. Live checks passed for mint header, no Tutup, colored actions, trash confirmation only, and 1440/390/320px fit. No invoices deleted; assets deployed without restart.
+
+## 2026-10-23 — Compact invoice editing with click-to-open help
+- Moved invoice form section descriptions and field helper paragraphs into labeled information-icon actions. Clicking an icon opens the original context (including record-specific tax/status help); no permanent explanatory paragraphs clutter the form.
+- Invoice edit drawers now reuse the same mint header, width and compact spacing as invoice detail, with tighter section headers/content. Existing live draft adjustments, status permissions and save behavior unchanged.
+- PHP syntax, Vite build and isolated drawer/lock suites passed (14 tests / 136 assertions). Live checks passed for matching mint headers, absent permanent helper/description elements, click-to-open due-date explanation and 1440/390/320px fit. No live edits saved; assets deployed without restart.
+
+## 2026-10-23 — Remove invoice trash hover label
+- Suppressed the native title tooltip on invoice trash actions in table/shared drawers, retaining the accessible Hapus invoice label and existing confirmation behavior.
+- PHP syntax and live title/tooltip/hover checks passed; deployed without restart or data changes.
+
+## 2026-10-23 — Match invoice trash to Inbound button
+- Switched invoice trash from iconButton to Inbound's hidden-label button pattern. Kept the white trash icon visible and suppressed only its spinner, while preserving request disabling and confirmation.
+- PHP syntax, Vite and live checks passed for button variant, no hover title, steady icon/hidden spinner and confirmation opening. No invoice deleted; assets deployed without restart.
+
+## 2026-10-23 — Approved edit concept one, deployed without Git push
+- Invoice drawer edit now uses a compact form: Ubah Invoice heading with invoice number beneath, single read-only customer/method identity and status badge, plain two-column period/payment/status and nominal/PPN groups. Removed repeated identity inputs and stacked section cards while preserving existing field components and business callbacks.
+- Group explanations use click-to-open information icons. Existing field help, status permissions, draft restrictions and save flow remain intact. Non-invoice edit drawers unchanged.
+- PHP syntax, Vite build, Blade cache and isolated drawer/lock tests passed (14 tests / 136 assertions). Live checks passed for one identity, no section cards, info interaction, mint header and 1440/390/320px fit; no live edits saved.
+- Deployed assets without process restart. Per explicit user instruction, changes remain uncommitted and have not been pushed; push is deferred until the user requests it at the end.
+
+## 2026-10-23 — Approved full Rincian Tagihan tab
+- Added the third Invoicing tab with an invoice-specific URL, compact customer/status/financial context and full-width persisted charge table. Source cage links, full periods, qty/unit, days, tariff and amount remain visible. Invoice selector uses clean URL navigation to avoid nested component remount/search races; Invoicing remains active in the sidebar.
+- Drawer Tagihan actions link to the selected invoice on the new page. Removed duplicate charge managers from summary drawers and the unused back-navigation view. Existing print/confirmation behavior retained.
+- Full-table mode reuses native invoice-scoped export, authorized draft-only manual/edit/delete actions and recalculation. Source relationships eager-loaded; pagination stays on the full page.
+- Isolated invoice detail/structure/lock/navigation suites passed (28 tests / 280 assertions), including URL selection, invoice isolation, manual recalculation and access guards. Live selected-invoice navigation, switching, search and 1440/390/320px body fit passed without production billing writes. Assets, views and component/route caches deployed without process restart.
+- Remote push was rejected by automatic approval review because it bundles the earlier deferred compact invoice edit changes with the new tab. Deployment is complete; awaiting explicit approval to push the combined commit to main.

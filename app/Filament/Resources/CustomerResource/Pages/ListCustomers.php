@@ -25,7 +25,7 @@ class ListCustomers extends MasterDataListRecords
     protected function getHeaderActions(): array
     {
         return [
-            Actions\CreateAction::make()->label('Tambah Pelanggan'),
+            Actions\CreateAction::make()->label('+ Pelanggan'),
         ];
     }
 }

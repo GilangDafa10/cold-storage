@@ -65,7 +65,7 @@ class ListInvoices extends ListRecords
     {
         return [
             Actions\ExportAction::make('exportEFaktur')
-                ->label('Export e-Faktur')->color('gray')->icon('heroicon-o-document-arrow-down')
+                ->label('Export e-Faktur')->color('primary')->icon('heroicon-o-document-arrow-down')
                 ->authorize(fn (): bool => InvoiceResource::canViewAny())
                 ->modalHeading('Export e-Faktur')
                 ->modalDescription('Export mencakup invoice Terbit dan Lunas. Invoice Draft dikecualikan.')
@@ -75,40 +75,45 @@ class ListInvoices extends ListRecords
             Actions\Action::make('generate')
                 ->label('Invoice')->icon('heroicon-o-plus')
                 ->authorize(fn (): bool => InvoiceResource::canCreate())
-                ->modalHeading('Buat Invoice')->modalWidth('4xl')
-                ->modalDescription('Pilih pelanggan dan periode, periksa tagihan, lalu buat invoice Draft.')
-                ->modalSubmitActionLabel('Generate Draft')->stickyModalHeader()->stickyModalFooter()
+                ->modalHeading('Buat Invoice')->modalWidth('3xl')
+                ->extraModalWindowAttributes(['class' => 'kent-invoice-create-modal'])
+                ->modalDescription(null)
+                ->modalSubmitActionLabel('Buat Draft')->stickyModalHeader()->stickyModalFooter()
                 ->beforeFormFilled(fn () => $this->preview = null)
-                ->modifyWizardUsing(fn (Forms\Components\Wizard $wizard) => $wizard
-                    ->nextAction(fn ($action) => $action->label('Lihat Pratinjau'))
-                    ->previousAction(fn ($action) => $action->label('Ubah Pilihan')))
-                ->steps([
-                    Forms\Components\Wizard\Step::make('Pelanggan & Periode')
-                        ->schema([
+                ->form([
+                    Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
+                        Forms\Components\Group::make()->extraAttributes(['class' => 'kent-invoice-create-fields'])->schema([
                             Forms\Components\Select::make('customer_id')->label('Pelanggan')
                                 ->options(fn () => Customer::orderBy('nama')->pluck('nama', 'id'))
-                                ->searchable()->required()->live()->afterStateUpdated(fn () => $this->preview = null),
-                            Forms\Components\Select::make('bulan')->label('Bulan Tagihan')
+                                ->searchable()->required()->live()
+                                ->afterStateUpdated(fn (Forms\Get $get) => $this->refreshInvoicePreview($get('customer_id'), $get('bulan'))),
+                            Forms\Components\Select::make('bulan')->label('Bulan tagihan')
                                 ->options(fn () => InvoiceResource::bulanOptions())
                                 ->default(fn () => now()->subMonthNoOverflow()->startOfMonth()->toDateString())
-                                ->required()->live()->afterStateUpdated(fn () => $this->preview = null)
-                                ->helperText('Bulan berjalan dapat dipratinjau. Generate hanya untuk bulan yang sudah berakhir.'),
-                        ])->columns(['default' => 1, 'md' => 2])
-                        ->afterValidation(fn (Forms\Get $get) => $this->prepareInvoicePreview((int) $get('customer_id'), $get('bulan'))),
-                    Forms\Components\Wizard\Step::make('Pratinjau Tagihan')
-                        ->schema([
-                            Forms\Components\View::make('filament.invoices.creation-preview')
-                                ->viewData(fn (): array => ['preview' => $this->preview]),
+                                ->required()->live()
+                                ->afterStateUpdated(fn (Forms\Get $get) => $this->refreshInvoicePreview($get('customer_id'), $get('bulan')))
+                                ->helperText('Invoice dibuat untuk bulan yang sudah berakhir.'),
                         ]),
+                        Forms\Components\View::make('filament.invoices.creation-preview')
+                            ->viewData(fn (): array => ['preview' => $this->preview]),
+                    ]),
                 ])
                 ->modalSubmitAction(fn (Actions\StaticAction $action) => $action
-                    ->disabled(fn (): bool => $this->preview !== null && (filled($this->preview['blocked']) || $this->preview['lines'] === []))
+                    ->disabled(fn (): bool => $this->preview === null || (filled($this->preview['blocked']) || $this->preview['lines'] === []))
                     ->extraAttributes([
                         // Preserve the billing block alongside Filament's form-processing state.
                         'x-bind:disabled' => 'isProcessing || !$wire.preview || !!$wire.preview?.blocked || !($wire.preview?.lines?.length)',
                     ]))
                 ->action(fn (array $data) => $this->generateDraft($data)),
         ];
+    }
+
+    public function refreshInvoicePreview(?string $customerId, ?string $month): void
+    {
+        $this->preview = null;
+        if (filled($customerId) && filled($month)) {
+            $this->prepareInvoicePreview((int) $customerId, $month);
+        }
     }
 
     public function prepareInvoicePreview(int $customerId, string $month): void

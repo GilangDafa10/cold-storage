@@ -24,4 +24,5 @@
     >
         Pratinjau Tagihan
     </x-filament::tabs.item>
+    <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\RincianTagihan::getUrl()" :active="$active === 'rincian-tagihan'">Rincian Tagihan</x-filament::tabs.item>
 </x-filament::tabs>

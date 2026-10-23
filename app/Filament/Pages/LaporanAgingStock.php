@@ -167,7 +167,7 @@ class LaporanAgingStock extends Page implements HasTable
                 Tables\Actions\Action::make('lihatDetail')
                     ->label('Detail')
                     ->icon('heroicon-o-eye')
-                    ->color('gray')
+                    ->color('info')
                     ->action(fn (Cage $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->id)),
             ])
             // Tgl masuk paling lama duluan = umur paling tua duluan, dasar

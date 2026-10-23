@@ -1,0 +1,85 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages\RincianTagihan;
+use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
+use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
+use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
+use App\Models\Customer;
+use App\Models\Invoice;
+use App\Models\InvoiceLine;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class RincianTagihanTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function invoice(string $code, string $status = 'draft'): Invoice
+    {
+        $customer = Customer::create(['kode' => $code, 'nama' => 'PT '.$code]);
+        $invoice = Invoice::create(['customer_id' => $customer->id, 'metode' => 'Month', 'periode_awal' => '2026-09-01', 'periode_akhir' => '2026-09-30', 'status' => $status, 'ppn_auto' => false]);
+        InvoiceLine::create(['invoice_id' => $invoice->id, 'deskripsi' => 'Layanan '.$code, 'qty' => 1, 'satuan' => 'item', 'tarif' => 123000, 'jumlah' => 123000]);
+        $invoice->recalculateTotals();
+        return $invoice->fresh();
+    }
+
+    public function test_selected_invoice_url_and_change_are_read_only(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $one = $this->invoice('FIRST');
+        $two = $this->invoice('SECOND');
+        $page = Livewire::withQueryParams(['invoice' => $one->id])->test(RincianTagihan::class)
+            ->assertSet('invoiceId', $one->id)->assertSee('PT FIRST')->assertSee('123.000');
+        $page->set('invoiceId', $two->id);
+        $this->assertSame($two->id, $page->instance()->selectedInvoice->id);
+        $this->assertDatabaseCount('invoices', 2);
+        $this->assertDatabaseCount('invoice_lines', 2);
+        $this->assertEquals(123000, $one->fresh()->total);
+    }
+
+    public function test_full_table_is_scoped_to_invoice_and_keeps_locked_actions(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $one = $this->invoice('FIRST', 'terbit');
+        $two = $this->invoice('SECOND');
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $one, 'pageClass' => EditInvoice::class, 'fullTable' => true])
+            ->assertCanSeeTableRecords($one->lines)->assertCanNotSeeTableRecords($two->lines)
+            ->assertTableColumnVisible('periode_awal')->assertTableColumnVisible('tarif')
+            ->assertTableActionExists('exportExcel')->assertTableActionHidden('create')
+            ->assertTableActionHidden('edit', $one->lines->first())
+            ->assertTableActionHidden('delete', $one->lines->first());
+    }
+
+    public function test_draft_manual_line_reuses_existing_recalculation_on_full_table(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->invoice('MANUAL');
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true])
+            ->callTableAction('create', data: ['deskripsi' => 'Penyesuaian', 'qty' => 1, 'satuan' => 'item', 'tarif' => 1234, 'jumlah' => 1234])
+            ->assertHasNoTableActionErrors();
+        $this->assertDatabaseHas('invoice_lines', ['invoice_id' => $invoice->id, 'deskripsi' => 'Penyesuaian', 'manual' => true]);
+        $this->assertEquals(124234, $invoice->fresh()->total);
+    }
+
+    public function test_drawer_charge_action_links_to_selected_invoice_tab(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->invoice('LINK');
+        $page = Livewire::test(ListInvoices::class)->mountTableAction('recordDetails', $invoice);
+        $action = $page->instance()->getMountedTableAction()->getModalFooterActions()['invoiceCharges'];
+        $this->assertSame(RincianTagihan::getUrl(['invoice' => $invoice->id]), $action->getUrl());
+        $page->assertDontSee('Layanan LINK');
+    }
+
+    public function test_missing_invoice_is_rejected_and_floor_role_has_no_access(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        Livewire::withQueryParams(['invoice' => 999999])->test(RincianTagihan::class)->assertNotFound();
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $this->get(RincianTagihan::getUrl())->assertForbidden();
+    }
+}

@@ -166,3 +166,13 @@ body .kent-receipt-drawer .kent-receipt-print { background: #ed9d2c; color: #513
 body .kent-receipt-drawer .kent-receipt-back { background: #07543e; color: white; }
 body .kent-receipt-drawer .kent-receipt-download .fi-btn-icon, body .kent-receipt-drawer .kent-receipt-back .fi-btn-icon { color: white; }
 body .kent-receipt-drawer .kent-receipt-print .fi-btn-icon { color: #51330a; }
+
+/* Master records follow the compact mint-header operational drawer style. */
+body .fi-modal .fi-modal-window.kent-master-detail-drawer { max-width:min(480px,calc(100% - 2 * var(--wms-drawer-gap))); }
+body .fi-modal .kent-master-detail-drawer .fi-modal-header { background:var(--wms-selected); padding:14px 16px; }
+body .fi-modal .kent-master-detail-drawer .fi-modal-heading { color:var(--wms-brand); font:600 21px/28px var(--wms-font-heading); overflow-wrap:anywhere; }
+body .fi-modal .kent-master-detail-drawer .fi-modal-content { padding:16px; gap:12px; }
+body .fi-modal .kent-master-detail-drawer .fi-in-component-ctn { gap:14px 16px; }
+body .fi-modal .kent-master-detail-drawer .fi-in-entry-wrp { min-width:0; }
+body .fi-modal .kent-master-detail-drawer .fi-modal-footer { padding:10px 14px; }
+@media(max-width:359px) { body .fi-modal .kent-master-detail-drawer .fi-modal-content { padding:12px; } }
