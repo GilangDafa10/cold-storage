@@ -3465,3 +3465,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Remove invoice trash hover label
 - Suppressed the native title tooltip on invoice trash actions in table/shared drawers, retaining the accessible Hapus invoice label and existing confirmation behavior.
 - PHP syntax and live title/tooltip/hover checks passed; deployed without restart or data changes.
+
+## 2026-10-23 — Match invoice trash to Inbound button
+- Switched invoice trash from iconButton to Inbound's hidden-label button pattern. Kept the white trash icon visible and suppressed only its spinner, while preserving request disabling and confirmation.
+- PHP syntax, Vite and live checks passed for button variant, no hover title, steady icon/hidden spinner and confirmation opening. No invoice deleted; assets deployed without restart.

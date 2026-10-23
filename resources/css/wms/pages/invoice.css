@@ -246,3 +246,6 @@ body .fi-modal .kent-invoice-edit-drawer .fi-section > .fi-section-header { min-
 body .fi-modal .kent-invoice-edit-drawer .fi-section-header-heading { font-weight:600; }
 body .fi-modal .kent-invoice-edit-drawer .fi-section > .fi-section-content-ctn > .fi-section-content { padding:12px; }
 body .fi-modal .kent-invoice-edit-drawer .fi-fo-component-ctn { gap:14px; }
+/* Match Inbound's trash button: keep its icon steady while the request is disabled. */
+body .fi-modal .kent-invoice-detail-drawer .kent-invoice-delete .fi-btn-icon:not(.animate-spin) { display:block!important; color:#fff; }
+body .fi-modal .kent-invoice-detail-drawer .kent-invoice-delete .animate-spin { display:none!important; }

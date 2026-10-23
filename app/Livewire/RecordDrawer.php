@@ -83,7 +83,7 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
                         $actions[] = DrawerEdit::configure(EditAction::make('edit')->record($record), $resource);
                     }
                     $actions[] = \Filament\Actions\DeleteAction::make('deleteInvoice')->record($record)
-                        ->label('Hapus invoice')->icon('heroicon-o-trash')->iconButton()->color('danger')
+                        ->label('Hapus invoice')->icon('heroicon-o-trash')->hiddenLabel()->button()->color('danger')
                         ->extraAttributes(['class' => 'kent-invoice-delete', 'aria-label' => 'Hapus invoice', 'title' => ''])
                         ->authorize(fn () => $resource::canDelete($record))
                         ->before(fn () => \Illuminate\Support\Facades\Gate::authorize('delete', $record))
