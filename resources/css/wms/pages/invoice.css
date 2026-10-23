@@ -249,3 +249,38 @@ body .fi-modal .kent-invoice-edit-drawer .fi-fo-component-ctn { gap:14px; }
 /* Match Inbound's trash button: keep its icon steady while the request is disabled. */
 body .fi-modal .kent-invoice-detail-drawer .kent-invoice-delete .fi-btn-icon:not(.animate-spin) { display:block!important; color:#fff; }
 body .fi-modal .kent-invoice-detail-drawer .kent-invoice-delete .animate-spin { display:none!important; }
+
+/* Approved edit concept one: identity once, plain compact field groups. */
+.kent-invoice-edit-identity { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid var(--wms-line); }
+.kent-invoice-edit-identity strong { display:block; font:600 13px/20px var(--wms-font-body); }
+.kent-invoice-edit-identity span { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.kent-invoice-edit-group { min-width:0; }
+.kent-invoice-edit-group+.kent-invoice-edit-group { padding-top:12px; border-top:1px solid var(--wms-line); }
+.kent-invoice-edit-section-title { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.kent-invoice-edit-section-title h3 { margin:0; font:600 14px/22px var(--wms-font-body); }
+.kent-invoice-edit-help { position:relative; }
+.kent-invoice-edit-help summary { display:flex; align-items:center; justify-content:center; width:28px; height:28px; list-style:none; cursor:pointer; color:var(--wms-muted); }
+.kent-invoice-edit-help summary::-webkit-details-marker { display:none; }
+.kent-invoice-edit-help svg { width:18px; height:18px; }
+.kent-invoice-edit-help p { position:absolute; inset-inline-end:0; top:32px; z-index:5; width:min(260px,65vw); padding:10px; border:1px solid var(--wms-line); border-radius:10px; background:var(--wms-panel); box-shadow:0 6px 20px rgb(24 51 42 / .12); font:400 12px/18px var(--wms-font-body); }
+body .fi-modal .kent-invoice-edit-drawer .fi-modal-description { font:400 12px/18px var(--wms-font-body); overflow-wrap:anywhere; }
+body .fi-modal .kent-invoice-edit-drawer .fi-fo-placeholder { font:400 13px/20px var(--wms-font-body); }
+
+/* Full-width invoice charge tab: established mint table, compact context. */
+.kent-charge-page { display:grid; gap:14px; min-width:0; }
+.kent-charge-invoice-picker { position:relative; display:block; max-width:650px; }
+.kent-charge-invoice-picker select { width:100%; min-height:40px; padding:9px 38px 9px 12px; border:1px solid var(--wms-line); border-radius:12px; appearance:none; background:var(--wms-panel); color:var(--wms-ink); font:400 13px/20px var(--wms-font-body); }
+.kent-charge-invoice-picker>svg { position:absolute; top:50%; inset-inline-end:12px; transform:translateY(-50%); width:16px; height:16px; pointer-events:none; color:var(--wms-muted); }
+.kent-charge-invoice-context { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 18px; padding:14px 16px; border:1px solid var(--wms-line); border-radius:16px; background:var(--wms-panel); }
+.kent-charge-invoice-context h2 { margin:0; font:600 15px/22px var(--wms-font-body); }
+.kent-charge-invoice-context p { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); margin-top:3px; }
+.kent-charge-invoice-context dl { display:flex; gap:18px; flex-wrap:wrap; }
+.kent-charge-invoice-context dt { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.kent-charge-invoice-context dd { color:var(--wms-brand); font:600 14px/22px var(--wms-font-body); }
+.kent-charge-page .fi-ta { min-width:0; max-width:100%; }
+.kent-charge-page .fi-ta-content { overflow-x:auto; }
+.kent-charge-page .fi-ta-table td { padding-block:10px; }
+.kent-charge-page .fi-table-cell-deskripsi { text-align:left; }
+.kent-charge-page .fi-table-cell-deskripsi .fi-ta-text { justify-content:flex-start; text-align:left; }
+.kent-charge-page-empty { padding:20px; color:var(--wms-muted); }
+@media(max-width:639px) { .kent-charge-invoice-picker select { font-size:16px; min-height:44px; } .kent-charge-invoice-context { padding:12px; } .kent-charge-invoice-context dl { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:10px; } }

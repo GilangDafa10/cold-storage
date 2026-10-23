@@ -59,9 +59,9 @@ class RecordDrawerNavigationTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice();
         Livewire::test(ListInvoices::class)->mountTableAction('recordDetails', $invoice)
-            ->assertSee('Baris tagihan')->assertSee('Baris detail lengkap')->assertSee('123.000');
+            ->assertDontSee('Baris detail lengkap')->assertSee('123.000');
         $page = Livewire::test(RecordDrawer::class)->call('open', 'invoice', $invoice->id)
-            ->assertActionMounted('details')->assertSee('Baris detail lengkap');
+            ->assertActionMounted('details')->assertDontSee('Baris detail lengkap');
         $page->callAction(['details', 'edit'], data: ['status' => 'terbit', 'periode_awal' => '2026-09-01', 'periode_akhir' => '2026-09-30'])
             ->assertHasNoActionErrors()->assertNoRedirect();
         $this->assertSame('terbit', $invoice->fresh()->status);

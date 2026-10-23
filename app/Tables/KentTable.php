@@ -215,7 +215,7 @@ class KentTable extends Table
                 if ($record instanceof Invoice) {
                     $footer[] = Action::make('invoiceCharges')->label('Tagihan')->color('info')
                         ->icon('heroicon-o-list-bullet')
-                        ->alpineClickHandler('$dispatch("invoice-section", { id: '.(int) $record->id.' })');
+                        ->url(\App\Filament\Pages\RincianTagihan::getUrl(['invoice' => $record->id]));
                     $footer[] = \App\Filament\Support\GuardedDelete::action()->name('deleteInvoice')->record($record)
                         ->label('Hapus invoice')->icon('heroicon-o-trash')->hiddenLabel()->button()->color('danger')
                         ->extraAttributes(['class' => 'kent-invoice-delete', 'aria-label' => 'Hapus invoice', 'title' => ''])

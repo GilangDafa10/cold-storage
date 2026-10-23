@@ -77,7 +77,7 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
                             ->modalDescription(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete() ? \App\Filament\Support\CompanyIdentityWarning::modalDescription() : null)
                             ->modalSubmitActionLabel('Tetap Cetak'),
                         Action::make('invoiceCharges')->label('Tagihan')->color('info')->icon('heroicon-o-list-bullet')
-                            ->alpineClickHandler('$dispatch("invoice-section", { id: '.(int) $record->id.' })'),
+                            ->url(\App\Filament\Pages\RincianTagihan::getUrl(['invoice' => $record->id])),
                     ];
                     if ($resource::canEdit($record)) {
                         $actions[] = DrawerEdit::configure(EditAction::make('edit')->record($record), $resource);

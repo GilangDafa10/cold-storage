@@ -58,6 +58,7 @@ class InvoiceResource extends Resource
                 ->isActiveWhen(fn () => request()->routeIs(
                     static::getRouteBaseName().'.*',
                     LaporanJatuhTempoPeriode::getRouteName(),
+                    \App\Filament\Pages\RincianTagihan::getRouteName(),
                 ))
                 ->badge(static::getNavigationBadge(), color: static::getNavigationBadgeColor())
                 ->badgeTooltip(static::getNavigationBadgeTooltip())
@@ -99,10 +100,9 @@ class InvoiceResource extends Resource
             ->modalSubmitAction(false)->modalCancelActionLabel('Tutup');
     }
 
-    public static function form(Form $form): Form
+    public static function form(Form $form, bool $compact = false): Form
     {
-        return $form
-            ->schema([
+        $schema = [
                 Forms\Components\Section::make('Identitas invoice')
                     ->columnSpanFull()
                     ->headerActions([static::invoiceHelp('invoiceIdentity', 'Identitas invoice', 'Nomor tagihan dan pelanggan yang ditagih.')])
@@ -245,7 +245,28 @@ class InvoiceResource extends Resource
                                 : 'Invoice sudah Terbit/Lunas: baris & diskon terkunci. Membuka kembali (mundur) hanya oleh Supervisor.'))
                             ->required(),
                     ]),
-            ]);
+            ];
+
+        if ($compact) {
+            $periodFields = $schema[1]->getChildComponents();
+            $amountFields = $schema[2]->getChildComponents();
+            $statusFields = $schema[3]->getChildComponents();
+            $schema = [
+                Forms\Components\View::make('filament.invoices.edit-identity')->columnSpanFull(),
+                Forms\Components\Group::make([
+                    Forms\Components\View::make('filament.invoices.edit-section-heading')
+                        ->viewData(['title' => 'Periode & pembayaran', 'help' => 'Periode menentukan rentang tagihan. Jatuh tempo digunakan untuk menghitung umur piutang.'])->columnSpanFull(),
+                    ...$periodFields, ...$statusFields,
+                ])->columns(2)->columnSpanFull()->extraAttributes(['class' => 'kent-invoice-edit-group']),
+                Forms\Components\Group::make([
+                    Forms\Components\View::make('filament.invoices.edit-section-heading')
+                        ->viewData(['title' => 'Nominal & PPN', 'help' => 'Diskon dan PPN hanya dapat disesuaikan saat Draft. Perubahan langsung memperbarui perhitungan.'])->columnSpanFull(),
+                    ...$amountFields,
+                ])->columns(2)->columnSpanFull()->extraAttributes(['class' => 'kent-invoice-edit-group']),
+            ];
+        }
+
+        return $form->schema($schema);
     }
 
     public static function table(Table $table): Table

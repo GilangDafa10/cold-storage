@@ -3469,3 +3469,16 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Match invoice trash to Inbound button
 - Switched invoice trash from iconButton to Inbound's hidden-label button pattern. Kept the white trash icon visible and suppressed only its spinner, while preserving request disabling and confirmation.
 - PHP syntax, Vite and live checks passed for button variant, no hover title, steady icon/hidden spinner and confirmation opening. No invoice deleted; assets deployed without restart.
+
+## 2026-10-23 — Approved edit concept one, deployed without Git push
+- Invoice drawer edit now uses a compact form: Ubah Invoice heading with invoice number beneath, single read-only customer/method identity and status badge, plain two-column period/payment/status and nominal/PPN groups. Removed repeated identity inputs and stacked section cards while preserving existing field components and business callbacks.
+- Group explanations use click-to-open information icons. Existing field help, status permissions, draft restrictions and save flow remain intact. Non-invoice edit drawers unchanged.
+- PHP syntax, Vite build, Blade cache and isolated drawer/lock tests passed (14 tests / 136 assertions). Live checks passed for one identity, no section cards, info interaction, mint header and 1440/390/320px fit; no live edits saved.
+- Deployed assets without process restart. Per explicit user instruction, changes remain uncommitted and have not been pushed; push is deferred until the user requests it at the end.
+
+## 2026-10-23 — Approved full Rincian Tagihan tab
+- Added the third Invoicing tab with an invoice-specific URL, compact customer/status/financial context and full-width persisted charge table. Source cage links, full periods, qty/unit, days, tariff and amount remain visible. Invoice selector uses clean URL navigation to avoid nested component remount/search races; Invoicing remains active in the sidebar.
+- Drawer Tagihan actions link to the selected invoice on the new page. Removed duplicate charge managers from summary drawers and the unused back-navigation view. Existing print/confirmation behavior retained.
+- Full-table mode reuses native invoice-scoped export, authorized draft-only manual/edit/delete actions and recalculation. Source relationships eager-loaded; pagination stays on the full page.
+- Isolated invoice detail/structure/lock/navigation suites passed (28 tests / 280 assertions), including URL selection, invoice isolation, manual recalculation and access guards. Live selected-invoice navigation, switching, search and 1440/390/320px body fit passed without production billing writes. Assets, views and component/route caches deployed without process restart.
+- Remote push was rejected by automatic approval review because it bundles the earlier deferred compact invoice edit changes with the new tab. Deployment is complete; awaiting explicit approval to push the combined commit to main.

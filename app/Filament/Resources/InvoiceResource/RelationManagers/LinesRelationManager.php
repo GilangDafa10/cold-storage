@@ -27,6 +27,8 @@ class LinesRelationManager extends RelationManager
 {
     protected static bool $isLazy = false;
 
+    public bool $fullTable = false;
+
     protected static string $relationship = 'lines';
 
     protected static ?string $title = 'Baris Tagihan';
@@ -82,9 +84,21 @@ class LinesRelationManager extends RelationManager
             ->heading(null)
             ->description(fn () => $this->isInvoiceDraft() ? null : 'Invoice Terbit/Lunas — baris terkunci.')
             ->withoutRecordDrawer()
-            ->contentGrid(['default' => 1])
-            ->paginated(false)
-            ->columns([
+            ->contentGrid($this->fullTable ? null : ['default' => 1])
+            ->paginated($this->fullTable ? [25, 50, 100] : false)
+            ->searchPlaceholder('Cari cage atau layanan')
+            ->modifyQueryUsing(fn ($query) => $query->with(['cage', 'billingPeriod.cage', 'stockMovement.cage', 'handlingStockMovement.cage']))
+            ->columns($this->fullTable ? [
+                Tables\Columns\TextColumn::make('cage')->label('Cage')->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)->placeholder('—')->color('primary')->weight('semibold')
+                    ->action(function (InvoiceLine $record) { if ($cage = $record->sourceCage()) $this->dispatch('open-record-drawer', kind: 'cage', id: $cage->id); }),
+                Tables\Columns\TextColumn::make('deskripsi')->label('Layanan')->wrap()->searchable(['deskripsi', 'pallet_no', 'referensi', 'code']),
+                Tables\Columns\TextColumn::make('periode_awal')->label('Periode awal')->date('d/m/Y')->placeholder('—'),
+                Tables\Columns\TextColumn::make('periode_akhir')->label('Periode akhir')->date('d/m/Y')->placeholder('—'),
+                Tables\Columns\TextColumn::make('qty')->label('Qty')->numeric(2)->suffix(fn (InvoiceLine $record) => ' '.$record->satuan),
+                Tables\Columns\TextColumn::make('hari')->label('Hari')->placeholder('—'),
+                Tables\Columns\TextColumn::make('tarif')->label('Tarif')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
+                Tables\Columns\TextColumn::make('jumlah')->label('Jumlah')->weight('semibold')->color(fn ($state) => $state < 0 ? 'danger' : 'primary')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
+            ] : [
                 Tables\Columns\Layout\Stack::make([
                     Tables\Columns\ViewColumn::make('deskripsi')->view('filament.invoices.line-card'),
                 ]),
