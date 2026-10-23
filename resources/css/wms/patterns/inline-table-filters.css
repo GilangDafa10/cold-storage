@@ -47,3 +47,11 @@ body .kent-inline-table-filters .kent-inline-filter-reset {
     body .kent-inline-table-filters :is(.fi-input, .fi-select-input),
     body .kent-inline-table-filters .fi-fo-select .choices__inner { font-size: 16px; }
 }
+
+.kent-report-calendar .fi-dropdown-trigger,.kent-report-calendar-trigger { width:100%; }
+.kent-report-calendar-body { padding:16px; display:grid; gap:14px; }
+.kent-report-calendar-switch { display:flex; padding:4px; gap:4px; background:var(--wms-surface-muted); border-radius:24px; }
+.kent-report-calendar-switch button { flex:1; min-height:36px; border:0; border-radius:20px; color:var(--wms-muted); font:500 13px/20px var(--wms-font-body); }
+.kent-report-calendar-switch button[aria-pressed=true] { background:var(--wms-brand); color:#fff; }
+.kent-report-calendar-summary { color:var(--wms-muted); font:400 12px/20px var(--wms-font-body); }
+.kent-report-calendar-count { padding:1px 6px; border-radius:12px; background:var(--wms-selected); color:var(--wms-brand); }

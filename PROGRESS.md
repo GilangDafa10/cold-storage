@@ -3321,3 +3321,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Pick List column alignment
 - Centered every queue column heading and only Order, Cage, Dus and Status body cells; customer, destination and progress stay left aligned.
 - Frontend build and live computed alignment checks passed for all seven headers and cells. Assets deployed without restart.
+
+## 2026-10-23 — Single report calendar control
+- Combined existing date-range fields into one Kalender dropdown in report toolbars. Dari/Sampai segmented buttons switch the visible date input; selected bounds remain summarized inside and an active count appears on the trigger.
+- Retained original Filament date state paths/query rules and reset behavior, with accessible labels. Reports without date fields and Invoice toolbar are unchanged.
+- Built/deployed assets and cached Blade without restart. Live checks passed on stock/location, inbound, outbound and movement reports for calendar opening, boundary switching and close; date-filter update/reset and 390/320px layouts passed without JS errors.
