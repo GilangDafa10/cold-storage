@@ -3390,3 +3390,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Remove billing table heading
 - Removed “Daftar pelanggan” above the preview table, retaining the customer count at the right.
 - Blade cache compiled successfully and diff whitespace checks passed; deployed without restart.
+
+## 2026-10-23 — Joined billing readiness tabs and toolbar
+- Matched the inventory reference: rounded active readiness tabs connect directly to the shared filter/table surface; each status has a mint count badge scoped to month/customer/search.
+- Moved filters inside the table panel and removed the redundant customer-count heading strip. Existing summary cards and billing logic remain intact.
+- Vite build, Blade compilation and live browser checks passed: four counts, joined geometry, status/search/reset behavior and 1440/390/320px fit. Deployed without restart.

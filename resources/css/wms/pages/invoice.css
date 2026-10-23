@@ -130,3 +130,13 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { p
 
 .kent-billing-review-search input:focus { outline:none; box-shadow:none; --tw-ring-shadow:0 0 transparent; --tw-ring-offset-shadow:0 0 transparent; }
 .kent-billing-review-search:focus-within { border-color:var(--wms-brand); }
+
+/* Joined status tabs, filters and table, matching the inventory workbench. */
+.kent-billing-review-workbench { min-width:0; }
+.kent-billing-review-workbench .kent-billing-review-status { gap:0; overflow-x:auto; }
+.kent-billing-review-workbench .kent-billing-review-status button { display:flex; align-items:center; gap:10px; padding:16px 20px; min-height:64px; border:0; border-radius:22px 22px 0 0; }
+.kent-billing-review-workbench .kent-billing-review-status button[aria-pressed=true] { background:var(--wms-panel); color:var(--wms-brand); }
+.kent-billing-review-tab-count { display:inline-flex; align-items:center; justify-content:center; min-width:28px; padding:3px 9px; border-radius:999px; background:var(--wms-selected); color:var(--wms-brand); font-size:12px; }
+.kent-billing-review-workbench .kent-billing-review-panel { border:0; border-radius:0 22px 18px 18px; }
+.kent-billing-review-workbench .kent-billing-review-toolbar { padding:16px; }
+@media(max-width:639px) { .kent-billing-review-workbench .kent-billing-review-status button { padding:12px; min-height:52px; gap:7px; } .kent-billing-review-workbench .kent-billing-review-toolbar { padding:12px; } }

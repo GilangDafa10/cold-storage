@@ -12,6 +12,19 @@
                 <span>Perlu ditinjau</span><strong>{{ $this->summaryRows->filter(fn ($r) => count(\App\Filament\Pages\LaporanJatuhTempoPeriode::previewNotices($r['preview'])) > 0)->count() }}</strong><small>pelanggan</small>
             </button>
         </section>
+        <div class="kent-billing-review-workbench">
+        <nav class="kent-billing-review-status" aria-label="Filter kesiapan tagihan">
+            @foreach(['all' => 'Semua', 'ready' => 'Siap diproses', 'issue' => 'Perlu ditinjau', 'existing' => 'Sudah ada invoice'] as $value => $label)
+                <?php $count = $this->summaryRows->filter(fn ($r) => match ($value) {
+                    'ready' => blank($r['preview']['blocked']) && count($r['preview']['lines']) > 0,
+                    'issue' => filled($r['preview']['blocked']) || count($r['preview']['warnings']) > 0,
+                    'existing' => $r['invoice'] !== null,
+                    default => true,
+                })->count(); ?>
+                <button type="button" wire:click="$set('previewStatus', '{{ $value }}')" aria-pressed="{{ $previewStatus === $value ? 'true' : 'false' }}"><span>{{ $label }}</span><span class="kent-billing-review-tab-count">{{ $count }}</span></button>
+            @endforeach
+        </nav>
+        <section class="kent-billing-review-panel" data-testid="pratinjau-rows">
         <div class="kent-billing-review-toolbar">
             <div class="kent-billing-review-select"><select wire:model.live="bulan" aria-label="Bulan tagihan">@foreach($this->bulanOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select><x-heroicon-m-chevron-down aria-hidden="true" /></div>
             <label class="kent-billing-review-search"><x-heroicon-o-magnifying-glass /><input type="search" wire:model.live.debounce.350ms="previewSearch" placeholder="Cari pelanggan atau kode…" aria-label="Cari pelanggan atau kode" /></label>
@@ -19,13 +32,7 @@
             <x-filament::button class="kent-billing-review-reset" color="gray" outlined icon="heroicon-o-arrow-path" wire:click="resetPreviewFilters">Reset</x-filament::button>
         </div>
         @error('bulan')<p class="wms-floor-error" role="alert">{{ $message }}</p>@enderror
-        <nav class="kent-billing-review-status" aria-label="Filter kesiapan tagihan">
-            @foreach(['all' => 'Semua', 'ready' => 'Siap diproses', 'issue' => 'Perlu ditinjau', 'existing' => 'Sudah ada invoice'] as $value => $label)
-                <button type="button" wire:click="$set('previewStatus', '{{ $value }}')" aria-pressed="{{ $previewStatus === $value ? 'true' : 'false' }}">{{ $label }}</button>
-            @endforeach
-        </nav>
-        <section class="kent-billing-review-panel" data-testid="pratinjau-rows">
-            <div class="kent-billing-review-panel-heading"><span style="margin-inline-start:auto">{{ $this->visibleRows->count() }} pelanggan</span></div>
+
             <div class="kent-billing-review-scroll"><table class="kent-billing-review-table"><caption class="sr-only">Pratinjau tagihan pelanggan untuk {{ \Illuminate\Support\Carbon::parse($bulan)->translatedFormat('F Y') }}</caption>
                 <thead><tr><th>Pelanggan</th><th>Status</th><th>Baris baru</th><th>Perkiraan baru</th><th>Catatan</th><th><span class="sr-only">Rincian</span></th></tr></thead><tbody>
                 @forelse($this->visibleRows as $row)
@@ -41,6 +48,7 @@
                 </tbody></table></div>
             <p class="kent-billing-review-footnote">Nilai baris baru tidak mencakup nilai invoice yang sudah ada. Generate hanya untuk bulan yang sudah berakhir, berurutan dari bulan sebelumnya.</p>
         </section>
+        </div>
     </div>
     <div x-data="{}" x-on:modal-closed.window="if ($event.detail.id === 'billing-customer-preview') $wire.closeCustomerPreview()">
         <x-filament::modal id="billing-customer-preview" slide-over width="xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer wms-inbound-detail-drawer kent-inbound-hybrid kent-billing-review-drawer'])">
