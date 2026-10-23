@@ -209,6 +209,11 @@ class KentTable extends Table
                     $footer[] = $action;
                 }
 
+                if ($record instanceof Invoice) {
+                    $footer[] = Action::make('invoiceCharges')->label('Tagihan')->color('primary')
+                        ->icon('heroicon-o-list-bullet')
+                        ->alpineClickHandler('$dispatch("invoice-section", { id: '.(int) $record->id.' })');
+                }
                 return $footer;
             });
 

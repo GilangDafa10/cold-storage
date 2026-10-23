@@ -11,6 +11,8 @@ use App\Models\Invoice;
 use App\Support\LocationCode;
 use App\UserRole;
 use Filament\Infolists\Components\Livewire;
+use Filament\Infolists\Components\Group;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
@@ -62,6 +64,12 @@ class RecordDrawerContent
         }
         if ($record instanceof Invoice) {
             return $infolist->schema([
+                Group::make()->columnSpanFull()->extraAttributes([
+                    'class' => 'kent-invoice-steps',
+                    'x-data' => '{ invoiceStep: "summary" }',
+                    'x-on:invoice-section.window' => 'if ($event.detail.id === '.(int) $record->id.') { invoiceStep = "charges"; $el.closest(".fi-modal-content").scrollTop = 0; }',
+                ])->schema([
+                Group::make()->columnSpanFull()->extraAttributes(['x-show' => 'invoiceStep === "summary"', 'class' => 'kent-invoice-step-summary'])->schema([
                 Section::make('Ringkasan invoice')->extraAttributes(['class' => 'kent-invoice-summary-section'])->columns(['default' => 1, 'sm' => 2])->schema([
                     TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
                     TextEntry::make('no')->label('No. Invoice'),
@@ -79,12 +87,14 @@ class RecordDrawerContent
                     fn ($name, $label) => TextEntry::make($name)->label($label)->formatStateUsing(fn ($state) => 'Rp '.number_format((float) $state, 0, ',', '.')),
                     ['subtotal', 'diskon', 'ppn', 'total'], ['Subtotal', 'Diskon', 'PPN', 'Total']
                 )),
-                Section::make('Baris tagihan')->icon('heroicon-o-document-currency-dollar')->collapsible()->collapsed()
-                    ->schema([
+                ]),
+                Group::make()->columnSpanFull()->extraAttributes(['x-show' => 'invoiceStep === "charges"', 'x-cloak' => '', 'class' => 'kent-invoice-step-charges'])->schema([
+                    ViewEntry::make('charge_navigation')->view('filament.invoices.charge-navigation')->columnSpanFull(),
                         Livewire::make(InvoiceResource\RelationManagers\LinesRelationManager::class, fn (Invoice $record): array => [
                             'ownerRecord' => $record, 'pageClass' => InvoiceResource\Pages\EditInvoice::class,
                         ])->key(fn (Invoice $record): string => 'invoice-drawer-lines-'.$record->id),
-                    ]),
+                ]),
+                ]),
             ]);
         }
 

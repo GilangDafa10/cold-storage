@@ -3441,3 +3441,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Details expand per charge, with five charges per page by default, reducing vertical scanning. Native export and authorized create/edit/delete actions retained; financial values unchanged.
 - Lihat Invoice in receivables now opens the existing invoice print/document route in a new tab, retaining the established company-identity confirmation, instead of dispatching another identical record drawer.
 - Isolated structure/lock suites passed (17 tests / 195 assertions, including the grid-render regression assertion); live DOM checks confirmed no table ancestor, details expansion, card/drawer fit at 1440/390/320px and the invoice document URL/target. Built assets and Blade deployed without restart; no live billing writes.
+
+## 2026-10-23 — Approved invoice concept one: continue inside the same drawer
+- Split invoice infolists into summary and charge steps inside the same drawer. Tagihan footer action opens the charges; Kembali ke ringkasan restores the summary and resets scroll. Report footer keeps Lihat Invoice / Tagihan / Tutup; existing authorized edit actions remain available where previously present.
+- Removed charge pagination, retaining compact expandable per-line calculations and all native export/draft adjustment permissions. The document action stays separate from drawer navigation and retains company-identity confirmation.
+- Isolated structure, lock and record-navigation suites passed (22 tests / 236 assertions). Live checks passed from receivables and invoice lists: summary/charges/back, no pagination, close and 1440/390/320px fit. PHP syntax, Vite build and Blade compilation passed. Deployed without restart or billing writes.

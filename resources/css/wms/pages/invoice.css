@@ -202,3 +202,12 @@ body .fi-modal-window .kent-invoice-summary-section .fi-in-entry-wrp > .grid { r
 .kent-invoice-charge-details summary { color:var(--wms-brand); font:500 12px/20px var(--wms-font-body); cursor:pointer; }
 .fi-ta:has(.kent-invoice-charge-card) .fi-ta-record { min-width:0; }
 .fi-ta:has(.kent-invoice-charge-card) .fi-ta-col { min-width:0; width:100%; }
+
+.kent-invoice-steps,.kent-invoice-step-summary,.kent-invoice-step-charges { min-width:0; }
+.kent-invoice-charge-navigation button { display:inline-flex; align-items:center; gap:7px; min-height:36px; color:var(--wms-brand); font:500 12px/20px var(--wms-font-body); }
+.kent-invoice-charge-navigation button svg { width:16px; height:16px; }
+.kent-invoice-charge-navigation h3 { display:flex; justify-content:space-between; gap:12px; margin:8px 0 0; font:600 14px/22px var(--wms-font-body); }
+.kent-invoice-charge-navigation h3 span { color:var(--wms-muted); font:400 12px/22px var(--wms-font-body); }
+.kent-invoice-charge-card { text-align:left; }
+.kent-invoice-step-charges .fi-ta-content-grid { padding:0; }
+.kent-invoice-step-charges .fi-ta-header { padding:0 0 10px; }

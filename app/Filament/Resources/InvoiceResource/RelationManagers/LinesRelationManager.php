@@ -83,7 +83,7 @@ class LinesRelationManager extends RelationManager
             ->description(fn () => $this->isInvoiceDraft() ? null : 'Invoice Terbit/Lunas — baris terkunci.')
             ->withoutRecordDrawer()
             ->contentGrid(['default' => 1])
-            ->paginated([5, 10, 25])->defaultPaginationPageOption(5)
+            ->paginated(false)
             ->columns([
                 Tables\Columns\Layout\Stack::make([
                     Tables\Columns\ViewColumn::make('deskripsi')->view('filament.invoices.line-card'),

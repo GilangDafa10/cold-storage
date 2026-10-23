@@ -60,13 +60,29 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
             ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'])
             ->modalHeading(fn (?Model $record): string => (string) ($record?->no ?? $record?->cage_id ?? 'Detail'))
-            ->modalSubmitAction(false)->modalCancelAction(fn ($action) => $this->kind === 'cage' ? false : $action->label('Tutup'))
+            ->modalSubmitAction(false)->modalCancelAction(fn ($action) => $this->kind === 'cage' ? false : $action->label('Tutup')->color('primary'))
             ->infolist(fn (Infolist $infolist, Model $record): Infolist => RecordDrawerContent::infolist($infolist, $record))
             ->extraModalFooterActions(function (): array {
                 $resource = RecordDrawerContent::resource($this->kind);
                 $record = $this->drawerRecord();
                 if ($record && $this->kind === 'cage') {
                     return $resource::canView($record) ? CageResource::drawerActions($record) : [];
+                }
+                if ($record instanceof \App\Models\Invoice) {
+                    $actions = [
+                        Action::make('invoiceDocument')->label('Lihat Invoice')->color('info')->icon('heroicon-o-document-text')
+                            ->url(route('invoices.print', $record))->openUrlInNewTab()
+                            ->requiresConfirmation(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete())
+                            ->modalHeading(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete() ? \App\Filament\Support\CompanyIdentityWarning::modalHeading() : null)
+                            ->modalDescription(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete() ? \App\Filament\Support\CompanyIdentityWarning::modalDescription() : null)
+                            ->modalSubmitActionLabel('Tetap Cetak'),
+                        Action::make('invoiceCharges')->label('Tagihan')->color('primary')->icon('heroicon-o-list-bullet')
+                            ->alpineClickHandler('$dispatch("invoice-section", { id: '.(int) $record->id.' })'),
+                    ];
+                    if ($resource::canEdit($record)) {
+                        $actions[] = DrawerEdit::configure(EditAction::make('edit')->record($record), $resource);
+                    }
+                    return $actions;
                 }
                 if (! $record || ! $resource::canEdit($record)) {
                     return [];
