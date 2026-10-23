@@ -140,3 +140,7 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { p
 .kent-billing-review-workbench .kent-billing-review-panel { border:0; border-radius:0 22px 18px 18px; }
 .kent-billing-review-workbench .kent-billing-review-toolbar { padding:16px; }
 @media(max-width:639px) { .kent-billing-review-workbench .kent-billing-review-status button { padding:12px; min-height:52px; gap:7px; } .kent-billing-review-workbench .kent-billing-review-toolbar { padding:12px; } }
+
+.kent-billing-review-clickable { cursor:pointer; }
+.kent-billing-review-clickable:hover { background:var(--wms-selected); }
+.kent-billing-review-clickable:focus-visible { outline:2px solid var(--wms-brand); outline-offset:-2px; background:var(--wms-selected); }

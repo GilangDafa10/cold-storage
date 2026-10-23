@@ -34,17 +34,16 @@
         @error('bulan')<p class="wms-floor-error" role="alert">{{ $message }}</p>@enderror
 
             <div class="kent-billing-review-scroll"><table class="kent-billing-review-table"><caption class="sr-only">Pratinjau tagihan pelanggan untuk {{ \Illuminate\Support\Carbon::parse($bulan)->translatedFormat('F Y') }}</caption>
-                <thead><tr><th>Pelanggan</th><th>Status</th><th>Baris baru</th><th>Perkiraan baru</th><th>Catatan</th><th><span class="sr-only">Rincian</span></th></tr></thead><tbody>
+                <thead><tr><th>Pelanggan</th><th>Status</th><th>Baris baru</th><th>Perkiraan baru</th><th>Catatan</th></tr></thead><tbody>
                 @forelse($this->visibleRows as $row)
                     <?php $notices = \App\Filament\Pages\LaporanJatuhTempoPeriode::previewNotices($row['preview']); ?>
-                    <tr wire:key="billing-review-{{ $row['customer']->id }}">
+                    <tr wire:key="billing-review-{{ $row['customer']->id }}" class="kent-billing-review-clickable" wire:click="openCustomerPreview({{ $row['customer']->id }})" tabindex="0" wire:keydown.enter.prevent="openCustomerPreview({{ $row['customer']->id }})" wire:keydown.space.prevent="openCustomerPreview({{ $row['customer']->id }})" aria-label="Lihat rincian tagihan {{ $row['customer']->nama }}">
                         <td><strong>{{ $row['customer']->nama }}</strong><small>{{ $row['customer']->kode }}</small></td>
                         <td><x-filament::badge :color="\App\Filament\Pages\LaporanJatuhTempoPeriode::statusColor($row['status'])">{{ \App\Filament\Pages\LaporanJatuhTempoPeriode::statusLabel($row['status']) }}</x-filament::badge></td>
                         <td>{{ count($row['preview']['lines']) }}</td><td class="kent-billing-review-amount">Rp {{ number_format($row['preview']['total'], 0, ',', '.') }}</td>
                         <td class="kent-billing-review-note">@if($notices)<span>{{ $notices[0] }}</span>@if(count($notices) > 1)<small>+{{ count($notices) - 1 }} catatan lain</small>@endif @elseif($row['invoice'])<span>{{ $row['invoice']->no }} · {{ ucfirst($row['invoice']->status) }}</span>@else<span>{{ count($row['preview']['lines']) ? 'Tidak ada kendala' : 'Tidak ada baris tagihan baru' }}</span>@endif</td>
-                        <td><button type="button" class="kent-billing-review-open" wire:click="openCustomerPreview({{ $row['customer']->id }})" wire:loading.attr="disabled">Lihat rincian <x-heroicon-o-arrow-right /></button></td>
                     </tr>
-                @empty<tr><td colspan="6" class="kent-billing-review-empty">Tidak ada pelanggan sesuai pilihan. Periksa filter atau tarif pelanggan.</td></tr>@endforelse
+                @empty<tr><td colspan="5" class="kent-billing-review-empty">Tidak ada pelanggan sesuai pilihan. Periksa filter atau tarif pelanggan.</td></tr>@endforelse
                 </tbody></table></div>
             <p class="kent-billing-review-footnote">Nilai baris baru tidak mencakup nilai invoice yang sudah ada. Generate hanya untuk bulan yang sudah berakhir, berurutan dari bulan sebelumnya.</p>
         </section>

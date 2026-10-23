@@ -3395,3 +3395,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Matched the inventory reference: rounded active readiness tabs connect directly to the shared filter/table surface; each status has a mint count badge scoped to month/customer/search.
 - Moved filters inside the table panel and removed the redundant customer-count heading strip. Existing summary cards and billing logic remain intact.
 - Vite build, Blade compilation and live browser checks passed: four counts, joined geometry, status/search/reset behavior and 1440/390/320px fit. Deployed without restart.
+
+## 2026-10-23 — Open billing details from the whole row
+- Removed the Lihat rincian action column and made customer rows open the existing validated detail drawer on click, Enter or Space. Added hover and keyboard-focus cues; empty state spans the remaining five columns.
+- Vite build, Blade compilation and live checks passed: five columns, no detail buttons, and row click/Enter/Space all open the drawer. Assets deployed without restart; no billing data modified.
