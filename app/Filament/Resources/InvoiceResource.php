@@ -91,13 +91,21 @@ class InvoiceResource extends Resource
         return $opsi;
     }
 
+    protected static function invoiceHelp(string $name, string $heading, string|\Closure $description): Forms\Components\Actions\Action
+    {
+        return Forms\Components\Actions\Action::make('info_'.$name)
+            ->label('Info '.$heading)->icon('heroicon-o-information-circle')->iconButton()->color('gray')
+            ->modalHeading($heading)->modalDescription($description)
+            ->modalSubmitAction(false)->modalCancelActionLabel('Tutup');
+    }
+
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
                 Forms\Components\Section::make('Identitas invoice')
                     ->columnSpanFull()
-                    ->description('Nomor tagihan dan pelanggan yang ditagih.')
+                    ->headerActions([static::invoiceHelp('invoiceIdentity', 'Identitas invoice', 'Nomor tagihan dan pelanggan yang ditagih.')])
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         Forms\Components\Placeholder::make('no')
@@ -119,7 +127,7 @@ class InvoiceResource extends Resource
                     ]),
                 Forms\Components\Section::make('Periode & jatuh tempo')
                     ->columnSpanFull()
-                    ->description('Periode pencatatan dan batas waktu pembayaran.')
+                    ->headerActions([static::invoiceHelp('invoicePeriod', 'Periode & jatuh tempo', 'Periode pencatatan dan batas waktu pembayaran.')])
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         Forms\Components\DatePicker::make('periode_awal')
@@ -138,11 +146,11 @@ class InvoiceResource extends Resource
                         // Invoice::umurPiutangHari()), TIDAK PERNAH lagi negatif.
                         Forms\Components\DatePicker::make('jatuh_tempo')
                             ->label('Tanggal Jatuh Tempo')
-                            ->helperText('Dipakai Laporan Piutang untuk hitung umur piutang. Default sama dengan Periode Akhir, bisa diubah kalau kesepakatan pembayaran dengan pelanggan ini beda.'),
+                            ->hintAction(static::invoiceHelp('dueDate', 'Tanggal jatuh tempo', 'Dipakai Laporan Piutang untuk hitung umur piutang. Default sama dengan Periode Akhir, bisa diubah kalau kesepakatan pembayaran dengan pelanggan ini beda.')),
                     ]),
                 Forms\Components\Section::make('Ringkasan tagihan')
                     ->columnSpanFull()
-                    ->description('Diskon dan pengaturan PPN pada Draft langsung memperbarui perhitungan. Status dan tanggal disimpan melalui tombol Simpan.')
+                    ->headerActions([static::invoiceHelp('invoiceSummary', 'Ringkasan tagihan', 'Diskon dan pengaturan PPN pada Draft langsung memperbarui perhitungan. Status dan tanggal disimpan melalui tombol Simpan.')])
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         // Review #1 T-6: Subtotal dulu tidak ditampilkan -- read-only
@@ -164,7 +172,7 @@ class InvoiceResource extends Resource
                             ->numeric()
                             ->minValue(0)
                             ->default(0)
-                            ->helperText('Nominal Rupiah, dikurangkan dari subtotal. Kosongkan bila tidak ada diskon.')
+                            ->hintAction(static::invoiceHelp('discount', 'Diskon', 'Nominal Rupiah, dikurangkan dari subtotal. Kosongkan bila tidak ada diskon.'))
                             ->live()
                             // Revisi C1: diskon hanya bisa diubah saat Draft (UI + sisi simpan).
                             ->disabled(fn (?Invoice $record) => $record && ! $record->isDraft())
@@ -183,7 +191,7 @@ class InvoiceResource extends Resource
                         // sendiri kalau barisnya berubah (tidak terpengaruh Pengaturan).
                         Forms\Components\Toggle::make('ppn_auto')
                             ->label('Hitung PPN otomatis')
-                            ->helperText('Matikan untuk invoice tanpa PPN atau PPN manual (hanya bisa saat Draft).')
+                            ->hintAction(static::invoiceHelp('autoTax', 'PPN otomatis', 'Matikan untuk invoice tanpa PPN atau PPN manual (hanya bisa saat Draft).'))
                             ->disabled(fn (?Invoice $record) => $record && $record->status !== 'draft')
                             ->live()
                             ->afterStateUpdated(function (?Invoice $record, $state, Set $set) {
@@ -201,9 +209,9 @@ class InvoiceResource extends Resource
                             ->label('PPN (Rp)')
                             ->numeric()
                             ->default(0)
-                            ->helperText(fn (?Invoice $record) => $record?->ppn_auto
+                            ->hintAction(static::invoiceHelp('tax', 'PPN', fn (?Invoice $record) => $record?->ppn_auto
                                 ? 'Otomatis: '.number_format((float) $record->ppn_rate, 2, ',', '.').'% x DPP Nilai Lain ('.$record->dpp_numerator.'/'.$record->dpp_denominator.' x (subtotal - diskon)), dibulatkan rupiah penuh.'
-                                : 'PPN manual. Kosongkan (0) bila invoice tidak dikenakan PPN.')
+                                : 'PPN manual. Kosongkan (0) bila invoice tidak dikenakan PPN.'))
                             ->disabled(fn (?Invoice $record) => $record && ($record->ppn_auto || $record->status !== 'draft'))
                             ->dehydrated(false)
                             ->live()
@@ -220,7 +228,7 @@ class InvoiceResource extends Resource
                     ]),
                 Forms\Components\Section::make('Status invoice')
                     ->columnSpanFull()
-                    ->description('Kelola status sesuai hak akses dan tahap penagihan.')
+                    ->headerActions([static::invoiceHelp('invoiceStatus', 'Status invoice', 'Kelola status sesuai hak akses dan tahap penagihan.')])
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         // Revisi C1: hanya transisi yang sah -- maju satu langkah;
@@ -232,9 +240,9 @@ class InvoiceResource extends Resource
                                 ? $record->statusOptionsFor(auth()->user())
                                 : ['draft' => 'Draft'])
                             ->disabled(fn (?Invoice $record) => $record?->isDraft() && ! (auth()->user()?->role?->canIssueInvoice() ?? false))
-                            ->helperText(fn (?Invoice $record) => $record?->isDraft()
+                            ->hintAction(static::invoiceHelp('status', 'Status invoice', fn (?Invoice $record) => $record?->isDraft()
                                 ? 'Admin dapat menyiapkan Draft. Penerbitan invoice hanya oleh Supervisor.'
-                                : 'Invoice sudah Terbit/Lunas: baris & diskon terkunci. Membuka kembali (mundur) hanya oleh Supervisor.')
+                                : 'Invoice sudah Terbit/Lunas: baris & diskon terkunci. Membuka kembali (mundur) hanya oleh Supervisor.'))
                             ->required(),
                     ]),
             ]);

@@ -241,3 +241,8 @@ body .fi-modal .kent-invoice-detail-drawer .fi-modal-content { padding:14px 16px
 body .fi-modal .kent-invoice-detail-drawer .fi-modal-footer { padding:10px 14px; }
 body .fi-modal .kent-invoice-detail-drawer .fi-modal-footer-actions>.kent-invoice-delete { flex:0 0 40px; width:40px; min-width:40px; padding:10px; background:#b64742; color:#fff; border-radius:12px; }
 body .fi-modal .kent-invoice-detail-drawer .kent-invoice-delete svg { display:block; width:18px; height:18px; color:inherit; }
+
+body .fi-modal .kent-invoice-edit-drawer .fi-section > .fi-section-header { min-height:44px; padding:9px 12px; }
+body .fi-modal .kent-invoice-edit-drawer .fi-section-header-heading { font-weight:600; }
+body .fi-modal .kent-invoice-edit-drawer .fi-section > .fi-section-content-ctn > .fi-section-content { padding:12px; }
+body .fi-modal .kent-invoice-edit-drawer .fi-fo-component-ctn { gap:14px; }

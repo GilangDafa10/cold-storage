@@ -3456,3 +3456,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Added a scoped 480px mint-header invoice detail variant to list/report/shared record drawers. Print/document uses warning yellow, edit primary green, charges info blue. Removed footer Tutup for invoices (header close remains) and added a compact red trash action with existing delete authorization, server-side policy recheck and native confirmation.
 - Table deletion uses GuardedDelete for friendly foreign-key failures; no policy or billing rules relaxed.
 - Isolated drawer/lock tests passed (14 tests / 136 assertions), including Supervisor/Admin delete visibility and confirmation. Live checks passed for mint header, no Tutup, colored actions, trash confirmation only, and 1440/390/320px fit. No invoices deleted; assets deployed without restart.
+
+## 2026-10-23 — Compact invoice editing with click-to-open help
+- Moved invoice form section descriptions and field helper paragraphs into labeled information-icon actions. Clicking an icon opens the original context (including record-specific tax/status help); no permanent explanatory paragraphs clutter the form.
+- Invoice edit drawers now reuse the same mint header, width and compact spacing as invoice detail, with tighter section headers/content. Existing live draft adjustments, status permissions and save behavior unchanged.
+- PHP syntax, Vite build and isolated drawer/lock suites passed (14 tests / 136 assertions). Live checks passed for matching mint headers, absent permanent helper/description elements, click-to-open due-date explanation and 1440/390/320px fit. No live edits saved; assets deployed without restart.
