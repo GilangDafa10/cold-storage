@@ -3365,3 +3365,10 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 
 ## 2026-10-23 — Green e-Faktur export action
 - Changed the e-Faktur header button to primary green, matching Invoice. PHP syntax and live matching background/white-text checks passed. No export ran and no invoice data changed.
+
+## 2026-10-23 — Approved billing review table with Inbound-style drawer
+- Replaced tall customer preview cards with concept-one compact table: customer/code, status, new line count, new estimated total, concise notes and Lihat rincian. Added customer/code search, readiness tabs and a compact overview while preserving month/customer filters and the existing preview calculator.
+- Added a locked selected customer and validated drawer-opening action restricted to visible, rate-backed previews. Filtering clears stale selection. Drawer follows Inbound floating 560px geometry, mint header, sticky footer, totals and shared responsive billing-line details.
+- Separated existing invoice references/amounts from new estimates. Deduplicated blocker/warning text, and correctly surfaces gate-out blockers as Tertahan instead of no-charge/ready status. No generation/calculation rules changed. Existing invoice action opens the established invoice drawer; eligible new previews link to the existing creation workflow without creating anything automatically.
+- Validation: 15 preview tests / 45 assertions and 27 generation/gate-out tests / 107 assertions passed in isolated SQLite; all seven frontend suites passed. Live checks passed for review table, 560px mint drawer, unique notices, search/reset/status filters, close and body/drawer fit at desktop/390/320px. Actual page content and long table scroll stay bounded; no invoices or billing cursors modified.
+- Built assets and cached Blade deployed without restarting PHP-FPM.

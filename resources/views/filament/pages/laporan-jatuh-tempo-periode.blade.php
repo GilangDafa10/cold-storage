@@ -1,45 +1,56 @@
 <x-filament-panels::page>
     <x-invoicing-tabs active="jatuh-tempo-periode" />
-    <section class="wms-workspace-panel wms-invoice-stack">
-        <div class="wms-invoice-heading">
-            <div><p class="wms-invoice-eyebrow">Pratinjau tanpa menyimpan</p><h2 class="wms-invoice-title">Pratinjau Tagihan — {{ \Illuminate\Support\Carbon::parse($bulan)->translatedFormat('F Y') }}</h2><p class="wms-invoice-note">Tinjau perkiraan baris baru dan kendala penagihan setiap pelanggan.</p></div>
-            <div><p class="wms-invoice-note">Total perkiraan baris baru</p><p class="wms-invoice-amount">Rp {{ number_format($this->totalPerkiraan(), 0, ',', '.') }}</p></div>
+    <div class="kent-billing-review">
+        <div class="kent-billing-review-toolbar">
+            <select wire:model.live="bulan" aria-label="Bulan tagihan">@foreach($this->bulanOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>
+            <label class="kent-billing-review-search"><x-heroicon-o-magnifying-glass /><input type="search" wire:model.live.debounce.350ms="previewSearch" placeholder="Cari pelanggan atau kode…" aria-label="Cari pelanggan atau kode" /></label>
+            <select wire:model.live="customerId" aria-label="Pelanggan"><option value="">Semua pelanggan</option>@foreach($this->customers as $customer)<option value="{{ $customer->id }}">{{ $customer->nama }}</option>@endforeach</select>
+            <x-filament::button color="gray" outlined icon="heroicon-o-arrow-path" wire:click="resetPreviewFilters">Reset</x-filament::button>
         </div>
-        <div class="wms-workspace-toolbar kent-billing-preview-filters">
-            <div class="wms-workspace-label"><label for="invoice-preview-month">Bulan Tagihan</label><select id="invoice-preview-month" wire:model.live="bulan" class="wms-workspace-control">@foreach ($this->bulanOptions as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></div>
-            <div class="wms-workspace-label"><label for="invoice-preview-customer">Pelanggan</label><select id="invoice-preview-customer" wire:model.live="customerId" class="wms-workspace-control"><option value="">Semua pelanggan</option>@foreach ($this->customers as $customer)<option value="{{ $customer->id }}">{{ $customer->kode }} — {{ $customer->nama }}</option>@endforeach</select></div>
-            <x-filament::button color="gray" icon="heroicon-o-arrow-path" wire:click="resetPreviewFilters" wire:loading.attr="disabled">Reset</x-filament::button>
-        </div>
-        <p class="wms-invoice-note">Tidak ada data yang disimpan. Generate hanya untuk bulan yang sudah berakhir, berurutan dari bulan sebelumnya. Angka di sini mencakup baris baru, bukan keseluruhan nilai invoice yang sudah ada.</p>
-    </section>
-    @if ($this->rows->isEmpty())
-        <section class="wms-invoice-empty"><x-heroicon-o-document-text /><h2 class="wms-invoice-title">Belum ada customer dengan tarif.</h2><p class="wms-invoice-note">Periksa tarif pelanggan pada Master Data agar tagihan dapat dipratinjau.</p></section>
-    @else
-        <div class="wms-billing-rows" data-testid="pratinjau-rows">
-            @foreach ($this->rows as $row)
-                @php($p = $row['preview'])
-                <section wire:key="row-{{ $row['customer']->id }}" class="wms-workspace-panel wms-invoice-stack">
-                    <div class="wms-invoice-heading">
-                        <div><p class="wms-invoice-eyebrow">{{ $row['customer']->kode }}</p><h2 class="wms-invoice-title">{{ $row['customer']->nama }}</h2></div>
-                        <x-filament::badge :color="\App\Filament\Pages\LaporanJatuhTempoPeriode::statusColor($row['status'])">{{ \App\Filament\Pages\LaporanJatuhTempoPeriode::statusLabel($row['status']) }}</x-filament::badge>
-                    </div>
-                    @if ($row['invoice'])
-                        <div class="wms-invoice-heading"><p class="wms-invoice-note">Invoice bulan ini: {{ $row['invoice']->no }} ({{ ucfirst($row['invoice']->status) }})</p><x-filament::button x-on:click="$dispatch('open-record-drawer', { kind: 'invoice', id: {{ $row['invoice']->id }} })" color="gray" outlined>Buka invoice</x-filament::button></div>
-                    @endif
-                    @if ($p['blocked'])
-                        <div @class(['wms-invoice-notice', 'wms-invoice-blocked' => $row['status'] === 'diblokir']) role="status"><x-heroicon-o-exclamation-triangle /><p>{{ $p['blocked'] }}</p></div>
-                    @endif
-                    @foreach ($p['warnings'] as $warning)
-                        <div class="wms-invoice-notice" role="status"><x-heroicon-o-exclamation-triangle /><p>{{ $warning }}</p></div>
-                    @endforeach
-                    <dl class="wms-invoice-totals"><div><dt>Subtotal baru</dt><dd>Rp {{ number_format($p['subtotal'], 0, ',', '.') }}</dd></div><div><dt>PPN perkiraan</dt><dd>Rp {{ number_format($p['ppn'], 0, ',', '.') }}</dd></div><div><dt>Total perkiraan</dt><dd>Rp {{ number_format($p['total'], 0, ',', '.') }}</dd></div></dl>
-                    @if (count($p['lines']) > 0)
-                        <details><summary class="wms-invoice-summary">{{ count($p['lines']) }} baris · subtotal Rp {{ number_format($p['subtotal'], 0, ',', '.') }} · PPN Rp {{ number_format($p['ppn'], 0, ',', '.') }}</summary><div class="wms-invoice-stack">@include('filament.partials.invoice-preview-lines', ['lines' => $p['lines']])</div></details>
-                    @else
-                        <p class="wms-invoice-note">Tidak ada baris tagihan baru untuk pilihan ini.</p>
-                    @endif
-                </section>
+        @error('bulan')<p class="wms-floor-error" role="alert">{{ $message }}</p>@enderror
+        <section class="kent-billing-review-overview" aria-label="Ringkasan pratinjau">
+            <div><span>Perkiraan baris baru</span><strong>Rp {{ number_format($this->visibleRows->sum(fn ($r) => $r['preview']['total']), 0, ',', '.') }}</strong></div>
+            <p><b>{{ $this->visibleRows->filter(fn ($r) => blank($r['preview']['blocked']) && count($r['preview']['lines']) > 0)->count() }}</b> siap diproses</p>
+            <p><b>{{ $this->visibleRows->filter(fn ($r) => count(\App\Filament\Pages\LaporanJatuhTempoPeriode::previewNotices($r['preview'])) > 0)->count() }}</b> perlu ditinjau</p>
+            <small>Pratinjau tanpa menyimpan</small>
+        </section>
+        <nav class="kent-billing-review-status" aria-label="Filter kesiapan tagihan">
+            @foreach(['all' => 'Semua', 'ready' => 'Siap diproses', 'issue' => 'Perlu ditinjau', 'existing' => 'Sudah ada invoice'] as $value => $label)
+                <button type="button" wire:click="$set('previewStatus', '{{ $value }}')" aria-pressed="{{ $previewStatus === $value ? 'true' : 'false' }}">{{ $label }}</button>
             @endforeach
-        </div>
-    @endif
+        </nav>
+        <section class="kent-billing-review-panel" data-testid="pratinjau-rows">
+            <div class="kent-billing-review-panel-heading"><h2>Daftar pelanggan</h2><span>{{ $this->visibleRows->count() }} pelanggan</span></div>
+            <div class="kent-billing-review-scroll"><table class="kent-billing-review-table"><caption class="sr-only">Pratinjau tagihan pelanggan untuk {{ \Illuminate\Support\Carbon::parse($bulan)->translatedFormat('F Y') }}</caption>
+                <thead><tr><th>Pelanggan</th><th>Status</th><th>Baris baru</th><th>Perkiraan baru</th><th>Catatan</th><th><span class="sr-only">Rincian</span></th></tr></thead><tbody>
+                @forelse($this->visibleRows as $row)
+                    <?php $notices = \App\Filament\Pages\LaporanJatuhTempoPeriode::previewNotices($row['preview']); ?>
+                    <tr wire:key="billing-review-{{ $row['customer']->id }}">
+                        <td><strong>{{ $row['customer']->nama }}</strong><small>{{ $row['customer']->kode }}</small></td>
+                        <td><x-filament::badge :color="\App\Filament\Pages\LaporanJatuhTempoPeriode::statusColor($row['status'])">{{ \App\Filament\Pages\LaporanJatuhTempoPeriode::statusLabel($row['status']) }}</x-filament::badge></td>
+                        <td>{{ count($row['preview']['lines']) }}</td><td class="kent-billing-review-amount">Rp {{ number_format($row['preview']['total'], 0, ',', '.') }}</td>
+                        <td class="kent-billing-review-note">@if($notices)<span>{{ $notices[0] }}</span>@if(count($notices) > 1)<small>+{{ count($notices) - 1 }} catatan lain</small>@endif @elseif($row['invoice'])<span>{{ $row['invoice']->no }} · {{ ucfirst($row['invoice']->status) }}</span>@else<span>{{ count($row['preview']['lines']) ? 'Tidak ada kendala' : 'Tidak ada baris tagihan baru' }}</span>@endif</td>
+                        <td><button type="button" class="kent-billing-review-open" wire:click="openCustomerPreview({{ $row['customer']->id }})" wire:loading.attr="disabled">Lihat rincian <x-heroicon-o-arrow-right /></button></td>
+                    </tr>
+                @empty<tr><td colspan="6" class="kent-billing-review-empty">Tidak ada pelanggan sesuai pilihan. Periksa filter atau tarif pelanggan.</td></tr>@endforelse
+                </tbody></table></div>
+            <p class="kent-billing-review-footnote">Nilai baris baru tidak mencakup nilai invoice yang sudah ada. Generate hanya untuk bulan yang sudah berakhir, berurutan dari bulan sebelumnya.</p>
+        </section>
+    </div>
+    <div x-data="{}" x-on:modal-closed.window="if ($event.detail.id === 'billing-customer-preview') $wire.closeCustomerPreview()">
+        <x-filament::modal id="billing-customer-preview" slide-over width="xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer wms-inbound-detail-drawer kent-inbound-hybrid kent-billing-review-drawer'])">
+            <x-slot name="heading">{{ $this->selectedPreview['customer']->nama ?? 'Rincian tagihan' }}</x-slot>
+            <x-slot name="description">Pratinjau tagihan · {{ \Illuminate\Support\Carbon::parse($bulan)->translatedFormat('F Y') }}</x-slot>
+            @if($row = $this->selectedPreview)
+                <?php $p = $row['preview']; ?>
+                <div class="kent-billing-drawer-top"><span>{{ $row['customer']->kode }}</span><x-filament::badge :color="\App\Filament\Pages\LaporanJatuhTempoPeriode::statusColor($row['status'])">{{ \App\Filament\Pages\LaporanJatuhTempoPeriode::statusLabel($row['status']) }}</x-filament::badge></div>
+                @if($row['invoice'])<section class="kent-billing-existing-invoice"><span>Invoice yang sudah ada</span><strong>{{ $row['invoice']->no }} · {{ ucfirst($row['invoice']->status) }}</strong><p>Rp {{ number_format($row['invoice']->total, 0, ',', '.') }} · terpisah dari perkiraan baris baru.</p></section>@endif
+                @foreach(\App\Filament\Pages\LaporanJatuhTempoPeriode::previewNotices($p) as $notice)<div class="kent-billing-review-notice" role="status"><x-heroicon-o-exclamation-triangle /><p>{{ $notice }}</p></div>@endforeach
+                <dl class="kent-billing-drawer-totals"><div><dt>Subtotal baru</dt><dd>Rp {{ number_format($p['subtotal'], 0, ',', '.') }}</dd></div><div><dt>PPN perkiraan</dt><dd>Rp {{ number_format($p['ppn'], 0, ',', '.') }}</dd></div><div><dt>Total perkiraan baru</dt><dd>Rp {{ number_format($p['total'], 0, ',', '.') }}</dd></div></dl>
+                <h3 class="kent-billing-lines-heading">Komponen tagihan baru <span>{{ count($p['lines']) }} baris</span></h3>
+                @if(count($p['lines']))@include('filament.partials.invoice-preview-lines', ['lines' => $p['lines']])@else<p class="kent-billing-review-empty">Tidak ada baris tagihan baru untuk pilihan ini.</p>@endif
+            @endif
+            <x-slot name="footer"><div class="fi-modal-footer-actions"><x-filament::button color="gray" outlined wire:click="closeCustomerPreview">Tutup</x-filament::button>@if($row = $this->selectedPreview)@if($row['invoice'])<x-filament::button color="primary" x-on:click="$dispatch('open-record-drawer', { kind: 'invoice', id: {{ $row['invoice']->id }} })">Buka invoice</x-filament::button>@elseif(blank($row['preview']['blocked']) && count($row['preview']['lines']) && \App\Filament\Resources\InvoiceResource::canCreate())<x-filament::button tag="a" :href="\App\Filament\Resources\InvoiceResource::getUrl('index', ['action' => 'generate'])">Buka pembuatan invoice</x-filament::button>@endif @endif</div></x-slot>
+        </x-filament::modal>
+    </div>
 </x-filament-panels::page>

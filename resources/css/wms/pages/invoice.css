@@ -66,3 +66,53 @@
 .wms-invoice-creation-preview .wms-invoice-note { font-size: 12px; line-height: 1.6; margin: 0; }
 .wms-invoice-creation-preview .wms-invoice-totals > div:last-child dd { color: var(--wms-brand); font-size: 20px; }
 @media (max-width: 639px) { .wms-invoice-preview-context { grid-template-columns: minmax(0, 1fr); } }
+
+/* Billing preview: compact review table and approved Inbound-style drawer. */
+.kent-billing-review { display:grid; gap:16px; min-width:0; }
+.kent-billing-review-toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.kent-billing-review-toolbar>select { flex:1; min-width:170px; max-width:260px; }
+.kent-billing-review-toolbar select,.kent-billing-review-search { min-height:40px; border:1px solid var(--wms-line); border-radius:12px; background:var(--wms-panel); color:var(--wms-ink); font:400 13px/20px var(--wms-font-body); }
+.kent-billing-review-search { display:flex; flex:2; align-items:center; gap:8px; padding-inline:12px; min-width:200px; }
+.kent-billing-review-search svg { width:18px; height:18px; color:var(--wms-muted); flex-shrink:0; }
+.kent-billing-review-search input { width:100%; min-width:0; border:0; background:transparent; box-shadow:none; font:inherit; }
+.kent-billing-review-overview { display:flex; align-items:center; flex-wrap:wrap; gap:18px 28px; padding:14px 18px; border:1px solid var(--wms-line); border-radius:18px; background:var(--wms-panel); }
+.kent-billing-review-overview>div { display:grid; gap:4px; padding-right:26px; border-right:1px solid var(--wms-line); }
+.kent-billing-review-overview span,.kent-billing-review-overview p,.kent-billing-review-overview small { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.kent-billing-review-overview strong { color:var(--wms-brand); font:600 26px/32px var(--wms-font-body); letter-spacing:-.5px; }
+.kent-billing-review-overview b { font-weight:600; color:var(--wms-brand); font-size:18px; margin-right:5px; }
+.kent-billing-review-overview small { margin-inline-start:auto; }
+.kent-billing-review-status { display:flex; gap:20px; max-width:100%; overflow-x:auto; }
+.kent-billing-review-status button { flex-shrink:0; padding:6px 0 9px; border-bottom:2px solid transparent; color:var(--wms-muted); font:500 13px/20px var(--wms-font-body); }
+.kent-billing-review-status button[aria-pressed=true] { border-bottom-color:var(--wms-brand); color:var(--wms-brand); }
+.kent-billing-review-panel { min-width:0; border:1px solid var(--wms-line); border-radius:18px; background:var(--wms-panel); overflow:hidden; }
+.kent-billing-review-panel-heading { display:flex; justify-content:space-between; align-items:center; padding:16px 18px; gap:12px; }
+.kent-billing-review-panel-heading h2 { font:500 17px/24px var(--wms-font-heading); margin:0; }
+.kent-billing-review-panel-heading span { color:var(--wms-muted); font-size:12px; }
+.kent-billing-review-scroll { overflow-x:auto; }
+.kent-billing-review-table { width:100%; min-width:850px; border-collapse:collapse; font:400 13px/20px var(--wms-font-body); }
+.kent-billing-review-table th { background:var(--wms-selected); color:var(--wms-brand); padding:12px 16px; font-weight:600; text-align:center; }
+.kent-billing-review-table td { padding:13px 16px; border-bottom:1px solid var(--wms-line); text-align:center; }
+.kent-billing-review-table td:first-child { text-align:left; min-width:190px; }
+.kent-billing-review-table td strong { display:block; font-weight:600; }
+.kent-billing-review-table small { display:block; color:var(--wms-muted); font-size:12px; margin-top:3px; }
+.kent-billing-review-table .kent-billing-review-amount { color:var(--wms-brand); font-weight:600; white-space:nowrap; }
+.kent-billing-review-note { max-width:300px; text-align:left!important; font-size:12px; color:var(--wms-muted); }
+.kent-billing-review-note>span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.kent-billing-review-open { display:inline-flex; align-items:center; gap:6px; color:var(--wms-brand); font:500 12px/20px var(--wms-font-body); white-space:nowrap; min-height:40px; }
+.kent-billing-review-open svg { width:15px; height:15px; }
+.kent-billing-review-footnote { color:var(--wms-muted); font:400 12px/20px var(--wms-font-body); padding:12px 18px; }
+.kent-billing-review-empty { color:var(--wms-muted); padding:24px 16px; font-size:13px; }
+body .fi-modal .fi-modal-window.kent-billing-review-drawer { max-width:min(560px,calc(100% - 2 * var(--wms-drawer-gap))); }
+body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { padding:18px; }
+.kent-billing-drawer-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; color:var(--wms-muted); font-size:12px; }
+.kent-billing-review-notice { display:flex; align-items:flex-start; gap:10px; padding:12px; margin-bottom:12px; border:1px solid var(--wms-line); border-radius:12px; background:var(--wms-status-warning-surface); color:var(--wms-status-warning-ink); font:400 12px/20px var(--wms-font-body); }
+.kent-billing-review-notice svg { width:18px; height:18px; flex-shrink:0; margin-top:2px; }
+.kent-billing-existing-invoice { display:grid; gap:4px; background:var(--wms-selected); border-radius:12px; padding:12px; margin-bottom:14px; font-size:12px; overflow-wrap:anywhere; }
+.kent-billing-existing-invoice span,.kent-billing-existing-invoice p { color:var(--wms-muted); }
+.kent-billing-drawer-totals { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:14px 0; margin:6px 0 20px; border-block:1px solid var(--wms-line); }
+.kent-billing-drawer-totals>div:last-child { grid-column:1 / -1; }
+.kent-billing-drawer-totals>div:last-child dd { color:var(--wms-brand); font-size:20px; font-weight:600; }
+.kent-billing-lines-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; font:500 14px/22px var(--wms-font-body); margin-bottom:12px; }
+.kent-billing-lines-heading span { color:var(--wms-muted); font-size:12px; }
+.kent-billing-review-drawer .wms-workspace-table { font-size:12px; }
+@media(max-width:639px) { .kent-billing-review-toolbar>select { max-width:none; min-width:0; flex-basis:calc(50% - 10px); font-size:16px; min-height:44px; } .kent-billing-review-search { order:3; flex-basis:100%; min-width:0; min-height:44px; } .kent-billing-review-search input { font-size:16px; } .kent-billing-review-overview { padding:12px; gap:12px 18px; } .kent-billing-review-overview>div { flex-basis:100%; padding:0; border:0; } .kent-billing-review-overview small { margin-inline-start:0; } body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { padding:14px; } }
