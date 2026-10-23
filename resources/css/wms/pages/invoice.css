@@ -191,3 +191,10 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-footer { pa
 .fi-ta:has(.kent-invoice-charge-card) .fi-ta-header-description { font:400 12px/18px var(--wms-font-body); }
 .fi-ta:has(.kent-invoice-charge-card) .fi-ta-content-grid { padding:0; gap:10px; }
 @media(max-width:380px) { .kent-invoice-charge-heading { flex-wrap:wrap; gap:4px; } }
+
+/* Balanced invoice summary sections inside record drawers. */
+body .fi-modal .fi-modal-window.fi-modal-slide-over-window .fi-section.kent-invoice-summary-section > .fi-section-header { min-height:44px; padding:10px 12px; }
+body .fi-modal .fi-modal-window.fi-modal-slide-over-window .fi-section.kent-invoice-summary-section > .fi-section-header .fi-section-header-heading { font-weight:600; }
+body .fi-modal .fi-modal-window.fi-modal-slide-over-window .fi-section.kent-invoice-summary-section > .fi-section-content-ctn > .fi-section-content { padding:12px; }
+body .fi-modal-window .kent-invoice-summary-section .fi-in-component-ctn { gap:12px 16px; }
+body .fi-modal-window .kent-invoice-summary-section .fi-in-entry-wrp > .grid { row-gap:3px; }

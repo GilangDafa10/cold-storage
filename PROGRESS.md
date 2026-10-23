@@ -3431,3 +3431,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 ## 2026-10-23 — Colored report drawer footer buttons
 - Detail source-record actions in stock/aging drawers now use the established blue info button; shared table detail drawer Tutup uses primary green.
 - PHP syntax and live computed-color/action checks passed in stock and aging reports; close behavior verified. Deployed without restart or data changes.
+
+## 2026-10-23 — Balance invoice summary sections
+- Made Ringkasan invoice and Rincian nominal headings semibold and reduced their section headers to 44px with 12px content padding, compact field gaps and tighter label/value spacing. Scoped to these two invoice sections, preserving existing drawer styling.
+- PHP syntax, Vite build and live computed-style/layout checks passed for both headings, compact headers and 1440/390/320px drawer fit. Deployed without restart or data changes.

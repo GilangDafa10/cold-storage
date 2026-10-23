@@ -62,7 +62,7 @@ class RecordDrawerContent
         }
         if ($record instanceof Invoice) {
             return $infolist->schema([
-                Section::make('Ringkasan invoice')->columns(['default' => 1, 'sm' => 2])->schema([
+                Section::make('Ringkasan invoice')->extraAttributes(['class' => 'kent-invoice-summary-section'])->columns(['default' => 1, 'sm' => 2])->schema([
                     TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
                     TextEntry::make('no')->label('No. Invoice'),
                     TextEntry::make('status')->badge()->formatStateUsing(fn ($state) => ucfirst($state))
@@ -75,7 +75,7 @@ class RecordDrawerContent
                     TextEntry::make('periode_akhir')->date('d/m/Y')->label('Periode Akhir'),
                     TextEntry::make('jatuh_tempo')->date('d/m/Y')->label('Jatuh Tempo')->placeholder('—'),
                 ]),
-                Section::make('Rincian nominal')->columns(2)->schema(array_map(
+                Section::make('Rincian nominal')->extraAttributes(['class' => 'kent-invoice-summary-section'])->columns(2)->schema(array_map(
                     fn ($name, $label) => TextEntry::make($name)->label($label)->formatStateUsing(fn ($state) => 'Rp '.number_format((float) $state, 0, ',', '.')),
                     ['subtotal', 'diskon', 'ppn', 'total'], ['Subtotal', 'Diskon', 'PPN', 'Total']
                 )),
