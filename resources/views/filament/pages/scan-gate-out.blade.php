@@ -1,5 +1,48 @@
 <x-filament-panels::page>
-    <div class="wms-outbound-stack wms-scan-workspace wms-outbound-flow wms-confirmation-flow">
+    @php($gateMobile = auth()->user()->role === \App\UserRole::GATE_SECURITY)
+    <div class="wms-outbound-stack wms-scan-workspace wms-outbound-flow wms-confirmation-flow {{ $gateMobile ? 'wms-gate-workspace' : '' }}"
+        @if($gateMobile)
+            x-data="{
+                tab: 'scan', profileOpen: false, online: navigator.onLine, keyboardOpen: false,
+                viewportHeight: window.visualViewport?.height ?? window.innerHeight, viewportWidth: window.innerWidth,
+                init() {
+                    this.handleViewport = () => this.updateKeyboard();
+                    window.visualViewport?.addEventListener('resize', this.handleViewport);
+                },
+                destroy() { window.visualViewport?.removeEventListener('resize', this.handleViewport); },
+                updateKeyboard() {
+                    const editing = document.activeElement?.matches('input:not([type=hidden]), textarea, [contenteditable=true]');
+                    const height = window.visualViewport?.height ?? window.innerHeight;
+                    if (this.viewportWidth !== window.innerWidth) { this.viewportHeight = Math.max(window.innerHeight, height); this.viewportWidth = window.innerWidth; }
+                    const open = window.innerWidth < 768 && !!editing && Math.max(window.innerHeight, this.viewportHeight) - height > 120;
+                    if (!editing) this.viewportHeight = height;
+                    if (open && !this.keyboardOpen) this.$nextTick(() => document.activeElement?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+                    this.keyboardOpen = open;
+                },
+                switchTab(value) { this.tab = value; this.$dispatch('gate-tab-changed'); window.scrollTo({top: 0, behavior: 'smooth'}); }
+            }"
+            :data-gate-tab="tab" data-gate-tab="scan" :data-keyboard-open="keyboardOpen.toString()"
+            @focusin.window="updateKeyboard()" @focusout.window="$nextTick(() => updateKeyboard())" @resize.window="updateKeyboard()"
+            @offline.window="online = false" @online.window="online = true"
+        @endif>
+        @if($gateMobile)
+            <header class="wms-gate-header">
+                <div class="wms-gate-brand"><img src="{{ asset('images/logo-pt-kent-128.webp') }}" width="42" height="42" alt="PT Kent"><div><strong>PT Kent Cold Storage</strong><small>Gate / Security</small></div></div>
+                <button type="button" class="wms-gate-profile-toggle" @click="profileOpen = !profileOpen" :aria-expanded="profileOpen" aria-controls="gate-profile" aria-label="Profil petugas"><x-heroicon-o-user-circle /></button>
+                <section id="gate-profile" class="wms-gate-profile" x-show="profileOpen" x-cloak @click.outside="profileOpen = false" @keydown.escape.window="profileOpen = false" aria-label="Profil petugas">
+                    <strong>{{ auth()->user()->name }}</strong><small>Gate / Security</small>
+                    <a href="{{ url('cold-storage') }}"><x-heroicon-o-home />Dashboard</a>
+                    <form method="POST" action="{{ route('filament.admin.auth.logout') }}">@csrf<button type="submit"><x-heroicon-o-arrow-right-on-rectangle />Keluar akun</button></form>
+                </section>
+            </header>
+            <div class="wms-gate-status" role="status"><span :class="{ 'is-offline': !online }" x-text="online ? 'Terhubung · Konfirmasi langsung ke server' : 'Offline · Hubungkan internet untuk konfirmasi'"></span></div>
+            <div class="wms-gate-mobile-heading"><h1 x-text="({scan: 'Konfirmasi keluar', waiting: 'Menunggu keluar', history: 'Riwayat keluar'})[tab]">Konfirmasi keluar</h1><p x-text="({scan: 'Pindai cage, periksa detail, lalu konfirmasi.', waiting: 'Cage yang telah diambil dan belum keluar gudang.', history: 'Konfirmasi berhasil pada sesi halaman ini.'})[tab]"></p></div>
+            <nav class="wms-gate-nav" aria-label="Navigasi Gate">
+                <button type="button" @click="switchTab('scan')" :aria-current="tab === 'scan' ? 'page' : null"><x-heroicon-o-qr-code /><span>Scan</span></button>
+                <button type="button" @click="switchTab('waiting')" :aria-current="tab === 'waiting' ? 'page' : null"><x-heroicon-o-truck /><span>Menunggu <b>{{ $this->pendingGateOuts->count() }}</b></span></button>
+                <button type="button" @click="switchTab('history')" :aria-current="tab === 'history' ? 'page' : null"><x-heroicon-o-clock /><span>Riwayat <b>{{ $recentGateOuts->count() }}</b></span></button>
+            </nav>
+        @endif
         <x-scan-workbench label="Antrean dan detail konfirmasi keluar gudang" :queue-count="$this->pendingGateOuts->count()">
             <x-slot:queue>
                 <section class="wms-workspace-panel wms-outbound-stack">
@@ -7,32 +50,55 @@
                     @if ($this->pendingGateOuts->isEmpty())
                         <div class="wms-outbound-empty"><x-heroicon-o-check-circle /><p class="wms-outbound-title">Tidak ada cage yang menunggu keluar gudang.</p><p class="wms-outbound-note">Cage muncul di sini setelah pengambilannya selesai dikonfirmasi.</p></div>
                     @else
-                        <x-outbound-compact-queue :queue="$this->pendingGateOuts" mode="gate" />
+                        <x-outbound-compact-queue :queue="$this->pendingGateOuts" mode="gate" :show-wait-time="$gateMobile" />
                     @endif
                 </section>
             </x-slot:queue>
             <section class="wms-workspace-panel wms-outbound-scan-panel">
-                <ol class="wms-scan-progress" aria-label="Tahapan keluar gudang">
+                @if($gateMobile)
+                    <x-pda-progress class="wms-gate-progress" :labels="['Pindai cage', 'Konfirmasi']" :step="$step === 'confirm' ? 2 : 1" :complete="$status === 'success'" label="Tahapan keluar gudang" />
+                @endif
+                <ol @class(['wms-scan-progress', 'wms-gate-desktop-progress' => $gateMobile]) aria-label="Tahapan keluar gudang">
                     <li @class(['is-current' => $step === 'cage' && !$selectedPickId, 'is-done' => $step === 'confirm' || $selectedPickId]) @if($step === 'cage' && !$selectedPickId) aria-current="step" @endif><span>1</span>Identifikasi</li>
                     <li @class(['is-current' => $step === 'confirm' || $selectedPickId]) @if($step === 'confirm' || $selectedPickId) aria-current="step" @endif><span>2</span>Konfirmasi</li>
                 </ol>
-                @if(!$selectedPickId && $step === 'cage')
+                @if($gateMobile && !$selectedPickId && $status === 'success' && $recentGateOuts->isNotEmpty())
+                    @php($latestExit = $recentGateOuts->first())
+                    <section class="wms-gate-success" data-outbound-step="gate-success">
+                        <div role="status" aria-live="polite">
+                            <span class="wms-gate-success-icon"><x-heroicon-o-check-circle /></span>
+                            <h2>Berhasil keluar</h2>
+                            <strong class="wms-gate-success-code">{{ $latestExit['cage']->cage_id }}</strong>
+                            <p>{{ $latestExit['pick']->dus_aktual }} dus · {{ $latestExit['pick']->outboundOrder?->no }}</p>
+                            <p class="wms-gate-success-time">Waktu server · <time datetime="{{ $latestExit['at']->toIso8601String() }}">{{ $latestExit['at']->format('d/m/Y H:i:s') }}</time></p>
+                            <small>Konfirmasi sudah tersimpan di server.</small>
+                        </div>
+                        <x-filament::button wire:click="cancelScan" wire:loading.attr="disabled" icon="heroicon-o-qr-code">Scan Berikutnya</x-filament::button>
+                    </section>
+                @elseif(!$selectedPickId && $step === 'cage')
                     <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">1</span><div><h2>Identifikasi cage keluar</h2><p>Pindai cage untuk memeriksa pengambilan sebelum mengonfirmasi keluar.</p></div></header>
-                    <div wire:key="gate-scanner"><x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" :capture-first="false" :fallback-expanded="true" /></div>
+                    <div wire:key="gate-scanner"><x-barcode-scan-input label="Pindai barcode/QR cage di pintu keluar" :status="$status" :message="$message" :capture-first="false" :mobile-capture-first="$gateMobile" :fallback-expanded="true" /></div>
                 @elseif(!$selectedPickId && $step === 'confirm')
                     @php($pick = $this->scannedPick)
                     <section class="wms-outbound-stack" data-outbound-step="gate-confirm">
                         <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">2</span><div><h2>Ringkasan keluar gudang</h2><p>Pastikan cage dan transaksi pengambilan sudah sesuai.</p></div></header>
-                        <h3 class="wms-outbound-cage">{{ $pick?->cage?->cage_id }}</h3>
+                        @if($gateMobile)
+                            <div class="wms-gate-confirm-primary">
+                                <div><span>Kode cage</span><h3 class="wms-outbound-cage">{{ $pick?->cage?->cage_id }}</h3></div>
+                                <div class="wms-gate-confirm-quantity"><span>Jumlah keluar</span><strong>{{ $pick?->dus_aktual }} <small>dus</small></strong></div>
+                            </div>
+                        @else
+                            <h3 class="wms-outbound-cage">{{ $pick?->cage?->cage_id }}</h3>
+                        @endif
                         <dl class="wms-outbound-meta">
                             <div><dt>Outbound</dt><dd>{{ $pick?->outboundOrder?->no }}</dd></div>
                             <div><dt>SKU</dt><dd>{{ $pick?->cage?->product?->kode }}</dd></div>
-                            <div><dt>Jumlah keluar</dt><dd>{{ $pick?->dus_aktual }} dus</dd></div>
+                            @if(!$gateMobile)<div><dt>Jumlah keluar</dt><dd>{{ $pick?->dus_aktual }} dus</dd></div>@endif
                             <div><dt>Diambil</dt><dd>{{ $pick?->picked_at?->format('d/m/Y H:i:s') }}</dd></div>
                         </dl>
                         <p class="wms-outbound-note">Waktu keluar menggunakan jam server saat tombol konfirmasi ditekan.</p>
                         <div class="wms-outbound-actions">
-                            <x-filament::button wire:click="confirmExit" wire:loading.attr="disabled" icon="heroicon-o-check">Konfirmasi Keluar Sekarang</x-filament::button>
+                            <x-filament::button wire:click="confirmExit" wire:loading.attr="disabled" wire:target="confirmExit" x-bind:disabled="{{ $gateMobile ? '!online' : 'false' }}" icon="heroicon-o-check">Konfirmasi Keluar Sekarang</x-filament::button>
                             <x-filament::button wire:click="cancelScan" wire:loading.attr="disabled" color="gray" outlined>Batal dan Pindai Ulang</x-filament::button>
                         </div>
                     </section>
@@ -56,6 +122,7 @@
             </section>
 
         </x-scan-workbench>
+        <div class="wms-gate-alerts">
         @include('filament.partials.pending-gate-outs',['pending'=>app(\App\Services\PendingGateOutService::class)->overdue()->with(['cage.cageAsset','outboundOrder'])->orderBy('picked_at')->limit(3)->get()])
         @php($invoiceReviews=app(\App\Services\PendingGateOutService::class)->outstandingReviews()->with(['cage.cageAsset','outboundOrder'])->orderBy('gateout_recorded_at')->limit(3)->get())
         @if($invoiceReviews->isNotEmpty())
@@ -71,7 +138,8 @@
                 @endforeach
             </x-filament::section>
         @endif
-        <section class="wms-workspace-panel wms-outbound-stack">
+        </div>
+        <section class="wms-workspace-panel wms-outbound-stack wms-gate-history">
             <div class="wms-outbound-heading"><div><h2 class="wms-outbound-title">Berhasil Keluar Gudang Sesi Ini</h2><p class="wms-outbound-note">Riwayat konfirmasi pada sesi halaman ini.</p></div><span class="wms-outbound-success"><x-heroicon-o-check-circle />{{ $recentGateOuts->count() }} konfirmasi</span></div>
             @if ($recentGateOuts->isEmpty())
                 <div class="wms-outbound-empty"><x-heroicon-o-truck /><p class="wms-outbound-note">Belum ada konfirmasi keluar pada sesi ini.</p></div>

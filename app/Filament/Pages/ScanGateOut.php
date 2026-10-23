@@ -30,6 +30,11 @@ class ScanGateOut extends Page
 
     protected static string $view = 'filament.pages.scan-gate-out';
 
+    public function getExtraBodyAttributes(): array
+    {
+        return ['class' => 'wms-outbound-screen'.(auth()->user()?->role === UserRole::GATE_SECURITY ? ' wms-gate-operator' : '')];
+    }
+
     public function getSubheading(): string
     {
         return 'Pindai cage untuk mengonfirmasi barang yang sudah keluar gudang.';

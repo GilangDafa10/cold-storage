@@ -27,3 +27,6 @@
 @import './patterns/drawers.css';
 
 @import './pages/putaway-hybrid.css';
+
+@import '../pda-progress.css';
+@import './pages/gate-mobile.css';

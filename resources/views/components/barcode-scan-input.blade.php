@@ -33,6 +33,7 @@
     'message' => null,
     'fallbackExpanded' => false,
     'captureFirst' => false,
+    'mobileCaptureFirst' => false,
     'cameraTile' => false,
 ])
 
@@ -625,6 +626,7 @@
         scanning = false;
         later(() => focusInput(), $event.detail.status === 'error' ? 1200 : 300);
     "
+    @gate-tab-changed.window="closeCamera()"
     @pagehide.window="if(cameraTile) closeCamera()"
     @visibilitychange.document="if(cameraTile && document.hidden) closeCamera()"
     @offline.window="offline = true"
@@ -709,8 +711,8 @@
             </div>
         </div>
 
-        @if ($captureFirst)
-            <div class="wms-putaway-capture" x-show="!cameraOpen">
+        @if ($captureFirst || $mobileCaptureFirst)
+            <div @class(['wms-putaway-capture', 'wms-mobile-capture' => $mobileCaptureFirst && !$captureFirst]) x-show="!cameraOpen">
                 <button type="button" @click="openCamera()" class="wms-putaway-capture-camera">
                     <x-heroicon-o-camera /><strong>Pindai dengan kamera</strong><span>Arahkan kamera ke barcode atau QR cage</span>
                 </button>
