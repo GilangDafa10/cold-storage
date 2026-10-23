@@ -88,6 +88,7 @@ class LaporanOutbound extends Page implements HasTable
             ->columns([
                 Tables\Columns\TextColumn::make('outboundOrder.no')
                     ->label('No. Outbound Order')
+                    ->weight('bold')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('outboundOrder.customer.nama')
@@ -100,6 +101,9 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('No. Kendaraan'),
                 Tables\Columns\TextColumn::make('cage.cage_id')
                     ->label('Cage Number')
+                    ->weight('bold')
+                    ->color('primary')
+                    ->extraAttributes(['class' => 'kent-report-cage-code'])
                     ->fontFamily('mono')
                     ->searchable()
                     ->action(fn (Pick $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->cage_id)),
@@ -161,14 +165,18 @@ class LaporanOutbound extends Page implements HasTable
                             fn (Builder $query) => $query->where('product_id', $productId)
                         )
                     )),
-                Tables\Filters\SelectFilter::make('outbound_id')
-                    ->placeholder('Semua order outbound')
+                Tables\Filters\SelectFilter::make('no_kendaraan')
+                    ->placeholder('Semua kendaraan')
                     ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
-                    ->label('Outbound Order')
-                    ->options(fn () => OutboundOrder::pluck('no', 'id')),
+                    ->label('No. Kendaraan')
+                    ->options(fn () => OutboundOrder::query()->whereNotNull('no_kendaraan')->where('no_kendaraan', '!=', '')->distinct()->orderBy('no_kendaraan')->pluck('no_kendaraan', 'no_kendaraan'))
+                    ->query(fn (Builder $query, array $data) => $query->when(
+                        filled($data['value'] ?? null),
+                        fn (Builder $query) => $query->whereHas('outboundOrder', fn (Builder $order) => $order->where('no_kendaraan', $data['value']))
+                    )),
                 Tables\Filters\Filter::make('picked_at')
                     ->form([
                         DatePicker::make('dari')->label('Tanggal Pengambilan Dari'),

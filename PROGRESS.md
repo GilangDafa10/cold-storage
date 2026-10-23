@@ -3326,3 +3326,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Combined existing date-range fields into one Kalender dropdown in report toolbars. Dari/Sampai segmented buttons switch the visible date input; selected bounds remain summarized inside and an active count appears on the trigger.
 - Retained original Filament date state paths/query rules and reset behavior, with accessible labels. Reports without date fields and Invoice toolbar are unchanged.
 - Built/deployed assets and cached Blade without restart. Live checks passed on stock/location, inbound, outbound and movement reports for calendar opening, boundary switching and close; date-filter update/reset and 390/320px layouts passed without JS errors.
+
+## 2026-10-23 — Outbound report identifiers and vehicle filter
+- Bold outbound order numbers and bold brand-green cage numbers in the report table.
+- Replaced outbound-order selector with searchable distinct nonempty vehicle numbers. Filters picks through the related outbound order's exact vehicle number, preserving other filters and exports.
+- PHP syntax, build and live checks passed for order/cage styling, selecting a vehicle and verifying every returned row's vehicle, plus reset. Deployed without service restart.

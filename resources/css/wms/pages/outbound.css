@@ -219,3 +219,4 @@ body .kent-pick-compact-drawer .fi-modal-footer-actions>.fi-btn { flex:1 1 auto;
 /* Pick List: centered headings and identifier/count/status cells only. */
 .kent-pick-queue-head { text-align:center; }
 .kent-pick-queue-row :is(.kent-pick-order,.kent-pick-qty,.kent-pick-dus,.kent-pick-row-status) { text-align:center; }
+body .fi-layout .kent-report-cage-code .fi-ta-text-item-label { color:var(--wms-brand); font-weight:700; }
