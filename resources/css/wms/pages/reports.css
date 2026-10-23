@@ -63,3 +63,9 @@ body.wms-stock-location-report [class~="fi-table-cell-location.kode"] .wms-locat
 @media(max-width:1100px) { .wms-report-metric>strong { font-size:21px; line-height:26px; } .wms-report-chart { padding:12px; } }
 @media(max-width:767px) { .wms-report-analytics { grid-template-columns:minmax(0,1fr); } .wms-report-metric-stack { grid-template-columns:1fr 1fr; grid-template-rows:auto; } .wms-report-metric { min-height:100px; } .wms-report-chart { min-height:210px; } }
 @media(max-width:399px) { .wms-report-metric-stack { grid-template-columns:minmax(0,1fr); } }
+
+.wms-report-tooltip { position:fixed; z-index:100; pointer-events:none; max-width:min(320px,calc(100vw - 16px)); padding:12px 14px; border:1px solid rgba(255,255,255,.1); border-radius:var(--wms-radius-md); background:rgba(0,0,0,.85); color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.16); font:400 12px/18px var(--wms-font-body); }
+.wms-report-tooltip strong,.wms-report-tooltip span { display:block; overflow-wrap:anywhere; }
+.wms-report-tooltip strong { font-weight:500; margin-bottom:6px; }
+.wms-report-chart-hit { cursor:crosshair; }
+.wms-report-chart-hit:focus-visible,.wms-report-bar-row:focus-visible { outline:2px solid var(--wms-brand); outline-offset:2px; }

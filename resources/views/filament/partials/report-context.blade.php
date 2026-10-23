@@ -14,7 +14,7 @@
         <?php $barMax = max([1, ...array_column($analytics['bars'], 'value')]); ?>
         <div class="wms-report-bars" data-report-chart="bar">
             @forelse($analytics['bars'] as $bar)
-                <div class="wms-report-bar-row" aria-label="{{ $bar['label'] }}: {{ number_format($bar['value'], 1, ',', '.') }} {{ $analytics['barUnit'] }}">
+                <div class="wms-report-bar-row" tabindex="0" data-report-tooltip-title="{{ $bar['label'] }}" data-report-tooltip-value="{{ number_format($bar['value'], $analytics['barUnit'] === '%' ? 1 : 0, ',', '.') }} {{ $analytics['barUnit'] }}" aria-label="{{ $bar['label'] }}: {{ number_format($bar['value'], 1, ',', '.') }} {{ $analytics['barUnit'] }}">
                     <span>{{ $bar['label'] }}</span>
                     <div class="wms-report-bar-track"><i style="width:{{ max(0, min(100, $bar['value'] / $barMax * 100)) }}%"></i></div>
                     <strong>{{ number_format($bar['value'], $analytics['barUnit'] === '%' ? 1 : 0, ',', '.') }}</strong>
@@ -44,10 +44,16 @@
                     <path d="{{ collect($analytics['secondary'])->map(fn ($point, $i) => ($i ? 'L' : 'M').$x($i).','.$y($point['value']))->join(' ') }}" class="wms-report-line-secondary" />
                 @endif
                 @foreach($points as $point)
-                    <circle cx="{{ $x($loop->index) }}" cy="{{ $y($point['value']) }}" r="3" class="wms-report-point"><title>{{ $point['label'] }}: {{ number_format($point['value'], 1, ',', '.') }} {{ $analytics['lineUnit'] }}</title></circle>
+                    <circle cx="{{ $x($loop->index) }}" cy="{{ $y($point['value']) }}" r="3" class="wms-report-point"></circle>
                     @if($loop->first || $loop->last || $loop->index === (int) floor(($pointCount - 1) / 2))
                         <text x="{{ $x($loop->index) }}" y="147" text-anchor="{{ $loop->first ? 'start' : ($loop->last ? 'end' : 'middle') }}">{{ $point['label'] }}</text>
                     @endif
+                @endforeach
+                @foreach($points as $point)
+                    <rect x="{{ max(55, $x($loop->index) - 165 / max(1, $pointCount - 1)) }}" y="14" width="{{ min(385, $x($loop->index) + 165 / max(1, $pointCount - 1)) - max(55, $x($loop->index) - 165 / max(1, $pointCount - 1)) }}" height="115" fill="transparent" tabindex="0" class="wms-report-chart-hit"
+                        data-report-tooltip-title="{{ $point['label'] }}"
+                        data-report-tooltip-value="{{ $analytics['secondary'] ? 'Terisi: ' : '' }}{{ number_format($point['value'], 1, ',', '.') }} {{ $analytics['lineUnit'] }}{{ isset($analytics['secondary'][$loop->index]) ? ' · Kapasitas: '.number_format($analytics['secondary'][$loop->index]['value'], 0, ',', '.').' '.$analytics['lineUnit'] : '' }}"
+                        aria-label="{{ $point['label'] }}: {{ number_format($point['value'], 1, ',', '.') }} {{ $analytics['lineUnit'] }}" />
                 @endforeach
             </svg>
             @if($analytics['secondary'])<div class="wms-report-chart-legend"><span>● Terisi</span><span>┄ Kapasitas</span></div>@endif
