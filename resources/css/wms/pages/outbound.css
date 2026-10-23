@@ -181,3 +181,9 @@ body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer)
 body .fi-modal-window:is(.kent-outbound-create-modal,.kent-outbound-edit-drawer) .fi-fo-repeater-item-content { padding:12px 44px 12px 12px; }
 /* Match inbound's joined status-tab/table surface and mint counts. */
 .fi-layout .kent-outbound-orders .kent-status-tabs .fi-badge { background-color:#d6e9df; color:#064635; }
+
+/* Keep the customer summary separate from the drawer header. */
+body .fi-modal .fi-modal-window.kent-inbound-hybrid.kent-outbound-drawer .fi-modal-content { padding-top:18px; }
+body .kent-outbound-pick-list-action.fi-btn { background:#2563eb; color:#fff; }
+body .kent-outbound-pick-list-action.fi-btn:hover { background:#1d4ed8; }
+body .kent-outbound-pick-list-action.fi-btn .fi-btn-icon { color:inherit; }

@@ -314,6 +314,7 @@ class OutboundOrderResource extends Resource
                     ->extraModalFooterActions([
                         static::deliveryNoteAction(),
                         Tables\Actions\Action::make('pickList')->label('Pick List')->icon('heroicon-o-clipboard-document-check')
+                            ->color('info')->extraAttributes(['class' => 'kent-outbound-pick-list-action'])
                             ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
                         DrawerEdit::configure(Tables\Actions\EditAction::make()
                             ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-outbound-edit-drawer']), static::class),
@@ -322,6 +323,7 @@ class OutboundOrderResource extends Resource
                     ]),
                 static::deliveryNoteAction(),
                 Tables\Actions\Action::make('pickList')->label('Pick List')->icon('heroicon-o-clipboard-document-check')
+                            ->color('info')->extraAttributes(['class' => 'kent-outbound-pick-list-action'])
                     ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
                 DrawerEdit::configure(Tables\Actions\EditAction::make()
                     ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-outbound-edit-drawer']), static::class),

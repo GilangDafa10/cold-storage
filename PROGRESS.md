@@ -3295,3 +3295,7 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - Applied the approved putaway visual layout to Scan Pick and Scan Gate Out: mint step strip with distinct current/completed stages, integrated white detail panel, 35% bounded queue, matching headings, spacing, rounded scanner actions and expanded manual scanner controls.
 - Kept existing Livewire actions, quantities, reweigh/expiry checks, actual gate-out permissions and save flow. Shared scanner implementation remains unchanged.
 - Frontend build and all seven frontend test suites passed. Live comparison of putaway/pick/gate-out verified mint headers, visible manual input, and no page overflow at 1440/390/320px with no JavaScript errors. Deployed assets and cached views without service restart or warehouse transactions.
+
+## 2026-10-23 — Outbound detail drawer spacing and Pick List action
+- Added 18px separation above the customer summary below the drawer header. Scoped override takes precedence over inherited hybrid drawer padding.
+- Changed Pick List actions to blue (#2563eb), keeping their existing destination. Build, PHP syntax and live computed spacing/button color/link checks passed; deployed without service restart.
