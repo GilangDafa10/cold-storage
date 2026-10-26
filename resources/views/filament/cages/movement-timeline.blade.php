@@ -18,13 +18,3 @@
         </ol>
     @endif
 </div>
-{{-- Infolist actions cannot mount a second action modal inside a drawer in Filament 3. --}}
-<div x-data="{ sectionTitle: '', sectionDescription: '' }"
-    x-on:cage-section-help.window="if ($event.detail.id === @js($getLivewire()->getId().'-cage-information')) { sectionTitle = $event.detail.title; sectionDescription = $event.detail.description; $dispatch('open-modal', { id: $event.detail.id }); }">
-    <x-filament::modal :id="$getLivewire()->getId().'-cage-information'" width="md" :close-by-escaping="false"
-        x-on:keydown.escape.window.capture="if (isOpen) { $event.stopImmediatePropagation(); close(); }">
-        <x-slot name="heading"><span x-text="sectionTitle"></span></x-slot>
-        <p class="kent-cage-section-explanation" x-text="sectionDescription"></p>
-        <x-slot name="footer"><x-filament::button x-on:click="close()">Mengerti</x-filament::button></x-slot>
-    </x-filament::modal>
-</div>

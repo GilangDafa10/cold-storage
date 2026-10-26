@@ -95,9 +95,8 @@ class InvoiceResource extends Resource
     protected static function invoiceHelp(string $name, string $heading, string|\Closure $description): Forms\Components\Actions\Action
     {
         return Forms\Components\Actions\Action::make('info_'.$name)
-            ->label('Info '.$heading)->icon('heroicon-o-information-circle')->iconButton()->color('gray')
-            ->modalHeading($heading)->modalDescription($description)
-            ->modalSubmitAction(false)->modalCancelActionLabel('Tutup');
+            ->label('Info '.$heading)
+            ->view('filament.actions.info-popover', ['description' => $description]);
     }
 
     public static function form(Form $form, bool $compact = false): Form

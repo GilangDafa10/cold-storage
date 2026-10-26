@@ -174,12 +174,8 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 .wms-room-map-footer { border-top:1px solid var(--wms-line); padding:16px 20px; }
 .wms-room-map-footer .wms-room-legend { padding:0; gap:12px 20px; }
 .wms-room-map-guidance { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:8px; color:var(--wms-muted); font-size:12px; }
-.wms-room-map-info { position:relative; flex:none; }
-.wms-room-map-info summary { display:grid; place-items:center; width:36px; height:36px; border-radius:50%; color:var(--wms-brand); cursor:pointer; list-style:none; }
-.wms-room-map-info summary::-webkit-details-marker { display:none; }
-.wms-room-map-info summary:focus-visible { outline:2px solid var(--wms-brand); outline-offset:2px; }
-.wms-room-map-info summary svg { width:20px; height:20px; }
-.wms-room-map-explanation { position:absolute; bottom:calc(100% + 8px); right:0; z-index:10; width:min(300px,calc(100vw - 90px)); padding:16px; display:grid; gap:10px; border:1px solid var(--wms-line); border-radius:var(--wms-radius-control); background:var(--wms-panel); box-shadow:0 8px 24px rgb(20 55 43 / 12%); font-size:12px; line-height:1.6; }
+.wms-room-map-info .wms-info-trigger { width:36px; height:36px; color:var(--wms-brand); }
+.wms-room-map-info .wms-info-trigger svg { width:20px; height:20px; }
 .wms-room-detail { padding:24px; }
 .wms-room-detail>p { line-height:1.7; }
 .wms-room-detail-links { gap:10px; margin-top:20px; padding-top:16px; }

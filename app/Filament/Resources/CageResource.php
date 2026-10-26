@@ -315,12 +315,7 @@ class CageResource extends Resource
             ->extraAttributes(['class' => 'kent-cage-detail-section'])
             ->headerActions([
                 InfolistAction::make('information')->label('Informasi '.str_replace('&', 'dan', $title))
-                    ->icon('heroicon-o-information-circle')->iconButton()->color('gray')
-                    ->alpineClickHandler(fn ($livewire): string => '$dispatch("cage-section-help", '.json_encode([
-                        'id' => $livewire->getId().'-cage-information',
-                        'title' => $title,
-                        'description' => $description,
-                    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT).')'),
+                    ->view('filament.actions.info-popover', ['description' => $description]),
             ]);
     }
 

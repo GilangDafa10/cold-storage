@@ -42,16 +42,13 @@
                         <div class="wms-room-legend"><span data-tone="empty">Kosong</span><span data-tone="occupied">Terisi</span><span data-tone="full">Penuh</span><span data-tone="blocked">Diblokir</span></div>
                         <div class="wms-room-map-guidance">
                             <p>Klik lokasi untuk melihat detail.</p>
-                            <details class="wms-room-map-info">
-                                <summary aria-label="Informasi peta" title="Informasi peta"><x-heroicon-o-information-circle width="20" height="20" /></summary>
-                                <div class="wms-room-map-explanation">
+                            <x-info-popover label="Informasi peta" class="wms-room-map-info">
                                     <p data-map-description>Kotak bergaris adalah titik lokasi. Bentuk cage muncul jika lokasi terisi.</p>
                                     <p data-label-help>Pilih kamar untuk melihat kode lokasi lebih besar.</p>
                                     <p data-tone-note>Warna lantai membedakan kamar; warna petak menunjukkan status lokasi.</p>
                                     <p data-3d-note>Bentuk wadah mengikuti Jenis Palet: kayu cokelat, plastik abu-abu kebiruan, cage besi berjeruji perak. Garis hijau menandai pilihan.</p>
                                     <p data-3d-note>Ukuran wadah dan tinggi bangunan bersifat skematis.</p>
-                                </div>
-                            </details>
+                            </x-info-popover>
                         </div>
                     </section>
                 </section>

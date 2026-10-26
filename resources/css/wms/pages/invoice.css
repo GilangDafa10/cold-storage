@@ -258,11 +258,6 @@ body .fi-modal .kent-invoice-detail-drawer .kent-invoice-delete .animate-spin { 
 .kent-invoice-edit-group+.kent-invoice-edit-group { padding-top:12px; border-top:1px solid var(--wms-line); }
 .kent-invoice-edit-section-title { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .kent-invoice-edit-section-title h3 { margin:0; font:600 14px/22px var(--wms-font-body); }
-.kent-invoice-edit-help { position:relative; }
-.kent-invoice-edit-help summary { display:flex; align-items:center; justify-content:center; width:28px; height:28px; list-style:none; cursor:pointer; color:var(--wms-muted); }
-.kent-invoice-edit-help summary::-webkit-details-marker { display:none; }
-.kent-invoice-edit-help svg { width:18px; height:18px; }
-.kent-invoice-edit-help p { position:absolute; inset-inline-end:0; top:32px; z-index:5; width:min(260px,65vw); padding:10px; border:1px solid var(--wms-line); border-radius:10px; background:var(--wms-panel); box-shadow:0 6px 20px rgb(24 51 42 / .12); font:400 12px/18px var(--wms-font-body); }
 body .fi-modal .kent-invoice-edit-drawer .fi-modal-description { font:400 12px/18px var(--wms-font-body); overflow-wrap:anywhere; }
 body .fi-modal .kent-invoice-edit-drawer .fi-fo-placeholder { font:400 13px/20px var(--wms-font-body); }
 
