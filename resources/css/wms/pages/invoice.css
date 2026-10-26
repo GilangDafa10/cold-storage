@@ -172,6 +172,8 @@ body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { p
 .kent-billing-review-drawer .wms-invoice-line-card h3 { font:500 13px/20px var(--wms-font-body); }
 body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-footer { padding:10px 16px; }
 @media(max-width:639px) { body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-heading { font-size:18px; line-height:26px; } body .fi-modal .fi-modal-window.kent-billing-review-drawer .fi-modal-content { padding:12px; } }
+body .fi-modal .fi-modal-window.kent-inbound-hybrid.kent-billing-review-drawer .fi-modal-content { padding-top:20px; }
+@media(max-width:639px) { body .fi-modal .fi-modal-window.kent-inbound-hybrid.kent-billing-review-drawer .fi-modal-content { padding-top:16px; } }
 
 /* Invoice lines fit inside a narrow drawer without a wide nested table. */
 .kent-invoice-charge-card { min-width:0; width:100%; padding:12px; color:var(--wms-ink); }
