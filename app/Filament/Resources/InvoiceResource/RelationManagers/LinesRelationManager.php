@@ -105,8 +105,8 @@ class LinesRelationManager extends RelationManager
                         ->orWhereHas('pricingType', fn (Builder $query) => $query->where('nama', 'like', '%'.$search.'%')))),
                 Tables\Columns\TextColumn::make('periode_awal')->label('Periode awal')->date('d/m/Y')->placeholder('—'),
                 Tables\Columns\TextColumn::make('periode_akhir')->label('Periode akhir')->date('d/m/Y')->placeholder('—'),
-                Tables\Columns\TextColumn::make('qty')->label('Qty')->numeric(2)->suffix(fn (InvoiceLine $record) => ' '.$record->satuan)
-                    ->description(fn (InvoiceLine $record) => $record->hari !== null ? $record->hari.' hari' : null),
+                Tables\Columns\TextColumn::make('hari')->label('Sisa hari')->suffix(' hari')->placeholder('—'),
+                Tables\Columns\TextColumn::make('qty')->label('Qty')->numeric(2)->suffix(fn (InvoiceLine $record) => ' '.$record->satuan),
                 Tables\Columns\TextColumn::make('tarif')->label('Tarif')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
                 Tables\Columns\TextColumn::make('jumlah')->label('Jumlah')->weight('semibold')->color(fn ($state) => $state < 0 ? 'danger' : 'primary')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
             ] : [
@@ -206,26 +206,31 @@ class LinesRelationManager extends RelationManager
                 }),
         ];
 
+        $filters[] = Tables\Filters\Filter::make('hari')
+            ->form([Forms\Components\TextInput::make('value')->label('Sisa hari')->hiddenLabel()->placeholder('Sisa hari')
+                ->numeric()->minValue(0)->step(1)->live(debounce: 350)->extraInputAttributes(['aria-label' => 'Sisa hari'])])
+            ->query(function (Builder $query, array $data): Builder {
+                $value = $data['value'] ?? null;
+                if (! filled($value)) return $query;
+                return filter_var($value, FILTER_VALIDATE_INT) !== false && (int) $value >= 0
+                    ? $query->where('hari', (int) $value)
+                    : $query->whereRaw('1 = 0');
+            });
+
         foreach (['periode_awal' => ['Periode awal', '>='], 'periode_akhir' => ['Periode akhir', '<=']] as $column => [$label, $operator]) {
             $filters[] = Tables\Filters\Filter::make($column)
                 ->form([Forms\Components\DatePicker::make('value')->label($label)->hiddenLabel()->placeholder($label)
-                    ->native(false)->displayFormat('d/m/Y')->live()->extraInputAttributes(['aria-label' => $label])])
+                    ->native(false)->closeOnDateSelection()->displayFormat('d/m/Y')->live()->extraInputAttributes(['aria-label' => $label])])
                 ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null,
                     fn (Builder $query, $value) => $query->whereDate($column, $operator, $value)));
         }
 
-        foreach (['qty' => 'Qty', 'tarif' => 'Tarif (Rp)', 'jumlah' => 'Jumlah (Rp)'] as $column => $label) {
-            $filters[] = Tables\Filters\Filter::make($column)
-                ->form([Forms\Components\TextInput::make('value')->label($label)->hiddenLabel()->placeholder($label)
-                    ->numeric()->step('any')->live(debounce: 350)->extraInputAttributes(['aria-label' => $label])])
-                ->query(function (Builder $query, array $data) use ($column): Builder {
-                    $value = $data['value'] ?? null;
-                    if (! filled($value)) return $query;
-                    return is_numeric($value) ? $query->where($column, $value) : $query->whereRaw('1 = 0');
-                });
-        }
-
         return $filters;
+    }
+
+    public function usesInlinePeriodCalendar(): bool
+    {
+        return $this->fullTable;
     }
 
     #[On('invoice-charge-action')]

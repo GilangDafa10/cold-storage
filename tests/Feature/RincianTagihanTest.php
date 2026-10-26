@@ -130,17 +130,17 @@ class RincianTagihanTest extends TestCase
         $page->searchTable('')->assertCanSeeTableRecords($invoice->lines)->assertCanNotSeeTableRecords($other->lines);
     }
 
-    public function test_inline_filters_handle_dates_zero_and_negative_amounts_without_crossing_invoices(): void
+    public function test_inline_filters_handle_billed_days_and_dates_without_crossing_invoices(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice('FILTERS');
         $other = $this->invoice('OTHER-FILTERS');
         $credit = $invoice->lines()->first();
         $credit->update(['periode_awal' => '2026-09-01', 'periode_akhir' => '2026-09-30',
-            'manual' => true, 'jenis_baris' => 'manual', 'qty' => 0, 'tarif' => 0, 'jumlah' => -100]);
+            'manual' => true, 'jenis_baris' => 'manual', 'hari' => 0, 'qty' => 0, 'tarif' => 0, 'jumlah' => -100]);
         $service = InvoiceLine::create(['invoice_id' => $invoice->id, 'deskripsi' => 'Inbound tambahan',
             'jenis_baris' => 'inbound', 'manual' => false, 'periode_awal' => '2026-09-05', 'periode_akhir' => '2026-09-20',
-            'qty' => 2, 'satuan' => 'item', 'tarif' => 500, 'jumlah' => 1000]);
+            'hari' => 25, 'qty' => 2, 'satuan' => 'item', 'tarif' => 500, 'jumlah' => 1000]);
         $page = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true]);
         $page->filterTable('service', 'manual')->assertCanSeeTableRecords([$credit])->assertCanNotSeeTableRecords([$service]);
         $page->call('removeTableFilters')->filterTable('service', 'kind:inbound')
@@ -149,12 +149,21 @@ class RincianTagihanTest extends TestCase
             $page->call('removeTableFilters')->filterTable($filter, ['value' => $value])
                 ->assertCanSeeTableRecords([$service])->assertCanNotSeeTableRecords([$credit]);
         }
-        foreach (['qty' => 0, 'tarif' => 0, 'jumlah' => -100] as $filter => $value) {
-            $page->call('removeTableFilters')->filterTable($filter, ['value' => $value])
-                ->assertCanSeeTableRecords([$credit])->assertCanNotSeeTableRecords([$service])
-                ->assertCanNotSeeTableRecords($other->lines);
-        }
+        $page->call('removeTableFilters')->filterTable('hari', ['value' => 0])
+            ->assertCanSeeTableRecords([$credit])->assertCanNotSeeTableRecords([$service])
+            ->assertCanNotSeeTableRecords($other->lines);
+        $page->call('removeTableFilters')->filterTable('hari', ['value' => 25])
+            ->assertCanSeeTableRecords([$service])->assertCanNotSeeTableRecords([$credit])
+            ->assertCanNotSeeTableRecords($other->lines)
+            ->assertTableColumnStateSet('hari', 25, $service);
+        $page->filterTable('periode_awal', ['value' => '2026-09-05'])
+            ->filterTable('periode_akhir', ['value' => '2026-09-20'])
+            ->assertCanSeeTableRecords([$service]);
+        $page->filterTable('periode_akhir', ['value' => '2026-09-19'])
+            ->assertCanNotSeeTableRecords([$service, $credit]);
         $page->searchTable('NO-MATCH')->call('removeTableFilters')->assertSet('tableSearch', '')
             ->assertCanSeeTableRecords([$credit, $service])->assertCanNotSeeTableRecords($other->lines);
+        $this->assertEquals(-100, $credit->fresh()->jumlah);
+        $this->assertSame(25, $service->fresh()->hari);
     }
 }

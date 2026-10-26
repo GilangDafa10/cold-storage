@@ -1,6 +1,7 @@
 @php
     $fields = $this->getTableFiltersForm()->getFlatFields();
-    $dateFields = method_exists($this, 'reportPeriodNote')
+    $isChargePeriod = method_exists($this, 'usesInlinePeriodCalendar') && $this->usesInlinePeriodCalendar();
+    $dateFields = (method_exists($this, 'reportPeriodNote') || $isChargePeriod)
         ? collect($fields)->filter(fn ($field) => $field instanceof \Filament\Forms\Components\DatePicker)->values()
         : collect();
     $combineDates = $dateFields->count() === 2;
@@ -19,10 +20,13 @@
     @endforeach
 
     @if($combineDates)
-        <x-filament::dropdown placement="bottom-end" width="xs" :shift="true" class="kent-report-calendar" wire:key="{{ $this->getId() }}.date-range">
+        <x-filament::dropdown placement="bottom-end" width="xs" :shift="true" :class="'kent-report-calendar'.($isChargePeriod ? ' kent-charge-period-calendar' : '')" wire:key="{{ $this->getId() }}.date-range">
             <x-slot name="trigger">
-                <button type="button" class="kent-report-calendar-trigger" aria-label="Filter rentang tanggal">
+                <button type="button" class="kent-report-calendar-trigger" aria-label="{{ $isChargePeriod ? 'Periode' : 'Filter rentang tanggal' }}"
+                    @if($isChargePeriod) title="Periode{{ $dateFields->contains(fn ($field) => filled($field->getState())) ? ': '.$dateFields->map(fn ($field) => $field->getState() ? date('d/m/Y', strtotime($field->getState())) : '…')->join(' – ') : '' }}" aria-pressed="{{ $dateFields->contains(fn ($field) => filled($field->getState())) ? 'true' : 'false' }}" @endif>
+                    @if(!$isChargePeriod)
                     <span>@php($selectedDate = $dateFields->first(fn ($field) => filled($field->getState()))?->getState()){{ $selectedDate && strtotime($selectedDate) !== false ? date('d/m/y', strtotime($selectedDate)) : 'dd/mm/yy' }}@if($dateFields->every(fn ($field) => filled($field->getState()))) · {{ date('d/m/y', strtotime($dateFields->last()->getState())) }}@endif</span>
+                    @endif
                     <x-heroicon-o-calendar-days />
                 </button>
             </x-slot>
