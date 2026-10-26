@@ -274,6 +274,8 @@ class Pengaturan extends Page implements HasForms
     {
         Setting::current()->update($this->form->getState());
 
+        $this->dispatch('settings-saved', data: $this->data);
+
         Notification::make()
             ->success()
             ->title('Pengaturan disimpan')
