@@ -171,7 +171,7 @@ body .kent-receipt-drawer .kent-receipt-print .fi-btn-icon { color: #51330a; }
 body .fi-modal .fi-modal-window.kent-master-detail-drawer { max-width:min(480px,calc(100% - 2 * var(--wms-drawer-gap))); }
 /* Keep Master Data detail and edit drawers at the same responsive width. */
 body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window.fi-modal-slide-over-window:is(.kent-master-detail-drawer,.kent-master-form) {
-    max-width: min(620px, calc(100% - 2 * var(--wms-drawer-gap)));
+    max-width: min(480px, calc(100% - 2 * var(--wms-drawer-gap)));
 }
 body .fi-modal .kent-master-detail-drawer .fi-modal-header { background:var(--wms-selected); padding:14px 16px; }
 body .fi-modal .kent-master-detail-drawer .fi-modal-heading { color:var(--wms-brand); font:600 21px/28px var(--wms-font-heading); overflow-wrap:anywhere; }
