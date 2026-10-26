@@ -34,11 +34,47 @@ class RincianTagihanTest extends TestCase
         $two = $this->invoice('SECOND');
         $page = Livewire::withQueryParams(['invoice' => $one->id])->test(RincianTagihan::class)
             ->assertSet('invoiceId', $one->id)->assertSee('PT FIRST')->assertSee('123.000');
-        $page->set('invoiceId', $two->id);
+        $page->assertSet('customerId', $one->customer_id)
+            ->set('customerId', $two->customer_id)->assertSet('invoiceId', null)
+            ->set('invoiceId', $two->id);
         $this->assertSame($two->id, $page->instance()->selectedInvoice->id);
         $this->assertDatabaseCount('invoices', 2);
         $this->assertDatabaseCount('invoice_lines', 2);
         $this->assertEquals(123000, $one->fresh()->total);
+    }
+
+    public function test_company_selection_scopes_invoice_options_and_clears_details_and_actions(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $one = $this->invoice('COMPANY-A');
+        $two = $this->invoice('COMPANY-B');
+        $page = Livewire::withQueryParams(['invoice' => $one->id])->test(RincianTagihan::class);
+        $this->assertSame([$one->id], $page->instance()->invoiceOptions->modelKeys());
+        $page->set('customerId', $two->customer_id)->assertSet('invoiceId', null)
+            ->assertSee('Pilih nomor invoice untuk melihat rincian tagihan.')
+            ->assertActionHidden('exportCharges')->assertActionHidden('invoiceDocument')->assertActionHidden('createCharge');
+        $this->assertSame([$two->id], $page->instance()->invoiceOptions->modelKeys());
+        $this->assertNull($page->instance()->selectedInvoice);
+        $page->set('invoiceId', $two->id)->assertActionVisible('invoiceDocument');
+        $page->set('customerId', null)->assertSet('invoiceId', null)
+            ->assertSee('Pilih perusahaan dahulu');
+        $this->assertCount(0, $page->instance()->invoiceOptions);
+        $this->assertDatabaseCount('invoice_lines', 2);
+        $this->assertEquals(123000, $two->fresh()->total);
+    }
+
+    public function test_company_url_waits_for_an_invoice_and_mismatches_are_rejected(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $one = $this->invoice('URL-A');
+        $two = $this->invoice('URL-B');
+        Livewire::withQueryParams(['company' => $one->customer_id])->test(RincianTagihan::class)
+            ->assertSet('customerId', $one->customer_id)->assertSet('invoiceId', null);
+        Livewire::withQueryParams(['company' => $one->customer_id, 'invoice' => $two->id])
+            ->test(RincianTagihan::class)->assertNotFound();
+        Livewire::withQueryParams(['invoice' => $one->id])->test(RincianTagihan::class)
+            ->set('invoiceId', $two->id)->assertNotFound();
+        Livewire::withQueryParams(['company' => 999999])->test(RincianTagihan::class)->assertNotFound();
     }
 
     public function test_full_table_is_scoped_to_invoice_and_keeps_locked_actions(): void

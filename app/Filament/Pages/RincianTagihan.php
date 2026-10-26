@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Support\CompanyIdentityWarning;
+use App\Models\Customer;
 use App\Models\Invoice;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -22,12 +23,25 @@ class RincianTagihan extends Page
     #[Url(as: 'invoice')]
     public ?int $invoiceId = null;
 
+    #[Url(as: 'company')]
+    public ?int $customerId = null;
+
     public static function shouldRegisterNavigation(): bool { return false; }
     public static function canAccess(): bool { return InvoiceResource::canViewAny(); }
 
     public function mount(): void
     {
-        $this->invoiceId ??= InvoiceResource::getEloquentQuery()->latest('id')->value('id');
+        if ($this->invoiceId === null && $this->customerId === null) {
+            $this->invoiceId = InvoiceResource::getEloquentQuery()->latest('id')->value('id');
+        }
+        if ($this->invoiceId !== null) {
+            $invoice = InvoiceResource::getEloquentQuery()->find($this->invoiceId);
+            abort_unless($invoice, 404);
+            abort_unless(InvoiceResource::canView($invoice), 403);
+            abort_if($this->customerId !== null && $this->customerId !== $invoice->customer_id, 404);
+            $this->customerId = $invoice->customer_id;
+        }
+        $this->validateCustomer();
         $this->selectedInvoice;
     }
 
@@ -35,7 +49,8 @@ class RincianTagihan extends Page
     public function selectedInvoice(): ?Invoice
     {
         if (! $this->invoiceId) return null;
-        $invoice = InvoiceResource::getEloquentQuery()->with('customer')->find($this->invoiceId);
+        $invoice = InvoiceResource::getEloquentQuery()->with('customer')
+            ->where('customer_id', $this->customerId)->find($this->invoiceId);
         abort_unless($invoice, 404);
         abort_unless(InvoiceResource::canView($invoice), 403);
         return $invoice;
@@ -44,12 +59,31 @@ class RincianTagihan extends Page
     #[Computed]
     public function invoiceOptions(): Collection
     {
-        return InvoiceResource::getEloquentQuery()->with('customer')->latest('id')->limit(200)->get()
-            ->when($this->selectedInvoice, fn ($rows, $invoice) => $rows->push($invoice))
-            ->unique('id');
+        if ($this->customerId === null) return collect();
+        return InvoiceResource::getEloquentQuery()->where('customer_id', $this->customerId)
+            ->latest('id')->get(['id', 'customer_id', 'no']);
+    }
+
+    #[Computed]
+    public function companyOptions(): Collection
+    {
+        return Customer::query()->whereIn('id', InvoiceResource::getEloquentQuery()->select('customer_id'))
+            ->orderBy('nama')->get(['id', 'nama']);
+    }
+
+    public function updatedCustomerId(): void
+    {
+        $this->invoiceId = null;
+        unset($this->selectedInvoice, $this->invoiceOptions);
+        $this->validateCustomer();
     }
 
     public function updatedInvoiceId(): void { unset($this->selectedInvoice); $this->selectedInvoice; }
+
+    protected function validateCustomer(): void
+    {
+        if ($this->customerId !== null) abort_unless(Customer::whereKey($this->customerId)->exists(), 404);
+    }
 
     public function getSubheading(): ?string
     {

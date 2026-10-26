@@ -261,18 +261,25 @@ body .fi-modal .kent-invoice-detail-drawer .kent-invoice-delete .animate-spin { 
 body .fi-modal .kent-invoice-edit-drawer .fi-modal-description { font:400 12px/18px var(--wms-font-body); overflow-wrap:anywhere; }
 body .fi-modal .kent-invoice-edit-drawer .fi-fo-placeholder { font:400 13px/20px var(--wms-font-body); }
 
-/* Full-width invoice charge tab: established mint table, compact context. */
-.kent-charge-page { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0; }
+/* Open invoice header: company, invoice, then an unframed financial summary. */
+.kent-charge-page { display:grid; grid-template-columns:minmax(0,1fr); gap:22px; min-width:0; }
 .kent-charge-page>* { min-width:0; max-width:100%; }
-.kent-charge-invoice-picker { position:relative; display:block; max-width:650px; }
-.kent-charge-invoice-picker select { width:100%; min-height:40px; padding:9px 38px 9px 12px; border:1px solid var(--wms-line); border-radius:12px; appearance:none; background:var(--wms-panel); color:var(--wms-ink); font:400 13px/20px var(--wms-font-body); }
-.kent-charge-invoice-picker>svg { position:absolute; top:50%; inset-inline-end:12px; transform:translateY(-50%); width:16px; height:16px; pointer-events:none; color:var(--wms-muted); }
-.kent-charge-invoice-context { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 18px; padding:14px 16px; border:1px solid var(--wms-line); border-radius:16px; background:var(--wms-panel); }
-.kent-charge-invoice-context h2 { margin:0; font:600 15px/22px var(--wms-font-body); }
-.kent-charge-invoice-context p { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); margin-top:3px; }
-.kent-charge-invoice-context dl { display:flex; gap:18px; flex-wrap:wrap; }
+.kent-charge-selectors { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:18px; width:100%; max-width:920px; }
+.kent-charge-picker { display:block; min-width:0; }
+.kent-charge-picker>span { display:block; margin-bottom:8px; color:var(--wms-muted); font:500 12px/18px var(--wms-font-body); }
+.kent-charge-picker-control { position:relative; }
+.kent-charge-picker select { width:100%; min-width:0; min-height:44px; padding:10px 38px 10px 12px; border:1px solid var(--wms-line); border-radius:10px; appearance:none; background:var(--wms-panel); color:var(--wms-ink); font:400 13px/20px var(--wms-font-body); text-overflow:ellipsis; }
+.kent-charge-picker select:disabled { opacity:.55; }
+.kent-charge-picker-control>svg { position:absolute; top:50%; inset-inline-end:12px; transform:translateY(-50%); width:16px; height:16px; pointer-events:none; color:var(--wms-muted); }
+.kent-charge-invoice-context { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:20px; padding:0 0 20px; border-bottom:1px solid var(--wms-line); }
+.kent-charge-period-status { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.kent-charge-invoice-context h2 { margin:0; font:600 16px/24px var(--wms-font-body); }
+.kent-charge-invoice-context dl { display:flex; gap:28px; flex-wrap:wrap; margin-top:16px; }
 .kent-charge-invoice-context dt { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
-.kent-charge-invoice-context dd { color:var(--wms-brand); font:600 14px/22px var(--wms-font-body); }
+.kent-charge-invoice-context dd { margin-top:4px; color:var(--wms-ink); font:600 14px/22px var(--wms-font-body); font-variant-numeric:tabular-nums; }
+.kent-charge-context-total { text-align:right; }
+.kent-charge-context-total>span { display:block; color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.kent-charge-context-total>strong { display:block; margin-top:4px; color:var(--wms-brand); font:600 30px/38px var(--wms-font-body); letter-spacing:-1px; font-variant-numeric:tabular-nums; }
 .kent-charge-page .fi-ta { min-width:0; max-width:100%; }
 .kent-charge-page .fi-ta-content { overflow-x:auto; }
 .kent-charge-page .fi-ta-table td { padding-block:10px; }
@@ -296,4 +303,5 @@ body .kent-charge-page .kent-charge-period-calendar .kent-report-calendar-trigge
     .kent-charge-screen .fi-header .fi-ac .fi-btn { min-height:40px; padding-inline:10px; gap:6px; font-size:12px; }
     .kent-charge-screen .fi-header .fi-ac .fi-btn-icon { width:16px; height:16px; }
 }
-@media(max-width:639px) { .kent-charge-invoice-picker select { font-size:16px; min-height:44px; } .kent-charge-invoice-context { padding:12px; } .kent-charge-invoice-context dl { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:10px; } }
+@media(max-width:639px) { .kent-charge-selectors { grid-template-columns:minmax(0,1fr); gap:14px; } .kent-charge-picker select { font-size:16px; } .kent-charge-invoice-context dl { gap:16px; } .kent-charge-context-total { text-align:left; } .kent-charge-context-total>strong { font-size:28px; line-height:36px; } }
+@media(pointer:coarse) { .kent-charge-picker select { font-size:16px; } }
