@@ -8,7 +8,6 @@
 .wms-settings-form { min-width: 0; }
 .wms-settings-screen .fi-fo-tabs > .fi-tabs { width: 100%; }
 .wms-settings-screen .fi-fo-tabs > .fi-tabs .fi-tabs-item { flex-shrink: 0; }
-.wms-settings-screen .fi-fo-tabs .fi-section-header-description { max-width: 88ch; }
 .wms-settings-screen .fi-fo-file-upload { max-width: 32rem; }
 .wms-settings-actions { position: sticky; bottom: var(--wms-space-4); z-index: 10; display: flex; justify-content: flex-end; margin-top: var(--wms-space-4); pointer-events: none; }
 .wms-settings-actions > .fi-btn { flex-shrink: 0; pointer-events: auto; }
@@ -28,6 +27,8 @@ body.wms-settings-screen .kent-settings-tabs > .fi-fo-tabs-tab.fi-active {
 }
 body.wms-settings-screen .kent-settings-tabs:has(> .fi-tabs > .fi-tabs-item:first-child.fi-active) > .fi-fo-tabs-tab.fi-active { border-top-left-radius: 0; }
 body.wms-settings-screen .kent-settings-tabs > .fi-fo-tabs-tab .fi-section { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+body.wms-settings-screen .kent-settings-tabs > .fi-fo-tabs-tab .fi-section-header { display: none; }
+body.wms-settings-screen .kent-settings-tabs > .fi-fo-tabs-tab .fi-section-content-ctn { border: 0; }
 body.kent-users-screen .fi-table-cell-name .fi-ta-text-item-label { font-weight: 700; }
 body.kent-users-screen .fi-table-cell-name .fi-ta-text-item-description { font-weight: 400; font-size: 12px; overflow-wrap: anywhere; }
 body.kent-users-screen .fi-ta-table { min-width: 1000px; }
