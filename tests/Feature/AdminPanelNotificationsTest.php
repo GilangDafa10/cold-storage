@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Support\NotificationSummary;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Filament\Livewire\DatabaseNotifications;
+use Filament\Notifications\Actions\Action;
 use Filament\Notifications\DatabaseNotification;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,7 +48,7 @@ class AdminPanelNotificationsTest extends TestCase
             ->assertDontSeeHtml('fi-modal-slide-over-window');
     }
 
-    public function test_popover_retains_notification_actions_and_only_changes_the_current_users_records(): void
+    public function test_popover_is_text_only_and_only_exposes_the_current_users_records(): void
     {
         $user = User::factory()->admin()->create();
         $other = User::factory()->admin()->create();
@@ -62,13 +64,83 @@ class AdminPanelNotificationsTest extends TestCase
         $component = Livewire::test(DatabaseNotifications::class)
             ->assertSee('Notifikasi '.$user->id)
             ->assertDontSee('Notifikasi '.$other->id)
-            ->assertSeeHtml('wire:click="markAllNotificationsAsRead"')
-            ->assertSeeHtml('wire:click="clearNotifications"')
+            ->assertDontSeeHtml('wire:click="markAllNotificationsAsRead"')
+            ->assertDontSeeHtml('wire:click="clearNotifications"')
+            ->assertDontSeeHtml('wms-notifications-close')
             ->call('markAllNotificationsAsRead');
         $this->assertSame(0, $user->unreadNotifications()->count());
         $this->assertSame(1, $other->unreadNotifications()->count());
         $component->call('clearNotifications')->assertSeeHtml('wms-notifications-empty');
         $this->assertSame(0, $user->notifications()->count());
         $this->assertSame(1, $other->notifications()->count());
+    }
+
+    public function test_export_notifications_are_short_plain_text_without_download_links(): void
+    {
+        $user = User::factory()->admin()->create();
+        $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => DatabaseNotification::class,
+            'data' => Notification::make()->title('Export selesai')
+                ->body('Export e-Faktur selesai, 22 baris berhasil diekspor. 2 baris gagal diekspor.')
+                ->actions([Action::make('download_csv')->label('Unduh .csv')->url('/filament/exports/1/download?format=csv')])
+                ->getDatabaseMessage(),
+        ]);
+        $this->actingAs($user);
+
+        $component = Livewire::test(DatabaseNotifications::class)
+            ->assertSee('Ekspor e-Faktur selesai · 22 baris · 2 gagal')
+            ->assertDontSee('Unduh .csv')
+            ->assertDontSeeHtml('href="/filament/exports/1/download');
+        $html = $component->html();
+        $document = new \DOMDocument;
+        $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(0, $xpath->query('//*[@id="kent-database-notifications"]//button')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="kent-database-notifications"]//a[contains(@class,"wms-notification-row")]')->length);
+    }
+
+    public function test_notification_row_links_to_its_page_instead_of_rendering_action_buttons(): void
+    {
+        $user = User::factory()->admin()->create();
+        $url = '/cold-storage/admin/invoices?invoice=42';
+        $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => DatabaseNotification::class,
+            'data' => Notification::make()->title('Invoice telah terbit')
+                ->actions([Action::make('view')->label('Lihat invoice')->url($url)])
+                ->getDatabaseMessage(),
+        ]);
+        $this->actingAs($user);
+
+        Livewire::test(DatabaseNotifications::class)
+            ->assertSeeHtml('href="'.$url.'"')
+            ->assertSeeHtml('class="wms-notification-row"')
+            ->assertDontSee('Lihat invoice');
+    }
+
+    public function test_summary_escapes_html_and_keeps_a_message_when_there_is_no_body(): void
+    {
+        $this->assertSame('Invoice telah terbit', NotificationSummary::message(['title' => '<b>Invoice</b> telah terbit']));
+        $this->assertSame('Kode A & B tersimpan', NotificationSummary::message(['body' => 'Kode A &amp; B tersimpan']));
+        $this->assertSame('Notifikasi baru', NotificationSummary::message([]));
+        $this->assertSame('Ekspor selesai · 1,200 baris', NotificationSummary::message([
+            'title' => 'Export selesai', 'body' => 'Export selesai, 1,200 baris berhasil diekspor.',
+        ]));
+    }
+
+    public function test_destination_skips_downloads_unsafe_urls_and_searches_grouped_actions(): void
+    {
+        foreach (['javascript:alert(1)', '//evil.test/admin', 'https://evil.test/admin', '/filament/exports/1/download?format=xlsx', '/filament/imports/1/failed-rows/download', '/reports/export.csv'] as $url) {
+            $this->assertNull(NotificationSummary::destination(['url' => $url]), $url);
+        }
+        $this->assertNull(NotificationSummary::destination(['actions' => [['name' => 'download_csv', 'url' => '/file']]]));
+        $this->assertSame('/cold-storage/admin/inbound-orders/42', NotificationSummary::destination([
+            'actions' => [['actions' => [
+                ['name' => 'download_xlsx', 'url' => '/file'],
+                ['name' => 'view', 'url' => '/cold-storage/admin/inbound-orders/42'],
+            ]]],
+        ]));
+        $this->assertSame('http://localhost/cold-storage/admin/invoices', NotificationSummary::destination(['url' => 'http://localhost/cold-storage/admin/invoices']));
     }
 }

@@ -29,33 +29,34 @@
             <header class="wms-notifications-header">
                 <h2 id="kent-notifications-heading">{{ __('filament-notifications::database.modal.heading') }}</h2>
                 @if ($unreadNotificationsCount)
-                    <x-filament::badge size="xs">{{ $unreadNotificationsCount }}</x-filament::badge>
+                    <span class="wms-notifications-count">{{ $unreadNotificationsCount }} baru</span>
                 @endif
-                <x-filament::icon-button
-                    icon="heroicon-o-x-mark"
-                    color="gray"
-                    label="Tutup notifikasi"
-                    class="wms-notifications-close"
-                    x-on:click="close(); $refs.panel?.trigger?.focus()"
-                />
             </header>
 
             @if ($hasNotifications)
-                <div class="wms-notifications-actions">
-                    @if ($unreadNotificationsCount)
-                        <x-filament::link tag="button" wire:click="markAllNotificationsAsRead">
-                            {{ __('filament-notifications::database.modal.actions.mark_all_as_read.label') }}
-                        </x-filament::link>
-                    @endif
-                    <x-filament::link tag="button" color="danger" wire:click="clearNotifications" x-on:click="close(); $refs.panel?.trigger?.focus()">
-                        {{ __('filament-notifications::database.modal.actions.clear.label') }}
-                    </x-filament::link>
-                </div>
                 <div class="wms-notifications-list">
                     @foreach ($notifications as $notification)
-                        <div wire:key="kent-notification-{{ $notification->id }}" class="wms-notification-item" @if ($notification->unread()) data-unread @endif>
-                            {{ $this->getNotification($notification)->inline() }}
-                        </div>
+                        @php
+                            $message = \App\Filament\Support\NotificationSummary::message($notification->data);
+                            $destination = \App\Filament\Support\NotificationSummary::destination($notification->data);
+                        @endphp
+                        <article wire:key="kent-notification-{{ $notification->id }}" class="wms-notification-item" @if ($notification->unread()) data-unread @endif>
+                            @if ($destination)
+                                <a class="wms-notification-row" href="{{ $destination }}">
+                            @else
+                                <div class="wms-notification-row">
+                            @endif
+                                @if ($notification->unread())
+                                    <span class="wms-notification-dot" aria-label="Belum dibaca"></span>
+                                @endif
+                                <p class="wms-notification-message">{{ $message }}</p>
+                                <time datetime="{{ $notification->created_at->toIso8601String() }}" class="wms-notification-time">{{ $notification->created_at->diffForHumans() }}</time>
+                            @if ($destination)
+                                </a>
+                            @else
+                                </div>
+                            @endif
+                        </article>
                     @endforeach
                 </div>
                 @if ($isPaginated)
@@ -65,9 +66,7 @@
                 @endif
             @else
                 <div class="wms-notifications-empty">
-                    <x-filament::icon icon="heroicon-o-bell-slash" class="wms-notifications-empty-icon" />
-                    <h3>{{ __('filament-notifications::database.modal.empty.heading') }}</h3>
-                    <p>{{ __('filament-notifications::database.modal.empty.description') }}</p>
+                    <p>Belum ada notifikasi</p>
                 </div>
             @endif
         </section>
