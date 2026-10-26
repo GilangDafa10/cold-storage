@@ -83,7 +83,8 @@ class WorkspacePresentationTest extends TestCase
     {
         $this->get('/cold-storage/login')->assertOk()
             ->assertSee('wms-login-form__brand', false)
-            ->assertSee('logo-pt-kent.png', false)
+            ->assertSee('login-warehouse-20261026.webp', false)
+            ->assertDontSee('Login berdasarkan role')
             ->assertSee('wire:submit="authenticate"', false)
             ->assertSee('data.username', false)
             ->assertDontSee('wms-workspace-screen', false);

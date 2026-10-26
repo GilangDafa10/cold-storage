@@ -1,24 +1,54 @@
-.wms-login { --wms-login-photo: none; display: grid; grid-template-columns: 1fr 1fr; align-items: center; min-height: 100svh; background: var(--wms-canvas); font-family: var(--font-family); color: var(--wms-ink); }
-.wms-login-brand { align-self: stretch; display: flex; flex-direction: column; justify-content: center; position: relative; padding: clamp(2rem, 5vw, 5rem); color: white; background: linear-gradient(160deg, rgba(3, 40, 30, 0.86), rgba(2, 28, 21, 0.92)), var(--wms-login-photo) center / cover; }
-.wms-login-brand__logo { display: flex; align-items: center; gap: 0.875rem; font-size: var(--wms-text-md); font-weight: 600; line-height: 1.5; }
-.wms-login-logo { width: 3rem; height: 3rem; object-fit: contain; padding: 0.25rem; background: white; border-radius: var(--wms-radius-md); flex-shrink: 0; }
-.wms-login-brand__headline { margin: 3rem 0 1.5rem; font-size: clamp(1.75rem, 3vw, 3rem); font-weight: 700; line-height: 1.2; letter-spacing: -0.035em; }
-.wms-login-brand__tagline { max-width: 43ch; font-size: var(--wms-text-lg); line-height: 1.8; color: #d5e8dd; }
-.wms-login-brand__features { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2rem; }
-.wms-login-brand__feature { padding: 0.5rem 0.75rem; font-size: var(--wms-text-sm); border: 1px solid #6d9781; border-radius: var(--wms-radius-control); color: #e8f4ec; }
-.wms-login-brand__footer { margin-top: 4rem; color: #bcd5c7; font-size: var(--wms-text-sm); line-height: 1.6; }
-.wms-login-form { width: min(26rem, calc(100% - 3rem)); margin: 2rem auto; padding: 2rem; border: 1px solid var(--wms-line); border-radius: var(--wms-radius-panel); background: var(--wms-panel); }
-.wms-login-form__brand { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 2rem; font-size: var(--wms-text-sm); color: var(--wms-muted); font-weight: 600; }
-.wms-login-form__heading { margin: 0 0 0.75rem; font-size: var(--wms-title-sm); font-weight: 700; letter-spacing: -0.035em; line-height: 1.3; }
-.wms-login-form__subheading { margin: 0 0 2rem; color: var(--wms-muted); font-size: var(--wms-text-md); line-height: 1.7; }
-.wms-login .fi-input-wrp { border: 1px solid var(--wms-control-border); border-radius: var(--wms-radius-control); box-shadow: none; }
-.wms-login .fi-input-wrp:focus-within { border-color: var(--wms-brand); outline: 2px solid var(--wms-focus-soft); }
-.wms-login .fi-input-wrp.fi-invalid { border-color: var(--wms-danger); }
-.wms-login .fi-input { min-height: var(--wms-control-height); font-size: var(--wms-text-md); }
-.wms-login .fi-btn { min-height: var(--wms-control-height); border-radius: var(--wms-radius-control); box-shadow: none; }
-.wms-login :is(button, a, input):focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 3px; }
-@media (max-width: 960px) {
-    .wms-login { grid-template-columns: 1fr; }
-    .wms-login-brand { display: none; }
-    .wms-login-form { padding: 1.75rem; }
+/* Shared presentation for role portals and the Filament login form. */
+.wms-auth { --auth-ink: #173d32; --auth-muted: #6d7f78; --auth-green: #07513d; --auth-line: #dce4e0; --auth-panel: #fff; box-sizing: border-box; width: 100%; min-height: 100svh; padding: clamp(20px, 3vw, 48px); background: #eaf0ed; color: var(--auth-ink); font: 400 16px/1.5 'Inter', sans-serif; display: flex; align-items: center; justify-content: center; }
+.wms-auth *, .wms-auth *::before, .wms-auth *::after { box-sizing: border-box; }
+.wms-auth-scene { position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 390px); align-items: center; gap: 32px; width: 100%; max-width: 1440px; min-height: max(640px, calc(100svh - 96px)); padding: 48px; border-radius: 28px; background: #dcebe3; box-shadow: 0 18px 64px #173d3215; }
+.wms-auth-visual { position: absolute; z-index: -1; inset: 0; }
+.wms-auth-visual img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 37% center; }
+.wms-auth-visual::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #092d2526, #e1efe833 48%, #e1efe8b8 100%); }
+.wms-auth-wordmark { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.wms-auth-wordmark span { font: 600 29px/1.15 'Outfit', sans-serif; letter-spacing: .07em; }
+.wms-auth-wordmark small { font-size: 10px; line-height: 16px; letter-spacing: .23em; font-weight: 500; }
+.wms-auth-wordmark--scene { position: absolute; z-index: 1; top: 48px; left: 48px; color: #fff; text-shadow: 0 2px 18px #082b2480; }
+.wms-auth-wordmark--scene span { font-size: 42px; }
+.wms-auth-wordmark--scene small { font-size: 12px; }
+.wms-auth-card { grid-column: 2; width: 100%; padding: 34px; border: 1px solid #ffffff80; border-radius: 22px; background: var(--auth-panel); box-shadow: 0 12px 48px #173d3212; }
+.wms-auth-heading { margin: 34px 0 25px; }
+.wms-auth-heading h1 { margin: 0; color: var(--auth-ink); font: 600 34px/1.2 'Outfit', sans-serif; letter-spacing: -.02em; }
+.wms-auth-heading p { margin: 6px 0 0; color: var(--auth-muted); font-size: 14px; }
+.wms-auth-field { margin: 0 0 18px; }
+.wms-auth-label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--auth-ink); }
+.wms-auth-input { display: block; width: 100%; min-width: 0; height: 48px; padding: 0 13px; border: 1px solid var(--auth-line); border-radius: 11px; background: #f8faf9; color: var(--auth-ink); font: inherit; font-size: 16px; }
+.wms-auth-secret { position: relative; }
+.wms-auth-secret .wms-auth-input { padding-right: 48px; }
+.wms-auth-reveal { position: absolute; inset: 0 0 auto auto; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 14px; border: 0; border-radius: 11px; background: transparent; color: var(--auth-muted); cursor: pointer; }
+.wms-auth-reveal svg { width: 20px; height: 20px; }
+.wms-auth-submit { display: block; width: 100%; min-height: 48px; padding: 12px 18px; border: 0; border-radius: 11px; background: var(--auth-green); color: #fff; font: 600 15px/24px 'Inter', sans-serif; cursor: pointer; }
+.wms-auth-submit:hover { background: #064532; }
+.wms-auth-error { margin: 0 0 20px; padding: 12px; border: 1px solid #f0d5d5; border-radius: 10px; background: #fff4f3; color: #9d3434; font-size: 13px; }
+.wms-auth-active { padding: 14px; border-radius: 10px; background: #eef5f0; font-size: 14px; }
+.wms-auth-note { margin: 14px 0; color: var(--auth-muted); font-size: 13px; }
+.wms-auth-link { display: inline-block; margin-top: 14px; color: var(--auth-green); font-size: 13px; }
+.wms-auth :is(button, a, input):focus-visible { outline: 2px solid var(--auth-green); outline-offset: 3px; }
+.wms-auth-card .fi-input-wrp { border: 1px solid var(--auth-line); border-radius: 11px; background: #f8faf9; box-shadow: none; }
+.wms-auth-card .fi-input-wrp:focus-within { outline: 2px solid var(--auth-green); outline-offset: 2px; }
+body .wms-auth .wms-auth-card .fi-input { min-height: 48px; color: var(--auth-ink); font-size: 16px; }
+body .wms-auth .wms-auth-card .fi-btn { min-height: 48px; border-radius: 11px; box-shadow: none; }
+.wms-auth-card .fi-fo-field-wrp:has(#data\.remember) { display: none; }
+@media (max-width: 960px) and (min-width: 768px) {
+    .wms-auth { padding: 20px; }
+    .wms-auth-scene { gap: 24px; padding: 32px; grid-template-columns: minmax(0, 1fr) 340px; }
+    .wms-auth-wordmark--scene { top: 32px; left: 32px; }
+    .wms-auth-wordmark--scene span { font-size: 32px; }
+    .wms-auth-card { padding: 28px; }
+}
+@media (max-width: 767px) {
+    .wms-auth { display: block; padding: 0; background: var(--auth-panel); }
+    .wms-auth-scene { display: block; min-height: 100svh; padding: 0; border-radius: 0; box-shadow: none; background: var(--auth-panel); }
+    .wms-auth-visual { position: relative; z-index: 0; height: clamp(180px, 28svh, 260px); }
+    .wms-auth-visual img { object-position: 30% 54%; }
+    .wms-auth-visual::after { background: linear-gradient(0deg, #e0eee52b, transparent 70%); }
+    .wms-auth-wordmark--scene { display: none; }
+    .wms-auth-card { position: relative; max-width: 480px; margin: -22px auto 0; padding: 28px 24px 32px; border: 0; border-radius: 24px 24px 0 0; box-shadow: none; }
+    .wms-auth-heading { margin: 28px 0 24px; }
+    .wms-auth-heading h1 { font-size: 32px; }
 }
