@@ -3497,3 +3497,8 @@ Validasi: build Vite berhasil; tiga suite frontend lulus termasuk lifecycle scan
 - [x] QA and normal-login live browser checks passed for all 12 help icons (7 invoice, 4 cage, 1 map) at 1440/390/320px, including placement, single-open behavior, accessible expanded state and Escape preserving drawers. No business data was saved during live verification.
 - [x] Deployed Blade cache and the rebuilt admin/map assets without restarting services or changing database/environment configuration. Unrelated tracked source files match the baseline. Backup and verification artifacts: /tmp/coldstorage-info-20261026.
 - [x] GitHub publication is authorized by the user for this change. The deployment workflow was verified disabled_manually before publication. The publish integration preserves the Forklift/PDA changes already on origin/main while the live checkout retains its selective Gate deployment.
+
+## 2026-10-26 — Steady trash icon in report cage drawers
+- [x] Fixed the cage footer rule that displayed every SVG, including Filament's loading spinner. Only the trash icon is forced visible; the spinner stays hidden even when Livewire sets inline loading styles. Button disabling, permissions and delete confirmation remain unchanged.
+- [x] Vite build and frontend suites passed. Browser preview and live verification passed in Stock by Location, Aging Stock and Cage drawers at 1440/390/320px: one visible trash icon at rest and during a simulated pending state, no visible spinner, disabled behavior preserved and no page overflow. No delete action was submitted.
+- [x] Deployed only the stylesheet source and rebuilt admin CSS manifest entry, without service restarts or database changes. Backup and browser artifacts: /tmp/coldstorage-trash-20261026.

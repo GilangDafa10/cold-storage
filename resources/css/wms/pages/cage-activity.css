@@ -106,4 +106,5 @@ body.kent-activity-screen .kent-activity-filters { align-items: end; }
 /* Cage footer follows Inbound: print, edit, then the delete icon. */
 body .fi-modal-footer-actions:has(> .kent-cage-edit) { flex-wrap:nowrap; align-items:center; }
 body .fi-modal-footer-actions > .kent-cage-delete { flex:0 0 44px; width:44px; height:44px; min-width:44px; }
-body .fi-modal-footer-actions > .kent-cage-delete svg { display:block; width:20px; height:20px; }
+body .fi-modal-footer-actions > .kent-cage-delete svg:not(.animate-spin) { display:block!important; width:20px; height:20px; }
+body .fi-modal-footer-actions > .kent-cage-delete .animate-spin { display:none!important; }
