@@ -35,11 +35,45 @@ class LogAktivitasTest extends TestCase
             ActivityLog::create(['user_id' => $admin->id, 'aksi' => 'inbound.buat_cage', 'tabel' => 'cages', 'record_id' => 3, 'waktu' => now()->subDays(7)]),
         ]);
         $page = Livewire::test(LogAktivitas::class)->filterTable('role', 'admin')
-            ->filterTable('waktu', ['dari' => today()->toDateString(), 'sampai' => today()->toDateString()])
+            ->call('applyActivityPeriod', 'custom', today()->toDateString(), today()->toDateString())
             ->filterTable('aksi', 'putaway.scan')->assertCanSeeTableRecords([$logs[0]])
             ->assertCanNotSeeTableRecords([$logs[1], $logs[2]]);
         $page->call('resetActivityFilters')->assertCanSeeTableRecords($logs);
         $this->assertDatabaseCount('activity_logs', 3);
+    }
+
+    public function test_period_shortcuts_include_both_boundary_days_and_reset_pagination(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-10-26 12:00:00'));
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        foreach (['7d' => '2026-10-20', '1m' => '2026-09-27', '90d' => '2026-07-29', '1y' => '2025-10-27'] as $period => $from) {
+            ActivityLog::query()->delete();
+            $start = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 1, 'waktu' => $from.' 00:00:00']);
+            $end = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 2, 'waktu' => '2026-10-26 23:59:59']);
+            $before = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 3, 'waktu' => \Illuminate\Support\Carbon::parse($from)->subSecond()]);
+            $after = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 4, 'waktu' => '2026-10-27 00:00:00']);
+
+            Livewire::test(LogAktivitas::class)->call('gotoPage', 2)
+                ->call('applyActivityPeriod', $period)
+                ->assertSet('tableFilters.waktu', ['dari' => $from, 'sampai' => '2026-10-26'])
+                ->assertSet('paginators.page', 1)
+                ->assertCanSeeTableRecords([$start, $end])
+                ->assertCanNotSeeTableRecords([$before, $after])
+                ->call('resetActivityFilters')->assertCanSeeTableRecords([$start, $end, $before, $after]);
+            $this->assertDatabaseCount('activity_logs', 4);
+        }
+    }
+
+    public function test_custom_period_rejects_missing_invalid_or_reversed_dates(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        foreach ([[null, null, 'dari'], ['invalid', '2026-10-26', 'dari'], ['2026-10-26', '2026-10-25', 'sampai']] as [$from, $until, $field]) {
+            $page = Livewire::test(LogAktivitas::class);
+            $before = $page->get('tableFilters.waktu');
+            $page->call('applyActivityPeriod', 'custom', $from, $until)
+                ->assertHasErrors([$field])->assertSet('tableFilters.waktu', $before);
+        }
     }
 
     public function test_related_data_shows_document_identity_and_keeps_deleted_source_visible(): void

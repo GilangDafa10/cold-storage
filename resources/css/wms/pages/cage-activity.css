@@ -87,7 +87,7 @@ body .fi-modal-window .kent-cage-drawer-print .fi-btn-icon { color: #59400b; }
 
 /* Activity controls are visible above one compact audit table. */
 .kent-activity-screen .fi-ta-header-toolbar { display: none; }
-body.kent-activity-screen .kent-activity-filters { grid-template-columns: minmax(200px,1fr) minmax(130px,150px) 140px 140px minmax(170px,210px) auto; }
+body.kent-activity-screen .kent-activity-filters { grid-template-columns: minmax(220px,1fr) minmax(130px,150px) minmax(190px,220px) minmax(170px,210px) auto; }
 body.kent-activity-screen .fi-ta-table { min-width: 900px; }
 body.kent-activity-screen .fi-table-cell-user-name .fi-ta-text-item-label { font-weight: 700; }
 body.kent-activity-screen .fi-table-cell-user-name .fi-badge { width: fit-content; }
@@ -97,11 +97,26 @@ body.kent-activity-screen .fi-table-cell-user-name .fi-badge { width: fit-conten
 }
 @media (max-width: 639px) {
     body.kent-activity-screen .kent-activity-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    body.kent-activity-screen .kent-activity-filters > :is(:first-child,:nth-child(2),:nth-child(5),:last-child) { grid-column: 1 / -1; }
+    body.kent-activity-screen .kent-activity-filters > :is(:first-child,:nth-child(4),:last-child) { grid-column: 1 / -1; }
 }
 
-body.kent-activity-screen .kent-activity-filters { align-items: end; }
-.kent-activity-filter-label { display: block; margin-bottom: 6px; color: var(--wms-muted); font: 400 12px/18px var(--wms-font-body); }
+body.kent-activity-screen .kent-activity-filters { align-items: center; }
+.kent-activity-period .fi-dropdown-trigger { width: 100%; }
+body .kent-activity-period-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--wms-line); border-radius: 12px; background: var(--wms-panel); color: var(--wms-ink); font: 400 13px/20px var(--wms-font-body); }
+.kent-activity-period-trigger svg { width: 18px; height: 18px; flex: none; }
+body .kent-activity-period-trigger[aria-pressed=true] { border-color: var(--wms-brand); background: var(--wms-selected); color: var(--wms-brand); }
+.kent-activity-period .fi-dropdown-panel { max-width: min(360px,calc(100vw - 24px)) !important; }
+.kent-activity-period-body { display: grid; gap: 12px; padding: 16px; }
+.kent-activity-period-presets { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.kent-activity-period-presets button, .kent-activity-period-custom { min-height: 40px; padding: 8px 12px; border: 1px solid var(--wms-line); border-radius: 10px; color: var(--wms-ink); font: 500 13px/20px var(--wms-font-body); }
+.kent-activity-period-presets button:hover, .kent-activity-period-custom:hover, .kent-activity-period-custom[aria-expanded=true] { background: var(--wms-selected); color: var(--wms-brand); }
+.kent-activity-period-dates { display: grid; gap: 12px; }
+.kent-activity-period-dates label { display: block; margin-bottom: 4px; color: var(--wms-muted); font: 400 12px/18px var(--wms-font-body); }
+.kent-activity-period-error { color: var(--wms-danger); font: 400 12px/18px var(--wms-font-body); }
+@media (max-width: 639px), (pointer: coarse) {
+    body .kent-activity-period-trigger { height: 44px; font-size: 16px; }
+    .kent-activity-period-presets button, .kent-activity-period-custom { min-height: 44px; }
+}
 
 /* Cage footer follows Inbound: print, edit, then the delete icon. */
 body .fi-modal-footer-actions:has(> .kent-cage-edit) { flex-wrap:nowrap; align-items:center; }

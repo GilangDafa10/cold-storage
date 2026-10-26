@@ -18,6 +18,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Computed;
 
@@ -78,6 +79,25 @@ class LogAktivitas extends Page implements HasTable
     {
         $this->resetTableSearch();
         $this->resetTableFiltersForm();
+    }
+
+    public function applyActivityPeriod(string $period, ?string $from = null, ?string $until = null): void
+    {
+        $today = today();
+        $dates = match ($period) {
+            '7d' => ['dari' => $today->copy()->subDays(6)->toDateString(), 'sampai' => $today->toDateString()],
+            '1m' => ['dari' => $today->copy()->subMonthNoOverflow()->addDay()->toDateString(), 'sampai' => $today->toDateString()],
+            '90d' => ['dari' => $today->copy()->subDays(89)->toDateString(), 'sampai' => $today->toDateString()],
+            '1y' => ['dari' => $today->copy()->subYearNoOverflow()->addDay()->toDateString(), 'sampai' => $today->toDateString()],
+            'custom' => Validator::make(['dari' => $from, 'sampai' => $until], [
+                'dari' => ['required', 'date_format:Y-m-d'],
+                'sampai' => ['required', 'date_format:Y-m-d', 'after_or_equal:dari'],
+            ])->validate(),
+            default => abort(422),
+        };
+
+        $this->tableFilters['waktu'] = $dates;
+        $this->updatedTableFilters();
     }
 
     public function table(Table $table): Table
