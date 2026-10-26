@@ -26,7 +26,11 @@ use Livewire\Attributes\On;
  */
 class LinesRelationManager extends RelationManager
 {
+    protected static string $view = 'filament.invoices.lines-relation-manager';
+
     protected static bool $isLazy = false;
+
+    protected bool $deletingConfirmedCharge = false;
 
     public bool $fullTable = false;
 
@@ -154,6 +158,12 @@ class LinesRelationManager extends RelationManager
                 Tables\Actions\DeleteAction::make()
                     ->label($this->fullTable ? 'Hapus baris' : __('filament-actions::delete.single.label'))->icon('heroicon-o-trash')->iconButton($this->fullTable)
                     ->extraAttributes(['class' => $this->fullTable ? 'kent-charge-line-action' : ''])
+                    ->alpineClickHandler($this->fullTable ? fn (InvoiceLine $record) => '$dispatch("confirm-invoice-line-delete", '.json_encode([
+                        'component' => $this->getId(),
+                        'recordId' => $record->getKey(),
+                        'title' => $record->deskripsi,
+                    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT).')' : null)
+                    ->modalHidden(fn () => $this->deletingConfirmedCharge)
                     ->visible(fn () => $this->canAdjustCharges())
                     ->before(fn (InvoiceLine $record) => Gate::authorize('delete', $record))
                     ->after(fn () => $this->recalculate()),
@@ -231,6 +241,22 @@ class LinesRelationManager extends RelationManager
     public function usesInlinePeriodCalendar(): bool
     {
         return $this->fullTable;
+    }
+
+    /** The browser already obtained confirmation; reuse the authorized native delete and recalculation. */
+    public function deleteConfirmedCharge(int $recordId): void
+    {
+        abort_unless($this->fullTable && $this->canAdjustCharges(), 403);
+        $record = $this->getOwnerRecord()->lines()->find($recordId);
+        abort_unless($record, 404);
+        Gate::authorize('delete', $record);
+
+        $this->deletingConfirmedCharge = true;
+        try {
+            $this->mountTableAction('delete', (string) $record->getKey());
+        } finally {
+            $this->deletingConfirmedCharge = false;
+        }
     }
 
     #[On('invoice-charge-action')]

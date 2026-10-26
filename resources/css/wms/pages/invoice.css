@@ -300,6 +300,8 @@ body .kent-charge-page .kent-charge-period-calendar .kent-report-calendar-trigge
 .kent-charge-service p,.kent-charge-service>span { display:block; margin-top:3px; font:400 12px/18px var(--wms-font-body); color:var(--wms-muted); }
 .kent-charge-page .kent-charge-line-action svg:not(.animate-spin) { display:block!important; }
 .kent-charge-page .kent-charge-line-action .animate-spin { display:none!important; }
+body .fi-modal-window.kent-charge-delete-confirmation { transition-duration:80ms!important; }
+@media(prefers-reduced-motion:reduce) { body .fi-modal-window.kent-charge-delete-confirmation { transition-duration:0ms!important; } }
 @media(max-width:639px) {
     .kent-charge-screen .fi-header .fi-ac { gap:6px; }
     .kent-charge-screen .fi-header .fi-ac .fi-btn { min-height:40px; padding-inline:10px; gap:6px; font-size:12px; }

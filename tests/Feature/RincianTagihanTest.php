@@ -154,6 +154,48 @@ class RincianTagihanTest extends TestCase
         $this->assertDatabaseCount('invoice_lines', 1);
     }
 
+    public function test_confirmed_delete_reuses_native_delete_and_recalculates_only_the_selected_invoice(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->invoice('FAST-DELETE');
+        $other = $this->invoice('KEEP-DELETE');
+        $line = $invoice->lines()->first();
+        $page = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true]);
+        $this->assertModelExists($line);
+        $page->call('deleteConfirmedCharge', $line->id)
+            ->assertDispatched('invoice-lines-updated', invoiceId: $invoice->id);
+        $this->assertModelMissing($line);
+        $this->assertEquals(0, $invoice->fresh()->total);
+        $this->assertEquals(123000, $other->fresh()->total);
+        $this->assertSame(1, $other->lines()->count());
+    }
+
+    public function test_confirmed_delete_rejects_other_invoice_records_and_an_invoice_issued_after_render(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->invoice('DELETE-SCOPE');
+        $other = $this->invoice('DELETE-OTHER');
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true])
+            ->call('deleteConfirmedCharge', $other->lines()->first()->id)->assertNotFound();
+        $page = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true]);
+        $invoice->update(['status' => 'terbit']);
+        $page->call('deleteConfirmedCharge', $invoice->lines()->first()->id)->assertForbidden();
+        $this->assertDatabaseCount('invoice_lines', 2);
+    }
+
+    public function test_confirmed_delete_rejects_admin_and_compact_table_requests(): void
+    {
+        $invoice = $this->invoice('DELETE-ROLE');
+        $line = $invoice->lines()->first();
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true])
+            ->call('deleteConfirmedCharge', $line->id)->assertForbidden();
+        $this->actingAs(User::factory()->supervisor()->create());
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class])
+            ->call('deleteConfirmedCharge', $line->id)->assertForbidden();
+        $this->assertModelExists($line);
+    }
+
     public function test_toolbar_search_can_be_cleared_after_no_matches_without_leaking_other_invoices(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
