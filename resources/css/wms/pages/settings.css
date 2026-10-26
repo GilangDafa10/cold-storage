@@ -33,3 +33,7 @@ body.wms-settings-screen .kent-settings-tabs > .fi-fo-tabs-tab .fi-section { bor
 body.kent-users-screen .fi-table-cell-name .fi-ta-text-item-label { font-weight: 700; }
 body.kent-users-screen .fi-table-cell-name .fi-ta-text-item-description { font-weight: 400; font-size: 12px; overflow-wrap: anywhere; }
 body.kent-users-screen .fi-ta-table { min-width: 1000px; }
+
+/* User account forms use the same compact width as Master Data drawers. */
+body.kent-users-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) { max-width: min(480px, calc(100vw - 32px)); }
+body.kent-users-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-header { border-top-left-radius: inherit; border-top-right-radius: inherit; }

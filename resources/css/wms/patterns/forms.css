@@ -38,47 +38,47 @@ body .kent-inbound-create-modal .fi-fo-component-ctn .kent-inbound-create-servic
 body .kent-inbound-create-modal .fi-fo-component-ctn .kent-inbound-create-services .fi-section-header-heading { font: 500 13px/20px var(--wms-font-body); }
 /* Compact forms: master-data dialogs and invoice-line create/edit. */
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form),
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) {
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) {
     --wms-form-gap: 12px;
     --wms-form-column-gap: 20px;
 }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-modal-header,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-header {
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-header {
     background: var(--wms-selected);
     padding: 14px 18px;
     border: 0;
 }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-modal-heading,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-heading {
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-heading {
     color: var(--wms-brand);
     font-size: 20px;
     line-height: 28px;
 }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-modal-content,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-content { padding: 16px 18px; }
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-content { padding: 16px 18px; }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-modal-footer,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-footer { padding: 12px 18px; border: 0; }
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-footer { padding: 12px 18px; border: 0; }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-fo-component-ctn .fi-section,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-component-ctn .fi-section {
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-component-ctn .fi-section {
     border: 0;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
 }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-fo-component-ctn .fi-section-header:not(:has(.wms-info-popover)),
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-component-ctn .fi-section-header:not(:has(.wms-info-popover)),
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-component-ctn .fi-section-header:not(:has(.wms-info-popover)),
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-modal-content hr,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-content hr { display: none; }
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-content hr { display: none; }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-fo-component-ctn .fi-section-content-ctn,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-component-ctn .fi-section-content-ctn { border: 0; }
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-component-ctn .fi-section-content-ctn { border: 0; }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-fo-component-ctn .fi-section-content,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-component-ctn .fi-section-content { padding: 0; }
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-component-ctn .fi-section-content { padding: 0; }
 body .fi-modal .fi-modal-window:is(.kent-compact-form,.kent-master-form) .fi-fo-field-wrp > .grid,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-field-wrp > .grid { row-gap: 4px; }
+body.wms-master-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-fo-field-wrp > .grid { row-gap: 4px; }
 
 /* Compact section headings keep guidance beside the fields. */
 body .fi-modal .fi-modal-window.kent-master-form .fi-fo-component-ctn .fi-section > .fi-section-header:has(.wms-info-popover),
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window .fi-fo-component-ctn .fi-section > .fi-section-header:has(.wms-info-popover) {
+body.wms-master-screen .fi-modal .fi-modal-window .fi-fo-component-ctn .fi-section > .fi-section-header:has(.wms-info-popover) {
     display: flex;
     min-height: 28px;
     padding: 0 0 8px;
@@ -86,7 +86,7 @@ body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window .fi-fo
     background: transparent;
 }
 body .fi-modal .fi-modal-window.kent-master-form .fi-section-header-heading,
-body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window .fi-fo-component-ctn .fi-section-header-heading { font: 600 14px/20px var(--wms-font-body); }
+body.wms-master-screen .fi-modal .fi-modal-window .fi-fo-component-ctn .fi-section-header-heading { font: 600 14px/20px var(--wms-font-body); }
 body .fi-modal .fi-modal-window.kent-master-form .fi-section-header > div:first-child > div:has(> .fi-ac .wms-info-popover) { display: block; flex-shrink: 0; }
 body .fi-modal .fi-modal-window.kent-master-form .fi-section-header > div:has(> .fi-ac .wms-info-popover) { display: none; }
 

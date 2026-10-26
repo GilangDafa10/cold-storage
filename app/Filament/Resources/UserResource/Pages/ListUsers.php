@@ -4,6 +4,9 @@ namespace App\Filament\Resources\UserResource\Pages;
 
 use App\Filament\Resources\UserResource;
 use Filament\Actions;
+use Filament\Forms\Components\Field;
+use Filament\Forms\Components\Section;
+use Filament\Forms\Form;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Tables;
 
@@ -16,6 +19,27 @@ class ListUsers extends ListRecords
     public function getSubheading(): string
     {
         return 'Kelola pengguna, status akun, dan hak akses. Waktu aktivitas ditampilkan dalam WIB.';
+    }
+
+    public function form(Form $form): Form
+    {
+        $form = parent::form($form);
+
+        foreach ($form->getFlatComponents(withHidden: true) as $component) {
+            if ($component instanceof Section) {
+                $component->heading(null)->description(null);
+            }
+            if ($component instanceof Field) {
+                $component->helperText(null);
+                if ($component->getName() === 'username') {
+                    $component->label('Username');
+                } elseif ($component->getName() === 'email') {
+                    $component->label('Email');
+                }
+            }
+        }
+
+        return $form;
     }
 
     protected function getHeaderActions(): array
