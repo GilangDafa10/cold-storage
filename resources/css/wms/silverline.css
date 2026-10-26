@@ -143,6 +143,9 @@ body .wms-notifications-panel { z-index: 60; width: 410px; max-width: calc(100vw
 .wms-notification-message { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .wms-notification-item[data-unread] .wms-notification-message { font-weight: 500; }
 .wms-notification-time { margin-top: 1px; color: var(--wms-muted); font-size: 11px; line-height: 18px; white-space: nowrap; }
+.wms-notification-downloads { display:flex; flex-wrap:wrap; gap:8px 14px; padding:0 10px 10px; font-size:12px; line-height:20px; }
+.wms-notification-downloads a { color:var(--wms-brand); text-decoration:underline; text-underline-offset:3px; }
+.wms-notification-downloads a:focus-visible { outline:2px solid var(--wms-brand); outline-offset:3px; border-radius:3px; }
 a.wms-notification-row:hover { background: var(--wms-surface-highlight); }
 a.wms-notification-row:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: -2px; }
 .wms-notifications-empty { padding: 4px 16px 16px; color: var(--wms-muted); }

@@ -39,6 +39,7 @@
                         @php
                             $message = \App\Filament\Support\NotificationSummary::message($notification->data);
                             $destination = \App\Filament\Support\NotificationSummary::destination($notification->data);
+                            $downloads = \App\Filament\Support\NotificationSummary::downloads($notification->data);
                         @endphp
                         <article wire:key="kent-notification-{{ $notification->id }}" class="wms-notification-item" @if ($notification->unread()) data-unread @endif>
                             @if ($destination)
@@ -54,6 +55,13 @@
                             @if ($destination)
                                 </a>
                             @else
+                                </div>
+                            @endif
+                            @if ($downloads)
+                                <div class="wms-notification-downloads">
+                                    @foreach ($downloads as $download)
+                                        <a href="{{ $download['url'] }}">{{ $download['label'] }}</a>
+                                    @endforeach
                                 </div>
                             @endif
                         </article>

@@ -30,22 +30,11 @@ final class NotificationSummary
         self::collectLinks($data['actions'] ?? [], $candidates);
 
         foreach ($candidates as $url) {
-            if (! is_string($url) || preg_match('/[\x00-\x20\\\\]/', $url)) {
+            if (! self::isInternalUrl($url)) {
                 continue;
             }
 
             $parts = parse_url($url);
-            if ($parts === false || isset($parts['user']) || isset($parts['pass'])) {
-                continue;
-            }
-
-            if (isset($parts['host'])) {
-                if (! in_array($parts['scheme'] ?? '', ['https', 'http'], true) || strtolower($parts['host']) !== strtolower(request()->getHost())) {
-                    continue;
-                }
-            } elseif (! str_starts_with($url, '/') || str_starts_with($url, '//')) {
-                continue;
-            }
 
             $path = rawurldecode($parts['path'] ?? '');
             if (preg_match('~/(?:exports|imports)/[^/]+/(?:failed-rows/)?download(?:/|$)~i', $path)
@@ -59,18 +48,62 @@ final class NotificationSummary
         return null;
     }
 
-    private static function collectLinks(array $actions, array &$candidates): void
+    /** Preserve native export/import downloads without making the message itself a download link. */
+    public static function downloads(array $data): array
+    {
+        $candidates = [$data['url'] ?? null, data_get($data, 'viewData.url')];
+        self::collectLinks($data['actions'] ?? [], $candidates, includeDownloads: true);
+        $links = [];
+        foreach ($candidates as $url) {
+            if (! self::isInternalUrl($url)) {
+                continue;
+            }
+            $parts = parse_url($url);
+            $path = rawurldecode($parts['path'] ?? '');
+            if (! preg_match('~/(?:exports|imports)/[0-9]+/(?:failed-rows/)?download/?$~i', $path)) {
+                continue;
+            }
+            parse_str($parts['query'] ?? '', $query);
+            $label = match ($query['format'] ?? null) {
+                'csv' => 'Unduh CSV',
+                'xlsx' => 'Unduh XLSX',
+                default => 'Unduh file',
+            };
+            $links[$url] = ['url' => $url, 'label' => str_contains($path, '/failed-rows/') ? 'Unduh baris gagal' : $label];
+        }
+
+        return array_values($links);
+    }
+
+    private static function isInternalUrl(mixed $url): bool
+    {
+        if (! is_string($url) || preg_match('/[\x00-\x20\\\\]/', $url)) {
+            return false;
+        }
+        $parts = parse_url($url);
+        if ($parts === false || isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+        if (isset($parts['host'])) {
+            return in_array($parts['scheme'] ?? '', ['https', 'http'], true)
+                && strtolower($parts['host']) === strtolower(request()->getHost());
+        }
+
+        return str_starts_with($url, '/') && ! str_starts_with($url, '//');
+    }
+
+    private static function collectLinks(array $actions, array &$candidates, bool $includeDownloads = false): void
     {
         foreach ($actions as $action) {
             if (! is_array($action)) {
                 continue;
             }
 
-            if (! str_contains(strtolower($action['name'] ?? ''), 'download')) {
+            if ($includeDownloads || ! str_contains(strtolower($action['name'] ?? ''), 'download')) {
                 $candidates[] = $action['url'] ?? null;
             }
 
-            self::collectLinks($action['actions'] ?? [], $candidates);
+            self::collectLinks($action['actions'] ?? [], $candidates, $includeDownloads);
         }
     }
 

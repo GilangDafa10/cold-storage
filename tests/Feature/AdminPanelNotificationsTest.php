@@ -75,7 +75,7 @@ class AdminPanelNotificationsTest extends TestCase
         $this->assertSame(1, $other->notifications()->count());
     }
 
-    public function test_export_notifications_are_short_plain_text_without_download_links(): void
+    public function test_export_notifications_keep_short_text_and_native_download_links(): void
     {
         $user = User::factory()->admin()->create();
         $user->notifications()->create([
@@ -91,13 +91,55 @@ class AdminPanelNotificationsTest extends TestCase
         $component = Livewire::test(DatabaseNotifications::class)
             ->assertSee('Ekspor e-Faktur selesai · 22 baris · 2 gagal')
             ->assertDontSee('Unduh .csv')
-            ->assertDontSeeHtml('href="/filament/exports/1/download');
+            ->assertSee('Unduh CSV')
+            ->assertSeeHtml('href="/filament/exports/1/download?format=csv"');
         $html = $component->html();
         $document = new \DOMDocument;
         $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
         $this->assertSame(0, $xpath->query('//*[@id="kent-database-notifications"]//button')->length);
         $this->assertSame(0, $xpath->query('//*[@id="kent-database-notifications"]//a[contains(@class,"wms-notification-row")]')->length);
+    }
+
+    public function test_downloads_preserve_signed_native_urls_and_reject_external_or_unrelated_links(): void
+    {
+        $url = '/cold-storage/filament/exports/42/download?format=xlsx&expires=123&signature=abc';
+        $this->assertSame([['url' => $url, 'label' => 'Unduh XLSX']], NotificationSummary::downloads([
+            'actions' => [['actions' => [
+                ['name' => 'download_xlsx', 'url' => $url],
+                ['name' => 'download_duplicate', 'url' => $url],
+                ['name' => 'view', 'url' => '/cold-storage/admin/invoices'],
+            ]]],
+        ]));
+        foreach (['javascript:alert(1)', '//evil.test/exports/1/download', 'https://evil.test/exports/1/download', '/cold-storage/admin/invoices', '/reports/export.csv'] as $url) {
+            $this->assertSame([], NotificationSummary::downloads(['actions' => [['name' => 'download_csv', 'url' => $url]]]));
+        }
+        $this->assertSame([['url' => '/filament/imports/7/failed-rows/download', 'label' => 'Unduh baris gagal']], NotificationSummary::downloads([
+            'actions' => [['name' => 'download', 'url' => '/filament/imports/7/failed-rows/download']],
+        ]));
+    }
+
+    public function test_rendered_native_export_link_downloads_the_file_only_for_its_owner(): void
+    {
+        $user = User::factory()->admin()->create();
+        $this->actingAs($user);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $export = \Filament\Actions\Exports\Models\Export::create([
+            'file_disk' => 'local', 'file_name' => 'download-regression',
+            'exporter' => \App\Filament\Exports\CageExporter::class,
+            'user_id' => $user->id, 'total_rows' => 1, 'successful_rows' => 1, 'completed_at' => now(),
+        ]);
+        $disk = $export->getFileDisk();
+        $disk->put($export->getFileDirectory().'/headers.csv', "Kode\n");
+        $disk->put($export->getFileDirectory().'/0001.csv', "A-0001\n");
+        $action = \Filament\Actions\Exports\Enums\ExportFormat::Csv->getDownloadNotificationAction($export);
+        $user->notifications()->create([
+            'id' => (string) Str::uuid(), 'type' => DatabaseNotification::class,
+            'data' => Notification::make()->title('Export selesai')->actions([$action])->getDatabaseMessage(),
+        ]);
+        Livewire::test(DatabaseNotifications::class)->assertSee('Unduh CSV')->assertSeeHtml('href="'.e($action->getUrl()).'"');
+        $this->get($action->getUrl())->assertOk()->assertDownload('download-regression.csv')->assertStreamedContent("Kode\nA-0001\n");
+        $this->actingAs(User::factory()->admin()->create())->get($action->getUrl())->assertForbidden();
     }
 
     public function test_notification_row_links_to_its_page_instead_of_rendering_action_buttons(): void

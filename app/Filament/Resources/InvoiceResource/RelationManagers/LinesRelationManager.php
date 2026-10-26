@@ -100,7 +100,7 @@ class LinesRelationManager extends RelationManager
                         ->orWhereHas('pricingType', fn (Builder $query) => $query->where('nama', 'like', '%'.$search.'%')))),
                 Tables\Columns\TextColumn::make('periode_awal')->label('Periode awal')->date('d/m/Y')->placeholder('—'),
                 Tables\Columns\TextColumn::make('periode_akhir')->label('Periode akhir')->date('d/m/Y')->placeholder('—'),
-                Tables\Columns\TextColumn::make('hari')->label('Sisa hari')->suffix(' hari')->placeholder('—'),
+                Tables\Columns\TextColumn::make('hari')->label('Hari tagihan')->suffix(' hari')->placeholder('—'),
                 Tables\Columns\TextColumn::make('qty')->label('Qty')->numeric(2)->suffix(fn (InvoiceLine $record) => ' '.$record->satuan),
                 Tables\Columns\TextColumn::make('tarif')->label('Tarif')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
                 Tables\Columns\TextColumn::make('jumlah')->label('Jumlah')->weight('semibold')->color(fn ($state) => $state < 0 ? 'danger' : 'primary')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
@@ -209,8 +209,8 @@ class LinesRelationManager extends RelationManager
         ];
 
         $filters[] = Tables\Filters\Filter::make('hari')
-            ->form([Forms\Components\TextInput::make('value')->label('Sisa hari')->hiddenLabel()->placeholder('Sisa hari')
-                ->numeric()->minValue(0)->step(1)->live(debounce: 350)->extraInputAttributes(['aria-label' => 'Sisa hari'])])
+            ->form([Forms\Components\TextInput::make('value')->label('Hari tagihan')->hiddenLabel()->placeholder('Hari tagihan')
+                ->numeric()->minValue(0)->step(1)->live(debounce: 350)->extraInputAttributes(['aria-label' => 'Hari tagihan'])])
             ->query(function (Builder $query, array $data): Builder {
                 $value = $data['value'] ?? null;
                 if (! filled($value)) return $query;
