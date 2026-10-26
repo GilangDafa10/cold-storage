@@ -188,18 +188,18 @@ body :is(.fi-layout, .fi-modal-window) .fi-ta-cell { height: 44px; padding-block
 .fi-layout .fi-ta-actions-cell { background: var(--wms-panel); }
 .fi-layout .fi-ta-row:hover .fi-ta-actions-cell { background: var(--wms-surface-muted); }
 
-/* Status tabs join the content, including when a middle tab is active. */
-.fi-layout .kent-status-tabs { position: relative; isolation: isolate; display: flex; align-items: stretch; justify-content: flex-start; max-width: 100%; gap: 2px; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow-x: auto; }
-.fi-layout .kent-status-tabs .fi-tabs-item { position: relative; flex-shrink: 0; min-height: 48px; padding: 13px 18px 15px; border: 0; border-radius: 18px 18px 0 0; background: transparent; color: var(--wms-muted); }
-.fi-layout .kent-status-tabs .fi-tabs-item-label { color: inherit; font-size: 14px; line-height: 20px; }
-.fi-layout .kent-status-tabs .fi-tabs-item.fi-active { background: var(--wms-panel); color: var(--wms-ink); }
-.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::before,.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::after { content: ''; position: absolute; bottom: 0; width: 12px; height: 12px; pointer-events: none; }
-.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::before { left: -12px; background: radial-gradient(circle at 0 0, transparent 11.5px, var(--wms-panel) 12px); }
-.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::after { right: -12px; background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--wms-panel) 12px); }
-.fi-layout .kent-status-tabs .fi-tabs-item:first-child.fi-active::before { display: none; }
+/* Status and settings tabs join the content, including when a middle tab is active. */
+.fi-layout .kent-status-tabs,.fi-layout .kent-settings-tabs > .fi-tabs { position: relative; isolation: isolate; display: flex; align-items: stretch; justify-content: flex-start; max-width: 100%; gap: 2px; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow-x: auto; }
+.fi-layout .kent-status-tabs .fi-tabs-item,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item { position: relative; flex-shrink: 0; min-height: 48px; padding: 13px 18px 15px; border: 0; border-radius: 18px 18px 0 0; background: transparent; color: var(--wms-muted); }
+.fi-layout .kent-status-tabs .fi-tabs-item-label,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item-label { color: inherit; font-size: 14px; line-height: 20px; }
+.fi-layout .kent-status-tabs .fi-tabs-item.fi-active,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active { background: var(--wms-panel); color: var(--wms-ink); }
+.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::before,.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::after,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active::before,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active::after { content: ''; position: absolute; bottom: 0; width: 12px; height: 12px; pointer-events: none; }
+.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::before,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active::before { left: -12px; background: radial-gradient(circle at 0 0, transparent 11.5px, var(--wms-panel) 12px); }
+.fi-layout .kent-status-tabs .fi-tabs-item.fi-active::after,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active::after { right: -12px; background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--wms-panel) 12px); }
+.fi-layout .kent-status-tabs .fi-tabs-item:first-child.fi-active::before,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item:first-child.fi-active::before { display: none; }
 .fi-layout .kent-status-tabs:has(.fi-tabs-item) + .fi-ta { margin-top: calc(-1 * var(--kent-status-gap, 24px)); position: relative; }
 .fi-layout .kent-status-tabs:has(.fi-tabs-item:first-child.fi-active) + .fi-ta .fi-ta-ctn { border-top-left-radius: 0; }
-.fi-layout .kent-status-tabs .fi-tabs-item:focus-visible { outline-offset: -4px; }
+.fi-layout .kent-status-tabs .fi-tabs-item:focus-visible,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item:focus-visible { outline-offset: -4px; }
 
 /* Dashboard retains its eight KPIs, charts, attention lists and real tables. */
 .wms-dashboard .fi-wi-stats-overview-stats-ctn { gap: 12px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
@@ -344,7 +344,7 @@ body .wms-login .wms-login-form__heading { color: var(--wms-ink); }
     .fi-layout .kent-page-actions { flex-wrap: wrap; max-width: 100%; }
     .fi-layout .fi-header-heading,.wms-dashboard .wms-dashboard-title { font-size: 28px; line-height: 36px; }
     .fi-layout :is(.fi-ta-header,.fi-ta-header-toolbar,.fi-pagination,.fi-section-content,.fi-section-header) { padding-inline: 16px; }
-    .fi-layout .kent-status-tabs .fi-tabs-item { padding-inline: 14px; }
+    .fi-layout .kent-status-tabs .fi-tabs-item,    .fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item { padding-inline: 14px; }
     .wms-dashboard .fi-wi-stats-overview-stat-value { font-size: 26px; line-height: 32px; }
 }
 /* Let the native global-search field fill the search slot at every breakpoint. */

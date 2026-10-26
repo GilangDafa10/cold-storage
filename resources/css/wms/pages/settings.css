@@ -6,9 +6,8 @@
 .wms-settings-notice p { margin-top: var(--wms-space-1); color: var(--wms-text-subtle); font-size: var(--wms-text-base); line-height: 1.7; }
 .wms-settings-role { padding: var(--wms-space-1) var(--wms-space-3); border-radius: var(--wms-radius-sm); background: var(--wms-selected); color: var(--wms-brand-ink); font-size: var(--wms-text-sm); font-weight: 500; white-space: nowrap; }
 .wms-settings-form { min-width: 0; }
-.wms-settings-screen .fi-fo-tabs > .fi-tabs { width: 100%; justify-content: flex-start; margin-inline: 0; padding: var(--wms-space-2); gap: var(--wms-space-2); }
+.wms-settings-screen .fi-fo-tabs > .fi-tabs { width: 100%; }
 .wms-settings-screen .fi-fo-tabs > .fi-tabs .fi-tabs-item { flex-shrink: 0; }
-.wms-settings-screen .fi-fo-tabs-tab.fi-active { margin-top: var(--wms-space-5); }
 .wms-settings-screen .fi-fo-tabs .fi-section-header-description { max-width: 88ch; }
 .wms-settings-screen .fi-fo-file-upload { max-width: 32rem; }
 .wms-settings-actions { position: sticky; bottom: var(--wms-space-4); z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: var(--wms-space-4); padding: var(--wms-space-4) var(--wms-space-5); margin-top: var(--wms-space-6); background: var(--wms-panel); border: 1px solid var(--wms-line); border-radius: var(--wms-radius-panel); box-shadow: 0 4px 20px rgb(32 33 42 / 6%); }
@@ -25,19 +24,12 @@
 .wms-settings-address { display: block; width: 100%; min-height: 5.5rem; padding: 0.75rem; border: 0; border-radius: var(--wms-radius-control); background: transparent; color: var(--wms-ink); font: inherit; font-size: var(--wms-text-base); line-height: 1.7; resize: vertical; box-shadow: none; }
 .wms-settings-address:focus { outline: none; box-shadow: none; }
 
-/* Settings categories follow the same underline tabs as operational modules. */
-body.wms-settings-screen .kent-settings-tabs > .fi-tabs {
-    display: flex; justify-content: flex-start; flex-wrap: nowrap; max-width: 100%;
-    padding: 0; gap: 8px; margin: 0; overflow-x: auto; scrollbar-width: thin;
-    border: 0; border-bottom: 1px solid var(--wms-line); border-radius: 0; box-shadow: none; background: transparent;
+/* Settings tabs join one panel using the shared operational tab shape. */
+body.wms-settings-screen .kent-settings-tabs > .fi-fo-tabs-tab.fi-active {
+    margin-top: 0; padding: 0; background: var(--wms-panel); border-radius: var(--wms-radius-panel);
 }
-body.wms-settings-screen .kent-settings-tabs > .fi-tabs .fi-tabs-item {
-    min-height: 48px; padding: 13px 16px; border-radius: 0; border-bottom: 3px solid transparent;
-    background: transparent; color: var(--wms-muted); box-shadow: none;
-}
-body.wms-settings-screen .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active { border-bottom-color: var(--wms-brand); color: var(--wms-brand); }
-body.wms-settings-screen .kent-settings-tabs .fi-tabs-item-label { color: inherit; font-size: 14px; line-height: 20px; }
-body.wms-settings-screen .fi-fo-tabs-tab.fi-active { margin-top: 16px; }
+body.wms-settings-screen .kent-settings-tabs:has(> .fi-tabs > .fi-tabs-item:first-child.fi-active) > .fi-fo-tabs-tab.fi-active { border-top-left-radius: 0; }
+body.wms-settings-screen .kent-settings-tabs > .fi-fo-tabs-tab .fi-section { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 body.kent-users-screen .fi-table-cell-name .fi-ta-text-item-label { font-weight: 700; }
 body.kent-users-screen .fi-table-cell-name .fi-ta-text-item-description { font-weight: 400; font-size: 12px; overflow-wrap: anywhere; }
 body.kent-users-screen .fi-ta-table { min-width: 1000px; }
