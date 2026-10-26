@@ -13,11 +13,6 @@ body .fi-modal-window.fi-modal-slide-over-window {
     background: var(--wms-panel);
     box-shadow: 0 12px 40px -12px rgb(24 51 42 / .25);
 }
-body .fi-modal-slide-over-window .fi-modal-header {
-    flex-shrink: 0;
-    background: var(--wms-panel);
-    border-bottom: 1px solid var(--wms-line);
-}
 body .fi-modal-slide-over-window .fi-modal-content { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior-y: contain; }
 body .fi-modal-slide-over-window .fi-modal-footer { flex-shrink: 0; background: var(--wms-panel); border-top: 1px solid var(--wms-line); }
 body .fi-modal-slide-over-window .fi-in-component-ctn { gap: 12px; }
@@ -180,3 +175,12 @@ body .fi-modal .kent-master-detail-drawer .fi-in-component-ctn { gap:14px 16px; 
 body .fi-modal .kent-master-detail-drawer .fi-in-entry-wrp { min-width:0; }
 body .fi-modal .kent-master-detail-drawer .fi-modal-footer { padding:10px 14px; }
 @media(max-width:359px) { body .fi-modal .kent-master-detail-drawer .fi-modal-content { padding:12px; } }
+
+/* All drawer variants share one mint header, including nested edit drawers. */
+body .fi-modal .fi-modal-window.fi-modal-slide-over-window > .fi-modal-header {
+    flex-shrink: 0;
+    background: var(--wms-selected);
+    border-bottom: 1px solid var(--wms-line);
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+}
