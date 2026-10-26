@@ -28,13 +28,15 @@ class DrawerEdit
         return $action->url(null)->label('Ubah')->color('primary')
             ->authorize(fn (Model $record): bool => $resource::canEdit($record))
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
-            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($resource === \App\Filament\Resources\InvoiceResource::class ? ' kent-invoice-detail-drawer kent-invoice-edit-drawer' : '')], merge: true)
+            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($resource === \App\Filament\Resources\InvoiceResource::class ? ' kent-invoice-detail-drawer kent-invoice-edit-drawer' : '').($resource::getNavigationGroup() === 'Master Data' ? ' kent-master-form' : '')], merge: true)
             ->modalSubmitActionLabel('Simpan perubahan')
             ->form(fn (Form $form): Form => match ($resource) {
                 InboundOrderResource::class => $resource::form($form, compact: true, drawer: true),
                 OutboundOrderResource::class => $resource::form($form, drawer: true),
                 \App\Filament\Resources\InvoiceResource::class => $resource::form($form, compact: true),
-                default => $resource::form($form),
+                default => $resource::getNavigationGroup() === 'Master Data'
+                    ? MasterDataForm::configure($resource::form($form))
+                    : $resource::form($form),
             })
             ->databaseTransaction()
             ->beforeFormValidated(function ($livewire) use ($action, $resource): void {
