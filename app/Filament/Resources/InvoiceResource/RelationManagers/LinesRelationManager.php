@@ -41,42 +41,33 @@ class LinesRelationManager extends RelationManager
     public function form(Form $form): Form
     {
         return $form
+            ->columns(['default' => 1, 'md' => 2])
             ->schema([
-                Forms\Components\Section::make('Rincian baris')
+                Forms\Components\TextInput::make('deskripsi')
+                    ->label('Deskripsi')
                     ->columnSpanFull()
-                    ->description('Jelaskan layanan atau penyesuaian yang ditagihkan.')
-                    ->schema([
-                        Forms\Components\TextInput::make('deskripsi')
-                            ->label('Deskripsi')
-                            ->required()
-                            ->maxLength(255),
-                    ]),
-                Forms\Components\Section::make('Jumlah & nominal')
-                    ->columnSpanFull()
-                    ->columns(['default' => 1, 'md' => 2])
-                    ->description('Isi qty, tarif, dan nilai akhir baris sesuai perhitungan tagihan.')
-                    ->schema([
-                        Forms\Components\TextInput::make('qty')
-                            ->label('Qty')
-                            ->numeric()
-                            ->required()
-                            ->default(1),
-                        Forms\Components\TextInput::make('satuan')
-                            ->label('Satuan')
-                            ->required()
-                            ->default('item'),
-                        Forms\Components\TextInput::make('tarif')
-                            ->label('Tarif (Rp)')
-                            ->numeric()
-                            ->prefix('Rp')
-                            ->required(),
-                        Forms\Components\TextInput::make('jumlah')
-                            ->label('Jumlah baris (Rp)')
-                            ->helperText('Nilai akhir baris; dapat negatif untuk penyesuaian. Diskon invoice diatur terpisah pada Ringkasan tagihan.')
-                            ->numeric()
-                            ->prefix('Rp')
-                            ->required(),
-                    ]),
+                    ->required()
+                    ->maxLength(255),
+                Forms\Components\TextInput::make('qty')
+                    ->label('Qty')
+                    ->numeric()
+                    ->required()
+                    ->default(1),
+                Forms\Components\TextInput::make('satuan')
+                    ->label('Satuan')
+                    ->required()
+                    ->default('item'),
+                Forms\Components\TextInput::make('tarif')
+                    ->label('Tarif (Rp)')
+                    ->numeric()
+                    ->prefix('Rp')
+                    ->required(),
+                Forms\Components\TextInput::make('jumlah')
+                    ->label('Jumlah baris (Rp)')
+                    ->helperText('Nilai akhir baris; dapat negatif untuk penyesuaian. Diskon invoice diatur terpisah pada Ringkasan tagihan.')
+                    ->numeric()
+                    ->prefix('Rp')
+                    ->required(),
             ]);
     }
 
@@ -131,7 +122,7 @@ class LinesRelationManager extends RelationManager
                 Tables\Actions\CreateAction::make()
                     ->label('Baris Manual')->icon('heroicon-o-plus')
                     ->modalHeading('Tambah Baris Manual')
-                    ->modalDescription('Baris manual ditambahkan ke invoice Draft dan langsung memperbarui total tagihan.')
+                    ->extraModalWindowAttributes(['class' => 'kent-compact-form'], merge: true)
                     ->modalWidth('2xl')
                     ->stickyModalHeader()
                     ->stickyModalFooter()
@@ -149,6 +140,7 @@ class LinesRelationManager extends RelationManager
                     ->label($this->fullTable ? 'Ubah baris' : __('filament-actions::edit.single.label'))->icon('heroicon-o-pencil-square')->iconButton($this->fullTable)
                     ->extraAttributes(['class' => $this->fullTable ? 'kent-charge-line-action' : ''])
                     ->modalHeading('Edit baris tagihan')
+                    ->extraModalWindowAttributes(['class' => 'kent-compact-form'], merge: true)
                     ->modalWidth('2xl')
                     ->stickyModalHeader()
                     ->stickyModalFooter()
