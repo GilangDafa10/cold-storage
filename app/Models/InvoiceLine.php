@@ -81,6 +81,26 @@ class InvoiceLine extends Model
         return $this->hasOne(StockMovement::class, 'handling_invoice_line_id');
     }
 
+    public function serviceFilterKey(): string
+    {
+        if ($this->pricing_type_id !== null) return 'pricing:'.$this->pricing_type_id;
+        if ($this->manual) return 'manual';
+        return filled($this->jenis_baris) ? 'kind:'.$this->jenis_baris : 'other';
+    }
+
+    public function serviceName(): string
+    {
+        return $this->pricingType?->nama ?? match ($this->jenis_baris) {
+            'inbound' => 'Inbound',
+            'outbound' => 'Outbound',
+            'plug_in' => 'Plug In',
+            'overtime' => 'Overtime',
+            'sewa_bulan_penuh', 'sewa_sisa_hari' => 'Penyimpanan bulanan',
+            'sewa_harian', 'sewa_harian_sisa' => 'Penyimpanan harian',
+            default => $this->manual ? 'Layanan manual' : 'Layanan',
+        };
+    }
+
     /**
      * Review 2 Y11 (2026-09-07): "Invoice tidak punya link ke cage/movement
      * yang ditagih" -- satu titik untuk resolve cage sumber baris ini,

@@ -13,7 +13,6 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 
@@ -79,18 +78,16 @@ class LinesRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return $table
+        $table
             ->recordTitleAttribute('deskripsi')
             ->emptyStateHeading('Belum ada baris tagihan')
             ->emptyStateDescription('Baris dibuat saat generate invoice. Tambahkan baris manual hanya untuk layanan atau penyesuaian yang diperlukan.')
             ->emptyState(fn () => $this->fullTable ? view('filament.invoices.charge-empty-state', [
                 'columns' => $this->getTable()->getVisibleColumns(),
                 'showActions' => $this->canAdjustCharges(),
-                'searching' => filled($this->tableSearch),
+                'searching' => filled($this->tableSearch) || collect($this->tableFilters)->flatten()->contains(fn ($value) => filled($value)),
             ]) : null)
             ->heading(null)
-            // Keep native table actions registered; the full page opens them from its header.
-            ->header($this->fullTable ? new HtmlString('') : null)
             ->description(fn () => $this->isInvoiceDraft() ? null : 'Invoice Terbit/Lunas — baris terkunci.')
             ->withoutRecordDrawer()
             ->contentGrid($this->fullTable ? null : ['default' => 1])
@@ -99,7 +96,7 @@ class LinesRelationManager extends RelationManager
             ->searchable($this->fullTable ? false : null)
             ->modifyQueryUsing(fn ($query) => $query->with(['pricingType', 'cage', 'billingPeriod.cage', 'stockMovement.cage', 'handlingStockMovement.cage']))
             ->columns($this->fullTable ? [
-                Tables\Columns\TextColumn::make('cage')->label(fn () => new HtmlString(view('filament.invoices.charge-search', ['searchId' => $this->getId().'-charge-search'])->render()))->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)->placeholder('—')->color('primary')->weight('semibold')
+                Tables\Columns\TextColumn::make('cage')->label('Cage')->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)->placeholder('—')->color('primary')->weight('semibold')
                     ->action(function (InvoiceLine $record) { if ($cage = $record->sourceCage()) $this->dispatch('open-record-drawer', kind: 'cage', id: $cage->id); }),
                 Tables\Columns\ViewColumn::make('deskripsi')->label('Layanan')->view('filament.invoices.line-service')
                     ->searchable(query: fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query
@@ -173,6 +170,62 @@ class LinesRelationManager extends RelationManager
                         ->after(fn () => $this->recalculate()),
                 ])->visible(fn () => $this->canAdjustCharges()),
             ]);
+
+        if ($this->fullTable) {
+            $table->inlineFilters()->filters($this->chargeFilters());
+        }
+
+        return $table;
+    }
+
+    protected function chargeFilters(): array
+    {
+        $filters = [
+            Tables\Filters\SelectFilter::make('service')->label('Layanan')->placeholder('Semua layanan')
+                ->options(fn () => $this->getOwnerRecord()->lines()
+                    ->select(['pricing_type_id', 'jenis_baris', 'manual'])->distinct()->with('pricingType')->get()
+                    ->mapWithKeys(fn (InvoiceLine $line) => [$line->serviceFilterKey() => $line->serviceName()])
+                    ->sort()->all())
+                ->modifyFormFieldUsing(fn (Forms\Components\Select $field) => $field->hiddenLabel()->native()
+                    ->extraInputAttributes(['aria-label' => 'Layanan']))
+                ->query(function (Builder $query, array $data): Builder {
+                    $value = $data['value'] ?? null;
+                    if (! is_string($value) || $value === '') return $query;
+                    if (str_starts_with($value, 'pricing:') && ctype_digit(substr($value, 8))) {
+                        return $query->where('pricing_type_id', (int) substr($value, 8));
+                    }
+                    if ($value === 'manual') return $query->whereNull('pricing_type_id')->where('manual', true);
+                    if (str_starts_with($value, 'kind:')) {
+                        return $query->whereNull('pricing_type_id')->where('manual', false)->where('jenis_baris', substr($value, 5));
+                    }
+                    if ($value === 'other') {
+                        return $query->whereNull('pricing_type_id')->where('manual', false)
+                            ->where(fn (Builder $query) => $query->whereNull('jenis_baris')->orWhere('jenis_baris', ''));
+                    }
+                    return $query->whereRaw('1 = 0');
+                }),
+        ];
+
+        foreach (['periode_awal' => ['Periode awal', '>='], 'periode_akhir' => ['Periode akhir', '<=']] as $column => [$label, $operator]) {
+            $filters[] = Tables\Filters\Filter::make($column)
+                ->form([Forms\Components\DatePicker::make('value')->label($label)->hiddenLabel()->placeholder($label)
+                    ->native(false)->displayFormat('d/m/Y')->live()->extraInputAttributes(['aria-label' => $label])])
+                ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null,
+                    fn (Builder $query, $value) => $query->whereDate($column, $operator, $value)));
+        }
+
+        foreach (['qty' => 'Qty', 'tarif' => 'Tarif (Rp)', 'jumlah' => 'Jumlah (Rp)'] as $column => $label) {
+            $filters[] = Tables\Filters\Filter::make($column)
+                ->form([Forms\Components\TextInput::make('value')->label($label)->hiddenLabel()->placeholder($label)
+                    ->numeric()->step('any')->live(debounce: 350)->extraInputAttributes(['aria-label' => $label])])
+                ->query(function (Builder $query, array $data) use ($column): Builder {
+                    $value = $data['value'] ?? null;
+                    if (! filled($value)) return $query;
+                    return is_numeric($value) ? $query->where($column, $value) : $query->whereRaw('1 = 0');
+                });
+        }
+
+        return $filters;
     }
 
     #[On('invoice-charge-action')]
