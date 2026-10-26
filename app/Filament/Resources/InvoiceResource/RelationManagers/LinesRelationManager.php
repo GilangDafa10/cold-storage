@@ -11,7 +11,9 @@ use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 
@@ -81,21 +83,33 @@ class LinesRelationManager extends RelationManager
             ->recordTitleAttribute('deskripsi')
             ->emptyStateHeading('Belum ada baris tagihan')
             ->emptyStateDescription('Baris dibuat saat generate invoice. Tambahkan baris manual hanya untuk layanan atau penyesuaian yang diperlukan.')
+            ->emptyState(fn () => $this->fullTable ? view('filament.invoices.charge-empty-state', [
+                'columns' => $this->getTable()->getVisibleColumns(),
+                'showActions' => $this->canAdjustCharges(),
+                'searching' => filled($this->tableSearch),
+            ]) : null)
             ->heading(null)
+            // Keep native table actions registered; the full page opens them from its header.
+            ->header($this->fullTable ? new HtmlString('') : null)
             ->description(fn () => $this->isInvoiceDraft() ? null : 'Invoice Terbit/Lunas — baris terkunci.')
             ->withoutRecordDrawer()
             ->contentGrid($this->fullTable ? null : ['default' => 1])
             ->paginated($this->fullTable ? [25, 50, 100] : false)
             ->searchPlaceholder('Cari cage atau layanan')
-            ->modifyQueryUsing(fn ($query) => $query->with(['cage', 'billingPeriod.cage', 'stockMovement.cage', 'handlingStockMovement.cage']))
+            ->searchable($this->fullTable ? false : null)
+            ->modifyQueryUsing(fn ($query) => $query->with(['pricingType', 'cage', 'billingPeriod.cage', 'stockMovement.cage', 'handlingStockMovement.cage']))
             ->columns($this->fullTable ? [
-                Tables\Columns\TextColumn::make('cage')->label('Cage')->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)->placeholder('—')->color('primary')->weight('semibold')
+                Tables\Columns\TextColumn::make('cage')->label(fn () => new HtmlString(view('filament.invoices.charge-search', ['searchId' => $this->getId().'-charge-search'])->render()))->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)->placeholder('—')->color('primary')->weight('semibold')
                     ->action(function (InvoiceLine $record) { if ($cage = $record->sourceCage()) $this->dispatch('open-record-drawer', kind: 'cage', id: $cage->id); }),
-                Tables\Columns\TextColumn::make('deskripsi')->label('Layanan')->wrap()->searchable(['deskripsi', 'pallet_no', 'referensi', 'code']),
+                Tables\Columns\ViewColumn::make('deskripsi')->label('Layanan')->view('filament.invoices.line-service')
+                    ->searchable(query: fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query
+                        ->where('deskripsi', 'like', '%'.$search.'%')->orWhere('pallet_no', 'like', '%'.$search.'%')
+                        ->orWhere('referensi', 'like', '%'.$search.'%')->orWhere('code', 'like', '%'.$search.'%')
+                        ->orWhereHas('pricingType', fn (Builder $query) => $query->where('nama', 'like', '%'.$search.'%')))),
                 Tables\Columns\TextColumn::make('periode_awal')->label('Periode awal')->date('d/m/Y')->placeholder('—'),
                 Tables\Columns\TextColumn::make('periode_akhir')->label('Periode akhir')->date('d/m/Y')->placeholder('—'),
-                Tables\Columns\TextColumn::make('qty')->label('Qty')->numeric(2)->suffix(fn (InvoiceLine $record) => ' '.$record->satuan),
-                Tables\Columns\TextColumn::make('hari')->label('Hari')->placeholder('—'),
+                Tables\Columns\TextColumn::make('qty')->label('Qty')->numeric(2)->suffix(fn (InvoiceLine $record) => ' '.$record->satuan)
+                    ->description(fn (InvoiceLine $record) => $record->hari !== null ? $record->hari.' hari' : null),
                 Tables\Columns\TextColumn::make('tarif')->label('Tarif')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
                 Tables\Columns\TextColumn::make('jumlah')->label('Jumlah')->weight('semibold')->color(fn ($state) => $state < 0 ? 'danger' : 'primary')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
             ] : [
@@ -106,7 +120,7 @@ class LinesRelationManager extends RelationManager
             ->headerActions([
                 // Billing C2 (KB9): Excel per baris, 14 kolom spek 9.6 (aman untuk semua status).
                 Tables\Actions\ExportAction::make('exportExcel')
-                    ->label('Export Excel')
+                    ->label($this->fullTable ? 'Eksport' : 'Export Excel')
                     ->color('gray')
                     ->modalHeading('Export Baris Tagihan')
                     ->modalDescription('Unduh rincian qty, periode, tarif, dan nominal baris pada invoice ini.')
@@ -131,6 +145,8 @@ class LinesRelationManager extends RelationManager
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
+                    ->label($this->fullTable ? 'Ubah baris' : __('filament-actions::edit.single.label'))->icon('heroicon-o-pencil-square')->iconButton($this->fullTable)
+                    ->extraAttributes(['class' => $this->fullTable ? 'kent-charge-line-action' : ''])
                     ->modalHeading('Edit baris tagihan')
                     ->modalWidth('2xl')
                     ->stickyModalHeader()
@@ -139,11 +155,13 @@ class LinesRelationManager extends RelationManager
                     ->before(fn (InvoiceLine $record) => Gate::authorize('update', $record))
                     ->after(fn () => $this->recalculate()),
                 Tables\Actions\DeleteAction::make()
+                    ->label($this->fullTable ? 'Hapus baris' : __('filament-actions::delete.single.label'))->icon('heroicon-o-trash')->iconButton($this->fullTable)
+                    ->extraAttributes(['class' => $this->fullTable ? 'kent-charge-line-action' : ''])
                     ->visible(fn () => $this->canAdjustCharges())
                     ->before(fn (InvoiceLine $record) => Gate::authorize('delete', $record))
                     ->after(fn () => $this->recalculate()),
             ])
-            ->bulkActions([
+            ->bulkActions($this->fullTable ? [] : [
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()
                         ->visible(fn () => $this->canAdjustCharges())
@@ -155,6 +173,19 @@ class LinesRelationManager extends RelationManager
                         ->after(fn () => $this->recalculate()),
                 ])->visible(fn () => $this->canAdjustCharges()),
             ]);
+    }
+
+    #[On('invoice-charge-action')]
+    public function openChargeAction(int $invoiceId, string $actionName): void
+    {
+        if (! $this->fullTable || $invoiceId !== $this->getOwnerRecord()->getKey()) {
+            return;
+        }
+
+        Gate::authorize('view', $this->getOwnerRecord());
+        abort_unless(in_array($actionName, ['exportExcel', 'create'], true), 403);
+        abort_if($actionName === 'create' && ! $this->canAdjustCharges(), 403);
+        $this->mountTableAction($actionName);
     }
 
     protected function isInvoiceDraft(): bool

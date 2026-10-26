@@ -82,4 +82,51 @@ class RincianTagihanTest extends TestCase
         $this->actingAs(User::factory()->forkliftDriver()->create());
         $this->get(RincianTagihan::getUrl())->assertForbidden();
     }
+
+    public function test_header_actions_mount_the_selected_invoice_table_actions_only(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->invoice('HEADER');
+        $other = $this->invoice('OTHER');
+        $page = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true]);
+        $page->call('openChargeAction', $other->id, 'create')->assertSet('mountedTableActions', []);
+        $page->call('openChargeAction', $invoice->id, 'exportExcel')->assertTableActionMounted('exportExcel');
+        $page->call('unmountTableAction');
+        $page->call('openChargeAction', $invoice->id, 'create')->assertTableActionMounted('create');
+        $this->assertDatabaseCount('invoice_lines', 2);
+    }
+
+    public function test_header_manual_action_rechecks_role_and_invoice_lock(): void
+    {
+        $invoice = $this->invoice('LOCKED', 'terbit');
+        $this->actingAs(User::factory()->supervisor()->create());
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true])
+            ->call('openChargeAction', $invoice->id, 'create')->assertForbidden();
+        $invoice->update(['status' => 'draft']);
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true])
+            ->call('openChargeAction', $invoice->id, 'create')->assertForbidden();
+        $this->assertDatabaseCount('invoice_lines', 1);
+    }
+
+    public function test_header_action_cannot_mount_unapproved_actions(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->invoice('WHITELIST');
+        Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true])
+            ->call('openChargeAction', $invoice->id, 'delete')->assertForbidden();
+        $this->assertDatabaseCount('invoice_lines', 1);
+    }
+
+    public function test_header_search_can_be_cleared_after_no_matches_without_leaking_other_invoices(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->invoice('SEARCH');
+        $other = $this->invoice('PRIVATE');
+        $page = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true]);
+        $page->searchTable('PRIVATE')->assertCanNotSeeTableRecords($other->lines)
+            ->assertCanNotSeeTableRecords($invoice->lines)->assertSee('Tidak ada hasil pencarian')
+            ->assertSee('type="search"', false);
+        $page->searchTable('')->assertCanSeeTableRecords($invoice->lines)->assertCanNotSeeTableRecords($other->lines);
+    }
 }
