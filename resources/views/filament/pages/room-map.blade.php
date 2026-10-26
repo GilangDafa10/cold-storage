@@ -69,7 +69,6 @@
                             <button type="button" data-open-detail class="wms-room-action">Lihat Detail Cage <x-heroicon-o-arrow-right width="20" height="20" /></button>
                         </div>
                         <div class="wms-room-detail-links">
-                            @if(auth()->user()->role->canScanPick())<a href="{{ route('pda.workspace') }}">Simpan peta di PDA</a>@endif
                             @if(auth()->user()->role->canAccessBackOffice())<a href="{{ \App\Filament\Resources\LocationResource::getUrl() }}" wire:navigate>Kelola Lokasi</a>@endif
                         </div>
                     </aside>

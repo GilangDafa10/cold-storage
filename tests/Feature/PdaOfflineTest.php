@@ -64,7 +64,7 @@ class PdaOfflineTest extends TestCase
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
             $response->assertSee('pd-header')->assertSee('pd-online-menu');
         }
-        $this->get(route('pda.workspace'))->assertOk()->assertDontSee('wire:snapshot', false);
+        $this->followingRedirects()->get(route('pda.workspace'))->assertOk()->assertDontSee('wire:snapshot', false);
         $this->get(route('pda.worker'))->assertOk()->assertDontSee('/menus/putaway', false)->assertDontSee('/menus/move', false);
     }
 
@@ -262,19 +262,21 @@ class PdaOfflineTest extends TestCase
         $r = $this->get('/cold-storage/pda/sw.js')->assertOk();
         $this->assertStringContainsString('/cold-storage/pda/', $r->getContent());
         $this->assertStringNotContainsString('Customer rahasia', $r->getContent());
-        $this->get('/cold-storage/pda/workspace')->assertOk()->assertSee('Forklift Workspace')->assertSee('data-forklift="true"', false)->assertDontSee('Customer rahasia');
+        $this->followingRedirects()->get('/cold-storage/pda/workspace')->assertOk()->assertSee('Forklift Workspace')->assertSee('data-forklift="true"', false)->assertDontSee('Customer rahasia');
     }
 
-    public function test_new_workspace_only_applies_to_forklift_and_shell_contains_no_private_snapshot(): void
+    public function test_legacy_workspace_returns_each_role_to_its_own_page(): void
     {
-        $this->get(route('pda.workspace'))->assertOk()->assertSee('Siap ambil tugas?')
-            ->assertSee('data-pda-pane="queue"', false)->assertDontSee('PDA-0001')->assertDontSee('Customer rahasia');
+        $this->followingRedirects()->get(route('pda.workspace'))->assertOk()->assertSee('Siap ambil tugas?')
+            ->assertSee('data-pda-pane="queue"', false)->assertSee('pd-map-saved')
+            ->assertDontSee('PDA-0001')->assertDontSee('Customer rahasia')->assertDontSee('Mode PDA / Offline');
+        $this->followRedirects = false;
         foreach ([User::factory()->admin()->create(), User::factory()->supervisor()->create()] as $user) {
-            $this->actingAs($user)->get(route('pda.workspace'))->assertOk()
-                ->assertSee('Mode PDA / Offline')->assertDontSee('data-forklift="true"', false);
+            $this->actingAs($user)->get(route('pda.workspace'))
+                ->assertRedirect(\App\Filament\Pages\RoomMap::getUrl(panel: 'admin'));
         }
         $this->actingAs(User::factory()->gateSecurity()->create())->get(route('pda.workspace'))
-            ->assertOk()->assertDontSee('data-forklift="true"', false);
+            ->assertRedirect(\App\Filament\Pages\ScanGateOut::getUrl(panel: 'admin'));
         $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertForbidden();
     }
 

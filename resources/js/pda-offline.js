@@ -190,6 +190,7 @@ async function start(root) {
     async function render() {
         const events=await allEvents(db), pending=new Set(events.map(e=>e.pick_id));
         $('queue-count').textContent=events.length;
+        if ($('pd-map-refresh')) $('pd-map-refresh').disabled=busy||!navigator.onLine;
         $('operator').textContent=snapshot?'Operator: '+(snapshot.user_name||snapshot.user_id):'Belum login';
         $('switch-operator').hidden=!snapshot?.can_switch;
         $('tasks').replaceChildren();$('events').replaceChildren();
@@ -286,6 +287,7 @@ async function start(root) {
     });
     $('room').onchange=renderMap;
     $('refresh').onclick=()=>run(async()=>{await refresh();notice('Peta dan pick list tersimpan di PDA.');});
+    if ($('pd-map-refresh')) $('pd-map-refresh').onclick=$('refresh').onclick;
     $('sync').onclick=()=>run(sync);
     window.addEventListener('offline',()=>{connected=false;state();notice('Offline. Gunakan tugas yang sudah disiapkan; kiriman tetap tersimpan.');});
     window.addEventListener('online',()=>run(sync));

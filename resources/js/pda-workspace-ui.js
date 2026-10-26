@@ -139,7 +139,7 @@ export function init(root) {
             $('pd-profile-notice').textContent='Selesaikan atau batalkan form yang sedang terbuka.';return;
         }
         if (pane && ['putaway','move'].includes(root.dataset.initialPane)) {
-            event.preventDefault(); window.location.assign(root.dataset.base+'/workspace#'+pane.dataset.pane); return;
+            event.preventDefault(); window.location.assign((root.dataset.workspace || root.dataset.base+'/workspace')+'#'+pane.dataset.pane); return;
         }
         if (pane) showPane(pane.dataset.pane);
         const link = event.target.closest('[data-online-link]');
@@ -241,6 +241,11 @@ export function init(root) {
         finish(pane = 'home', completed = false) { editing = false; captureTask = null; $('pick-complete').hidden=!completed; showPane(pane, true); },
         applyFilter,
         render(snapshot, events, tasks, openTask, canStart = false) {
+            const saved = $('pd-map-saved'), savedAt = snapshot?.server_time ? new Date(snapshot.server_time) : null;
+            saved.textContent = savedAt
+                ? 'Tersimpan · diperbarui '+savedAt.toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit', timeZone:snapshot.timezone})
+                : 'Belum tersimpan';
+            saved.title = savedAt ? savedAt.toLocaleString('id-ID', {timeZone:snapshot.timezone}) : 'Hubungkan untuk menyimpan peta di perangkat ini.';
             const own = tasks.find(task => task.own && !task.block_reason), available = tasks.find(task => !task.claimed && !task.block_reason), featured = own || available;
             $('task-count').textContent = tasks.length+' tugas';
             queue = events; featuredTask = featured; canStartTask = canStart; operatorTasks = tasks.filter(task=>task.own); operatorKnown=!!snapshot;

@@ -89,3 +89,9 @@
 #pda-app .pd-profile-hint{margin-top:10px!important;padding:12px;border-radius:12px;background:#fff4df;color:#7e622b;font-size:12px;line-height:1.7}
 
 .pda-forklift-body.pd-map-modal-open{overflow:hidden}
+
+/* Map snapshots are saved automatically on this Forklift device. */
+.pd-map-heading{justify-content:space-between;margin-bottom:6px}
+.pd-map-heading #pd-map-refresh{width:44px;height:44px;flex-shrink:0}
+.pd-map-heading #pd-map-refresh:disabled{opacity:.4;cursor:default}
+.pd-map-saved{font-size:12px}
