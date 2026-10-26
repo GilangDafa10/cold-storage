@@ -22,6 +22,19 @@ class Dashboard extends BaseDashboard
 {
     use HasFiltersForm;
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
+    public function mount(): void
+    {
+        $role = auth()->user()?->role;
+        if ($role && ! $role->canAccessBackOffice()) {
+            $this->redirect($role->landingUrl());
+        }
+    }
+
     public function persistsFiltersInSession(): bool
     {
         return false;

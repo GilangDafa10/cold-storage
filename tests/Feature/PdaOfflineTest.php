@@ -64,7 +64,7 @@ class PdaOfflineTest extends TestCase
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
             $response->assertSee('pd-header')->assertSee('pd-online-menu');
         }
-        $this->get(route('pda.workspace'))->assertOk()->assertDontSee('wire:snapshot', false);
+        $this->get(route('pda.workspace'))->assertOk()->assertDontSee('wire:snapshot', false)->assertDontSee('capture-progress', false)->assertDontSee('pick-complete', false);
         $this->get(route('pda.worker'))->assertOk()->assertDontSee('/menus/putaway', false)->assertDontSee('/menus/move', false);
     }
 
@@ -95,12 +95,12 @@ class PdaOfflineTest extends TestCase
         $location = $cage->location;
         $cage->update(['status' => CageStatus::PENDING, 'location_id' => null, 'stack_position' => null]);
         $component = Livewire::test(Putaway::class)
-            ->assertSeeHtml('aria-valuenow="0"')
-            ->call('scan', $cage->cage_id)->assertSet('step', 'location')->assertSeeHtml('aria-valuenow="33"')->assertSeeHtml('data-pda-form-open="true"')
-            ->call('pickLocation', $location->id)->assertSet('step', 'confirm')->assertSeeHtml('aria-valuenow="67"')->assertSeeHtml('data-state="done"')->assertSeeHtml('aria-current="step"')
+            ->assertDontSeeHtml('class="pd-progress"')
+            ->call('scan', $cage->cage_id)->assertSet('step', 'location')->assertSeeHtml('data-pda-form-open="true"')
+            ->call('pickLocation', $location->id)->assertSet('step', 'confirm')
             ->assertSee('Simpan peletakan');
         $this->assertEquals(CageStatus::PENDING, $cage->fresh()->status);
-        $component->call('savePutaway')->assertSet('step', 'cage')->assertSeeHtml('data-pda-form-open="false"')->assertSeeHtml('aria-valuenow="100"')->assertDontSeeHtml('aria-current="step"');
+        $component->call('savePutaway')->assertSet('step', 'cage')->assertSeeHtml('data-pda-form-open="false"')->assertDontSeeHtml('aria-current="step"');
         $this->assertEquals(CageStatus::STORED, $cage->fresh()->status);
         Livewire::test(Putaway::class)->assertSee($cage->cage_id)->assertSee($location->kode);
     }
@@ -114,8 +114,8 @@ class PdaOfflineTest extends TestCase
         $page = Livewire::test(Putaway::class)->call('scan', $cage->cage_id)
             ->call('setKamarFilter', '5')->call('pickLocation', $other->id)
             ->assertSet('step', 'confirm')->assertSee('Alasan perubahan lokasi')
-            ->call('savePutaway')->assertSet('step', 'confirm')->assertSet('status', 'error')->assertSeeHtml('aria-valuenow="67"')
-            ->call('cancelReason')->assertSet('step', 'location')->assertSeeHtml('aria-valuenow="33"');
+            ->call('savePutaway')->assertSet('step', 'confirm')->assertSet('status', 'error')
+            ->call('cancelReason')->assertSet('step', 'location');
         $this->assertEquals(CageStatus::PENDING, $cage->fresh()->status);
         $page->call('pickLocation', $other->id)->set('reason', 'lokasi_penuh')
             ->call('savePutaway')->assertSet('step', 'cage');
@@ -127,11 +127,11 @@ class PdaOfflineTest extends TestCase
         $cage = $this->pick->cage;
         $this->pick->delete();
         $to = Location::create(['kode' => '5-02-03', 'chamber' => '5', 'baris' => '02', 'kolom' => 3, 'kapasitas' => 12]);
-        Livewire::test(Move::class)->assertSeeHtml('aria-valuenow="0"')->call('scan', $cage->cage_id)->assertSeeHtml('data-pda-form-open="true"')->assertSeeHtml('aria-valuenow="50"')
+        Livewire::test(Move::class)->assertDontSeeHtml('class="pd-progress"')->call('scan', $cage->cage_id)->assertSeeHtml('data-pda-form-open="true"')
             ->assertSeeHtml('id="pda-move-room"')->assertSeeHtml('id="pda-move-row"')
             ->set('destinationRoom', '5')->set('destinationRow', '02')->set('destinationId', $cage->location_id)
-            ->set('reason', 'Penataan lokasi PDA')->call('move')->assertHasErrors(['destinationId'])->assertSeeHtml('aria-valuenow="50"')
-            ->set('destinationId', $to->id)->call('move')->assertHasNoErrors()->assertSet('saved', true)->assertSeeHtml('data-pda-form-open="false"')->assertSeeHtml('aria-valuenow="100"')->assertDontSeeHtml('aria-current="step"');
+            ->set('reason', 'Penataan lokasi PDA')->call('move')->assertHasErrors(['destinationId'])
+            ->set('destinationId', $to->id)->call('move')->assertHasNoErrors()->assertSet('saved', true)->assertSeeHtml('data-pda-form-open="false"')->assertDontSeeHtml('aria-current="step"');
         $this->assertSame($to->id, $cage->fresh()->location_id);
         $this->assertSame(1, $cage->fresh()->stack_position);
         $this->assertSame(10, $cage->fresh()->jumlah_dus_sisa);

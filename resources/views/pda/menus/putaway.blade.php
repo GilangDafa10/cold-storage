@@ -1,11 +1,9 @@
 <div class="pd-online-menu pd-putaway-approved" data-pda-form-open="{{ $step !== 'cage' ? 'true' : 'false' }}" x-data="{ list: 'waiting' }">
-    @php($stage = ['cage' => 1, 'location' => 2, 'confirm' => 3][$step])
     <div class="pd-putaway-title"><h1>Peletakan</h1><span>{{ $this->pendingCages->count() }} menunggu</span></div>
     <p class="pd-muted">Pindai cage, lalu tentukan lokasi penyimpanannya.</p>
-    <x-pda-progress :labels="['Pindai cage', 'Pilih lokasi', 'Konfirmasi']" :step="$stage" :complete="$step === 'cage' && $status === 'success'" label="Progres peletakan" />
     <section class="pd-putaway-scan">
         @if($step !== 'cage')
-        <div class="pd-menu-step"><span>{{ $stage }}</span><div><h2>{{ ['cage' => 'Pindai cage', 'location' => 'Tentukan lokasi', 'confirm' => 'Konfirmasi peletakan'][$step] }}</h2><p>{{ $step === 'confirm' ? 'Periksa cage dan tujuan sebelum menyimpan.' : 'Gunakan barcode/QR atau input manual.' }}</p></div></div>
+        <div class="pd-menu-step"><div><h2>{{ ['cage' => 'Pindai cage', 'location' => 'Tentukan lokasi', 'confirm' => 'Konfirmasi peletakan'][$step] }}</h2><p>{{ $step === 'confirm' ? 'Periksa cage dan tujuan sebelum menyimpan.' : 'Gunakan barcode/QR atau input manual.' }}</p></div></div>
         @endif
         @if($this->scannedCage)
             <div class="pd-menu-summary"><strong>{{ $this->scannedCage->cage_id }}</strong><p>{{ $this->scannedCage->product->kode }} · {{ $this->scannedCage->jumlah_dus_awal }} dus</p><small>Lokasi disarankan</small><b>{{ \App\Support\LocationCode::html($this->suggestedLocation?->kode, 'Belum tersedia') }}</b></div>

@@ -39,7 +39,9 @@ export function init(root) {
         const online = activity.online && activity.connected;
         const failed = queue.filter(item => item.error).length;
         const status = !activity.online ? 'offline' : activity.syncing ? 'sending' : failed ? 'attention' : online ? 'online' : 'checking';
-        root.querySelector('.pd-status').dataset.status = status;
+        const statusBar = root.querySelector('.pd-status');
+        statusBar.dataset.status = status;
+        statusBar.hidden = status === 'online';
         $('connection').textContent = status === 'offline' ? 'Offline · data tersimpan' : status === 'sending' ? (activity.sendingId ? 'Mengirim antrean…' : 'Memperbarui data…') : status === 'attention' ? 'Kiriman perlu perhatian' : status === 'online' ? 'Terhubung ke server' : 'Belum tersambung ke server';
         $('queue-count').textContent = queue.length;
         $('sync').disabled = activity.busy || !activity.online || !queue.length;
@@ -108,15 +110,6 @@ export function init(root) {
     function showStep(step) {
         $('pda-capture-feedback').hidden=true;
         for (const part of root.querySelectorAll('[data-capture-step]')) part.hidden = Number(part.dataset.captureStep) !== step;
-        const progress=$('capture-progress'), labels=JSON.parse(progress.dataset.progressLabels);
-        const percent=Math.round(step/labels.length*100), caption=`Langkah ${step+1} dari ${labels.length} · ${labels[step]}`;
-        progress.querySelector('[data-progress-caption]').textContent=caption;
-        for(const marker of progress.querySelectorAll('[data-progress-step]')) {
-            const index=Number(marker.dataset.progressStep);
-            marker.dataset.state=index<step?'done':index===step?'active':'waiting';
-            if(index===step)marker.setAttribute('aria-current','step');else marker.removeAttribute('aria-current');
-        }
-        const bar=progress.querySelector('[role=progressbar]');bar.setAttribute('aria-valuenow',String(percent));bar.setAttribute('aria-valuetext',caption);
         const input = step === 0 ? ($('pda-manual-controls').hidden ? $('pda-camera') : $('barcode')) : step === 1 ? $('quantity') : $('save-pick');
         input.focus({preventScroll:true});
     }
@@ -225,7 +218,7 @@ export function init(root) {
         renderMap(locations) { roomMap.render(locations); },
         state(value) { activity = value; updateActivity(); },
         enterCapture(task) {
-            captureTask = task; editing = true;$('pick-complete').hidden=true;
+            captureTask = task; editing = true;
             $('capture-title').replaceChildren(el('strong',task.code),el('p',task.sku+' · '+task.planned+' dus rencana'),el('small','Lokasi asal'),el('b',(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')));
             $('capture-remaining').textContent = `Rencana ${task.planned} dus · Sisa cage ${task.remaining} dus`;
             showPane('capture', true); showStep(0); updateGross();
@@ -238,7 +231,7 @@ export function init(root) {
             $('capture-review-values').replaceChildren(...rows.map(([label,value]) => { const row=el('div'); row.append(el('dt',label), el('dd',value)); return row; }));
             showStep(2);
         },
-        finish(pane = 'home', completed = false) { editing = false; captureTask = null; $('pick-complete').hidden=!completed; showPane(pane, true); },
+        finish(pane = 'home') { editing = false; captureTask = null; showPane(pane, true); },
         applyFilter,
         render(snapshot, events, tasks, openTask, canStart = false) {
             const own = tasks.find(task => task.own && !task.block_reason), available = tasks.find(task => !task.claimed && !task.block_reason), featured = own || available;

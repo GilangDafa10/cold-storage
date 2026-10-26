@@ -5,7 +5,7 @@
     $groupLabel = $resource ? $resource::getNavigationGroup() : $this::getNavigationGroup();
     $group = collect(filament()->getNavigation())->first(fn ($group) => $group->getLabel() === $groupLabel);
     $groupUrl = collect($group?->getItems() ?? [])->first()?->getUrl();
-    $breadcrumbs = [filament()->getUrl() => 'Home'];
+    $breadcrumbs = auth()->user()?->role?->canAccessBackOffice() ? [filament()->getUrl() => 'Home'] : [];
     if ($groupLabel && $groupLabel !== strip_tags((string) $heading) && $groupUrl) {
         $breadcrumbs[$groupUrl] = $groupLabel;
     }

@@ -105,7 +105,7 @@ class ScanGateOutTest extends TestCase
             ->assertSee('Scan Berikutnya')->assertSee($pick->fresh()->gateout_at->format('d/m/Y H:i:s'));
         $exitTime = $pick->fresh()->gateout_at->toISOString();
         $component->call('cancelScan')->assertSet('status', 'idle')->assertSet('step', 'cage')
-            ->assertDontSee('Scan Berikutnya')->assertSee('Identifikasi cage keluar');
+            ->assertDontSee('Scan Berikutnya')->assertSee('Ketik kode manual');
         $this->assertSame($exitTime, $pick->fresh()->gateout_at->toISOString());
         $this->assertSame(1, ActivityLog::where('aksi', 'outbound.gate_out')->count());
     }

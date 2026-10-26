@@ -74,6 +74,7 @@ class AdminPanelProvider extends PanelProvider
             // markup + palet warnanya (sama persis dengan ->colors() di
             // bawah, bukan warna baru).
             ->login(Login::class)
+            ->homeUrl(fn () => auth()->user()?->role?->landingUrl())
             // Approved Silverline prototype: retain native Filament behavior with Kent colors.
             ->colors([
                 'primary' => Color::hex('#07513D'),

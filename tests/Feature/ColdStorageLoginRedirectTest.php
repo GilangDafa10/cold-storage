@@ -33,6 +33,17 @@ class ColdStorageLoginRedirectTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_authenticated_forklift_returns_to_pda_from_both_login_urls_despite_a_stale_destination(): void
+    {
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+
+        foreach (['/cold-storage/login', route('filament.admin.auth.login')] as $url) {
+            $this->withSession(['url.intended' => \App\Filament\Pages\ScanPutaway::getUrl()])
+                ->get($url)->assertRedirect(route('pda.workspace'))
+                ->assertSessionMissing('url.intended');
+        }
+    }
+
     public function test_each_role_can_logout_and_login_as_the_next_role_without_reusing_the_previous_session(): void
     {
         $users = collect(UserRole::cases())->map(fn (UserRole $role) => User::factory()->create([
@@ -58,10 +69,16 @@ class ColdStorageLoginRedirectTest extends TestCase
             Livewire::test(Login::class)
                 ->fillForm(['username' => $nextUser->username, 'password' => 'password'])
                 ->call('authenticate')
-                ->assertHasNoFormErrors();
+                ->assertHasNoFormErrors()
+                ->assertRedirect($nextUser->role->landingUrl());
 
             $this->assertAuthenticatedAs($nextUser);
-            $this->get('/cold-storage/admin')->assertOk();
+            $response = $this->get('/cold-storage/admin');
+            if ($nextUser->role->canAccessBackOffice()) {
+                $response->assertOk();
+            } else {
+                $response->assertRedirect($nextUser->role->landingUrl());
+            }
         }
     }
 
@@ -72,13 +89,12 @@ class ColdStorageLoginRedirectTest extends TestCase
         $response->assertRedirect('/cold-storage/login');
     }
 
-    public function test_bare_cold_storage_redirects_authenticated_user_to_panel_dashboard(): void
+    public function test_bare_cold_storage_redirects_authenticated_users_to_their_workspaces(): void
     {
-        $this->actingAs(User::factory()->create());
-
-        $response = $this->get('/cold-storage');
-
-        $response->assertRedirect(Filament::getPanel('admin')->getUrl());
+        foreach (UserRole::cases() as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))
+                ->get('/cold-storage')->assertRedirect($role->landingUrl());
+        }
     }
 
     public function test_cold_storage_login_renders_the_login_page_directly_without_redirecting(): void

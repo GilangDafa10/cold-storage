@@ -34,9 +34,24 @@ class Login extends BaseLogin
 
     protected static string $layout = 'filament.components.layout.login';
 
+    public function mount(): void
+    {
+        if (auth()->user()?->role === UserRole::FORKLIFT_DRIVER) {
+            session()->forget('url.intended');
+            $this->redirect(route('pda.workspace'));
+
+            return;
+        }
+
+        parent::mount();
+    }
+
     public function authenticate(): ?LoginResponse
     {
         $response = parent::authenticate();
+        if ($response && ($role = auth()->user()?->role) && ! $role->canAccessBackOffice()) {
+            session()->put('url.intended', $role->landingUrl());
+        }
         if ($response && auth()->user()?->role === UserRole::FORKLIFT_DRIVER) {
             config(['session.lifetime' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960))]);
         }

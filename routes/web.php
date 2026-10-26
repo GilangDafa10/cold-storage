@@ -56,7 +56,7 @@ $basePath = rtrim((string) parse_url((string) config('app.url'), PHP_URL_PATH), 
 // (`filament.admin.auth.login`, path `cold-storage/admin/login`).
 Route::get('cold-storage', function () {
     return redirect(auth()->check()
-        ? Filament::getPanel('admin')->getUrl()
+        ? auth()->user()->role->landingUrl()
         : 'cold-storage/login');
 });
 

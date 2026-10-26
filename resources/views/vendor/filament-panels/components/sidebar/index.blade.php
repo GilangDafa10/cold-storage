@@ -43,7 +43,7 @@
     }}
 >
     <header class="fi-sidebar-header kent-sidebar-brand">
-        <a href="{{ filament()->getUrl() }}" wire:navigate aria-label="PT Kent Coldstorage Jakarta — Home">
+        <a href="{{ filament()->getHomeUrl() ?? filament()->getUrl() }}" wire:navigate aria-label="PT Kent Coldstorage Jakarta">
             <x-filament-panels::logo />
         </a>
     </header>

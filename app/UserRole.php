@@ -45,6 +45,16 @@ enum UserRole: string
         return in_array($this, [self::ADMIN, self::SUPERVISOR], true);
     }
 
+    /** Halaman pertama sesuai pekerjaan masing-masing role. */
+    public function landingUrl(): string
+    {
+        return match ($this) {
+            self::FORKLIFT_DRIVER => route('pda.workspace'),
+            self::GATE_SECURITY => \App\Filament\Pages\ScanGateOut::getUrl(),
+            default => \App\Filament\Pages\Dashboard::getUrl(),
+        };
+    }
+
     /**
      * Master User & Master Tarif — Admin eksplisit dikecualikan di prd.md
      * §4 ("kecuali setting user & tarif"), cuma Supervisor.

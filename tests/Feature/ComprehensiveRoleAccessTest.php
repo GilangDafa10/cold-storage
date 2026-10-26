@@ -168,34 +168,14 @@ class ComprehensiveRoleAccessTest extends TestCase
         $this->actingAs(User::factory()->gateSecurity()->create())->get($this->urlFor($pageClass))->assertForbidden();
     }
 
-    /**
-     * Home (Dashboard) SENGAJA tidak dibatasi canAccess() -- default
-     * Filament (true untuk siapa pun login) TIDAK diubah. Ini bukan
-     * celah data: SEMUA widget di dalamnya (OperationalOverviewWidget,
-     * AttentionWidget, RevenueChartWidget, dst) independen punya
-     * canView() => canAccessBackOffice(), sudah dites masing-masing di
-     * *WidgetTest.php sendiri (mis. AttentionWidgetTest::test_hidden_from_roles_without_back_office_access).
-     * Forklift Driver/Gate Security yang buka URL Home tetap dapat
-     * halaman kosong TANPA satu pun data back-office bocor -- dicek
-     * literal di sini (bukan cuma dipercaya dari klaim widget test),
-     * supaya kalau ada widget baru lupa dikasih canView() gate, test
-     * ini yang gagal duluan.
-     */
-    public function test_dashboard_page_loads_for_restricted_roles_but_leaks_no_back_office_widget_content(): void
+    public function test_dashboard_redirects_restricted_roles_to_their_workspaces(): void
     {
-        $driver = User::factory()->forkliftDriver()->create();
-        $response = $this->actingAs($driver)->get(Dashboard::getUrl());
-
-        $response->assertSuccessful();
-        // Angka/label yang cuma muncul dari widget back-office (mis. dari
-        // OperationalOverviewWidget) tidak boleh ada di HTML forklift driver.
-        $response->assertDontSee('Okupansi Keseluruhan');
-        $response->assertDontSee('Perlu Perhatian');
-
-        $security = User::factory()->gateSecurity()->create();
-        $this->actingAs($security)->get(Dashboard::getUrl())
-            ->assertSuccessful()
-            ->assertDontSee('Okupansi Keseluruhan')
-            ->assertDontSee('Perlu Perhatian');
+        foreach ([User::factory()->forkliftDriver()->create(), User::factory()->gateSecurity()->create()] as $user) {
+            $this->actingAs($user)->get(Dashboard::getUrl())
+                ->assertRedirect($user->role->landingUrl())
+                ->assertDontSee('Okupansi Keseluruhan')
+                ->assertDontSee('Perlu Perhatian');
+            $this->assertFalse(Dashboard::shouldRegisterNavigation());
+        }
     }
 }

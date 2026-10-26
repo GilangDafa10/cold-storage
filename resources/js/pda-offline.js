@@ -266,7 +266,7 @@ async function start(root) {
         if(![selected.code,selected.barcode].includes($('barcode').value.trim()))throw new Error('Barcode tidak cocok dengan tugas yang dipilih.');
         const event=makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
-        $('capture').hidden=true;selected=null;ui?.finish('queue',true);notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
+        $('capture').hidden=true;selected=null;ui?.finish('queue');notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
         await render();
         if(navigator.onLine)await sync();
     });};
