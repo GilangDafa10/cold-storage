@@ -19,7 +19,6 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Computed;
 
 /**
@@ -120,11 +119,16 @@ class LogAktivitas extends Page implements HasTable
                     ->timezone(config('app.timezone'))->width('150px')
                     ->description(fn (ActivityLog $record): string => $record->waktu->copy()->timezone(config('app.timezone'))->format('H:i:s').' WIB')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('user.name')->label('Pengguna')->searchable()->wrap()->weight('bold')
-                    ->placeholder('Pengguna dihapus')->width('210px')
-                    ->description(fn (ActivityLog $record) => $record->user
-                        ? new HtmlString(view('filament.activity.user-role', ['role' => $record->user->role])->render()) : null),
-                Tables\Columns\TextColumn::make('aksi')->label('Aktivitas')->wrap()
+                Tables\Columns\TextColumn::make('user.name')->label('User')->searchable()->wrap()->weight('bold')
+                    ->placeholder('Pengguna dihapus')->width('210px'),
+                Tables\Columns\TextColumn::make('user.role')->label('Role')->badge()->placeholder('—')->width('160px')
+                    ->extraCellAttributes(['class' => 'kent-activity-role-cell'])
+                    ->formatStateUsing(fn (?UserRole $state): ?string => $state?->label())
+                    ->color(fn (?UserRole $state): string => match ($state) {
+                        UserRole::SUPERVISOR => 'success', UserRole::ADMIN => 'info',
+                        UserRole::FORKLIFT_DRIVER => 'warning', default => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('aksi')->label('Keterangan Aktivitas')->wrap()
                     ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))->searchable(['aksi', 'tabel']),
                 Tables\Columns\TextColumn::make('related_data')->label('Data Terkait')->wrap()
                     ->state(fn (ActivityLog $record): string => $this->relatedLabels[$record->id] ?? 'Catatan #'.$record->record_id),
