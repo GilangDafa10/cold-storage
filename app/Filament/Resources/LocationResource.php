@@ -203,6 +203,8 @@ class LocationResource extends Resource
                     Tables\Actions\Action::make('cetakLabel')
                         ->label('Cetak Label')
                         ->icon('heroicon-o-printer')
+                        ->color('warning')
+                        ->extraAttributes(['class' => 'kent-master-label-print'])
                         ->url(fn (Location $record) => route('locations.label', $record))
                         ->openUrlInNewTab(),
                     GuardedDelete::action(),

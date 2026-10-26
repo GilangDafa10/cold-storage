@@ -135,6 +135,8 @@ class CageAssetResource extends Resource
                     Tables\Actions\Action::make('cetakLabel')
                         ->label('Cetak Label')
                         ->icon('heroicon-o-printer')
+                        ->color('warning')
+                        ->extraAttributes(['class' => 'kent-master-label-print'])
                         ->url(fn (CageAsset $record) => route('cage-assets.label', $record))
                         ->openUrlInNewTab(),
                     GuardedDelete::action(),

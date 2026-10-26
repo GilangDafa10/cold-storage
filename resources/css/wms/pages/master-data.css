@@ -15,3 +15,6 @@ body.wms-master-screen .fi-header .fi-ac .fi-btn.fi-color-info:hover { backgroun
     .wms-master-screen .fi-ta-header { flex-direction: column; align-items: stretch; }
     .wms-master-screen .fi-ta-header-actions { justify-content: flex-start; }
 }
+
+body .kent-master-detail-drawer .fi-modal-footer .fi-btn.kent-master-label-print { background: #f3c64e; color: #59400b; }
+body .kent-master-detail-drawer .fi-modal-footer .fi-btn.kent-master-label-print:hover { background: #e8b93e; }

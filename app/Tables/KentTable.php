@@ -81,7 +81,8 @@ class KentTable extends Table
                 $originalActions[$action->getName()] = $action;
             }
         }
-        $isCompactDetailDrawer = $this->getLivewire() instanceof \App\Filament\Resources\Pages\MasterDataListRecords
+        $isMasterDataDrawer = $this->getLivewire() instanceof \App\Filament\Resources\Pages\MasterDataListRecords;
+        $isCompactDetailDrawer = $isMasterDataDrawer
             || in_array(\App\Filament\Concerns\InteractsWithReportLayout::class, class_uses_recursive($this->getLivewire()), true);
         $view = collect($originalActions)->first(fn (Action $action) => $action instanceof ViewAction);
         $resource = $this->getLivewire() instanceof ListRecords ? $this->getLivewire()::getResource() : null;
@@ -179,7 +180,7 @@ class KentTable extends Table
             ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($isCompactDetailDrawer ? ' kent-master-detail-drawer' : '').($this->getModel() === Invoice::class ? ' kent-invoice-detail-drawer' : '')], merge: true)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
-            ->modalCancelAction(fn ($action) => $this->getModel() === Invoice::class ? false : $action->label('Tutup')->color('primary'))
+            ->modalCancelAction(fn ($action) => ($isMasterDataDrawer || $this->getModel() === Invoice::class) ? false : $action->label('Tutup')->color('primary'))
             ->extraModalFooterActions(function (?Model $record) use ($originalActions, $resource): array {
                 if (! $record) {
                     return [];
