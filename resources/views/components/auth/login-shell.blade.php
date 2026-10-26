@@ -12,11 +12,13 @@
             <div class="wms-auth-brand wms-login-form__brand" aria-label="PT Kent Coldstorage Jakarta">
                 <img class="wms-auth-logo" src="{{ asset('images/logo-pt-kent.png') }}" srcset="{{ asset('images/logo-pt-kent-128.webp') }}" width="128" height="128" alt="PT Kent Coldstorage Jakarta">
             </div>
-            <header class="wms-auth-heading">
-                <h1 id="login-heading">Masuk</h1>
-                @if (filled($context))<p>{{ $context }}</p>@endif
-            </header>
-            {{ $slot }}
+            <div class="wms-auth-form-panel">
+                <header class="wms-auth-heading">
+                    <h1 id="login-heading">Masuk</h1>
+                    @if (filled($context))<p>{{ $context }}</p>@endif
+                </header>
+                {{ $slot }}
+            </div>
         </section>
     </main>
 </div>

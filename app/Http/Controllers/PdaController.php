@@ -56,8 +56,28 @@ class PdaController extends Controller
 
     public function workspace()
     {
-        // Generic shell only: private snapshots and credentials are never embedded in cached HTML.
-        return response()->view(auth()->user()?->role === UserRole::FORKLIFT_DRIVER ? 'pda.workspace-forklift' : 'pda.workspace')->header('Cache-Control', 'no-cache');
+        $user = auth()->user();
+        if (! $user || ! $user->is_active) {
+            return redirect(\Illuminate\Support\Facades\Route::has('role-portal')
+                ? url('cold-storage/forklift')
+                : route('pda.login'));
+        }
+
+        if ($user->role->canAccessBackOffice()) {
+            return redirect(\App\Filament\Pages\RoomMap::getUrl(panel: 'admin'));
+        }
+        if ($user->role === UserRole::GATE_SECURITY) {
+            return redirect(\App\Filament\Pages\ScanGateOut::getUrl(panel: 'admin'));
+        }
+
+        // Role portals own the workspace when installed; keep older deployments compatible.
+        if (\Illuminate\Support\Facades\Route::has('role-portal')) {
+            return redirect(url('cold-storage/forklift'));
+        }
+
+        // Only the generic Forklift shell is cacheable, never an administrative page.
+        return response()->view('pda.workspace-forklift')
+            ->header('Cache-Control', 'no-cache')->header('X-PDA-Shell', 'forklift');
     }
 
     public function menu(string $menu)

@@ -17,11 +17,12 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 test('offline map tab uses the cached shell without its fragment; private endpoints stay uncached', async()=>{
  const events = new Map(); const matched = [];
+ const cached = {ok:true,redirected:false,headers:new Headers({'X-PDA-Shell':'forklift'})};
  const source = readFileSync(new URL('../../resources/js/pda-worker.js',import.meta.url),'utf8').replace('__PDA_ASSETS__',JSON.stringify(['https://example.test/cold-storage/pda/workspace'])).replace('__PDA_VERSION__','test');
- vm.runInNewContext(source,{URL,self:{addEventListener:(name,fn)=>events.set(name,fn)},fetch:async()=>{throw Error('offline');},caches:{match:async url=>{matched.push(url);return 'cached shell';}}});
+ vm.runInNewContext(source,{URL,self:{addEventListener:(name,fn)=>events.set(name,fn)},fetch:async()=>{throw Error('offline');},caches:{match:async url=>{matched.push(url);return cached;}}});
  let response;
  events.get('fetch')({request:{method:'GET',url:'https://example.test/cold-storage/pda/workspace#map'},respondWith:value=>response=value});
- assert.equal(await response,'cached shell');
+ assert.equal(await response,cached);
  assert.deepEqual(matched,['https://example.test/cold-storage/pda/workspace']);
  events.get('fetch')({request:{method:'GET',url:'https://example.test/cold-storage/pda/api#map'},respondWith:()=>assert.fail('Private API must not be cached')});
 });

@@ -46,7 +46,13 @@ body.wms-stock-location-report [class~="fi-table-cell-location.kode"] .wms-locat
 .wms-report-chart>header h3 { margin:0; font:500 13px/20px var(--wms-font-body); letter-spacing:0; }
 .wms-report-chart>header>span { color:var(--wms-muted); font-size:11px; flex-shrink:0; }
 .wms-report-bars { display:grid; gap:12px; margin-top:14px; }
-.wms-report-bar-row { display:grid; grid-template-columns:minmax(65px,1fr) minmax(25px,1.5fr) minmax(30px,auto); gap:8px; align-items:center; font:400 12px/18px var(--wms-font-body); }
+.wms-report-bar-row { display:grid; grid-template-columns:fit-content(28%) minmax(25px,1fr) minmax(30px,max-content); gap:8px; align-items:center; font:400 12px/18px var(--wms-font-body); }
+/* Share the compact label and value widths across all bars in a card. */
+@supports (grid-template-columns:subgrid) {
+    .wms-report-bars { grid-template-columns:fit-content(28%) minmax(25px,1fr) minmax(30px,max-content); }
+    .wms-report-bar-row { grid-column:1 / -1; grid-template-columns:subgrid; }
+    .wms-report-bars>.wms-report-chart-empty { grid-column:1 / -1; }
+}
 .wms-report-bar-row>span { overflow-wrap:anywhere; color:var(--wms-muted); }
 .wms-report-bar-row>strong { font-weight:400; text-align:right; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .wms-report-bar-track { height:7px; border-radius:8px; background:#f5a623; overflow:hidden; }

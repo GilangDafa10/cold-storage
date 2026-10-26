@@ -65,7 +65,7 @@ test('persistent storage is requested without discarding the queue if permission
 test('offline pane links reuse the cached generic shell while private menus and API stay uncached', async()=>{
  const {readFileSync}=await import('node:fs');
  const {runInNewContext}=await import('node:vm');
- const shell='https://warehouse.example/cold-storage/pda/workspace',handlers=new Map(),cached={ok:true};
+ const shell='https://warehouse.example/cold-storage/pda/workspace',handlers=new Map(),cached={ok:true,redirected:false,headers:new Headers({'X-PDA-Shell':'forklift'})};
  const worker=readFileSync(new URL('../../resources/js/pda-worker.js',import.meta.url),'utf8')
   .replace('__PDA_ASSETS__',JSON.stringify([shell])).replace('__PDA_VERSION__','test');
  runInNewContext(worker,{URL,self:{addEventListener:(name,handler)=>handlers.set(name,handler)},
@@ -80,5 +80,52 @@ test('offline pane links reuse the cached generic shell while private menus and 
   let intercepted=false;
   handlers.get('fetch')({request:{method:'GET',url},respondWith:()=>{intercepted=true;}});
   assert.equal(intercepted,false,'private responses must stay outside the shell cache');
+ }
+});
+
+
+async function workerCacheFixture(response, previous) {
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const shell='https://warehouse.example/cold-storage/pda/workspace', asset='https://warehouse.example/build/pda.js';
+ const handlers=new Map(), writes=[], added=[], pending=[];
+ const source=readFileSync(new URL('../../resources/js/pda-worker.js',import.meta.url),'utf8')
+  .replace('__PDA_ASSETS__',JSON.stringify([shell,asset])).replace('__PDA_VERSION__','cache-audit');
+ runInNewContext(source,{URL,self:{addEventListener:(name,fn)=>handlers.set(name,fn),skipWaiting:()=>{}},
+  fetch:async()=>{if(response instanceof Error)throw response;return response;},
+  caches:{open:async()=>({addAll:async urls=>added.push(...urls),put:async(url,value)=>writes.push({url,value})}),match:async()=>previous}});
+ return {shell,asset,writes,added,async send(name){
+  let result;
+  const event={request:{method:'GET',url:shell},respondWith:value=>{result=value;},waitUntil:value=>pending.push(value)};
+  handlers.get(name)(event);if(result)await result;await Promise.all(pending);return result;
+ }};
+}
+const markedShell=()=>({ok:true,redirected:false,headers:new Headers({'X-PDA-Shell':'forklift'}),clone(){return this;}});
+
+test('PDA cache rejects login/admin redirects and unmarked HTML at installation and during navigation',async()=>{
+ for(const url of ['https://warehouse.example/cold-storage/pda/login','https://warehouse.example/cold-storage/admin/room-map',null]){
+  const unsafe={ok:true,redirected:!!url,url,headers:new Headers(),clone(){return this;}};
+  for(const event of ['install','fetch']){
+   const fixture=await workerCacheFixture(unsafe);await fixture.send(event);
+   assert.equal(fixture.writes.length,0,'only the marked Forklift shell may be cached');
+   if(event==='install')assert.deepEqual(fixture.added,[fixture.asset]);
+  }
+ }
+});
+test('PDA cache preserves a trusted offline shell across updates after logout',async()=>{
+ const previous=markedShell(),redirect={ok:true,redirected:true,headers:new Headers()};
+ const fixture=await workerCacheFixture(redirect,previous);await fixture.send('install');
+ assert.equal(fixture.writes.length,1);assert.equal(fixture.writes[0].value,previous);
+ const offline=await workerCacheFixture(new Error('Offline'),previous);
+ assert.equal(await offline.send('fetch'),previous);
+});
+test('PDA cache saves a valid marked shell but refuses an unsafe cached page when offline',async()=>{
+ for(const event of ['install','fetch']){
+  const shell=markedShell(),fixture=await workerCacheFixture(shell);await fixture.send(event);
+  assert.equal(fixture.writes.length,1);assert.equal(fixture.writes[0].value,shell);
+ }
+ for(const unsafe of [{ok:true,redirected:true,headers:new Headers()},{ok:true,redirected:false,headers:new Headers()}]){
+  const fixture=await workerCacheFixture(new Error('Offline'),unsafe);
+  await assert.rejects(fixture.send('fetch'),/Offline/);
  }
 });

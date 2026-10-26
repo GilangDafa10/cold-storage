@@ -31,7 +31,7 @@
             </div>
             @php($secret = $role->usesPin() ? 'pin' : 'password')
             <div class="wms-auth-field">
-                <label class="wms-auth-label" for="{{ $secret }}">{{ $role->usesPin() ? 'PIN (6 digit)' : 'Password' }}</label>
+                <label class="wms-auth-label" for="{{ $secret }}">Password/PIN</label>
                 <div class="wms-auth-secret">
                     <input class="wms-auth-input" id="{{ $secret }}" name="{{ $secret }}" type="password" autocomplete="{{ $role->usesPin() ? 'off' : 'current-password' }}" @if($role->usesPin()) inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" @endif required>
                     <button class="wms-auth-reveal" type="button" data-login-reveal aria-controls="{{ $secret }}" aria-pressed="false" aria-label="Tampilkan {{ $role->usesPin() ? 'PIN' : 'password' }}">

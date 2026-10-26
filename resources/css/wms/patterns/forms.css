@@ -25,6 +25,12 @@ body .fi-fo-component-ctn .fi-fo-repeater-item-content { padding: 14px; }
 body .fi-fo-repeater { gap: var(--wms-form-gap); }
 body :is(.fi-fo-actions,.fi-form-actions,.fi-modal-footer,.wms-settings-actions,.wms-login-form,.wms-floor-form,.wms-floor-toolbar) .fi-btn { min-height: var(--wms-form-control-height); padding: 9px 14px; font-size: 13px; line-height: 20px; }
 body .fi-modal .fi-modal-window .fi-modal-header { padding: 20px 24px 16px; }
+/* Every form dialog shares the mint header, including create and nested forms. */
+body .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) > .fi-modal-header {
+    background: var(--wms-selected);
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+}
 body .fi-modal-window .fi-modal-header .fi-modal-heading { font: 500 22px/28px var(--wms-font-heading); color: var(--wms-ink); letter-spacing: -.02em; }
 body .fi-modal-window .fi-modal-header .fi-modal-description { font-size: 12px; line-height: 18px; color: var(--wms-muted); }
 body .fi-modal .fi-modal-window .fi-modal-content { padding: 16px 24px 18px; }
