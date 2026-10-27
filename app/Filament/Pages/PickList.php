@@ -92,14 +92,17 @@ class PickList extends Page implements HasTable
             ->selectRaw('SUM(CASE WHEN picked_at IS NULL AND pda_device_id IS NOT NULL THEN 1 ELSE 0 END) AS claimed_count')
             ->selectRaw('SUM(dus_rencana) AS planned_dus')->groupBy('outbound_id');
         $lineAllocations = DB::table('picks')->select('outbound_line_id')
-            ->selectRaw('SUM(CASE WHEN picked_at IS NULL THEN dus_rencana ELSE COALESCE(dus_aktual, 0) END) AS allocated_dus')
+            ->selectRaw('SUM(CASE WHEN dus_rencana IS NULL THEN CASE WHEN picked_at IS NULL THEN net_kg_rencana ELSE COALESCE(net_kg_keluar, 0) END ELSE CASE WHEN picked_at IS NULL THEN dus_rencana ELSE COALESCE(dus_aktual, 0) END END) AS allocated_dus')
+            ->selectRaw('MAX(CASE WHEN net_kg_rencana IS NOT NULL THEN 1 ELSE 0 END) AS weight_mode')
             ->groupBy('outbound_line_id');
-        $target = "CEIL(CASE outbound_lines.uom WHEN 'kg' THEN outbound_lines.qty_diminta * 1.0 / NULLIF(queue_products.berat_per_dus, 0) WHEN 'ton' THEN outbound_lines.qty_diminta * 1000.0 / NULLIF(queue_products.berat_per_dus, 0) ELSE outbound_lines.qty_diminta END)";
+        $weight = "COALESCE(line_allocations.weight_mode, CASE WHEN queue_products.uom IN ('kg', 'ton') THEN 1 ELSE 0 END) = 1";
+        $target = "CASE WHEN {$weight} THEN outbound_lines.qty_diminta * CASE WHEN outbound_lines.uom = 'ton' THEN 1000 ELSE 1 END ELSE CEIL(CASE outbound_lines.uom WHEN 'kg' THEN outbound_lines.qty_diminta * 1.0 / NULLIF(queue_products.berat_per_dus, 0) WHEN 'ton' THEN outbound_lines.qty_diminta * 1000.0 / NULLIF(queue_products.berat_per_dus, 0) ELSE outbound_lines.qty_diminta END) END";
         $lineTotals = DB::table('outbound_lines')
             ->leftJoin('products as queue_products', 'queue_products.id', '=', 'outbound_lines.product_id')
             ->leftJoinSub($lineAllocations, 'line_allocations', 'line_allocations.outbound_line_id', '=', 'outbound_lines.id')
             ->select('outbound_lines.outbound_id')
-            ->selectRaw("COALESCE(SUM({$target}), 0) AS requested_dus")
+            ->selectRaw("COALESCE(SUM(CASE WHEN {$weight} THEN 0 ELSE {$target} END), 0) AS requested_dus")
+            ->selectRaw("COALESCE(SUM(CASE WHEN {$weight} THEN {$target} ELSE 0 END), 0) AS requested_kg")
             ->selectRaw("SUM(CASE WHEN {$target} IS NULL OR COALESCE(line_allocations.allocated_dus, 0) < {$target} THEN 1 ELSE 0 END) AS unallocated_count")
             ->groupBy('outbound_lines.outbound_id');
         $base = OutboundOrder::query()->whereIn('status', ['draft', 'proses', 'selesai'])
@@ -109,7 +112,7 @@ class PickList extends Page implements HasTable
         foreach (['picks_count', 'picked_count', 'claimed_count', 'cage_count'] as $column) {
             $base->selectRaw("COALESCE(pick_totals.{$column}, 0) AS {$column}");
         }
-        foreach (['requested_dus', 'unallocated_count'] as $column) {
+        foreach (['requested_dus', 'requested_kg', 'unallocated_count'] as $column) {
             $base->selectRaw("COALESCE(line_totals.{$column}, 0) AS {$column}");
         }
 
@@ -191,17 +194,17 @@ class PickList extends Page implements HasTable
     public function allocationSummary(): array
     {
         if (! $this->outboundOrderId) {
-            return ['dus' => 0, 'pending' => 0, 'ready' => 0, 'out' => 0];
+            return ['dus' => 0, 'kg' => 0, 'pending' => 0, 'ready' => 0, 'out' => 0];
         }
 
         $summary = Pick::query()->where('outbound_id', $this->outboundOrderId)
-            ->selectRaw('COUNT(*) as allocation_count, COALESCE(SUM(dus_rencana), 0) as planned_dus')
+            ->selectRaw('COUNT(*) as allocation_count, COALESCE(SUM(dus_rencana), 0) as planned_dus, COALESCE(SUM(net_kg_rencana), 0) as planned_kg')
             ->selectRaw('COALESCE(SUM(CASE WHEN picked_at IS NOT NULL THEN 1 ELSE 0 END), 0) as picked_count')
             ->selectRaw('COALESCE(SUM(CASE WHEN gateout_at IS NOT NULL THEN 1 ELSE 0 END), 0) as out_count')
             ->first();
 
         return [
-            'dus' => (int) $summary->planned_dus,
+            'dus' => (int) $summary->planned_dus, 'kg' => (float) $summary->planned_kg,
             'pending' => (int) $summary->allocation_count - (int) $summary->picked_count,
             'ready' => (int) $summary->picked_count - (int) $summary->out_count,
             'out' => (int) $summary->out_count,
@@ -315,12 +318,12 @@ class PickList extends Page implements HasTable
             return;
         }
 
-        $totalShortage = collect($result['lines'])->sum('shortage_dus');
+        $totalShortage = collect($result['lines'])->sum(fn ($line) => ($line['shortage_dus'] ?? 0) + ($line['shortage_kg'] ?? 0));
 
         if ($totalShortage > 0) {
             Notification::make()
                 ->title('Pick List dibuat, tetapi alokasi belum mencukupi')
-                ->body(collect($result['lines'])->filter(fn (array $line) => $line['shortage_dus'] > 0)
+                ->body(collect($result['lines'])->filter(fn (array $line) => ($line['shortage_dus'] ?? $line['shortage_kg'] ?? 0) > 0)
                     ->map(fn (array $line) => '<p>'.e($this->shortageDescription($line)).'</p>')->implode(''))
                 ->persistent()
                 ->warning()
@@ -360,8 +363,8 @@ class PickList extends Page implements HasTable
                 Tables\Columns\TextColumn::make('cage.location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))
                     ->label('Lokasi'),
                 Tables\Columns\TextColumn::make('dus_rencana')
-                    ->label('Dus Rencana')
-                    ->numeric(),
+                    ->label('Jumlah Rencana')
+                    ->state(fn (Pick $record) => $record->plannedQuantity().' '.$record->quantityUnit()),
                 Tables\Columns\TextColumn::make('cage.jumlah_dus_sisa')
                     ->label('Sisa di Cage')
                     ->numeric(),
@@ -417,6 +420,9 @@ class PickList extends Page implements HasTable
                 Tables\Columns\TextColumn::make('berat')
                     ->label('Berat (kg)')
                     ->state(function (Pick $record) {
+                        if ($record->isWeightOnly() && $record->net_kg_keluar === null) {
+                            return number_format((float) $record->net_kg_rencana, 2).' kg';
+                        }
                         if ($record->net_kg_keluar !== null) {
                             // Format polos (bukan format Rp) -- konsisten
                             // dengan tampilan berat kg lain di aplikasi
@@ -472,14 +478,14 @@ class PickList extends Page implements HasTable
                             ->label('Ganti ke Cage')
                             ->options(function (Pick $record) {
                                 $cages = app(PickOverrideService::class)->candidates($record)->get()
-                                    ->filter(fn (Cage $cage) => $cage->qty_available >= $record->dus_rencana);
+                                    ->filter(fn (Cage $cage) => $cage->available_quantity >= $record->plannedQuantity());
                                 $accessibility = app(StackAccessibilityService::class);
                                 $stacks = $accessibility->buildStacks($cages);
 
                                 return $cages
                                     // Kebijakan B F01/F02: expired tidak boleh
                                     // dipilih, termasuk lewat override manual.
-                                    ->mapWithKeys(function (Cage $c) use ($accessibility, $stacks) {
+                                    ->mapWithKeys(function (Cage $c) use ($accessibility, $stacks, $record) {
                                         $expiryLabel = $c->expiry_date
                                             ? "expiry {$c->expiry_date->format('d/m/Y')}"
                                             : 'expiry tidak tercatat';
@@ -487,7 +493,7 @@ class PickList extends Page implements HasTable
                                         $group = app(FifoGroupingService::class)->metadata($c);
                                         $accessLabel = $accessibility->accessibilityLabel($c, $stacks);
 
-                                        return [$c->id => "{$c->cage_id} ({$group['label']}, {$accessLabel}, sisa {$c->jumlah_dus_sisa} dus, masuk {$c->tgl_masuk->format('d/m/Y')}, {$expiryLabel})"];
+                                        return [$c->id => "{$c->cage_id} ({$group['label']}, {$accessLabel}, tersedia {$c->available_quantity} {$record->quantityUnit()}, masuk {$c->tgl_masuk->format('d/m/Y')}, {$expiryLabel})"];
                                     });
                             })
                             ->helperText('Hanya cage belum kedaluwarsa yang dapat dipilih. Alasan override tidak membolehkan pengeluaran stok kedaluwarsa.')
@@ -514,6 +520,9 @@ class PickList extends Page implements HasTable
     protected function shortageDescription(array $line): string
     {
         $d = $line['diagnostics'];
+        if (($line['allocation_uom'] ?? 'dus') === 'kg') {
+            return "SKU {$line['product_code']} kurang {$line['shortage_kg']} kg. Saldo {$d['physical_kg']} kg; bebas reservasi {$d['unreserved_kg']} kg. ".($line['fifo_warning'] ?? 'Periksa reservasi, kondisi, expiry dan akses tumpukan.');
+        }
         $parts = ["SKU {$line['product_code']} (baris {$line['outbound_line_id']}) kurang {$line['shortage_dus']} dus. Saldo fisik tercatat {$d['physical_dus']} dus; bebas reservasi {$d['unreserved_dus']} dus."];
         if ($d['physical_dus'] === 0) {
             $parts[] = 'Tidak ada saldo pada cage STORED/PARTIAL untuk SKU ini.';

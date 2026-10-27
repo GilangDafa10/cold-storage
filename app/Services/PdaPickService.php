@@ -48,8 +48,8 @@ class PdaPickService
         return [
             'id' => $pick->id, 'code' => $pick->cage->cage_id, 'barcode' => $pick->cage->barcode,
             'sku' => $pick->cage->product?->kode, 'location' => $pick->cage->location?->kode,
-            'level' => $pick->cage->stack_position, 'planned' => (int) $pick->dus_rencana,
-            'remaining' => (int) $pick->cage->jumlah_dus_sisa, 'net' => (float) $pick->cage->net_kg,
+            'level' => $pick->cage->stack_position, 'planned' => $pick->plannedQuantity(), 'unit' => $pick->quantityUnit(),
+            'remaining' => $pick->isWeightOnly() ? (float) $pick->cage->net_kg : (int) $pick->cage->jumlah_dus_sisa, 'net' => (float) $pick->cage->net_kg,
             'tare' => (float) $pick->cage->tare_kg, 'expiry' => $pick->cage->expiry_date?->toDateString(),
             'block_reason' => $issuePending ? 'Kendala menunggu penanganan Admin.' : app(StockEligibilityService::class)->pickBlockReason($pick->cage),
             'issue_pending' => (bool) $issuePending,
@@ -170,9 +170,16 @@ class PdaPickService
     public function synchronize(Pick $pick, User $user, array $event): array
     {
         return $this->locked($pick, function (Pick $fresh) use ($user, $event) {
+            $quantity = $event['quantity'] ?? null;
+            if (! is_numeric($quantity) || ! is_finite((float) $quantity) || (float) $quantity <= 0
+                || ($event['unit'] ?? ($fresh->isWeightOnly() ? null : 'dus')) !== $fresh->quantityUnit()
+                || ($fresh->isWeightOnly() ? abs((float) $quantity - round((float) $quantity, 2)) > 0.000001
+                    : (float) $quantity !== (float) (int) $quantity)) {
+                $this->reject('Jumlah atau satuan kiriman tidak sesuai dengan tugas.');
+            }
             $hash = hash('sha256', json_encode([
                 $event['event_id'], $event['device_id'], $event['claim_token'], $event['occurred_at'],
-                (int) $event['quantity'], isset($event['gross_remaining']) ? (float) $event['gross_remaining'] : null,
+                ($fresh->isWeightOnly() ? [$event['unit'] ?? null, (float) $event['quantity']] : (int) $event['quantity']), isset($event['gross_remaining']) ? (float) $event['gross_remaining'] : null,
             ], JSON_THROW_ON_ERROR));
             if ($fresh->pda_event_id === $event['event_id']) {
                 if ((int) $fresh->pda_user_id !== $user->id || ! hash_equals($fresh->pda_payload_hash, $hash)) {
@@ -194,8 +201,18 @@ class PdaPickService
             if ($at->lt($fresh->pda_claimed_at) || $at->gt(now()->addSeconds(5))) {
                 $this->reject('Waktu pengambilan di luar rentang waktu server. Hubungi Supervisor.');
             }
-            $result = app(PartialPickService::class)->execute($fresh, (int) $event['quantity'], isset($event['gross_remaining']) ? (float) $event['gross_remaining'] : null, $user,
-                ['device_id' => $event['device_id'], 'claim_token' => $event['claim_token'], 'occurred_at' => $at]);
+            $context = ['device_id' => $event['device_id'], 'claim_token' => $event['claim_token'], 'occurred_at' => $at];
+            if ($fresh->isWeightOnly()) {
+                if (($event['unit'] ?? null) !== 'kg' || filled($event['gross_remaining'] ?? null)) {
+                    $this->reject('Tugas tanpa dus harus dikirim dalam kg aktual keluar.');
+                }
+                $result = app(PartialPickService::class)->executeWeight($fresh, (float) $event['quantity'], $user, $context);
+            } else {
+                if ((float) $event['quantity'] !== (float) (int) $event['quantity'] || ($event['unit'] ?? 'dus') !== 'dus') {
+                    $this->reject('Jumlah dus harus berupa bilangan bulat.');
+                }
+                $result = app(PartialPickService::class)->execute($fresh, (int) $event['quantity'], isset($event['gross_remaining']) ? (float) $event['gross_remaining'] : null, $user, $context);
+            }
             $result->update(['pda_event_id' => $event['event_id'], 'pda_payload_hash' => $hash, 'pda_recorded_at' => now()]);
 
             return $this->receipt($result);
@@ -206,13 +223,13 @@ class PdaPickService
     {
         $cage = $pick->cage;
 
-        return hash('sha256', json_encode([$pick->cage_id, $pick->dus_rencana, $cage->jumlah_dus_sisa, (string) $cage->net_kg,
+        return hash('sha256', json_encode([$pick->cage_id, ($pick->isWeightOnly() ? ['kg', (string) $pick->net_kg_rencana] : $pick->dus_rencana), $cage->jumlah_dus_sisa, (string) $cage->net_kg,
             (string) $cage->tare_kg, $cage->location_id, $cage->stack_position, $cage->status->value, $cage->stock_status, $cage->expiry_date?->toDateString()], JSON_THROW_ON_ERROR));
     }
 
     private function receipt(Pick $pick): array
     {
-        return ['event_id' => $pick->pda_event_id, 'pick_id' => $pick->id, 'quantity' => (int) $pick->dus_aktual,
+        return ['event_id' => $pick->pda_event_id, 'pick_id' => $pick->id, 'quantity' => $pick->actualQuantity(), 'unit' => $pick->quantityUnit(),
             'net_out' => (float) $pick->net_kg_keluar, 'picked_at' => $pick->picked_at->toIso8601String(), 'recorded_at' => $pick->pda_recorded_at?->toIso8601String()];
     }
 

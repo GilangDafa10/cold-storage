@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\ActivityLogger;
 use App\UserRole;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -16,6 +17,18 @@ class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    protected static function booted(): void
+    {
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('can_create_operational_master') && auth()->check()) {
+                ActivityLogger::record('user.master_permission', 'users', $user->id, [
+                    'before' => (bool) $user->getRawOriginal('can_create_operational_master'),
+                    'after' => $user->can_create_operational_master,
+                ]);
+            }
+        });
+    }
 
     protected $attributes = ['is_active' => true];
 
@@ -32,6 +45,7 @@ class User extends Authenticatable implements FilamentUser
         'pda_pin',
         'role',
         'is_active',
+        'can_create_operational_master',
     ];
 
     /**
@@ -58,6 +72,7 @@ class User extends Authenticatable implements FilamentUser
             'pda_pin' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            'can_create_operational_master' => 'boolean',
             'last_activity_at' => 'datetime',
         ];
     }
@@ -68,6 +83,12 @@ class User extends Authenticatable implements FilamentUser
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->is_active;
+    }
+
+    public function canCreateOperationalMaster(): bool
+    {
+        return $this->is_active && ($this->role === UserRole::SUPERVISOR
+            || ($this->role === UserRole::ADMIN && $this->can_create_operational_master));
     }
 
     /** Username selalu disimpan huruf kecil tanpa spasi tepi (login tidak peka huruf besar/kecil). */

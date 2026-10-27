@@ -86,7 +86,7 @@ class ScanPickTest extends TestCase
 
         $html = $component->html();
         $this->assertStringContainsString('CG-TEST-1', $html);
-        $this->assertStringContainsString('Pick List — Menunggu Pengambilan', $html);
+        $this->assertStringContainsString('Menunggu Pengambilan', $html);
         // Nama customer TIDAK boleh bocor ke driver sebelum scan.
         $this->assertStringNotContainsString('PT Uji', $html);
         $this->assertStringNotContainsString($this->order->no, $html);

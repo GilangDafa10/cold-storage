@@ -15,6 +15,7 @@ use App\Support\LocationCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Navigation\NavigationItem;
 use Filament\Pages\Page;
 use Filament\Tables;
@@ -123,7 +124,7 @@ class LaporanStockByLocation extends Page implements HasTable
     {
         return Cage::query()
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED])
-            ->withAllocatedDus()
+            ->withAllocatedDus()->withAllocatedKg()
             ->with(['product', 'customer', 'location', 'palletType', 'inboundOrder', 'cageAsset']);
     }
 
@@ -148,6 +149,12 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('unreserved_dus')->label('Bebas Reservasi (dus)')
                     ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_dus'])->weight('bold')->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2)->alignEnd()->sortable(),
+                Tables\Columns\TextColumn::make('reserved_kg')->label('Direservasi tanpa dus (kg)')
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['reserved_kg'] ?? null)
+                    ->numeric(2)->alignEnd()->placeholder('—')->toggleable(),
+                Tables\Columns\TextColumn::make('unreserved_kg')->label('Bebas Reservasi tanpa dus (kg)')
+                    ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_kg'] ?? null)
+                    ->numeric(2)->alignEnd()->placeholder('—')->toggleable(),
                 Tables\Columns\TextColumn::make('stock_status')
                     ->label('Kondisi Stok')
                     ->badge()
@@ -176,7 +183,7 @@ class LaporanStockByLocation extends Page implements HasTable
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
                     ->placeholder('Semua pelanggan')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -184,7 +191,7 @@ class LaporanStockByLocation extends Page implements HasTable
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('product_id')
                     ->placeholder('Semua produk')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -192,7 +199,7 @@ class LaporanStockByLocation extends Page implements HasTable
                     ->options(fn () => Product::pluck('kode', 'id')),
                 Tables\Filters\SelectFilter::make('location_id')
                     ->placeholder('Semua lokasi')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()

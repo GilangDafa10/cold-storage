@@ -6,11 +6,13 @@ use App\FifoMode;
 use App\Filament\Resources\ProductResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Product;
+use App\Services\MasterDataIdentity;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Validation\ValidationException;
 
 class ProductResource extends Resource
 {
@@ -53,7 +55,17 @@ class ProductResource extends Resource
                         Forms\Components\TextInput::make('kode')
                             ->label('Kode Produk / SKU')
                             ->required()
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->rule(fn (Forms\Get $get, ?Product $record) => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
+                                if ($record && $value === $record->kode && (int) $get('customer_id') === $record->customer_id) {
+                                    return;
+                                }
+                                try {
+                                    MasterDataIdentity::validateSku((int) $get('customer_id'), (string) $value, $record?->id);
+                                } catch (ValidationException $error) {
+                                    $fail($error->errors()['kode'][0]);
+                                }
+                            }),
                         Forms\Components\TextInput::make('deskripsi')
                             ->label('Deskripsi')
                             ->required()

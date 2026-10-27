@@ -18,10 +18,15 @@ export class ServerClock {
 export function makeEvent(task, quantity, gross, device, clock, uuid = () => crypto.randomUUID()) {
     if (!task.own || !task.claim_token) throw new Error('Siapkan tugas pada PDA ini saat masih terhubung.');
     if (!clock) throw new Error('Hubungkan sebentar untuk menyelaraskan jam sebelum mencatat pengambilan.');
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > task.remaining) throw new Error('Jumlah dus tidak valid.');
-    if (quantity < task.remaining && (!Number.isFinite(gross) || gross <= task.tare || gross - task.tare >= task.net)) throw new Error('Isi hasil timbang ulang sisa cage yang valid.');
+    const weight = task.unit === 'kg';
+    if (weight) {
+        if (!Number.isFinite(quantity) || quantity < 0.01 || quantity > task.remaining || quantity > task.planned || Math.abs(quantity * 100 - Math.round(quantity * 100)) > 0.000001) throw new Error('Jumlah kg aktual tidak valid atau melebihi alokasi.');
+    } else {
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > task.remaining) throw new Error('Jumlah dus tidak valid.');
+        if (quantity < task.remaining && (!Number.isFinite(gross) || gross <= task.tare || gross - task.tare >= task.net)) throw new Error('Isi hasil timbang ulang sisa cage yang valid.');
+    }
     return {event_id:uuid(), pick_id:task.id, device_id:device, claim_token:task.claim_token,
-        quantity, gross_remaining:quantity < task.remaining ? gross : null, occurred_at:clock.now().toISOString()};
+        ...(weight ? {unit:'kg'} : {}), quantity, gross_remaining:!weight && quantity < task.remaining ? gross : null, occurred_at:clock.now().toISOString()};
 }
 
 export function makeIssueEvent(task, reason, device, clock, uuid = () => crypto.randomUUID()) {
@@ -166,7 +171,7 @@ async function start(root) {
             snapshot.tasks=snapshot.tasks.map(item=>item.id===task.id?task:item);await put(db,'meta',snapshot,'snapshot');
         }
         selected=task;$('capture-title').replaceChildren(document.createTextNode(task.code+' · '),locationCodeNode(task.location));
-        $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.remaining;$('gross').value='';
+        $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.unit==='kg'?Math.min(task.planned,task.remaining):task.remaining;$('quantity').min=task.unit==='kg'?'0.01':'1';$('quantity').step=task.unit==='kg'?'0.01':'1';$('gross').value='';
         ui.enterCapture(task);
     }
     async function openReport(task) {
@@ -201,21 +206,21 @@ async function start(root) {
             if(ui) {
                 const card=node('article','','pd-task');card.dataset.taskId=task.id;card.dataset.own=String(task.own);card.dataset.claimed=String(task.claimed);
                 const top=node('div','','pd-task-top');top.append(node('h3',task.code),node('span',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?'PDA lain':'Tersedia','pd-label'+(task.block_reason?' blocked':task.claimed&&!task.own?' locked':'')));
-                const location=node('p');location.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')+' · sisa '+task.remaining+' dus'));
-                card.append(top,node('p',task.sku+' · '+task.planned+' dus rencana'),location);
+                const location=node('p');location.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')+' · sisa '+task.remaining+' '+(task.unit||'dus')));
+                card.append(top,node('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'),location);
                 if(task.block_reason)card.append(node('p',task.block_reason,'error'));
                 card.append(action(task.own?'Lanjutkan':task.claimed?'Dikunci PDA lain':'Siapkan & mulai',()=>openTask(task.id),!ready||!clock||busy||!!task.block_reason||task.claimed&&!task.own||!task.own&&!connected));
                 if(!task.issue_pending&&(task.own||!task.claimed&&connected)){const report=action('Lapor Kendala',()=>openReport(task),!ready||!clock||busy);report.className='pd-report-button';card.append(report);}
                 $('tasks').append(card);continue;
             }
             const card=node('article','','card');card.append(node('h3',task.code),position,
-                node('p','Rencana '+task.planned+' dus · sisa '+task.remaining+' dus'),node('p',task.own?'Disiapkan untuk PDA ini':task.claimed?'Dikunci ke PDA lain':'Belum disiapkan','muted'));
+                node('p','Rencana '+task.planned+' '+(task.unit||'dus')+' · sisa '+task.remaining+' '+(task.unit||'dus')),node('p',task.own?'Disiapkan untuk PDA ini':task.claimed?'Dikunci ke PDA lain':'Belum disiapkan','muted'));
             if(task.block_reason)card.append(node('p',task.block_reason,'error'));
             if(task.own) card.append(action('Konfirmasi Pengambilan',async()=>{
                 if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
                 if(!ready)throw new Error('Penyimpanan offline belum siap. Hubungkan untuk menyiapkannya.');
                 selected=task;$('capture').hidden=false;$('capture-title').replaceChildren(document.createTextNode(task.code+' · '),locationCodeNode(task.location));
-                $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.remaining;$('gross').value='';
+                $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.unit==='kg'?Math.min(task.planned,task.remaining):task.remaining;$('quantity').min=task.unit==='kg'?'0.01':'1';$('quantity').step=task.unit==='kg'?'0.01':'1';$('gross').value='';
                 $('capture').scrollIntoView({behavior:'smooth'});$('barcode').focus();
             },!!task.block_reason));
             else if(!task.claimed)card.append(action('Siapkan di PDA Ini',async()=>{
@@ -240,7 +245,7 @@ async function start(root) {
         }
         if(!$('tasks').children.length)$('tasks').append(node('p','Tidak ada tugas yang menunggu.'));
         if(!ui) for(const item of events) {
-            const card=node('article','',ui?'pd-event':'card');card.append(node('h3',item.code),node('p',(item.event.kind==='issue'?'Kendala: '+item.event.reason:item.event.quantity+' dus')+' · '+new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'})),
+            const card=node('article','',ui?'pd-event':'card');card.append(node('h3',item.code),node('p',(item.event.kind==='issue'?'Kendala: '+item.event.reason:item.event.quantity+' '+(item.event.unit||'dus'))+' · '+new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'})),
                 node('p',item.error||'Menunggu konfirmasi server',item.error?'error':'muted'));$('events').append(card);
         }
         if(!ui&&!events.length)$('events').append(node('p','Tidak ada antrean.'));

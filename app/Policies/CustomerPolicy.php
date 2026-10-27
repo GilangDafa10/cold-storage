@@ -10,6 +10,11 @@ class CustomerPolicy
 {
     use AuthorizesByRole;
 
+    public function create(User $user): bool
+    {
+        return $user->canCreateOperationalMaster();
+    }
+
     public function restore(User $user, Customer $customer): bool
     {
         return false;

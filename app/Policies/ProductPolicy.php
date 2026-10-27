@@ -10,6 +10,11 @@ class ProductPolicy
 {
     use AuthorizesByRole;
 
+    public function create(User $user): bool
+    {
+        return $user->canCreateOperationalMaster();
+    }
+
     public function restore(User $user, Product $product): bool
     {
         return false;

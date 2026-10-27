@@ -79,6 +79,13 @@ class UserResource extends Resource
                             ->required()
                             ->live()
                             ->default(UserRole::ADMIN->value),
+                        Forms\Components\Toggle::make('can_create_operational_master')
+                            ->label('Boleh tambah Pelanggan / SKU')
+                            ->helperText('Khusus Admin utama yang ditunjuk. Tidak memberikan akses tarif atau penerbitan invoice.')
+                            ->default(false)
+                            ->visible(fn (Forms\Get $get): bool => in_array($get('role'), [UserRole::ADMIN, UserRole::ADMIN->value], true))
+                            ->dehydrateStateUsing(fn (bool $state, Forms\Get $get): bool => in_array($get('role'), [UserRole::ADMIN, UserRole::ADMIN->value], true) && $state)
+                            ->dehydratedWhenHidden(),
                         Forms\Components\TextInput::make('password')
                             ->label('Password')
                             ->helperText(fn (string $operation) => $operation === 'edit' ? 'Kosongkan untuk mempertahankan password saat ini.' : 'Password digunakan bersama username untuk login.')

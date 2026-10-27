@@ -19,9 +19,9 @@ class PickOverrideService
             ->where('product_id', $pick->outboundLine->product_id)
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])
             ->where('stock_status', 'Normal')
-            ->where('jumlah_dus_sisa', '>', 0)
+            ->when($pick->isWeightOnly(), fn ($q) => $q->whereNull('jumlah_dus_sisa')->where('net_kg', '>', 0), fn ($q) => $q->where('jumlah_dus_sisa', '>', 0))
             ->whereKeyNot($pick->cage_id)
-            ->withAllocatedDus()
+            ->withAllocatedDus()->withAllocatedKg()
             ->with(['location', 'cageAsset']);
     }
 
@@ -63,14 +63,17 @@ class PickOverrideService
                 // hasil subquery lama saat request lain selesai sambil menunggu lock.
                 $candidate = Cage::query()->lockForUpdate()->find($cageId);
                 $reserved = $candidate && $candidate->customer_id === $order->customer_id && $candidate->product_id === $line->product_id
-                    ? app(StockReservationService::class)->pendingDus([$candidate->id], lock: true)
+                    ? ($freshPick->isWeightOnly()
+                        ? app(StockReservationService::class)->pendingKg([$candidate->id], lock: true)
+                        : app(StockReservationService::class)->pendingDus([$candidate->id], lock: true))
                     : [];
                 if (! $candidate || $candidate->id === $freshPick->cage_id
                     || $candidate->customer_id !== $freshPick->outboundOrder->customer_id
                     || $candidate->product_id !== $freshPick->outboundLine->product_id
                     || ! in_array($candidate->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
                     || $candidate->stock_status !== 'Normal'
-                    || max(0, $candidate->jumlah_dus_sisa - ($reserved[$candidate->id] ?? 0)) < $freshPick->dus_rencana) {
+                    || ($freshPick->isWeightOnly() !== ($candidate->jumlah_dus_sisa === null))
+                    || round(max(0, ($freshPick->isWeightOnly() ? (float) $candidate->net_kg : $candidate->jumlah_dus_sisa) - ($reserved[$candidate->id] ?? 0)), 2) < $freshPick->plannedQuantity()) {
                     throw ValidationException::withMessages([
                         'cage_id' => 'Cage harus milik customer dan SKU yang sama, stok Normal, belum keluar, dan qty tersedia cukup setelah reservasi.',
                     ]);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\FifoMode;
+use App\Services\MasterDataIdentity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,16 @@ use Illuminate\Support\Collection;
 class Customer extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saving(function (Customer $customer): void {
+            if (! $customer->exists || $customer->isDirty('nama')) {
+                MasterDataIdentity::validateCustomer($customer->nama, $customer->id);
+                $customer->name_identity = MasterDataIdentity::customer($customer->nama);
+            }
+        });
+    }
 
     protected $fillable = [
         'kode',

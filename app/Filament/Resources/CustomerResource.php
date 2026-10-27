@@ -6,11 +6,13 @@ use App\FifoMode;
 use App\Filament\Resources\CustomerResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Customer;
+use App\Services\MasterDataIdentity;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Validation\ValidationException;
 
 class CustomerResource extends Resource
 {
@@ -60,7 +62,17 @@ class CustomerResource extends Resource
                         Forms\Components\TextInput::make('nama')
                             ->label('Nama')
                             ->required()
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->rule(fn (?Customer $record) => function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                                if ($record && $value === $record->nama) {
+                                    return;
+                                }
+                                try {
+                                    MasterDataIdentity::validateCustomer((string) $value, $record?->id);
+                                } catch (ValidationException $error) {
+                                    $fail($error->errors()['nama'][0]);
+                                }
+                            }),
                         Forms\Components\Textarea::make('alamat')
                             ->columnSpanFull(),
                         Forms\Components\TextInput::make('npwp')

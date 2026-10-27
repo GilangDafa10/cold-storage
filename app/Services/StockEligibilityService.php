@@ -51,7 +51,8 @@ class StockEligibilityService
         if ($cage->stock_status !== 'Normal') {
             return 'Pengambilan ditolak karena stok cage tidak berstatus Normal (Hold/Damaged). Hubungi admin untuk meninjau pick list.';
         }
-        if (! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true) || $cage->jumlah_dus_sisa <= 0) {
+        if (! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
+            || ($cage->jumlah_dus_sisa === null ? (float) $cage->net_kg <= 0 : $cage->jumlah_dus_sisa <= 0)) {
             return 'Cage tidak lagi memiliki saldo yang dapat diambil. Pindai ulang dan hubungi admin untuk meninjau pick list.';
         }
         $cage->loadMissing('location');
@@ -73,6 +74,24 @@ class StockEligibilityService
      */
     public function quantities(Cage $cage, ?string $onDate = null): array
     {
+        if ($cage->jumlah_dus_sisa === null) {
+            if (! array_key_exists('allocated_kg', $cage->getAttributes())) {
+                $cage->loadSum(['picks as allocated_kg' => fn ($q) => $q->whereNull('picked_at')], 'net_kg_rencana');
+            }
+            $physical = max(0, (float) $cage->net_kg);
+            $reserved = max(0, (float) $cage->allocated_kg);
+            $free = round(max(0, $physical - $reserved), 2);
+            $eligible = in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
+                && $cage->stock_status === 'Normal' && ! $this->isExpired($cage, $onDate);
+
+            return [
+                'physical_dus' => null, 'reserved_dus' => null, 'unreserved_dus' => null,
+                'auto_pickable_dus' => null, 'excess_reserved_dus' => null,
+                'physical_kg' => $physical, 'reserved_kg' => $reserved, 'unreserved_kg' => $free,
+                'auto_pickable_kg' => $eligible ? $free : 0.0,
+                'excess_reserved_kg' => round(max(0, $reserved - $physical), 2),
+            ];
+        }
         if (! array_key_exists('allocated_dus', $cage->getAttributes())) {
             $cage->loadSum(['picks as allocated_dus' => fn ($q) => $q->whereNull('picked_at')], 'dus_rencana');
         }

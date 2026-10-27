@@ -23,6 +23,12 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 class PartialPickService
 {
+    /** Weight-only stock keeps cartons NULL in the pick, balance and movement. */
+    public function executeWeight(Pick $pick, float $kg, User $user, ?array $pdaContext = null): Pick
+    {
+        return $this->execute($pick, null, null, $user, $pdaContext, $kg);
+    }
+
     /**
      * @throws \RuntimeException dengan message: 'already-picked' |
      *                           'invalid-quantity' | 'stock-not-pickable' |
@@ -32,7 +38,7 @@ class PartialPickService
      *                           -- ditangkap & ditampilkan pemanggil
      *                           sebagai feedback merah, bukan exception mentah ke user.
      */
-    public function execute(Pick $pick, int $dusAktual, ?float $grossBaruSisa, User $user, ?array $pdaContext = null): Pick
+    public function execute(Pick $pick, ?int $dusAktual, ?float $grossBaruSisa, User $user, ?array $pdaContext = null, ?float $netKgAktual = null): Pick
     {
         $context = Pick::query()->with('cage:id,customer_id')->find($pick->id);
         if (! $context) {
@@ -43,7 +49,7 @@ class PartialPickService
         }
         $customerId = $context->cage->customer_id;
 
-        return app(StockReservationService::class)->run($customerId, function () use ($pick, $dusAktual, $grossBaruSisa, $user, $customerId, $pdaContext) {
+        return app(StockReservationService::class)->run($customerId, function () use ($pick, $dusAktual, $grossBaruSisa, $user, $customerId, $pdaContext, $netKgAktual) {
             $freshPick = Pick::where('id', $pick->id)->lockForUpdate()->first();
             if (! $freshPick) {
                 throw new \RuntimeException('stock-context-changed');
@@ -96,52 +102,80 @@ class PartialPickService
                 }
             }
 
-            if ($dusAktual < 1 || $dusAktual > $cage->jumlah_dus_sisa) {
-                throw new \RuntimeException('invalid-quantity');
+            if (! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)) {
+                throw new \RuntimeException('stock-not-pickable');
             }
-
-            $reserved = app(StockReservationService::class)->pendingDus([$cage->id], $freshPick->id, lock: true);
-            if ($dusAktual > max(0, $cage->jumlah_dus_sisa - ($reserved[$cage->id] ?? 0))) {
-                throw new \RuntimeException('stock-reserved');
-            }
-
-            $sisaSetelahPick = $cage->jumlah_dus_sisa - $dusAktual;
-            $habisTotal = $sisaSetelahPick === 0;
-
-            if ($habisTotal) {
-                // Ambil semuanya -- tidak perlu timbang ulang, net keluar =
-                // sisa berat cage saat ini persis.
-                $netKgKeluar = (float) $cage->net_kg;
-                $grossSisa = null;
-                $netSisa = null;
-                $newStatus = CageStatus::PICKED;
-                // Semua pengambilan menunggu konfirmasi fisik di pintu keluar.
+            if ($freshPick->isWeightOnly()) {
+                if ($cage->jumlah_dus_sisa !== null || $dusAktual !== null || $netKgAktual === null
+                    || ! is_finite($netKgAktual) || $netKgAktual <= 0
+                    || abs($netKgAktual - round($netKgAktual, 2)) > 0.000001) {
+                    throw new \RuntimeException('invalid-quantity');
+                }
+                $netKgKeluar = round($netKgAktual, 2);
+                if ($netKgKeluar > (float) $freshPick->net_kg_rencana || $netKgKeluar > (float) $cage->net_kg) {
+                    throw new \RuntimeException('invalid-quantity');
+                }
+                $reservedKg = app(StockReservationService::class)->pendingKg([$cage->id], $freshPick->id, lock: true);
+                if ($netKgKeluar > round((float) $cage->net_kg - ($reservedKg[$cage->id] ?? 0), 2)) {
+                    throw new \RuntimeException('stock-reserved');
+                }
+                $netSisa = round((float) $cage->net_kg - $netKgKeluar, 2);
+                $habisTotal = $netSisa === 0.0;
+                $grossSisa = $habisTotal ? null : round($netSisa + (float) $cage->tare_kg, 2);
+                $sisaSetelahPick = null;
+                $newStatus = $habisTotal ? CageStatus::PICKED : CageStatus::PARTIAL;
                 $newLocationId = $cage->location_id;
             } else {
-                // Partial -- wajib ditimbang ulang (prd.md §5.4.1).
-                if ($grossBaruSisa === null || ! is_finite($grossBaruSisa) || $grossBaruSisa < 0) {
-                    throw new \RuntimeException('invalid-weight');
+                if ($cage->jumlah_dus_sisa === null || $dusAktual === null || $netKgAktual !== null) {
+                    throw new \RuntimeException('invalid-quantity');
+                }
+                if ($dusAktual < 1 || $dusAktual > $cage->jumlah_dus_sisa) {
+                    throw new \RuntimeException('invalid-quantity');
                 }
 
-                $netSisa = (new TareCalculatorService)->netWeight($grossBaruSisa, (float) $cage->tare_kg);
-                // Masih ada dus di cage, jadi berat sisa DAN berat keluar
-                // harus positif pada presisi 0,01 kg. Bandingkan dengan
-                // net terkini di bawah lock, bukan berat saat inbound/scan.
-                if ($netSisa <= 0) {
-                    throw new \RuntimeException('remaining-weight-zero');
-                }
-                if ($netSisa >= (float) $cage->net_kg) {
-                    throw new \RuntimeException('remaining-weight-not-reduced');
+                $reserved = app(StockReservationService::class)->pendingDus([$cage->id], $freshPick->id, lock: true);
+                if ($dusAktual > max(0, $cage->jumlah_dus_sisa - ($reserved[$cage->id] ?? 0))) {
+                    throw new \RuntimeException('stock-reserved');
                 }
 
-                $netKgKeluar = round((float) $cage->net_kg - $netSisa, 2);
-                if ($netKgKeluar <= 0) {
-                    throw new \RuntimeException('remaining-weight-not-reduced');
+                $sisaSetelahPick = $cage->jumlah_dus_sisa - $dusAktual;
+                $habisTotal = $sisaSetelahPick === 0;
+
+                if ($habisTotal) {
+                    // Ambil semuanya -- tidak perlu timbang ulang, net keluar =
+                    // sisa berat cage saat ini persis.
+                    $netKgKeluar = (float) $cage->net_kg;
+                    $grossSisa = null;
+                    $netSisa = null;
+                    $newStatus = CageStatus::PICKED;
+                    // Semua pengambilan menunggu konfirmasi fisik di pintu keluar.
+                    $newLocationId = $cage->location_id;
+                } else {
+                    // Partial -- wajib ditimbang ulang (prd.md §5.4.1).
+                    if ($grossBaruSisa === null || ! is_finite($grossBaruSisa) || $grossBaruSisa < 0) {
+                        throw new \RuntimeException('invalid-weight');
+                    }
+
+                    $netSisa = (new TareCalculatorService)->netWeight($grossBaruSisa, (float) $cage->tare_kg);
+                    // Masih ada dus di cage, jadi berat sisa DAN berat keluar
+                    // harus positif pada presisi 0,01 kg. Bandingkan dengan
+                    // net terkini di bawah lock, bukan berat saat inbound/scan.
+                    if ($netSisa <= 0) {
+                        throw new \RuntimeException('remaining-weight-zero');
+                    }
+                    if ($netSisa >= (float) $cage->net_kg) {
+                        throw new \RuntimeException('remaining-weight-not-reduced');
+                    }
+
+                    $netKgKeluar = round((float) $cage->net_kg - $netSisa, 2);
+                    if ($netKgKeluar <= 0) {
+                        throw new \RuntimeException('remaining-weight-not-reduced');
+                    }
+                    $grossSisa = $grossBaruSisa;
+                    $newStatus = CageStatus::PARTIAL;
+                    // Kembali ke lokasi semula -- literally tidak berubah.
+                    $newLocationId = $cage->location_id;
                 }
-                $grossSisa = $grossBaruSisa;
-                $newStatus = CageStatus::PARTIAL;
-                // Kembali ke lokasi semula -- literally tidak berubah.
-                $newLocationId = $cage->location_id;
             }
 
             $freshPick->update([

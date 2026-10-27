@@ -9,6 +9,7 @@ use App\Models\InboundOrder;
 use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class CreateInboundCage
@@ -23,6 +24,15 @@ class CreateInboundCage
      */
     public function handle(InboundOrder $order, array $data): Cage
     {
+        Validator::make($data, [
+            'jumlah_dus' => ['nullable', 'integer', 'min:1'],
+            'gross_kg' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
+            'tare_kg' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
+            'lot_no' => ['required', 'string', 'max:255'],
+            'expiry_date' => ['nullable', 'date'],
+            'stock_status' => ['sometimes', 'in:Normal,Hold,Damaged'],
+        ])->validate();
+        $data['jumlah_dus'] = filled($data['jumlah_dus'] ?? null) ? (int) $data['jumlah_dus'] : null;
         $order->loadMissing('customer');
         $product = Product::findOrFail($data['product_id']);
 
@@ -69,6 +79,9 @@ class CreateInboundCage
         }
 
         $netKg = $this->tareCalculator->netWeight((float) $data['gross_kg'], $tare);
+        if ($netKg <= 0) {
+            throw ValidationException::withMessages(['gross_kg' => 'Berat bersih harus lebih dari 0 kg pada presisi 0,01 kg.']);
+        }
 
         return DB::transaction(function () use ($order, $product, $asset, $data, $tare, $tareOverridden, $reason, $netKg): Cage {
             $lockedAsset = CageAsset::query()->whereKey($asset->id)->lockForUpdate()->firstOrFail();
@@ -95,7 +108,7 @@ class CreateInboundCage
                 'lot_no' => $data['lot_no'],
                 'expiry_date' => $data['expiry_date'] ?? null,
                 'status' => CageStatus::PENDING,
-                'stock_status' => $data['stock_status'],
+                'stock_status' => $data['stock_status'] ?? 'Normal',
                 'tgl_masuk' => now()->toDateString(),
             ]);
 

@@ -71,7 +71,7 @@
                             <span class="wms-gate-success-icon"><x-heroicon-o-check-circle /></span>
                             <h2>Berhasil keluar</h2>
                             <strong class="wms-gate-success-code">{{ $latestExit['cage']->cage_id }}</strong>
-                            <p>{{ $latestExit['pick']->dus_aktual }} dus · {{ $latestExit['pick']->outboundOrder?->no }}</p>
+                            <p>{{ $latestExit['pick']->actualQuantity() }} {{ $latestExit['pick']->quantityUnit() }} · {{ $latestExit['pick']->outboundOrder?->no }}</p>
                             <p class="wms-gate-success-time">Waktu server · <time datetime="{{ $latestExit['at']->toIso8601String() }}">{{ $latestExit['at']->format('d/m/Y H:i:s') }}</time></p>
                             <small>Konfirmasi sudah tersimpan di server.</small>
                         </div>
@@ -89,7 +89,7 @@
                         @if($gateMobile)
                             <div class="wms-gate-confirm-primary">
                                 <div><span>Kode cage</span><h3 class="wms-outbound-cage">{{ $pick?->cage?->cage_id }}</h3></div>
-                                <div class="wms-gate-confirm-quantity"><span>Jumlah keluar</span><strong>{{ $pick?->dus_aktual }} <small>dus</small></strong></div>
+                                <div class="wms-gate-confirm-quantity"><span>Jumlah keluar</span><strong>{{ $pick?->actualQuantity() }} <small>{{ $pick?->quantityUnit() }}</small></strong></div>
                             </div>
                         @else
                             <h3 class="wms-outbound-cage">{{ $pick?->cage?->cage_id }}</h3>
@@ -97,7 +97,7 @@
                         <dl class="wms-outbound-meta">
                             <div><dt>Outbound</dt><dd>{{ $pick?->outboundOrder?->no }}</dd></div>
                             <div><dt>SKU</dt><dd>{{ $pick?->cage?->product?->kode }}</dd></div>
-                            @if(!$gateMobile)<div><dt>Jumlah keluar</dt><dd>{{ $pick?->dus_aktual }} dus</dd></div>@endif
+                            @if(!$gateMobile)<div><dt>Jumlah keluar</dt><dd>{{ $pick?->actualQuantity() }} {{ $pick?->quantityUnit() }}</dd></div>@endif
                             <div><dt>Diambil</dt><dd>{{ $pick?->picked_at?->format('d/m/Y H:i:s') }}</dd></div>
                         </dl>
                         <p class="wms-outbound-note">Waktu keluar menggunakan jam server saat tombol konfirmasi ditekan.</p>

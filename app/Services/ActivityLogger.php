@@ -59,6 +59,7 @@ class ActivityLogger
     public static function label(string $aksi): string
     {
         return match ($aksi) {
+            'user.master_permission' => 'Ubah Izin Tambah Pelanggan / SKU',
             'inbound.buat_order' => 'Buat Inbound Order',
             'inbound.buat_cage' => 'Buat Cage',
             'cage.update' => 'Ubah Cage',

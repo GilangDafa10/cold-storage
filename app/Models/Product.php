@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\FifoMode;
+use App\Services\MasterDataIdentity;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Product extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saving(function (Product $product): void {
+            if (! $product->exists || $product->isDirty(['customer_id', 'kode'])) {
+                MasterDataIdentity::validateSku((int) $product->customer_id, $product->kode, $product->id);
+                $product->sku_identity = MasterDataIdentity::sku($product->kode);
+            }
+        });
+    }
 
     protected $fillable = [
         'customer_id',

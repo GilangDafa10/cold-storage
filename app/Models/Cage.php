@@ -152,8 +152,11 @@ class Cage extends Model
      * Pakai scopeWithAllocatedDus() di query laporan supaya tidak N+1;
      * tanpa itu jatuh ke query sendiri per record.
      */
-    public function getQtyAvailableAttribute(): int
+    public function getQtyAvailableAttribute(): ?int
     {
+        if ($this->jumlah_dus_sisa === null) {
+            return null;
+        }
         if ($this->stock_status !== 'Normal') {
             return 0;
         }
@@ -163,6 +166,31 @@ class Cage extends Model
             : (int) $this->picks()->whereNull('picked_at')->sum('dus_rencana');
 
         return max(0, (int) $this->jumlah_dus_sisa - $allocated);
+    }
+
+    public function getKgAvailableAttribute(): ?float
+    {
+        if ($this->jumlah_dus_sisa !== null) {
+            return null;
+        }
+        if ($this->stock_status !== 'Normal') {
+            return 0.0;
+        }
+        $allocated = array_key_exists('allocated_kg', $this->attributes)
+            ? (float) $this->attributes['allocated_kg']
+            : (float) $this->picks()->whereNull('picked_at')->sum('net_kg_rencana');
+
+        return round(max(0, (float) $this->net_kg - $allocated), 2);
+    }
+
+    public function getAvailableQuantityAttribute(): int|float
+    {
+        return $this->jumlah_dus_sisa === null ? $this->kg_available : $this->qty_available;
+    }
+
+    public function scopeWithAllocatedKg($query): void
+    {
+        $query->withSum(['picks as allocated_kg' => fn ($q) => $q->whereNull('picked_at')], 'net_kg_rencana');
     }
 
     /** @param  Builder<Cage>  $query */
@@ -220,7 +248,8 @@ class Cage extends Model
     public function scopeExpiredStock(Builder $query): void
     {
         $query->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED])
-            ->where('jumlah_dus_sisa', '>', 0)
+            ->where(fn ($q) => $q->where('jumlah_dus_sisa', '>', 0)
+                ->orWhere(fn ($weight) => $weight->whereNull('jumlah_dus_sisa')->where('net_kg', '>', 0)))
             ->whereDate('expiry_date', '<', today());
     }
 

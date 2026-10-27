@@ -129,7 +129,7 @@ class CagesRelationManager extends RelationManager
                 ->paginated(fn (): bool => $this->getOwnerRecord()->cages()->count() > 10)
                 ->columns([
                     Tables\Columns\TextColumn::make('cage_id')->label('Cage / SKU')->fontFamily('mono')
-                        ->description(fn (Cage $record): string => ($record->product?->kode ?? '—').' · '.$record->jumlah_dus_awal.' dus'),
+                        ->description(fn (Cage $record): string => ($record->product?->kode ?? '—').' · '.($record->jumlah_dus_awal === null ? $record->inbound_net_kg.' kg' : $record->jumlah_dus_awal.' dus')),
                     Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi')->placeholder('—'),
                     Tables\Columns\TextColumn::make('status')->label('Status')->badge()
                         ->formatStateUsing(fn (CageStatus $state): string => $state->label())

@@ -31,7 +31,7 @@
                     <button type="button" class="wms-gate-wait-card" @click="selected = {{ $item->id }}; $dispatch('open-modal', { id: 'gate-waiting-{{ $item->id }}' })" aria-haspopup="dialog" aria-controls="gate-waiting-{{ $item->id }}">
                         <span class="wms-gate-wait-card-heading"><strong>{{ $item->cage->cage_id }}</strong><span>Siap verifikasi</span></span>
                         <span class="wms-gate-wait-card-customer">{{ $item->cage->customer->nama }}</span>
-                        <span class="wms-gate-wait-card-product">{{ $item->cage->product->kode }} · {{ $item->dus_aktual }} dus</span>
+                        <span class="wms-gate-wait-card-product">{{ $item->cage->product->kode }} · {{ $item->actualQuantity() }} {{ $item->quantityUnit() }}</span>
                         <span class="wms-gate-wait-card-footer"><span><x-heroicon-o-clock />{{ $item->picked_at?->format('d/m/Y H:i') }}</span><x-heroicon-o-arrow-right /></span>
                     </button>
                     <x-filament::modal :id="'gate-waiting-'.$item->id" width="lg" sticky-header :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['id' => 'gate-waiting-'.$item->id, 'class' => 'wms-gate-wait-modal'])">
@@ -42,7 +42,7 @@
                                 <div><dt>Pelanggan</dt><dd>{{ $item->cage->customer->nama }}</dd></div>
                                 <div><dt>Outbound</dt><dd>{{ $item->outboundOrder->no }}</dd></div>
                                 <div><dt>SKU</dt><dd>{{ $item->cage->product->kode }}</dd></div>
-                                <div><dt>Jumlah keluar</dt><dd>{{ $item->dus_aktual }} dus</dd></div>
+                                <div><dt>Jumlah keluar</dt><dd>{{ $item->actualQuantity() }} {{ $item->quantityUnit() }}</dd></div>
                                 <div><dt>Diambil</dt><dd>{{ $item->picked_at?->format('d/m/Y H:i:s') }}</dd></div>
                                 <div><dt>Expiry</dt><dd>@if($expiryDate)<time datetime="{{ $expiryDate->toDateString() }}">{{ $expiryDate->format('d/m/Y') }}</time> - @endif<span class="wms-gate-expiry-status" data-expiry-state="{{ $expiryState }}">{{ $expiryLabel }}</span></dd></div>
                                 <div><dt>Kondisi</dt><dd>{{ $item->cage->stock_status }}</dd></div>
@@ -69,7 +69,7 @@
             <li wire:key="compact-{{ $mode }}-{{ $item->id }}">
                 <button type="button" class="wms-compact-queue-row" @click="selected = selected === {{ $item->id }} ? null : {{ $item->id }}" :aria-expanded="selected === {{ $item->id }}" aria-controls="queue-detail-{{ $mode }}-{{ $item->id }}">
                     <span><strong>{{ $item->cage->cage_id }}</strong><span class="wms-compact-queue-meta">{{ $item->cage->product->kode }} · @if($mode === 'pick'){{ \App\Support\LocationCode::html($item->cage->location?->kode ?? '—') }}@else Siap verifikasi @endif</span></span>
-                    <span class="wms-compact-queue-value">{{ $mode === 'pick' ? $item->dus_rencana.' dus' : $item->picked_at?->format('H:i:s') }}<span class="wms-compact-queue-meta" x-text="selected === {{ $item->id }} ? 'Tutup detail' : 'Lihat detail'">Lihat detail</span></span>
+                    <span class="wms-compact-queue-value">{{ $mode === 'pick' ? $item->plannedQuantity().' '.$item->quantityUnit() : $item->picked_at?->format('H:i:s') }}<span class="wms-compact-queue-meta" x-text="selected === {{ $item->id }} ? 'Tutup detail' : 'Lihat detail'">Lihat detail</span></span>
                 </button>
                 @if($showWaitTime)
                     <span @class(['wms-gate-wait-time', 'is-overdue' => $waitMinutes >= $waitWarningMinutes]) title="Diambil {{ $item->picked_at?->format('d/m/Y H:i:s') }} · Batas peringatan {{ $waitWarningMinutes }} menit"><x-heroicon-o-clock />Menunggu {{ $waitLabel }}@if($waitMinutes >= $waitWarningMinutes)<span>· Perlu diperiksa</span>@endif</span>

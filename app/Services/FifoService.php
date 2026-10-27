@@ -46,13 +46,16 @@ class FifoService
      *     diagnostics: array<string, int>
      * }
      */
-    public function pickPlan(int $customerId, int $productId): array
+    public function pickPlan(int $customerId, int $productId, string $unit = 'dus'): array
     {
-        return $this->buildPickPlan($customerId, $productId);
+        return $this->buildPickPlan($customerId, $productId, unit: $unit);
     }
 
-    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null): array
+    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null, string $unit = 'dus'): array
     {
+        if (! in_array($unit, ['dus', 'kg'], true)) {
+            throw new \InvalidArgumentException('Satuan alokasi tidak valid.');
+        }
         $onDate ??= today()->toDateString();
         $eligibility = app(StockEligibilityService::class);
         $customer = Customer::findOrFail($customerId);
@@ -65,7 +68,8 @@ class FifoService
             ->where('customer_id', $customerId)
             ->where('product_id', $productId)
             ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
-            ->where('jumlah_dus_sisa', '>', 0)
+            ->when($unit === 'kg', fn ($q) => $q->whereNull('jumlah_dus_sisa')->where('net_kg', '>', 0),
+                fn ($q) => $q->where('jumlah_dus_sisa', '>', 0))
             ->with(['customer', 'product', 'inboundOrder', 'location', 'cageAsset'])
             ->orderBy('id');
 
@@ -74,31 +78,33 @@ class FifoService
         }
 
         $candidates = $query->get();
-        $reserved = app(StockReservationService::class)->pendingDus($candidates->modelKeys(), lock: $lock);
+        $reservations = app(StockReservationService::class);
+        $reserved = $unit === 'kg' ? $reservations->pendingKg($candidates->modelKeys(), lock: $lock)
+            : $reservations->pendingDus($candidates->modelKeys(), lock: $lock);
         $diagnostics = array_fill_keys([
-            'physical_dus', 'reserved_dus', 'unreserved_dus', 'hold_dus', 'damaged_dus',
-            'other_ineligible_dus', 'expired_dus', 'eligible_dus', 'excess_reserved_dus',
-            'plannable_dus', 'blocked_dus', 'fifo_deferred_dus',
+            "physical_{$unit}", "reserved_{$unit}", "unreserved_{$unit}", "hold_{$unit}", "damaged_{$unit}",
+            "other_ineligible_{$unit}", "expired_{$unit}", "eligible_{$unit}", "excess_reserved_{$unit}",
+            "plannable_{$unit}", "blocked_{$unit}", "fifo_deferred_{$unit}",
         ], 0);
         $eligible = collect();
         foreach ($candidates as $cage) {
-            $cage->setAttribute('allocated_dus', $reserved[$cage->id] ?? 0);
+            $cage->setAttribute($unit === 'kg' ? 'allocated_kg' : 'allocated_dus', $reserved[$cage->id] ?? 0);
             $qty = $eligibility->quantities($cage, $onDate);
-            $diagnostics['physical_dus'] += $qty['physical_dus'];
-            $diagnostics['reserved_dus'] += min($qty['physical_dus'], $qty['reserved_dus']);
-            $diagnostics['unreserved_dus'] += $qty['unreserved_dus'];
-            $diagnostics['excess_reserved_dus'] += $qty['excess_reserved_dus'];
+            $diagnostics["physical_{$unit}"] += $qty["physical_{$unit}"];
+            $diagnostics["reserved_{$unit}"] += min($qty["physical_{$unit}"], $qty["reserved_{$unit}"]);
+            $diagnostics["unreserved_{$unit}"] += $qty["unreserved_{$unit}"];
+            $diagnostics["excess_reserved_{$unit}"] += $qty["excess_reserved_{$unit}"];
             // Partition the FREE part only; reserved expired/held stock must
             // never be counted a second time as an exclusion.
             $bucket = match (true) {
-                $cage->stock_status === 'Hold' => 'hold_dus',
-                $cage->stock_status === 'Damaged' => 'damaged_dus',
-                $cage->stock_status !== 'Normal' => 'other_ineligible_dus',
-                $eligibility->isExpired($cage, $onDate) => 'expired_dus',
-                default => 'eligible_dus',
+                $cage->stock_status === 'Hold' => "hold_{$unit}",
+                $cage->stock_status === 'Damaged' => "damaged_{$unit}",
+                $cage->stock_status !== 'Normal' => "other_ineligible_{$unit}",
+                $eligibility->isExpired($cage, $onDate) => "expired_{$unit}",
+                default => "eligible_{$unit}",
             };
-            $diagnostics[$bucket] += $qty['unreserved_dus'];
-            if ($qty['auto_pickable_dus'] > 0) {
+            $diagnostics[$bucket] += $qty["unreserved_{$unit}"];
+            if ($qty["auto_pickable_{$unit}"] > 0) {
                 $eligible->push($cage);
             }
         }
@@ -139,7 +145,7 @@ class FifoService
 
                 // Alokasi hanya stok bebas. Bagian yang dijanjikan ke pick
                 // lain masih berada di cage dan tetap menghalangi bawahnya.
-                if ((int) $next->allocated_dus === 0) {
+                if ((float) ($unit === 'kg' ? $next->allocated_kg : $next->allocated_dus) === 0.0) {
                     $accessibility->removeTop($next, $stacks);
                     $removedAtLocation[$next->location_id] = ($removedAtLocation[$next->location_id] ?? 0) + 1;
                 }
@@ -151,7 +157,7 @@ class FifoService
                 $blocked = [
                     'group_key' => $metadata['key'],
                     'group_label' => $metadata['label'],
-                    'blocked_dus' => (int) $remaining->sum(fn (Cage $cage) => $cage->qty_available),
+                    "blocked_{$unit}" => $remaining->sum(fn (Cage $cage) => $cage->available_quantity),
                     'cage_ids' => $remaining->keys()->map(fn ($id) => (int) $id)->values()->all(),
                 ];
 
@@ -159,9 +165,9 @@ class FifoService
             }
         }
 
-        $diagnostics['plannable_dus'] = (int) $ordered->sum(fn (Cage $cage) => $cage->qty_available);
-        $diagnostics['blocked_dus'] = $blocked['blocked_dus'] ?? 0;
-        $diagnostics['fifo_deferred_dus'] = max(0, $diagnostics['eligible_dus'] - $diagnostics['plannable_dus'] - $diagnostics['blocked_dus']);
+        $diagnostics["plannable_{$unit}"] = $ordered->sum(fn (Cage $cage) => $cage->available_quantity);
+        $diagnostics["blocked_{$unit}"] = $blocked["blocked_{$unit}"] ?? 0;
+        $diagnostics["fifo_deferred_{$unit}"] = max(0, $diagnostics["eligible_{$unit}"] - $diagnostics["plannable_{$unit}"] - $diagnostics["blocked_{$unit}"]);
 
         return [
             'cages' => $ordered->values(),
@@ -192,7 +198,7 @@ class FifoService
             return null;
         }
 
-        return $this->availableCagesFifoOrder($customerId, $productId)
+        return $this->pickPlan($customerId, $productId, $selected->jumlah_dus_sisa === null ? 'kg' : 'dus')['cages']
             ->reject(fn (Cage $c) => $c->id === $selected->id)
             ->filter(fn (Cage $c) => $c->expiry_date && $c->expiry_date->lt($selected->expiry_date))
             ->sortBy('expiry_date')
@@ -207,6 +213,10 @@ class FifoService
      */
     public function targetDus(Product $product, float $qty, string $uom): int
     {
+        if (in_array($uom, ['kg', 'ton'], true) && (float) $product->berat_per_dus <= 0) {
+            throw ValidationException::withMessages(['outboundOrderId' => 'Berat per dus belum tersedia untuk mengonversi stok berdus. Barang tanpa dus memakai alokasi kg langsung.']);
+        }
+
         return match ($uom) {
             'dus' => (int) ceil($qty),
             'kg' => (int) ceil($qty / (float) $product->berat_per_dus),
@@ -270,7 +280,27 @@ class FifoService
      */
     protected function generateForLine(OutboundLine $line, ?string $onDate = null): array
     {
+        if (! in_array($line->uom, ['dus', 'kg', 'ton'], true) || ! is_finite((float) $line->qty_diminta) || (float) $line->qty_diminta <= 0) {
+            throw ValidationException::withMessages(['outboundOrderId' => 'Jumlah permintaan harus positif dengan satuan dus, kg, atau ton.']);
+        }
         $line->update(['fifo_warning' => null]);
+
+        $active = Cage::where('customer_id', $line->outboundOrder->customer_id)->where('product_id', $line->product_id)
+            ->whereIn('status', [CageStatus::PENDING, CageStatus::STORED, CageStatus::PARTIAL]);
+        $hasWeightStock = (clone $active)->whereNull('jumlah_dus_sisa')->exists();
+        $hasCartonStock = (clone $active)->whereNotNull('jumlah_dus_sisa')->exists();
+        $hasWeightHistory = $line->picks()->whereNotNull('net_kg_rencana')->exists();
+        if ($hasWeightStock && $line->uom === 'dus' && ! $hasCartonStock) {
+            throw ValidationException::withMessages(['outboundOrderId' => 'Barang tanpa dus harus diminta dalam kg atau ton.']);
+        }
+        if (in_array($line->uom, ['kg', 'ton'], true)
+            && ($hasWeightStock || $hasWeightHistory || (! $hasCartonStock && in_array($line->product->uom, ['kg', 'ton'], true)))) {
+            if ($hasWeightStock && $hasCartonStock) {
+                throw ValidationException::withMessages(['outboundOrderId' => 'SKU ini memiliki stok berdus dan tanpa dus. Pisahkan cara pencatatan stok sebelum alokasi kg agar urutan FIFO tidak dilewati.']);
+            }
+
+            return $this->generateWeightForLine($line, $onDate);
+        }
 
         $product = $line->product;
         $targetDus = $this->targetDus($product, (float) $line->qty_diminta, $line->uom);
@@ -319,6 +349,45 @@ class FifoService
             'shortage_dus' => max(0, $remaining),
             'fifo_warning' => $warning,
             'diagnostics' => $plan['diagnostics'],
+        ];
+    }
+
+    protected function generateWeightForLine(OutboundLine $line, ?string $onDate): array
+    {
+        $target = round((float) $line->qty_diminta * ($line->uom === 'ton' ? 1000 : 1), 2);
+        $alreadyPicked = round((float) $line->picks()->whereNotNull('picked_at')->lockForUpdate()->get()->sum('net_kg_keluar'), 2);
+        $remaining = round(max(0, $target - $alreadyPicked), 2);
+        $allocated = $alreadyPicked;
+        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $line->product_id, lock: true, onDate: $onDate, unit: 'kg');
+        foreach ($plan['cages'] as $cage) {
+            if ($remaining <= 0) {
+                break;
+            }
+            $amount = round(min($remaining, $cage->kg_available), 2);
+            if ($amount <= 0) {
+                continue;
+            }
+            Pick::create([
+                'outbound_id' => $line->outbound_id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id,
+                'dus_rencana' => null, 'net_kg_rencana' => $amount,
+                'fifo_selection_reason' => $plan['reasons'][$cage->id],
+                ...app(FifoGroupingService::class)->snapshot($cage),
+            ]);
+            $remaining = round($remaining - $amount, 2);
+            $allocated = round($allocated + $amount, 2);
+
+        }
+        $warning = null;
+        if ($remaining > 0 && $plan['blocked']) {
+            $warning = "Kelompok {$plan['blocked']['group_label']} masih terhalang tumpukan. Kelompok lebih baru tidak dipilih.";
+            $line->update(['fifo_warning' => $warning]);
+        }
+
+        return [
+            'outbound_line_id' => $line->id, 'product_code' => $line->product->kode, 'allocation_uom' => 'kg',
+            'target_dus' => null, 'allocated_dus' => null, 'shortage_dus' => null,
+            'target_kg' => $target, 'allocated_kg' => $allocated, 'shortage_kg' => $remaining,
+            'fifo_warning' => $warning, 'diagnostics' => $plan['diagnostics'],
         ];
     }
 }

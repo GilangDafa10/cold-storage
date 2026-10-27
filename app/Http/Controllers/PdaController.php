@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Filament\Pages\RoomMap;
+use App\Filament\Pages\ScanGateOut;
 use App\Http\Resources\PdaResource;
 use App\Models\Pick;
 use App\Models\User;
@@ -13,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -58,20 +61,20 @@ class PdaController extends Controller
     {
         $user = auth()->user();
         if (! $user || ! $user->is_active) {
-            return redirect(\Illuminate\Support\Facades\Route::has('role-portal')
+            return redirect(Route::has('role-portal')
                 ? url('cold-storage/forklift')
                 : route('pda.login'));
         }
 
         if ($user->role->canAccessBackOffice()) {
-            return redirect(\App\Filament\Pages\RoomMap::getUrl(panel: 'admin'));
+            return redirect(RoomMap::getUrl(panel: 'admin'));
         }
         if ($user->role === UserRole::GATE_SECURITY) {
-            return redirect(\App\Filament\Pages\ScanGateOut::getUrl(panel: 'admin'));
+            return redirect(ScanGateOut::getUrl(panel: 'admin'));
         }
 
         // Role portals own the workspace when installed; keep older deployments compatible.
-        if (\Illuminate\Support\Facades\Route::has('role-portal')) {
+        if (Route::has('role-portal')) {
             return redirect(url('cold-storage/forklift'));
         }
 
@@ -163,7 +166,7 @@ class PdaController extends Controller
                     'report-claim' => $service->claim($pick, $request->user(), $data['device_id'], true),
                     'sync' => $service->synchronize($pick, $request->user(), $request->validate([
                         'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
-                        'quantity' => 'required|integer|min:1', 'gross_remaining' => 'nullable|numeric|min:0',
+                        'quantity' => 'required|numeric|min:0.01|decimal:0,2', 'unit' => 'sometimes|in:dus,kg', 'gross_remaining' => 'nullable|numeric|min:0',
                         'occurred_at' => 'required|date',
                     ])),
                     'release' => $this->release($request, $pick, $service),

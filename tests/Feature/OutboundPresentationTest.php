@@ -109,12 +109,12 @@ class OutboundPresentationTest extends TestCase
             ]);
         }
         $page = Livewire::test(PickList::class)->set('outboundOrderId', $pick->outbound_id);
-        $this->assertSame(['dus' => 12, 'pending' => 10, 'ready' => 1, 'out' => 1], $page->instance()->allocationSummary);
+        $this->assertSame(['dus' => 12, 'kg' => 0.0, 'pending' => 10, 'ready' => 1, 'out' => 1], $page->instance()->allocationSummary);
         $page->assertDontSee('wms-pick-table-single-page', false)
             ->set('tableRecordsPerPage', 25)
             ->assertSee('wms-pick-table-single-page', false);
         $page->call('selectOrder', null);
-        $this->assertSame(['dus' => 0, 'pending' => 0, 'ready' => 0, 'out' => 0], $page->instance()->allocationSummary);
+        $this->assertSame(['dus' => 0, 'kg' => 0, 'pending' => 0, 'ready' => 0, 'out' => 0], $page->instance()->allocationSummary);
     }
 
     public function test_driver_partial_pick_steps_keep_stock_unchanged_until_reweigh_is_confirmed(): void

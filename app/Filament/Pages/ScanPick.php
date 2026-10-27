@@ -92,6 +92,8 @@ class ScanPick extends Page
 
     public ?int $dusAktual = null;
 
+    public ?float $kgAktual = null;
+
     public ?float $grossBaru = null;
 
     /**
@@ -290,13 +292,14 @@ class ScanPick extends Page
         $this->scannedPickId = $pick->id;
         unset($this->scannedPick, $this->pickBlockReason);
         $this->dusAktual = $pick->dus_rencana;
+        $this->kgAktual = $pick->isWeightOnly() ? (float) $pick->net_kg_rencana : null;
         $this->step = 'confirm-dus';
         if ($reason = $this->pickBlockReason) {
             $this->feedback('error', $reason);
 
             return;
         }
-        $this->feedback('success', "Cage {$pick->cage->cage_id} cocok ({$orderNo}). Rencana ambil {$pick->dus_rencana} dus (sisa di cage: {$pick->cage->jumlah_dus_sisa} dus).");
+        $this->feedback('success', "Cage {$pick->cage->cage_id} cocok ({$orderNo}). Rencana ambil {$pick->plannedQuantity()} {$pick->quantityUnit()}.");
     }
 
     public function confirmDus(): void
@@ -320,6 +323,21 @@ class ScanPick extends Page
             $this->feedback('error', $reason);
             $this->resetFlow(keepMessage: true);
             unset($this->pendingPicks);
+
+            return;
+        }
+
+        if ($pick->isWeightOnly()) {
+            if ($this->kgAktual === null || ! is_finite($this->kgAktual) || $this->kgAktual <= 0
+                || $this->kgAktual > min((float) $pick->net_kg_rencana, (float) $pick->cage->net_kg)
+                || abs($this->kgAktual - round($this->kgAktual, 2)) > 0.000001) {
+                $this->feedback('error', 'Kg aktual harus positif, maksimal 2 desimal, dan tidak melebihi saldo/alokasi.');
+
+                return;
+            }
+            $this->grossBaru = null;
+            $this->step = 'confirm';
+            $this->feedback('idle', null);
 
             return;
         }
@@ -412,7 +430,9 @@ class ScanPick extends Page
         }
 
         try {
-            $result = app(PartialPickService::class)->execute($pick, (int) $this->dusAktual, $grossBaruSisa, auth()->user());
+            $result = $pick->isWeightOnly()
+                ? app(PartialPickService::class)->executeWeight($pick, (float) $this->kgAktual, auth()->user())
+                : app(PartialPickService::class)->execute($pick, (int) $this->dusAktual, $grossBaruSisa, auth()->user());
         } catch (\RuntimeException $e) {
             $this->feedback('error', $e instanceof ExpiredStockException ? $e->userMessage : match ($e->getMessage()) {
                 'already-picked' => 'Pengambilan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
@@ -448,7 +468,7 @@ class ScanPick extends Page
             'at' => now(),
         ]);
 
-        $this->feedback('success', "Pengambilan {$result->dus_aktual} dus dari cage {$result->cage->cage_id} berhasil dikonfirmasi.");
+        $this->feedback('success', "Pengambilan {$result->actualQuantity()} {$result->quantityUnit()} dari cage {$result->cage->cage_id} berhasil dikonfirmasi.");
         $this->resetFlow(keepMessage: true);
         unset($this->pendingPicks, $this->pendingPicksQueue);
     }
@@ -466,6 +486,7 @@ class ScanPick extends Page
         $this->scannedPickId = null;
         unset($this->scannedPick, $this->pickBlockReason);
         $this->dusAktual = null;
+        $this->kgAktual = null;
         $this->grossBaru = null;
         $this->ambiguousPicks = [];
 

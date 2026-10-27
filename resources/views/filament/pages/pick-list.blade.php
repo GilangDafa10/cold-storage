@@ -13,14 +13,14 @@
             </div>
             @error('shippingDate')<p class="text-danger-600" role="alert">{{ $message }}</p>@enderror
             <div class="kent-pick-table-scroll" role="region" aria-label="Daftar pick list" tabindex="0">
-            <div class="kent-pick-queue-head" aria-hidden="true"><span>Order</span><span>Pelanggan</span><span>Tujuan</span><span>Cage</span><span>Dus</span><span>Progres</span><span>Status</span></div>
+            <div class="kent-pick-queue-head" aria-hidden="true"><span>Order</span><span>Pelanggan</span><span>Tujuan</span><span>Cage</span><span>Jumlah</span><span>Progres</span><span>Status</span></div>
             @forelse ($this->queueOrders as $queued)
                 <button type="button" class="kent-pick-queue-row" wire:click="selectOrder({{ $queued->id }})" wire:key="queued-order-{{ $queued->id }}" aria-label="Buka {{ $queued->no }}">
                     <span class="kent-pick-order"><strong>{{ $queued->no }}</strong></span>
                     <span class="kent-pick-customer">{{ $queued->customer?->nama ?? '—' }}</span>
                     <span class="kent-pick-destination">{{ $queued->tujuan ?: '—' }}</span>
                     <span class="kent-pick-qty">{{ (int) $queued->cage_count }}</span>
-                    <span class="kent-pick-dus">{{ (int) $queued->requested_dus }}</span>
+                    <span class="kent-pick-dus">{{ $queued->requested_kg > 0 ? number_format((float) $queued->requested_kg, 2).' kg'.($queued->requested_dus > 0 ? ' + '.(int) $queued->requested_dus.' dus' : '') : (int) $queued->requested_dus.' dus' }}</span>
                     <span class="kent-pick-progress">{{ $queued->picked_count }}/{{ $queued->picks_count }} baris<span class="kent-pick-progress-track"><i style="width: {{ $queued->picks_count ? min(100, $queued->picked_count / $queued->picks_count * 100) : 0 }}%"></i></span></span>
                     <span class="kent-pick-row-status"><span class="kent-pick-stage kent-pick-stage-{{ $queued->queue_stage }}">{{ \App\Filament\Pages\PickList::QUEUE_STAGES[$queued->queue_stage] }}</span></span>
                 </button>
@@ -40,7 +40,7 @@
                 <dl class="kent-pick-drawer-summary">
                     <div><dt>Tanggal kirim</dt><dd>{{ $order->tanggal?->format('d M Y') }}</dd></div>
                     <div><dt>Tujuan</dt><dd>{{ $order->tujuan ?: '—' }}</dd></div>
-                    <div><dt>Alokasi</dt><dd>{{ $this->allocationSummary['dus'] }} dus · {{ $this->selectedQueueOrder?->cage_count ?? 0 }} cage</dd></div>
+                    <div><dt>Alokasi</dt><dd>{{ $this->allocationSummary['kg'] > 0 ? number_format($this->allocationSummary['kg'], 2).' kg'.($this->allocationSummary['dus'] > 0 ? ' + '.$this->allocationSummary['dus'].' dus' : '') : $this->allocationSummary['dus'].' dus' }} · {{ $this->selectedQueueOrder?->cage_count ?? 0 }} cage</dd></div>
                 </dl>
                 @if($this->fifoWarnings->isNotEmpty())
                     <div class="wms-outbound-notice" role="alert"><strong>Alokasi perlu ditinjau</strong>@foreach($this->fifoWarnings as $line)<p>SKU {{ $line->product?->kode }}: {{ $line->fifo_warning }}</p>@endforeach</div>
@@ -49,9 +49,9 @@
                 <h3 class="kent-pick-cages-heading">Alokasi cage</h3>
                 @forelse($this->getTableRecords() as $pick)
                     <article class="kent-pick-cage" wire:key="drawer-pick-{{ $pick->id }}">
-                        <div class="kent-pick-cage-top"><div><strong>{{ $pick->cage?->cage_id ?? 'Cage tidak tersedia' }}</strong><p>{{ $pick->outboundLine?->product?->kode ?? '—' }} · {{ $pick->dus_rencana }} dus · <b>{{ \App\Support\LocationCode::html($pick->cage?->location?->kode ?? '—') }}</b></p></div><span class="kent-pick-stage kent-pick-stage-{{ $pick->gateout_at ? 'done' : ($pick->picked_at ? 'picking' : 'ready') }}">{{ $pick->gateout_at ? 'Sudah keluar' : ($pick->picked_at ? 'Siap keluar' : 'Menunggu diambil') }}</span></div>
+                        <div class="kent-pick-cage-top"><div><strong>{{ $pick->cage?->cage_id ?? 'Cage tidak tersedia' }}</strong><p>{{ $pick->outboundLine?->product?->kode ?? '—' }} · {{ $pick->plannedQuantity() }} {{ $pick->quantityUnit() }} · <b>{{ \App\Support\LocationCode::html($pick->cage?->location?->kode ?? '—') }}</b></p></div><span class="kent-pick-stage kent-pick-stage-{{ $pick->gateout_at ? 'done' : ($pick->picked_at ? 'picking' : 'ready') }}">{{ $pick->gateout_at ? 'Sudah keluar' : ($pick->picked_at ? 'Siap keluar' : 'Menunggu diambil') }}</span></div>
                         <p class="kent-pick-fifo">FIFO · {{ $pick->fifo_group_label ?? 'Kelompok historis belum tersedia' }}</p>
-                        <section class="kent-pick-cage-details" aria-label="Rincian pengambilan"><dl><div><dt>Sisa cage</dt><dd>{{ $pick->cage?->jumlah_dus_sisa ?? '—' }} dus</dd></div><div><dt>Kedaluwarsa</dt><dd>{{ $pick->cage?->expiry_date?->format('d/m/Y') ?? '—' }}</dd></div><div><dt>Berat keluar</dt><dd>{{ $pick->net_kg_keluar !== null ? number_format((float) $pick->net_kg_keluar, 2).' kg' : '≈ '.number_format($pick->dus_rencana * (float) $pick->outboundLine?->product?->berat_per_dus, 2).' kg' }}</dd></div></dl><p>{{ $pick->fifo_selection_reason ?? 'Alasan rekomendasi historis belum tersedia.' }}</p>@if($pick->alasan_override)<p>Alasan penggantian: {{ $pick->alasan_override }}</p>@endif</section>
+                        <section class="kent-pick-cage-details" aria-label="Rincian pengambilan"><dl><div><dt>Sisa cage</dt><dd>{{ $pick->isWeightOnly() ? $pick->cage?->net_kg : ($pick->cage?->jumlah_dus_sisa ?? '—') }} {{ $pick->quantityUnit() }}</dd></div><div><dt>Kedaluwarsa</dt><dd>{{ $pick->cage?->expiry_date?->format('d/m/Y') ?? '—' }}</dd></div><div><dt>Berat keluar</dt><dd>{{ $pick->net_kg_keluar !== null ? number_format((float) $pick->net_kg_keluar, 2).' kg' : ($pick->isWeightOnly() ? number_format((float) $pick->net_kg_rencana, 2).' kg' : '≈ '.number_format($pick->dus_rencana * (float) $pick->outboundLine?->product?->berat_per_dus, 2).' kg') }}</dd></div></dl><p>{{ $pick->fifo_selection_reason ?? 'Alasan rekomendasi historis belum tersedia.' }}</p>@if($pick->alasan_override)<p>Alasan penggantian: {{ $pick->alasan_override }}</p>@endif</section>
                         @if($pick->cage?->expiry_date?->lt(today()))<p class="wms-outbound-notice" role="alert">Cage sudah expired dan tidak dapat diambil.</p>@endif
                         @if($alternative = $this->expiryAlternatives[$pick->id] ?? null)<p class="wms-outbound-notice">Cage {{ $alternative->cage_id }} expiry lebih dekat ({{ $alternative->expiry_date->format('d/m/Y') }}).</p>@endif
                         @if($pick->latestIssue)<div class="wms-outbound-notice"><strong>Kendala PDA · {{ $pick->latestIssue->resolved_at ? 'Selesai' : 'Menunggu penanganan' }}</strong><p>{{ $pick->latestIssue->reason }}</p></div>@endif

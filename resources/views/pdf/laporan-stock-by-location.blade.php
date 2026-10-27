@@ -41,6 +41,10 @@
                         Code: {{ $cage->nomor_code ?? '-' }}; UOM: {{ $cage->product->uom }}; Lot: {{ $cage->lot_no }};
                         Tanggal dokumen: {{ $cage->inboundOrder->tanggal?->format('d/m/Y') ?? '-' }};
                         ASN: {{ $cage->inboundOrder->asn_no ?? '-' }}
+                        @if($cage->jumlah_dus_sisa === null)
+                            ; Tanpa dus · Direservasi: {{ number_format($qty['reserved_kg'], 2) }} kg
+                            ; Bebas reservasi: {{ number_format($qty['unreserved_kg'], 2) }} kg
+                        @endif
                     </td>
                 </tr>
             </tbody>

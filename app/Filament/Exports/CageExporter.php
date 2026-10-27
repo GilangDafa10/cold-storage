@@ -37,6 +37,10 @@ class CageExporter extends Exporter
                 ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_dus']),
             ExportColumn::make('auto_pickable_dus')->label('Syarat Dasar Auto-pick (dus)')
                 ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['auto_pickable_dus']),
+            ExportColumn::make('reserved_kg')->label('Direservasi tanpa dus (kg)')
+                ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['reserved_kg'] ?? null),
+            ExportColumn::make('unreserved_kg')->label('Bebas Reservasi tanpa dus (kg)')
+                ->state(fn (Cage $record) => app(StockEligibilityService::class)->quantities($record)['unreserved_kg'] ?? null),
             // Keep the old key for jobs already queued before this revision.
             ExportColumn::make('qty_available')->enabledByDefault(false)
                 ->label('Saldo bebas Normal lama (belum menyaring expiry)')

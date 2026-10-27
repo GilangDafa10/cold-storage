@@ -28,6 +28,7 @@ class Pick extends Model
         'outbound_line_id',
         'cage_id',
         'dus_rencana',
+        'net_kg_rencana',
         'dus_aktual',
         'net_kg_keluar',
         'gross_kg_sisa',
@@ -61,6 +62,7 @@ class Pick extends Model
     protected function casts(): array
     {
         return [
+            'net_kg_rencana' => 'decimal:2',
             'net_kg_keluar' => 'decimal:2',
             'gross_kg_sisa' => 'decimal:2',
             'net_kg_sisa' => 'decimal:2',
@@ -72,6 +74,26 @@ class Pick extends Model
             'gateout_invoice_review' => 'boolean',
             'gateout_invoice_reviewed_at' => 'datetime',
         ];
+    }
+
+    public function isWeightOnly(): bool
+    {
+        return $this->dus_rencana === null && $this->net_kg_rencana !== null;
+    }
+
+    public function quantityUnit(): string
+    {
+        return $this->isWeightOnly() ? 'kg' : 'dus';
+    }
+
+    public function plannedQuantity(): int|float
+    {
+        return $this->isWeightOnly() ? (float) $this->net_kg_rencana : (int) $this->dus_rencana;
+    }
+
+    public function actualQuantity(): int|float|null
+    {
+        return $this->isWeightOnly() ? ($this->net_kg_keluar === null ? null : (float) $this->net_kg_keluar) : $this->dus_aktual;
     }
 
     public function outboundOrder(): BelongsTo

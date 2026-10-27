@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ServerClock, makeEvent} from '../../resources/js/pda-offline.js';
 
+test('weight-only queue retains fractional kg and never invents cartons or requires reweigh',()=>{
+ const task={id:41,own:true,claim_token:'claim',unit:'kg',planned:120.25,remaining:300,tare:20,net:300};
+ const clock=new ServerClock('2026-10-27T08:00:00Z',()=>0);
+ const event=makeEvent(task,80.15,null,'device',clock,()=> 'fixed-kg-event');
+ assert.equal(event.quantity,80.15);assert.equal(event.unit,'kg');assert.equal(event.gross_remaining,null);
+ assert.deepEqual(JSON.parse(JSON.stringify(event)),event);
+ for(const bad of [0,-1,Infinity,NaN,120.26,80.151]) assert.throws(()=>makeEvent(task,bad,null,'device',clock),/kg aktual/);
+});
+
 test('PDA clock advances with elapsed time even when the device wall clock is wrong',()=>{
  let elapsed=100;const clock=new ServerClock('2026-10-19T08:00:00Z',()=>elapsed);
  const original=Date.now;Date.now=()=>0;

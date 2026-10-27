@@ -196,7 +196,8 @@ class Penimbangan extends Page implements HasForms
                     ->numeric()
                     ->integer()
                     ->minValue(1)
-                    ->required(),
+                    ->nullable()
+                    ->helperText('Kosongkan jika barang tanpa dus; stok dan pengambilan menggunakan kg.'),
 
                 // Revisi P0 Item 1 (2026-09-22, disetujui user): Cage ID
                 // jadi identitas ASET PERMANEN (huruf = kode jenis palet,
@@ -360,6 +361,7 @@ class Penimbangan extends Page implements HasForms
     public function create(): void
     {
         $state = $this->form->getState();
+        $state['jumlah_dus'] = filled($state['jumlah_dus'] ?? null) ? (int) $state['jumlah_dus'] : null;
 
         $order = InboundOrder::findOrFail($state['inbound_id']);
         $product = Product::findOrFail($state['product_id']);
@@ -426,6 +428,9 @@ class Penimbangan extends Page implements HasForms
         }
 
         $netKg = app(TareCalculatorService::class)->netWeight((float) $state['gross_kg'], $tare);
+        if ($netKg <= 0) {
+            throw ValidationException::withMessages(['data.gross_kg' => 'Berat bersih harus lebih dari 0 kg pada presisi 0,01 kg.']);
+        }
 
         try {
             $cage = DB::transaction(function () use ($state, $order, $product, $asset, $palletType, $netKg, $lookup, $tare, $tareOverridden, $alasan) {

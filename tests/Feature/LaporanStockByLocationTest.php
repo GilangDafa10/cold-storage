@@ -27,7 +27,8 @@ class LaporanStockByLocationTest extends TestCase
 
     protected function makeCage(array $overrides = []): Cage
     {
-        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji']);
+        $customer = $overrides['customer'] ?? ($overrides['product']->customer ?? null)
+            ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji '.(Customer::count() + 1)]);
         $product = $overrides['product'] ?? Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $pallet = PalletType::create(['nama' => 'Palet '.rand(1000, 9999), 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'asn_no' => 'ASN-001']);

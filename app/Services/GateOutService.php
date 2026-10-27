@@ -78,7 +78,7 @@ class GateOutService
             $review = InvoiceLine::where('cage_id', $cage->id)->where('jenis_baris', 'like', 'sewa_%')->where('periode_akhir', '>=', $actual->toDateString())->exists();
             app(StockEligibilityService::class)->assertNotExpired($cage, $actual->toDateString());
             $pick->update(['gateout_by' => $user->id, 'gateout_at' => $actual, 'gateout_recorded_at' => now(), 'gateout_reason' => $occurredAt !== null ? trim($reason) : null, 'gateout_invoice_review' => $review]);
-            if ($cage->status === CageStatus::PICKED || ($cage->status === CageStatus::OUT && $cage->jumlah_dus_sisa === 0)) {
+            if ($cage->status === CageStatus::PICKED || ($cage->status === CageStatus::OUT && ($cage->jumlah_dus_sisa === null ? (float) $cage->net_kg === 0.0 : $cage->jumlah_dus_sisa === 0))) {
                 $last = Pick::where('cage_id', $cage->id)->whereNotNull('gateout_at')->max('gateout_at');
                 $cage->update(['status' => CageStatus::OUT, 'location_id' => null, 'tgl_keluar' => Carbon::parse($last)->toDateString()]);
             }

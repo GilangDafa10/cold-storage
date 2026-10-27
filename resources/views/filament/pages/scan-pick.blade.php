@@ -30,8 +30,8 @@
                         </div>
                         <dl class="wms-outbound-meta">
                             <div><dt>SKU</dt><dd>{{ $pick->cage->product->kode }}</dd></div>
-                            <div><dt>Dus rencana</dt><dd>{{ $pick->dus_rencana }}</dd></div>
-                            <div><dt>Sisa di cage</dt><dd>{{ $pick->cage->jumlah_dus_sisa }} dus</dd></div>
+                            <div><dt>Jumlah rencana</dt><dd>{{ $pick->plannedQuantity() }} {{ $pick->quantityUnit() }}</dd></div>
+                            <div><dt>Sisa di cage</dt><dd>{{ $pick->isWeightOnly() ? $pick->cage->net_kg : $pick->cage->jumlah_dus_sisa }} {{ $pick->quantityUnit() }}</dd></div>
                         </dl>
                         @include('filament.partials.cage-expiry', ['cage' => $pick->cage])
                         @if ($this->pickBlockReason)
@@ -59,8 +59,13 @@
                 @elseif ($step === 'confirm-dus')
                     <section class="wms-workspace-panel wms-outbound-stack" data-outbound-step="quantity">
                         <div class="wms-scan-stage-heading"><span class="wms-scan-step-number">2</span><div><h2>Konfirmasi jumlah pengambilan</h2><p class="wms-outbound-note" id="pick-dus-help">Isi jumlah yang benar-benar diambil. Pengambilan parsial dilanjutkan dengan timbang ulang sisa cage.</p></div></div>
+                        @if($this->scannedPick?->isWeightOnly())
+                            <label for="pick-kg-actual" class="wms-workspace-label">Berat aktual keluar (kg)</label>
+                            <div class="wms-outbound-quantity"><input type="number" id="pick-kg-actual" wire:model="kgAktual" min="0.01" step="0.01" max="{{ $this->scannedPick->net_kg_rencana }}" x-init="$nextTick(() => $el.focus())"><span>kg</span></div>
+                        @else
                         <label for="pick-dus-actual" class="wms-workspace-label">Jumlah dus aktual diambil</label>
                         <div class="wms-outbound-quantity"><input type="number" id="pick-dus-actual" wire:model="dusAktual" min="1" max="{{ $this->scannedPick?->cage->jumlah_dus_sisa }}" aria-describedby="pick-dus-help" x-init="$nextTick(() => $el.focus())"><span>dus</span></div>
+                        @endif
                         @if ($status === 'error' && $message && $message !== $this->pickBlockReason)
                             <p class="wms-outbound-error" role="alert">{{ $message }}</p>
                         @endif
@@ -85,8 +90,8 @@
                         <header class="wms-scan-stage-heading"><span class="wms-scan-step-number">3</span><div><h2>Ringkasan pengambilan</h2><p>Periksa data berikut. Pengambilan baru tercatat setelah Simpan.</p></div></header>
                         <dl class="wms-outbound-meta">
                             <div><dt>Outbound</dt><dd>{{ $this->scannedPick?->outboundOrder?->no }}</dd></div>
-                            <div><dt>Jumlah diambil</dt><dd>{{ $dusAktual }} dus</dd></div>
-                            <div><dt>Sisa setelah diambil</dt><dd>{{ $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} dus</dd></div>
+                            <div><dt>Jumlah diambil</dt><dd>{{ $this->scannedPick?->isWeightOnly() ? $kgAktual : $dusAktual }} {{ $this->scannedPick?->quantityUnit() }}</dd></div>
+                            <div><dt>Sisa setelah diambil</dt><dd>{{ $this->scannedPick?->isWeightOnly() ? number_format((float) $this->scannedPick->cage->net_kg - $kgAktual, 2) : $this->scannedPick?->cage->jumlah_dus_sisa - $dusAktual }} {{ $this->scannedPick?->quantityUnit() }}</dd></div>
                             @if($grossBaru !== null)<div><dt>Berat kotor sisa</dt><dd>{{ number_format($grossBaru, 2, ',', '.') }} kg</dd></div>@endif
                         </dl>
                         @if($status === 'error' && $message)<p class="wms-outbound-error" role="alert">{{ $message }}</p>@endif
@@ -104,14 +109,14 @@
                 <div class="wms-outbound-heading"><h2 class="wms-outbound-title">Berhasil Diambil Sesi Ini</h2><span class="wms-outbound-success"><x-heroicon-o-check-circle />{{ $recentPicks->count() }} pengambilan</span></div>
                 <div class="wms-outbound-mobile">
                     @foreach ($recentPicks as $row)
-                        <article class="wms-outbound-queue-card"><strong class="wms-outbound-cage">{{ $row['cage']->cage_id }}</strong><dl><div><dt>Dus aktual</dt><dd>{{ $row['pick']->dus_aktual }}</dd></div><div><dt>Berat keluar</dt><dd>{{ $row['pick']->net_kg_keluar }} kg</dd></div><div><dt>Jam</dt><dd>{{ $row['at']->format('H:i:s') }}</dd></div></dl></article>
+                        <article class="wms-outbound-queue-card"><strong class="wms-outbound-cage">{{ $row['cage']->cage_id }}</strong><dl><div><dt>Jumlah aktual</dt><dd>{{ $row['pick']->actualQuantity() }} {{ $row['pick']->quantityUnit() }}</dd></div><div><dt>Berat keluar</dt><dd>{{ $row['pick']->net_kg_keluar }} kg</dd></div><div><dt>Jam</dt><dd>{{ $row['at']->format('H:i:s') }}</dd></div></dl></article>
                     @endforeach
                 </div>
                 <div class="wms-outbound-desktop wms-workspace-scroll">
                     <x-table-row-details>
-<table class="wms-workspace-table"><caption class="sr-only">Riwayat pengambilan sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">Dus Aktual</th><th scope="col">Berat Keluar (kg)</th><th scope="col">Jam</th></tr></thead><tbody>
+<table class="wms-workspace-table"><caption class="sr-only">Riwayat pengambilan sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">Jumlah Aktual</th><th scope="col">Berat Keluar (kg)</th><th scope="col">Jam</th></tr></thead><tbody>
                         @foreach ($recentPicks as $row)
-                            <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris"><td>{{ $row['cage']->cage_id }}</td><td class="wms-number">{{ $row['pick']->dus_aktual }}</td><td class="wms-number">{{ $row['pick']->net_kg_keluar }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
+                            <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris"><td>{{ $row['cage']->cage_id }}</td><td class="wms-number">{{ $row['pick']->actualQuantity() }} {{ $row['pick']->quantityUnit() }}</td><td class="wms-number">{{ $row['pick']->net_kg_keluar }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
                         @endforeach
                     </tbody></table>
 </x-table-row-details>

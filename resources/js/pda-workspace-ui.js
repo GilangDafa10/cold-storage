@@ -113,7 +113,7 @@ export function init(root) {
         const input = step === 0 ? ($('pda-manual-controls').hidden ? $('pda-camera') : $('barcode')) : step === 1 ? $('quantity') : $('save-pick');
         input.focus({preventScroll:true});
     }
-    function updateGross() { $('gross-section').hidden = !captureTask || Number($('quantity').value) >= captureTask.remaining; }
+    function updateGross() { $('gross-section').hidden = !captureTask || captureTask.unit === 'kg' || Number($('quantity').value) >= captureTask.remaining; }
     function applyFilter() {
         for (const card of $('tasks').children) {
             card.hidden = card.dataset.taskId ? !(filter === 'all' || filter === 'own' && card.dataset.own === 'true' || filter === 'available' && card.dataset.claimed === 'false') : false;
@@ -219,15 +219,16 @@ export function init(root) {
         state(value) { activity = value; updateActivity(); },
         enterCapture(task) {
             captureTask = task; editing = true;
-            $('capture-title').replaceChildren(el('strong',task.code),el('p',task.sku+' · '+task.planned+' dus rencana'),el('small','Lokasi asal'),el('b',(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')));
-            $('capture-remaining').textContent = `Rencana ${task.planned} dus · Sisa cage ${task.remaining} dus`;
+            $('capture-quantity-label').textContent = task.unit === 'kg' ? 'Berat aktual keluar (kg)' : 'Jumlah dus aktual';
+            $('capture-title').replaceChildren(el('strong',task.code),el('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'),el('small','Lokasi asal'),el('b',(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')));
+            $('capture-remaining').textContent = `Rencana ${task.planned} ${task.unit||'dus'} · Sisa cage ${task.remaining} ${task.unit||'dus'}`;
             showPane('capture', true); showStep(0); updateGross();
         },
         enterReport() { editing = true; showPane('issue', true); },
         scanned() { showStep(1); },
         review() {
-            const rows = [['Cage', captureTask.code], ['Lokasi asal', captureTask.location || '—'], ['Dus aktual', $('quantity').value+' dus']];
-            if (Number($('quantity').value) < captureTask.remaining) rows.push(['Gross sisa', $('gross').value+' kg']);
+            const rows = [['Cage', captureTask.code], ['Lokasi asal', captureTask.location || '—'], [captureTask.unit==='kg'?'Kg aktual':'Dus aktual', $('quantity').value+' '+(captureTask.unit||'dus')]];
+            if (captureTask.unit !== 'kg' && Number($('quantity').value) < captureTask.remaining) rows.push(['Gross sisa', $('gross').value+' kg']);
             $('capture-review-values').replaceChildren(...rows.map(([label,value]) => { const row=el('div'); row.append(el('dt',label), el('dd',value)); return row; }));
             showStep(2);
         },
@@ -244,7 +245,7 @@ export function init(root) {
             queue = events; featuredTask = featured; canStartTask = canStart; operatorTasks = tasks.filter(task=>task.own); operatorKnown=!!snapshot;
             $('hero-code').textContent = featured?.code || (tasks.length ? 'Belum ada tugas siap' : 'Tidak ada pengambilan');
             $('hero-room').textContent = featured?.location ? 'Lokasi '+featured.location : 'Peta tersimpan di PDA';
-            $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} dus rencana` : tasks.length ? tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason).length+' dikunci PDA lain · '+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru akan muncul setelah pick list diperbarui.';
+            $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} ${featured.unit||'dus'} rencana` : tasks.length ? tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason).length+' dikunci PDA lain · '+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru akan muncul setelah pick list diperbarui.';
             $('hero-status').textContent = own ? 'TUGAS SIAP DILANJUTKAN' : available ? 'TUGAS TERSEDIA' : 'PENGAMBILAN BARANG';
             $('hero-start').disabled = !featured || !canStart;
             $('hero-start').onclick = () => { if (featured) openTask(featured.id); };
@@ -253,7 +254,7 @@ export function init(root) {
             for (const item of [...events].sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
                 const card=el('article',undefined,'pd-event');card.dataset.eventId=item.event_id;
                 const heading=el('div',undefined,'pd-event-heading');heading.append(el('h3',item.code),el('span','Menunggu dikirim','pd-event-status'));
-                card.append(heading,el('p',item.event.kind==='issue'?'Laporan kendala · '+item.event.reason:'Pengambilan · '+item.event.quantity+' dus'));
+                card.append(heading,el('p',item.event.kind==='issue'?'Laporan kendala · '+item.event.reason:'Pengambilan · '+item.event.quantity+' '+(item.event.unit||'dus')));
                 card.append(el('p',new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}),'pd-event-time'));
                 if(item.error)card.append(el('p',item.error,'error'));
                 $('events').append(card);
@@ -295,7 +296,7 @@ export function init(root) {
             for (const task of tasks.filter(task => task.id !== featured?.id).slice(0, 3)) {
                 const row=el('button',undefined,'pd-next-row'); row.type='button';
                 const symbol=el('span',undefined,'pd-task-symbol');symbol.append(icon(task.claimed&&!task.own?'lock':'box'));
-                const info=el('span',undefined,'pd-task-info');info.append(el('strong',task.code),el('small',`${task.location || '—'} · ${task.planned} dus`));
+                const info=el('span',undefined,'pd-task-info');info.append(el('strong',task.code),el('small',`${task.location || '—'} · ${task.planned} ${task.unit||'dus'}`));
                 const tail=el('span',undefined,'pd-task-tail');tail.append(el('em',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?'PDA lain':'Tersedia'),icon('arrow'));
                 row.append(symbol,info,tail);row.dataset.startable=String(!task.block_reason&&(task.own||!task.claimed));row.dataset.own=String(task.own);row.onclick=()=>{if(!task.block_reason&&(task.own||!task.claimed))openTask(task.id);else showPane('tasks');};$('next-tasks').append(row);
             }

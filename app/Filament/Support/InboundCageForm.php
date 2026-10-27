@@ -48,7 +48,8 @@ class InboundCageForm
 
                     TextInput::make('jumlah_dus')
                         ->label('Jumlah Dus')
-                        ->numeric()->integer()->minValue(1)->required(),
+                        ->numeric()->integer()->minValue(1)->nullable()
+                        ->helperText('Kosongkan jika barang tanpa dus; stok dan pengambilan menggunakan kg.'),
 
                     TextInput::make('cage_asset_kode')
                         ->columnSpanFull()

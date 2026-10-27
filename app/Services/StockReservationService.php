@@ -65,4 +65,20 @@ class StockReservationService
         return $query->get(['id', 'cage_id', 'dus_rencana'])->groupBy('cage_id')
             ->map(fn ($picks) => (int) $picks->sum('dus_rencana'))->all();
     }
+
+    /** Same customer lock and current read as carton reservations. */
+    public function pendingKg(array $cageIds, ?int $exceptPickId = null, bool $lock = false): array
+    {
+        if ($cageIds === []) {
+            return [];
+        }
+        $query = Pick::query()->whereIn('cage_id', $cageIds)->whereNull('picked_at')
+            ->when($exceptPickId !== null, fn ($q) => $q->whereKeyNot($exceptPickId))->orderBy('id');
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        return $query->get(['id', 'cage_id', 'net_kg_rencana'])->groupBy('cage_id')
+            ->map(fn ($picks) => round((float) $picks->sum('net_kg_rencana'), 2))->all();
+    }
 }
