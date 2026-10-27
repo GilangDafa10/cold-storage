@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
-use App\Filament\Resources\InboundOrderResource;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\InboundOrder;
@@ -81,7 +80,7 @@ class Penimbangan extends Page implements HasForms
         // di halaman edit Inbound Order. Kondisi route membuat test komponen
         // legacy tetap dapat memverifikasi aturan form selama masa transisi.
         if (request()->routeIs('filament.*.pages.weighing')) {
-            $this->redirect(InboundOrderResource::getUrl('index'), navigate: true);
+            $this->redirect(InboundWork::getUrl(), navigate: true);
 
             return;
         }

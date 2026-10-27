@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CageAssetLabelController;
+use App\Http\Controllers\InboundCageLabelController;
 use App\Http\Controllers\InboundReceiptController;
 use App\Http\Controllers\InvoicePrintController;
 use App\Http\Controllers\LocationLabelController;
@@ -97,6 +98,7 @@ Route::get(
 )->middleware(Filament::getPanel('admin')->getMiddleware())->name('cold-storage.login');
 
 Route::prefix($basePath)->group(function () {
+    Route::middleware('auth')->get('/inbound-cages/{cage}/label', [InboundCageLabelController::class, 'show'])->name('inbound-cages.label');
     // Cetak Label Cage Asset (screen 11, revisi P0 Item 1 & 2, 2026-09-22)
     // — sekarang dipanggil dari App\Filament\Resources\CageAssetResource
     // (registrasi/reprint tunggal, atau generate massal), BUKAN lagi dari

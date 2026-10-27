@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Cage;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+class InboundIntakeService
+{
+    public function store(?int $orderId, array $data, User $user, string $token): Cage
+    {
+        abort_unless($user->is_active && $user->role?->canAccessBackOffice(), 403);
+        Gate::forUser($user)->authorize('create', InboundOrder::class);
+        Validator::make($data + ['intake_token' => $token], [
+            'customer_id' => ['required', 'integer', 'exists:customers,id'],
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'planned_location_id' => ['required', 'integer', 'exists:locations,id'],
+            'intake_token' => ['required', 'uuid'],
+            'supplier' => ['nullable', 'string', 'max:255'],
+            'container_no' => ['nullable', 'string', 'max:255'],
+            'asn_no' => ['nullable', 'string', 'max:255'],
+            'plugin_jam' => ['nullable', 'numeric', 'min:0'],
+            'overtime_jam' => ['nullable', 'numeric', 'min:0'],
+        ])->validate();
+        $customerId = (int) $data['customer_id'];
+        $payload = [];
+        foreach (['customer_id', 'product_id', 'planned_location_id', 'pricing_type_id', 'cage_asset_kode', 'gross_kg', 'tare_kg', 'tare_alasan', 'jumlah_dus', 'lot_no', 'expiry_date', 'stock_status', 'supplier', 'container_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $key) {
+            $payload[$key] = $data[$key] ?? null;
+        }
+        $hash = hash('sha256', json_encode([$orderId, $payload], JSON_THROW_ON_ERROR));
+
+        return app(StockReservationService::class)->run($customerId, function () use ($orderId, $data, $user, $token, $hash, $customerId): Cage {
+            if ($existing = Cage::where('intake_token', $token)->first()) {
+                if ((int) $existing->intake_user_id !== $user->id || ! hash_equals($existing->intake_payload_hash, $hash)) {
+                    throw ValidationException::withMessages(['cage_asset_kode' => 'Penerimaan sudah tersimpan dengan data berbeda. Periksa Data sebelum mengulang.']);
+                }
+
+                return $existing;
+            }
+            if ($orderId) {
+                $order = InboundOrder::lockForUpdate()->findOrFail($orderId);
+                Gate::forUser($user)->authorize('update', $order);
+                if ((int) $order->customer_id !== $customerId) {
+                    throw ValidationException::withMessages(['customer_id' => 'Pelanggan berbeda dari penerimaan ini. Mulai penerimaan baru.']);
+                }
+            } else {
+                // Serialize document numbering across customer locks as well.
+                Setting::whereKey(Setting::current()->id)->lockForUpdate()->firstOrFail();
+                $order = InboundOrder::create([
+                    'customer_id' => $customerId, 'tanggal' => today(), 'status' => 'draft',
+                    'supplier' => $data['supplier'] ?? null, 'container_no' => $data['container_no'] ?? null,
+                    'asn_no' => $data['asn_no'] ?? null,
+                    'plugin_jam' => $data['plugin_jam'] ?? 0, 'overtime_jam' => $data['overtime_jam'] ?? 0,
+                ]);
+                ActivityLogger::record('inbound.buat_order', 'inbound_orders', $order->id);
+            }
+            $destination = Location::whereKey($data['planned_location_id'])->lockForUpdate()->firstOrFail();
+            if ($destination->kolom === null || ! $destination->canReceive()) {
+                throw ValidationException::withMessages(['planned_location_id' => 'Lokasi tujuan penuh, diblokir, atau belum dipetakan. Pilih tujuan lain.']);
+            }
+            $cage = app(CreateInboundCage::class)->handle($order, $data);
+            $cage->update([
+                'planned_location_id' => $destination->id, 'planned_location_code' => $destination->kode,
+                'intake_token' => $token, 'intake_payload_hash' => $hash, 'intake_user_id' => $user->id,
+            ]);
+            ActivityLogger::record('inbound.tujuan', 'cages', $cage->id, ['location_code' => $destination->kode]);
+
+            return $cage;
+        });
+    }
+}

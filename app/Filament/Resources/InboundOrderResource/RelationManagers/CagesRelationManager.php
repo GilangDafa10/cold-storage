@@ -3,16 +3,13 @@
 namespace App\Filament\Resources\InboundOrderResource\RelationManagers;
 
 use App\CageStatus;
+use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\CageResource;
-use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
-use App\Filament\Support\InboundCageForm;
+use App\Filament\Resources\InboundOrderResource;
 use App\Models\Cage;
-use App\Services\CreateInboundCage;
 use App\Support\LocationCode;
 use Filament\Infolists\Infolist;
-use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Support\Enums\MaxWidth;
 use Filament\Tables;
 use Filament\Tables\Table;
 
@@ -93,33 +90,9 @@ class CagesRelationManager extends RelationManager
                     }),
             ])
             ->headerActions([
-                Tables\Actions\Action::make('tambahCage')
-                    ->label('Tambah Cage')
-                    ->icon('heroicon-o-plus')
-                    ->color('primary')
-                    ->slideOver()
-                    ->modalWidth(MaxWidth::TwoExtraLarge)
-                    ->stickyModalHeader()
-                    ->stickyModalFooter()
-                    ->extraModalWindowAttributes(['class' => 'wms-inbound-cage-drawer'])
-                    ->modalHeading('Tambah Cage')
-                    ->modalDescription(fn (): string => 'Inbound Order '.$this->getOwnerRecord()->no)
-                    ->modalSubmitActionLabel('Simpan Cage')
-                    ->form(fn (): array => InboundCageForm::schema($this->getOwnerRecord()))
-                    ->fillForm(fn (): array => [
-                        'pricing_type_id' => $this->getOwnerRecord()->customer?->default_pricing_type_id,
-                        'stock_status' => 'Normal',
-                    ])
-                    ->action(function (array $data): void {
-                        $cage = app(CreateInboundCage::class)->handle($this->getOwnerRecord(), $data);
-
-                        Notification::make()
-                            ->success()
-                            ->title('Cage berhasil dibuat')
-                            ->body("Cage {$cage->cageAsset->kode} siap dilanjutkan ke Konfirmasi Peletakan.")
-                            ->send();
-                        $this->dispatch('inbound-cages-updated')->to(ListInboundOrders::class);
-                    }),
+                Tables\Actions\Action::make('tambahCage')->label('Lanjutkan di Kerja')->icon('heroicon-o-plus')
+                    ->authorize(fn (): bool => InboundOrderResource::canEdit($this->getOwnerRecord()))
+                    ->url(fn (): string => InboundWork::getUrl(['order' => $this->getOwnerRecord()->id])),
             ])
             ->actions($this->inDrawer ? [] : $actions)
             ->bulkActions([]);

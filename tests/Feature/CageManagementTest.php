@@ -196,8 +196,8 @@ class CageManagementTest extends TestCase
 
     protected function makeCage(array $overrides = []): Cage
     {
-        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji']);
-        $product = $overrides['product'] ?? Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $customer = $overrides['customer'] ?? Customer::firstOrCreate(['nama' => 'PT Uji'], ['kode' => 'C'.rand(1000, 9999)]);
+        $product = $overrides['product'] ?? Product::firstOrCreate(['customer_id' => $customer->id, 'kode' => 'SKU1'], ['deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $pallet = PalletType::create(['nama' => 'Palet '.rand(1000, 9999), 'tare_kg' => 20]);
         $order = $overrides['inboundOrder'] ?? InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
 

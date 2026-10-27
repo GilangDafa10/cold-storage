@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\InboundOrderResource;
@@ -15,13 +16,13 @@ use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\UserRole;
 use Filament\Infolists\Components\ViewEntry;
-use Filament\Support\Enums\MaxWidth;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -37,15 +38,11 @@ class InboundPresentationTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
     }
 
-    public function test_home_shortcut_renders_the_existing_inbound_popup_with_the_list(): void
+    public function test_home_shortcut_and_old_popup_link_open_work(): void
     {
-        $this->get(Dashboard::getUrl())->assertOk()
-            ->assertSee(InboundOrderResource::getUrl('index', ['action' => 'create']), false);
-
+        $this->get(Dashboard::getUrl())->assertOk()->assertSee(InboundWork::getUrl(), false);
         Livewire::withQueryParams(['action' => 'create'])->test(ListInboundOrders::class)
-            ->assertActionMounted('create')
-            ->assertSee('Inbound Order baru')
-            ->assertSee('Simpan inbound');
+            ->assertRedirect(InboundWork::getUrl());
     }
 
     public function test_inbound_presentation_is_scoped_without_restyling_home(): void
@@ -66,33 +63,11 @@ class InboundPresentationTest extends TestCase
         $this->get(Dashboard::getUrl())->assertOk()->assertDontSee('wms-inbound-screen', false);
     }
 
-    public function test_grouped_order_form_keeps_the_original_state_and_redirect_to_weighing(): void
+    public function test_old_create_page_redirects_to_work_without_creating_empty_order(): void
     {
-        $customer = Customer::create(['kode' => 'UI', 'nama' => 'Pelanggan UI']);
-
-        Livewire::test(CreateInboundOrder::class)
-            ->assertSee('Informasi order')->assertSee('Layanan tambahan')
-            ->fillForm([
-                'customer_id' => $customer->id,
-                'supplier' => 'Supplier UI',
-                'tanggal' => '2026-10-15',
-                'container_no' => 'CONT-UI',
-                'asn_no' => 'ASN-UI',
-                'estimasi_jumlah' => 50,
-                'status' => 'draft',
-                'plugin_jam' => 2.5,
-                'overtime_jam' => 1.25,
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors()
-            ->assertRedirect(InboundOrderResource::getUrl('edit', ['record' => InboundOrder::firstOrFail()]));
-
-        $this->assertDatabaseHas('inbound_orders', [
-            'customer_id' => $customer->id,
-            'container_no' => 'CONT-UI',
-            'plugin_jam' => 2.5,
-            'overtime_jam' => 1.25,
-        ]);
+        $this->get(InboundOrderResource::getUrl('create'))->assertRedirect(InboundWork::getUrl());
+        Livewire::test(CreateInboundOrder::class)->assertRedirect(InboundWork::getUrl());
+        $this->assertDatabaseCount('inbound_orders', 0);
     }
 
     public function test_row_actions_move_into_the_detail_drawer(): void
@@ -123,17 +98,16 @@ class InboundPresentationTest extends TestCase
             'inbound_id' => $order->id, 'pallet_type_id' => $pallet->id, 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10,
             'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100, 'lot_no' => 'UI', 'status' => CageStatus::PENDING, 'tgl_masuk' => today()]);
 
-        Livewire::test(CagesRelationManager::class, ['ownerRecord' => $order, 'pageClass' => EditInboundOrder::class])
-            ->mountTableAction('tambahCage')
-            ->set('mountedTableActionsData.0.cage_asset_kode', 'UNKNOWN-CAGE')
-            ->assertHasErrors(['mountedTableActionsData.0.cage_asset_kode'])
+        Livewire::withQueryParams(['order' => $order->id])->test(InboundWork::class)
+            ->set('data.cage_asset_kode', 'UNKNOWN-CAGE')
+            ->assertHasErrors(['data.cage_asset_kode'])
             ->assertSee('Kode Cage tidak ditemukan di Master Data Cage Asset.')
-            ->set('mountedTableActionsData.0.cage_asset_kode', $occupied->kode)
-            ->assertHasErrors(['mountedTableActionsData.0.cage_asset_kode'])
+            ->set('data.cage_asset_kode', $occupied->kode)
+            ->assertHasErrors(['data.cage_asset_kode'])
             ->assertSee('sedang terisi')
-            ->set('mountedTableActionsData.0.cage_asset_kode', $available->kode)
+            ->set('data.cage_asset_kode', $available->kode)
             ->assertHasNoErrors()
-            ->assertSet('mountedTableActionsData.0.tare_kg', 20.0)
+            ->assertSet('data.tare_kg', 20.0)
             ->assertSee('Jenis Palet: Palet UI');
 
         $this->assertSame(1, Cage::count());
@@ -225,28 +199,23 @@ class InboundPresentationTest extends TestCase
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'UI', 'deskripsi' => 'Produk UI', 'uom' => 'dus']);
         $pallet = PalletType::create(['nama' => 'Palet UI', 'letter_prefix' => 'U', 'tare_kg' => 20]);
         $asset = CageAsset::create(['kode' => 'U-0001', 'barcode' => 'U-0001', 'pallet_type_id' => $pallet->id]);
-        $page = Livewire::test(CagesRelationManager::class, ['ownerRecord' => $order, 'pageClass' => EditInboundOrder::class, 'inDrawer' => true]);
-        $action = $page->instance()->getTable()->getHeaderActions()[0];
-
-        $this->assertTrue($action->isModalSlideOver());
-        $this->assertTrue($action->isModalFooterSticky());
-        $this->assertTrue($action->isModalHeaderSticky());
-        $this->assertSame(MaxWidth::TwoExtraLarge, $action->getModalWidth());
+        $location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 2, 'status' => 'normal']);
+        $page = Livewire::withQueryParams(['order' => $order->id])->test(InboundWork::class);
 
         $data = [
             'product_id' => $product->id, 'pricing_type_id' => null,
             'jumlah_dus' => 10, 'cage_asset_kode' => $asset->kode,
             'gross_kg' => 120, 'tare_kg' => 25, 'tare_alasan' => '',
-            'lot_no' => 'LOT-UI', 'stock_status' => 'Normal',
+            'lot_no' => 'LOT-UI', 'stock_status' => 'Normal', 'customer_id' => $customer->id, 'planned_location_id' => $location->id,
         ];
 
-        $page->callTableAction('tambahCage', data: $data)
-            ->assertHasTableActionErrors(['tare_alasan' => 'required'])
+        $page->fillForm($data)->call('save')
+            ->assertHasFormErrors(['tare_alasan' => 'required'])
             ->assertSee('Produk & cage')->assertSee('Lot & kondisi barang');
         $this->assertSame(0, Cage::count());
 
-        $page->callTableAction('tambahCage', data: array_replace($data, ['tare_alasan' => 'Hasil timbang aktual']))
-            ->assertHasNoTableActionErrors();
+        $page->fillForm(array_replace($data, ['tare_alasan' => 'Hasil timbang aktual']))->call('save')
+            ->assertHasNoFormErrors();
 
         $cage = Cage::firstOrFail();
         $this->assertSame('95.00', (string) $cage->net_kg);
@@ -258,7 +227,7 @@ class InboundPresentationTest extends TestCase
             ->assertHasNoTableActionErrors()->assertNoRedirect();
         $this->assertSame('proses', $order->fresh()->status);
 
-        $page->assertDispatched('inbound-cages-updated')
+        $page = Livewire::test(CagesRelationManager::class, ['ownerRecord' => $order, 'pageClass' => EditInboundOrder::class, 'inDrawer' => true])
             ->mountTableAction('recordDetails', $cage)->assertNoRedirect()->assertSee('Produk UI');
         $this->assertNull($page->instance()->getMountedTableAction()->getUrl());
         $page->unmountTableAction()->mountTableAction('cetakLabel', $cage)
@@ -276,24 +245,20 @@ class InboundPresentationTest extends TestCase
         Livewire::test(ListInboundOrders::class)->mountTableAction('detailInbound', $order)
             ->assertSeeHtml('data-cage-mode="preview"')
             ->assertDontSee('Tambah Cage')
-            ->assertTableActionHidden('tambahCage');
+            ->assertSee('Lanjutkan di Kerja');
         $this->assertSame(0, Cage::count());
     }
 
-    public function test_add_cage_from_edit_drawer_saves_and_returns_to_edit(): void
+    public function test_existing_order_continues_on_work_without_another_cage_popup(): void
     {
         $customer = Customer::create(['kode' => 'NESTED', 'nama' => 'Pelanggan Edit']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
-        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'EDIT-SKU', 'deskripsi' => 'Produk Edit', 'uom' => 'dus']);
-        $pallet = PalletType::create(['nama' => 'Edit Palet', 'letter_prefix' => 'E', 'tare_kg' => 20]);
-        $asset = CageAsset::create(['kode' => 'E-0001', 'barcode' => 'E-0001', 'pallet_type_id' => $pallet->id]);
-        Livewire::test(ListInboundOrders::class)
-            ->mountTableAction(['detailInbound', 'edit', 'tambahCage'], $order)
-            ->assertTableActionMounted(['detailInbound', 'edit', 'tambahCage'])
-            ->setTableActionData(['product_id' => $product->id, 'cage_asset_kode' => $asset->kode, 'jumlah_dus' => 25, 'gross_kg' => 270, 'tare_kg' => 20, 'lot_no' => 'EDIT-LOT', 'stock_status' => 'Normal'])
-            ->callMountedTableAction()->assertHasNoTableActionErrors()
-            ->assertTableActionMounted(['detailInbound', 'edit'])->assertSee('E-0001');
-        $this->assertSame(1, $order->cages()->count());
-        $this->assertSame('250.00', (string) $order->cages()->first()->net_kg);
+        $page = Livewire::test(ListInboundOrders::class)->mountTableAction('detailInbound', $order)
+            ->assertSee('Lanjutkan di Kerja');
+        $action = $page->instance()->getTable()->getAction('tambahCage')->record($order);
+        $this->assertSame(InboundWork::getUrl(['order' => $order->id]), $action->getUrl());
+        Livewire::withQueryParams(['order' => $order->id])->test(InboundWork::class)
+            ->assertSet('orderId', $order->id)->assertSet('data.customer_id', $customer->id);
+        $this->assertSame(0, Cage::count());
     }
 }

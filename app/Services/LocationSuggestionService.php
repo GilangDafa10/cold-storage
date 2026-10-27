@@ -24,6 +24,9 @@ class LocationSuggestionService
 {
     public function suggest(Cage $cage): ?Location
     {
+        if ($cage->planned_location_id) {
+            return $cage->plannedLocation;
+        }
         $groupedChambers = Cage::query()
             ->where('customer_id', $cage->customer_id)
             ->where('product_id', $cage->product_id)
@@ -59,6 +62,7 @@ class LocationSuggestionService
             // normal/blocked — lokasi blocked (rusak/maintenance) tetap
             // dikecualikan dari saran, sama seperti sebelumnya.
             ->where('status', '!=', 'blocked')
+            ->hasRoom()
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
             ->naturalOrder();
@@ -79,21 +83,22 @@ class LocationSuggestionService
      *
      * @return Collection<int, Location>
      */
-    public function availableLocations(?string $kamar = null)
+    public function availableLocations(?string $kamar = null, ?int $exceptCageId = null)
     {
         return Location::query()
             ->where('status', '!=', 'blocked')
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
-            ->hasRoom()
+            ->hasRoom($exceptCageId)
             ->when(filled($kamar), fn (Builder $q) => $q->where('chamber', $kamar))
             ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
+            ->withCount(['pendingInboundCages as inbound_reservations_count' => fn ($q) => $q->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))])
             ->naturalOrder()
             ->get();
     }
 
     /** Daftar kamar (chamber) yang masih punya lokasi tersedia, urutan natural. */
-    public function availableChambers(): array
+    public function availableChambers(?int $exceptCageId = null): array
     {
-        return $this->availableLocations()->pluck('chamber')->unique()->values()->all();
+        return $this->availableLocations(exceptCageId: $exceptCageId)->pluck('chamber')->unique()->values()->all();
     }
 }

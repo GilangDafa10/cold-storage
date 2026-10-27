@@ -2,23 +2,21 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\InboundOrderResource\Pages;
 use App\Filament\Resources\InboundOrderResource\RelationManagers;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Filament\Support\GuardedDelete;
-use App\Filament\Support\InboundCageForm;
 use App\Filament\Support\OrderDateCorrectionFields;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Setting;
-use App\Services\CreateInboundCage;
 use Filament\Actions\StaticAction;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Infolists\Components\Section;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -180,19 +178,9 @@ class InboundOrderResource extends Resource
             ->successNotificationTitle('Inbound order berhasil diperbarui')
             ->databaseTransaction();
         $addCage = Tables\Actions\Action::make('tambahCage')
-            ->label('Tambah Cage')->icon('heroicon-o-plus')
-            ->visible(fn ($livewire): bool => in_array('edit', $livewire->mountedTableActions ?? [], true))
+            ->label('Lanjutkan di Kerja')->icon('heroicon-o-arrow-right')
             ->authorize(fn (InboundOrder $record): bool => static::canEdit($record))
-            ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
-            ->extraModalWindowAttributes(['class' => 'wms-inbound-cage-drawer'])
-            ->modalHeading('Tambah Cage')->modalSubmitActionLabel('Simpan Cage')
-            ->form(fn (InboundOrder $record): array => InboundCageForm::schema($record))
-            ->fillForm(fn (InboundOrder $record): array => ['pricing_type_id' => $record->customer?->default_pricing_type_id, 'stock_status' => 'Normal'])
-            ->action(function (array $data, InboundOrder $record, $livewire): void {
-                $cage = app(CreateInboundCage::class)->handle($record, $data);
-                Notification::make()->success()->title('Cage '.$cage->cage_id.' berhasil ditambahkan')->send();
-                $livewire->dispatch('inbound-cages-updated');
-            });
+            ->url(fn (InboundOrder $record): string => InboundWork::getUrl(['order' => $record->id]));
         $edit->registerModalActions([$addCage]);
         $print = Tables\Actions\Action::make('cetakTandaTerima')
             ->label('Cetak Tanda Terima')->icon('heroicon-o-printer')->color('warning')->button()
@@ -317,7 +305,7 @@ class InboundOrderResource extends Resource
                     ->stickyModalFooter()
                     ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-inbound-hybrid'])
                     ->modalCancelAction(false)
-                    ->extraModalFooterActions([$print, $edit, $delete])
+                    ->extraModalFooterActions([$addCage, $print, $edit, $delete])
                     ->infolist(static::detailSchema()),
             ])
             ->bulkActions([

@@ -4,26 +4,21 @@
     $role = auth()->user()?->role;
     $canAccessBackOffice = $role?->canAccessBackOffice() ?? false;
     $canScanPutaway = $role?->canScanPutaway() ?? false;
-    $tabCount = ($canAccessBackOffice ? 1 : 0) + ($canScanPutaway ? 1 : 0);
+    $tabCount = $canAccessBackOffice ? 2 : ($canScanPutaway ? 1 : 0);
 @endphp
 
 <nav data-testid="inbound-tabs" class="wms-inbound-nav kent-module-navigation" aria-label="Navigasi inbound" style="--inbound-tab-count: {{ max(1, $tabCount) }};">
     <x-filament::tabs contained>
         @if ($canAccessBackOffice)
-            <x-filament::tabs.item
-                tag="a"
-                :href="\App\Filament\Resources\InboundOrderResource::getUrl('index')"
-                :active="$active === 'orders'"
-                :aria-selected="$active === 'orders' ? 'true' : 'false'"
-                :aria-current="$active === 'orders' ? 'page' : null"
-                wire:navigate
-            >
-                <span class="wms-tab-desktop">Inbound Order &amp; Penimbangan</span>
-                <span class="wms-tab-mobile">Order &amp; Timbang</span>
-            </x-filament::tabs.item>
+            <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\InboundWork::getUrl()"
+                :active="$active === 'work'" :aria-selected="$active === 'work' ? 'true' : 'false'"
+                :aria-current="$active === 'work' ? 'page' : null" wire:navigate>Kerja</x-filament::tabs.item>
+            <x-filament::tabs.item tag="a" :href="\App\Filament\Resources\InboundOrderResource::getUrl('index')"
+                :active="$active === 'orders'" :aria-selected="$active === 'orders' ? 'true' : 'false'"
+                :aria-current="$active === 'orders' ? 'page' : null" wire:navigate>Data</x-filament::tabs.item>
         @endif
 
-        @if ($canScanPutaway)
+        @if ($canScanPutaway && ! $canAccessBackOffice)
             <x-filament::tabs.item
                 tag="a"
                 :href="\App\Filament\Pages\ScanPutaway::getUrl()"

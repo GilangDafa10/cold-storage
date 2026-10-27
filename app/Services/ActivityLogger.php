@@ -62,6 +62,7 @@ class ActivityLogger
             'user.master_permission' => 'Ubah Izin Tambah Pelanggan / SKU',
             'inbound.buat_order' => 'Buat Inbound Order',
             'inbound.buat_cage' => 'Buat Cage',
+            'inbound.tujuan' => 'Tetapkan Lokasi Tujuan Inbound',
             'cage.update' => 'Ubah Cage',
             'cage.delete' => 'Hapus Cage',
             'putaway.scan' => 'Konfirmasi Peletakan',

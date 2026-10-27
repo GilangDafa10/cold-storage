@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\InboundHub;
+use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\MoveCage;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
@@ -24,7 +25,7 @@ class InboundNavigationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_gets_one_inbound_sidebar_item_that_opens_orders(): void
+    public function test_admin_gets_one_inbound_sidebar_item_that_opens_work(): void
     {
         $this->actingAs(User::factory()->admin()->create());
 
@@ -33,7 +34,7 @@ class InboundNavigationTest extends TestCase
 
         $this->assertCount(1, $items);
         $this->assertSame('Inbound', $items->first()->getLabel());
-        $this->assertSame(InboundOrderResource::getUrl('index'), $items->first()->getUrl());
+        $this->assertSame(InboundWork::getUrl(), $items->first()->getUrl());
     }
 
     public function test_forklift_driver_gets_one_inbound_sidebar_item_that_opens_putaway(): void
@@ -48,14 +49,14 @@ class InboundNavigationTest extends TestCase
         $this->assertSame(ScanPutaway::getUrl(), $items->first()->getUrl());
     }
 
-    public function test_admin_sees_only_order_and_putaway_tabs_inside_inbound(): void
+    public function test_admin_sees_work_and_data_tabs_inside_inbound(): void
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        foreach ([ListInboundOrders::class, ScanPutaway::class] as $page) {
+        foreach ([ListInboundOrders::class, InboundWork::class] as $page) {
             Livewire::test($page)
-                ->assertSee('Inbound Order & Penimbangan')
-                ->assertSee('Konfirmasi Peletakan')
+                ->assertSee('Kerja')->assertSee('Data')
+                ->assertDontSee('Konfirmasi Peletakan')
                 ->assertDontSee('Daftar Cage')
                 ->assertDontSee('data-testid="warehouse-tabs"', false);
         }
@@ -88,7 +89,7 @@ class InboundNavigationTest extends TestCase
     public function test_hub_redirects_each_role_to_its_allowed_landing_page(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $this->get(InboundHub::getUrl())->assertRedirect(InboundOrderResource::getUrl('index'));
+        $this->get(InboundHub::getUrl())->assertRedirect(InboundWork::getUrl());
 
         auth()->logout();
         $this->actingAs(User::factory()->forkliftDriver()->create());
@@ -100,8 +101,8 @@ class InboundNavigationTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => $role]));
         $urls = [
+            'work' => InboundWork::getUrl(),
             'orders' => InboundOrderResource::getUrl('index'),
-            'putaway' => ScanPutaway::getUrl(),
         ];
 
         $response = $this->get($urls[$active])->assertOk();
@@ -113,7 +114,7 @@ class InboundNavigationTest extends TestCase
     {
         $cases = [];
         foreach ([UserRole::ADMIN, UserRole::SUPERVISOR] as $role) {
-            foreach (['orders', 'putaway'] as $active) {
+            foreach (['orders', 'work'] as $active) {
                 $cases[$role->value.' '.$active] = [$role, $active];
             }
         }
@@ -129,6 +130,7 @@ class InboundNavigationTest extends TestCase
         $response = $this->get($url)->assertOk();
         $this->assertInboundTabStates($response->getContent(), [$url], $url);
         $this->get(InboundOrderResource::getUrl('index'))->assertForbidden();
+        $this->get(InboundWork::getUrl())->assertForbidden();
         $this->get(CageResource::getUrl('index'))->assertForbidden();
     }
 
@@ -136,7 +138,7 @@ class InboundNavigationTest extends TestCase
     {
         $this->actingAs(User::factory()->gateSecurity()->create());
 
-        foreach ([InboundHub::getUrl(), InboundOrderResource::getUrl('index'), ScanPutaway::getUrl(), CageResource::getUrl('index'), RoomMap::getUrl(), MoveCage::getUrl()] as $url) {
+        foreach ([InboundWork::getUrl(), InboundHub::getUrl(), InboundOrderResource::getUrl('index'), ScanPutaway::getUrl(), CageResource::getUrl('index'), RoomMap::getUrl(), MoveCage::getUrl()] as $url) {
             $this->get($url)->assertForbidden();
         }
     }

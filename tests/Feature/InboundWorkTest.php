@@ -1,0 +1,265 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\CageStatus;
+use App\Filament\Pages\InboundWork;
+use App\Filament\Resources\CageResource\Pages\ListCages;
+use App\Livewire\Pda\Putaway;
+use App\Models\ActivityLog;
+use App\Models\Cage;
+use App\Models\CageAsset;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\StockMovement;
+use App\Models\User;
+use App\Services\FloorLocationService;
+use App\Services\InboundIntakeService;
+use App\Services\LocationSuggestionService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class InboundWorkTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $supervisor;
+
+    private Customer $customer;
+
+    private Product $product;
+
+    private PalletType $pallet;
+
+    private Location $destination;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->supervisor = User::factory()->supervisor()->create();
+        $this->actingAs($this->supervisor);
+        $this->customer = Customer::create(['kode' => 'WORK', 'nama' => 'PT Penerimaan Terpadu']);
+        $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU-WORK', 'deskripsi' => 'Ikan Curah', 'uom' => 'kg']);
+        $this->pallet = PalletType::create(['nama' => 'Palet Kerja', 'tare_kg' => 20]);
+        $this->destination = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 2, 'status' => 'normal']);
+    }
+
+    private function data(string $code = 'W-0001', array $extra = []): array
+    {
+        CageAsset::firstOrCreate(['kode' => $code], ['barcode' => $code, 'pallet_type_id' => $this->pallet->id]);
+
+        return array_merge(['customer_id' => $this->customer->id, 'product_id' => $this->product->id,
+            'cage_asset_kode' => $code, 'gross_kg' => 320, 'jumlah_dus' => null, 'lot_no' => 'LOT-WORK',
+            'stock_status' => 'Normal', 'planned_location_id' => $this->destination->id], $extra);
+    }
+
+    public function test_save_creates_order_cage_and_destination_without_claiming_physical_placement(): void
+    {
+        $data = $this->data();
+        $token = (string) Str::uuid();
+        $service = app(InboundIntakeService::class);
+        $cage = $service->store(null, $data, $this->supervisor, $token);
+        $this->assertSame($cage->id, $service->store(null, $data, $this->supervisor, $token)->id);
+        $this->assertSame(1, InboundOrder::count());
+        $this->assertSame(1, Cage::count());
+        $this->assertSame(1, StockMovement::where('tipe', 'IN')->count());
+        $this->assertSame($this->destination->id, $cage->planned_location_id);
+        $this->assertSame('1-01-01', $cage->planned_location_code);
+        $this->assertNull($cage->location_id);
+        $this->assertSame(CageStatus::PENDING, $cage->status);
+        $this->assertSame(0, $this->destination->occupyingCages()->count());
+        $this->assertSame(1, $this->destination->pendingInboundCages()->count());
+        $this->assertNull($cage->jumlah_dus_awal);
+        $this->assertSame('300.00', $cage->net_kg);
+    }
+
+    public function test_reused_token_with_changed_payload_is_rejected(): void
+    {
+        $data = $this->data();
+        $token = (string) Str::uuid();
+        app(InboundIntakeService::class)->store(null, $data, $this->supervisor, $token);
+        try {
+            app(InboundIntakeService::class)->store(null, array_merge($data, ['gross_kg' => 400]), $this->supervisor, $token);
+            $this->fail('Changed replay accepted');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('cage_asset_kode', $error->errors());
+        }
+        $this->assertSame(1, Cage::count());
+    }
+
+    public function test_destination_reservation_prevents_overbooking_and_failed_save_rolls_back_order(): void
+    {
+        $this->destination->update(['kapasitas' => 1]);
+        app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
+        $this->assertFalse($this->destination->fresh()->canReceive());
+        $this->assertCount(0, app(LocationSuggestionService::class)->availableLocations());
+        try {
+            app(InboundIntakeService::class)->store(null, $this->data('W-0002'), $this->supervisor, (string) Str::uuid());
+            $this->fail('Reserved slot was overbooked');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('planned_location_id', $error->errors());
+        }
+        $this->assertSame(1, InboundOrder::count());
+        $this->assertSame(1, Cage::count());
+    }
+
+    public function test_one_screen_repeats_cages_in_same_order_and_retains_customer_product(): void
+    {
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data())->call('save')
+            ->assertHasNoFormErrors()->assertSet('data.customer_id', $this->customer->id)
+            ->assertSet('data.product_id', $this->product->id)->assertSet('data.cage_asset_kode', null)
+            ->assertDispatched('inbound-label-requested');
+        $orderId = $page->get('orderId');
+        $page->fillForm($this->data('W-0002'))->call('save')->assertHasNoFormErrors()->assertSet('orderId', $orderId);
+        $this->assertSame(1, InboundOrder::count());
+        $this->assertSame(2, Cage::count());
+        $this->assertSame(0, $this->destination->occupyingCages()->count());
+    }
+
+    public function test_quick_add_customer_preserves_draft_and_selects_created_customer(): void
+    {
+        $page = Livewire::test(InboundWork::class)->set('data.gross_kg', 320)
+            ->callFormComponentAction('customer_id', 'createOption', data: ['search' => 'Boga Baru', 'nama' => 'PT Boga Baru', 'kode' => null])
+            ->assertHasNoFormErrors()->assertSet('data.gross_kg', 320);
+        $created = Customer::where('nama', 'PT Boga Baru')->firstOrFail();
+        $page->assertSet('data.customer_id', $created->id);
+        $this->assertStringStartsWith('CUS-', $created->kode);
+    }
+
+    public function test_quick_add_sku_uses_selected_owner_and_preserves_draft(): void
+    {
+        $page = Livewire::test(InboundWork::class)->fillForm(['customer_id' => $this->customer->id])->set('data.gross_kg', 320)
+            ->callFormComponentAction('product_id', 'createOption', data: ['search' => 'IKAN-BARU', 'kode' => 'IKAN-BARU', 'deskripsi' => 'Ikan Segar', 'uom' => 'kg'])
+            ->assertHasNoFormErrors()->assertSet('data.gross_kg', 320);
+        $product = Product::where('kode', 'IKAN-BARU')->firstOrFail();
+        $this->assertSame($this->customer->id, $product->customer_id);
+        $this->assertNull($product->berat_per_dus);
+        $page->assertSet('data.product_id', $product->id);
+    }
+
+    public function test_duplicate_quick_add_displays_field_error_and_preserves_draft(): void
+    {
+        Livewire::test(InboundWork::class)->set('data.gross_kg', 320)
+            ->callFormComponentAction('customer_id', 'createOption', data: ['search' => 'PT. Penerimaan', 'nama' => 'PT. Penerimaan Terpadu'])
+            ->assertHasFormComponentActionErrors(['nama'])->assertSet('data.gross_kg', 320);
+        $this->assertSame(1, Customer::count());
+    }
+
+    public function test_work_preserves_order_services_and_restores_next_cage_draft(): void
+    {
+        $data = $this->data(extra: ['plugin_jam' => 2.5, 'overtime_jam' => 1.25, 'supplier' => 'Supplier Kerja']);
+        Livewire::test(InboundWork::class)->fillForm($data)->call('save')->assertHasNoFormErrors();
+        $order = InboundOrder::sole();
+        $this->assertSame('2.50', $order->plugin_jam);
+        $this->assertSame('1.25', $order->overtime_jam);
+        $this->assertSame('Supplier Kerja', $order->supplier);
+        Livewire::test(InboundWork::class)->assertSet('orderId', $order->id)
+            ->assertSet('data.customer_id', $this->customer->id)->assertSet('data.plugin_jam', 2.5)
+            ->assertSet('data.cage_asset_kode', null);
+    }
+
+    public function test_invalid_intake_stays_on_work_page_without_empty_order(): void
+    {
+        Livewire::test(InboundWork::class)->fillForm($this->data(extra: ['gross_kg' => 10]))
+            ->call('save')->assertHasFormErrors(['tare_kg'])->assertSet('orderId', null);
+        $this->assertSame(0, InboundOrder::count());
+        $this->assertSame(0, Cage::count());
+    }
+
+    public function test_regular_admin_cannot_bypass_quick_add_method(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::test(InboundWork::class)->call('createCustomer', ['search' => 'Nama Baru', 'nama' => 'PT Baru'])->assertForbidden();
+        $this->assertSame(1, Customer::count());
+    }
+
+    public function test_search_is_required_before_quick_add(): void
+    {
+        Livewire::test(InboundWork::class)
+            ->callFormComponentAction('customer_id', 'createOption', data: ['search' => '', 'nama' => 'PT Belum Dicari'])
+            ->assertHasFormComponentActionErrors(['search' => 'required']);
+        $this->assertSame(1, Customer::count());
+    }
+
+    public function test_driver_confirms_label_destination_with_one_scan_and_ok(): void
+    {
+        $this->destination->update(['kapasitas' => 1]);
+        $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        Livewire::test(Putaway::class)->call('scan', $cage->barcode)->assertSet('step', 'confirm')
+            ->assertSet('scannedLocationId', $this->destination->id)->assertSee('OK')->call('savePutaway')->assertSet('status', 'success');
+        $this->assertSame(CageStatus::STORED, $cage->fresh()->status);
+        $this->assertSame($this->destination->id, $cage->fresh()->location_id);
+        $this->assertSame(1, $cage->fresh()->stack_position);
+        $this->assertSame(0, $this->destination->pendingInboundCages()->count());
+    }
+
+    public function test_different_actual_location_requires_reason_and_releases_planned_capacity(): void
+    {
+        $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
+        $actual = Location::create(['kode' => '2-01-01', 'chamber' => '2', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 2, 'status' => 'normal']);
+        try {
+            app(FloorLocationService::class)->place($cage->id, $actual->id, $this->supervisor);
+            $this->fail('Changed placement without reason accepted');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('reason', $error->errors());
+        }
+        $placed = app(FloorLocationService::class)->place($cage->id, $actual->id, $this->supervisor, 'Lokasi berbeda di lapangan');
+        $this->assertSame($actual->id, $placed->location_id);
+        $this->assertSame('1-01-01', $placed->planned_location_code);
+        $this->assertSame(0, $this->destination->committedCageCount());
+    }
+
+    public function test_label_contains_destination_permanent_barcode_and_initial_weight_after_partial(): void
+    {
+        $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
+        $cage->update(['net_kg' => 100, 'gross_kg' => 120]);
+        $url = route('inbound-cages.label', $cage);
+        $this->get($url)->assertOk()->assertSee('1-01-01')->assertSee('W-0001')->assertSee('300.00 kg')->assertSee('Tanpa dus');
+        $this->get($url.'?download=1')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame(1, Cage::count());
+        $this->assertSame(1, StockMovement::count());
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $this->get($url)->assertForbidden();
+    }
+
+    public function test_blocked_label_destination_requires_actual_selection_and_reason_on_pda(): void
+    {
+        $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
+        $actual = Location::create(['kode' => '2-01-01', 'chamber' => '2', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 2, 'status' => 'normal']);
+        $this->destination->update(['status' => 'blocked']);
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $page = Livewire::test(Putaway::class)->call('scan', $cage->barcode)->assertSet('step', 'location')
+            ->call('pickLocation', $actual->id)->assertSet('step', 'confirm')
+            ->call('savePutaway')->assertSet('status', 'error');
+        $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
+        $page->set('reason', 'lokasi_penuh')->call('savePutaway')->assertSet('status', 'success');
+        $this->assertSame($actual->id, $cage->fresh()->location_id);
+        $page->call('scan', $cage->barcode)->assertSet('status', 'error');
+        $this->assertSame(1, ActivityLog::where('aksi', 'putaway.scan')->count());
+    }
+
+    public function test_reprint_from_existing_cage_drawer_retains_inbound_destination(): void
+    {
+        $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
+        Livewire::test(ListCages::class)
+            ->mountTableAction('cetakLabel', $cage)->assertSee('1-01-01')->assertSee('Lokasi tujuan')
+            ->assertSee(route('inbound-cages.label', ['cage' => $cage, 'download' => 1]), false);
+        $this->assertSame(1, StockMovement::count());
+    }
+
+    public function test_operators_cannot_open_admin_work_page(): void
+    {
+        foreach (['forklift_driver', 'gate_security'] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]));
+            $this->get(InboundWork::getUrl())->assertForbidden();
+        }
+    }
+}

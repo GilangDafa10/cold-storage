@@ -17,13 +17,13 @@ class Location extends Model
             if (! $location->isDirty('kapasitas')) {
                 return;
             }
-            $occupied = $location->exists ? $location->occupyingCages()->count() : 0;
+            $occupied = $location->exists ? $location->committedCageCount() : 0;
             validator(['kapasitas' => $location->getAttributes()['kapasitas'] ?? null], [
                 'kapasitas' => ['nullable', 'integer', 'min:'.max(1, $occupied)],
             ], [
                 'kapasitas.integer' => 'Kapasitas harus berupa jumlah cage bulat.',
                 'kapasitas.min' => $occupied > 0
-                    ? "Kapasitas tidak boleh kurang dari {$occupied} cage yang sedang menempati lokasi ini."
+                    ? "Kapasitas tidak boleh kurang dari {$occupied} cage yang menempati atau menunggu peletakan di lokasi ini."
                     : 'Kapasitas minimal 1 cage.',
             ])->validate();
         });
@@ -123,11 +123,12 @@ class Location extends Model
     }
 
     /** Lokasi yang masih bisa menerima cage: tanpa batas ATAU jumlah < kapasitas. */
-    public function scopeHasRoom($query): void
+    public function scopeHasRoom($query, ?int $exceptCageId = null): void
     {
-        $query->where(function ($q) {
+        $pending = "(select count(*) from cages where cages.planned_location_id = locations.id and cages.status = 'PENDING'".($exceptCageId ? ' and cages.id <> ?' : '').')';
+        $query->where(function ($q) use ($pending, $exceptCageId) {
             $q->whereNull('locations.kapasitas')
-                ->orWhereRaw(self::occupiedSql().' < locations.kapasitas');
+                ->orWhereRaw(self::occupiedSql().' + '.$pending.' < locations.kapasitas', $exceptCageId ? [$exceptCageId] : []);
         });
     }
 
@@ -153,6 +154,22 @@ class Location extends Model
     public function occupyingCages(): HasMany
     {
         return $this->cages()->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL]);
+    }
+
+    public function pendingInboundCages(): HasMany
+    {
+        return $this->hasMany(Cage::class, 'planned_location_id')->where('status', CageStatus::PENDING);
+    }
+
+    public function committedCageCount(?int $exceptCageId = null): int
+    {
+        return $this->occupyingCages()->count() + $this->pendingInboundCages()
+            ->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))->count();
+    }
+
+    public function canReceive(?int $exceptCageId = null): bool
+    {
+        return $this->status !== 'blocked' && ! $this->isFull($this->committedCageCount($exceptCageId));
     }
 
     /**

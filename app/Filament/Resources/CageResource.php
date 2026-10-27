@@ -410,18 +410,21 @@ class CageResource extends Resource
             ->modalSubmitAction(false)->modalCancelActionLabel('Kembali')
             ->modalFooterActions(fn ($action, Cage $record): array => [
                 StaticAction::make('unduhLabel')->label('Unduh PDF')->button()->color('gray')
-                    ->icon('heroicon-o-arrow-down-tray')->url(route('cage-assets.label', ['cageAsset' => $record->cage_asset_id, 'download' => 1]))
+                    ->icon('heroicon-o-arrow-down-tray')->url($record->intake_token ? route('inbound-cages.label', ['cage' => $record, 'download' => 1]) : route('cage-assets.label', ['cageAsset' => $record->cage_asset_id, 'download' => 1]))
                     ->extraAttributes(['download' => '']),
                 StaticAction::make('printLabel')->label('Cetak')->button()->icon('heroicon-o-printer')
                     ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()'),
                 $action->getModalCancelAction(),
             ])
             ->modalContent(fn (Cage $record) => view('filament.inbound.document-preview', [
-                'documentUrl' => route('cage-assets.label', $record->cage_asset_id),
+                'documentUrl' => $record->intake_token ? route('inbound-cages.label', $record) : route('cage-assets.label', $record->cage_asset_id),
                 'documentTitle' => 'Label Cage '.$record->cage_id,
                 'footerControls' => true,
                 'identityWarning' => CompanyIdentityWarning::isIncomplete(),
-                'documentHtml' => view('pdf.label-cage-asset', [
+                'documentHtml' => $record->intake_token ? view('inbound.cage-label', [
+                    'cage' => Cage::withInboundWeight()->with(['product', 'customer', 'plannedLocation', 'cageAsset'])->findOrFail($record->id),
+                    'barcodeDataUri' => app(BarcodeService::class)->toSvgDataUri($record->barcode),
+                ])->render() : view('pdf.label-cage-asset', [
                     'assets' => collect([$record->cageAsset->load('palletType')]),
                     'barcodeDataUri' => fn ($asset) => app(BarcodeService::class)->toSvgDataUri($asset->barcode),
                 ])->render(),

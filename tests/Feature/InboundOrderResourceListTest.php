@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
-use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\User;
@@ -23,96 +23,23 @@ class InboundOrderResourceListTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_create_opens_a_centered_modal_with_visible_additional_services(): void
+    public function test_data_links_admin_and_supervisor_to_work_without_empty_order(): void
     {
-        $this->actingAs(User::factory()->admin()->create());
-
-        $page = Livewire::test(ListInboundOrders::class)
-            ->assertActionHasLabel('create', 'Inbound Order')
-            ->assertActionHasIcon('create', 'heroicon-o-plus')
-            ->mountAction('create')
-            ->assertActionMounted('create')
-            ->assertSee('Inbound Order baru')
-            ->assertSee('Layanan tambahan')
-            ->assertSee('Plug In (jam)')
-            ->assertSee('Overtime (jam)');
-
-        $action = $page->instance()->getMountedAction();
-        $this->assertNull($action->getUrl());
-        $this->assertFalse($action->isModalSlideOver());
-        $this->assertFalse($action->canCreateAnother());
-        $sections = $page->instance()->getMountedActionForm()->getComponents();
-        $this->assertFalse($sections[1]->isCollapsible());
-        $this->assertFalse($sections[1]->isCollapsed());
-        $this->assertDatabaseCount('inbound_orders', 0);
-    }
-
-    public function test_admin_and_supervisor_can_save_from_the_modal_without_leaving_the_list(): void
-    {
-        $customer = Customer::create(['kode' => 'MODAL', 'nama' => 'Pelanggan Modal']);
-
         foreach ([UserRole::ADMIN, UserRole::SUPERVISOR] as $role) {
-            $user = User::factory()->create(['role' => $role]);
-            $this->actingAs($user);
-
-            $page = Livewire::test(ListInboundOrders::class)
-                ->callAction('create', data: [
-                    'customer_id' => $customer->id,
-                    'supplier' => 'Supplier '.$role->value,
-                    'tanggal' => '2026-10-21',
-                    'container_no' => 'CONT-MODAL',
-                    'asn_no' => 'ASN-MODAL',
-                    'estimasi_jumlah' => 25,
-                    'status' => 'draft',
-                    'plugin_jam' => 2.5,
-                    'overtime_jam' => 1.25,
-                ])
-                ->assertHasNoActionErrors()
-                ->assertActionNotMounted('create')
-                ->assertNoRedirect();
-
-            $order = InboundOrder::where('supplier', 'Supplier '.$role->value)->sole();
-            $page->assertCanSeeTableRecords([$order]);
-            $this->assertMatchesRegularExpression('/^IN-\d{6}-\d{4}$/', $order->no);
-            $this->assertSame($customer->id, $order->customer_id);
-            $this->assertSame('2026-10-21', $order->tanggal->toDateString());
-            $this->assertSame('CONT-MODAL', $order->container_no);
-            $this->assertSame('ASN-MODAL', $order->asn_no);
-            $this->assertSame(25, $order->estimasi_jumlah);
-            $this->assertSame('draft', $order->status);
-            $this->assertSame('2.50', $order->plugin_jam);
-            $this->assertSame('1.25', $order->overtime_jam);
-            $log = ActivityLog::where('aksi', 'inbound.buat_order')->where('record_id', $order->id)->sole();
-            $this->assertSame('inbound_orders', $log->tabel);
-            $this->assertSame($user->id, $log->user_id);
+            $this->actingAs(User::factory()->create(['role' => $role]));
+            $page = Livewire::test(ListInboundOrders::class)->assertActionHasLabel('create', 'Input Inbound')
+                ->assertSee(InboundWork::getUrl(), false);
+            $this->assertSame(InboundWork::getUrl(), $page->instance()->getAction('create')->getUrl());
         }
-
-        $this->assertDatabaseCount('inbound_orders', 2);
-        $this->assertSame(2, InboundOrder::distinct()->count('no'));
+        $this->assertDatabaseCount('inbound_orders', 0);
     }
 
-    public function test_modal_validation_keeps_the_form_open_without_creating_an_order(): void
+    public function test_old_create_shortcut_redirects_to_work_without_creating_an_order(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-
-        Livewire::test(ListInboundOrders::class)
-            ->callAction('create', data: [
-                'customer_id' => null,
-                'tanggal' => null,
-                'plugin_jam' => -1,
-                'overtime_jam' => -1,
-            ])
-            ->assertHasActionErrors([
-                'customer_id' => 'required',
-                'tanggal' => 'required',
-                'plugin_jam' => 'min',
-                'overtime_jam' => 'min',
-            ])
-            ->assertActionMounted('create')
-            ->assertNoRedirect();
-
+        Livewire::withQueryParams(['action' => 'create'])->test(ListInboundOrders::class)
+            ->assertRedirect(InboundWork::getUrl());
         $this->assertDatabaseCount('inbound_orders', 0);
-        $this->assertSame(0, ActivityLog::where('aksi', 'inbound.buat_order')->count());
     }
 
     public function test_search_date_and_status_tabs_combine_and_reset_together(): void

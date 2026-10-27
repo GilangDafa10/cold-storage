@@ -9,7 +9,7 @@
             <div class="wms-dashboard-period" role="group" aria-label="Periode dashboard">{{ $this->filtersForm }}</div>
             <div class="kent-dashboard-links">
                 @if (\App\Filament\Resources\InboundOrderResource::canCreate())
-                    <x-filament::button tag="a" :href="\App\Filament\Resources\InboundOrderResource::getUrl('index', ['action' => 'create'])" icon="heroicon-o-plus" wire:navigate>Buat inbound</x-filament::button>
+                    <x-filament::button tag="a" :href="\App\Filament\Pages\InboundWork::getUrl()" icon="heroicon-o-plus" wire:navigate>Buat inbound</x-filament::button>
                 @endif
             </div>
         </div>

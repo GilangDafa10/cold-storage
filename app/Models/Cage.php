@@ -51,6 +51,11 @@ class Cage extends Model
         'lot_no',
         'expiry_date',
         'location_id',
+        'planned_location_id',
+        'planned_location_code',
+        'intake_token',
+        'intake_payload_hash',
+        'intake_user_id',
         'status',
         'stock_status',
         'tgl_masuk',
@@ -135,6 +140,11 @@ class Cage extends Model
     public function location(): BelongsTo
     {
         return $this->belongsTo(Location::class);
+    }
+
+    public function plannedLocation(): BelongsTo
+    {
+        return $this->belongsTo(Location::class, 'planned_location_id');
     }
 
     /**

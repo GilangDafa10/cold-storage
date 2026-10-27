@@ -56,7 +56,7 @@ class ScanPutaway extends Page
 
     public function getSubheading(): string
     {
-        return 'Pindai cage, lalu pindai atau pilih lokasi tujuan penyimpanan.';
+        return 'Pindai cage, periksa lokasi pada label, lalu konfirmasi peletakan.';
     }
 
     /**
@@ -119,7 +119,7 @@ class ScanPutaway extends Page
     public function pendingCages(): Collection
     {
         return Cage::where('status', CageStatus::PENDING)
-            ->with(['product', 'customer'])
+            ->with(['product', 'customer', 'plannedLocation'])
             ->orderBy('tgl_masuk')
             ->limit(20)
             ->get()
@@ -156,7 +156,7 @@ class ScanPutaway extends Page
             return collect();
         }
 
-        $locations = app(LocationSuggestionService::class)->availableLocations($this->kamarFilter);
+        $locations = app(LocationSuggestionService::class)->availableLocations($this->kamarFilter, $this->scannedCageId);
 
         return $locations->sortBy(fn (Location $l) => $l->id === $this->suggestedLocationId ? 0 : 1)->values();
     }
@@ -164,7 +164,7 @@ class ScanPutaway extends Page
     #[Computed]
     public function availableChambers(): array
     {
-        return app(LocationSuggestionService::class)->availableChambers();
+        return app(LocationSuggestionService::class)->availableChambers($this->scannedCageId);
     }
 
     public function setKamarFilter(?string $kamar): void
@@ -260,6 +260,14 @@ class ScanPutaway extends Page
         unset($this->availableLocations);
         $this->step = 'location';
 
+        if ($cage->planned_location_id && $suggestion && $suggestion->canReceive($cage->id)) {
+            $this->scannedLocationId = $suggestion->id;
+            $this->step = 'confirm';
+            $this->feedback('success', 'Lokasi pada label: '.$suggestion->kode.'. Jika sesuai, tekan OK.');
+
+            return;
+        }
+
         $suggestionText = $suggestion ? "Lokasi disarankan: {$suggestion->kode}." : 'Tidak ada lokasi kosong tersedia — hubungi admin.';
         $this->feedback('success', "Cage {$cage->cage_id} ({$cage->product->kode}) ditemukan. {$suggestionText} Pindai atau pilih lokasi.");
     }
@@ -284,8 +292,8 @@ class ScanPutaway extends Page
 
         $occupied = $location->occupyingCages()->count();
 
-        if ($location->isFull($occupied)) {
-            $this->feedback('error', "Lokasi {$location->kode} sudah penuh ({$occupied}/{$location->kapasitas}).");
+        if (! $location->canReceive($this->scannedCageId)) {
+            $this->feedback('error', "Lokasi {$location->kode} sudah penuh atau slotnya dipesan untuk peletakan lain.");
 
             return;
         }
@@ -366,7 +374,7 @@ class ScanPutaway extends Page
         $this->scannedLocationId = null;
         $this->reason = null;
         $this->kamarFilter = null;
-        unset($this->scannedCage, $this->suggestedLocation, $this->scannedLocation, $this->availableLocations);
+        unset($this->scannedCage, $this->suggestedLocation, $this->scannedLocation, $this->availableLocations, $this->availableChambers);
 
         if (! $keepMessage) {
             $this->status = 'idle';

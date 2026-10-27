@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\CageResource\Pages\ViewCage;
@@ -96,8 +97,8 @@ class CageResourceTest extends TestCase
 
     protected function makeCage(array $overrides = []): Cage
     {
-        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji']);
-        $product = $overrides['product'] ?? Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
+        $customer = $overrides['customer'] ?? Customer::firstOrCreate(['nama' => 'PT Uji'], ['kode' => 'C'.rand(1000, 9999)]);
+        $product = $overrides['product'] ?? Product::firstOrCreate(['customer_id' => $customer->id, 'kode' => 'SKU1'], ['deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $pallet = PalletType::create(['nama' => 'Palet '.rand(1000, 9999), 'tare_kg' => 20]);
         $order = $overrides['inboundOrder'] ?? InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
 
@@ -285,10 +286,9 @@ class CageResourceTest extends TestCase
         $pallet = PalletType::create(['nama' => 'Palet Workspace', 'letter_prefix' => 'W', 'tare_kg' => 20]);
         $asset = CageAsset::create(['kode' => 'W-0001', 'barcode' => 'W-0001', 'pallet_type_id' => $pallet->id]);
 
-        Livewire::test(CagesRelationManager::class, [
-            'ownerRecord' => $order,
-            'pageClass' => EditInboundOrder::class,
-        ])->callTableAction('tambahCage', data: [
+        $location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 2, 'status' => 'normal']);
+        Livewire::withQueryParams(['order' => $order->id])->test(InboundWork::class)->fillForm([
+            'customer_id' => $customer->id, 'planned_location_id' => $location->id,
             'product_id' => $product->id,
             'pricing_type_id' => null,
             'jumlah_dus' => 12,
@@ -298,7 +298,7 @@ class CageResourceTest extends TestCase
             'lot_no' => 'LOT-W',
             'expiry_date' => null,
             'stock_status' => 'Normal',
-        ])->assertHasNoTableActionErrors();
+        ])->call('save')->assertHasNoFormErrors();
 
         $cage = Cage::whereBelongsTo($order, 'inboundOrder')->firstOrFail();
         $this->assertSame($asset->id, $cage->cage_asset_id);

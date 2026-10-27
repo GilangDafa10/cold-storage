@@ -17,7 +17,7 @@ use Filament\Forms\Get;
 class InboundCageForm
 {
     /** @return array<int, mixed> */
-    public static function schema(InboundOrder $order): array
+    public static function schema(InboundOrder $order, bool $includeProduct = true): array
     {
         $order->loadMissing('customer');
 
@@ -26,16 +26,18 @@ class InboundCageForm
                 ->description('Pilih isi cage dan pindai identitas aset permanen.')
                 ->columns(['default' => 1, 'sm' => 2])
                 ->schema([
-                    Select::make('product_id')
-                        ->columnSpanFull()
-                        ->label('SKU / Produk')
-                        ->options(fn () => Product::query()
-                            ->where('customer_id', $order->customer_id)
-                            ->get()
-                            ->mapWithKeys(fn (Product $product) => [$product->id => "{$product->kode} — {$product->deskripsi}"]))
-                        ->searchable()
-                        ->required()
-                        ->helperText('Hanya menampilkan SKU milik customer order ini.'),
+                    ...($includeProduct ? [
+                        Select::make('product_id')
+                            ->columnSpanFull()
+                            ->label('SKU / Produk')
+                            ->options(fn () => Product::query()
+                                ->where('customer_id', $order->customer_id)
+                                ->get()
+                                ->mapWithKeys(fn (Product $product) => [$product->id => "{$product->kode} — {$product->deskripsi}"]))
+                            ->searchable()
+                            ->required()
+                            ->helperText('Hanya menampilkan SKU milik customer order ini.'),
+                    ] : []),
 
                     Select::make('pricing_type_id')
                         ->label('Jenis Tarif Penyimpanan')

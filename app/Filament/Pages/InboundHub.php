@@ -41,7 +41,7 @@ class InboundHub extends Page
     public static function getNavigationUrl(): string
     {
         if (auth()->user()?->role?->canAccessBackOffice()) {
-            return InboundOrderResource::getUrl('index');
+            return InboundWork::getUrl();
         }
 
         return ScanPutaway::getUrl();
@@ -59,6 +59,7 @@ class InboundHub extends Page
                     static::getRouteName(),
                     InboundOrderResource::getRouteBaseName().'.*',
                     ScanPutaway::getRouteName(),
+                    InboundWork::getRouteName(),
                 ))
                 ->sort(static::getNavigationSort())
                 ->url(static::getNavigationUrl()),
