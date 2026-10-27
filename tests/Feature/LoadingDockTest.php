@@ -92,6 +92,28 @@ class LoadingDockTest extends TestCase
         $this->assertSame(10, $this->cage->fresh()->jumlah_dus_sisa);
     }
 
+    public function test_carton_loading_rejects_fractional_quantity_and_wrong_unit_without_deducting_stock(): void
+    {
+        [$pick, $event] = $this->task(4);
+        foreach ([['quantity' => 1.5], ['unit' => 'kg']] as $invalid) {
+            $payload = array_replace($event, ['gross_remaining' => 80], $invalid);
+            $this->postJson(url('cold-storage/pda/api/sync'), $payload + ['pick_id' => $pick->id])->assertStatus(422);
+            $this->assertNull($pick->fresh()->picked_at);
+            $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
+            $this->assertSame('100.00', $this->cage->fresh()->net_kg);
+        }
+    }
+
+    public function test_weight_loading_rejects_carton_unit_without_deducting_stock(): void
+    {
+        $this->cage->update(['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);
+        [$pick, $event] = $this->task(40, 'kg');
+        $this->postJson(url('cold-storage/pda/api/sync'), array_replace($event, ['unit' => 'dus']) + ['pick_id' => $pick->id])->assertStatus(422);
+        $this->assertNull($pick->fresh()->picked_at);
+        $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
+        $this->assertSame('100.00', $this->cage->fresh()->net_kg);
+    }
+
     public function test_partial_cartons_reweigh_and_exit_preserve_original_balance_identity_and_location(): void
     {
         [$pick,$event] = $this->task(4);

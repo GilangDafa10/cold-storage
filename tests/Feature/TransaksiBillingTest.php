@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
-use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
+use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\PricingTypeResource\Pages\CreatePricingType;
 use App\Filament\Resources\RateCardResource\Pages\CreateRateCard;
 use App\Models\Cage;
@@ -12,6 +12,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
+use App\Models\Location;
 use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\PalletType;
@@ -376,9 +377,15 @@ class TransaksiBillingTest extends TestCase
 
     public function test_inbound_order_form_saves_decimal_hours(): void
     {
-        Livewire::test(CreateInboundOrder::class)
-            ->fillForm(['customer_id' => $this->customer->id, 'tanggal' => '2026-06-01', 'plugin_jam' => 2.5, 'overtime_jam' => 0.75])
-            ->call('create')
+        $pallet = PalletType::create(['nama' => 'Palet Jam', 'tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'H-0001', 'barcode' => 'H-0001', 'pallet_type_id' => $pallet->id]);
+        $location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 12, 'status' => 'normal']);
+        Livewire::test(InboundWork::class)
+            ->fillForm(['customer_id' => $this->customer->id, 'product_id' => $this->product->id,
+                'cage_asset_kode' => $asset->kode, 'gross_kg' => 120, 'jumlah_dus' => 1,
+                'lot_no' => 'LOT-JAM', 'stock_status' => 'Normal', 'planned_location_id' => $location->id,
+                'plugin_jam' => 2.5, 'overtime_jam' => 0.75])
+            ->call('save')
             ->assertHasNoFormErrors();
 
         $o = InboundOrder::firstOrFail();
