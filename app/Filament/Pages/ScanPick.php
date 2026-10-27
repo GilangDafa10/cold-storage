@@ -66,6 +66,11 @@ class ScanPick extends Page
 
     protected static string $view = 'filament.pages.scan-pick';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return false;
+    }
+
     public function getSubheading(): string
     {
         return 'Pindai cage dan konfirmasikan jumlah barang yang diambil sesuai pick list.';
@@ -285,6 +290,13 @@ class ScanPick extends Page
         if ($this->outboundOrderId !== $pick->outbound_id) {
             $this->outboundOrderId = $pick->outbound_id;
             unset($this->pendingPicks);
+        }
+
+        if ($pick->outboundOrder->dock_finalization) {
+            $this->feedback('error', 'Outbound ini menggunakan satu scan loading dock melalui PDA Forklift.');
+            $this->resetFlow(keepMessage: true);
+
+            return;
         }
 
         $orderNo = $pick->outboundOrder->no ?? $this->outboundOrder?->no;

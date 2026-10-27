@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\GuardsOrderDateCorrections;
+use App\Services\FifoService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +35,9 @@ class OutboundOrder extends Model
             }
         });
         static::deleting(function (OutboundOrder $order) {
+            if ($order->dock_finalization && $order->picks()->whereNull('picked_at')->where(fn ($q) => $q->whereNotNull('pda_device_id')->orWhereHas('issues', fn ($q) => $q->whereNull('resolved_at')))->exists()) {
+                throw ValidationException::withMessages(['data.lines' => 'Tugas masih dikunci ke PDA atau memiliki kendala. Selesaikan penanganan sebelum menghapus outbound.']);
+            }
             if ($order->hasConfirmedPicks()) {
                 throw ValidationException::withMessages(['data.lines' => self::STOCK_LOCK_MESSAGE]);
             }
@@ -60,6 +64,10 @@ class OutboundOrder extends Model
 
     protected $fillable = [
         'no',
+        'dock_finalization',
+        'dispatch_token',
+        'dispatch_payload_hash',
+        'dispatch_user_id',
         'customer_id',
         'tanggal',
         'date_correction_reason',
@@ -76,6 +84,7 @@ class OutboundOrder extends Model
     {
         return [
             'tanggal' => 'date',
+            'dock_finalization' => 'boolean',
             'plugin_jam' => 'decimal:2',
             'overtime_jam' => 'decimal:2',
         ];
@@ -108,6 +117,22 @@ class OutboundOrder extends Model
      * pada data lama tidak menggantikan konfirmasi keluar yang belum tercatat.
      * Dipanggil setelah pick dan gate-out untuk menjaga status order konsisten.
      */
+    public function hasRemainingDemand(): bool
+    {
+        foreach ($this->lines()->with(['product', 'picks'])->get() as $line) {
+            $weight = ($this->dock_finalization && in_array($line->uom, ['kg', 'ton'], true))
+                || $line->picks->contains(fn ($pick) => $pick->isWeightOnly());
+            $target = $weight ? round((float) $line->qty_diminta * ($line->uom === 'ton' ? 1000 : 1), 2)
+                : app(FifoService::class)->targetDus($line->product, (float) $line->qty_diminta, $line->uom);
+            $actual = $line->picks->whereNotNull('gateout_at')->sum($weight ? 'net_kg_keluar' : 'dus_aktual');
+            if (round((float) $actual, 2) < $target) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function syncStatusFromPicks(): void
     {
         if ($this->picks()->doesntExist()) {
@@ -123,7 +148,7 @@ class OutboundOrder extends Model
             })
             ->exists();
 
-        $newStatus = $hasIncomplete ? 'proses' : 'selesai';
+        $newStatus = $hasIncomplete || ($this->dock_finalization && $this->hasRemainingDemand()) ? 'proses' : 'selesai';
 
         if ($this->status !== $newStatus) {
             $this->update(['status' => $newStatus]);

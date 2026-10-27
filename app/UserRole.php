@@ -2,6 +2,9 @@
 
 namespace App;
 
+use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\ScanGateOut;
+
 /**
  * Empat role per prd.md §4 — jangan tambah nilai baru tanpa persetujuan.
  * Matriks akses persis mengikuti prd.md §4 & system-flow.md §8:
@@ -50,8 +53,8 @@ enum UserRole: string
     {
         return match ($this) {
             self::FORKLIFT_DRIVER => route('pda.workspace'),
-            self::GATE_SECURITY => \App\Filament\Pages\ScanGateOut::getUrl(),
-            default => \App\Filament\Pages\Dashboard::getUrl(),
+            self::GATE_SECURITY => ScanGateOut::getUrl(),
+            default => Dashboard::getUrl(),
         };
     }
 
@@ -108,8 +111,13 @@ enum UserRole: string
         return in_array($this, [self::ADMIN, self::SUPERVISOR, self::FORKLIFT_DRIVER], true);
     }
 
+    public function canViewGateOut(): bool
+    {
+        return $this->canAccessBackOffice() || $this === self::GATE_SECURITY;
+    }
+
     public function canScanGateOut(): bool
     {
-        return in_array($this, [self::ADMIN, self::SUPERVISOR, self::GATE_SECURITY], true);
+        return $this->canAccessBackOffice();
     }
 }

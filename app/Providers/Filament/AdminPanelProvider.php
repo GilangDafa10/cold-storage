@@ -7,6 +7,7 @@ use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use App\Http\Middleware\RedirectRecordPagesToDrawers;
 use App\Http\Middleware\TrackUserActivity;
+use App\UserRole;
 use Filament\Enums\ThemeMode;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
@@ -199,7 +200,9 @@ class AdminPanelProvider extends PanelProvider
             // di panel. Lapis ketiga dari bug test-dev-a.md #12 (queue
             // worker tidak jalan -> tabel notifications hilang -> panel
             // tidak render notifikasinya sama sekali).
-            ->databaseNotifications()
+            // Gate uses a responsive monitoring shell; avoid resuming a hidden
+            // lazy notification placeholder twice when the viewport changes.
+            ->databaseNotifications(isLazy: fn (): bool => auth()->user()?->role !== UserRole::GATE_SECURITY)
             // Review #1 T-3 (2026-08-31): Dashboard dulu tampil widget
             // bawaan Filament (kartu "Welcome" + kartu branding
             // "filament v3.3.54" berlink Documentation/GitHub) -- branding

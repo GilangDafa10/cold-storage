@@ -23,6 +23,7 @@
 .wms-outbound-meta dt { font-size: var(--wms-text-sm); color: var(--wms-muted); margin-bottom: 0.375rem; }
 .wms-outbound-meta dd { margin: 0; color: var(--wms-text-strong); font-size: var(--wms-text-md); font-weight: 600; overflow-wrap: anywhere; }
 .wms-outbound-notice { padding: var(--wms-space-4); border: 1px solid var(--wms-warning-border); border-radius: var(--wms-radius-md); background: var(--wms-warning-surface); color: var(--wms-warning-ink); font-size: var(--wms-text-base); line-height: 1.7; }
+.wms-dispatch-success { padding: var(--wms-space-4); border: 1px solid var(--wms-line); border-radius: var(--wms-radius-md); background: var(--wms-selected-soft); color: var(--wms-ink); line-height: 1.7; }
 .wms-outbound-error { padding: var(--wms-space-4); border: 1px solid var(--wms-danger-soft); border-radius: var(--wms-radius-md); color: var(--wms-danger); background: var(--wms-panel); font-size: var(--wms-text-base); line-height: 1.7; }
 .wms-outbound-empty { padding: 2rem var(--wms-space-4); display: grid; justify-items: center; gap: var(--wms-space-3); text-align: center; border: 1px dashed var(--wms-control-border); border-radius: var(--wms-radius-md); background: var(--wms-surface-muted); }
 .wms-outbound-empty svg { width: 2rem; height: 2rem; color: var(--wms-icon); }
@@ -220,3 +221,31 @@ body .kent-pick-compact-drawer .fi-modal-footer-actions>.fi-btn { flex:1 1 auto;
 .kent-pick-queue-head { text-align:center; }
 .kent-pick-queue-row :is(.kent-pick-order,.kent-pick-qty,.kent-pick-dus,.kent-pick-row-status) { text-align:center; }
 body .fi-layout .kent-report-cage-code .fi-ta-text-item-label { color:var(--wms-brand); font-weight:700; }
+
+/* One-screen dispatch and read-only Gate monitoring. */
+.wms-dispatch-save { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; padding:18px 24px; border-radius:var(--wms-radius-panel); background:var(--wms-panel); }
+.wms-dispatch-save>span,.wms-dispatch-task>p { color:var(--wms-muted); font-size:var(--wms-text-sm); }
+.wms-dispatch-document { color:var(--wms-brand); font-weight:600; }
+.wms-dispatch-tasks,.wms-gate-monitor-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.wms-dispatch-task,.wms-gate-monitor-card { min-width:0; padding:20px; border:1px solid var(--wms-line); border-radius:var(--wms-radius-panel); background:var(--wms-panel); text-align:left; overflow-wrap:anywhere; }
+.wms-dispatch-task>p,.wms-gate-monitor-card>p { margin-top:8px; }
+.wms-dispatch-task dl,.wms-gate-monitor-card dl,.wms-gate-monitor-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0; }
+.wms-dispatch-task dt,.wms-gate-monitor-card dt,.wms-gate-monitor-detail dt { font-size:var(--wms-text-sm); color:var(--wms-muted); margin-bottom:4px; }
+.wms-gate-monitor-tabs { display:flex; gap:8px; flex-wrap:wrap; padding:8px; border-radius:var(--wms-radius-panel); background:var(--wms-surface-muted); }
+.wms-gate-monitor-tabs button { padding:12px 16px; border-radius:var(--wms-radius-control); color:var(--wms-muted); font-weight:600; }
+.wms-gate-monitor-tabs button.is-active { background:var(--wms-brand); color:white; }
+.wms-gate-monitor-tabs b { margin-left:6px; }
+.wms-gate-monitor-search { display:grid; gap:8px; color:var(--wms-muted); font-size:var(--wms-text-sm); }
+.wms-gate-monitor-search input { width:100%; min-width:0; padding:14px 16px; border:1px solid var(--wms-line); border-radius:var(--wms-radius-control); background:var(--wms-panel); color:var(--wms-ink); }
+.wms-gate-monitor-card>p { color:var(--wms-muted); }
+.wms-gate-monitor-card:focus-visible { outline:2px solid var(--wms-brand); outline-offset:3px; }
+@media(max-width:767px) {
+ .wms-dispatch-tasks,.wms-gate-monitor-list { grid-template-columns:minmax(0,1fr); }
+ .wms-dispatch-save { align-items:stretch; flex-direction:column; padding:16px; }
+ .wms-gate-monitor { padding:0 16px 24px; }
+ .wms-gate-monitor .wms-gate-header { margin:0 -16px; }
+ .wms-gate-monitor .wms-gate-mobile-heading { padding:0; }
+ .wms-gate-monitor-tabs button { padding:10px 12px; font-size:12px; }
+}
+
+.wms-gate-workspace.wms-gate-monitor { gap:16px; }

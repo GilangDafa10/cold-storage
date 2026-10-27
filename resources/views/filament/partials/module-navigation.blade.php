@@ -15,6 +15,7 @@
         $order = ['Outbound Order', 'Pick List', 'Konfirmasi Pengambilan', 'Konfirmasi Keluar Gudang'];
         $links = $links->sortBy(fn ($link) => array_search($link['label'], $order));
     }
+    if ($groupLabel === 'Outbound') $module = null;
     if ($groupLabel === 'Pengaturan') {
         $order = ['Pengaturan', 'Users'];
         $links = $links->sortBy(fn ($link) => array_search($link['label'], $order));

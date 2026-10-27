@@ -87,6 +87,9 @@ class PickOverrideService
 
                 $freshPick->update([
                     'cage_id' => $candidate->id,
+                    ...(! $freshPick->isWeightOnly() && $freshPick->net_kg_rencana !== null ? [
+                        'net_kg_rencana' => round((float) $candidate->net_kg * $freshPick->dus_rencana / $candidate->jumlah_dus_sisa, 2),
+                    ] : []),
                     'alasan_override' => $reason,
                     'fifo_selection_reason' => 'Override manual: '.$reason,
                     ...app(FifoGroupingService::class)->snapshot($candidate),

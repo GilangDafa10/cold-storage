@@ -4,13 +4,11 @@ namespace App\Filament\Resources\OutboundOrderResource\Pages;
 
 use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Concerns\OpensRecordDrawers;
+use App\Filament\Pages\OutboundWork;
 use App\Filament\Resources\OutboundOrderResource;
 use App\Filament\Support\DrawerEdit;
-use App\Models\OutboundOrder;
-use App\Services\ActivityLogger;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
-use Filament\Support\Enums\Alignment;
 use Filament\Tables;
 
 class ListOutboundOrders extends ListRecords
@@ -29,24 +27,19 @@ class ListOutboundOrders extends ListRecords
         return 'Kelola permintaan pengiriman, alokasi cage, dan tindak lanjut pengambilan barang.';
     }
 
-    protected function getHeaderActions(): array
+    public function mount(): void
     {
-        return [
-            Actions\CreateAction::make()->label('Outbound Order')->icon('heroicon-o-plus')
-                ->modalHeading('Outbound Order baru')->modalDescription(null)
-                ->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
-                ->extraModalWindowAttributes(['class' => 'kent-inbound-create-modal kent-outbound-create-modal'])
-                ->modalSubmitActionLabel('Simpan outbound')->modalFooterActionsAlignment(Alignment::End)
-                ->createAnother(false)->databaseTransaction()
-                ->successNotificationTitle('Outbound order berhasil dibuat')
-                ->after(fn (OutboundOrder $record) => ActivityLogger::record('outbound.buat_order', 'outbound_orders', $record->id)),
-        ];
+        parent::mount();
+        if ($this->defaultAction === 'create') {
+            $this->defaultAction = null;
+            $this->redirect(OutboundWork::getUrl(), navigate: true);
+        }
     }
 
-    protected function configureCreateAction(Actions\CreateAction|Tables\Actions\CreateAction $action): void
+    protected function getHeaderActions(): array
     {
-        parent::configureCreateAction($action);
-        $action->url(null)->slideOver(false);
+        return [Actions\Action::make('create')->label('Input Outbound')->icon('heroicon-o-plus')
+            ->url(OutboundWork::getUrl())->authorize(fn () => OutboundOrderResource::canCreate())];
     }
 
     protected function configureEditAction(Tables\Actions\EditAction $action): void

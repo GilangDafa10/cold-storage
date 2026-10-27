@@ -41,19 +41,19 @@
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->cage->cage_id }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->outboundLine->product->kode }} — {{ $pick->outboundLine->product->deskripsi }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->cage->lot_no }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $pick->dus_aktual }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $pick->dus_aktual ?? '—' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($pick->net_kg_keluar, 2) }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="5" style="border: 1px solid #ccc; padding: 4px; text-align: center;">Belum ada pengambilan barang yang dikonfirmasi untuk order ini.</td>
+                    <td colspan="5" style="border: 1px solid #ccc; padding: 4px; text-align: center;">{{ $order->dock_finalization ? 'Pratinjau: belum ada finalisasi muat dan keluar untuk order ini.' : 'Belum ada pengambilan barang yang dikonfirmasi untuk order ini.' }}</td>
                 </tr>
             @endforelse
         </tbody>
         <tfoot>
             <tr style="font-weight: bold;">
                 <td colspan="3" style="border: 1px solid #999; padding: 4px; text-align: right;">Total</td>
-                <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ $order->picks->sum('dus_aktual') }}</td>
+                <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ $order->picks->whereNotNull('dus_aktual')->isEmpty() ? '—' : $order->picks->sum('dus_aktual') }}</td>
                 <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ number_format($order->picks->sum('net_kg_keluar'), 2) }}</td>
             </tr>
         </tfoot>

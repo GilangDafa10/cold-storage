@@ -7,7 +7,7 @@ use App\Models\Pick;
 use App\Models\PickIssue;
 use App\Models\User;
 use App\UserRole;
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -25,7 +25,7 @@ class PdaPickService
             'timezone' => config('app.timezone'),
             'offline_window_minutes' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960)),
             'tasks' => Pick::whereNull('picked_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
-                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'latestIssue'])->orderBy('id')->get()
+                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'latestIssue', 'outboundOrder'])->orderBy('id')->get()
                 ->map(fn (Pick $pick) => $this->task($pick, $user, $device))->all(),
             'locations' => Location::with(['occupyingCages.cageAsset', 'occupyingCages.product'])->naturalOrder()->get()
                 ->map(fn (Location $location) => [
@@ -48,7 +48,8 @@ class PdaPickService
         return [
             'id' => $pick->id, 'code' => $pick->cage->cage_id, 'barcode' => $pick->cage->barcode,
             'sku' => $pick->cage->product?->kode, 'location' => $pick->cage->location?->kode,
-            'level' => $pick->cage->stack_position, 'planned' => $pick->plannedQuantity(), 'unit' => $pick->quantityUnit(),
+            'level' => $pick->cage->stack_position, 'finalization' => $pick->outboundOrder->dock_finalization ? 'dock_exit' : 'pick_only', 'planned' => $pick->plannedQuantity(), 'unit' => $pick->quantityUnit(),
+            'estimated_kg' => ! $pick->isWeightOnly() && $pick->net_kg_rencana !== null ? (float) $pick->net_kg_rencana : null,
             'remaining' => $pick->isWeightOnly() ? (float) $pick->cage->net_kg : (int) $pick->cage->jumlah_dus_sisa, 'net' => (float) $pick->cage->net_kg,
             'tare' => (float) $pick->cage->tare_kg, 'expiry' => $pick->cage->expiry_date?->toDateString(),
             'block_reason' => $issuePending ? 'Kendala menunggu penanganan Admin.' : app(StockEligibilityService::class)->pickBlockReason($pick->cage),
@@ -177,7 +178,15 @@ class PdaPickService
                     : (float) $quantity !== (float) (int) $quantity)) {
                 $this->reject('Jumlah atau satuan kiriman tidak sesuai dengan tugas.');
             }
+            $dock = (bool) $fresh->outboundOrder->dock_finalization;
+            if (! $dock && isset($event['operation'])) {
+                $this->reject('Tugas lama menggunakan alur pengambilan sebelumnya. Perbarui daftar tugas.');
+            }
+            if ($dock && (($event['operation'] ?? null) !== 'dock_exit' || ! filled($event['barcode'] ?? null))) {
+                $this->reject('Tugas ini harus difinalisasi dengan scan cage di loading dock. Perbarui tugas PDA.');
+            }
             $hash = hash('sha256', json_encode([
+                ...($dock ? [$event['operation'], $event['barcode']] : []),
                 $event['event_id'], $event['device_id'], $event['claim_token'], $event['occurred_at'],
                 ($fresh->isWeightOnly() ? [$event['unit'] ?? null, (float) $event['quantity']] : (int) $event['quantity']), isset($event['gross_remaining']) ? (float) $event['gross_remaining'] : null,
             ], JSON_THROW_ON_ERROR));
@@ -201,8 +210,16 @@ class PdaPickService
             if ($at->lt($fresh->pda_claimed_at) || $at->gt(now()->addSeconds(5))) {
                 $this->reject('Waktu pengambilan di luar rentang waktu server. Hubungi Supervisor.');
             }
+            if ($dock) {
+                if ($at->isFuture()) {
+                    $at = now();
+                }
+                $at = $at->copy()->startOfSecond();
+            }
             $context = ['device_id' => $event['device_id'], 'claim_token' => $event['claim_token'], 'occurred_at' => $at];
-            if ($fresh->isWeightOnly()) {
+            if ($dock) {
+                $result = app(LoadingDockService::class)->execute($fresh, $event['barcode'], $fresh->isWeightOnly() ? null : (int) $event['quantity'], isset($event['gross_remaining']) ? (float) $event['gross_remaining'] : null, $fresh->isWeightOnly() ? (float) $event['quantity'] : null, $user, $at, $context);
+            } elseif ($fresh->isWeightOnly()) {
                 if (($event['unit'] ?? null) !== 'kg' || filled($event['gross_remaining'] ?? null)) {
                     $this->reject('Tugas tanpa dus harus dikirim dalam kg aktual keluar.');
                 }
@@ -223,14 +240,14 @@ class PdaPickService
     {
         $cage = $pick->cage;
 
-        return hash('sha256', json_encode([$pick->cage_id, ($pick->isWeightOnly() ? ['kg', (string) $pick->net_kg_rencana] : $pick->dus_rencana), $cage->jumlah_dus_sisa, (string) $cage->net_kg,
+        return hash('sha256', json_encode([...($pick->outboundOrder->dock_finalization ? ['dock_exit'] : []), $pick->cage_id, ($pick->isWeightOnly() ? ['kg', (string) $pick->net_kg_rencana] : ($pick->net_kg_rencana !== null ? ['dus', $pick->dus_rencana, (string) $pick->net_kg_rencana] : $pick->dus_rencana)), $cage->jumlah_dus_sisa, (string) $cage->net_kg,
             (string) $cage->tare_kg, $cage->location_id, $cage->stack_position, $cage->status->value, $cage->stock_status, $cage->expiry_date?->toDateString()], JSON_THROW_ON_ERROR));
     }
 
     private function receipt(Pick $pick): array
     {
         return ['event_id' => $pick->pda_event_id, 'pick_id' => $pick->id, 'quantity' => $pick->actualQuantity(), 'unit' => $pick->quantityUnit(),
-            'net_out' => (float) $pick->net_kg_keluar, 'picked_at' => $pick->picked_at->toIso8601String(), 'recorded_at' => $pick->pda_recorded_at?->toIso8601String()];
+            'net_out' => (float) $pick->net_kg_keluar, 'picked_at' => $pick->picked_at->toIso8601String(), 'recorded_at' => $pick->pda_recorded_at?->toIso8601String(), 'gateout_at' => $pick->gateout_at?->toIso8601String(), 'finalization' => $pick->outboundOrder->dock_finalization ? 'dock_exit' : 'pick_only'];
     }
 
     private function reject(string $message): never

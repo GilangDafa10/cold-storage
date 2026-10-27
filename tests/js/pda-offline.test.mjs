@@ -11,6 +11,16 @@ test('weight-only queue retains fractional kg and never invents cartons or requi
  for(const bad of [0,-1,Infinity,NaN,120.26,80.151]) assert.throws(()=>makeEvent(task,bad,null,'device',clock),/kg aktual/);
 });
 
+test('cartons allocated to a kg request keep estimated kg out of the actual loading event',()=>{
+ const task={id:42,own:true,claim_token:'claim',finalization:'dock_exit',barcode:'B-0004',code:'B-0004',unit:'dus',planned:2,estimated_kg:14,remaining:5,tare:20,net:35};
+ const clock=new ServerClock('2026-10-27T08:00:00Z',()=>0);
+ assert.throws(()=>makeEvent(task,2,null,'pda',clock),/timbang ulang/);
+ const event=makeEvent(task,2,47,'pda',clock,()=> 'fixed-carton-event');
+ assert.equal(event.quantity,2);assert.equal(event.gross_remaining,47);
+ assert.equal(event.operation,'dock_exit');assert.equal(event.estimated_kg,undefined);
+ assert.equal(event.unit,undefined); // Carton event; server derives actual kg from weighed remaining balance.
+});
+
 test('PDA clock advances with elapsed time even when the device wall clock is wrong',()=>{
  let elapsed=100;const clock=new ServerClock('2026-10-19T08:00:00Z',()=>elapsed);
  const original=Date.now;Date.now=()=>0;
@@ -137,4 +147,15 @@ test('PDA cache saves a valid marked shell but refuses an unsafe cached page whe
   const fixture=await workerCacheFixture(new Error('Offline'),unsafe);
   await assert.rejects(fixture.send('fetch'),/Offline/);
  }
+});
+
+
+test('loading dock events preserve scanned identity, finalization mode and quantity limits across offline storage',()=>{
+ const task={id:72,own:true,claim_token:'claim',finalization:'dock_exit',code:'A-0072',barcode:'BC-72',unit:'dus',planned:4,remaining:10,tare:20,net:100};
+ const clock=new ServerClock('2026-10-27T08:00:00Z',()=>0);
+ const event=makeEvent(task,4,80,'pda',clock,()=> 'fixed-dock','BC-72');
+ const stored=JSON.parse(JSON.stringify(event));assert.equal(stored.operation,'dock_exit');assert.equal(stored.barcode,'BC-72');assert.equal(stored.event_id,'fixed-dock');assert.equal(stored.gross_remaining,80);
+ assert.throws(()=>makeEvent(task,5,70,'pda',clock),/alokasi/);
+ assert.throws(()=>makeEvent(task,4,80,'pda',clock,()=> 'wrong','WRONG'),/Barcode/);
+ assert.equal(makeEvent({...task,finalization:'pick_only'},4,80,'pda',clock).operation,undefined);
 });

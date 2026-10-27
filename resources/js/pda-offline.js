@@ -15,9 +15,12 @@ export class ServerClock {
     }
 }
 
-export function makeEvent(task, quantity, gross, device, clock, uuid = () => crypto.randomUUID()) {
+export function makeEvent(task, quantity, gross, device, clock, uuid = () => crypto.randomUUID(), barcode = task.barcode || task.code) {
     if (!task.own || !task.claim_token) throw new Error('Siapkan tugas pada PDA ini saat masih terhubung.');
     if (!clock) throw new Error('Hubungkan sebentar untuk menyelaraskan jam sebelum mencatat pengambilan.');
+    const dock = task.finalization === 'dock_exit';
+    if (dock && ![task.code,task.barcode].includes(barcode)) throw new Error('Barcode tidak cocok dengan tugas loading dock.');
+    if (dock && quantity > task.planned) throw new Error('Jumlah aktual melebihi alokasi tugas.');
     const weight = task.unit === 'kg';
     if (weight) {
         if (!Number.isFinite(quantity) || quantity < 0.01 || quantity > task.remaining || quantity > task.planned || Math.abs(quantity * 100 - Math.round(quantity * 100)) > 0.000001) throw new Error('Jumlah kg aktual tidak valid atau melebihi alokasi.');
@@ -26,7 +29,7 @@ export function makeEvent(task, quantity, gross, device, clock, uuid = () => cry
         if (quantity < task.remaining && (!Number.isFinite(gross) || gross <= task.tare || gross - task.tare >= task.net)) throw new Error('Isi hasil timbang ulang sisa cage yang valid.');
     }
     return {event_id:uuid(), pick_id:task.id, device_id:device, claim_token:task.claim_token,
-        ...(weight ? {unit:'kg'} : {}), quantity, gross_remaining:!weight && quantity < task.remaining ? gross : null, occurred_at:clock.now().toISOString()};
+        ...(dock ? {operation:'dock_exit',barcode} : {}), ...(weight ? {unit:'kg'} : {}), quantity, gross_remaining:!weight && quantity < task.remaining ? gross : null, occurred_at:clock.now().toISOString()};
 }
 
 export function makeIssueEvent(task, reason, device, clock, uuid = () => crypto.randomUUID()) {
@@ -146,6 +149,7 @@ async function start(root) {
                 try {
                     const receipt=await api(item.event.kind==='issue'?'report':'sync',item.event);
                     if(receipt.event_id!==item.event_id||receipt.pick_id!==item.pick_id)throw new Error('Konfirmasi server tidak cocok; antrean tetap disimpan.');
+                    if(item.event.operation==='dock_exit' && (!receipt.gateout_at || receipt.finalization!=='dock_exit')) throw new Error('Konfirmasi keluar belum lengkap; antrean tetap disimpan.');
                     await removeEvent(db,item.event_id);
                     sendingId=null;await render();
                 } catch(error) {
@@ -171,7 +175,7 @@ async function start(root) {
             snapshot.tasks=snapshot.tasks.map(item=>item.id===task.id?task:item);await put(db,'meta',snapshot,'snapshot');
         }
         selected=task;$('capture-title').replaceChildren(document.createTextNode(task.code+' · '),locationCodeNode(task.location));
-        $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.unit==='kg'?Math.min(task.planned,task.remaining):task.remaining;$('quantity').min=task.unit==='kg'?'0.01':'1';$('quantity').step=task.unit==='kg'?'0.01':'1';$('gross').value='';
+        $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.unit==='kg'||task.finalization==='dock_exit'?Math.min(task.planned,task.remaining):task.remaining;$('quantity').min=task.unit==='kg'?'0.01':'1';$('quantity').step=task.unit==='kg'?'0.01':'1';$('gross').value='';
         ui.enterCapture(task);
     }
     async function openReport(task) {
@@ -184,10 +188,12 @@ async function start(root) {
         notice,
         scan:()=>{
             if(!selected||![selected.code,selected.barcode].includes($('barcode').value.trim())){notice('Barcode tidak cocok dengan tugas yang dipilih.',true);return;}
-            notice('');ui.scanned();
+            notice('');
+            if(selected.finalization==='dock_exit' && Number(selected.planned)===Number(selected.remaining) && !ui.partialRequested()) { run(saveSelected);return; }
+            ui.scanned();
         },
         review:()=>{
-            try {makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);notice('');ui.review();}
+            try {makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock,()=>crypto.randomUUID(),$('barcode').value.trim());notice('');ui.review();}
             catch(error){notice(error.message,true);}
         },
         report:()=>run(async()=>{const task=selected;if(!task)return;selected=null;await openReport(task);}),
@@ -208,6 +214,7 @@ async function start(root) {
                 const top=node('div','','pd-task-top');top.append(node('h3',task.code),node('span',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?'PDA lain':'Tersedia','pd-label'+(task.block_reason?' blocked':task.claimed&&!task.own?' locked':'')));
                 const location=node('p');location.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')+' · sisa '+task.remaining+' '+(task.unit||'dus')));
                 card.append(top,node('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'),location);
+                if(task.estimated_kg!==null&&task.estimated_kg!==undefined)card.append(node('p','Estimasi '+task.estimated_kg+' kg · timbang ulang sisa jika ambil sebagian.','pd-muted'));
                 if(task.block_reason)card.append(node('p',task.block_reason,'error'));
                 card.append(action(task.own?'Lanjutkan':task.claimed?'Dikunci PDA lain':'Siapkan & mulai',()=>openTask(task.id),!ready||!clock||busy||!!task.block_reason||task.claimed&&!task.own||!task.own&&!connected));
                 if(!task.issue_pending&&(task.own||!task.claimed&&connected)){const report=action('Lapor Kendala',()=>openReport(task),!ready||!clock||busy);report.className='pd-report-button';card.append(report);}
@@ -220,7 +227,7 @@ async function start(root) {
                 if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
                 if(!ready)throw new Error('Penyimpanan offline belum siap. Hubungkan untuk menyiapkannya.');
                 selected=task;$('capture').hidden=false;$('capture-title').replaceChildren(document.createTextNode(task.code+' · '),locationCodeNode(task.location));
-                $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.unit==='kg'?Math.min(task.planned,task.remaining):task.remaining;$('quantity').min=task.unit==='kg'?'0.01':'1';$('quantity').step=task.unit==='kg'?'0.01':'1';$('gross').value='';
+                $('barcode').value='';$('quantity').value=task.planned;$('quantity').max=task.unit==='kg'||task.finalization==='dock_exit'?Math.min(task.planned,task.remaining):task.remaining;$('quantity').min=task.unit==='kg'?'0.01':'1';$('quantity').step=task.unit==='kg'?'0.01':'1';$('gross').value='';
                 $('capture').scrollIntoView({behavior:'smooth'});$('barcode').focus();
             },!!task.block_reason));
             else if(!task.claimed)card.append(action('Siapkan di PDA Ini',async()=>{
@@ -267,15 +274,16 @@ async function start(root) {
             $('map').append(el);
         }
     }
-    $('capture-form').onsubmit=e=>{e.preventDefault();run(async()=>{
+    async function saveSelected() {
         if(!selected)throw new Error('Pilih tugas terlebih dahulu.');
         if(![selected.code,selected.barcode].includes($('barcode').value.trim()))throw new Error('Barcode tidak cocok dengan tugas yang dipilih.');
-        const event=makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock);
+        const event=makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock,()=>crypto.randomUUID(),$('barcode').value.trim());
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
-        $('capture').hidden=true;selected=null;ui?.finish('queue');notice('Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
+        $('capture').hidden=true;selected=null;ui?.finish('queue');notice(event.operation==='dock_exit'?'Finalisasi muat tersimpan di PDA. Belum tercatat keluar di server sampai sinkronisasi berhasil.':'Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
         await render();
         if(navigator.onLine)await sync();
-    });};
+    }
+    $('capture-form').onsubmit=e=>{e.preventDefault();run(saveSelected);};
     $('barcode').onkeydown=e=>{if(!ui&&e.key==='Enter'){e.preventDefault();$('quantity').focus();}};
     $('cancel').onclick=()=>{$('capture').hidden=true;selected=null;ui?.finish();};
     $('issue-form').onsubmit=e=>{e.preventDefault();run(async()=>{

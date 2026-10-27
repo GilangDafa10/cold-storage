@@ -132,7 +132,7 @@ class ComprehensiveRoleAccessTest extends TestCase
     #[DataProvider('backOfficeOnlyPageProvider')]
     public function test_admin_can_access_every_regular_back_office_screen(string $pageClass): void
     {
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs(User::factory()->admin()->create())->followingRedirects()
             ->get($this->urlFor($pageClass))
             ->assertSuccessful();
     }
@@ -140,7 +140,7 @@ class ComprehensiveRoleAccessTest extends TestCase
     #[DataProvider('backOfficeOnlyPageProvider')]
     public function test_supervisor_can_access_every_regular_back_office_screen(string $pageClass): void
     {
-        $this->actingAs(User::factory()->supervisor()->create())
+        $this->actingAs(User::factory()->supervisor()->create())->followingRedirects()
             ->get($this->urlFor($pageClass))
             ->assertSuccessful();
     }
@@ -156,7 +156,7 @@ class ComprehensiveRoleAccessTest extends TestCase
     #[DataProvider('supervisorOnlyPageProvider')]
     public function test_supervisor_can_access_supervisor_only_screens(string $pageClass): void
     {
-        $this->actingAs(User::factory()->supervisor()->create())
+        $this->actingAs(User::factory()->supervisor()->create())->followingRedirects()
             ->get($this->urlFor($pageClass))
             ->assertSuccessful();
     }

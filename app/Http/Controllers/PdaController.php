@@ -126,7 +126,7 @@ class PdaController extends Controller
         if (! $request->user()) {
             return $error('Sesi login berakhir. Login kembali; antrean di PDA tetap tersimpan.', 401);
         }
-        if (! $request->user()->role->canScanPick()) {
+        if (! $request->user()->is_active || ! $request->user()->role->canScanPick()) {
             return $error('Anda tidak memiliki akses Mode PDA.', 403);
         }
         try {
@@ -161,11 +161,15 @@ class PdaController extends Controller
                     }
                 }
                 $pick = Pick::findOrFail($request->integer('pick_id'));
+                if ($pick->outboundOrder->dock_finalization && $request->user()->role !== UserRole::FORKLIFT_DRIVER && in_array($action, ['claim', 'report-claim', 'sync', 'report'], true)) {
+                    abort(403);
+                }
                 $result = match ($action) {
                     'claim' => $service->claim($pick, $request->user(), $data['device_id']),
                     'report-claim' => $service->claim($pick, $request->user(), $data['device_id'], true),
                     'sync' => $service->synchronize($pick, $request->user(), $request->validate([
                         'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
+                        'operation' => 'sometimes|in:dock_exit', 'barcode' => 'sometimes|string|max:255',
                         'quantity' => 'required|numeric|min:0.01|decimal:0,2', 'unit' => 'sometimes|in:dus,kg', 'gross_remaining' => 'nullable|numeric|min:0',
                         'occurred_at' => 'required|date',
                     ])),
@@ -189,6 +193,9 @@ class PdaController extends Controller
             return $error('Tindakan tidak diizinkan.', $e->getStatusCode());
         } catch (\RuntimeException $e) {
             return $error(match ($e->getMessage()) {
+                'wrong-cage' => 'Barcode cage tidak cocok dengan tugas loading dock.',
+                'legacy-exit-pending' => 'Cage masih memiliki transaksi lama yang belum keluar. Hubungi Admin untuk rekonsiliasi.',
+                'legacy-task' => 'Tugas lama menggunakan alur sebelumnya. Perbarui daftar tugas.',
                 'stock-inaccessible' => 'Cage tertutup cage lain. Periksa kondisi fisik bersama Supervisor.',
                 'stock-not-pickable', 'stock-expired' => 'Kondisi atau expiry cage sudah tidak memenuhi syarat. Hubungi Supervisor.',
                 'invalid-quantity', 'invalid-weight', 'remaining-weight-zero', 'remaining-weight-not-reduced' => 'Jumlah atau hasil timbang ulang tidak valid. Hubungi Supervisor.',

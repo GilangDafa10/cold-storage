@@ -91,3 +91,5 @@
 .pd-map-heading #pd-map-refresh{width:44px;height:44px;flex-shrink:0}
 .pd-map-heading #pd-map-refresh:disabled{opacity:.4;cursor:default}
 .pd-map-saved{font-size:12px}
+
+#pda-app #capture-partial-toggle[aria-pressed=true] { background:#deeee6; border-color:#07543e; color:#07543e; }

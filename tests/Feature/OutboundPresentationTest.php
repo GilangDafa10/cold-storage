@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\PickList;
 use App\Filament\Pages\ScanGateOut;
 use App\Filament\Pages\ScanPick;
@@ -18,6 +19,7 @@ use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\GateOutService;
 use App\Services\PartialPickService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -60,20 +62,12 @@ class OutboundPresentationTest extends TestCase
             ->assertTableActionMounted('recordDetails');
     }
 
-    public function test_create_popup_saves_order_lines_and_audit_without_redirect(): void
+    public function test_data_create_action_opens_work_without_creating_empty_order(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
-        $pick = $this->fixture();
-        Livewire::test(ListOutboundOrders::class)
-            ->mountAction('create')->set('mountedActionsData.0.lines', [])
-            ->setActionData([
-                'customer_id' => $pick->outboundOrder->customer_id,
-                'tanggal' => today()->toDateString(), 'status' => 'draft', 'tujuan' => 'Popup Tujuan',
-                'lines' => [['product_id' => $pick->outboundLine->product_id, 'qty_diminta' => 3, 'uom' => 'dus']],
-            ])->callMountedAction()->assertHasNoActionErrors()->assertNoRedirect();
-        $order = OutboundOrder::where('tujuan', 'Popup Tujuan')->firstOrFail();
-        $this->assertSame(1, $order->lines()->count());
-        $this->assertDatabaseHas('activity_logs', ['aksi' => 'outbound.buat_order', 'record_id' => $order->id]);
+        $page = Livewire::test(ListOutboundOrders::class)->assertActionHasLabel('create', 'Input Outbound');
+        $this->assertSame(OutboundWork::getUrl(), $page->instance()->getAction('create')->getUrl());
+        $this->assertSame(0, OutboundOrder::count());
     }
 
     public function test_shipping_date_search_and_reset_follow_status_tabs(): void
@@ -133,17 +127,14 @@ class OutboundPresentationTest extends TestCase
         $this->assertSame(20, $pick->cage->fresh()->jumlah_dus_sisa);
     }
 
-    public function test_gate_queue_and_history_render_after_a_real_gate_out(): void
+    public function test_gate_reads_departure_history_after_admin_reconciles_legacy_pick(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $pick = $this->fixture(20);
         app(PartialPickService::class)->execute($pick, 20, null, auth()->user());
+        app(GateOutService::class)->execute('OUT-UI-001', auth()->user());
         $this->actingAs(User::factory()->gateSecurity()->create());
-        Livewire::test(ScanGateOut::class)
-            ->assertSee('OUT-UI-001')->assertSee('Siap verifikasi')
-            ->call('scan', 'OUT-UI-001')->call('confirmExit')->assertSet('status', 'success')
-            ->assertSee('Sudah keluar')->assertSee('1 konfirmasi')
-            ->assertSee('Tidak ada cage yang menunggu keluar gudang.');
+        Livewire::test(ScanGateOut::class)->call('setMonitorStage', 'out')->assertSee('OUT-UI-001')->assertSee('Sudah keluar')->assertDontSee('Konfirmasi Keluar Sekarang');
         $this->assertNotNull($pick->fresh()->gateout_at);
         $this->assertSame(CageStatus::OUT, $pick->cage->fresh()->status);
     }

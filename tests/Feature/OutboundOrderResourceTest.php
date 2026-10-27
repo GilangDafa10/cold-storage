@@ -2,11 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Resources\OutboundOrderResource\Pages\CreateOutboundOrder;
+use App\CageStatus;
+use App\Filament\Pages\OutboundWork;
 use App\Filament\Resources\OutboundOrderResource\Pages\ListOutboundOrders;
+use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
 use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
+use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -24,13 +30,26 @@ class OutboundOrderResourceTest extends TestCase
         $this->actingAs(User::factory()->create());
     }
 
+    private function seedStock(Product $product, int $cartons): void
+    {
+        $number = Cage::count() + 1;
+        $pallet = PalletType::firstOrCreate(['nama' => 'Test Outbound'], ['tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'O-'.$number, 'barcode' => 'O-'.$number, 'pallet_type_id' => $pallet->id]);
+        $inbound = InboundOrder::create(['customer_id' => $product->customer_id, 'tanggal' => today()]);
+        $location = Location::create(['kode' => 'TEST-'.$number, 'chamber' => '1']);
+        Cage::create(['cage_asset_id' => $asset->id, 'inbound_id' => $inbound->id, 'customer_id' => $product->customer_id, 'product_id' => $product->id, 'pallet_type_id' => $pallet->id, 'jumlah_dus_awal' => $cartons, 'jumlah_dus_sisa' => $cartons, 'gross_kg' => $cartons * 10 + 20, 'tare_kg' => 20, 'net_kg' => $cartons * 10, 'lot_no' => 'LOT', 'tgl_masuk' => today()->subDay(), 'placed_at' => now(), 'location_id' => $location->id, 'status' => CageStatus::STORED, 'stock_status' => 'Normal']);
+    }
+
     public function test_create_outbound_order_with_multiple_lines_via_repeater(): void
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $productA = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-A', 'deskripsi' => 'Produk A', 'uom' => 'dus']);
         $productB = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-B', 'deskripsi' => 'Produk B', 'uom' => 'dus']);
 
-        Livewire::test(CreateOutboundOrder::class)
+        $this->seedStock($productA, 50);
+        $productB->update(['berat_per_dus' => 10]);
+        $this->seedStock($productB, 350);
+        Livewire::test(OutboundWork::class)->call('newOrder')
             ->fillForm([
                 'customer_id' => $customer->id,
                 'tanggal' => now()->toDateString(),
@@ -41,7 +60,7 @@ class OutboundOrderResourceTest extends TestCase
                     ['product_id' => $productB->id, 'qty_diminta' => 3.5, 'uom' => 'ton'],
                 ],
             ])
-            ->call('create')
+            ->call('save')
             ->assertHasNoFormErrors();
 
         $order = OutboundOrder::firstOrFail();
@@ -56,14 +75,15 @@ class OutboundOrderResourceTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
 
+        $this->seedStock($product, 20);
         foreach (range(1, 2) as $i) {
-            Livewire::test(CreateOutboundOrder::class)
+            Livewire::test(OutboundWork::class)->call('newOrder')
                 ->fillForm([
                     'customer_id' => $customer->id,
                     'tanggal' => now()->toDateString(),
                     'lines' => [['product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']],
                 ])
-                ->call('create')
+                ->call('save')
                 ->assertHasNoFormErrors();
         }
 
@@ -84,7 +104,8 @@ class OutboundOrderResourceTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
 
-        Livewire::test(CreateOutboundOrder::class)
+        $this->seedStock($product, 10);
+        Livewire::test(OutboundWork::class)->call('newOrder')
             ->fillForm([
                 'customer_id' => $customer->id,
                 'tanggal' => now()->toDateString(),
@@ -92,7 +113,7 @@ class OutboundOrderResourceTest extends TestCase
                 'overtime_jam' => 1.25,
                 'lines' => [['product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']],
             ])
-            ->call('create')
+            ->call('save')
             ->assertHasNoFormErrors();
 
         $order = OutboundOrder::firstOrFail();

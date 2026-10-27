@@ -184,6 +184,11 @@ class PickList extends Page implements HasTable
 
     public function mount(): void
     {
+        if (request()->routeIs(static::getRouteName())) {
+            $this->redirect(OutboundWork::getUrl($this->outboundOrderId ? ['order' => $this->outboundOrderId] : []), navigate: true);
+
+            return;
+        }
         if ($this->outboundOrderId) {
             OutboundOrder::findOrFail($this->outboundOrderId);
         }

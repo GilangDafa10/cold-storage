@@ -10,6 +10,7 @@ use App\Filament\Pages\LaporanOkupansi;
 use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanPiutang;
 use App\Filament\Pages\MoveCage;
+use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\PickList;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
@@ -72,7 +73,7 @@ class SidebarStructureTest extends TestCase
      * permanen (didaftarkan sekali, dipakai ulang lintas banyak siklus
      * inbound, bukan digenerate ulang tiap inbound lagi).
      */
-    public function test_sidebar_has_exactly_19_menu_items_total(): void
+    public function test_sidebar_has_exactly_17_menu_items_total(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
@@ -80,7 +81,7 @@ class SidebarStructureTest extends TestCase
 
         $total = $groups->sum(fn ($g) => count($g->getItems()));
 
-        $this->assertSame(19, $total, 'Cage dan Warehouse masing-masing memiliki pintu masuk sendiri.');
+        $this->assertSame(17, $total, 'Cage dan Warehouse masing-masing memiliki pintu masuk sendiri.');
     }
 
     /** @return array<string, array{0: ?string, 1: array<int, string>}> */
@@ -91,7 +92,7 @@ class SidebarStructureTest extends TestCase
             'Inbound' => ['Inbound', ['Inbound']],
             'Cage' => ['Cage', ['Cage']],
             'Warehouse' => ['Warehouse', ['Warehouse']],
-            'Outbound' => ['Outbound', ['Konfirmasi Keluar Gudang', 'Konfirmasi Pengambilan', 'Outbound Order']],
+            'Outbound' => ['Outbound', ['Outbound']],
             'Laporan' => ['Laporan', ['Laporan']],
             'Invoicing' => ['Invoicing', ['Invoice']],
             'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'Jenis Tarif', 'Cage Asset']],
@@ -196,7 +197,7 @@ class SidebarStructureTest extends TestCase
         $this->get(LaporanInbound::getUrl())->assertOk();
         $this->get(LaporanJatuhTempoPeriode::getUrl())->assertOk();
         $this->get(LaporanPiutang::getUrl())->assertOk();
-        $this->get(PickList::getUrl())->assertOk();
+        $this->get(PickList::getUrl())->assertRedirect(OutboundWork::getUrl());
         $this->get(ListInboundOrders::getUrl())->assertOk();
         $this->get(ScanPutaway::getUrl())->assertOk();
         $this->get(ListCages::getUrl())->assertOk();
@@ -251,7 +252,7 @@ class SidebarStructureTest extends TestCase
             'Laporan Movement Log' => [LaporanMovementLog::class, 'Laporan', 'Laporan'],
             'Laporan Piutang' => [LaporanPiutang::class, 'Laporan', 'Laporan'],
             'Jatuh Tempo Periode' => [LaporanJatuhTempoPeriode::class, 'Invoicing', 'Invoice'],
-            'Pick List' => [PickList::class, 'Outbound', 'Outbound Order'],
+            'Outbound Kerja' => [OutboundWork::class, 'Outbound', 'Outbound'],
             'Inbound Order & Penimbangan' => [ListInboundOrders::class, 'Inbound', 'Inbound'],
             'Konfirmasi Peletakan' => [ScanPutaway::class, 'Inbound', 'Inbound'],
             'Daftar Cage' => [ListCages::class, 'Cage', 'Cage'],

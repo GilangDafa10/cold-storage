@@ -51,7 +51,7 @@ class FifoService
         return $this->buildPickPlan($customerId, $productId, unit: $unit);
     }
 
-    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null, string $unit = 'dus'): array
+    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null, string $unit = 'dus', bool $includeCartons = false): array
     {
         if (! in_array($unit, ['dus', 'kg'], true)) {
             throw new \InvalidArgumentException('Satuan alokasi tidak valid.');
@@ -68,7 +68,9 @@ class FifoService
             ->where('customer_id', $customerId)
             ->where('product_id', $productId)
             ->whereIn('status', [CageStatus::STORED->value, CageStatus::PARTIAL->value])
-            ->when($unit === 'kg', fn ($q) => $q->whereNull('jumlah_dus_sisa')->where('net_kg', '>', 0),
+            ->when($unit === 'kg', fn ($q) => $q->where('net_kg', '>', 0)
+                ->when($includeCartons, fn ($q) => $q->where(fn ($q) => $q->whereNull('jumlah_dus_sisa')->orWhere('jumlah_dus_sisa', '>', 0)),
+                    fn ($q) => $q->whereNull('jumlah_dus_sisa')),
                 fn ($q) => $q->where('jumlah_dus_sisa', '>', 0))
             ->with(['customer', 'product', 'inboundOrder', 'location', 'cageAsset'])
             ->orderBy('id');
@@ -81,6 +83,7 @@ class FifoService
         $reservations = app(StockReservationService::class);
         $reserved = $unit === 'kg' ? $reservations->pendingKg($candidates->modelKeys(), lock: $lock)
             : $reservations->pendingDus($candidates->modelKeys(), lock: $lock);
+        $reservedCartons = $includeCartons ? $reservations->pendingDus($candidates->modelKeys(), lock: $lock) : [];
         $diagnostics = array_fill_keys([
             "physical_{$unit}", "reserved_{$unit}", "unreserved_{$unit}", "hold_{$unit}", "damaged_{$unit}",
             "other_ineligible_{$unit}", "expired_{$unit}", "eligible_{$unit}", "excess_reserved_{$unit}",
@@ -89,7 +92,21 @@ class FifoService
         $eligible = collect();
         foreach ($candidates as $cage) {
             $cage->setAttribute($unit === 'kg' ? 'allocated_kg' : 'allocated_dus', $reserved[$cage->id] ?? 0);
+            if ($includeCartons && $cage->jumlah_dus_sisa !== null) {
+                $cage->setAttribute('allocated_dus', $reservedCartons[$cage->id] ?? 0);
+            }
             $qty = $eligibility->quantities($cage, $onDate);
+            if ($includeCartons && $cage->jumlah_dus_sisa !== null) {
+                // Planning estimate from THIS cage's current weighed balance,
+                // never the product's nominal kg/carton. Actual partial weight
+                // still comes exclusively from the mandatory reweigh.
+                $kgPerCarton = (float) $cage->net_kg / $cage->jumlah_dus_sisa;
+                foreach (['physical', 'reserved', 'unreserved', 'auto_pickable', 'excess_reserved'] as $metric) {
+                    $qty[$metric.'_kg'] = round($qty[$metric.'_dus'] * $kgPerCarton, 2);
+                }
+                $cage->setAttribute('allocated_kg', $qty['reserved_kg']);
+            }
+            $cage->setAttribute('plan_available', $qty["auto_pickable_{$unit}"]);
             $diagnostics["physical_{$unit}"] += $qty["physical_{$unit}"];
             $diagnostics["reserved_{$unit}"] += min($qty["physical_{$unit}"], $qty["reserved_{$unit}"]);
             $diagnostics["unreserved_{$unit}"] += $qty["unreserved_{$unit}"];
@@ -157,7 +174,7 @@ class FifoService
                 $blocked = [
                     'group_key' => $metadata['key'],
                     'group_label' => $metadata['label'],
-                    "blocked_{$unit}" => $remaining->sum(fn (Cage $cage) => $cage->available_quantity),
+                    "blocked_{$unit}" => $remaining->sum('plan_available'),
                     'cage_ids' => $remaining->keys()->map(fn ($id) => (int) $id)->values()->all(),
                 ];
 
@@ -165,7 +182,7 @@ class FifoService
             }
         }
 
-        $diagnostics["plannable_{$unit}"] = $ordered->sum(fn (Cage $cage) => $cage->available_quantity);
+        $diagnostics["plannable_{$unit}"] = $ordered->sum('plan_available');
         $diagnostics["blocked_{$unit}"] = $blocked["blocked_{$unit}"] ?? 0;
         $diagnostics["fifo_deferred_{$unit}"] = max(0, $diagnostics["eligible_{$unit}"] - $diagnostics["plannable_{$unit}"] - $diagnostics["blocked_{$unit}"]);
 
@@ -285,6 +302,10 @@ class FifoService
         }
         $line->update(['fifo_warning' => null]);
 
+        if ($line->outboundOrder->dock_finalization && in_array($line->uom, ['kg', 'ton'], true)) {
+            return $this->generateWeightForLine($line, $onDate, includeCartons: true);
+        }
+
         $active = Cage::where('customer_id', $line->outboundOrder->customer_id)->where('product_id', $line->product_id)
             ->whereIn('status', [CageStatus::PENDING, CageStatus::STORED, CageStatus::PARTIAL]);
         $hasWeightStock = (clone $active)->whereNull('jumlah_dus_sisa')->exists();
@@ -352,28 +373,34 @@ class FifoService
         ];
     }
 
-    protected function generateWeightForLine(OutboundLine $line, ?string $onDate): array
+    protected function generateWeightForLine(OutboundLine $line, ?string $onDate, bool $includeCartons = false): array
     {
         $target = round((float) $line->qty_diminta * ($line->uom === 'ton' ? 1000 : 1), 2);
         $alreadyPicked = round((float) $line->picks()->whereNotNull('picked_at')->lockForUpdate()->get()->sum('net_kg_keluar'), 2);
         $remaining = round(max(0, $target - $alreadyPicked), 2);
         $allocated = $alreadyPicked;
-        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $line->product_id, lock: true, onDate: $onDate, unit: 'kg');
+        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $line->product_id, lock: true, onDate: $onDate, unit: 'kg', includeCartons: $includeCartons);
         foreach ($plan['cages'] as $cage) {
             if ($remaining <= 0) {
                 break;
             }
-            $amount = round(min($remaining, $cage->kg_available), 2);
+            $cartons = null;
+            $amount = round(min($remaining, $cage->plan_available), 2);
             if ($amount <= 0) {
                 continue;
             }
+            if ($cage->jumlah_dus_sisa !== null) {
+                $kgPerCarton = (float) $cage->net_kg / $cage->jumlah_dus_sisa;
+                $cartons = min($cage->qty_available, (int) ceil(round($amount / $kgPerCarton, 8)));
+                $amount = round($cartons * $kgPerCarton, 2);
+            }
             Pick::create([
                 'outbound_id' => $line->outbound_id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id,
-                'dus_rencana' => null, 'net_kg_rencana' => $amount,
+                'dus_rencana' => $cartons, 'net_kg_rencana' => $amount,
                 'fifo_selection_reason' => $plan['reasons'][$cage->id],
                 ...app(FifoGroupingService::class)->snapshot($cage),
             ]);
-            $remaining = round($remaining - $amount, 2);
+            $remaining = round(max(0, $remaining - $amount), 2);
             $allocated = round($allocated + $amount, 2);
 
         }

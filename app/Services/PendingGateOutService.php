@@ -43,6 +43,11 @@ class PendingGateOutService
 
     public function assertBillable(Customer $customer, Carbon $month): void
     {
+        $unconfirmedDock = Pick::whereNull('picked_at')->whereNotNull('pda_device_id')->where('pda_claimed_at', '<=', $month->copy()->endOfMonth()->endOfDay())
+            ->whereHas('outboundOrder', fn ($q) => $q->where('customer_id', $customer->id)->where('dock_finalization', true))->exists();
+        if ($unconfirmedDock) {
+            throw new BillingBlocked('Invoice diblokir: ada tugas loading dock yang masih disiapkan di PDA. Sinkronkan hasil muat atau lepaskan tugas yang belum dikerjakan sebelum menghitung tagihan.', self::BILLING_BLOCKED);
+        }
         $query = $this->query($customer->id, $month);
         $count = (clone $query)->count();
         if (! $count) {

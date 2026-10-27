@@ -9,15 +9,27 @@ use App\Services\PendingGateOutService;
 use App\UserRole;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\WithPagination;
 
 /** Konfirmasi keberangkatan per pick, termasuk pencatatan terlambat dengan audit. */
 class ScanGateOut extends Page
 {
+    use WithPagination;
+
+    public string $monitorSearch = '';
+
+    public string $monitorStage = 'waiting';
+
+    #[Locked]
+    public ?int $monitorPickId = null;
+
     protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
 
     protected static ?string $navigationIcon = 'heroicon-o-qr-code';
@@ -35,9 +47,94 @@ class ScanGateOut extends Page
         return ['class' => 'wms-outbound-screen'.(auth()->user()?->role === UserRole::GATE_SECURITY ? ' wms-gate-operator' : '')];
     }
 
+    public function boot(): void
+    {
+        abort_unless(static::canAccess(), 403);
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->role === UserRole::GATE_SECURITY;
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'Pantauan Keluar';
+    }
+
+    public function getTitle(): string
+    {
+        return auth()->user()?->role === UserRole::GATE_SECURITY ? 'Pantauan Keluar' : 'Koreksi Keluar Transaksi Lama';
+    }
+
+    public function getView(): string
+    {
+        return auth()->user()?->role === UserRole::GATE_SECURITY ? 'filament.pages.gate-monitor' : static::$view;
+    }
+
+    private function monitorQuery(): Builder
+    {
+        return Pick::where(fn ($q) => $q->whereHas('outboundOrder', fn ($q) => $q->whereIn('status', ['proses', 'selesai']))->orWhereNotNull('picked_at'))
+            ->with(['cage.product', 'cage.customer', 'cage.cageAsset', 'cage.location', 'outboundOrder', 'pickedBy', 'gateoutBy']);
+    }
+
+    public function setMonitorStage(string $stage): void
+    {
+        abort_unless(in_array($stage, ['waiting', 'out', 'legacy'], true), 422);
+        $this->monitorStage = $stage;
+        $this->resetPage('monitorPage');
+    }
+
+    public function updatedMonitorSearch(): void
+    {
+        $this->resetPage('monitorPage');
+    }
+
+    #[Computed]
+    public function monitorRows(): LengthAwarePaginator
+    {
+        $query = $this->monitorQuery();
+        if ($this->monitorStage === 'out') {
+            $query->whereNotNull('gateout_at')->orderByDesc('gateout_at');
+        } elseif ($this->monitorStage === 'legacy') {
+            $query->whereNotNull('picked_at')->whereNull('gateout_at')->orderBy('picked_at');
+        } else {
+            $query->whereNull('gateout_at')->orderBy('id');
+        }
+        $search = mb_strtolower(trim($this->monitorSearch));
+        if ($search !== '') {
+            $query->where(fn ($q) => $q
+                ->whereHas('cage.cageAsset', fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.$search.'%']))
+                ->orWhereHas('cage.product', fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.$search.'%']))
+                ->orWhereHas('outboundOrder', fn ($q) => $q->whereRaw('LOWER(no) LIKE ?', ['%'.$search.'%'])->orWhereRaw('LOWER(no_kendaraan) LIKE ?', ['%'.$search.'%'])));
+        }
+
+        return $query->paginate(12, pageName: 'monitorPage');
+    }
+
+    #[Computed]
+    public function monitorCounts(): array
+    {
+        return ['waiting' => $this->monitorQuery()->whereNull('gateout_at')->count(),
+            'out' => $this->monitorQuery()->whereNotNull('gateout_at')->count(),
+            'legacy' => $this->monitorQuery()->whereNotNull('picked_at')->whereNull('gateout_at')->count()];
+    }
+
+    public function openMonitorPick(int $id): void
+    {
+        $this->monitorPickId = $this->monitorQuery()->findOrFail($id)->id;
+        $this->dispatch('open-modal', id: 'gate-monitor-detail');
+    }
+
+    #[Computed]
+    public function monitorPick(): ?Pick
+    {
+        return $this->monitorPickId ? $this->monitorQuery()->find($this->monitorPickId) : null;
+    }
+
     public function getSubheading(): string
     {
-        return 'Pindai cage untuk mengonfirmasi barang yang sudah keluar gudang.';
+        return auth()->user()?->role === UserRole::GATE_SECURITY ? 'Pantau pengeluaran yang difinalisasi Forklift.' : 'Rekonsiliasi pengambilan lama dan catat waktu keluar sebenarnya dengan alasan.';
     }
 
     /**
@@ -46,7 +143,7 @@ class ScanGateOut extends Page
      */
     public static function canAccess(): bool
     {
-        return auth()->user()?->role?->canScanGateOut() ?? false;
+        return auth()->user()?->is_active && (auth()->user()?->role?->canViewGateOut() ?? false);
     }
 
     /** idle | success | error — prop untuk <x-barcode-scan-input> */
@@ -165,7 +262,7 @@ class ScanGateOut extends Page
 
     public function scan(string $value): void
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(auth()->user()?->is_active && (auth()->user()?->role?->canScanGateOut() ?? false), 403);
         $value = trim($value);
         if ($value === '' || $this->step !== 'cage' || $this->selectedPickId) {
             return;
@@ -187,7 +284,7 @@ class ScanGateOut extends Page
 
     public function confirmExit(): void
     {
-        abort_unless(static::canAccess(), 403);
+        abort_unless(auth()->user()?->is_active && (auth()->user()?->role?->canScanGateOut() ?? false), 403);
         if ($this->step !== 'confirm' || ! $this->scannedPickId) {
             return;
         }

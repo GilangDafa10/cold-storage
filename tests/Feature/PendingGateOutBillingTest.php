@@ -183,14 +183,13 @@ class PendingGateOutBillingTest extends TestCase
         $this->assertNull($pick->fresh()->gateout_by);
     }
 
-    public function test_warning_allows_current_departure_but_gate_cannot_backdate(): void
+    public function test_gate_cannot_record_departure_even_after_warning_threshold(): void
     {
         $pick = $this->pick();
-        $gate = User::factory()->gateSecurity()->create();
-        $this->actingAs($gate);
-        Livewire::test(ScanGateOut::class)->call('scan', 'A-0003')->call('confirmExit')->assertSet('status', 'success');
-        $this->assertSame(now()->format('Y-m-d H:i:s'), $pick->fresh()->gateout_at->format('Y-m-d H:i:s'));
+        $this->actingAs(User::factory()->gateSecurity()->create());
+        Livewire::test(ScanGateOut::class)->call('scan', 'A-0003')->assertForbidden();
         Livewire::test(ScanGateOut::class)->call('selectPending', $pick->id)->assertForbidden();
+        $this->assertNull($pick->fresh()->gateout_at);
     }
 
     public function test_confirm_actual_exit_from_livewire_and_resending_is_idempotent(): void

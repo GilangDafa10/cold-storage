@@ -7,6 +7,7 @@ use App\Models\Cage;
 use App\Models\InvoiceLine;
 use App\Models\Pick;
 use App\Models\User;
+use App\UserRole;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -75,17 +76,40 @@ class GateOutService
             if ($occurredAt !== null && (mb_strlen(trim($reason ?? '')) < 5 || mb_strlen($reason ?? '') > 1000)) {
                 throw ValidationException::withMessages(['exitReason' => 'Isi alasan pencatatan terlambat minimal 5 dan maksimal 1000 karakter.']);
             }
-            $review = InvoiceLine::where('cage_id', $cage->id)->where('jenis_baris', 'like', 'sewa_%')->where('periode_akhir', '>=', $actual->toDateString())->exists();
-            app(StockEligibilityService::class)->assertNotExpired($cage, $actual->toDateString());
-            $pick->update(['gateout_by' => $user->id, 'gateout_at' => $actual, 'gateout_recorded_at' => now(), 'gateout_reason' => $occurredAt !== null ? trim($reason) : null, 'gateout_invoice_review' => $review]);
-            if ($cage->status === CageStatus::PICKED || ($cage->status === CageStatus::OUT && ($cage->jumlah_dus_sisa === null ? (float) $cage->net_kg === 0.0 : $cage->jumlah_dus_sisa === 0))) {
-                $last = Pick::where('cage_id', $cage->id)->whereNotNull('gateout_at')->max('gateout_at');
-                $cage->update(['status' => CageStatus::OUT, 'location_id' => null, 'tgl_keluar' => Carbon::parse($last)->toDateString()]);
-            }
-            ActivityLogger::record($occurredAt ? 'outbound.gate_out_late' : 'outbound.gate_out', 'picks', $pick->id);
-            $pick->outboundOrder?->syncStatusFromPicks();
 
-            return $pick->fresh();
+            return $this->persistExit($pick, $cage, $user, $actual, $occurredAt !== null ? trim($reason) : null, $occurredAt ? 'outbound.gate_out_late' : 'outbound.gate_out');
         });
+    }
+
+    /** Only called after the validated loading transaction has recorded its pick. */
+    public function recordDockExit(Pick $context, User $user, Carbon $at): Pick
+    {
+        abort_unless($user->is_active && $user->role === UserRole::FORKLIFT_DRIVER, 403);
+
+        return app(StockReservationService::class)->run($context->cage->customer_id, function () use ($context, $user, $at) {
+            $pick = Pick::with('outboundOrder')->lockForUpdate()->findOrFail($context->id);
+            $cage = Cage::lockForUpdate()->findOrFail($pick->cage_id);
+            if (! $pick->outboundOrder->dock_finalization || $pick->gateout_at || ! $pick->picked_at
+                || (int) $pick->picked_by !== $user->id || ! $pick->picked_at->equalTo($at) || $at->isFuture()) {
+                throw new \RuntimeException('invalid-loading-exit');
+            }
+
+            return $this->persistExit($pick, $cage, $user, $at, null, 'outbound.loading_dock');
+        });
+    }
+
+    private function persistExit(Pick $pick, Cage $cage, User $user, Carbon $actual, ?string $reason, string $action): Pick
+    {
+        $review = InvoiceLine::where('cage_id', $cage->id)->where('jenis_baris', 'like', 'sewa_%')->where('periode_akhir', '>=', $actual->toDateString())->exists();
+        app(StockEligibilityService::class)->assertNotExpired($cage, $actual->toDateString());
+        $pick->update(['gateout_by' => $user->id, 'gateout_at' => $actual, 'gateout_recorded_at' => now(), 'gateout_reason' => $reason, 'gateout_invoice_review' => $review]);
+        if ($cage->status === CageStatus::PICKED || ($cage->status === CageStatus::OUT && ($cage->jumlah_dus_sisa === null ? (float) $cage->net_kg === 0.0 : $cage->jumlah_dus_sisa === 0))) {
+            $last = Pick::where('cage_id', $cage->id)->whereNotNull('gateout_at')->max('gateout_at');
+            $cage->update(['status' => CageStatus::OUT, 'location_id' => null, 'tgl_keluar' => Carbon::parse($last)->toDateString()]);
+        }
+        ActivityLogger::record($action, 'picks', $pick->id);
+        $pick->outboundOrder?->syncStatusFromPicks();
+
+        return $pick->fresh();
     }
 }

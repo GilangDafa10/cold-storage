@@ -87,27 +87,13 @@ class ScanGateOutTest extends TestCase
         $this->assertNull($cage->location_id);
     }
 
-    public function test_gate_receipt_shows_server_time_and_next_scan_keeps_the_departure_saved(): void
+    public function test_gate_monitors_legacy_departure_without_scanning_or_approving_it(): void
     {
-        $this->actingAs(User::factory()->create(['role' => \App\UserRole::GATE_SECURITY]));
+        $this->actingAs(User::factory()->gateSecurity()->create());
         $cage = $this->makePickedCage();
-        $pick = Pick::where('cage_id', $cage->id)->firstOrFail();
-        $pick->update(['picked_at' => now()->subHours(3)]);
-
-        $component = Livewire::test(ScanGateOut::class)
-            ->assertSee('Menunggu 3 jam')->assertSee('Perlu diperiksa')
-            ->call('scan', 'CG-TEST-1')->assertSet('step', 'confirm')
-            ->assertSee('Kode cage')->assertSee('Jumlah keluar');
-        $this->assertNull($pick->fresh()->gateout_at);
-
-        $component->call('confirmExit')->assertSet('status', 'success')
-            ->assertSee('Berhasil keluar')->assertSee('Waktu server')
-            ->assertSee('Scan Berikutnya')->assertSee($pick->fresh()->gateout_at->format('d/m/Y H:i:s'));
-        $exitTime = $pick->fresh()->gateout_at->toISOString();
-        $component->call('cancelScan')->assertSet('status', 'idle')->assertSet('step', 'cage')
-            ->assertDontSee('Scan Berikutnya')->assertSee('Ketik kode manual');
-        $this->assertSame($exitTime, $pick->fresh()->gateout_at->toISOString());
-        $this->assertSame(1, ActivityLog::where('aksi', 'outbound.gate_out')->count());
+        Livewire::test(ScanGateOut::class)->assertSee('Pantauan Keluar')->assertSee('CG-TEST-1')->assertDontSee('Scan Berikutnya')
+            ->call('scan', 'CG-TEST-1')->assertForbidden();
+        $this->assertNull(Pick::where('cage_id', $cage->id)->sole()->gateout_at);
     }
 
     public function test_scan_and_cancel_do_not_record_exit_and_confirmation_uses_current_server_time(): void

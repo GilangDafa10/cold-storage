@@ -66,6 +66,8 @@ class ActivityLogger
             'cage.update' => 'Ubah Cage',
             'cage.delete' => 'Hapus Cage',
             'putaway.scan' => 'Konfirmasi Peletakan',
+            'outbound.alokasi_otomatis' => 'Alokasi Outbound Otomatis',
+            'outbound.loading_dock' => 'Finalisasi Keluar Loading Dock',
             'outbound.buat_order' => 'Buat Outbound Order',
             'outbound.pick' => 'Konfirmasi Pengambilan',
             'outbound.pda_claim' => 'Siapkan Tugas di PDA',

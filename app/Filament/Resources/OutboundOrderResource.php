@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\PickList;
 use App\Filament\Resources\OutboundOrderResource\Pages;
 use App\Filament\Support\CompanyIdentityWarning;
@@ -30,7 +31,7 @@ class OutboundOrderResource extends Resource
 
     protected static ?string $navigationGroup = 'Outbound';
 
-    protected static ?string $navigationLabel = 'Outbound Order';
+    protected static ?string $navigationLabel = 'Outbound';
 
     protected static ?string $modelLabel = 'Outbound Order';
 
@@ -59,12 +60,18 @@ class OutboundOrderResource extends Resource
                 ->isActiveWhen(fn () => request()->routeIs(
                     static::getRouteBaseName().'.*',
                     PickList::getRouteName(),
+                    OutboundWork::getRouteName(),
                 ))
                 ->badge(static::getNavigationBadge(), color: static::getNavigationBadgeColor())
                 ->badgeTooltip(static::getNavigationBadgeTooltip())
                 ->sort(static::getNavigationSort())
                 ->url(static::getNavigationUrl()),
         ];
+    }
+
+    public static function getNavigationUrl(): string
+    {
+        return OutboundWork::getUrl();
     }
 
     // UI redesign — global search topbar (2026-09-02): lihat catatan
@@ -109,6 +116,7 @@ class OutboundOrderResource extends Resource
                         ->maxLength(255),
                     Forms\Components\Select::make('status')
                         ->label('Status')
+                        ->disabled(fn (?OutboundOrder $record): bool => $record?->dock_finalization ?? false)
                         ->options([
                             'draft' => 'Draft',
                             'proses' => 'Proses',
@@ -316,18 +324,18 @@ class OutboundOrderResource extends Resource
                     ->infolist([ViewEntry::make('summary')->hiddenLabel()->columnSpanFull()->view('filament.outbound.drawer-summary')])
                     ->extraModalFooterActions([
                         static::deliveryNoteAction(),
-                        Tables\Actions\Action::make('pickList')->label('Pick List')->icon('heroicon-o-clipboard-document-check')
+                        Tables\Actions\Action::make('pickList')->label('Lanjutkan di Kerja')->icon('heroicon-o-arrow-right')
                             ->color('info')->extraAttributes(['class' => 'kent-outbound-pick-list-action'])
-                            ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
+                            ->url(fn (OutboundOrder $record) => OutboundWork::getUrl(['order' => $record->id])),
                         DrawerEdit::configure(Tables\Actions\EditAction::make()
                             ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-outbound-edit-drawer']), static::class),
                         GuardedDelete::action()->label('Hapus order')->icon('heroicon-o-trash')->hiddenLabel()->button()
                             ->extraAttributes(['class' => 'kent-drawer-trash', 'aria-label' => 'Hapus order'])->cancelParentActions(),
                     ]),
                 static::deliveryNoteAction(),
-                Tables\Actions\Action::make('pickList')->label('Pick List')->icon('heroicon-o-clipboard-document-check')
-                            ->color('info')->extraAttributes(['class' => 'kent-outbound-pick-list-action'])
-                    ->url(fn (OutboundOrder $record) => PickList::getUrl(['outboundOrderId' => $record->id])),
+                Tables\Actions\Action::make('pickList')->label('Lanjutkan di Kerja')->icon('heroicon-o-arrow-right')
+                    ->color('info')->extraAttributes(['class' => 'kent-outbound-pick-list-action'])
+                    ->url(fn (OutboundOrder $record) => OutboundWork::getUrl(['order' => $record->id])),
                 DrawerEdit::configure(Tables\Actions\EditAction::make()
                     ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer kent-outbound-edit-drawer']), static::class),
                 GuardedDelete::action(),
@@ -369,7 +377,7 @@ class OutboundOrderResource extends Resource
                 'footerControls' => true,
                 'identityWarning' => CompanyIdentityWarning::isIncomplete(),
                 'documentHtml' => view('pdf.surat-jalan', [
-                    'order' => $record->load(['customer', 'picks' => fn ($query) => $query->whereNotNull('picked_at')->with(['cage', 'outboundLine.product'])]),
+                    'order' => $record->load(['customer', 'picks' => fn ($query) => $query->whereNotNull('picked_at')->when($record->dock_finalization, fn ($q) => $q->whereNotNull('gateout_at'))->with(['cage', 'outboundLine.product'])]),
                     'lembar' => Setting::current()->lembarFor('surat_jalan'),
                 ])->render(),
             ]));

@@ -10,7 +10,7 @@ const el = (tag, text, className) => {
 };
 export function init(root) {
     const $ = id => root.querySelector('#'+id);
-    let handlers = {}, editing = false, filter = 'all', reader = null, cameraGeneration = 0, captureTask = null;
+    let handlers = {}, editing = false, filter = 'all', reader = null, cameraGeneration = 0, captureTask = null, partialCapture = false;
     const roomMap = initRoomMap(root);
     let activity = {connected:false, online:navigator.onLine, busy:false, syncing:false, sendingId:null, ready:false};
     let queue = [], featuredTask = null, canStartTask = false, operatorTasks = [], operatorKnown = false;
@@ -44,6 +44,7 @@ export function init(root) {
         statusBar.hidden = status === 'online';
         $('connection').textContent = status === 'offline' ? 'Offline · data tersimpan' : status === 'sending' ? (activity.sendingId ? 'Mengirim antrean…' : 'Memperbarui data…') : status === 'attention' ? 'Kiriman perlu perhatian' : status === 'online' ? 'Terhubung ke server' : 'Belum tersambung ke server';
         $('queue-count').textContent = queue.length;
+        for(const id of ['save-dock','save-pick','capture-next','capture-partial-toggle']) if($(id)) $(id).disabled=activity.busy;
         $('sync').disabled = activity.busy || !activity.online || !queue.length;
         $('sync').setAttribute('aria-busy', String(activity.syncing));
         $('sync-label').textContent = activity.syncing ? 'Sedang sinkronisasi…' : !queue.length ? 'Tidak ada kiriman tertunda' : !activity.online ? 'Menunggu koneksi' : failed ? 'Coba kirim ulang' : 'Kirim '+queue.length+' antrean';
@@ -162,6 +163,7 @@ export function init(root) {
         $('pda-manual-toggle').setAttribute('aria-expanded',String(!controls.hidden));
         if(!controls.hidden)$('barcode').focus();
     };
+    $('capture-partial-toggle').onclick = () => {partialCapture=!partialCapture;$('capture-partial-toggle').setAttribute('aria-pressed',String(partialCapture));$('capture-partial-toggle').textContent=partialCapture?'Ambil sebagian aktif · Isi jumlah setelah scan':'Ambil sebagian';};
     $('capture-next').onclick = () => handlers.scan?.();
     $('capture-review').onclick = () => handlers.review?.();
     $('capture-report').onclick = () => handlers.report?.();
@@ -170,7 +172,7 @@ export function init(root) {
         if (event.key !== 'Enter' || event.target.tagName !== 'INPUT') return;
         event.preventDefault();
         if (!root.querySelector('[data-capture-step="0"]').hidden) handlers.scan?.();
-        else if (!root.querySelector('[data-capture-step="1"]').hidden) handlers.review?.();
+        else if (!root.querySelector('[data-capture-step="1"]').hidden) {if(captureTask?.finalization==='dock_exit')$('capture-form').requestSubmit();else handlers.review?.();}
     });
     $('pda-camera').onclick = async () => {
         stopCamera();
@@ -218,14 +220,22 @@ export function init(root) {
         renderMap(locations) { roomMap.render(locations); },
         state(value) { activity = value; updateActivity(); },
         enterCapture(task) {
-            captureTask = task; editing = true;
+            captureTask = task; editing = true; partialCapture = false;
+            const dock=task.finalization==='dock_exit';
+            $('capture-heading').textContent=dock?'Muat & Keluar':'Pengambilan (transaksi lama)';
+            $('capture-dock-hint').hidden=!dock;
+            $('capture-dock-hint').textContent=Number(task.planned)===Number(task.remaining)?'Scan saat cage dimuat ke truk. Scan penuh langsung mencatat keluar; pilih Ambil sebagian jika jumlahnya berbeda.':'Scan saat dimuat ke truk, lalu isi jumlah aktual dan hasil timbang sisa bila berdus.';
+            $('capture-partial-toggle').hidden=!dock||Number(task.planned)!==Number(task.remaining);
+            $('capture-partial-toggle').setAttribute('aria-pressed','false');$('capture-partial-toggle').textContent='Ambil sebagian';
+            $('dock-inline-confirm').hidden=!dock;$('capture-review').hidden=dock;
             $('capture-quantity-label').textContent = task.unit === 'kg' ? 'Berat aktual keluar (kg)' : 'Jumlah dus aktual';
-            $('capture-title').replaceChildren(el('strong',task.code),el('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'),el('small','Lokasi asal'),el('b',(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')));
+            $('capture-title').replaceChildren(el('strong',task.code),el('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'+(task.estimated_kg!=null?' · estimasi '+task.estimated_kg+' kg':'')),el('small','Lokasi asal'),el('b',(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')));
             $('capture-remaining').textContent = `Rencana ${task.planned} ${task.unit||'dus'} · Sisa cage ${task.remaining} ${task.unit||'dus'}`;
             showPane('capture', true); showStep(0); updateGross();
         },
         enterReport() { editing = true; showPane('issue', true); },
-        scanned() { showStep(1); },
+        partialRequested() { return partialCapture; },
+        scanned() { $('capture-partial-toggle').hidden=true;$('capture-dock-hint').hidden=true;showStep(1); },
         review() {
             const rows = [['Cage', captureTask.code], ['Lokasi asal', captureTask.location || '—'], [captureTask.unit==='kg'?'Kg aktual':'Dus aktual', $('quantity').value+' '+(captureTask.unit||'dus')]];
             if (captureTask.unit !== 'kg' && Number($('quantity').value) < captureTask.remaining) rows.push(['Gross sisa', $('gross').value+' kg']);
@@ -245,7 +255,7 @@ export function init(root) {
             queue = events; featuredTask = featured; canStartTask = canStart; operatorTasks = tasks.filter(task=>task.own); operatorKnown=!!snapshot;
             $('hero-code').textContent = featured?.code || (tasks.length ? 'Belum ada tugas siap' : 'Tidak ada pengambilan');
             $('hero-room').textContent = featured?.location ? 'Lokasi '+featured.location : 'Peta tersimpan di PDA';
-            $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} ${featured.unit||'dus'} rencana` : tasks.length ? tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason).length+' dikunci PDA lain · '+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru akan muncul setelah pick list diperbarui.';
+            $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} ${featured.unit||'dus'} rencana` : tasks.length ? tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason).length+' dikunci PDA lain · '+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru muncul setelah Admin menyimpan outbound.';
             $('hero-status').textContent = own ? 'TUGAS SIAP DILANJUTKAN' : available ? 'TUGAS TERSEDIA' : 'PENGAMBILAN BARANG';
             $('hero-start').disabled = !featured || !canStart;
             $('hero-start').onclick = () => { if (featured) openTask(featured.id); };
@@ -254,7 +264,7 @@ export function init(root) {
             for (const item of [...events].sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
                 const card=el('article',undefined,'pd-event');card.dataset.eventId=item.event_id;
                 const heading=el('div',undefined,'pd-event-heading');heading.append(el('h3',item.code),el('span','Menunggu dikirim','pd-event-status'));
-                card.append(heading,el('p',item.event.kind==='issue'?'Laporan kendala · '+item.event.reason:'Pengambilan · '+item.event.quantity+' '+(item.event.unit||'dus')));
+                card.append(heading,el('p',item.event.kind==='issue'?'Laporan kendala · '+item.event.reason:(item.event.operation==='dock_exit'?'Muat & keluar · ':'Pengambilan lama · ')+item.event.quantity+' '+(item.event.unit||'dus')));
                 card.append(el('p',new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}),'pd-event-time'));
                 if(item.error)card.append(el('p',item.error,'error'));
                 $('events').append(card);

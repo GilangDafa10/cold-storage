@@ -17,6 +17,9 @@ class OutboundOrderEditService
     public function save(OutboundOrder $order, array $input): array
     {
         $context = OutboundOrder::findOrFail($order->id);
+        if ($context->dock_finalization) {
+            unset($input['status']);
+        }
         $header = array_replace($context->only(self::HEADER), Arr::only($input, self::HEADER));
         Validator::make(['data' => $header], [
             'data.customer_id' => ['required', 'integer', 'exists:customers,id'],
@@ -75,6 +78,12 @@ class OutboundOrderEditService
                 }
             }
 
+            if ($changed && $picks->contains(fn ($pick) => $pick->picked_at === null && $pick->pda_device_id !== null)) {
+                throw ValidationException::withMessages(['data.lines' => 'Tugas masih dikunci ke PDA. Selesaikan atau lepaskan kunci sebelum mengubah permintaan.']);
+            }
+            if ($changed && $fresh->picks()->whereHas('issues', fn ($q) => $q->whereNull('resolved_at'))->exists()) {
+                throw ValidationException::withMessages(['data.lines' => 'Tangani laporan kendala sebelum mengubah permintaan.']);
+            }
             $regenerate = $changed && $picks->isNotEmpty();
             if ($changed) {
                 $fresh->picks()->whereNull('picked_at')->delete();
@@ -99,6 +108,11 @@ class OutboundOrderEditService
                         $existing[$row['id']]->update($attributes);
                     }
                 }
+            }
+
+            if ($fresh->dock_finalization && ($changed || $picks->isEmpty())) {
+                app(OutboundDispatchService::class)->allocate($fresh);
+                $regenerate = false;
             }
 
             return ['order' => $fresh->fresh(), 'regenerate' => $regenerate];

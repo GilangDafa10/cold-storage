@@ -38,7 +38,7 @@ class OutboundDeliveryNoteController extends Controller
         $pdf = Pdf::loadView('pdf.surat-jalan', [
             'order' => $outboundOrder->load([
                 'customer',
-                'picks' => fn ($query) => $query->whereNotNull('picked_at')->with(['cage', 'outboundLine.product']),
+                'picks' => fn ($query) => $query->whereNotNull('picked_at')->when($outboundOrder->dock_finalization, fn ($q) => $q->whereNotNull('gateout_at'))->with(['cage', 'outboundLine.product']),
             ]),
             'lembar' => Setting::current()->lembarFor('surat_jalan'),
         ])
