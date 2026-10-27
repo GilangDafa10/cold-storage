@@ -13,7 +13,7 @@
             <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\InboundWork::getUrl()"
                 :active="$active === 'work'" :aria-selected="$active === 'work' ? 'true' : 'false'"
                 :aria-current="$active === 'work' ? 'page' : null" wire:navigate>Kerja</x-filament::tabs.item>
-            <x-filament::tabs.item tag="a" :href="\App\Filament\Resources\InboundOrderResource::getUrl('index')"
+            <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\InboundData::getUrl()"
                 :active="$active === 'orders'" :aria-selected="$active === 'orders' ? 'true' : 'false'"
                 :aria-current="$active === 'orders' ? 'page' : null" wire:navigate>Data</x-filament::tabs.item>
         @endif

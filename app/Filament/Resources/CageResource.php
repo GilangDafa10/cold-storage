@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\CageStatus;
+use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\CageResource\Pages;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Livewire\RecordDrawer;
@@ -19,6 +20,7 @@ use Filament\Actions\StaticAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
 use Filament\Infolists\Components\Actions\Action as InfolistAction;
@@ -67,7 +69,7 @@ class CageResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return true;
+        return false;
     }
 
     // UI redesign — global search topbar (2026-09-02): default Filament
@@ -325,12 +327,13 @@ class CageResource extends Resource
 
         return [
             static::labelPreviewAction($action::make('cetakLabel')->record($record)),
-            static::editCageAction($action::make('editCage')->record($record)),
-            static::deleteCageAction($action::make('deleteCage')->record($record)),
+            $action::make('cageWork')->label('Lanjut / Koreksi di Inbound')->color('primary')
+                ->url(InboundWork::getUrl(['order' => $record->inbound_id, 'cage' => $record->id]))
+                ->authorize(fn () => auth()->user()?->role?->canAccessBackOffice() ?? false),
         ];
     }
 
-    public static function editCageAction(MountableAction $action): MountableAction
+    public static function editCageAction(MountableAction $action, bool $withReason = false): MountableAction
     {
         return $action->extraAttributes(['class' => 'kent-cage-edit'])->label('Ubah')->icon('heroicon-o-pencil-square')->button()->color('primary')
             ->authorize(fn (Cage $record): bool => static::canEdit($record))
@@ -346,6 +349,7 @@ class CageResource extends Resource
                 DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa')->native(),
                 Select::make('stock_status')->label('Kondisi Stok')->options(['Normal' => 'Normal', 'Hold' => 'Hold', 'Damaged' => 'Damaged'])->native()->required(),
                 Hidden::make('revision')->required(),
+                ...($withReason ? [Textarea::make('reason')->label('Alasan koreksi')->required()->minLength(5)->maxLength(1000)] : []),
             ])
             ->fillForm(fn (Cage $record): array => [
                 'lot_no' => $record->lot_no, 'expiry_date' => $record->expiry_date?->toDateString(),
@@ -368,7 +372,7 @@ class CageResource extends Resource
             });
     }
 
-    public static function deleteCageAction(MountableAction $action): MountableAction
+    public static function deleteCageAction(MountableAction $action, bool $withReason = false): MountableAction
     {
         return $action->extraAttributes(['class' => 'kent-drawer-trash kent-cage-delete'])->label('Hapus Cage')->icon('heroicon-o-trash')->iconButton()->color('danger')
             ->authorize(fn (Cage $record): bool => static::canDelete($record))
@@ -378,10 +382,11 @@ class CageResource extends Resource
             ->modalHeading(fn (Cage $record): string => 'Hapus Cage '.$record->cage_id.'?')
             ->modalDescription('Siklus penerimaan dan catatan stok masuknya akan dihapus. Cage Asset tetap tersimpan.')
             ->modalSubmitActionLabel('Hapus Cage')->modalCancelActionLabel('Batal')
+            ->form($withReason ? [Textarea::make('reason')->label('Alasan hapus siklus')->required()->minLength(5)->maxLength(1000)] : [])
             ->cancelParentActions()
-            ->action(function (Cage $record, $livewire, $action): void {
+            ->action(function (Cage $record, array $data, $livewire, $action): void {
                 try {
-                    app(CageManagementService::class)->delete($record, auth()->user());
+                    app(CageManagementService::class)->delete($record, auth()->user(), $data['reason'] ?? null);
                 } catch (ValidationException $error) {
                     Notification::make()->danger()->title('Cage tidak dapat dihapus')->body($error->validator->errors()->first())->send();
                     $action->halt();

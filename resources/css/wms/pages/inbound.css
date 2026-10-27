@@ -18,3 +18,17 @@
     .wms-inbound-screen .fi-header { align-items: flex-start; }
     .wms-inbound-screen .fi-header-heading { font-size: var(--wms-title-sm); }
 }
+
+/* Transaction data stays readable in the existing green table system. */
+.wms-operational-data { min-width:0; }
+.wms-operational-data-note { color:var(--wms-muted); font-size:var(--wms-text-sm); line-height:1.6; }
+.wms-operational-links { display:flex; flex-direction:column; gap:8px; padding:12px 16px; min-width:150px; }
+.wms-operational-links a { color:var(--wms-brand); font-size:12px; text-decoration:underline; text-underline-offset:3px; }
+.wms-operational-data .fi-ta-content { overflow-x:auto; }
+.wms-operational-data .fi-ta-text-item { white-space:nowrap; }
+.wms-inbound-correction { display:grid; gap:16px; padding:24px; background:var(--wms-panel); border:1px solid var(--wms-line); border-radius:var(--wms-radius-panel); }
+.wms-inbound-correction .wms-correction-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+@media(max-width:640px) { .wms-inbound-correction { padding:16px; } }
+.wms-operational-moves { display:grid; gap:16px; }
+.wms-operational-moves article { padding:16px; border:1px solid var(--wms-line); border-radius:var(--wms-radius-md); }
+.wms-operational-moves p { margin-top:8px; color:var(--wms-muted); font-size:var(--wms-text-sm); }

@@ -33,10 +33,16 @@ class RoomMap extends Page
             $item->isActiveWhen(fn (): bool => request()->routeIs(
                 static::getRouteName(),
                 MoveCage::getRouteName(),
+                WarehouseStock::getRouteName(),
             ));
         }
 
         return $items;
+    }
+
+    public static function getNavigationUrl(): string
+    {
+        return auth()->user()?->role?->canAccessBackOffice() ? WarehouseStock::getUrl() : static::getUrl();
     }
 
     public string $room = '';

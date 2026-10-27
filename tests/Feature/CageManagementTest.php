@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
-use App\Filament\Resources\CageResource\Pages\ListCages;
+use App\Filament\Pages\InboundWork;
 use App\Livewire\RecordDrawer;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -35,10 +35,9 @@ class CageManagementTest extends TestCase
         $this->actingAs($user);
         $cage = $this->makeCage();
         $before = $cage->only(['cage_asset_id', 'customer_id', 'product_id', 'net_kg', 'jumlah_dus_sisa', 'tgl_masuk', 'status', 'location_id']);
-        $page = Livewire::test(ListCages::class)
-            ->mountTableAction(['view', 'editCage'], $cage)->assertTableActionMounted(['view', 'editCage'])
-            ->setTableActionData(['lot_no' => 'LOT-CORRECTED', 'expiry_date' => '2027-01-10', 'stock_status' => 'Hold'])->callMountedTableAction()
-            ->assertHasNoTableActionErrors();
+        $page = Livewire::withQueryParams(['cage' => $cage->id])->test(InboundWork::class)
+            ->callAction('correctCage', data: ['lot_no' => 'LOT-CORRECTED', 'expiry_date' => '2027-01-10', 'stock_status' => 'Hold', 'reason' => 'Koreksi setelah pemeriksaan'])
+            ->assertHasNoActionErrors();
         $cage->refresh();
         $this->assertSame('LOT-CORRECTED', $cage->lot_no);
         $this->assertSame('Hold', $cage->stock_status);
@@ -53,13 +52,13 @@ class CageManagementTest extends TestCase
         $assetId = $cage->cage_asset_id;
         StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => $cage->jumlah_dus_awal,
             'net_kg' => $cage->net_kg, 'tanggal' => today(), 'ref_type' => InboundOrder::class, 'ref_id' => $cage->inbound_id]);
-        $page = Livewire::test(RecordDrawer::class)->call('open', 'cage', $cage->id)
-            ->call('mountAction', 'editCage')
-            ->setActionData(['lot_no' => 'LOT-SHARED', 'expiry_date' => null, 'stock_status' => 'Normal'])->callMountedAction()
+        Livewire::test(RecordDrawer::class)->call('open', 'cage', $cage->id)->assertActionExists(['details', 'cageWork']);
+        $page = Livewire::withQueryParams(['cage' => $cage->id])->test(InboundWork::class)
+            ->callAction('correctCage', data: ['lot_no' => 'LOT-SHARED', 'expiry_date' => null, 'stock_status' => 'Normal', 'reason' => 'Koreksi melalui halaman kerja'])
             ->assertHasNoActionErrors();
         $this->assertSame('LOT-SHARED', $cage->fresh()->lot_no);
-        $page->call('mountAction', 'deleteCage')->callMountedAction()
-            ->assertSet('recordId', null)->assertSet('mountedActions', []);
+        $page->callAction('deletePendingCage', data: ['reason' => 'Hapus penerimaan duplikat'])
+            ->assertSet('correctionCageId', null)->assertSet('mountedActions', []);
         $this->assertDatabaseMissing('cages', ['id' => $cage->id]);
         $this->assertDatabaseHas('cage_assets', ['id' => $assetId]);
         $this->assertDatabaseMissing('stock_movements', ['cage_id' => $cage->id]);
@@ -71,8 +70,8 @@ class CageManagementTest extends TestCase
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $cage = $this->makeCage(['status' => CageStatus::PENDING]);
-        Livewire::test(ListCages::class)->mountTableAction(['view', 'deleteCage'], $cage)
-            ->callMountedTableAction()->assertSet('mountedTableActions', []);
+        Livewire::withQueryParams(['cage' => $cage->id])->test(InboundWork::class)
+            ->callAction('deletePendingCage', data: ['reason' => 'Hapus penerimaan duplikat'])->assertSet('mountedActions', []);
         $this->assertDatabaseMissing('cages', ['id' => $cage->id]);
         $this->assertDatabaseHas('cage_assets', ['id' => $cage->cage_asset_id]);
     }
@@ -119,9 +118,9 @@ class CageManagementTest extends TestCase
         $user = User::factory()->supervisor()->create();
         $this->actingAs($user);
         $cage = $this->makeCage(['status' => CageStatus::PENDING]);
-        $page = Livewire::test(ListCages::class)->mountTableAction(['view', 'deleteCage'], $cage);
+        $page = Livewire::withQueryParams(['cage' => $cage->id])->test(InboundWork::class)->mountAction('deletePendingCage')->setActionData(['reason' => 'Penerimaan duplikat terdeteksi']);
         $cage->update(['status' => CageStatus::STORED]);
-        $page->callMountedTableAction();
+        $page->callMountedAction();
         $this->assertDatabaseHas('cages', ['id' => $cage->id, 'status' => 'STORED']);
         $this->assertDatabaseMissing('activity_logs', ['aksi' => 'cage.delete']);
     }

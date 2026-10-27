@@ -5,6 +5,8 @@ namespace App\Filament\Resources\CageResource\Pages;
 use App\CageStatus;
 use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Concerns\OpensRecordDrawers;
+use App\Filament\Pages\InboundData;
+use App\Filament\Pages\WarehouseStock;
 use App\Filament\Resources\CageResource;
 use Filament\Resources\Pages\ListRecords;
 use Livewire\Attributes\Computed;
@@ -22,6 +24,31 @@ class ListCages extends ListRecords
     protected static string $resource = CageResource::class;
 
     protected static string $view = 'filament.resources.cage-resource.pages.list-cages';
+
+    public function mount(): void
+    {
+        parent::mount();
+        if (! request()->routeIs('filament.*.resources.cages.index')) {
+            return;
+        }
+        $filters = request()->query('tableFilters', []);
+        $filters = is_array($filters) ? $filters : [];
+        $stock = filled($filters['attention']['value'] ?? null) || filled($filters['location_id']['value'] ?? null);
+        foreach (['inbound_id' => 'order_id', 'status' => 'cage_status'] as $old => $new) {
+            if (isset($filters[$old])) {
+                $filters[$new] = $filters[$old];
+                unset($filters[$old]);
+            }
+        }
+        if (CageStatus::tryFrom((string) request()->query('activeTab', ''))) {
+            $filters['cage_status'] = ['value' => request()->query('activeTab')];
+        }
+        $params = ['tableFilters' => $filters, 'tableSearch' => request()->query('tableSearch')];
+        if ($record = request()->integer('tableActionRecord')) {
+            $params['cage'] = $record;
+        }
+        $this->redirect($stock ? WarehouseStock::getUrl($params) : InboundData::getUrl($params), navigate: true);
+    }
 
     #[On('cage-record-updated')]
     public function refreshCageRecords(): void

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\InboundData;
 use App\Filament\Pages\LaporanAgingStock;
 use App\Filament\Pages\LaporanInbound;
 use App\Filament\Pages\LaporanJatuhTempoPeriode;
@@ -10,10 +11,12 @@ use App\Filament\Pages\LaporanOkupansi;
 use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanPiutang;
 use App\Filament\Pages\MoveCage;
+use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\PickList;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
+use App\Filament\Pages\WarehouseStock;
 use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\InboundOrderResource\Pages\ListInboundOrders;
 use App\Models\User;
@@ -73,7 +76,7 @@ class SidebarStructureTest extends TestCase
      * permanen (didaftarkan sekali, dipakai ulang lintas banyak siklus
      * inbound, bukan digenerate ulang tiap inbound lagi).
      */
-    public function test_sidebar_has_exactly_17_menu_items_total(): void
+    public function test_sidebar_has_exactly_16_menu_items_total(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
@@ -81,7 +84,7 @@ class SidebarStructureTest extends TestCase
 
         $total = $groups->sum(fn ($g) => count($g->getItems()));
 
-        $this->assertSame(17, $total, 'Cage dan Warehouse masing-masing memiliki pintu masuk sendiri.');
+        $this->assertSame(16, $total, 'Fungsi Cage berada di Inbound, Warehouse, dan Master Data.');
     }
 
     /** @return array<string, array{0: ?string, 1: array<int, string>}> */
@@ -90,7 +93,6 @@ class SidebarStructureTest extends TestCase
         return [
             'ungrouped (Home)' => [null, ['Home']],
             'Inbound' => ['Inbound', ['Inbound']],
-            'Cage' => ['Cage', ['Cage']],
             'Warehouse' => ['Warehouse', ['Warehouse']],
             'Outbound' => ['Outbound', ['Outbound']],
             'Laporan' => ['Laporan', ['Laporan']],
@@ -141,9 +143,9 @@ class SidebarStructureTest extends TestCase
         $groups = collect(filament()->getNavigation())->map(fn ($g) => $g->getLabel())->values();
 
         $this->assertSame(
-            [null, 'Inbound', 'Cage', 'Warehouse', 'Outbound', 'Laporan', 'Invoicing', 'Master Data', 'Log Aktivitas', 'Pengaturan'],
+            [null, 'Inbound', 'Warehouse', 'Outbound', 'Laporan', 'Invoicing', 'Master Data', 'Log Aktivitas', 'Pengaturan'],
             $groups->all(),
-            'Urutan grup sidebar harus: Home, Inbound, Cage, Warehouse, Outbound, Laporan, Invoicing, Master Data, Pengaturan.'
+            'Urutan grup sidebar harus: Home, Inbound, Warehouse, Outbound, Laporan, Invoicing, Master Data, Pengaturan.'
         );
     }
 
@@ -200,7 +202,7 @@ class SidebarStructureTest extends TestCase
         $this->get(PickList::getUrl())->assertRedirect(OutboundWork::getUrl());
         $this->get(ListInboundOrders::getUrl())->assertOk();
         $this->get(ScanPutaway::getUrl())->assertOk();
-        $this->get(ListCages::getUrl())->assertOk();
+        $this->get(ListCages::getUrl())->assertRedirect();
     }
 
     /**
@@ -255,7 +257,9 @@ class SidebarStructureTest extends TestCase
             'Outbound Kerja' => [OutboundWork::class, 'Outbound', 'Outbound'],
             'Inbound Order & Penimbangan' => [ListInboundOrders::class, 'Inbound', 'Inbound'],
             'Konfirmasi Peletakan' => [ScanPutaway::class, 'Inbound', 'Inbound'],
-            'Daftar Cage' => [ListCages::class, 'Cage', 'Cage'],
+            'Data Inbound' => [InboundData::class, 'Inbound', 'Inbound'],
+            'Data Outbound' => [OutboundData::class, 'Outbound', 'Outbound'],
+            'Stok Aktif' => [WarehouseStock::class, 'Warehouse', 'Warehouse'],
             'Peta Kamar' => [RoomMap::class, 'Warehouse', 'Warehouse'],
             'Pindah Lokasi' => [MoveCage::class, 'Warehouse', 'Warehouse'],
         ];

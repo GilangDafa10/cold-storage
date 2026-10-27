@@ -171,7 +171,6 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.partials.admin-shell-theme'))
             ->navigationGroups([
                 NavigationGroup::make('Inbound')->icon('heroicon-o-inbox-arrow-down'),
-                NavigationGroup::make('Cage')->icon('heroicon-o-archive-box'),
                 NavigationGroup::make('Warehouse')->icon('heroicon-o-building-storefront'),
                 NavigationGroup::make('Outbound')->icon('heroicon-o-truck'),
                 NavigationGroup::make('Laporan')->icon('heroicon-o-chart-bar-square'),

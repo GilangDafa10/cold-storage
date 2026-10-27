@@ -3,6 +3,9 @@
 @if (auth()->user()?->role?->canScanPutaway())
     <nav data-testid="warehouse-tabs" class="kent-module-navigation" aria-label="Navigasi Warehouse">
         <x-filament::tabs class="kent-module-tabs">
+            @if(auth()->user()?->role?->canAccessBackOffice())
+                <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\WarehouseStock::getUrl()" :active="$active === 'stock'" :aria-selected="$active === 'stock' ? 'true' : 'false'" :aria-current="$active === 'stock' ? 'page' : null" wire:navigate>Stok Aktif</x-filament::tabs.item>
+            @endif
             <x-filament::tabs.item
                 tag="a"
                 :href="\App\Filament\Pages\RoomMap::getUrl()"

@@ -32,7 +32,7 @@ class LaporanMovementLogTest extends TestCase
 
     protected function makeCageWithMovement(array $movementOverrides = []): array
     {
-        $customer = Customer::create(['kode' => 'C'.rand(100000, 999999), 'nama' => 'PT Uji']);
+        $customer = Customer::create(['kode' => 'C'.rand(100000, 999999), 'nama' => 'PT Uji '.(Customer::count() + 1)]);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU'.rand(100000, 999999), 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $pallet = PalletType::create(['nama' => 'Palet '.rand(100000, 999999), 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);

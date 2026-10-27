@@ -57,11 +57,12 @@ class CageManagementService
     public function save(Cage $context, array $input, User $user): Cage
     {
         Gate::forUser($user)->authorize('update', $context);
-        $data = validator(Arr::only($input, [...self::FIELDS, 'revision']), [
+        $data = validator(Arr::only($input, [...self::FIELDS, 'revision', 'reason']), [
             'lot_no' => 'required|string|max:255',
             'expiry_date' => 'nullable|date_format:Y-m-d',
             'stock_status' => 'required|in:Normal,Hold,Damaged',
             'revision' => 'required|string|size:64',
+            'reason' => 'nullable|string|min:5|max:1000',
         ])->validate();
 
         return $this->withStock($context, function (Cage $cage) use ($data, $user): Cage {
@@ -80,7 +81,7 @@ class CageManagementService
             if ($cage->isDirty()) {
                 $cage->save();
                 ActivityLogger::record('cage.update', 'cages', $cage->id, [
-                    'cage_code' => $cage->cage_id, 'before' => $before, 'after' => $cage->only(self::FIELDS),
+                    'cage_code' => $cage->cage_id, 'before' => $before, 'after' => $cage->only(self::FIELDS), 'reason' => $data['reason'] ?? null,
                 ]);
             }
 
@@ -88,10 +89,11 @@ class CageManagementService
         });
     }
 
-    public function delete(Cage $context, User $user): void
+    public function delete(Cage $context, User $user, ?string $reason = null): void
     {
         Gate::forUser($user)->authorize('delete', $context);
-        $this->withStock($context, function (Cage $cage) use ($user): void {
+        validator(['reason' => $reason], ['reason' => 'nullable|string|min:5|max:1000'])->validate();
+        $this->withStock($context, function (Cage $cage) use ($user, $reason): void {
             Gate::forUser($user)->authorize('delete', $cage);
             if ($reason = $this->deleteBlockReason($cage)) {
                 throw ValidationException::withMessages(['cage' => $reason]);
@@ -101,6 +103,7 @@ class CageManagementService
                 'cage_code' => $cage->cage_id, 'cage_asset_id' => $cage->cage_asset_id,
                 'inbound_id' => $cage->inbound_id, 'before' => $cage->getAttributes(),
                 'movements' => $cage->stockMovements()->get()->toArray(),
+                'reason' => $reason,
             ]);
             $cage->stockMovements()->delete();
             $cage->delete();

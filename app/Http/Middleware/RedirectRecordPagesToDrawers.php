@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Filament\Pages\InboundData;
+use App\Filament\Resources\CageResource;
 use App\Filament\Resources\InboundOrderResource;
 use Closure;
 use Filament\Resources\Pages\EditRecord;
@@ -21,6 +23,10 @@ class RedirectRecordPagesToDrawers
             abort_unless($record, 404);
             $editing = is_subclass_of($page, EditRecord::class);
             abort_unless($editing ? $resource::canEdit($record) : $resource::canView($record), 403);
+
+            if ($resource === CageResource::class) {
+                return redirect(InboundData::getUrl(['cage' => $record->id]));
+            }
 
             return redirect($resource::getUrl('index', [
                 'tableAction' => $editing ? 'edit' : ($resource === InboundOrderResource::class ? 'detailInbound' : 'view'),

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\CageResource\Pages;
 
+use App\Filament\Pages\InboundData;
 use App\Filament\Resources\CageResource;
 use Filament\Actions;
 use Filament\Resources\Pages\ViewRecord;
@@ -28,10 +29,10 @@ class ViewCage extends ViewRecord
     {
         return [
             Actions\Action::make('kembaliKeDaftar')
-                ->label('Daftar Cage')
+                ->label('Data Inbound')
                 ->icon('heroicon-o-arrow-left')
                 ->color('gray')
-                ->url(CageResource::getUrl('index')),
+                ->url(InboundData::getUrl(['cage' => $this->getRecord()->id])),
             // Revisi P0 Item 1 (2026-09-22): label sekarang milik
             // CageAsset (aset permanen), bukan Cage (isi/stok) lagi --
             // tombol reprint di sini mengarah ke label ASET-nya, dipakai

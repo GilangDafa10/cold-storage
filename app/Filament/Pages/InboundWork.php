@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\CageResource;
 use App\Filament\Support\InboundCageForm;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -10,6 +11,7 @@ use App\Models\Location;
 use App\Models\Product;
 use App\Services\InboundIntakeService;
 use App\Services\LocationSuggestionService;
+use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
@@ -52,6 +54,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     #[Locked]
     public string $productSearch = '';
 
+    #[Locked]
+    public ?int $correctionCageId = null;
+
     public static function canAccess(): bool
     {
         return auth()->user()?->is_active && (auth()->user()?->role?->canAccessBackOffice() ?? false);
@@ -66,6 +71,13 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     {
         abort_unless(static::canAccess(), 403);
         $orderId = request()->integer('order') ?: null;
+        if ($cageId = request()->integer('cage')) {
+            $cage = Cage::findOrFail($cageId);
+            Gate::authorize('view', $cage);
+            abort_if($orderId && $orderId !== $cage->inbound_id, 404);
+            $orderId = $cage->inbound_id;
+            $this->correctionCageId = $cage->id;
+        }
         $draft = session($this->draftKey(), []);
         if ($orderId) {
             $order = InboundOrder::findOrFail($orderId);
@@ -85,6 +97,47 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     private function draftKey(): string
     {
         return 'inbound.work.'.auth()->id();
+    }
+
+    #[Computed]
+    public function correctionCage(): ?Cage
+    {
+        if (! $this->correctionCageId) {
+            return null;
+        }
+        $cage = Cage::with(['cageAsset', 'product'])->where('inbound_id', $this->orderId)->find($this->correctionCageId);
+        if ($cage) {
+            Gate::authorize('view', $cage);
+        }
+
+        return $cage;
+    }
+
+    public function correctCageAction(): Action
+    {
+        abort_unless($this->correctionCage, 404);
+
+        return CageResource::editCageAction(Action::make('correctCage')->record(fn () => $this->correctionCage), withReason: true)
+            ->after(fn () => $this->refreshCorrection());
+    }
+
+    public function deletePendingCageAction(): Action
+    {
+        abort_unless($this->correctionCage, 404);
+
+        return CageResource::deleteCageAction(Action::make('deletePendingCage')->record(fn () => $this->correctionCage), withReason: true)
+            ->after(function () {
+                if ($this->lastCageId === $this->correctionCageId) {
+                    $this->lastCageId = null;
+                }
+                $this->correctionCageId = null;
+                $this->refreshCorrection();
+            });
+    }
+
+    private function refreshCorrection(): void
+    {
+        unset($this->correctionCage, $this->currentOrder, $this->lastCage);
     }
 
     public function updatedData(): void
@@ -218,6 +271,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         }
         $this->orderId = $cage->inbound_id;
         $this->lastCageId = $cage->id;
+        $this->correctionCageId = null;
         $this->intakeToken = (string) Str::uuid();
         unset($this->currentOrder, $this->lastCage, $this->locationData);
         $this->form->fill([
@@ -238,6 +292,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         abort_unless(static::canAccess(), 403);
         $this->orderId = null;
         $this->lastCageId = null;
+        $this->correctionCageId = null;
         $this->intakeToken = (string) Str::uuid();
         unset($this->currentOrder, $this->lastCage);
         $this->form->fill(['stock_status' => 'Normal']);

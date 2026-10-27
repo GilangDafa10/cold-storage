@@ -6,21 +6,25 @@ use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\StockMovementExporter;
 use App\Models\Cage;
+use App\Models\CageLocationMovement;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\StockMovement;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Computed;
 
 /**
  * Kartu Stock / Movement Log (screen 17, prd.md §5.5: "Riwayat tiap cage:
@@ -40,21 +44,33 @@ use Illuminate\Support\Carbon;
  * oleh PartialPickService/Developer B) — halaman ini cuma membaca, tidak
  * menyentuh proses apa pun yang menulis ke tabel itu.
  *
- * **"Masuk, pindah, keluar" di prd.md — tapi "pindah" tidak benar-benar
- * ada datanya**: tidak ada fitur me-relokasi cage yang sudah STORED ke
- * lokasi lain di aplikasi ini sama sekali (Scan Putaway cuma menaruh cage
- * PENDING ke lokasi pertama kali), dan tidak ada baris `stock_movements`
- * bertipe "pindah"/"MOVE" yang pernah ditulis di mana pun (`tipe` yang
- * benar-benar ada cuma `IN` dan `OUT`, dicek langsung di kode kedua sisi).
- * Jadi laporan ini menampilkan riwayat masuk & keluar apa adanya sesuai
- * data yang benar-benar ada — bukan mengarang baris "pindah" yang tidak
- * pernah terjadi di sistem.
+ * Perpindahan lokasi disimpan terpisah di cage_location_movements. Saat
+ * satu siklus cage dipilih, riwayat lokasi ditampilkan di bawah tabel dengan
+ * petugas, waktu, alasan, dan pagination; saldo stok tidak ditulis ulang.
  */
 class LaporanMovementLog extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
     use InteractsWithReportLayout;
     use InteractsWithTable;
+
+    public function mount(): void
+    {
+        if ($cage = request()->integer('cage')) {
+            $this->tableFilters['cage_id'] = ['value' => $cage];
+        }
+    }
+
+    #[Computed]
+    public function locationMoves(): ?LengthAwarePaginator
+    {
+        $cageId = $this->tableFilters['cage_id']['value'] ?? null;
+        if (! $cageId) {
+            return null;
+        }
+
+        return CageLocationMovement::where('cage_id', $cageId)->with(['fromLocation', 'toLocation', 'user'])->latest('id')->paginate(10, ['*'], 'movesPage');
+    }
 
     public static function canAccess(): bool
     {
@@ -176,7 +192,7 @@ class LaporanMovementLog extends Page implements HasTable
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
                     ->placeholder('Semua pelanggan')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -191,7 +207,7 @@ class LaporanMovementLog extends Page implements HasTable
                     )),
                 Tables\Filters\SelectFilter::make('product')
                     ->placeholder('Semua produk')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -206,7 +222,7 @@ class LaporanMovementLog extends Page implements HasTable
                     )),
                 Tables\Filters\SelectFilter::make('cage_id')
                     ->placeholder('Semua cage')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -214,7 +230,7 @@ class LaporanMovementLog extends Page implements HasTable
                     ->options(fn () => Cage::with('cageAsset')->get()->mapWithKeys(fn (Cage $cage) => [$cage->id => $cage->cage_id])),
                 Tables\Filters\SelectFilter::make('tipe')
                     ->placeholder('Semua tipe')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->label('Tipe')

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\InboundData;
 use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\CageResource\Pages\ListCages;
@@ -99,7 +100,7 @@ class CageResourceTest extends TestCase
     {
         $customer = $overrides['customer'] ?? Customer::firstOrCreate(['nama' => 'PT Uji'], ['kode' => 'C'.rand(1000, 9999)]);
         $product = $overrides['product'] ?? Product::firstOrCreate(['customer_id' => $customer->id, 'kode' => 'SKU1'], ['deskripsi' => 'Produk Uji', 'uom' => 'dus']);
-        $pallet = PalletType::create(['nama' => 'Palet '.rand(1000, 9999), 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Palet '.(PalletType::count() + 1), 'tare_kg' => 20]);
         $order = $overrides['inboundOrder'] ?? InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
 
         unset($overrides['customer'], $overrides['product'], $overrides['inboundOrder']);
@@ -134,7 +135,7 @@ class CageResourceTest extends TestCase
 
         Livewire::test(ListCages::class)->assertCanSeeTableRecords([$cage]);
 
-        $this->get(CageResource::getUrl('view', ['record' => $cage]))->assertRedirect(CageResource::getUrl('index', ['tableAction' => 'view', 'tableActionRecord' => $cage->id]));
+        $this->get(CageResource::getUrl('view', ['record' => $cage]))->assertRedirect(InboundData::getUrl(['cage' => $cage->id]));
     }
 
     public function test_forklift_driver_is_blocked(): void
@@ -172,7 +173,7 @@ class CageResourceTest extends TestCase
     public function test_shared_cage_drawer_keeps_label_access_limited_to_back_office(): void
     {
         $cage = $this->makeCage();
-        foreach (['admin' => 2, 'supervisor' => 3, 'forkliftDriver' => 0] as $factoryState => $expectedActions) {
+        foreach (['admin' => 2, 'supervisor' => 2, 'forkliftDriver' => 0] as $factoryState => $expectedActions) {
             $this->actingAs(User::factory()->{$factoryState}()->create());
             $page = Livewire::test(RecordDrawer::class)
                 ->call('open', 'cage', $cage->id)->assertActionMounted('details');

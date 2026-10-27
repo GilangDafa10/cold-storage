@@ -2,7 +2,12 @@
 
 namespace App\Tables;
 
+use App\Filament\Concerns\InteractsWithReportLayout;
+use App\Filament\Pages\RincianTagihan;
+use App\Filament\Resources\InvoiceResource;
+use App\Filament\Resources\Pages\MasterDataListRecords;
 use App\Filament\Support\DrawerEdit;
+use App\Filament\Support\GuardedDelete;
 use App\Filament\Support\RecordDrawerContent;
 use App\Models\Customer;
 use App\Models\Invoice;
@@ -20,6 +25,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 
 class KentTable extends Table
 {
@@ -30,6 +36,15 @@ class KentTable extends Table
     private bool $usesRecordDrawer = true;
 
     private bool $hasInlineFilters = false;
+
+    private bool $columnPickerEnabled = false;
+
+    public function withColumnPicker(): static
+    {
+        $this->columnPickerEnabled = true;
+
+        return $this;
+    }
 
     /** Reuse the filter schema in a single toolbar, without a second hidden form. */
     public function inlineFilters(): static
@@ -81,9 +96,9 @@ class KentTable extends Table
                 $originalActions[$action->getName()] = $action;
             }
         }
-        $isMasterDataDrawer = $this->getLivewire() instanceof \App\Filament\Resources\Pages\MasterDataListRecords;
+        $isMasterDataDrawer = $this->getLivewire() instanceof MasterDataListRecords;
         $isCompactDetailDrawer = $isMasterDataDrawer
-            || in_array(\App\Filament\Concerns\InteractsWithReportLayout::class, class_uses_recursive($this->getLivewire()), true);
+            || in_array(InteractsWithReportLayout::class, class_uses_recursive($this->getLivewire()), true);
         $view = collect($originalActions)->first(fn (Action $action) => $action instanceof ViewAction);
         $resource = $this->getLivewire() instanceof ListRecords ? $this->getLivewire()::getResource() : null;
 
@@ -108,7 +123,9 @@ class KentTable extends Table
                 }
 
                 $entry = TextEntry::make('detail_'.count($entries))
-                    ->label(match ($column->getName()) { 'created_at' => 'Dibuat', 'updated_at' => 'Diperbarui', default => $column->getLabel() })
+                    ->label(match ($column->getName()) {
+                        'created_at' => 'Dibuat', 'updated_at' => 'Diperbarui', default => $column->getLabel()
+                    })
                     ->placeholder('—')
                     ->state(function (Model $record) use ($column) {
                         $column = (clone $column)->record($record);
@@ -216,14 +233,15 @@ class KentTable extends Table
                 if ($record instanceof Invoice) {
                     $footer[] = Action::make('invoiceCharges')->label('Tagihan')->color('info')
                         ->icon('heroicon-o-list-bullet')
-                        ->url(\App\Filament\Pages\RincianTagihan::getUrl(['invoice' => $record->id]));
-                    $footer[] = \App\Filament\Support\GuardedDelete::action()->name('deleteInvoice')->record($record)
+                        ->url(RincianTagihan::getUrl(['invoice' => $record->id]));
+                    $footer[] = GuardedDelete::action()->name('deleteInvoice')->record($record)
                         ->label('Hapus invoice')->icon('heroicon-o-trash')->hiddenLabel()->button()->color('danger')
                         ->extraAttributes(['class' => 'kent-invoice-delete', 'aria-label' => 'Hapus invoice', 'title' => ''])
-                        ->authorize(fn () => \App\Filament\Resources\InvoiceResource::canDelete($record))
-                        ->before(fn () => \Illuminate\Support\Facades\Gate::authorize('delete', $record))
+                        ->authorize(fn () => InvoiceResource::canDelete($record))
+                        ->before(fn () => Gate::authorize('delete', $record))
                         ->modalHeading('Hapus invoice?')->cancelParentActions();
                 }
+
                 return $footer;
             });
 
@@ -295,7 +313,7 @@ class KentTable extends Table
 
     public function hasToggleableColumns(): bool
     {
-        return false;
+        return $this->columnPickerEnabled && parent::hasToggleableColumns();
     }
 
     public function getFiltersLayout(): FiltersLayout

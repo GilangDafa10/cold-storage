@@ -11,7 +11,7 @@
                         <strong>{{ $movement->tipe === 'IN' ? 'Masuk' : 'Keluar' }}</strong>
                         <time datetime="{{ $movement->tanggal->format('Y-m-d') }}">{{ $movement->tanggal->format('d/m/Y') }}</time>
                     </div>
-                    <p class="kent-cage-movement-amount"><strong>{{ number_format($movement->dus, 0, ',', '.') }} dus</strong><span aria-hidden="true"> · </span>{{ number_format((float) $movement->net_kg, 2, ',', '.') }} kg</p>
+                    <p class="kent-cage-movement-amount">@if($movement->dus !== null)<strong>{{ number_format($movement->dus, 0, ',', '.') }} dus</strong><span aria-hidden="true"> · </span>@endif{{ number_format((float) $movement->net_kg, 2, ',', '.') }} kg</p>
                     <p class="kent-cage-movement-meta">{{ $movement->referenceLabel() ?? 'Tanpa referensi' }} · {{ $movement->user?->name ?? 'Pengguna tidak tercatat' }}</p>
                 </li>
             @endforeach

@@ -6,6 +6,18 @@
             <div><h2>{{ $this->currentOrder?->no ?? 'Penerimaan baru' }}</h2><p>Catat satu cage, simpan dan cetak, lalu lanjut cage berikutnya.</p></div>
             @if($orderId)<x-filament::button color="gray" outlined wire:click="newReceipt">Penerimaan baru</x-filament::button>@endif
         </div>
+        @if($this->correctionCage)
+            @php($selectedCage = $this->correctionCage)
+            <section class="wms-inbound-correction" aria-label="Koreksi siklus cage">
+                <div><strong>{{ $selectedCage->cage_id }} · Siklus #{{ $selectedCage->id }}</strong><p>{{ $selectedCage->product?->kode }} · Lot {{ $selectedCage->lot_no }} · {{ $selectedCage->status->label() }} · {{ $selectedCage->stock_status }}</p></div>
+                <p>Koreksi hanya lot, expiry, dan kondisi stok. Data stok serta identitas cage mengikuti transaksi asal.</p>
+                <div class="wms-correction-actions">
+                    {{ $this->correctCageAction }}
+                    {{ $this->deletePendingCageAction }}
+                    <a href="{{ \App\Filament\Pages\InboundData::getUrl(['cage' => $selectedCage->id]) }}" wire:navigate>Data siklus ini →</a>
+                </div>
+            </section>
+        @endif
         @if($this->lastCage)
             <section class="wms-inbound-last" aria-label="Penerimaan terakhir">
                 <div><strong>{{ $this->lastCage->cage_id }} tersimpan</strong><p>Tujuan {{ $this->lastCage->planned_location_code }} · Menunggu peletakan</p></div>
