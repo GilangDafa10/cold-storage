@@ -59,7 +59,7 @@ class CageResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-archive-box';
 
-    protected static ?string $navigationGroup = 'Cage';
+    protected static ?string $navigationGroup = 'Warehouse';
 
     protected static ?string $navigationLabel = 'Cage';
 
@@ -219,6 +219,7 @@ class CageResource extends Resource
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('jumlah_dus_sisa')
                     ->label('Dus Sisa')
+                    ->placeholder('—')
                     ->weight('bold')
                     ->numeric()->alignEnd()
                     ->sortable(),

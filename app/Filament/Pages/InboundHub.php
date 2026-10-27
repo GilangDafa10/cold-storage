@@ -61,7 +61,6 @@ class InboundHub extends Page
                     ScanPutaway::getRouteName(),
                     InboundWork::getRouteName(),
                     InboundData::getRouteName(),
-                    'filament.admin.resources.cages.*',
                 ))
                 ->sort(static::getNavigationSort())
                 ->url(static::getNavigationUrl()),

@@ -202,7 +202,7 @@ class SidebarStructureTest extends TestCase
         $this->get(PickList::getUrl())->assertRedirect(OutboundWork::getUrl());
         $this->get(ListInboundOrders::getUrl())->assertOk();
         $this->get(ScanPutaway::getUrl())->assertOk();
-        $this->get(ListCages::getUrl())->assertRedirect();
+        $this->get(ListCages::getUrl())->assertOk();
     }
 
     /**
@@ -260,6 +260,7 @@ class SidebarStructureTest extends TestCase
             'Data Inbound' => [InboundData::class, 'Inbound', 'Inbound'],
             'Data Outbound' => [OutboundData::class, 'Outbound', 'Outbound'],
             'Stok Aktif' => [WarehouseStock::class, 'Warehouse', 'Warehouse'],
+            'Daftar Cage' => [ListCages::class, 'Warehouse', 'Warehouse'],
             'Peta Kamar' => [RoomMap::class, 'Warehouse', 'Warehouse'],
             'Pindah Lokasi' => [MoveCage::class, 'Warehouse', 'Warehouse'],
         ];

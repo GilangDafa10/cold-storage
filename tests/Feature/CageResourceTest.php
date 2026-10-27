@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
-use App\Filament\Pages\InboundData;
 use App\Filament\Pages\InboundWork;
+use App\Filament\Pages\RoomMap;
 use App\Filament\Resources\CageResource;
 use App\Filament\Resources\CageResource\Pages\ListCages;
 use App\Filament\Resources\CageResource\Pages\ViewCage;
@@ -135,7 +135,41 @@ class CageResourceTest extends TestCase
 
         Livewire::test(ListCages::class)->assertCanSeeTableRecords([$cage]);
 
-        $this->get(CageResource::getUrl('view', ['record' => $cage]))->assertRedirect(InboundData::getUrl(['cage' => $cage->id]));
+        $this->get(CageResource::getUrl('view', ['record' => $cage]))->assertRedirect(CageResource::getUrl('index', [
+            'activeTab' => 'all', 'tableAction' => 'view', 'tableActionRecord' => $cage->id,
+        ]));
+    }
+
+    public function test_warehouse_list_separates_active_stock_and_history_without_merging_reused_asset_cycles(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $stored = $this->makeCage(['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);
+        $partial = $this->makeCage(['status' => CageStatus::PARTIAL]);
+        $picked = $this->makeCage(['status' => CageStatus::PICKED]);
+        $pending = $this->makeCage(['status' => CageStatus::PENDING]);
+        $old = $this->makeCage(['cage_asset_id' => $stored->cage_asset_id, 'status' => CageStatus::OUT, 'jumlah_dus_sisa' => 0, 'net_kg' => 0]);
+
+        $page = Livewire::test(ListCages::class)->assertSet('activeTab', 'active')
+            ->assertSee('Daftar Cage')->assertSee('Stok Aktif')->assertSee('Semua Riwayat')->assertSee('Peta Kamar')->assertSee('Pindah Lokasi')
+            ->assertCanSeeTableRecords([$stored, $partial, $picked])->assertCanNotSeeTableRecords([$pending, $old]);
+        $this->assertSame(3, $page->instance()->getTabs()['active']->getBadge());
+        $page->set('activeTab', 'all')->assertCanSeeTableRecords([$stored, $partial, $picked, $pending, $old])
+            ->mountTableAction('view', $old)->assertTableActionMounted('view')->assertSee($old->inboundOrder->no);
+        $this->assertSame(5, Cage::count());
+        $this->assertSame(4, CageAsset::has('cages')->count());
+        $this->assertNull($stored->fresh()->jumlah_dus_sisa);
+    }
+
+    public function test_warehouse_menu_opens_cage_list_for_backoffice_and_map_for_forklift(): void
+    {
+        foreach (['admin', 'supervisor'] as $role) {
+            $this->actingAs(User::factory()->{$role}()->create());
+            $this->assertSame(CageResource::getUrl('index'), RoomMap::getNavigationUrl());
+            $this->get(CageResource::getUrl('index'))->assertOk()->assertSee('data-testid="warehouse-tabs"', false);
+        }
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $this->assertSame(RoomMap::getUrl(), RoomMap::getNavigationUrl());
+        $this->get(CageResource::getUrl('index'))->assertForbidden();
     }
 
     public function test_forklift_driver_is_blocked(): void

@@ -5,10 +5,10 @@ namespace App\Filament\Resources\CageResource\Pages;
 use App\CageStatus;
 use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Concerns\OpensRecordDrawers;
-use App\Filament\Pages\InboundData;
-use App\Filament\Pages\WarehouseStock;
 use App\Filament\Resources\CageResource;
+use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 
@@ -25,29 +25,9 @@ class ListCages extends ListRecords
 
     protected static string $view = 'filament.resources.cage-resource.pages.list-cages';
 
-    public function mount(): void
+    public function getDefaultActiveTab(): string
     {
-        parent::mount();
-        if (! request()->routeIs('filament.*.resources.cages.index')) {
-            return;
-        }
-        $filters = request()->query('tableFilters', []);
-        $filters = is_array($filters) ? $filters : [];
-        $stock = filled($filters['attention']['value'] ?? null) || filled($filters['location_id']['value'] ?? null);
-        foreach (['inbound_id' => 'order_id', 'status' => 'cage_status'] as $old => $new) {
-            if (isset($filters[$old])) {
-                $filters[$new] = $filters[$old];
-                unset($filters[$old]);
-            }
-        }
-        if (CageStatus::tryFrom((string) request()->query('activeTab', ''))) {
-            $filters['cage_status'] = ['value' => request()->query('activeTab')];
-        }
-        $params = ['tableFilters' => $filters, 'tableSearch' => request()->query('tableSearch')];
-        if ($record = request()->integer('tableActionRecord')) {
-            $params['cage'] = $record;
-        }
-        $this->redirect($stock ? WarehouseStock::getUrl($params) : InboundData::getUrl($params), navigate: true);
+        return 'active';
     }
 
     #[On('cage-record-updated')]
@@ -83,8 +63,13 @@ class ListCages extends ListRecords
     public function getTabs(): array
     {
         $tabs = $this->baseStatusTabs();
+        $tabs['all']->label('Semua Riwayat');
+        $tabs = ['active' => Tab::make('Stok Aktif')
+            ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED])), ...$tabs];
         foreach ($tabs as $status => $tab) {
-            $tab->badge(fn () => $this->statusSummary[$status === 'all' ? 'total' : strtolower($status)] ?? 0);
+            $tab->badge(fn () => $status === 'active'
+                ? $this->statusSummary['stored'] + $this->statusSummary['partial'] + $this->statusSummary['picked']
+                : ($this->statusSummary[$status === 'all' ? 'total' : strtolower($status)] ?? 0));
         }
 
         return $tabs;

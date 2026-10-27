@@ -40,6 +40,11 @@ class OperationalDataTable
         foreach (self::fields($kind) as $name => $label) {
             $column = Tables\Columns\TextColumn::make($name)->label($label)->placeholder('—')
                 ->toggleable(isToggledHiddenByDefault: ! in_array($name, $defaults, true));
+            if ($name === 'order_no' && in_array($kind, ['inbound', 'outbound'], true)) {
+                $column->width('176px')
+                    ->extraHeaderAttributes(['class' => 'wms-data-id-heading'])
+                    ->extraCellAttributes(['class' => 'wms-data-id-cell']);
+            }
             if (in_array($name, ['order_no', 'customer_name', 'sku', 'description', 'cage_code', 'lot_no', 'location_code', 'tujuan', 'no_kendaraan'], true)) {
                 $column->searchable();
             }

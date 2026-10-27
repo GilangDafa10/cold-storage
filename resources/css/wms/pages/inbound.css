@@ -26,6 +26,19 @@
 .wms-operational-links a { color:var(--wms-brand); font-size:12px; text-decoration:underline; text-underline-offset:3px; }
 .wms-operational-data .fi-ta-content { overflow-x:auto; }
 .wms-operational-data .fi-ta-text-item { white-space:nowrap; }
+
+/* Keep the order number visible while the other data columns scroll. */
+body .fi-layout :is(.wms-data-id-heading,.wms-data-id-cell) {
+    position:sticky;
+    inset-inline-start:0;
+    width:176px;
+    min-width:176px;
+    max-width:176px;
+    box-shadow:1px 0 0 var(--wms-line), 5px 0 8px -6px rgba(32,55,53,.3);
+}
+body .fi-layout .wms-data-id-heading { z-index:2; background:var(--wms-selected); }
+body .fi-layout .wms-data-id-cell { z-index:1; background:var(--wms-panel); }
+body .fi-layout .fi-ta-row:hover .wms-data-id-cell { background:var(--wms-surface-muted); }
 .wms-inbound-correction { display:grid; gap:16px; padding:24px; background:var(--wms-panel); border:1px solid var(--wms-line); border-radius:var(--wms-radius-panel); }
 .wms-inbound-correction .wms-correction-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
 @media(max-width:640px) { .wms-inbound-correction { padding:16px; } }

@@ -198,12 +198,12 @@ class OperationalDataStructureTest extends TestCase
         $this->assertDatabaseHas('cage_assets', ['id' => $cage->cage_asset_id]);
     }
 
-    public function test_old_cage_urls_route_to_data_and_no_cage_sidebar_remains(): void
+    public function test_cage_urls_open_warehouse_list_and_no_separate_cage_sidebar_remains(): void
     {
         $cage = $this->cage();
         $this->assertFalse(CageResource::shouldRegisterNavigation());
-        $this->get(CageResource::getUrl('index'))->assertRedirect();
-        $this->followingRedirects()->get(CageResource::getUrl('view', ['record' => $cage]))->assertOk()->assertSee('Data Inbound');
+        $this->get(CageResource::getUrl('index'))->assertOk()->assertSee('Daftar Cage');
+        $this->followingRedirects()->get(CageResource::getUrl('view', ['record' => $cage]))->assertOk()->assertSee('Daftar Cage');
         $groups = collect(filament()->getNavigation())->map(fn ($group) => $group->getLabel());
         $this->assertNotContains('Cage', $groups);
     }

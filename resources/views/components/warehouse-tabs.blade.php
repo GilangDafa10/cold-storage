@@ -4,7 +4,7 @@
     <nav data-testid="warehouse-tabs" class="kent-module-navigation" aria-label="Navigasi Warehouse">
         <x-filament::tabs class="kent-module-tabs">
             @if(auth()->user()?->role?->canAccessBackOffice())
-                <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\WarehouseStock::getUrl()" :active="$active === 'stock'" :aria-selected="$active === 'stock' ? 'true' : 'false'" :aria-current="$active === 'stock' ? 'page' : null" wire:navigate>Stok Aktif</x-filament::tabs.item>
+                <x-filament::tabs.item tag="a" :href="\App\Filament\Resources\CageResource::getUrl('index')" :active="in_array($active, ['cages', 'stock'])" :aria-selected="in_array($active, ['cages', 'stock']) ? 'true' : 'false'" :aria-current="in_array($active, ['cages', 'stock']) ? 'page' : null" wire:navigate>Daftar Cage</x-filament::tabs.item>
             @endif
             <x-filament::tabs.item
                 tag="a"

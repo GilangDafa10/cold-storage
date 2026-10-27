@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\Location;
 use Filament\Pages\Page;
@@ -34,6 +35,7 @@ class RoomMap extends Page
                 static::getRouteName(),
                 MoveCage::getRouteName(),
                 WarehouseStock::getRouteName(),
+                CageResource::getRouteBaseName().'.*',
             ));
         }
 
@@ -42,7 +44,7 @@ class RoomMap extends Page
 
     public static function getNavigationUrl(): string
     {
-        return auth()->user()?->role?->canAccessBackOffice() ? WarehouseStock::getUrl() : static::getUrl();
+        return auth()->user()?->role?->canAccessBackOffice() ? CageResource::getUrl('index') : static::getUrl();
     }
 
     public string $room = '';
