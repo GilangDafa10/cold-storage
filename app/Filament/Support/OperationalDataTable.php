@@ -143,7 +143,7 @@ class OperationalDataTable
             ->searchPlaceholder('Cari order, pelanggan, SKU, cage, atau lot…')
             ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
-            ->headerActions([Tables\Actions\Action::make('exportCsv')->label('Ekspor CSV')->icon('heroicon-o-arrow-down-tray')->action(fn ($livewire) => $livewire->exportCsv())])
+            ->headerActions($kind === 'stock' ? [Tables\Actions\Action::make('exportCsv')->label('Ekspor CSV')->icon('heroicon-o-arrow-down-tray')->action(fn ($livewire) => $livewire->exportCsv())] : [])
             ->emptyStateHeading('Tidak ada data sesuai pilihan')->emptyStateDescription('Ubah pencarian atau filter untuk melihat catatan lainnya.')
             ->recordOnlyActions($kind === 'stock' ? [Tables\Actions\Action::make('details')->action(fn (OperationalDataRow $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: (int) $record->cage_id))] : [])
             ->recordAction($kind === 'stock' ? 'details' : null)->recordUrl(null)

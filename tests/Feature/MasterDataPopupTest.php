@@ -10,6 +10,7 @@ use App\Filament\Resources\PricingTypeResource\Pages\ListPricingTypes;
 use App\Filament\Resources\ProductResource\Pages\ListProducts;
 use App\Filament\Resources\RateCardResource\Pages\ListRateCards;
 use App\Models\CageAsset;
+use App\Models\Customer;
 use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\User;
@@ -44,6 +45,21 @@ class MasterDataPopupTest extends TestCase
             ->callAction('create', data: ['kode' => 'POPUP', 'nama' => 'PT Popup'])
             ->assertHasNoActionErrors()->assertNoRedirect();
         $this->assertDatabaseHas('customers', ['kode' => 'POPUP', 'nama' => 'PT Popup']);
+    }
+
+    public function test_customer_can_be_edited_from_the_table_without_a_detail_drawer(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $customer = Customer::create(['kode' => 'EDIT-TABLE', 'nama' => 'PT Tabel', 'alamat' => 'Alamat awal']);
+        $component = Livewire::test(ListCustomers::class);
+        $table = $component->instance()->getTable();
+        $this->assertNull($table->getRecordAction($customer));
+        $this->assertNull($table->getRecordUrl($customer));
+        $this->assertFalse($table->getAction('edit')->isModalSlideOver());
+        $component->callTableAction('edit', $customer, data: ['alamat' => 'Alamat diperbarui'])
+            ->assertHasNoTableActionErrors()->assertNoRedirect()
+            ->assertSee('Alamat diperbarui');
+        $this->assertSame('Alamat diperbarui', $customer->fresh()->alamat);
     }
 
     public function test_location_popup_preserves_canonical_coordinates_and_duplicate_validation(): void

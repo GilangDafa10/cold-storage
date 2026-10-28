@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\InboundData;
+use App\Filament\Pages\OutboundData;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use App\Http\Middleware\RedirectRecordPagesToDrawers;
@@ -21,6 +23,7 @@ use Filament\Support\Colors\Color;
 use Filament\Support\Enums\MaxWidth;
 use Filament\Tables\Actions\ExportAction;
 use Filament\Tables\Actions\ImportAction;
+use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -65,6 +68,11 @@ class AdminPanelProvider extends PanelProvider
             ->globalSearchFieldSuffix(fn (): string => str_contains(request()->userAgent() ?? '', 'Macintosh') ? '⌘ K' : 'Ctrl K')
             ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.partials.session-recovery'))
             ->renderHook(PanelsRenderHook::BODY_END, fn () => Blade::render('@auth @livewire(\'record-drawer\') @endauth'))
+            ->renderHook(
+                TablesRenderHook::TOOLBAR_SEARCH_AFTER,
+                fn () => view('filament.tables.operational-data-export'),
+                scopes: [InboundData::class, OutboundData::class],
+            )
             ->path('cold-storage/admin')
             // UI redesign (2026-09-03): halaman login default Filament
             // (kartu putih terpusat) diganti custom split-screen sesuai

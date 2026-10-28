@@ -9,8 +9,6 @@ use App\Services\ActivityLogger;
 use App\Support\ActivityLogDisplay;
 use App\UserRole;
 use Filament\Forms\Components\DatePicker;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Infolists\Infolist;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -102,6 +100,7 @@ class LogAktivitas extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            ->withoutRecordDrawer()
             ->heading(null)->description(null)
             ->header(fn () => view('filament.tables.activity-filters'))
             ->deferFilters(false)
@@ -132,6 +131,19 @@ class LogAktivitas extends Page implements HasTable
                     ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))->searchable(['aksi', 'tabel']),
                 Tables\Columns\TextColumn::make('related_data')->label('Data Terkait')->wrap()
                     ->state(fn (ActivityLog $record): string => $this->relatedLabels[$record->id] ?? 'Catatan #'.$record->record_id),
+                Tables\Columns\TextColumn::make('tabel')->label('Tabel Sumber')->fontFamily('mono'),
+                Tables\Columns\TextColumn::make('record_id')->label('ID Catatan'),
+                Tables\Columns\TextColumn::make('kode_aksi')->label('Kode Aksi')
+                    ->state(fn (ActivityLog $record) => $record->aksi)->fontFamily('mono'),
+                Tables\Columns\TextColumn::make('date_correction_detail')->label('Koreksi Tanggal dan Alasan')->wrap()->placeholder('—')
+                    ->state(function (ActivityLog $record): ?string {
+                        if ($record->aksi !== 'order.date_correction' || $record->tabel !== 'order_date_corrections') {
+                            return null;
+                        }
+                        $correction = OrderDateCorrection::find($record->record_id);
+
+                        return $correction ? $correction->old_date->format('d/m/Y').' → '.$correction->new_date->format('d/m/Y').' — '.$correction->reason.' ('.$correction->actor_name.')' : null;
+                    }),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('role')->label('Role')
@@ -159,31 +171,6 @@ class LogAktivitas extends Page implements HasTable
                             ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->whereDate('waktu', '>=', $date))
                             ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->whereDate('waktu', '<=', $date));
                     }),
-            ])
-            ->actions([
-                Tables\Actions\ViewAction::make('detail')
-                    ->label('Detail')
-                    ->color('gray')
-                    ->modalHeading('Rincian aktivitas')
-                    ->modalWidth('2xl')
-                    ->stickyModalHeader()
-                    ->stickyModalFooter()
-                    ->infolist(fn (Infolist $infolist) => $infolist->schema([
-                        TextEntry::make('waktu')->label('Waktu')->dateTime('d/m/Y H:i:s'),
-                        TextEntry::make('user.name')->label('Pengguna')->placeholder('—'),
-                        TextEntry::make('aksi')->label('Aktivitas')->formatStateUsing(fn (string $state) => ActivityLogger::label($state)),
-                        TextEntry::make('tabel')->label('Tabel sumber')->fontFamily('mono'),
-                        TextEntry::make('record_id')->label('ID Catatan'),
-                        TextEntry::make('date_correction_detail')
-                            ->label('Koreksi tanggal dan alasan')->columnSpanFull()
-                            ->visible(fn (ActivityLog $record): bool => $record->aksi === 'order.date_correction' && $record->tabel === 'order_date_corrections')
-                            ->state(function (ActivityLog $record): ?string {
-                                $correction = OrderDateCorrection::find($record->record_id);
-
-                                return $correction ? $correction->old_date->format('d/m/Y').' → '.$correction->new_date->format('d/m/Y').' — '.$correction->reason.' ('.$correction->actor_name.')' : null;
-                            }),
-                        TextEntry::make('kode_aksi')->label('Kode Aksi')->state(fn (ActivityLog $record) => $record->aksi)->fontFamily('mono'),
-                    ])->columns(2)),
             ])
             ->defaultSort('waktu', 'desc');
     }

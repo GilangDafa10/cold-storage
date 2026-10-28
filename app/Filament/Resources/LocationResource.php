@@ -108,6 +108,8 @@ class LocationResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->withoutRecordDrawer()
+            ->actionsColumnLabel('Aksi')->actionsAlignment('center')
             ->heading(null)
             ->emptyStateHeading('Tidak ada lokasi sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Lokasi.')
@@ -149,12 +151,10 @@ class LocationResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('updated_at')
                     ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('occupancy_status')
@@ -198,17 +198,15 @@ class LocationResource extends Resource
                         app(FloorLocationService::class)->map($record, $data['room'], (int) $data['row'], (int) $data['column'], auth()->user());
                         Notification::make()->success()->title('Lokasi berhasil dipetakan')->send();
                     }),
-                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
-                Tables\Actions\ActionGroup::make([
-                    Tables\Actions\Action::make('cetakLabel')
-                        ->label('Cetak Label')
-                        ->icon('heroicon-o-printer')
-                        ->color('warning')
-                        ->extraAttributes(['class' => 'kent-master-label-print'])
-                        ->url(fn (Location $record) => route('locations.label', $record))
-                        ->openUrlInNewTab(),
-                    GuardedDelete::action(),
-                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
+                Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),
+                Tables\Actions\Action::make('cetakLabel')
+                    ->label('Cetak Label')
+                    ->icon('heroicon-o-printer')
+                    ->color('warning')
+                    ->extraAttributes(['class' => 'kent-master-label-print'], merge: true)
+                    ->url(fn (Location $record) => route('locations.label', $record))
+                    ->openUrlInNewTab(),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

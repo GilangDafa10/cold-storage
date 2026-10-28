@@ -141,14 +141,16 @@ class OrderDateCorrectionTest extends TestCase
         $this->assertDatabaseHas('order_date_corrections', ['order_type' => OutboundOrder::class, 'order_id' => $order->id]);
     }
 
-    public function test_correction_reason_is_readable_in_activity_details_by_backoffice_only(): void
+    public function test_correction_reason_is_readable_in_activity_table_by_backoffice(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $order = $this->order(InboundOrder::class);
         $order->update(['tanggal' => '2026-10-14', 'date_correction_reason' => 'Surat jalan dikonfirmasi oleh operator gudang']);
         $log = ActivityLog::where('aksi', 'order.date_correction')->firstOrFail();
         Livewire::test(LogAktivitas::class)
-            ->mountTableAction('detail', $log)->assertSee('Surat jalan dikonfirmasi oleh operator gudang')->assertSee('21/10/2026')->assertSee('14/10/2026');
+            ->assertTableActionDoesNotExist('detail')
+            ->assertTableColumnStateSet('date_correction_detail', '21/10/2026 → 14/10/2026 — Surat jalan dikonfirmasi oleh operator gudang ('.auth()->user()->name.')', $log)
+            ->assertSee('Surat jalan dikonfirmasi oleh operator gudang')->assertSee('21/10/2026')->assertSee('14/10/2026');
     }
 
     public function test_unrelated_edits_and_forward_dates_do_not_require_correction_reason(): void

@@ -114,6 +114,8 @@ class PricingTypeResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->withoutRecordDrawer()
+            ->actionsColumnLabel('Aksi')->actionsAlignment('center')
             ->heading(null)
             ->emptyStateHeading('Tidak ada jenis tarif sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Jenis Tarif.')
@@ -139,12 +141,19 @@ class PricingTypeResource extends Resource
                 Tables\Columns\TextColumn::make('rate_cards_count')
                     ->label('Dipakai di Tarif')
                     ->counts('rateCards'),
+                Tables\Columns\TextColumn::make('trigger')->label('Pemicu Transaksi')->placeholder('—')
+                    ->formatStateUsing(fn (string $state) => match ($state) {
+                        'inbound' => 'Inbound', 'outbound' => 'Outbound', 'plug_in' => 'Plug In', 'overtime' => 'Overtime', default => $state,
+                    }),
+                Tables\Columns\TextColumn::make('qty_basis')->label('Basis Kuantitas')->placeholder('—')
+                    ->formatStateUsing(fn (string $state) => self::qtyBasisOptions()[$state] ?? $state),
+                Tables\Columns\TextColumn::make('minimum_hari')->label('Minimum Hari')->numeric()->placeholder('—'),
+                Tables\Columns\TextColumn::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
+                Tables\Columns\TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
             ])
             ->actions([
-                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
-                Tables\Actions\ActionGroup::make([
-                    Tables\Actions\DeleteAction::make(),
-                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
+                Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),
+                Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
