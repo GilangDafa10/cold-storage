@@ -96,6 +96,7 @@
             color: #000;
         }
     </style>
+    @include('pdf.partials.browser-preview', ['labelPreview' => true])
 </head>
 <body>
     @foreach ($assets as $asset)

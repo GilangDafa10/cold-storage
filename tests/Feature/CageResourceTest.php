@@ -17,10 +17,12 @@ use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
+use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\OperationalDataQuery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -158,6 +160,32 @@ class CageResourceTest extends TestCase
         $this->assertSame(5, Cage::count());
         $this->assertSame(4, CageAsset::has('cages')->count());
         $this->assertNull($stored->fresh()->jumlah_dus_sisa);
+    }
+
+    public function test_warehouse_columns_show_lot_condition_and_pending_reservations_in_the_correct_units(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $cartons = $this->makeCage(['lot_no' => 'LOT-DUS']);
+        $loose = $this->makeCage(['lot_no' => 'LOT-KG', 'stock_status' => 'Hold', 'jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null, 'net_kg' => 30]);
+        $order = OutboundOrder::create(['customer_id' => $cartons->customer_id, 'tanggal' => today(), 'status' => 'proses']);
+        $line = $order->lines()->create(['product_id' => $cartons->product_id, 'qty_diminta' => 50, 'uom' => 'kg']);
+        $order->picks()->create(['outbound_line_id' => $line->id, 'cage_id' => $cartons->id, 'dus_rencana' => 3]);
+        $order->picks()->create(['outbound_line_id' => $line->id, 'cage_id' => $cartons->id, 'dus_rencana' => 2, 'picked_at' => now()]);
+        $order->picks()->create(['outbound_line_id' => $line->id, 'cage_id' => $loose->id, 'dus_rencana' => null, 'net_kg_rencana' => 5.5]);
+
+        $page = Livewire::test(ListCages::class)->assertCanSeeTableRecords([$cartons, $loose])
+            ->assertSee('LOT-DUS')->assertSee('LOT-KG')->assertSee('Hold')
+            ->assertSee('3 dus')->assertSee('7 dus')->assertSee('5.50 kg')->assertSee('24.50 kg');
+        foreach (['lot_no', 'stock_status', 'reserved_qty', 'free_qty'] as $column) {
+            $page->assertCanRenderTableColumn($column);
+        }
+        $expected = OperationalDataQuery::stock()->get()->keyBy('cage_id');
+        foreach ($page->instance()->getTableRecords() as $record) {
+            foreach (['reserved_qty', 'free_qty'] as $name) {
+                $column = $page->instance()->getTable()->getColumn($name)->record($record);
+                $this->assertEquals($expected[$record->id]->$name, $column->getState());
+            }
+        }
     }
 
     public function test_warehouse_menu_opens_cage_list_for_backoffice_and_map_for_forklift(): void

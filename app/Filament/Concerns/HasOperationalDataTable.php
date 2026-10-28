@@ -12,6 +12,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 trait HasOperationalDataTable
 {
+    use HasOperationalDataActions;
+
     public static function canAccess(): bool
     {
         return auth()->user()?->is_active && (auth()->user()?->role?->canAccessBackOffice() ?? false);

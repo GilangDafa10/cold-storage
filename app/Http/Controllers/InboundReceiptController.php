@@ -33,10 +33,14 @@ class InboundReceiptController extends Controller
         // sebagai lapis kedua (defense in depth), konsisten prd.md §4.
         abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
 
-        $pdf = Pdf::loadView('pdf.tanda-terima', [
+        $data = [
             'order' => $inboundOrder->load(['customer', 'cages' => fn ($query) => $query->withInboundWeight()->with(['product', 'cageAsset'])]),
             'lembar' => Setting::current()->lembarFor('tanda_terima'),
-        ])->setPaper(config('print.paper'), 'portrait');
+        ];
+        if (request()->boolean('preview')) {
+            return response()->view('pdf.tanda-terima', $data)->header('Cache-Control', 'private, no-store');
+        }
+        $pdf = Pdf::loadView('pdf.tanda-terima', $data)->setPaper(config('print.paper'), 'portrait');
 
         return $pdf->stream("tanda-terima-{$inboundOrder->no}.pdf");
     }

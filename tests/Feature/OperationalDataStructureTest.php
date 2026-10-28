@@ -9,6 +9,7 @@ use App\Filament\Pages\LaporanMovementLog;
 use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\WarehouseStock;
 use App\Filament\Resources\CageResource;
+use App\Filament\Support\OperationalDataTable;
 use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -131,6 +132,62 @@ class OperationalDataStructureTest extends TestCase
         $this->assertStringContainsString($cage->cage_id, $csv);
         $this->assertStringNotContainsString($other->cage_id, $csv);
         $this->assertStringContainsString('Net Masuk (kg)', $csv);
+    }
+
+    public function test_transaction_data_renders_all_columns_without_row_drawers_and_keeps_explicit_actions(): void
+    {
+        $cage = $this->cage();
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today(), 'status' => 'proses']);
+        $line = $order->lines()->create(['product_id' => $this->product->id, 'qty_diminta' => 2, 'uom' => 'dus']);
+        $order->picks()->create(['outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 2]);
+        foreach (['inbound' => InboundData::class, 'outbound' => OutboundData::class] as $kind => $pageClass) {
+            session()->put('tables.'.md5($pageClass).'_toggled_columns', ['lot_no' => false, 'description' => false]);
+            $page = Livewire::test($pageClass)->assertTableActionDoesNotExist('details')->assertTableActionDoesNotExist('recordDetails')
+                ->assertSee('Edit')->assertSee('Hapus')->assertDontSee('Lanjut / Koreksi')->assertCanRenderTableColumn('documents');
+            foreach (array_keys(OperationalDataTable::fields($kind)) as $column) {
+                $page->assertCanRenderTableColumn($column);
+            }
+            $row = $page->instance()->getTableRecords()->first();
+            $this->assertNull($page->instance()->getTable()->getRecordAction($row));
+            $this->assertNull($page->instance()->getTable()->getRecordUrl($row));
+            $page->set('toggledTableColumns.lot_no', false)->assertCanNotRenderTableColumn('lot_no');
+            Livewire::test($pageClass)->assertCanNotRenderTableColumn('lot_no')->assertCanRenderTableColumn('description');
+        }
+        Livewire::test(InboundData::class)->assertSee('Label')->assertSee('Tanda Terima');
+        Livewire::test(OutboundData::class)->assertSee('Surat Jalan');
+        Livewire::test(WarehouseStock::class)->assertTableActionExists('details');
+    }
+
+    public function test_data_icons_edit_and_delete_pending_inbound_cycle(): void
+    {
+        $cage = $this->cage(['status' => CageStatus::PENDING, 'location_id' => null, 'stack_position' => null, 'placed_at' => null]);
+        $row = OperationalDataQuery::inbound()->where('cage_id', $cage->id)->sole();
+        Livewire::test(InboundData::class)->callAction('editDataCage', data: [
+            'lot_no' => 'LOT-ICON', 'stock_status' => 'Normal', 'reason' => 'Koreksi melalui tabel data',
+        ], arguments: ['row' => $row->id])->assertHasNoActionErrors();
+        $this->assertSame('LOT-ICON', $cage->fresh()->lot_no);
+        Livewire::test(InboundData::class)->callAction('deleteDataCage', data: [
+            'reason' => 'Penerimaan uji dibatalkan',
+        ], arguments: ['row' => $row->id])->assertHasNoActionErrors();
+        $this->assertDatabaseMissing('cages', ['id' => $cage->id]);
+        $this->assertDatabaseHas('cage_assets', ['id' => $cage->cage_asset_id]);
+    }
+
+    public function test_data_icons_edit_and_delete_outbound_order_and_reject_admin_delete(): void
+    {
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
+        $order->lines()->create(['product_id' => $this->product->id, 'qty_diminta' => 2, 'uom' => 'dus']);
+        $row = OperationalDataQuery::outbound()->where('order_id', $order->id)->sole();
+        Livewire::test(OutboundData::class)->callAction('editDataOrder', data: ['tujuan' => 'Tujuan dikoreksi'], arguments: ['row' => $row->id])
+            ->assertHasNoActionErrors();
+        $this->assertSame('Tujuan dikoreksi', $order->fresh()->tujuan);
+        $supervisor = auth()->user();
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::test(OutboundData::class)->mountAction('deleteDataOrder', ['row' => $row->id])->assertActionNotMounted('deleteDataOrder');
+        $this->assertDatabaseHas('outbound_orders', ['id' => $order->id]);
+        $this->actingAs($supervisor);
+        Livewire::test(OutboundData::class)->callAction('deleteDataOrder', arguments: ['row' => $row->id])->assertHasNoActionErrors();
+        $this->assertDatabaseMissing('outbound_orders', ['id' => $order->id]);
     }
 
     public function test_default_and_filter_sort_use_transaction_dates_instead_of_text_row_ids(): void

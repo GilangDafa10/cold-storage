@@ -41,7 +41,7 @@ class DrawerEdit
             ->databaseTransaction()
             ->beforeFormValidated(function ($livewire) use ($action, $resource): void {
                 if ($resource === OutboundOrderResource::class) {
-                    $form = $livewire instanceof HasTable
+                    $form = $livewire instanceof HasTable && $livewire->getMountedTableAction()
                         ? $livewire->getMountedTableActionForm() : $livewire->getMountedActionForm();
                     // Filament reloads relationship state after validation. Preserve the
                     // submitted repeater before that reload, and let the service validate it.
@@ -49,7 +49,7 @@ class DrawerEdit
                 }
             })
             ->using(function (Model $record, array $data, array $arguments, $livewire) use ($resource): Model {
-                $form = $livewire instanceof HasTable
+                $form = $livewire instanceof HasTable && $livewire->getMountedTableAction()
                     ? $livewire->getMountedTableActionForm()
                     : $livewire->getMountedActionForm();
                 // The resource policy is checked again at submission, not only at mount.

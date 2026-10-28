@@ -35,6 +35,11 @@ class CageAssetResourceTest extends TestCase
         $inline = $this->get(route('cage-assets.label', $asset))->assertOk();
         $inline->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('inline;', $inline->headers->get('Content-Disposition'));
+        $previewUrl = route('cage-assets.label', ['cageAsset' => $asset, 'preview' => 1]);
+        $this->get($previewUrl)->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8')
+            ->assertSee('PDF-0001')->assertSee('preview-width');
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $this->get($previewUrl)->assertForbidden();
     }
 
     public function test_generate_massal_creates_sequential_kode_per_pallet_type(): void

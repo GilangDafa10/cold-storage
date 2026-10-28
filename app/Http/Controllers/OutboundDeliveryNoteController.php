@@ -35,13 +35,17 @@ class OutboundDeliveryNoteController extends Controller
         // sebagai lapis kedua (defense in depth), konsisten prd.md §4.
         abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
 
-        $pdf = Pdf::loadView('pdf.surat-jalan', [
+        $data = [
             'order' => $outboundOrder->load([
                 'customer',
                 'picks' => fn ($query) => $query->whereNotNull('picked_at')->when($outboundOrder->dock_finalization, fn ($q) => $q->whereNotNull('gateout_at'))->with(['cage', 'outboundLine.product']),
             ]),
             'lembar' => Setting::current()->lembarFor('surat_jalan'),
-        ])
+        ];
+        if (request()->boolean('preview')) {
+            return response()->view('pdf.surat-jalan', $data)->header('Cache-Control', 'private, no-store');
+        }
+        $pdf = Pdf::loadView('pdf.surat-jalan', $data)
             ->setPaper(config('print.paper'), 'portrait')
             ->setOptions([
                 'margin-top' => config('print.margin.top'),

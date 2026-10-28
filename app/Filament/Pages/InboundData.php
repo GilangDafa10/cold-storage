@@ -24,4 +24,10 @@ class InboundData extends Page implements HasTable
     protected static string $view = 'filament.pages.inbound-data';
 
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen wms-operational-data'];
+
+    public function getTableColumnToggleFormStateSessionKey(): string
+    {
+        // Start the full-column layout without inheriting hidden detail columns.
+        return 'tables.inbound_data_full_columns';
+    }
 }

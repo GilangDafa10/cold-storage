@@ -3,7 +3,6 @@
 namespace App\Filament\Support;
 
 use App\CageStatus;
-use App\Filament\Pages\OutboundWork;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
@@ -21,21 +20,23 @@ class OperationalDataTable
     public static function fields(string $kind): array
     {
         $common = ['order_no' => 'No. Order', 'tanggal' => 'Tanggal', 'customer_name' => 'Pelanggan / PT', 'sku' => 'SKU', 'description' => 'Deskripsi', 'cage_code' => 'Cage', 'cage_id' => 'Siklus Isi', 'lot_no' => 'Lot', 'expiry_date' => 'Expiry', 'stock_status' => 'Kondisi', 'location_code' => $kind === 'stock' ? 'Lokasi Aktual' : ($kind === 'outbound' ? 'Lokasi Saat Diambil' : 'Lokasi Aktual / Terakhir')];
+        $identity = array_diff_key($common, ['stock_status' => true, 'location_code' => true]);
 
         return match ($kind) {
-            'inbound' => $common + ['gross_kg' => 'Gross Masuk (kg)', 'tare_kg' => 'Tare (kg)', 'net_kg' => 'Net Masuk (kg)', 'cartons' => 'Dus Masuk', 'planned_location' => 'Lokasi Tujuan Label', 'cage_status' => 'Status Cage', 'order_status' => 'Status Order', 'operator_name' => 'Petugas Input', 'recorded_at' => 'Waktu Input', 'placed_at' => 'Waktu Peletakan', 'supplier' => 'Supplier', 'container_no' => 'Container', 'asn_no' => 'ASN'],
-            'outbound' => $common + ['tujuan' => 'Tujuan Pengiriman', 'no_kendaraan' => 'Kendaraan', 'requested_qty' => 'Permintaan SKU', 'planned_cartons' => 'Alokasi (dus)', 'planned_kg' => 'Alokasi / Estimasi (kg)', 'actual_cartons' => 'Aktual Keluar (dus)', 'actual_kg' => 'Aktual Keluar (kg)', 'remaining_kg' => 'Net Sisa Setelah Ambil (kg)', 'remaining_gross_kg' => 'Gross Sisa Setelah Ambil (kg)', 'task_status' => 'Status Tugas', 'order_status' => 'Status Order', 'picked_at' => 'Waktu Muat / Ambil', 'gateout_at' => 'Waktu Keluar', 'recorded_at' => 'Waktu Diterima Server', 'operator_name' => 'Petugas Keluar'],
+            'inbound' => $identity + ['gross_kg' => 'Gross Masuk (kg)', 'tare_kg' => 'Tare (kg)', 'net_kg' => 'Net Masuk (kg)', 'cartons' => 'Dus Masuk', 'planned_location' => 'Lokasi Tujuan Label', 'location_code' => $common['location_code'], 'stock_status' => 'Kondisi', 'cage_status' => 'Status Cage', 'order_status' => 'Status Order', 'supplier' => 'Supplier', 'container_no' => 'Container', 'asn_no' => 'ASN', 'operator_name' => 'Petugas Input', 'recorded_at' => 'Waktu Input', 'placed_at' => 'Waktu Peletakan'],
+            'outbound' => $identity + ['requested_qty' => 'Permintaan SKU', 'planned_cartons' => 'Alokasi (dus)', 'planned_kg' => 'Alokasi / Estimasi (kg)', 'actual_cartons' => 'Aktual Keluar (dus)', 'actual_kg' => 'Aktual Keluar (kg)', 'remaining_kg' => 'Net Sisa Setelah Ambil (kg)', 'remaining_gross_kg' => 'Gross Sisa Setelah Ambil (kg)', 'location_code' => $common['location_code'], 'tujuan' => 'Tujuan Pengiriman', 'no_kendaraan' => 'Kendaraan', 'stock_status' => 'Kondisi', 'task_status' => 'Status Tugas', 'order_status' => 'Status Order', 'picked_at' => 'Waktu Muat / Ambil', 'gateout_at' => 'Waktu Keluar', 'recorded_at' => 'Waktu Diterima Server', 'operator_name' => 'Petugas Keluar'],
             'stock' => $common + ['stack_position' => 'Level Tumpukan', 'net_kg' => 'Saldo Berat (kg)', 'cartons' => 'Saldo Dus', 'reserved_qty' => 'Direservasi', 'free_qty' => 'Bebas Reservasi', 'cage_status' => 'Status Cage'],
         };
     }
 
     public static function configure(Table $table, string $kind): Table
     {
-        $defaults = match ($kind) {
-            'inbound' => ['order_no', 'tanggal', 'customer_name', 'sku', 'cage_code', 'cage_id', 'gross_kg', 'tare_kg', 'net_kg', 'cartons', 'planned_location', 'location_code', 'cage_status', 'order_status'],
-            'outbound' => ['order_no', 'tanggal', 'customer_name', 'sku', 'cage_code', 'cage_id', 'requested_qty', 'planned_cartons', 'planned_kg', 'actual_cartons', 'actual_kg', 'gateout_at', 'task_status', 'order_status'],
-            'stock' => ['cage_code', 'cage_id', 'customer_name', 'sku', 'lot_no', 'location_code', 'stack_position', 'net_kg', 'cartons', 'reserved_qty', 'free_qty', 'stock_status', 'cage_status'],
-        };
+        $defaults = $kind === 'stock'
+            ? ['cage_code', 'cage_id', 'customer_name', 'sku', 'lot_no', 'location_code', 'stack_position', 'net_kg', 'cartons', 'reserved_qty', 'free_qty', 'stock_status', 'cage_status']
+            : array_keys(self::fields($kind));
+        if ($kind !== 'stock') {
+            $table->withoutRecordDrawer()->columnToggleFormMaxHeight('min(50vh, 360px)');
+        }
         $columns = [];
         foreach (self::fields($kind) as $name => $label) {
             $column = Tables\Columns\TextColumn::make($name)->label($label)->placeholder('—')
@@ -85,7 +86,16 @@ class OperationalDataTable
             }
             $columns[] = $column;
         }
-        $columns[] = Tables\Columns\ViewColumn::make('documents')->label('Dokumen / Lanjut')->view('filament.tables.operational-data-links', ['kind' => $kind]);
+        if ($kind !== 'stock') {
+            $columns[] = Tables\Columns\ViewColumn::make('print_actions')->label('Aksi Cetak')->view('filament.tables.operational-data-print-actions', ['kind' => $kind]);
+        }
+        $actionsColumn = Tables\Columns\ViewColumn::make('documents')->label($kind !== 'stock' ? 'Aksi' : 'Dokumen / Lanjut')->view('filament.tables.operational-data-links', ['kind' => $kind]);
+        if ($kind !== 'stock') {
+            $actionsColumn->width('132px')->alignment('center')
+                ->extraHeaderAttributes(['class' => 'wms-data-actions-column'])
+                ->extraCellAttributes(['class' => 'wms-data-actions-column']);
+        }
+        $columns[] = $actionsColumn;
         $filters = [
             Tables\Filters\SelectFilter::make('customer_id')->label('Pelanggan')->options(fn () => Customer::orderBy('nama')->pluck('nama', 'id'))->searchable(),
             Tables\Filters\SelectFilter::make('order_id')->label($kind === 'stock' ? 'Inbound Order' : 'Order')->searchable()
@@ -135,15 +145,8 @@ class OperationalDataTable
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             ->headerActions([Tables\Actions\Action::make('exportCsv')->label('Ekspor CSV')->icon('heroicon-o-arrow-down-tray')->action(fn ($livewire) => $livewire->exportCsv())])
             ->emptyStateHeading('Tidak ada data sesuai pilihan')->emptyStateDescription('Ubah pencarian atau filter untuk melihat catatan lainnya.')
-            ->recordOnlyActions([Tables\Actions\Action::make('details')->action(function (OperationalDataRow $record, $livewire) use ($kind) {
-                if ($record->cage_id) {
-                    $livewire->dispatch('open-record-drawer', kind: 'cage', id: (int) $record->cage_id);
-                } elseif ($kind === 'inbound') {
-                    $livewire->dispatch('open-record-drawer', kind: 'inbound', id: (int) $record->order_id);
-                } else {
-                    $livewire->redirect(OutboundWork::getUrl(['order' => $record->order_id]), navigate: true);
-                }
-            })])->recordAction('details')->recordUrl(null)
+            ->recordOnlyActions($kind === 'stock' ? [Tables\Actions\Action::make('details')->action(fn (OperationalDataRow $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: (int) $record->cage_id))] : [])
+            ->recordAction($kind === 'stock' ? 'details' : null)->recordUrl(null)
             ->defaultSort(fn (Builder $query, $livewire) => match ($livewire->tableFilters['sort']['value'] ?? 'latest') {
                 'oldest' => $query->orderBy('tanggal')->orderBy('order_id')->orderBy('id'),
                 'cage' => $query->orderBy('cage_code')->orderBy('id'),

@@ -1,4 +1,5 @@
 import './report-tooltips';
+import './document-preview';
 // Native Filament Chart.js plugin; no separate chart runtime.
 const plugin = {
     id: 'kentCageSummary',

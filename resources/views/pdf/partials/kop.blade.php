@@ -1,7 +1,13 @@
     <div class="kop">
         @if (config('print.company.logo_path'))
             <div class="kop-logo">
-                <img src="{{ config('print.company.logo_path') }}" alt="Logo">
+                @php
+                    $logo = config('print.company.logo_path');
+                    if (request()->boolean('preview') && is_file($logo) && is_readable($logo)) {
+                        $logo = 'data:'.mime_content_type($logo).';base64,'.base64_encode(file_get_contents($logo));
+                    }
+                @endphp
+                <img src="{{ $logo }}" alt="Logo">
             </div>
         @endif
         <div class="kop-text">

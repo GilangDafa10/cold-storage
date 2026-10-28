@@ -75,6 +75,7 @@
             text-align: center;
         }
     </style>
+    @include('pdf.partials.browser-preview')
 </head>
 <body>
     @include('pdf.partials.kop', ['judul' => trim($__env->yieldContent('title'))])

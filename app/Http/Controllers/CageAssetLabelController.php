@@ -36,10 +36,14 @@ class CageAssetLabelController extends Controller
 
         $cageAsset->load('palletType');
 
-        $pdf = Pdf::loadView('pdf.label-cage-asset', [
+        $data = [
             'assets' => collect([$cageAsset]),
             'barcodeDataUri' => fn (CageAsset $a) => $barcode->toSvgDataUri($a->barcode),
-        ])->setPaper([0, 0, $widthPoints, $heightPoints]);
+        ];
+        if (request()->boolean('preview')) {
+            return response()->view('pdf.label-cage-asset', $data)->header('Cache-Control', 'private, no-store');
+        }
+        $pdf = Pdf::loadView('pdf.label-cage-asset', $data)->setPaper([0, 0, $widthPoints, $heightPoints]);
 
         $filename = "label-{$cageAsset->kode}.pdf";
 

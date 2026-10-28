@@ -24,4 +24,9 @@ class OutboundData extends Page implements HasTable
     protected static string $view = 'filament.pages.outbound-data';
 
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen wms-operational-data'];
+
+    public function getTableColumnToggleFormStateSessionKey(): string
+    {
+        return 'tables.outbound_data_full_columns';
+    }
 }

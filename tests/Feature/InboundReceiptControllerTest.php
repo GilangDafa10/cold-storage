@@ -71,6 +71,18 @@ class InboundReceiptControllerTest extends TestCase
         $response->assertForbidden();
     }
 
+    public function test_receipt_preview_returns_html_with_the_same_order_and_enforces_access(): void
+    {
+        config(['print.paper' => 'a4']);
+        $order = $this->makeOrderWithCage();
+        $url = route('inbound-orders.receipt', ['inboundOrder' => $order, 'preview' => 1]);
+        $this->actingAs(User::factory()->supervisor()->create());
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8')
+            ->assertSee($order->no)->assertSee('SKU1')->assertSee('name="preview-width" content="794"', false);
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $this->get($url)->assertForbidden();
+    }
+
     public function test_receipt_copies_follow_settings_and_reprint_uses_inbound_weight(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
