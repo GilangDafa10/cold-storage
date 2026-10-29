@@ -9,6 +9,33 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Font header Laporan sesuai panjang judul — 29 Oktober 2026
+
+- [x] Judul kolom kembali normal 14/20 px. Hanya judul yang tidak muat
+  satu baris pada lebar kolom sebenarnya memakai 12/14 px. Ukuran diukur
+  kembali setelah font selesai dimuat, resize, dan perubahan pemilih Kolom.
+  Padding header, isi tabel, serta freeze kiri tetap seperti sebelumnya.
+- [x] Pengukuran hanya berlaku pada tabel Laporan; Invoicing tetap 14 px.
+  Observer melepas kolom yang dihapus dan menggabungkan pembaruan per frame.
+  Tidak ada perubahan sumber data, query laporan atau perhitungan.
+- [x] Vite dan tujuh suite frontend lulus. Browser privat menguji tujuh tab
+  pada desktop/mobile, kecocokan ukuran terhadap ruang judul, kolom pendek
+  normal, perubahan lebar serta Kolom, isi tetap 13 px, freeze kiri dan
+  aksi kanan tetap, tanpa overflow halaman/error JavaScript. Invoicing juga
+  diperiksa agar tidak mendapat ukuran kecil. Deploy hanya mengganti CSS
+  panel dan entry JS dashboard/laporan yang menyertakan pengukur header.
+
+## Ukuran header Invoicing — 29 Oktober 2026
+
+- [x] Judul kolom pada Daftar Invoice, Pratinjau dan Rincian Tagihan
+  diperbesar menjadi 14 px dengan line-height 20 px dan bobot 500.
+  Padding header 10 × 12 px memberi jarak yang normal; font, padding
+  dan tinggi isi tabel tetap seperti sebelumnya. Gaya Laporan tidak diubah.
+- [x] Vite dan tujuh suite frontend lulus. Browser privat memeriksa ketiga
+  tab pada desktop/mobile: header 14/20 px, isi 13 px, freeze kiri tetap,
+  aksi kanan ikut scroll dan tidak ada overflow halaman/error JavaScript.
+  Header 41–61 px sesuai jumlah baris judul. Deploy hanya entry CSS panel.
+
 ## Koreksi Ubah Invoice — 29 Oktober 2026
 
 - [x] Ikon Kelola diganti Ubah dan membuka popup terpusat berukuran 540 px.
