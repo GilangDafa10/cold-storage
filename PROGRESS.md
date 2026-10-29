@@ -9,6 +9,22 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Integrasi pembaruan Forklift dari tim — 29 Oktober 2026
+
+- [x] Mengintegrasikan commit tim `56c89bc` ke versi live yang sudah
+  disetujui. Perubahan mencakup identitas order/tujuan pengiriman pada
+  tugas, pilihan alasan kendala, penyegaran tugas otomatis dan pencarian
+  cage/paginasi peta mobile. Tidak ada migrasi atau dependensi baru.
+- [x] Sebanyak 238 file UI backoffice dibandingkan byte demi byte dan
+  tetap sama. Manifest deploy mempertahankan entry panel, laporan dan
+  menu lain; hanya dependency aset Forklift/PDA diperbarui. Aset lama
+  tetap tersedia dan antrean IndexedDB pengguna tidak dihapus.
+- [x] Verifikasi privat: 72 tes backend (633 assertions), build Vite dan
+  tujuh suite frontend lulus. Browser menguji peta/pencarian/tumpukan,
+  lebar 320/390/768 px, identitas pengiriman, alasan preset/custom/reset,
+  reload offline, persistensi antrean dan sinkronisasi laporan online.
+  Pengujian memakai database SQLite terpisah dari produksi.
+
 ## Font header Laporan sesuai panjang judul — 29 Oktober 2026
 
 - [x] Judul kolom kembali normal 14/20 px. Hanya judul yang tidak muat
