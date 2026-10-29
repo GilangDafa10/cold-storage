@@ -115,9 +115,6 @@ class PdaController extends Controller
             $service = app(PdaPickService::class);
             if ($action === 'handover') {
                 abort_unless($request->user()->role === UserRole::FORKLIFT_DRIVER, 403);
-                if (Pick::where('pda_user_id', $request->user()->id)->where('pda_device_id', $data['device_id'])->whereNull('picked_at')->exists()) {
-                    throw ValidationException::withMessages(['device_id' => 'Masih ada tugas disiapkan untuk operator ini. Selesaikan pengambilan atau kirim laporan kendala sebelum berganti operator.']);
-                }
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();

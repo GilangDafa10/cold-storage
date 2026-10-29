@@ -56,12 +56,8 @@ test('reports keep stable event IDs and require an owned task and reason',async(
  assert.throws(()=>makeIssueEvent(task,'   ','device',clock),/Alasan/);
  assert.throws(()=>makeIssueEvent({...task,own:false},'Cage terhalang','device',clock),/Siapkan/);
 });
-test('handover blocks offline, pending queue and open form; new operator cannot send old events',async()=>{
- const {assertCanSwitch,assertQueueOwner}=await import('../../resources/js/pda-offline.js');
- assert.throws(()=>assertCanSwitch([],false,false),/online/);
- assert.throws(()=>assertCanSwitch([{user_id:1}],true,false),/Sinkronkan/);
- assert.throws(()=>assertCanSwitch([],true,true),/form/);
- assert.doesNotThrow(()=>assertCanSwitch([],true,false));
+test('logout retains queue ownership: only the original operator may send pending events',async()=>{
+ const {assertQueueOwner}=await import('../../resources/js/pda-offline.js');
  assert.throws(()=>assertQueueOwner([{user_id:1}],2,undefined),/akun sebelumnya/);
  assert.throws(()=>assertQueueOwner([{}],2,1),/akun sebelumnya/);
  assert.throws(()=>assertQueueOwner([{}],2,undefined),/akun sebelumnya/);

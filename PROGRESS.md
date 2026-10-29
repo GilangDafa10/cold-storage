@@ -9,6 +9,36 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Logout langsung Forklift — 30 Oktober 2026
+
+- [x] Revisi pemilik: Logout langsung mengakhiri sesi meski ada tugas aktif,
+  antrean lokal atau form terbuka. Tombol tersedia di profil dan pengaturan
+  operator. Logout server tetap memerlukan koneksi; sesi dan CSRF dirotasi.
+- [x] Tugas dan kiriman tersimpan tetap milik operator asal. Snapshot pemilik
+  dipertahankan untuk event lama. Logout tidak menyinkronkan/menghapus antrean;
+  operator berikutnya tidak bisa mengirim kiriman milik akun lain.
+- [x] Build, 32 tes backend (272 assertions), 8 suite frontend dan 7 skenario
+  browser lulus. Browser membuktikan logout dengan claim/form terbuka dan antrean,
+  logout akun lain saat antrean lama ada, lalu kiriman terkirim satu kali setelah
+  pemilik asal login kembali. Source dan aset PDA diterapkan ke live.
+
+## Perlindungan form Forklift saat berpindah menu — 29 Oktober 2026
+
+- [x] Menu bawah, profil dan pintasan notifikasi memeriksa form Peletakan/
+  Pindah Lokasi yang masih terbuka sebelum berpindah. Isian tetap utuh dan
+  operator diminta menyelesaikan atau membatalkan form. Pintasan notifikasi
+  dari menu online kembali ke workspace yang memiliki panel tujuan.
+- [x] Tombol Batalkan peletakan dan Batalkan pindah lokasi mereset form saja;
+  stok, lokasi dan reservasi tidak berubah. Setelah batal atau simpan,
+  navigasi kembali tersedia. Alur pengambilan dan antrean tetap berlaku.
+- [x] Validasi privat: 68 tes backend (548 assertions), build Vite dan tujuh
+  suite frontend lulus. Browser menguji kedua form melalui lima tombol menu,
+  profil/notifikasi, preservasi alasan/lokasi, batal lalu scan ulang/simpan,
+  regresi navigasi pengambilan dan lebar 320/390/768 px tanpa error JavaScript.
+- [x] Diterapkan hanya pada source terkait dan dua entry aset Forklift/PDA.
+  Entry aset modul lain dipertahankan; aset lama dan antrean offline tidak
+  dihapus. Pengujian transaksi memakai SQLite terpisah dari produksi.
+
 ## Users khusus Supervisor — 29 Oktober 2026
 
 - [x] Atas permintaan pemilik, hak baca Users Admin dicabut. Policy

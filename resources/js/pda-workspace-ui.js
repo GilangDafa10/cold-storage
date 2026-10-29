@@ -13,23 +13,12 @@ export function init(root) {
     let handlers = {}, editing = false, filter = 'all', reader = null, cameraGeneration = 0, captureTask = null, partialCapture = false;
     const roomMap = initRoomMap(root);
     let activity = {connected:false, online:navigator.onLine, busy:false, syncing:false, sendingId:null, ready:false};
-    let queue = [], featuredTask = null, canStartTask = false, operatorTasks = [], operatorKnown = false;
+    let queue = [], featuredTask = null, canStartTask = false, operatorTasks = [];
     function onlineFormOpen() { return !!root.querySelector('[data-pda-form-open="true"]'); }
     function updateOperator() {
-        const online = activity.online && activity.connected;
-        const checks = [
-            [online, online ? 'Terhubung ke server' : 'Hubungkan PDA ke WiFi terlebih dahulu.'],
-            [!queue.length, queue.length ? queue.length+' kiriman belum diterima server. Sinkronkan antrean.' : 'Tidak ada kiriman tertunda'],
-            [!operatorTasks.length, operatorTasks.length ? operatorTasks.length+' tugas masih disiapkan di PDA ini. Selesaikan pengambilan atau laporkan kendala.' : 'Tidak ada tugas yang masih dikunci untuk Anda'],
-            [!(editing||onlineFormOpen()), (editing||onlineFormOpen()) ? 'Selesaikan atau batalkan form yang sedang terbuka.' : 'Tidak ada form yang sedang dikerjakan'],
-        ];
-        $('operator-checks').replaceChildren(...checks.map(([done, text]) => {
-            const item=el('li');item.dataset.ready=String(done);
-            item.append(el('span',done?'✓':'!','pd-check-symbol'),el('span',text));return item;
-        }));
-        const allowed=operatorKnown&&checks.every(([done])=>done);
-        $('switch-operator').disabled=activity.busy||!allowed;
-        $('operator-switch-hint').textContent = !operatorKnown ? 'Hubungkan PDA untuk memeriksa operator dan tugas.' : activity.busy ? 'Tunggu proses yang sedang berjalan selesai.' : allowed ? 'Anda akan keluar dan kembali ke login PDA. Operator berikutnya masuk memakai akun pribadinya.' : 'Selesaikan hal berikut sebelum keluar akun.';
+        $('switch-operator').disabled=activity.busy;
+        if ($('pd-profile-logout')) $('pd-profile-logout').disabled=activity.busy;
+        $('operator-switch-hint').textContent = activity.busy ? 'Tunggu proses yang sedang berjalan selesai.' : 'Keluar dari akun dan kembali ke login. Tugas serta kiriman tersimpan tetap milik operator asal; perubahan form yang belum disimpan akan ditutup.';
         $('operator-open-queue').hidden=!queue.length;
         $('operator-open-tasks').hidden=!operatorTasks.length;
         $('refresh').disabled=activity.busy||!activity.online;
@@ -95,7 +84,15 @@ export function init(root) {
         }
     }
     function showPane(name, force = false) {
-        if (editing && !force) { notify('Selesaikan atau batalkan form yang sedang terbuka.'); return false; }
+        if (!force && (editing || onlineFormOpen())) {
+            closeHeaderPopup();
+            notify('Selesaikan atau batalkan form yang sedang terbuka.');
+            return false;
+        }
+        if (!force && ['putaway', 'move'].includes(root.dataset.initialPane)) {
+            window.location.assign((root.dataset.workspace || root.dataset.base+'/workspace')+'#'+name);
+            return true;
+        }
         closeHeaderPopup();
         root.dataset.activePane = name;
         stopCamera();
@@ -136,18 +133,16 @@ export function init(root) {
         if (headerButton) { openHeaderPopup(headerButton.dataset.headerPopup); return; }
         if (event.target.closest('[data-header-close]')) { closeHeaderPopup(true); return; }
         const pane = event.target.closest('[data-pane]');
+        if (event.target.closest('[data-logout]')) { event.preventDefault(); handlers.logout?.(); return; }
         const profileDestination=event.target.closest('.pd-profile-menu-item');
         if(profileDestination&&(editing||onlineFormOpen())) {
             event.preventDefault();$('pd-profile-notice').hidden=false;
             $('pd-profile-notice').textContent='Selesaikan atau batalkan form yang sedang terbuka.';return;
         }
-        if (pane && ['putaway','move'].includes(root.dataset.initialPane)) {
-            event.preventDefault(); window.location.assign((root.dataset.workspace || root.dataset.base+'/workspace')+'#'+pane.dataset.pane); return;
-        }
-        if (pane) showPane(pane.dataset.pane);
+        if (pane) { event.preventDefault(); showPane(pane.dataset.pane); return; }
         const link = event.target.closest('[data-online-link]');
-        if (link && (editing || !navigator.onLine)) {
-            event.preventDefault(); notify(editing ? 'Selesaikan atau batalkan form sebelum berpindah.' : 'Peletakan dan pindah lokasi memerlukan koneksi server.');
+        if (link && (editing || onlineFormOpen() || !navigator.onLine)) {
+            event.preventDefault(); notify(editing || onlineFormOpen() ? 'Selesaikan atau batalkan form yang sedang terbuka.' : 'Peletakan dan pindah lokasi memerlukan koneksi server.');
         }
         const taskFilter = event.target.closest('[data-task-filter]');
         if (taskFilter) { filter = taskFilter.dataset.taskFilter; applyFilter(); }
@@ -220,6 +215,11 @@ export function init(root) {
     return {
         setHandlers(value) { handlers = value; },
         feedback(message, error) {
+            if (popup === 'profile') {
+                $('pd-profile-notice').hidden = !message;
+                $('pd-profile-notice').textContent = message;
+                return true;
+            }
             const inline=error&&!$('capture').hidden;
             $('pda-capture-feedback').hidden=!inline;
             $('pda-capture-feedback').textContent=inline?message:'';
@@ -268,7 +268,7 @@ export function init(root) {
             saved.title = savedAt ? savedAt.toLocaleString('id-ID', {timeZone:snapshot.timezone}) : 'Hubungkan untuk menyimpan peta di perangkat ini.';
             const own = tasks.find(task => task.own && !task.block_reason), available = tasks.find(task => !task.claimed && !task.block_reason), featured = own || available;
             $('task-count').textContent = tasks.length+' tugas';
-            queue = events; featuredTask = featured; canStartTask = canStart; operatorTasks = tasks.filter(task=>task.own); operatorKnown=!!snapshot;
+            queue = events; featuredTask = featured; canStartTask = canStart; operatorTasks = tasks.filter(task=>task.own);
             $('hero-code').textContent = featured?.code || (tasks.length ? 'Belum ada tugas siap' : 'Tidak ada pengambilan');
             $('hero-room').textContent = featured?.location ? 'Lokasi '+featured.location : 'Peta tersimpan di PDA';
             $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} ${featured.unit||'dus'} rencana` : tasks.length ? tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason).length+' dikunci PDA lain · '+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru muncul setelah Admin menyimpan outbound.';

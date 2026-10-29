@@ -43,12 +43,6 @@ export function assertQueueOwner(events, userId, previousUserId) {
     if(events.some(item=>(item.user_id??previousUserId)!==userId)) throw new Error('Antrean milik akun sebelumnya masih ada. Login kembali dengan akun tersebut.');
 }
 
-export function assertCanSwitch(events, online, hasOpenForm) {
-    if(!online)throw new Error('Ganti operator harus saat online.');
-    if(events.length)throw new Error('Sinkronkan semua antrean sebelum mengganti operator.');
-    if(hasOpenForm)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
-}
-
 export async function openStore() {
     return new Promise((resolve,reject) => {
         const request = indexedDB.open('kent-pda-v1',1);
@@ -214,6 +208,7 @@ async function start(root) {
     }
     ui?.setHandlers({
         notice,
+        logout: () => run(logout),
         scan:()=>{
             if(!selected||![selected.code,selected.barcode].includes($('barcode').value.trim())){notice('Barcode tidak cocok dengan tugas yang dipilih.',true);return;}
             notice('');
@@ -325,11 +320,18 @@ async function start(root) {
         reportSelected=null;$('issue-capture').hidden=true;ui?.finish('queue');notice('Laporan tersimpan di PDA. Menunggu penanganan Admin setelah terkirim.');await render();if(navigator.onLine)await sync();
     });};
     $('issue-cancel').onclick=()=>{reportSelected=null;$('issue-capture').hidden=true;ui?.finish();};
-    $('switch-operator').onclick=()=>run(async()=>{
-        assertCanSwitch(await allEvents(db),navigator.onLine,!!selected||!!reportSelected);
-        await refresh();const result=await api('handover');
-        snapshot=null;clock=null;csrf=null;ready=false;await put(db,'meta',null,'snapshot');window.location.assign(result.login_url);
-    });
+    async function logout() {
+        notice('');
+        if (!navigator.onLine) throw new Error('Hubungkan PDA untuk keluar dari akun.');
+        // A different operator may be signed in while this device still has the
+        // previous operator's queue. Logout must not require accepting that queue.
+        if (!csrf) csrf = (await api('snapshot')).csrf_token;
+        const result = await api('handover');
+        // Keep the snapshot owner for legacy events without an explicit user_id.
+        // The next login still validates queue ownership before sending anything.
+        window.location.assign(result.login_url);
+    }
+    $('switch-operator').onclick=()=>run(logout);
     $('room').onchange=renderMap;
     $('refresh').onclick=()=>run(async()=>{await refresh();notice('Peta dan pick list tersimpan di PDA.');});
     if ($('pd-map-refresh')) $('pd-map-refresh').onclick=$('refresh').onclick;

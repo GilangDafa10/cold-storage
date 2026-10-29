@@ -1,6 +1,7 @@
 <div class="pd-online-menu pd-putaway-approved" data-pda-form-open="{{ $step !== 'cage' ? 'true' : 'false' }}" x-data="{ list: 'waiting' }">
     <div class="pd-putaway-title"><h1>Peletakan</h1><span>{{ $this->pendingCages->count() }} menunggu</span></div>
     <p class="pd-muted">Taruh cage sesuai label, pindai cage, lalu tekan OK.</p>
+    @if($step !== 'cage')<button type="button" class="pd-secondary" wire:click="restartPutaway" wire:loading.attr="disabled">Batalkan peletakan</button>@endif
     <section class="pd-putaway-scan">
         @if($step !== 'cage')
         <div class="pd-menu-step"><div><h2>{{ ['cage' => 'Pindai cage', 'location' => 'Tentukan lokasi', 'confirm' => 'Konfirmasi peletakan'][$step] }}</h2><p>{{ $step === 'confirm' ? 'Periksa cage dan tujuan sebelum menyimpan.' : 'Gunakan barcode/QR atau input manual.' }}</p></div></div>

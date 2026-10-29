@@ -147,14 +147,30 @@ class PdaOperatorAndIssueTest extends TestCase
         $this->assertSame(1, PickIssue::count());
     }
 
-    public function test_handover_requires_finishing_claims_then_logs_out_without_transferring_ownership(): void
+    public function test_logout_ends_session_with_active_claim_and_preserves_ownership_for_resume(): void
     {
         [$user, $pick, $event] = $this->fixture();
-        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id']])->assertStatus(422);
-        $this->assertAuthenticatedAs($user);
-        $this->postJson('/cold-storage/pda/api/report', $event)->assertOk();
-        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id']])->assertOk()->assertJsonPath('data.login_url', UserRole::FORKLIFT_DRIVER->portalUrl());
+        $before = $pick->fresh()->getAttributes();
+        $sessionId = session()->getId();
+        $token = session()->token();
+
+        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id']])
+            ->assertOk()->assertJsonPath('data.login_url', UserRole::FORKLIFT_DRIVER->portalUrl());
         $this->assertGuest();
+        $this->assertNotSame($sessionId, session()->getId());
+        $this->assertNotSame($token, session()->token());
+        $this->assertSame($before, $pick->fresh()->getAttributes());
+        $this->assertSame(0, StockMovement::count());
+
+        $other = User::factory()->forkliftDriver()->create();
+        $this->actingAs($other)->postJson('/cold-storage/pda/api/report', $event)->assertStatus(422);
+        $this->postJson('/cold-storage/pda/api/claim', [
+            'device_id' => $event['device_id'], 'pick_id' => $pick->id,
+        ])->assertStatus(422);
+        $this->assertSame($before, $pick->fresh()->getAttributes());
+        $this->assertSame(0, PickIssue::count());
+
+        $this->actingAs($user)->postJson('/cold-storage/pda/api/report', $event)->assertOk();
         $this->assertSame($user->id, PickIssue::firstOrFail()->user_id);
     }
 

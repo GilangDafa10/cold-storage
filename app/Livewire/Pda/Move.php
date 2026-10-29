@@ -29,6 +29,12 @@ class Move extends MoveCage
         abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER, 403);
     }
 
+    public function cancelMove(): void
+    {
+        $this->reset('barcode', 'saved', 'status', 'message');
+        $this->updatedBarcode();
+    }
+
     public function move(): void
     {
         $this->saved = false;

@@ -139,6 +139,41 @@ class PdaOfflineTest extends TestCase
         $this->assertDatabaseHas('cage_location_movements', ['cage_id' => $cage->id, 'to_location_id' => $to->id]);
     }
 
+    public function test_cancelling_putaway_discards_only_the_form_and_allows_a_new_scan(): void
+    {
+        $cage = $this->pick->cage;
+        $location = $cage->location;
+        $cage->update(['status' => CageStatus::PENDING, 'location_id' => null, 'stack_position' => null,
+            'planned_location_id' => $location->id, 'planned_location_code' => $location->kode]);
+        $before = $cage->fresh()->getAttributes();
+        Livewire::test(Putaway::class)->call('scan', $cage->cage_id)->assertSet('step', 'confirm')
+            ->assertSee('Batalkan peletakan')->call('restartPutaway')
+            ->assertSet('step', 'cage')->assertSet('scannedCageId', null)->assertSet('scannedLocationId', null)
+            ->assertSeeHtml('data-pda-form-open="false"')->assertDontSee('Batalkan peletakan')
+            ->call('scan', $cage->cage_id)->assertSet('step', 'confirm');
+        $this->assertSame($before, $cage->fresh()->getAttributes());
+        $this->assertDatabaseMissing('activity_logs', ['aksi' => 'putaway.scan', 'record_id' => $cage->id]);
+    }
+
+    public function test_cancelling_move_clears_form_errors_without_moving_stock(): void
+    {
+        $cage = $this->pick->cage;
+        $this->pick->delete();
+        $before = $cage->getAttributes();
+        $page = Livewire::test(Move::class)->call('scan', $cage->cage_id)->assertSee('Batalkan pindah lokasi')
+            ->set('destinationRoom', '4K')->set('destinationRow', '03')->set('reason', 'Alasan belum disimpan')
+            ->call('move')->assertHasErrors(['destinationId'])
+            ->call('cancelMove')->assertHasNoErrors()->assertSet('cageId', null)->assertSet('barcode', '')
+            ->assertSet('destinationRoom', null)->assertSet('destinationRow', null)->assertSet('destinationId', null)
+            ->assertSet('reason', '')->assertSet('saved', false)->assertSet('status', 'idle')->assertSet('message', null)
+            ->assertSeeHtml('data-pda-form-open="false"')->assertDontSee('Batalkan pindah lokasi')
+            ->call('scan', $cage->cage_id)->assertSet('cageId', $cage->id);
+        $this->assertSame($before, $cage->fresh()->getAttributes());
+        $this->assertDatabaseCount('cage_location_movements', 0);
+        $this->driver->update(['is_active' => false]);
+        $page->call('cancelMove')->assertForbidden();
+    }
+
     private function claim(): array
     {
         return app(PdaPickService::class)->claim($this->pick, $this->driver, $this->device);

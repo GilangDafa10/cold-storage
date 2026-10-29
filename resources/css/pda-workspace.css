@@ -79,7 +79,7 @@
 
 /* Forklift profile navigation. */
 .pd-header-popup[data-header-panel=profile]{max-height:calc(100dvh - 100px);overflow-y:auto}
-.pd-profile-menu{display:grid;gap:4px;border-top:1px solid #e0e8dc;padding-top:8px}
+.pd-profile-menu{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;border-top:1px solid #e0e8dc;padding-top:8px}
 .pd-profile-menu-item{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px;border-radius:12px;background:transparent;text-align:left;text-decoration:none;font-size:13px!important;color:#315d49!important}
 .pd-profile-menu-item>span{min-width:0}
 #pda-app .pd-profile-hint{margin-top:10px!important;padding:12px;border-radius:12px;background:#fff4df;color:#7e622b;font-size:12px;line-height:1.7}

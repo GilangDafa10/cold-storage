@@ -1,5 +1,6 @@
 <div class="pd-online-menu pd-move-approved" data-pda-form-open="{{ (bool) $cageId ? 'true' : 'false' }}" x-data="{ list: 'move' }">
     <div class="pd-putaway-title"><h1>Pindah lokasi</h1></div><p class="pd-muted">Pindahkan cage paling atas ke lokasi baru.</p>
+    @if($cageId)<button type="button" class="pd-secondary" wire:click="cancelMove" wire:loading.attr="disabled">Batalkan pindah lokasi</button>@endif
     @if($saved && !$cageId && !$errors->any())<p class="pd-menu-success" role="status">Cage berhasil dipindahkan.</p>@endif
     <section class="pd-putaway-scan"><x-barcode-scan-input label="Pindai barcode / QR cage" :status="$status" :message="$message" :camera-tile="true" /></section>
     <div class="pd-putaway-switch" role="tablist" aria-label="Perpindahan dan riwayat"><button type="button" role="tab" @click="list = 'move'" :aria-selected="list === 'move'">Perpindahan</button><button type="button" role="tab" @click="list = 'history'" :aria-selected="list === 'history'">Riwayat <b>{{ $this->history->count() }}</b></button></div>
