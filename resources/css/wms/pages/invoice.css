@@ -312,8 +312,8 @@ body .fi-modal-window.kent-charge-delete-confirmation { transition-duration:80ms
 
 /* Billing uses the approved compact report table, without changing other modules. */
 body.wms-invoice-screen .kent-invoice-table { min-width:0; max-width:100%; }
-body.wms-invoice-screen .kent-invoice-table .fi-ta-table .fi-ta-header-cell { padding:4px 10px; }
-body.wms-invoice-screen .kent-invoice-table .fi-ta-header-cell-label { min-width:0; max-width:none; white-space:normal; font:500 12px/14px var(--wms-font-body); }
+body.wms-invoice-screen .kent-invoice-table .fi-ta-table .fi-ta-header-cell { padding:10px 12px; }
+body.wms-invoice-screen .kent-invoice-table .fi-ta-header-cell-label { min-width:0; max-width:none; white-space:normal; font:500 14px/20px var(--wms-font-body); }
 body.wms-invoice-screen .kent-invoice-table .fi-ta-table .fi-ta-cell { vertical-align:middle; padding-block:0; }
 body.wms-invoice-screen .kent-invoice-table .fi-ta-text.kent-invoice-cell { box-sizing:border-box; width:var(--kent-invoice-cell-width); max-width:var(--kent-invoice-cell-width); min-width:0; padding:6px 10px; gap:0; }
 body.wms-invoice-screen .kent-invoice-cell > div,
@@ -345,7 +345,7 @@ body.wms-invoice-screen .kent-invoice-table .fi-ta-header-toolbar { justify-cont
 
 /* Preview rows summarize customers; an explicit icon opens the line table below. */
 body.wms-invoice-screen .kent-billing-review-table { width:max-content; min-width:100%; font:400 13px/18px var(--wms-font-body); }
-body.wms-invoice-screen .kent-billing-review-table th { padding:6px 10px; font:500 12px/14px var(--wms-font-body); min-width:112px; max-width:184px; }
+body.wms-invoice-screen .kent-billing-review-table th { padding:10px 12px; font:500 14px/20px var(--wms-font-body); min-width:112px; max-width:184px; }
 body.wms-invoice-screen .kent-billing-review-table td { padding:6px 10px; white-space:nowrap; vertical-align:middle; }
 body.wms-invoice-screen .kent-billing-review-table small { margin-top:0; line-height:16px; }
 body.wms-invoice-screen .kent-billing-review-table tr.is-selected td { background:var(--wms-selected-soft); }

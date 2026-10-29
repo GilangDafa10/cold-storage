@@ -9,6 +9,17 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Ukuran header Invoicing — 29 Oktober 2026
+
+- [x] Judul kolom pada Daftar Invoice, Pratinjau dan Rincian Tagihan
+  diperbesar menjadi 14 px dengan line-height 20 px dan bobot 500.
+  Padding header 10 × 12 px memberi jarak yang normal; font, padding
+  dan tinggi isi tabel tetap seperti sebelumnya. Gaya Laporan tidak diubah.
+- [x] Vite dan tujuh suite frontend lulus. Browser privat memeriksa ketiga
+  tab pada desktop/mobile: header 14/20 px, isi 13 px, freeze kiri tetap,
+  aksi kanan ikut scroll dan tidak ada overflow halaman/error JavaScript.
+  Header 41–61 px sesuai jumlah baris judul. Deploy hanya entry CSS panel.
+
 ## Koreksi Ubah Invoice — 29 Oktober 2026
 
 - [x] Ikon Kelola diganti Ubah dan membuka popup terpusat berukuran 540 px.
