@@ -9,6 +9,31 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Laporan — tabel tanpa drawer, 29 Oktober 2026
+
+- [x] Ketujuh tab Laporan (Stock by Location, Inbound, Outbound, Aging Stock,
+  Okupansi, Movement Log, Piutang) menggunakan tabel dengan pemilih **Kolom**
+  dan kolom **Aksi** paling kanan. Klik baris/cage pada laporan tidak lagi
+  membuka drawer. Kolom utama tetap tampil; detail pelengkap dapat ditampilkan
+  lewat Kolom dan pilihan tersimpan per halaman.
+- [x] Detail scalar cage (siklus isi, status, tarif, berat/tare, tanggal,
+  palet, dokumen dan level) tersedia sebagai kolom tambahan Stock/Aging.
+  Rincian nominal/metode/jatuh tempo invoice tersedia di Piutang. Riwayat
+  per siklus tetap melalui Movement Log; tabel tidak mencampur banyak event
+  ke dalam satu saldo. Query saldo, periode, ringkasan dan ekspor tetap sama.
+- [x] Ikon berlabel/tooltip membuka tanda terima, surat jalan, order sumber,
+  riwayat cage, peta lokasi, referensi movement, rincian invoice dan cetak
+  invoice sesuai tab. Dokumen/referensi yang belum tersedia tetap terlihat
+  dengan tombol abu-abu nonaktif. Peta menerima lokasi/siklus dari tautan
+  laporan tanpa membuka drawer atau mengulang pilihan saat polling.
+- [x] Validasi: 113 tes laporan lulus (1.172 assertion), lalu 13 tes final
+  terarah lulus (454 assertion, termasuk penolakan seluruh tab untuk
+  Forklift/Gate). Build Vite dan 7 suite frontend lulus. Browser fixture
+  privat menguji 28 kombinasi Admin/Supervisor × 7 tab × desktop/mobile,
+  Kolom, klik baris tanpa drawer, ikon di kanan dan tautan peta. Fixture
+  pelanggan Aging/Piutang disesuaikan agar unik mengikuti validasi nama
+  yang sudah berlaku; validasi produksi tidak diubah.
+
 ## Pengaturan Admin — Users dan Log Aktivitas, 19 Oktober 2026
 
 - [x] Sidebar Pengaturan Admin membuka Users, dengan tab Users dan Log

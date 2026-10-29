@@ -75,3 +75,21 @@ body.wms-stock-location-report [class~="fi-table-cell-location.kode"] .wms-locat
 .wms-report-tooltip strong { font-weight:500; margin-bottom:6px; }
 .wms-report-chart-hit { cursor:crosshair; }
 .wms-report-chart-hit:focus-visible,.wms-report-bar-row:focus-visible { outline:2px solid var(--wms-brand); outline-offset:2px; }
+
+/* Explicit row actions stay separate from the horizontally scrollable detail. */
+body.wms-reports-screen .fi-ta-actions { flex-wrap: nowrap; gap: 8px; }
+body.wms-reports-screen .kent-report-action { display: inline-flex; width: 36px; height: 36px; min-width: 36px; margin: 0; border: 1px solid #c7ded6; border-radius: 10px; background: #e0eee8; color: #075340; }
+body.wms-reports-screen .kent-report-action:hover { background: #cde3d9; }
+body.wms-reports-screen .kent-report-action:is(:disabled, [disabled], [aria-disabled="true"]) { background: #f0f2f2; border-color: #e0e5e4; color: #a0aaa7; opacity: 1; cursor: not-allowed; }
+body.wms-reports-screen .kent-report-action svg { width: 18px; height: 18px; color: inherit; }
+@media (pointer: coarse), (max-width: 767px) {
+    body.wms-reports-screen .kent-report-action { width: 44px; height: 44px; min-width: 44px; }
+}
+
+/* Keep the native column picker alongside the report filters on wide screens. */
+body.wms-reports-screen .fi-ta-header-toolbar { justify-content: flex-end; }
+@media (min-width: 1200px) {
+    body.wms-reports-screen .fi-ta-header-ctn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    body.wms-reports-screen .kent-inline-table-filters { padding-inline-end: 0; }
+    body.wms-reports-screen .fi-ta-header-toolbar { padding: 18px 20px 18px 12px; border: 0; }
+}

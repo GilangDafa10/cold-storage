@@ -125,12 +125,12 @@ class LaporanStockByLocation extends Page implements HasTable
         return Cage::query()
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED])
             ->withAllocatedDus()->withAllocatedKg()
-            ->with(['product', 'customer', 'location', 'palletType', 'inboundOrder', 'cageAsset']);
+            ->with(['product', 'customer', 'location', 'palletType', 'inboundOrder', 'cageAsset', 'pricingType']);
     }
 
     public function table(Table $table): Table
     {
-        return $table
+        return $this->reportTable($table)
             ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
@@ -138,7 +138,7 @@ class LaporanStockByLocation extends Page implements HasTable
             ->searchPlaceholder('Cari di laporan')
             ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
-            ->columns([
+            ->columns($this->reportCageColumns([
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage ID')->weight('bold')->color('primary')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('product.kode')->label('SKU')->searchable(),
@@ -178,7 +178,7 @@ class LaporanStockByLocation extends Page implements HasTable
                 Tables\Columns\TextColumn::make('lot_no')->label('Nomor Lot')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('inboundOrder.tanggal')->label('Tanggal Dokumen')->date('d/m/Y')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('inboundOrder.asn_no')->label('No. ASN')->toggleable(isToggledHiddenByDefault: true),
-            ])
+            ]))
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
@@ -245,15 +245,7 @@ class LaporanStockByLocation extends Page implements HasTable
                         );
                     }),
             ])
-            // Review #1 T-2 (2026-08-31): "Klik cage → lihat detailnya" --
-            // dulu semua sel di laporan ini teks statis, tidak bisa diklik.
-            ->actions([
-                Tables\Actions\Action::make('lihatDetail')
-                    ->label('Detail')
-                    ->icon('heroicon-o-eye')
-                    ->color('info')
-                    ->action(fn (Cage $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->id)),
-            ])
+            ->actions($this->reportCageActions())
             ->defaultSort('tgl_masuk');
     }
 }

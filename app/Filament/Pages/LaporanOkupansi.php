@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Support\LocationCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
+use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -110,7 +111,7 @@ class LaporanOkupansi extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        return $table
+        return $this->reportTable($table)
             ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
@@ -118,7 +119,7 @@ class LaporanOkupansi extends Page implements HasTable
             ->searchPlaceholder('Cari di laporan')
             ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
-            ->columns([
+            ->columns($this->reportColumns([
                 Tables\Columns\TextColumn::make('kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Kode Lokasi')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('chamber')->label('Chamber')->sortable(),
                 Tables\Columns\TextColumn::make('baris')->label('Baris'),
@@ -144,18 +145,18 @@ class LaporanOkupansi extends Page implements HasTable
                         $record->occupying_cages_count > 0 => 'warning',
                         default => 'success',
                     }),
-            ])
+            ]))
             ->filters([
                 Tables\Filters\SelectFilter::make('chamber')
                     ->placeholder('Semua kamar')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->label('Chamber')
                     ->options(fn () => Location::query()->distinct()->pluck('chamber', 'chamber')->sortKeys(SORT_NATURAL)),
                 Tables\Filters\SelectFilter::make('status')
                     ->placeholder('Semua status')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->label('Status Lokasi')
@@ -194,6 +195,10 @@ class LaporanOkupansi extends Page implements HasTable
                             'laporan-okupansi-'.now()->format('Ymd-His').'.pdf'
                         );
                     }),
+            ])
+            ->actions([
+                $this->reportAction('lihatPeta', 'Lihat peta lokasi', 'heroicon-o-map')
+                    ->url(fn (Location $record) => RoomMap::getUrl(['location' => $record->id])),
             ])
             ->defaultSort('chamber');
     }

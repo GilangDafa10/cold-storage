@@ -5,10 +5,12 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\InvoiceExporter;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Customer;
 use App\Models\Invoice;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
+use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -85,7 +87,7 @@ class LaporanPiutang extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        return $table
+        return $this->reportTable($table)
             ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
@@ -93,7 +95,7 @@ class LaporanPiutang extends Page implements HasTable
             ->searchPlaceholder('Cari di laporan')
             ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
-            ->columns([
+            ->columns($this->reportColumns([
                 Tables\Columns\TextColumn::make('no')
                     ->label('No. Invoice')
                     ->weight('bold')
@@ -143,11 +145,17 @@ class LaporanPiutang extends Page implements HasTable
                         default => 'gray',
                     })
                     ->sortable(query: fn (Builder $query, string $direction) => $query->orderByRaw('COALESCE(jatuh_tempo, periode_akhir) '.($direction === 'asc' ? 'desc' : 'asc'))),
-            ])
+                Tables\Columns\TextColumn::make('status')->label('Status Invoice')->badge()->formatStateUsing(fn ($state) => ucfirst($state))->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('metode')->label('Metode')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('jatuh_tempo')->label('Jatuh Tempo')->date('d/m/Y')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('subtotal')->label('Subtotal')->money('IDR')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('diskon')->label('Diskon')->money('IDR')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('ppn')->label('PPN')->money('IDR')->toggleable(isToggledHiddenByDefault: true),
+            ]))
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
                     ->placeholder('Semua pelanggan')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -184,11 +192,10 @@ class LaporanPiutang extends Page implements HasTable
                     }),
             ])
             ->actions([
-                \App\Filament\Support\CompanyIdentityWarning::confirmBeforePrint(
-                    Tables\Actions\Action::make('lihatInvoice')
-                        ->label('Lihat Invoice')
-                        ->icon('heroicon-o-document-text')
-                        ->color('info')
+                $this->reportAction('bukaInvoice', 'Buka rincian invoice', 'heroicon-o-document-text')
+                    ->url(fn (Invoice $record) => RincianTagihan::getUrl(['invoice' => $record->id])),
+                CompanyIdentityWarning::confirmBeforePrint(
+                    $this->reportAction('lihatInvoice', 'Cetak invoice', 'heroicon-o-printer')
                         ->url(fn (Invoice $record) => route('invoices.print', $record))
                         ->openUrlInNewTab()
                 ),

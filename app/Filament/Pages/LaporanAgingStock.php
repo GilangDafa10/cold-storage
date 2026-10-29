@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Support\LocationCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
+use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -78,7 +79,7 @@ class LaporanAgingStock extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        return $table
+        return $this->reportTable($table)
             ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
@@ -86,7 +87,7 @@ class LaporanAgingStock extends Page implements HasTable
             ->searchPlaceholder('Cari di laporan')
             ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(LaporanStockByLocation::reportQuery()))
-            ->columns([
+            ->columns($this->reportCageColumns([
                 Tables\Columns\TextColumn::make('cage_id')->label('Cage Number')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('product.kode')->label('Product')->searchable(),
@@ -105,11 +106,11 @@ class LaporanAgingStock extends Page implements HasTable
                 Tables\Columns\TextColumn::make('jumlah_dus_sisa')->label('Jml Dus')->numeric()->alignEnd(),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('net_kg')->label('Berat Bersih (kg)')->numeric(2)->alignEnd(),
-            ])
+            ]))
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
                     ->placeholder('Semua pelanggan')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -117,7 +118,7 @@ class LaporanAgingStock extends Page implements HasTable
                     ->options(fn () => Customer::pluck('nama', 'id')),
                 Tables\Filters\SelectFilter::make('product_id')
                     ->placeholder('Semua produk')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -125,7 +126,7 @@ class LaporanAgingStock extends Page implements HasTable
                     ->options(fn () => Product::pluck('kode', 'id')),
                 Tables\Filters\SelectFilter::make('location_id')
                     ->placeholder('Semua lokasi')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -161,15 +162,7 @@ class LaporanAgingStock extends Page implements HasTable
                         );
                     }),
             ])
-            // Review #1 T-2 (2026-08-31): link ke detail Cage, sama seperti
-            // LaporanStockByLocation.
-            ->actions([
-                Tables\Actions\Action::make('lihatDetail')
-                    ->label('Detail')
-                    ->icon('heroicon-o-eye')
-                    ->color('info')
-                    ->action(fn (Cage $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->id)),
-            ])
+            ->actions($this->reportCageActions())
             // Tgl masuk paling lama duluan = umur paling tua duluan, dasar
             // kontrol FIFO (prd.md §5.5) — proxy ke kolom asli tgl_masuk
             // karena aging_hari adalah nilai turunan, bukan kolom DB.

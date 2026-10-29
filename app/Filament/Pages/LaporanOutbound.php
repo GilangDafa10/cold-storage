@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\PickExporter;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
@@ -12,6 +13,7 @@ use App\Models\Product;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -77,7 +79,7 @@ class LaporanOutbound extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        return $table
+        return $this->reportTable($table)
             ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
@@ -85,7 +87,7 @@ class LaporanOutbound extends Page implements HasTable
             ->searchPlaceholder('Cari di laporan')
             ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
-            ->columns([
+            ->columns($this->reportColumns([
                 Tables\Columns\TextColumn::make('outboundOrder.no')
                     ->label('No. Outbound Order')
                     ->weight('bold')
@@ -105,8 +107,7 @@ class LaporanOutbound extends Page implements HasTable
                     ->color('primary')
                     ->extraAttributes(['class' => 'kent-report-cage-code'])
                     ->fontFamily('mono')
-                    ->searchable()
-                    ->action(fn (Pick $record, $livewire) => $livewire->dispatch('open-record-drawer', kind: 'cage', id: $record->cage_id)),
+                    ->searchable(),
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('Produk'),
                 Tables\Columns\TextColumn::make('dus_aktual')
@@ -127,11 +128,11 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('Override')
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
-            ])
+            ]))
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_filter')
                     ->placeholder('Semua pelanggan')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -152,7 +153,7 @@ class LaporanOutbound extends Page implements HasTable
                     )),
                 Tables\Filters\SelectFilter::make('product_filter')
                     ->placeholder('Semua produk')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -167,7 +168,7 @@ class LaporanOutbound extends Page implements HasTable
                     )),
                 Tables\Filters\SelectFilter::make('no_kendaraan')
                     ->placeholder('Semua kendaraan')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -216,6 +217,18 @@ class LaporanOutbound extends Page implements HasTable
                             'laporan-outbound-'.now()->format('Ymd-His').'.pdf'
                         );
                     }),
+            ])
+            ->actions([
+                CompanyIdentityWarning::confirmBeforePrint(
+                    $this->reportAction('suratJalan', 'Cetak surat jalan', 'heroicon-o-printer')
+                        ->disabled(fn (Pick $record) => ! $record->outboundOrder || ($record->outboundOrder->dock_finalization && ! $record->gateout_at))
+                        ->url(fn (Pick $record) => $record->outboundOrder && (! $record->outboundOrder->dock_finalization || $record->gateout_at)
+                            ? route('outbound-orders.delivery-note', $record->outboundOrder) : null)
+                        ->openUrlInNewTab()
+                ),
+                $this->reportAction('bukaOrder', 'Buka order outbound', 'heroicon-o-arrow-top-right-on-square')
+                    ->disabled(fn (Pick $record) => ! $record->outboundOrder)
+                    ->url(fn (Pick $record) => $record->outboundOrder ? OutboundWork::getUrl(['order' => $record->outbound_id]) : null),
             ])
             ->defaultSort('picked_at', 'desc');
     }
