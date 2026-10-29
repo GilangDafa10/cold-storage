@@ -9,6 +9,17 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Header tabel Laporan — 29 Oktober 2026
+
+- [x] Font judul kolom menjadi 12 px, line-height 14 px dan bobot 500;
+  padding vertikal header 4 px. Selector dibatasi ke header tabel Laporan
+  dan diperkuat agar tidak ditimpa tema bersama. Isi tabel dan freeze kiri
+  mempertahankan ukuran/perilaku yang telah disetujui.
+- [x] Browser privat menguji tujuh tab pada desktop/mobile (14 kombinasi):
+  header Stock by Location turun dari 101 px menjadi 51 px, header tab lain
+  23–51 px; font isi tetap 13 px, freeze kiri dan scroll Aksi tetap benar.
+  Seluruh judul tetap ditampilkan. Build Vite dan tujuh suite frontend lulus.
+
 ## Freeze kolom Laporan — 29 Oktober 2026
 
 - [x] Pada tujuh tab Laporan, hanya kolom paling kiri yang sedang terlihat
