@@ -9,6 +9,24 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Ukuran tabel Laporan — 29 Oktober 2026
+
+- [x] Lebar kolom laporan diatur per jenis data: deskripsi 240 px,
+  pelanggan 184 px, angka 112 px, tanggal 120–152 px, dan kode ringkas.
+  Padding sel/aksi diperkecil dan isi disejajarkan vertikal. Gaya ini hanya
+  berlaku pada tujuh tab Laporan, tanpa mengubah form atau tabel modul lain.
+- [x] Teks panjang tampil maksimal dua baris. Nilai lengkap tetap berada
+  dalam DOM dan tersedia melalui tooltip fokus/hover untuk teks panjang;
+  nilai kode tetap tersedia melalui title. Daftar SKU/cage Inbound tampil
+  ringkas dalam sel yang sama tanpa mengubah jumlah atau menghilangkan item.
+  Kolom tetap default tampil semua dan pemilih Kolom/ekspor tetap berfungsi.
+- [x] Validasi: 27 tes laporan/aksi/filter/performa lulus (942 assertion),
+  build Vite dan tujuh suite frontend lulus. Browser privat menguji tujuh
+  tab pada desktop/mobile dengan deskripsi panjang: tinggi baris maksimum
+  49 px desktop / 57 px mobile; sebelumnya fixture panjang mencapai 497 px.
+  Tooltip teks lengkap juga teruji lewat fokus keyboard. Manifest deploy
+  hanya mengganti CSS panel dan mempertahankan seluruh bundle JavaScript.
+
 ## Koreksi detail Laporan — 29 Oktober 2026
 
 - [x] Seluruh kolom detail pada tujuh tab Laporan langsung tampil dan

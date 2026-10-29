@@ -19,7 +19,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Js;
 use Livewire\Attributes\Validate;
 
 trait InteractsWithReportLayout
@@ -48,8 +50,44 @@ trait InteractsWithReportLayout
     {
         foreach ($columns as $column) {
             $column->toggleable(isToggledHiddenByDefault: false);
-            if (str_ends_with($column->getName(), '.deskripsi')) {
-                $column->width('18rem');
+            $name = $column->getName();
+            $width = $this->reportColumnWidth($name);
+            $column->width($width);
+            if ($column instanceof TextColumn) {
+                $prose = str_starts_with($name, 'cages.')
+                    || str_ends_with($name, '.deskripsi')
+                    || str_ends_with($name, '.nama')
+                    || str_ends_with($name, '.name')
+                    || str_contains($name, 'alasan')
+                    || in_array($name, ['supplier', 'gateout_reason', 'outboundOrder.tujuan'], true);
+                $column->listWithLineBreaks(false)
+                    ->extraAttributes([
+                        'class' => 'kent-report-cell'.($prose ? ' kent-report-cell-prose' : ''),
+                        'style' => '--kent-report-cell-width: '.$width.'px',
+                    ] + ($prose ? ['tabindex' => 0] : []), merge: true);
+                if ($prose) {
+                    $column->extraAttributes(function (TextColumn $column): array {
+                        $state = $column->getState();
+                        if ($state instanceof Collection) {
+                            $state = $state->all();
+                        }
+                        if (blank($state)) {
+                            return [];
+                        }
+                        $text = is_array($state) ? implode(', ', $state) : (string) $state;
+
+                        return [
+                            'x-data' => '{}',
+                            'x-tooltip' => '{ content: '.Js::from($text)->toHtml().', allowHTML: false, theme: $store.theme }',
+                        ];
+                    }, merge: true);
+                } else {
+                    $column->extraAttributes(function (TextColumn $column): array {
+                        $state = $column->getState();
+
+                        return is_string($state) && filled($state) ? ['title' => e($state)] : [];
+                    }, merge: true);
+                }
             }
             if ($this->resetReportColumnPreferences) {
                 data_set($this->toggledTableColumns, $column->getName(), true);
@@ -84,6 +122,26 @@ trait InteractsWithReportLayout
         }
 
         return array_values($ordered);
+    }
+
+    /** Widths include cell padding; long text keeps its full value in the tooltip. */
+    protected function reportColumnWidth(string $name): int
+    {
+        return match (true) {
+            str_ends_with($name, '.deskripsi') => 240,
+            str_contains($name, 'alasan'), $name === 'gateout_reason' => 224,
+            str_ends_with($name, '.nama'), str_ends_with($name, '.name'), $name === 'supplier', $name === 'outboundOrder.tujuan' => 184,
+            $name === 'periode_awal' => 208,
+            str_contains($name, 'status'), $name === 'billing_reference' => 176,
+            in_array($name, ['picked_at', 'gateout_time', 'created_at', 'updated_at', 'tgl_masuk', 'tgl_keluar', 'cage.tgl_masuk', 'cage.tgl_keluar'], true) => 152,
+            str_contains($name, 'tanggal'), str_contains($name, 'expiry'), $name === 'jatuh_tempo' => 120,
+            str_ends_with($name, 'location.kode') => 112,
+            in_array($name, ['id', 'cage.id', 'chamber', 'baris', 'kolom'], true) => 80,
+            in_array($name, ['total', 'subtotal', 'diskon', 'ppn'], true) => 144,
+            preg_match('/dus|kg|jumlah|count|kapasitas|kosong|okupansi|aging|umur|jam|stack_position/', $name) === 1 => 112,
+            str_ends_with($name, 'cage_id') => 120,
+            default => 144,
+        };
     }
 
     protected function reportAction(string $name, string $label, string $icon): Action
