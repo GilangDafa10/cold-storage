@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -22,7 +23,7 @@ class OperationalOverviewWidgetTest extends TestCase
 
     protected function makeCage(array $overrides = []): Cage
     {
-        $customer = Customer::create(['kode' => 'C'.rand(100000, 999999), 'nama' => 'PT Uji']);
+        $customer = Customer::create(['kode' => 'C'.rand(100000, 999999), 'nama' => 'PT Uji '.Str::uuid()]);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $pallet = PalletType::create(['nama' => 'Palet '.rand(100000, 999999), 'tare_kg' => 20]);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
@@ -160,7 +161,7 @@ class OperationalOverviewWidgetTest extends TestCase
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
-        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji '.Str::uuid()]);
 
         // Hari ini: 3 inbound order (vs 1 kemarin -- naik).
         InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);

@@ -29,7 +29,7 @@ class CustomerResourceTest extends TestCase
     public function test_new_customer_defaults_to_calendar_week_mode(): void
     {
         Livewire::test(CreateCustomer::class)
-            ->fillForm(['kode' => 'CUST1', 'nama' => 'PT Uji'])
+            ->fillForm(['master_search' => 'PT Uji', 'kode' => 'CUST1', 'nama' => 'PT Uji'])
             ->call('create')
             ->assertHasNoFormErrors();
 

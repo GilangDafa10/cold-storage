@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\FifoMode;
+use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Models\Customer;
@@ -38,6 +39,7 @@ class ProductResourceCreateTest extends TestCase
         Livewire::test(CreateProduct::class)
             ->fillForm([
                 'customer_id' => $customer->id,
+                'master_search' => 'SKU',
                 'kode' => 'SKU1',
                 'deskripsi' => 'Produk Uji',
                 'uom' => 'dus',
@@ -60,6 +62,7 @@ class ProductResourceCreateTest extends TestCase
         Livewire::test(CreateProduct::class)
             ->fillForm([
                 'customer_id' => $customer->id,
+                'master_search' => 'SKU',
                 'kode' => 'SKU1',
                 'deskripsi' => 'Produk Uji',
                 'uom' => 'dus',
@@ -78,6 +81,7 @@ class ProductResourceCreateTest extends TestCase
         Livewire::test(CreateProduct::class)
             ->fillForm([
                 'customer_id' => $customer->id,
+                'master_search' => 'SKU',
                 'kode' => 'SKU-FIFO',
                 'deskripsi' => 'Produk FIFO Ketat',
                 'uom' => 'dus',
@@ -89,18 +93,10 @@ class ProductResourceCreateTest extends TestCase
         $this->assertSame(FifoMode::STRICT, Product::where('kode', 'SKU-FIFO')->firstOrFail()->fifo_mode);
     }
 
-    public function test_create_inbound_order_via_resource_form_works_with_relationship_select(): void
+    public function test_legacy_inbound_create_redirects_to_the_single_screen_workflow(): void
     {
-        $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
-
         Livewire::test(CreateInboundOrder::class)
-            ->fillForm([
-                'customer_id' => $customer->id,
-                'tanggal' => now()->toDateString(),
-            ])
-            ->call('create')
-            ->assertHasNoFormErrors();
-
-        $this->assertDatabaseCount('inbound_orders', 1);
+            ->assertRedirect(InboundWork::getUrl());
+        $this->assertDatabaseCount('inbound_orders', 0);
     }
 }

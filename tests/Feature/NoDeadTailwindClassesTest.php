@@ -43,6 +43,19 @@ class NoDeadTailwindClassesTest extends TestCase
             // sungguhan dirender. Lihat resources/views/filament/pages/pengaturan.blade.php
             // baris ~7.
             'filament/pages/pengaturan.blade.php' => ['mt-4'],
+            // Semantic wrappers: layout comes from Filament components, parent
+            // grid/child selectors, or the other class on the same element.
+            'filament/invoices/lines-relation-manager.blade.php' => ['fi-resource-relation-manager'],
+            'filament/resources/outbound-order-resource/pages/list-outbound-orders.blade.php' => ['fi-resource-list-records-page'],
+            'filament/widgets/pending-gate-out-alert-widget.blade.php' => ['kent-gateout-alert-widget'],
+            'filament/pages/laporan-jatuh-tempo-periode.blade.php' => ['kent-invoice-preview-lines'],
+            'filament/pages/rincian-tagihan.blade.php' => ['kent-charge-context-details'],
+            'filament/pages/pick-list.blade.php' => ['kent-pick-queue', 'kent-pick-customer', 'kent-pick-destination', 'kent-pick-progress'],
+            'pda/menus/move.blade.php' => ['pd-move-approved', 'pd-menu-destination'],
+            'pda/menus/putaway.blade.php' => ['pd-putaway-approved'],
+            // Styles are in the included x-compact-plain-forms component.
+            'pda/workspace.blade.php' => ['kent-plain-forms'],
+            'pda/login.blade.php' => ['kent-plain-forms'],
         ];
     }
 
@@ -51,6 +64,19 @@ class NoDeadTailwindClassesTest extends TestCase
         $cssPath = public_path('css/filament/filament/app.css');
         $this->assertFileExists($cssPath, 'Compiled Filament CSS bundle tidak ketemu -- jalankan build/publish dulu sebelum test ini.');
         $css = file_get_contents($cssPath).$this->compiledPanelCss();
+        // PDA and other standalone screens load their own Vite CSS entries.
+        $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true);
+        $styles = [];
+        foreach ($manifest as $entry) {
+            foreach (array_merge([$entry['file']], $entry['css'] ?? []) as $asset) {
+                if (str_ends_with($asset, '.css')) {
+                    $styles[$asset] = true;
+                }
+            }
+        }
+        foreach (array_keys($styles) as $asset) {
+            $css .= file_get_contents(public_path('build/'.$asset));
+        }
 
         $viewsDir = resource_path('views');
         $rii = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($viewsDir));
@@ -86,6 +112,9 @@ class NoDeadTailwindClassesTest extends TestCase
             $relPath = str_replace($viewsDir.DIRECTORY_SEPARATOR, '', $path);
             $relPath = str_replace(DIRECTORY_SEPARATOR, '/', $relPath);
             $content = file_get_contents($path);
+            // Printable labels ship their own inline stylesheet.
+            preg_match_all('/<style[^>]*>(.*?)<\/style>/s', $content, $inlineStyles);
+            $viewCss = $css.implode('', $inlineStyles[1]);
 
             // Only the actual class attribute, not :class or :page-class bindings.
             if (! preg_match_all('/(?<![\w:-])class="([^"]*)"/', $content, $matches)) {
@@ -106,7 +135,7 @@ class NoDeadTailwindClassesTest extends TestCase
                         continue;
                     }
 
-                    if (! $this->classExistsInCompiledCss($token, $css)) {
+                    if (! $this->classExistsInCompiledCss($token, $viewCss)) {
                         $failures[] = "{$relPath}: \"{$token}\"";
                     }
                 }
@@ -123,7 +152,7 @@ class NoDeadTailwindClassesTest extends TestCase
     protected function classExistsInCompiledCss(string $class, string $css): bool
     {
         $escaped = preg_replace('/([.:\/\[\]()%])/', '\\\\$1', $class);
-        $pattern = '/\.'.preg_quote($escaped, '/').'(?=[{:,\s>+~.\[]|$)/';
+        $pattern = '/\.'.preg_quote($escaped, '/').'(?=[{:,)\s>+~.\[]|$)/';
 
         return (bool) preg_match($pattern, $css);
     }

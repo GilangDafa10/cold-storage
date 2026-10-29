@@ -19,6 +19,7 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_LOCALE" value="id" force="true"/>
         <!-- APP_URL in .env carries a /cold-storage path (see AppServiceProvider)
              for the real reverse-proxied deployment. Laravel's own test helpers
              build request URIs through url(), so that path silently gets

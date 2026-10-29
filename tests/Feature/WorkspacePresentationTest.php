@@ -17,7 +17,6 @@ class WorkspacePresentationTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
 
         foreach ([
-            Resources\OutboundOrderResource::class,
             Resources\CustomerResource::class,
             Resources\ProductResource::class,
             Resources\PalletTypeResource::class,
@@ -33,6 +32,9 @@ class WorkspacePresentationTest extends TestCase
             }
         }
 
+        $this->get(Resources\OutboundOrderResource::getUrl('index'))->assertOk();
+        $this->get(Resources\OutboundOrderResource::getUrl('create'))->assertRedirect(Pages\OutboundWork::getUrl());
+        $this->get(Pages\OutboundWork::getUrl())->assertOk()->assertSee('wms-workspace-screen', false);
         $this->get(Resources\InvoiceResource::getUrl())->assertOk()
             ->assertSee('wms-workspace-screen', false);
     }
@@ -52,12 +54,12 @@ class WorkspacePresentationTest extends TestCase
             Pages\LaporanJatuhTempoPeriode::class,
             Pages\Pengaturan::class,
             Pages\LogAktivitas::class,
-            Pages\PickList::class,
         ] as $page) {
             $this->get($page::getUrl())->assertOk()
                 ->assertSee('wms-workspace-screen', false);
         }
 
+        $this->get(Pages\PickList::getUrl())->assertRedirect(Pages\OutboundWork::getUrl());
         $this->get(Pages\Dashboard::getUrl())->assertOk()
             ->assertDontSee('wms-workspace-screen', false);
     }
@@ -74,8 +76,8 @@ class WorkspacePresentationTest extends TestCase
 
         $this->actingAs(User::factory()->gateSecurity()->create());
         $this->get(Pages\ScanGateOut::getUrl())->assertOk()
-            ->assertSee('wms-scan-workspace', false)
-            ->assertSee('id="barcode-scan-input"', false);
+            ->assertSee('Pantauan Keluar')
+            ->assertDontSee('id="barcode-scan-input"', false);
         $this->get(Pages\ScanPick::getUrl())->assertForbidden();
     }
 

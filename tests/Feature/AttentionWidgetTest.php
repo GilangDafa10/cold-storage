@@ -4,8 +4,6 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\Dashboard;
-use App\Filament\Resources\CageResource;
-use App\Filament\Resources\InvoiceResource;
 use App\Filament\Widgets\AttentionWidget;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -15,6 +13,7 @@ use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -24,7 +23,7 @@ class AttentionWidgetTest extends TestCase
 
     protected function makeCage(array $overrides = []): Cage
     {
-        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(100000, 999999), 'nama' => 'PT Uji']);
+        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(100000, 999999), 'nama' => 'PT Uji '.Str::uuid()]);
         $product = $overrides['product'] ?? Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $pallet = PalletType::create(['nama' => 'Palet '.rand(100000, 999999), 'tare_kg' => 20]);
         $order = $overrides['inboundOrder'] ?? InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
@@ -103,7 +102,7 @@ class AttentionWidgetTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
 
-        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji '.Str::uuid()]);
 
         $older = Invoice::create([
             'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
@@ -130,7 +129,7 @@ class AttentionWidgetTest extends TestCase
     public function test_home_shows_only_two_latest_unpaid_invoices(): void
     {
         $this->actingAs(User::factory()->create());
-        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji '.Str::uuid()]);
         $created = collect();
 
         foreach ([1, 4, 2, 3] as $daysAgo) {
@@ -201,7 +200,7 @@ class AttentionWidgetTest extends TestCase
 
         $hold = $this->makeCage(['stock_status' => 'Hold']);
 
-        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
+        $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji '.Str::uuid()]);
         $invoice = Invoice::create([
             'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
             'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),

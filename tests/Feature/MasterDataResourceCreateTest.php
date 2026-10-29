@@ -31,7 +31,7 @@ class MasterDataResourceCreateTest extends TestCase
     public function test_create_customer_via_resource_form(): void
     {
         Livewire::test(CreateCustomer::class)
-            ->fillForm(['kode' => 'CUST1', 'nama' => 'PT Uji Coba'])
+            ->fillForm(['master_search' => 'PT Uji', 'kode' => 'CUST1', 'nama' => 'PT Uji Coba'])
             ->call('create')
             ->assertHasNoFormErrors();
 

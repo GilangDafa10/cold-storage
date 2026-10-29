@@ -18,6 +18,34 @@ class MasterDataIdentity
         return hash('sha256', mb_strtolower(preg_replace('/\s+/u', ' ', trim($code))));
     }
 
+    public static function customerMatches(string $search): string
+    {
+        $term = mb_strtolower(preg_replace('/[\s.]+/u', '', trim($search)));
+        if (mb_strlen($term) < 2) {
+            return 'Ketik minimal 2 karakter untuk mencari.';
+        }
+        $names = Customer::whereRaw("LOWER(REPLACE(REPLACE(nama, '.', ''), ' ', '')) LIKE ?", ['%'.$term.'%'])
+            ->orderBy('nama')->limit(8)->pluck('nama');
+
+        return $names->isEmpty() ? 'Belum ditemukan. Periksa ejaan sebelum menambah.' : $names->implode(' · ').'. Jika sudah ada, batalkan dan pilih pelanggan tersebut.';
+    }
+
+    public static function productMatches(?int $customerId, string $search): string
+    {
+        if (! $customerId) {
+            return 'Pilih pelanggan pemilik terlebih dahulu.';
+        }
+        if (mb_strlen(trim($search)) < 2) {
+            return 'Ketik minimal 2 karakter untuk mencari.';
+        }
+        $term = '%'.mb_strtolower(trim($search)).'%';
+        $names = Product::where('customer_id', $customerId)
+            ->where(fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', [$term])->orWhereRaw('LOWER(deskripsi) LIKE ?', [$term]))
+            ->orderBy('kode')->limit(8)->pluck('kode');
+
+        return $names->isEmpty() ? 'Belum ditemukan untuk pelanggan ini.' : $names->implode(' · ').'. Jika sudah ada, batalkan dan pilih SKU tersebut.';
+    }
+
     public static function validateCustomer(string $name, ?int $except = null): void
     {
         $key = self::customer($name);

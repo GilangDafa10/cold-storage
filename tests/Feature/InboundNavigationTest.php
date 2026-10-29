@@ -155,7 +155,7 @@ class InboundNavigationTest extends TestCase
             $this->get(CageResource::getUrl('index'))->assertOk()->assertDontSee('data-testid="inbound-tabs"', false);
         }
         if ($warehouse) {
-            $urls = $cage ? [CageResource::getUrl('index'), RoomMap::getUrl(), MoveCage::getUrl()] : [RoomMap::getUrl(), MoveCage::getUrl()];
+            $urls = $cage ? [RoomMap::getUrl(), MoveCage::getUrl(), CageResource::getUrl('index')] : [RoomMap::getUrl(), MoveCage::getUrl()];
             foreach ($urls as $url) {
                 $response = $this->get($url)->assertOk()->assertDontSee('data-testid="inbound-tabs"', false);
                 $this->assertInboundTabStates($response->getContent(), $urls, $url, 'warehouse-tabs');

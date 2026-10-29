@@ -54,6 +54,16 @@ class CustomerResource extends Resource
                     ->description('Kode, nama, alamat, dan identitas perpajakan.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
+                        Forms\Components\TextInput::make('master_search')
+                            ->label('Cari pelanggan terlebih dahulu')
+                            ->helperText('Periksa hasil pencarian sebelum membuat pelanggan baru.')
+                            ->required()->minLength(2)->maxLength(255)->live(debounce: 400)
+                            ->dehydrated(false)->columnSpanFull()
+                            ->visible(fn (?Customer $record) => $record === null),
+                        Forms\Components\Placeholder::make('master_matches')
+                            ->label('Hasil pencarian')->columnSpanFull()
+                            ->content(fn (Forms\Get $get) => MasterDataIdentity::customerMatches((string) $get('master_search')))
+                            ->visible(fn (?Customer $record) => $record === null),
                         Forms\Components\TextInput::make('kode')
                             ->label('Kode Customer')
                             ->required()

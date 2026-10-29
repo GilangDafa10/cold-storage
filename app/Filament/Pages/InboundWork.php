@@ -9,8 +9,11 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\Product;
+use App\Services\BarcodeService;
+use App\Services\CageLookupService;
 use App\Services\InboundIntakeService;
 use App\Services\LocationSuggestionService;
+use App\Services\MasterDataIdentity;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -353,7 +356,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     public function labelPreview(): array
     {
         $asset = filled($this->data['cage_asset_kode'] ?? null)
-            ? app(\App\Services\CageLookupService::class)->findAsset(trim($this->data['cage_asset_kode'])) : null;
+            ? app(CageLookupService::class)->findAsset(trim($this->data['cage_asset_kode'])) : null;
         $customer = Customer::find($this->data['customer_id'] ?? null);
         $product = Product::find($this->data['product_id'] ?? null);
         $location = Location::find($this->data['planned_location_id'] ?? null);
@@ -368,7 +371,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'room' => $location?->chamber,
             'row' => $location?->baris,
             'column' => $location?->kolom,
-            'barcode' => $asset ? app(\App\Services\BarcodeService::class)->toSvgDataUri((string) ($asset->barcode ?: $asset->kode)) : null,
+            'barcode' => $asset ? app(BarcodeService::class)->toSvgDataUri((string) ($asset->barcode ?: $asset->kode)) : null,
         ];
     }
 
@@ -476,12 +479,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
 
     public function customerMatches(string $search): string
     {
-        if (mb_strlen(trim($search)) < 2) {
-            return 'Ketik minimal 2 karakter untuk mencari.';
-        }
-        $names = Customer::whereRaw("LOWER(REPLACE(REPLACE(nama, '.', ''), ' ', '')) LIKE ?", ['%'.mb_strtolower(str_replace(['.', ' '], '', trim($search))).'%'])->limit(8)->pluck('nama');
-
-        return $names->isEmpty() ? 'Belum ditemukan. Periksa ejaan sebelum menambah.' : $names->implode(' · ').'. Jika sudah ada, batalkan dan pilih pelanggan tersebut.';
+        return MasterDataIdentity::customerMatches($search);
     }
 
     private function productCreateFields(): array
@@ -497,14 +495,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
 
     public function productMatches(string $search): string
     {
-        if (mb_strlen(trim($search)) < 2) {
-            return 'Ketik minimal 2 karakter untuk mencari.';
-        }
-        $names = Product::where('customer_id', $this->data['customer_id'] ?? null)
-            ->where(fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.mb_strtolower(trim($search)).'%'])->orWhereRaw('LOWER(deskripsi) LIKE ?', ['%'.mb_strtolower(trim($search)).'%']))
-            ->limit(8)->pluck('kode');
-
-        return $names->isEmpty() ? 'Belum ditemukan untuk pelanggan ini.' : $names->implode(' · ').'. Jika sudah ada, batalkan dan pilih SKU tersebut.';
+        return MasterDataIdentity::productMatches(isset($this->data['customer_id']) ? (int) $this->data['customer_id'] : null, $search);
     }
 
     private function createOption(array $data, Form $form, string $type): int

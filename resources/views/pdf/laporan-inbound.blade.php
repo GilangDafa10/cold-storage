@@ -37,7 +37,7 @@
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $order->asn_no ?? '-' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ ucfirst($order->status) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $order->cages_count }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $order->total_dus ?? 0 }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $order->total_dus ?? '—' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($order->total_berat ?? 0, 2) }}</td>
                 </tr>
             @endforeach

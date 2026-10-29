@@ -26,6 +26,6 @@ class AdminPanelThemeTest extends TestCase
         $this->assertTrue(filament()->isSidebarCollapsibleOnDesktop());
         $this->assertFalse(filament()->isSidebarFullyCollapsibleOnDesktop());
         $this->assertSame('7.5rem', filament()->getCollapsedSidebarWidth());
-        $this->assertSame('15rem', filament()->getSidebarWidth());
+        $this->assertSame('13rem', filament()->getSidebarWidth());
     }
 }

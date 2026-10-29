@@ -33,7 +33,7 @@ class OperationalTerminologyTest extends TestCase
 
         $this->get(ScanGateOut::getUrl())
             ->assertSuccessful()
-            ->assertSee('Konfirmasi Keluar Gudang')
-            ->assertSee('Menunggu Konfirmasi Keluar Gudang');
+            ->assertSee('Koreksi Keluar Transaksi Lama')
+            ->assertSee('Menunggu Keluar Gudang');
     }
 }

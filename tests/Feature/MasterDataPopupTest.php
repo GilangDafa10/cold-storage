@@ -42,7 +42,7 @@ class MasterDataPopupTest extends TestCase
     {
         $this->actingAs(User::factory()->supervisor()->create());
         Livewire::test(ListCustomers::class)
-            ->callAction('create', data: ['kode' => 'POPUP', 'nama' => 'PT Popup'])
+            ->callAction('create', data: ['master_search' => 'PT Popup', 'kode' => 'POPUP', 'nama' => 'PT Popup'])
             ->assertHasNoActionErrors()->assertNoRedirect();
         $this->assertDatabaseHas('customers', ['kode' => 'POPUP', 'nama' => 'PT Popup']);
     }

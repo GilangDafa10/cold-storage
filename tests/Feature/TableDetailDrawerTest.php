@@ -19,60 +19,50 @@ class TableDetailDrawerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_customer_drawer_keeps_actions_and_switches_to_correct_record(): void
+    public function test_customer_edit_modal_switches_to_correct_record(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $first = Customer::create(['kode' => 'DRAWER-A', 'nama' => 'Pelanggan A', 'alamat' => 'Alamat lengkap pelanggan A']);
         $second = Customer::create(['kode' => 'DRAWER-B', 'nama' => 'Pelanggan B']);
-        $page = Livewire::test(ListCustomers::class)->mountTableAction('recordDetails', $first)
-            ->assertTableActionMounted('recordDetails')->assertSee('Alamat lengkap pelanggan A');
-        $this->assertSame([], $page->instance()->getTable()->getActions());
-        $footer = $page->instance()->getMountedTableAction()->getModalFooterActions();
-        $this->assertTrue($footer['edit']->isVisible());
-        $this->assertTrue($footer['delete']->isVisible());
-        $this->assertTrue($page->instance()->getMountedTableAction()->isModalSlideOver());
-        $page->call('unmountTableAction')->mountTableAction('recordDetails', $second);
+        $page = Livewire::test(ListCustomers::class)->assertTableActionDoesNotExist('recordDetails')
+            ->mountTableAction('edit', $first)->assertTableActionMounted('edit')
+            ->assertTableActionDataSet(['alamat' => 'Alamat lengkap pelanggan A']);
+        $this->assertFalse($page->instance()->getMountedTableAction()->isModalSlideOver());
+        $page->call('unmountTableAction')->mountTableAction('edit', $second);
         $this->assertSame($second->id, $page->instance()->getMountedTableActionRecord()->id);
     }
 
-    public function test_admin_cannot_delete_from_drawer(): void
+    public function test_admin_cannot_delete_from_table(): void
     {
         $this->actingAs(User::factory()->create(['role' => UserRole::ADMIN]));
         $customer = Customer::create(['kode' => 'ADMIN', 'nama' => 'Pelanggan']);
-        $page = Livewire::test(ListCustomers::class)->mountTableAction('recordDetails', $customer);
-        $footer = $page->instance()->getMountedTableAction()->getModalFooterActions();
-        $this->assertArrayNotHasKey('delete', $footer);
-        $this->assertNull($page->instance()->getTable()->getAction(['recordDetails', 'delete']));
+        Livewire::test(ListCustomers::class)->assertTableActionHidden('delete', $customer);
         $this->assertModelExists($customer);
     }
 
-    public function test_drawer_preserves_guarded_delete_for_customer_in_use(): void
+    public function test_table_preserves_guarded_delete_for_customer_in_use(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $customer = Customer::create(['kode' => 'USED', 'nama' => 'Pelanggan']);
         InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
-        Livewire::test(ListCustomers::class)->mountTableAction('recordDetails', $customer)
-            ->callTableAction(['recordDetails', 'delete'], $customer)->assertSuccessful();
+        Livewire::test(ListCustomers::class)->callTableAction('delete', $customer)->assertSuccessful();
         $this->assertModelExists($customer);
     }
 
-    public function test_location_header_actions_are_not_copied_into_record_footer(): void
+    public function test_location_bulk_actions_are_not_exposed_as_record_actions(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $location = Location::create(['kode' => 'DRAWER-LOC', 'chamber' => 'A', 'level' => 1, 'status' => 'normal']);
-        $page = Livewire::test(ListLocations::class)->mountTableAction('recordDetails', $location);
-        $footer = $page->instance()->getMountedTableAction()->getModalFooterActions();
-        $this->assertArrayHasKey('cetakLabel', $footer);
-        $this->assertArrayNotHasKey('generateMassal', $footer);
-        $this->assertArrayNotHasKey('import', $footer);
+        Livewire::test(ListLocations::class)->assertTableActionExists('cetakLabel')
+            ->assertTableActionDoesNotExist('generateMassal')->assertTableActionDoesNotExist('import')
+            ->assertTableActionDoesNotExist('recordDetails')->mountTableAction('edit', $location)->assertTableActionMounted('edit');
     }
 
-    public function test_supervisor_can_delete_unused_customer_from_drawer(): void
+    public function test_supervisor_can_delete_unused_customer_from_table(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $customer = Customer::create(['kode' => 'UNUSED', 'nama' => 'Pelanggan']);
-        Livewire::test(ListCustomers::class)->mountTableAction('recordDetails', $customer)
-            ->callTableAction(['recordDetails', 'delete'], $customer);
+        Livewire::test(ListCustomers::class)->callTableAction('delete', $customer);
         $this->assertModelMissing($customer);
     }
 

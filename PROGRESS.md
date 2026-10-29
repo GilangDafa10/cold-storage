@@ -22,6 +22,34 @@ Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum m
   logout akun lain saat antrean lama ada, lalu kiriman terkirim satu kali setelah
   pemilik asal login kembali. Source dan aset PDA diterapkan ke live.
 
+## Perbaikan overall terhadap PDF 27 Oktober — 29 Oktober 2026
+
+- [x] Tanda Terima dan PDF Laporan Inbound mempertahankan dus tidak diisi sebagai
+  `—`; angka nol eksplisit dan total dus yang diketahui tetap benar. Uji mencakup
+  stok tanpa dus, campuran, berdus, nol, serta order kosong.
+- [x] Pencarian wajib sebelum tambah customer/SKU pada popup Master Data dan URL
+  create langsung, memakai helper yang sama dengan quick-add inbound. SKU tetap
+  per pemilik; duplikat, edit dan kewenangan tetap terjaga.
+- [x] Antrean cetak menahan event/klik ganda selama proses, membatalkan frame
+  timeout/navigasi dan menolak cetak terlambat. Retry tidak membuat intake baru.
+- [~] Launcher dan panduan cetak otomatis Windows tersedia. Browser Chrome nyata
+  berhasil mencetak dua label dan satu salinan lewat printer PDF virtual, tanpa
+  klik konfirmasi. Barcode hasil raster 300 dpi terbaca sebagai Code128. Model
+  printer belum diketahui; launcher Windows dan hasil fisik belum diuji di gudang.
+- [x] Browser offline: scan saat putus koneksi, balasan server hilang sesudah commit,
+  lalu retry dengan ID/waktu kejadian tetap. Tepat satu movement OUT; saldo benar.
+- [x] Regresi akhir pada salinan terisolasi: 1.532 dari 1.550 tes backend lulus,
+  11.732 assertions, nol failure/error; 18 kasus konkurensi membutuhkan MySQL uji
+  khusus. Build Vite dan 8 suite frontend lulus. Tes lama diselaraskan dengan alur
+  yang telah disetujui tanpa melonggarkan validasi produksi.
+- [ ] UAT printer/scanner/Wi-Fi/timbangan fisik, toleransi operasional dan
+  rekonsiliasi Excel billing tetap menunggu perangkat/data pemilik.
+- [x] Source dan entry aset inbound diterapkan ke live; HTTP baca-saja lulus.
+  Tujuh tes regresi (107 assertions) dari checkout terpasang lulus dengan DB
+  memori/cache privat; database produksi tidak dipakai untuk transaksi uji.
+- Rincian: [laporan pembuktian](docs/pdf-compliance-2026-10-29.md) dan
+  [panduan cetak Windows](docs/windows-label-printing.md).
+
 ## Perlindungan form Forklift saat berpindah menu — 29 Oktober 2026
 
 - [x] Menu bawah, profil dan pintasan notifikasi memeriksa form Peletakan/

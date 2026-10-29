@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\LaporanAgingStock;
 use App\Filament\Pages\LaporanInbound;
 use App\Filament\Pages\LaporanJatuhTempoPeriode;
@@ -12,7 +13,6 @@ use App\Filament\Pages\LaporanStockByLocation;
 use App\Filament\Pages\LogAktivitas;
 use App\Filament\Pages\Pengaturan;
 use App\Filament\Pages\Penimbangan;
-use App\Filament\Resources\InboundOrderResource;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\User;
@@ -52,7 +52,7 @@ class Section3UrlConsistencyTest extends TestCase
 
         $this->assertSame('weighing', Penimbangan::getSlug());
         $this->get(Penimbangan::getUrl())
-            ->assertRedirect(InboundOrderResource::getUrl('index'));
+            ->assertRedirect(InboundWork::getUrl());
         $this->get('cold-storage/admin/penimbangan')
             ->assertRedirect('cold-storage/admin/inbound-orders');
     }

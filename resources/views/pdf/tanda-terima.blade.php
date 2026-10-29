@@ -57,7 +57,7 @@
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->product->kode }} — {{ $cage->product->deskripsi }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->lot_no }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->expiry_date?->format('d/m/Y') ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $cage->jumlah_dus_awal }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $cage->jumlah_dus_awal ?? '—' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($cage->inbound_gross_kg, 2) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($cage->inbound_net_kg, 2) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->stock_status }}</td>
@@ -71,7 +71,7 @@
         <tfoot>
             <tr style="font-weight: bold;">
                 <td colspan="5" style="border: 1px solid #999; padding: 4px; text-align: right;">Total</td>
-                <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ $order->cages->sum('jumlah_dus_awal') }}</td>
+                <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ $order->cages->contains(fn ($cage) => $cage->jumlah_dus_awal !== null) ? $order->cages->sum('jumlah_dus_awal') : '—' }}</td>
                 <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ number_format($order->cages->sum('inbound_gross_kg'), 2) }}</td>
                 <td style="border: 1px solid #999; padding: 4px; text-align: right;">{{ number_format($order->cages->sum('inbound_net_kg'), 2) }}</td>
                 <td style="border: 1px solid #999; padding: 4px;"></td>

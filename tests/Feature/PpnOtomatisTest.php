@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -23,7 +24,7 @@ class PpnOtomatisTest extends TestCase
 
     protected function makeInvoice(float $lineAmount, array $attrs = []): Invoice
     {
-        $customer = Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji', 'npwp' => '01.234.567.8-901.000']);
+        $customer = Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji '.Str::uuid(), 'npwp' => '01.234.567.8-901.000']);
         $invoice = Invoice::create(array_merge([
             'customer_id' => $customer->id, 'metode' => 'Sewa Bulanan', 'status' => 'draft',
             'periode_awal' => now(), 'periode_akhir' => now(),

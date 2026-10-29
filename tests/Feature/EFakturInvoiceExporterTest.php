@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\User;
 use Filament\Actions\Exports\Models\Export;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -30,7 +31,7 @@ class EFakturInvoiceExporterTest extends TestCase
 
     protected function makeInvoice(array $overrides = []): Invoice
     {
-        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji', 'npwp' => '01.234.567.8-901.000']);
+        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji '.Str::uuid(), 'npwp' => '01.234.567.8-901.000']);
         unset($overrides['customer']);
 
         $defaults = [

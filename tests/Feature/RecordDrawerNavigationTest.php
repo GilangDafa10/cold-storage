@@ -6,8 +6,8 @@ use App\Filament\Resources\CustomerResource;
 use App\Filament\Resources\CustomerResource\Pages\ListCustomers;
 use App\Filament\Resources\InboundOrderResource;
 use App\Filament\Resources\InvoiceResource;
-use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
 use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
+use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
 use App\Livewire\RecordDrawer;
 use App\Models\Customer;
 use App\Models\InboundOrder;
@@ -41,16 +41,14 @@ class RecordDrawerNavigationTest extends TestCase
         $this->get(InboundOrderResource::getUrl('edit', ['record' => $order]))->assertRedirect(InboundOrderResource::getUrl('index', ['tableAction' => 'edit', 'tableActionRecord' => $order->id]));
     }
 
-    public function test_customer_updates_inside_drawer_without_redirecting(): void
+    public function test_customer_updates_in_centered_edit_modal_without_redirecting(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $customer = Customer::create(['kode' => 'EDIT', 'nama' => 'Sebelum']);
-        $page = Livewire::test(ListCustomers::class)->mountTableAction('recordDetails', $customer);
-        $footer = $page->instance()->getMountedTableAction()->getModalFooterActions();
-        $this->assertArrayNotHasKey('view', $footer);
-        $this->assertNull($footer['edit']->getUrl());
-        $this->assertTrue($footer['edit']->isModalSlideOver());
-        $page->callTableAction(['recordDetails', 'edit'], $customer, data: ['kode' => 'EDIT', 'nama' => 'Sesudah', 'alamat' => 'Alamat baru'])
+        $page = Livewire::test(ListCustomers::class)->assertTableActionDoesNotExist('recordDetails')
+            ->mountTableAction('edit', $customer);
+        $this->assertFalse($page->instance()->getMountedTableAction()->isModalSlideOver());
+        $page->callTableAction('edit', $customer, data: ['kode' => 'EDIT', 'nama' => 'Sesudah', 'alamat' => 'Alamat baru'])
             ->assertHasNoTableActionErrors()->assertNoRedirect();
         $this->assertSame('Sesudah', $customer->fresh()->nama);
     }

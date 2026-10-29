@@ -51,7 +51,19 @@ class ProductResource extends Resource
                             ->relationship('customer', 'nama')
                             ->searchable()
                             ->preload()
+                            ->live()
+                            ->afterStateUpdated(fn (Forms\Set $set) => $set('master_search', null))
                             ->required(),
+                        Forms\Components\TextInput::make('master_search')
+                            ->label('Cari SKU pelanggan terlebih dahulu')
+                            ->helperText('Cari kode atau deskripsi produk milik pelanggan yang dipilih.')
+                            ->required()->minLength(2)->maxLength(255)->live(debounce: 400)
+                            ->dehydrated(false)
+                            ->visible(fn (?Product $record) => $record === null),
+                        Forms\Components\Placeholder::make('master_matches')
+                            ->label('Hasil pencarian')->columnSpanFull()
+                            ->content(fn (Forms\Get $get) => MasterDataIdentity::productMatches($get('customer_id') ? (int) $get('customer_id') : null, (string) $get('master_search')))
+                            ->visible(fn (?Product $record) => $record === null),
                         Forms\Components\TextInput::make('kode')
                             ->label('Kode Produk / SKU')
                             ->required()
