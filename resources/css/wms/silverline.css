@@ -206,8 +206,8 @@ body :is(.fi-layout, .fi-modal-window) .fi-ta-cell { height: 44px; padding-block
 .fi-layout .kent-status-tabs .fi-tabs-item.fi-active::before,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active::before { left: -12px; background: radial-gradient(circle at 0 0, transparent 11.5px, var(--wms-panel) 12px); }
 .fi-layout .kent-status-tabs .fi-tabs-item.fi-active::after,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item.fi-active::after { right: -12px; background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--wms-panel) 12px); }
 .fi-layout .kent-status-tabs .fi-tabs-item:first-child.fi-active::before,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item:first-child.fi-active::before { display: none; }
-.fi-layout .kent-status-tabs:has(.fi-tabs-item) + .fi-ta { margin-top: calc(-1 * var(--kent-status-gap, 24px)); position: relative; }
-.fi-layout .kent-status-tabs:has(.fi-tabs-item:first-child.fi-active) + .fi-ta .fi-ta-ctn { border-top-left-radius: 0; }
+.fi-layout .kent-status-tabs:has(.fi-tabs-item) + :is(.fi-ta, .kent-invoice-table) { margin-top: calc(-1 * var(--kent-status-gap, 24px)); position: relative; }
+.fi-layout .kent-status-tabs:has(.fi-tabs-item:first-child.fi-active) + :is(.fi-ta, .kent-invoice-table) .fi-ta-ctn { border-top-left-radius: 0; }
 .fi-layout .kent-status-tabs .fi-tabs-item:focus-visible,.fi-layout .kent-settings-tabs > .fi-tabs .fi-tabs-item:focus-visible { outline-offset: -4px; }
 
 /* Dashboard retains its eight KPIs, charts, attention lists and real tables. */

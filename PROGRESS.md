@@ -9,6 +9,16 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Sambungan tab status Invoice — 29 Oktober 2026
+
+- [x] Aturan sambungan tab mengikuti pembungkus `.kent-invoice-table`
+  sehingga tab aktif kembali menyatu dengan kartu tabel. Sudut kiri atas
+  kartu tetap lurus saat Semua aktif dan membulat pada status lainnya.
+- [x] Build Vite dan tujuh suite frontend lulus. Browser privat menguji
+  Semua/Draft/Terbit/Lunas pada lebar 1440 dan 390 px: celah 0 px,
+  sudut benar, font tetap 14 px, tanpa overflow atau error JavaScript.
+  Deploy hanya mengganti entry CSS panel; sumber/query/data tidak berubah.
+
 ## Integrasi pembaruan Forklift dari tim — 29 Oktober 2026
 
 - [x] Mengintegrasikan commit tim `56c89bc` ke versi live yang sudah
