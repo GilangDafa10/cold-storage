@@ -17,6 +17,7 @@ use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Enums\Alignment;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
 
     protected static string $view = 'filament.pages.outbound-work';
 
-    protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen wms-inbound-screen'];
+    protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen wms-inbound-screen wms-outbound-work-screen'];
 
     public ?array $data = [];
 
@@ -82,6 +83,11 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
         ($this->stopFeedbackRenderingListener)?->__invoke();
     }
 
+    public function rendering(): void
+    {
+        $this->data['primary_product_id'] = collect($this->data['lines'] ?? [])->first()['product_id'] ?? null;
+    }
+
     public function mount(): void
     {
         $this->dispatchToken = (string) Str::uuid();
@@ -126,34 +132,115 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
         return $this->orderId ? OutboundOrder::with(['customer', 'lines.product', 'picks.cage.cageAsset', 'picks.cage.location', 'picks.outboundLine.product', 'picks.latestIssue', 'picks.gateoutBy'])->find($this->orderId) : null;
     }
 
+    public function getSubheading(): ?string
+    {
+        return 'Isi data pengeluaran, cek preview, lalu simpan outbound.';
+    }
+
+    private function isPrimaryLine(Forms\Components\Component $component): bool
+    {
+        return $component->getContainer()->getStatePath() === 'data.lines.'.array_key_first($this->data['lines'] ?? []);
+    }
+
+    private static function requestedQuantity($quantity, ?string $unit): string
+    {
+        if (! is_numeric($quantity) || (float) $quantity <= 0) {
+            return '—';
+        }
+
+        return rtrim(rtrim(number_format((float) $quantity, 2, ',', '.'), '0'), ',').' '.match ($unit) {
+            'dus' => 'dus', 'kg' => 'kg', 'ton' => 'ton', default => '',
+        };
+    }
+
+    #[Computed]
+    public function dispatchPreview(): array
+    {
+        $lines = collect($this->data['lines'] ?? []);
+        $products = Product::whereIn('id', $lines->pluck('product_id')->filter()->unique())->get()->keyBy('id');
+        $items = $lines->map(fn (array $line) => [
+            'code' => $products->get($line['product_id'] ?? null)?->kode,
+            'name' => $products->get($line['product_id'] ?? null)?->deskripsi,
+            'quantity' => self::requestedQuantity($line['qty_diminta'] ?? null, $line['uom'] ?? null),
+        ])->filter(fn (array $line) => filled($line['code']))->values();
+        $totals = $lines->filter(fn (array $line) => in_array($line['uom'] ?? null, ['dus', 'kg', 'ton'], true))
+            ->groupBy('uom')->map(fn ($group, $unit) => self::requestedQuantity($group->sum(fn ($line) => is_numeric($line['qty_diminta'] ?? null) ? (float) $line['qty_diminta'] : 0), $unit))
+            ->reject(fn ($quantity) => $quantity === '—');
+
+        return [
+            'customer' => Customer::find($this->data['customer_id'] ?? null)?->nama,
+            'items' => $items,
+            'sku_count' => $products->count(),
+            'total' => $totals->isEmpty() ? '—' : $totals->implode(' · '),
+        ];
+    }
+
     public function form(Form $form): Form
     {
         return $form->statePath('data')->schema([
-            Forms\Components\Section::make('Permintaan pengeluaran')->schema([
-                Forms\Components\Select::make('customer_id')->label('Pelanggan / PT')->required()->searchable()->live()
-                    ->options(fn () => Customer::orderBy('nama')->limit(30)->pluck('nama', 'id'))
-                    ->getSearchResultsUsing(fn (string $search) => Customer::whereRaw('LOWER(nama) LIKE ?', ['%'.mb_strtolower($search).'%'])->limit(30)->pluck('nama', 'id'))
-                    ->getOptionLabelUsing(fn ($value) => Customer::find($value)?->nama)
-                    ->disabled(fn () => $this->orderId !== null)->dehydrated(true)
-                    ->afterStateUpdated(fn (Forms\Set $set) => $set('lines', [['product_id' => null, 'qty_diminta' => null, 'uom' => 'dus']])),
-                Forms\Components\Repeater::make('lines')->label('Barang yang akan keluar')->minItems(1)->defaultItems(1)->required()
+            Forms\Components\Section::make('1. Customer & barang')->extraAttributes(['class' => 'wms-dispatch-section wms-dispatch-customer-section'])
+                ->columns(['default' => 1, 'sm' => 12])->schema([
+                    Forms\Components\Select::make('customer_id')->label('Customer / PT')->required()->searchable()->live()
+                        ->columnSpan(['default' => 1, 'sm' => 5])->prefixIcon('heroicon-o-building-office-2', isInline: true)
+                        ->options(fn () => Customer::orderBy('nama')->limit(30)->pluck('nama', 'id'))
+                        ->getSearchResultsUsing(fn (string $search) => Customer::whereRaw('LOWER(nama) LIKE ?', ['%'.mb_strtolower($search).'%'])->limit(30)->pluck('nama', 'id'))
+                        ->getOptionLabelUsing(fn ($value) => Customer::find($value)?->nama)
+                        ->disabled(fn () => $this->orderId !== null)->dehydrated(true)
+                        ->afterStateUpdated(function (Forms\Set $set) {
+                            $set('primary_product_id', null);
+                            $set('lines', [(string) Str::uuid() => ['product_id' => null, 'qty_diminta' => null, 'uom' => 'dus']]);
+                        }),
+                    Forms\Components\Select::make('primary_product_id')->label('SKU / Produk')->markAsRequired()->searchable()->live()
+                        ->columnSpan(['default' => 1, 'sm' => 7])->prefixIcon('heroicon-o-cube', isInline: true)
+                        ->disabled(fn (Get $get) => blank($get('customer_id')) || ($this->currentOrder?->hasConfirmedPicks() ?? false))
+                        ->dehydrated(false)
+                        ->options(fn (Get $get) => Product::where('customer_id', $get('customer_id'))->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))
+                        ->getOptionLabelUsing(fn ($value) => ($product = Product::find($value)) ? $product->kode.' — '.$product->deskripsi : null)
+                        ->afterStateUpdated(function ($state, Get $get, Forms\Set $set) {
+                            $lines = $get('lines') ?: [(string) Str::uuid() => ['qty_diminta' => null]];
+                            $key = array_key_first($lines);
+                            $lines[$key]['product_id'] = $state;
+                            $unit = Product::find($state)?->uom;
+                            $lines[$key]['uom'] = in_array($unit, ['kg', 'ton'], true) ? $unit : 'dus';
+                            $set('lines', $lines);
+                        }),
+                ]),
+            Forms\Components\Section::make('2. Permintaan pengeluaran')->extraAttributes(['class' => 'wms-dispatch-section'])->schema([
+                Forms\Components\Repeater::make('lines')->label('Barang yang akan keluar')->hiddenLabel()->minItems(1)->defaultItems(1)->required()
+                    ->extraAttributes(['class' => 'wms-dispatch-lines'])->reorderable(false)->cloneable(false)
                     ->disabled(fn () => $this->currentOrder?->hasConfirmedPicks() ?? false)->dehydrated(true)
-                    ->addActionLabel('Tambah barang')->columns(['default' => 1, 'sm' => 4])->schema([
+                    ->addActionLabel('Tambah barang')->addActionAlignment(Alignment::Start)
+                    ->addAction(fn ($action) => $action->color('gray')->outlined())
+                    ->deleteAction(fn ($action) => $action->hidden(fn () => count($this->data['lines'] ?? []) <= 1))
+                    ->columns(['default' => 1, 'sm' => 12])->schema([
                         Forms\Components\Hidden::make('id'),
-                        Forms\Components\Select::make('product_id')->label('SKU / Produk')->required()->searchable()->live()->columnSpan(['default' => 1, 'sm' => 2])
+                        Forms\Components\Select::make('product_id')->label('SKU / Produk tambahan')->required()->searchable()->live()->columnSpanFull()
+                            ->hidden(fn (Forms\Components\Select $component) => $this->isPrimaryLine($component))->dehydratedWhenHidden()
                             ->options(fn (Get $get) => Product::where('customer_id', $get('../../customer_id'))->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))
                             ->afterStateUpdated(function ($state, Forms\Set $set) {
                                 $set('uom', in_array(Product::find($state)?->uom, ['kg', 'ton'], true) ? Product::find($state)->uom : 'dus');
                             }),
-                        Forms\Components\TextInput::make('qty_diminta')->label('Jumlah')->numeric()->minValue(.01)->required(),
-                        Forms\Components\Select::make('uom')->label('Satuan')->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])->default('dus')->required(),
+                        Forms\Components\TextInput::make('qty_diminta')->label('Jumlah diminta')->numeric()->minValue(.01)->required()->live(debounce: 500)
+                            ->extraInputAttributes(fn (Forms\Components\TextInput $component) => ['wire:loading.attr' => 'readonly', 'wire:target' => 'data.primary_product_id,data.customer_id,'.$component->getContainer()->getStatePath().'.product_id'])
+                            ->columnSpan(['default' => 1, 'sm' => 5]),
+                        Forms\Components\Select::make('uom')->label('Satuan')->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])->default('dus')->required()->live()
+                            ->columnSpan(['default' => 1, 'sm' => 3]),
+                        Forms\Components\Placeholder::make('quantity_preview')->label('Total permintaan')
+                            ->columnSpan(['default' => 1, 'sm' => 4])->extraAttributes(['class' => 'wms-dispatch-quantity-preview'])
+                            ->content(fn (Get $get) => self::requestedQuantity($get('qty_diminta'), $get('uom'))),
                     ]),
-            ])->description('Simpan untuk memilih cage dan menyiapkan tugas Forklift secara otomatis.'),
-            Forms\Components\Section::make('Detail pengiriman & layanan')->collapsed()->collapsible()->columns(2)->schema([
-                Forms\Components\TextInput::make('tujuan')->label('Tujuan')->maxLength(255),
-                Forms\Components\TextInput::make('no_kendaraan')->label('No. Kendaraan')->maxLength(255),
-                Forms\Components\TextInput::make('plugin_jam')->label('Plug In (jam)')->numeric()->minValue(0)->step(.25)->default(0),
-                Forms\Components\TextInput::make('overtime_jam')->label('Overtime (jam)')->numeric()->minValue(0)->step(.25)->default(0),
+            ]),
+            Forms\Components\Section::make('3. Detail pengiriman')->extraAttributes(['class' => 'wms-dispatch-section'])->schema([
+                Forms\Components\Grid::make(['default' => 1, 'sm' => 2])->extraAttributes(['class' => 'wms-dispatch-detail-sides'])->schema([
+                    Forms\Components\Section::make('Pengiriman')->columnSpan(1)->extraAttributes(['class' => 'wms-dispatch-detail-group'])->schema([
+                        Forms\Components\TextInput::make('tujuan')->label('Tujuan pengiriman')->hint('Opsional')->maxLength(255)->live(onBlur: true),
+                        Forms\Components\TextInput::make('no_kendaraan')->label('No. kendaraan')->hint('Opsional')->maxLength(255)->live(onBlur: true),
+                    ]),
+                    Forms\Components\Section::make('Layanan tambahan')->columnSpan(1)->extraAttributes(['class' => 'wms-dispatch-detail-group'])->schema([
+                        Forms\Components\TextInput::make('plugin_jam')->label('Plug In (jam)')->hint('Opsional')->numeric()->minValue(0)->step(.25)->default(0),
+                        Forms\Components\TextInput::make('overtime_jam')->label('Overtime (jam)')->hint('Opsional')->numeric()->minValue(0)->step(.25)->default(0),
+                    ]),
+                ]),
             ]),
         ]);
     }
@@ -207,13 +294,18 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
     {
         return Action::make('handleIssue')->label('Tangani tugas')->modalHeading('Penanganan tugas Forklift')->modalWidth('lg')
             ->authorize(fn (array $arguments) => ! $this->actionPick($arguments)->picked_at)
-            ->form([
-                Forms\Components\Select::make('mode')->label('Tindakan')->options(fn () => $this->actionPick($this->getMountedAction()?->getArguments() ?? [])->issues()->whereNull('resolved_at')->exists() ? ['resolve' => 'Kendala selesai, lanjut cage yang sama', 'replace' => 'Ganti cage dengan alasan'] : ['replace' => 'Ganti cage dengan alasan'])->default(fn () => $this->actionPick($this->getMountedAction()?->getArguments() ?? [])->issues()->whereNull('resolved_at')->exists() ? 'resolve' : 'replace')->live()->required(),
-                Forms\Components\Select::make('cage_id')->label('Cage pengganti')->searchable()
-                    ->options(fn () => app(PickOverrideService::class)->candidates($this->actionPick($this->getMountedAction()?->getArguments() ?? []))->get()->filter(fn ($c) => ! app(StockEligibilityService::class)->pickBlockReason($c))->mapWithKeys(fn ($c) => [$c->id => $c->cage_id.' · '.$c->location?->kode]))
-                    ->visible(fn (Get $get) => $get('mode') === 'replace')->required(fn (Get $get) => $get('mode') === 'replace'),
-                Forms\Components\Textarea::make('reason')->label('Catatan penanganan')->required()->minLength(5)->maxLength(1000),
-            ])->action(function (array $arguments, array $data) {
+            ->form(function (array $arguments): array {
+                $pick = $this->actionPick($arguments);
+                $hasIssue = $pick->issues()->whereNull('resolved_at')->exists();
+
+                return [
+                    Forms\Components\Select::make('mode')->label('Tindakan')->options($hasIssue ? ['resolve' => 'Kendala selesai, lanjut cage yang sama', 'replace' => 'Ganti cage dengan alasan'] : ['replace' => 'Ganti cage dengan alasan'])->default($hasIssue ? 'resolve' : 'replace')->live()->required(),
+                    Forms\Components\Select::make('cage_id')->label('Cage pengganti')->searchable()
+                        ->options(app(PickOverrideService::class)->candidates($pick)->get()->filter(fn ($c) => ! app(StockEligibilityService::class)->pickBlockReason($c))->mapWithKeys(fn ($c) => [$c->id => $c->cage_id.' · '.$c->location?->kode])->all())
+                        ->visible(fn (Get $get) => $get('mode') === 'replace')->required(fn (Get $get) => $get('mode') === 'replace'),
+                    Forms\Components\Textarea::make('reason')->label('Catatan penanganan')->required()->minLength(5)->maxLength(1000),
+                ];
+            })->action(function (array $arguments, array $data) {
                 $pick = $this->actionPick($arguments);
                 if ($data['mode'] === 'replace') {
                     app(PickOverrideService::class)->replace($pick, (int) $data['cage_id'], $data['reason']);

@@ -39,7 +39,7 @@ class ListCages extends ListRecords
 
     public function getTitle(): string
     {
-        return 'Daftar Cage';
+        return 'Detail Cage';
     }
 
     public function getSubheading(): string

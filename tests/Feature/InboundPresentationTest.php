@@ -211,7 +211,8 @@ class InboundPresentationTest extends TestCase
 
         $page->fillForm($data)->call('save')
             ->assertHasFormErrors(['tare_alasan' => 'required'])
-            ->assertSee('Produk & cage')->assertSee('Lot & kondisi barang');
+            ->assertSee('2. Cage & timbangan')->assertSee('Alasan perubahan tare')->assertDontSee('Koreksi tare')
+            ->assertSee('3. Detail barang')->assertSee('4. Lokasi tujuan')->assertSee('Pengiriman')->assertSee('Penagihan & layanan');
         $this->assertSame(0, Cage::count());
 
         $page->fillForm(array_replace($data, ['tare_alasan' => 'Hasil timbang aktual']))->call('save')

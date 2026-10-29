@@ -235,8 +235,8 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 .wms-room-detail-header { padding:22px 24px; background:var(--wms-selected); border-bottom:1px solid var(--wms-line); }
 .wms-room-detail-header h3 { font-size:26px; margin:10px 0 5px; }
 .wms-room-detail-header p { color:var(--wms-muted); font-size:12px; line-height:1.7; margin:0; }
-.wms-room-detail [data-detail-content] { padding:20px 24px 22px; }
-.wms-room-detail .wms-room-summary { margin:0 0 22px; }
+.wms-room-detail [data-detail-content] { padding:10px 24px 22px; }
+.wms-room-detail .wms-room-summary { padding-block:9px; margin:0 0 11px; }
 .wms-room-detail .wms-room-stack-heading { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin:0 0 14px; font-size:13px; }
 .wms-room-stack-heading>span { font-size:11px; font-weight:400; color:var(--wms-muted); }
 .wms-room-detail .wms-room-stack-preview { flex-direction:column; flex-wrap:nowrap; align-items:center; gap:10px; padding:6px 6px 12px; margin:0 auto 20px; max-width:238px; }
@@ -250,7 +250,7 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 .wms-room-detail .wms-room-detail-links { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin:0; padding:16px 24px 20px; }
 .wms-room-detail-links a { justify-content:center; text-align:center; border:1px solid var(--wms-line); background:var(--wms-panel); border-radius:24px; padding:10px 8px; font-size:12px; line-height:1.5; min-height:46px; }
 .wms-room-detail-links a svg { flex-shrink:0; }
-@media(max-width:639px) { .wms-room-detail-header { padding:20px; } .wms-room-detail [data-detail-content] { padding:20px; } .wms-room-detail .wms-room-detail-links { padding:16px 18px 20px; gap:8px; } }
+@media(max-width:639px) { .wms-room-detail-header { padding:20px; } .wms-room-detail [data-detail-content] { padding:10px 20px 20px; } .wms-room-detail .wms-room-detail-links { padding:16px 18px 20px; gap:8px; } }
 
 /* Location-panel typography and action hierarchy. */
 .wms-room-detail-header .wms-room-eyebrow { font-weight:700; }
@@ -258,6 +258,17 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 .wms-room-detail [data-open-detail] { background:var(--wms-selected); border-color:var(--wms-selected); color:var(--wms-brand); }
 .wms-room-detail [data-open-detail] svg { color:var(--wms-brand); }
 .wms-room-detail .wms-room-detail-links a { background:var(--wms-brand); border-color:var(--wms-brand); color:#fff; font-weight:700; }
+
+/* The map defines both card heights; stack length only scrolls the detail body. */
+@media(min-width:1200px) {
+    .wms-room-layout { align-items:stretch; }
+    .wms-room-sidebar { position:relative; min-height:0; }
+    .wms-room-detail { position:absolute; inset:0; display:flex; flex-direction:column; }
+    .wms-room-detail-header,.wms-room-detail .wms-room-detail-links { flex-shrink:0; }
+    .wms-room-detail [data-detail-content] { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+    .wms-room-detail .wms-room-stack-preview { max-height:none; overflow:visible; }
+    .wms-room-detail .wms-room-detail-links { margin-top:auto; }
+}
 
 /* Cage details: compact two-column drawer, scoped to the map only. */
 body .fi-modal-window.fi-modal-slide-over-window.wms-room-compact-drawer { max-width:min(460px,calc(100% - 2 * var(--wms-drawer-gap))); height:auto; align-self:flex-start; }

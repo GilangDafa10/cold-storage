@@ -249,3 +249,91 @@ body .fi-layout .kent-report-cage-code .fi-ta-text-item-label { color:var(--wms-
 }
 
 .wms-gate-workspace.wms-gate-monitor { gap:16px; }
+
+/* Proses Outbound follows the Inbound form/preview composition. */
+.wms-outbound-work-screen { --wms-radius-panel:12px; --wms-radius-control:8px; }
+.wms-outbound-work-screen .fi-header-heading { font-size:1.8rem; }
+.wms-outbound-work-screen .fi-page>section { padding-block:1.25rem; gap:20px; }
+.wms-dispatch-order-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px; color:var(--wms-muted); font-size:13px; }
+.wms-dispatch-layout { display:grid; grid-template-columns:minmax(0,1fr) 310px; gap:22px; align-items:start; min-width:0; }
+.wms-dispatch-fields { min-width:0; display:grid; gap:16px; }
+.wms-dispatch-fields>.fi-fo-component-ctn { gap:16px; }
+.wms-outbound-work-screen .wms-outbound-work .fi-section { border:1px solid var(--wms-line); border-radius:12px; box-shadow:none; --tw-ring-shadow:0 0 transparent; background:var(--wms-panel); }
+.wms-outbound-work-screen .wms-outbound-work .fi-section-header { padding:16px 20px 12px; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-section>.fi-section-header .fi-section-header-heading { font-size:17px; color:var(--wms-brand); }
+.wms-outbound-work-screen .wms-outbound-work .fi-section-content { padding:16px 20px 20px; }
+.wms-outbound-work-screen .wms-outbound-work .fi-section-content-ctn { border:0; }
+.wms-outbound-work-screen .wms-outbound-work .fi-fo-component-ctn { row-gap:16px; column-gap:16px; }
+.wms-outbound-work-screen .wms-outbound-work .fi-fo-field-wrp-helper-text { font-size:11px; line-height:1.5; }
+.wms-outbound-work-screen .wms-outbound-work .fi-input-wrp { border-radius:8px; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-customer-section .fi-input-wrp { border-radius:12px; }
+body .wms-outbound-work-screen .wms-outbound-work .fi-btn { border-radius:8px; min-height:40px; font-size:13px; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-lines .fi-fo-repeater-item { border:0; border-radius:0; box-shadow:none; --tw-ring-shadow:0 0 transparent; background:transparent; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-lines .fi-fo-repeater-item-content { padding:0; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-lines .fi-fo-repeater-item-header { padding:0 0 8px; background:transparent; border-radius:0; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-lines .fi-fo-repeater-item-header:not(:has(button)) { display:none; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-lines .fi-fo-repeater-item+.fi-fo-repeater-item { border-top:1px solid var(--wms-line); padding-top:16px; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-quantity-preview { display:flex; align-items:center; min-height:40px; padding:8px 12px; border-radius:8px; background:var(--wms-selected); color:var(--wms-brand); font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-detail-group.fi-section { border:0; border-radius:0; background:transparent; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-detail-group>.fi-section-header { padding:0 0 12px; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-detail-group>.fi-section-header .fi-section-header-heading { width:fit-content; padding:5px 10px; border-radius:6px; background:var(--wms-selected); color:var(--wms-brand); font-size:13px; font-weight:600; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-detail-group>.fi-section-content-ctn>.fi-section-content { padding:0; }
+.wms-dispatch-preview { min-width:0; background:var(--wms-panel); padding:20px; border:1px solid var(--wms-line); border-radius:12px; }
+.wms-dispatch-preview-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; }
+.wms-dispatch-preview-heading h2 { font-size:15px; font-weight:600; }
+.wms-dispatch-preview-heading span { color:var(--wms-brand); background:var(--wms-selected); padding:4px 7px; border-radius:5px; font-size:10px; }
+.wms-dispatch-preview-sheet { padding:18px; border-radius:8px; border:1px solid var(--wms-line); background:var(--wms-surface-muted); font-size:12px; overflow-wrap:anywhere; }
+.wms-dispatch-preview-brand { text-transform:uppercase; color:var(--wms-muted); font-size:10px; }
+.wms-dispatch-preview-sheet h3 { font-size:25px; letter-spacing:-.6px; font-weight:700; line-height:1.3; margin:10px 0 12px; }
+.wms-dispatch-preview-customer { margin-bottom:3px; font-weight:600; }
+.wms-dispatch-preview-products { display:grid; gap:10px; margin-top:8px; }
+.wms-dispatch-preview-products>div { display:flex; justify-content:space-between; gap:10px; font-size:11px; }
+.wms-dispatch-preview-products strong { flex:none; max-width:45%; text-align:right; font-weight:500; }
+.wms-dispatch-preview-allocation { padding:16px 0; margin:16px 0 4px; font-size:11px; text-align:center; color:var(--wms-muted); border-block:1px dashed var(--wms-line); }
+.wms-dispatch-preview-sheet dl>div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:9px 0; border-bottom:1px solid var(--wms-line); }
+.wms-dispatch-preview-sheet dt { color:var(--wms-muted); font-size:11px; }
+.wms-dispatch-preview-sheet dd { text-align:right; font-weight:600; max-width:65%; }
+.wms-dispatch-preview-destination { padding-top:16px; }
+.wms-dispatch-preview-destination small { color:var(--wms-muted); font-size:11px; }
+.wms-dispatch-preview-destination strong { display:block; font-size:24px; margin-top:2px; line-height:1.4; }
+.wms-dispatch-preview-destination p { font-size:11px; margin-top:5px; color:var(--wms-muted); }
+.wms-dispatch-submit { border-top:1px solid var(--wms-line); padding-top:18px; margin-top:18px; }
+body .wms-outbound-work-screen .wms-outbound-work .wms-dispatch-submit>.fi-btn { width:100%; min-height:44px; }
+.wms-dispatch-submit .fi-btn-label { white-space:normal; }
+.wms-dispatch-submit>p { font-size:11px; margin-top:10px; text-align:center; color:var(--wms-muted); }
+.wms-dispatch-save-errors { color:var(--wms-danger); font-size:12px; line-height:1.6; margin-top:10px; }
+.wms-dispatch-save-errors p { margin-top:4px; }
+.wms-dispatch-preview-document { display:flex; align-items:center; justify-content:center; gap:8px; min-height:40px; margin-top:14px; padding:8px 10px; border:1px solid var(--wms-line); border-radius:8px; color:var(--wms-brand); font-size:12px; }
+.wms-dispatch-preview-document svg { width:16px; height:16px; flex:none; }
+.wms-dispatch-tasks-panel { min-width:0; background:var(--wms-panel); border:1px solid var(--wms-line); border-radius:12px; padding:16px 20px 20px; }
+.wms-dispatch-tasks-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:24px; }
+.wms-dispatch-tasks-heading h2 { font-size:17px; color:var(--wms-brand); font-weight:500; }
+.wms-dispatch-tasks-note { font-size:11px; line-height:1.6; color:var(--wms-muted); margin:10px 0; }
+.wms-dispatch-allocation-note { display:flex; align-items:center; gap:12px; padding:13px 16px; border-radius:11px; background:var(--wms-selected); color:var(--wms-brand); font-size:12px; }
+.wms-dispatch-allocation-note>svg { width:18px; height:18px; flex:none; }
+.wms-dispatch-allocation-note strong { font-weight:500; }
+.wms-dispatch-allocation-note p { margin-top:3px; color:var(--wms-muted); }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-task { padding:14px; font-size:12px; }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-task dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.wms-outbound-work-screen .wms-outbound-work .wms-dispatch-task .wms-outbound-note { font-size:11px; }
+.wms-outbound-work>.wms-dispatch-success,.wms-outbound-work>.wms-outbound-notice { margin-bottom:18px; font-size:13px; }
+@media(max-width:1199px) {
+ .wms-dispatch-layout { grid-template-columns:minmax(0,1fr) 280px; gap:18px; }
+ .wms-dispatch-preview { padding:16px; }
+ .wms-dispatch-preview-sheet { padding:14px; }
+}
+@media(max-width:1023px) { .wms-dispatch-layout { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:639px) {
+ .wms-dispatch-order-heading { align-items:flex-start; flex-direction:column; }
+ .wms-outbound-work-screen .wms-outbound-work .fi-section-header { padding:14px 16px 8px; }
+ .wms-outbound-work-screen .wms-outbound-work .fi-section-content { padding:12px 16px 16px; }
+ .wms-dispatch-tasks-panel { padding:14px 16px 16px; }
+ .wms-outbound-work-screen .wms-outbound-work .wms-dispatch-task dl { grid-template-columns:minmax(0,1fr); }
+}
+@media(pointer:coarse) {
+ body .wms-outbound-work-screen .wms-outbound-work .fi-btn,.wms-dispatch-preview-document { min-height:44px; }
+ .wms-outbound-work-screen .wms-outbound-work .wms-dispatch-quantity-preview { min-height:44px; }
+}
+
+.wms-outbound-work-screen .wms-outbound-work .fi-fo-field-wrp-hint { font-size:11px; }
+.wms-outbound-work-screen .wms-dispatch-tasks-heading h2 { color:var(--wms-brand); font-size:17px; }

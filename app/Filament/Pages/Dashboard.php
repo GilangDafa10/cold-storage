@@ -22,6 +22,8 @@ class Dashboard extends BaseDashboard
 {
     use HasFiltersForm;
 
+    protected static string $routePath = '/home';
+
     public static function shouldRegisterNavigation(): bool
     {
         return auth()->user()?->role?->canAccessBackOffice() ?? false;

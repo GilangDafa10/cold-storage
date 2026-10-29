@@ -39,7 +39,7 @@ class ColdStorageLoginRedirectTest extends TestCase
 
         foreach (['/cold-storage/login', route('filament.admin.auth.login')] as $url) {
             $this->withSession(['url.intended' => \App\Filament\Pages\ScanPutaway::getUrl()])
-                ->get($url)->assertRedirect(route('pda.workspace'))
+                ->get($url)->assertRedirect(UserRole::FORKLIFT_DRIVER->portalUrl())
                 ->assertSessionMissing('url.intended');
         }
     }
@@ -57,7 +57,7 @@ class ColdStorageLoginRedirectTest extends TestCase
             $oldToken = session()->token();
 
             $this->post(route('filament.admin.auth.logout'))
-                ->assertRedirect(route('cold-storage.login'))
+                ->assertRedirect($user->role->portalUrl())
                 ->assertSessionMissing('previous_role_marker');
 
             $this->assertGuest();
@@ -73,12 +73,7 @@ class ColdStorageLoginRedirectTest extends TestCase
                 ->assertRedirect($nextUser->role->landingUrl());
 
             $this->assertAuthenticatedAs($nextUser);
-            $response = $this->get('/cold-storage/admin');
-            if ($nextUser->role->canAccessBackOffice()) {
-                $response->assertOk();
-            } else {
-                $response->assertRedirect($nextUser->role->landingUrl());
-            }
+            $this->get($nextUser->role->portalUrl())->assertStatus($nextUser->role === UserRole::FORKLIFT_DRIVER ? 200 : 302);
         }
     }
 
@@ -132,6 +127,6 @@ class ColdStorageLoginRedirectTest extends TestCase
     {
         $response = $this->get(route('filament.admin.auth.login'));
 
-        $response->assertOk();
+        $response->assertRedirect(UserRole::ADMIN->portalUrl());
     }
 }

@@ -6,7 +6,6 @@ use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanGateOut;
 use App\Http\Resources\PdaResource;
 use App\Models\Pick;
-use App\Models\User;
 use App\Services\PdaPickService;
 use App\UserRole;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -23,9 +22,7 @@ class PdaController extends Controller
 {
     public function login(Request $request)
     {
-        $request->session()->put('url.intended', route('pda.workspace'));
-
-        return response()->view('pda.login')->header('Cache-Control', 'no-store');
+        return redirect(UserRole::FORKLIFT_DRIVER->portalUrl());
     }
 
     public function passwordLogin(Request $request)
@@ -37,24 +34,7 @@ class PdaController extends Controller
 
     public function authenticatePin(Request $request)
     {
-        $data = $request->validate(['username' => 'required|string|max:255', 'pin' => 'required|regex:/^[0-9]{6}$/']);
-        $key = 'pda-pin:'.hash('sha256', mb_strtolower(trim($data['username'])).'|'.$request->ip());
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['pin' => 'Terlalu banyak percobaan. Tunggu satu menit lalu coba kembali.']);
-        }
-        RateLimiter::hit($key, 60);
-        $user = User::where('username', mb_strtolower(trim($data['username'])))->where('role', UserRole::FORKLIFT_DRIVER)->where('is_active', true)->first();
-        if (! $user?->pda_pin || ! Hash::check($data['pin'], $user->pda_pin)) {
-            throw ValidationException::withMessages(['pin' => 'Username atau PIN tidak sesuai.']);
-        }
-        if ($request->user() && $request->user()->id !== $user->id) {
-            throw ValidationException::withMessages(['pin' => 'Gunakan Ganti Operator di Mode PDA sebelum masuk dengan akun lain.']);
-        }
-        Auth::guard('web')->login($user);
-        $request->session()->regenerate();
-        RateLimiter::clear($key);
-
-        return redirect()->route('pda.workspace');
+        return app(RolePortalController::class)->authenticate($request, 'forklift');
     }
 
     public function workspace()
@@ -94,7 +74,7 @@ class PdaController extends Controller
     public function worker()
     {
         $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true);
-        $assets = [route('pda.workspace'), asset('images/logo-pt-kent-128.webp'), asset('images/login-background.webp')];
+        $assets = [UserRole::FORKLIFT_DRIVER->portalUrl(), route('pda.workspace'), asset('images/logo-pt-kent-128.webp'), asset('images/login-background.webp')];
         $visited = [];
         $visit = function (string $key) use (&$visit, &$assets, &$visited, $manifest) {
             if (isset($visited[$key])) {
@@ -117,7 +97,8 @@ class PdaController extends Controller
         $assets = array_values(array_unique($assets));
         $worker = str_replace(['__PDA_ASSETS__', '__PDA_VERSION__'], [json_encode($assets, JSON_UNESCAPED_SLASHES), hash('sha256', json_encode($assets).file_get_contents(resource_path('js/pda-worker.js')).file_get_contents(resource_path('views/pda/workspace-forklift.blade.php')))], file_get_contents(resource_path('js/pda-worker.js')));
 
-        return response($worker)->header('Content-Type', 'application/javascript')->header('Cache-Control', 'no-cache');
+        return response($worker)->header('Content-Type', 'application/javascript')->header('Cache-Control', 'no-cache')
+            ->header('Service-Worker-Allowed', '/cold-storage/');
     }
 
     public function api(Request $request, string $action = 'snapshot')
@@ -141,7 +122,7 @@ class PdaController extends Controller
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                return (new PdaResource(['login_url' => route('pda.login')]))->response()->header('Cache-Control', 'no-store');
+                return (new PdaResource(['login_url' => UserRole::FORKLIFT_DRIVER->portalUrl()]))->response()->header('Cache-Control', 'no-store');
             }
             if ($action === 'snapshot') {
                 $result = $service->snapshot($request->user(), $data['device_id']);

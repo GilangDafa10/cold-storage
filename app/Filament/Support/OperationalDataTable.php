@@ -20,7 +20,7 @@ class OperationalDataTable
 {
     public static function fields(string $kind): array
     {
-        $common = ['order_no' => 'No. Order', 'tanggal' => 'Tanggal', 'customer_name' => 'Pelanggan / PT', 'sku' => 'SKU', 'description' => 'Deskripsi', 'cage_code' => 'Cage', 'cage_id' => 'Siklus Isi', 'lot_no' => 'Lot', 'expiry_date' => 'Expiry', 'stock_status' => 'Kondisi', 'location_code' => $kind === 'stock' ? 'Lokasi Aktual' : ($kind === 'outbound' ? 'Lokasi Saat Diambil' : 'Lokasi Aktual / Terakhir')];
+        $common = ['order_no' => 'No. Order', 'tanggal' => $kind === 'inbound' ? 'Tanggal Penerimaan' : 'Tanggal', 'customer_name' => 'Pelanggan / PT', 'sku' => 'SKU', 'description' => 'Deskripsi', 'cage_code' => 'Cage', 'cage_id' => 'Siklus Isi', 'lot_no' => 'Lot', 'expiry_date' => 'Expiry', 'stock_status' => 'Kondisi', 'location_code' => $kind === 'stock' ? 'Lokasi Aktual' : ($kind === 'outbound' ? 'Lokasi Saat Diambil' : 'Lokasi Aktual / Terakhir')];
 
         return match ($kind) {
             'inbound' => $common + ['gross_kg' => 'Gross Masuk (kg)', 'tare_kg' => 'Tare (kg)', 'net_kg' => 'Net Masuk (kg)', 'cartons' => 'Dus Masuk', 'planned_location' => 'Lokasi Tujuan Label', 'cage_status' => 'Status Cage', 'order_status' => 'Status Order', 'operator_name' => 'Petugas Input', 'recorded_at' => 'Waktu Input', 'placed_at' => 'Waktu Peletakan', 'supplier' => 'Supplier', 'container_no' => 'Container', 'asn_no' => 'ASN'],
@@ -85,7 +85,10 @@ class OperationalDataTable
             }
             $columns[] = $column;
         }
-        $columns[] = Tables\Columns\ViewColumn::make('documents')->label('Dokumen / Lanjut')->view('filament.tables.operational-data-links', ['kind' => $kind]);
+        $columns[] = Tables\Columns\ViewColumn::make('documents')->label($kind !== 'stock' ? 'Aksi' : 'Dokumen / Lanjut')
+            ->width($kind !== 'stock' ? '336px' : null)
+            ->disabledClick($kind !== 'stock')
+            ->view('filament.tables.operational-data-links', ['kind' => $kind]);
         $filters = [
             Tables\Filters\SelectFilter::make('customer_id')->label('Pelanggan')->options(fn () => Customer::orderBy('nama')->pluck('nama', 'id'))->searchable(),
             Tables\Filters\SelectFilter::make('order_id')->label($kind === 'stock' ? 'Inbound Order' : 'Order')->searchable()

@@ -39,9 +39,9 @@ class KentTable extends Table
 
     private bool $columnPickerEnabled = false;
 
-    public function withColumnPicker(): static
+    public function withColumnPicker(bool $enabled = true): static
     {
-        $this->columnPickerEnabled = true;
+        $this->columnPickerEnabled = $enabled;
 
         return $this;
     }

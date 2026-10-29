@@ -132,6 +132,6 @@ class Section3UrlConsistencyTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
 
         $this->get("cold-storage/admin/{$oldSlug}")
-            ->assertRedirect('cold-storage/admin');
+            ->assertRedirect('cold-storage/admin/home');
     }
 }

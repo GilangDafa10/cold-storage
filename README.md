@@ -35,6 +35,25 @@ verifikasi migrasi tersedia di [panduan deployment](docs/deployment-local-postgr
 Panduan mencatat kondisi server per 19 Oktober 2026; kredensial dan backup
 database tetap disimpan di server, bukan di repository.
 
+## Pintu masuk berdasarkan role
+
+Gunakan `/cold-storage/supervisor` dan `/cold-storage/admin` untuk login
+username/password, serta `/cold-storage/forklift` dan `/cold-storage/gate`
+untuk username/PIN personal 6 digit. Username menerima huruf besar/kecil.
+Setiap form hanya menerima akun aktif dengan role yang sesuai.
+
+Halaman Forklift menampilkan login atau workspace pada URL yang sama.
+Link lama `/cold-storage/pda/login` menuju halaman Forklift. Home back office
+berada di `/cold-storage/admin/home`; Gate langsung membuka konfirmasi
+keluar gudang. Logout kembali ke pintu masuk role akun tersebut.
+
+Tab dalam browser yang sama berbagi sesi. Saat role berbeda masih aktif,
+portal menampilkan identitas akun dan pilihan ganti akun. Forklift harus
+menggunakan **Ganti Operator** di workspace agar pemeriksaan form, antrean
+lokal, serta tugas perangkat tetap dijalankan. Pergantian akun tidak
+memindahkan atau menghapus antrean. Halaman login tidak disimpan dalam
+cache offline; hanya shell PDA dan asetnya yang disimpan.
+
 ## Dataset dummy lengkap
 
 `php artisan db:seed --class=ShowcaseSeeder --force` menambahkan dataset demo

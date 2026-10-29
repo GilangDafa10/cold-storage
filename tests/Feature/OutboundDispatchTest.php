@@ -105,6 +105,62 @@ class OutboundDispatchTest extends TestCase
         $this->assertSame(5, Pick::sole()->dus_rencana);
     }
 
+    public function test_primary_sku_selector_updates_the_real_request_line_and_saves_without_duplicate_fields(): void
+    {
+        $page = Livewire::test(OutboundWork::class)
+            ->set('data.customer_id', $this->customer->id)
+            ->set('data.primary_product_id', $this->product->id);
+        $key = array_key_first($page->get('data.lines'));
+        $page->assertSet('data.lines.'.$key.'.product_id', $this->product->id)
+            ->set('data.lines.'.$key.'.qty_diminta', 5)
+            ->assertSee('5 dus')->call('save')->assertHasNoFormErrors();
+        $this->assertSame($this->product->id, OutboundOrder::sole()->lines()->sole()->product_id);
+        $this->assertSame(5, Pick::sole()->dus_rencana);
+        $this->assertArrayNotHasKey('primary_product_id', $page->instance()->form->getState());
+        $page->call('newOrder')->assertSet('data.primary_product_id', null)->assertSet('orderId', null);
+    }
+
+    public function test_preview_keeps_mixed_units_separate_and_hydrates_the_primary_sku_from_existing_lines(): void
+    {
+        $other = Product::create(['customer_id' => $this->customer->id, 'kode' => 'UDANG', 'deskripsi' => 'Udang', 'uom' => 'ton']);
+        $data = $this->data(2);
+        $data['lines'][] = ['product_id' => $other->id, 'qty_diminta' => .05, 'uom' => 'ton'];
+        $page = Livewire::test(OutboundWork::class)->fillForm($data)->assertSet('data.primary_product_id', $this->product->id);
+        $preview = $page->instance()->dispatchPreview;
+        $this->assertSame('2 dus · 0,05 ton', $preview['total']);
+        $this->assertSame(2, $preview['sku_count']);
+        $this->assertCount(2, $preview['items']);
+        $this->assertSame(0, OutboundOrder::count());
+        $this->assertSame(0, Pick::count());
+    }
+
+    public function test_removing_first_request_promotes_next_sku_and_customer_change_resets_it(): void
+    {
+        $other = Product::create(['customer_id' => $this->customer->id, 'kode' => 'UDANG', 'deskripsi' => 'Udang', 'uom' => 'kg']);
+        $data = $this->data(2);
+        $data['lines'][] = ['product_id' => $other->id, 'qty_diminta' => 5, 'uom' => 'kg'];
+        $page = Livewire::test(OutboundWork::class)->fillForm($data);
+        $first = array_key_first($page->get('data.lines'));
+        $page->callFormComponentAction('lines', 'delete', arguments: ['item' => $first])
+            ->assertSet('data.primary_product_id', $other->id);
+        $this->assertCount(1, $page->get('data.lines'));
+        $customer = Customer::create(['kode' => 'OTHER', 'nama' => 'PT Other']);
+        $page->set('data.customer_id', $customer->id)->assertSet('data.primary_product_id', null);
+        $this->assertNull(collect($page->get('data.lines'))->first()['product_id']);
+    }
+
+    public function test_loading_existing_multi_sku_order_keeps_primary_selection_and_line_identities(): void
+    {
+        $order = app(OutboundDispatchService::class)->save(null, $this->data(5), $this->admin, (string) Str::uuid());
+        $other = Product::create(['customer_id' => $this->customer->id, 'kode' => 'UDANG', 'deskripsi' => 'Udang', 'uom' => 'kg']);
+        $order->lines()->create(['product_id' => $other->id, 'qty_diminta' => 2, 'uom' => 'kg']);
+        $page = Livewire::withQueryParams(['order' => $order->id])->test(OutboundWork::class)
+            ->assertSet('data.primary_product_id', $this->product->id);
+        $this->assertSame($order->lines()->pluck('id')->all(), collect($page->get('data.lines'))->pluck('id')->all());
+        $this->assertSame('5 dus · 2 kg', $page->instance()->dispatchPreview['total']);
+        $this->assertSame(10, $this->cage->fresh()->jumlah_dus_sisa);
+    }
+
     public function test_work_shows_legacy_service_validation_and_creates_no_order_or_tasks_on_failure(): void
     {
         $this->cage->update(['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);

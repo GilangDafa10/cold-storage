@@ -27,8 +27,33 @@ class ExpiredSessionRecoveryTest extends TestCase
         $this->get(route('cold-storage.login'))->assertOk()
             ->assertSee('id="wms-session-expired"', false)
             ->assertSee('href="/cold-storage/login"', false)
-            ->assertSee('Masuk kembali')->assertSee('session-recovery-', false);
-        $this->get(route('filament.admin.auth.login'))->assertOk();
+            ->assertSee('Masuk kembali')->assertSee('session-recovery-', false)
+            ->assertSee('data-session-check-url="/cold-storage/session-status"', false)
+            ->assertSee('target="_blank"', false);
+        $this->get(route('filament.admin.auth.login'))->assertRedirect('/cold-storage/admin');
+    }
+
+    public function test_status_inspection_requires_an_active_login_and_is_never_cached(): void
+    {
+        $this->getJson(route('session-status'))->assertUnauthorized()
+            ->assertExactJson(['authenticated' => false])
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $user = User::factory()->admin()->create(['is_active' => false]);
+        $this->actingAs($user)->getJson(route('session-status'))->assertUnauthorized()
+            ->assertJsonMissingPath('csrf_token')->assertJsonMissingPath('user_id');
+    }
+
+    public function test_status_inspection_returns_only_current_identity_and_token_without_business_changes(): void
+    {
+        $user = User::factory()->admin()->create();
+        $this->actingAs($user)->withSession(['_token' => 'current-session-token'])
+            ->getJson(route('session-status'))->assertOk()
+            ->assertExactJson(['authenticated' => true, 'user_id' => $user->id, 'csrf_token' => 'current-session-token'])
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('Vary', 'Cookie');
+        $this->assertDatabaseCount('outbound_orders', 0);
+        $this->assertDatabaseCount('picks', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public static function invalidSessions(): array
@@ -76,6 +101,14 @@ class ExpiredSessionRecoveryTest extends TestCase
         $this->withSession(['_token' => 'valid-token']);
         $this->postJson('/f10-test-csrf', ['_token' => 'valid-token'])->assertOk();
         $this->postJson('/f10-test-csrf', ['_token' => 'stale-token'])->assertStatus(419);
+    }
+
+    public function test_component_release_mismatch_requests_reload_instead_of_login(): void
+    {
+        Route::post('/f10-release-mismatch', fn () => throw new \Livewire\Exceptions\LivewireReleaseTokenMismatchException)->middleware('web');
+        $this->withHeader('X-Livewire', '')->postJson('/f10-release-mismatch')
+            ->assertStatus(419)->assertHeader('X-WMS-Recovery', 'reload')
+            ->assertJsonPath('message', 'Halaman telah diperbarui. Muat ulang sebelum melanjutkan.');
     }
 
     public function test_missing_route_is_not_disguised_as_expired_session(): void

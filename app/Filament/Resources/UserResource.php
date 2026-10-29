@@ -97,15 +97,15 @@ class UserResource extends Resource
                             ->required(fn (string $operation): bool => $operation === 'create')
                             ->maxLength(255),
                         Forms\Components\TextInput::make('pda_pin')
-                            ->label('PIN PDA (6 digit)')
-                            ->helperText('PIN personal untuk akun Forklift. Kosongkan untuk mempertahankan PIN sebelumnya; login password tetap tersedia.')
+                            ->label('PIN Forklift / Gate (6 digit)')
+                            ->helperText('PIN personal untuk akun Forklift atau Gate / Security. Kosongkan untuk mempertahankan PIN sebelumnya; login password tetap tersedia.')
                             ->password()->revealable()->inputMode('numeric')
                             ->rule('regex:/^[0-9]{6}$/')->maxLength(6)
-                            ->required(fn (Forms\Get $get, ?User $record): bool => in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value], true) && ! $record?->pda_pin)
+                            ->required(fn (Forms\Get $get, ?User $record): bool => in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value, UserRole::GATE_SECURITY, UserRole::GATE_SECURITY->value], true) && ! $record?->pda_pin)
                             ->afterStateHydrated(fn (Forms\Components\TextInput $component) => $component->state(null))
-                            ->visible(fn (Forms\Get $get) => in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value], true))
+                            ->visible(fn (Forms\Get $get) => in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value, UserRole::GATE_SECURITY, UserRole::GATE_SECURITY->value], true))
                             ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
-                            ->dehydrated(fn (?string $state, Forms\Get $get): bool => filled($state) && in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value], true)),
+                            ->dehydrated(fn (?string $state, Forms\Get $get): bool => filled($state) && in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value, UserRole::GATE_SECURITY, UserRole::GATE_SECURITY->value], true)),
                     ]),
             ]);
     }

@@ -152,7 +152,7 @@ class SidebarStructureTest extends TestCase
     public function test_collapsed_groups_have_icons_and_accessible_dropdown_names(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
-        $html = $this->get('/cold-storage/admin')->assertOk()->getContent();
+        $html = $this->get('/cold-storage/admin/home')->assertOk()->getContent();
 
         foreach (filament()->getNavigation() as $group) {
             if (! $group->getLabel()) {
@@ -260,7 +260,7 @@ class SidebarStructureTest extends TestCase
             'Data Inbound' => [InboundData::class, 'Inbound', 'Inbound'],
             'Data Outbound' => [OutboundData::class, 'Outbound', 'Outbound'],
             'Stok Aktif' => [WarehouseStock::class, 'Warehouse', 'Warehouse'],
-            'Daftar Cage' => [ListCages::class, 'Warehouse', 'Warehouse'],
+            'Detail Cage' => [ListCages::class, 'Warehouse', 'Warehouse'],
             'Peta Kamar' => [RoomMap::class, 'Warehouse', 'Warehouse'],
             'Pindah Lokasi' => [MoveCage::class, 'Warehouse', 'Warehouse'],
         ];

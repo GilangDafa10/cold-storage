@@ -30,7 +30,7 @@ class MobileSidebarDefaultClosedTest extends TestCase
 
     public function test_login_page_head_pre_seeds_localstorage_to_close_drawer_on_first_mobile_visit(): void
     {
-        $html = $this->get('/cold-storage/admin/login')->assertOk()->getContent();
+        $html = $this->get('/cold-storage/login')->assertOk()->getContent();
 
         $script = $this->scriptTag($html);
         $this->assertNotSame('', $script, 'Script pre-seed localStorage isOpen harus ada di <head> halaman login juga -- satu layout dasar yang sama dengan halaman admin lainnya.');
@@ -44,7 +44,7 @@ class MobileSidebarDefaultClosedTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        $html = $this->get('/cold-storage/admin')->assertOk()->getContent();
+        $html = $this->get('/cold-storage/admin/home')->assertOk()->getContent();
 
         $scriptPos = strpos($html, "localStorage.setItem('isOpen'");
         $headEndPos = strpos($html, '</head>');

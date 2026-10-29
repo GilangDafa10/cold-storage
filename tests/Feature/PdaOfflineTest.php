@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\FifoService;
 use App\Services\PartialPickService;
 use App\Services\PdaPickService;
+use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;

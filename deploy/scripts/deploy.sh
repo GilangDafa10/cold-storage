@@ -51,6 +51,7 @@ rollback() {
     # failure this trap exists to report.
     log "Clearing cache left behind by the failed deploy attempt"
     php artisan optimize:clear || true
+    php artisan filament:clear-cached-components || true
   fi
   exit "$status"
 }
@@ -134,8 +135,10 @@ php artisan optimize:clear
 # file config/*.php, yang diam-diam berhenti terbaca setelah config
 # di-cache), rollback dengan menghapus 3 baris `php artisan *:cache` di
 # bawah, JANGAN hapus optimize:clear di atasnya.
-log "Rebuilding config/routes/views cache"
+log "Rebuilding config/components/routes/views cache"
 php artisan config:cache
+# Refresh page aliases too: stale aliases reject new screens on Livewire POST.
+php artisan filament:cache-components
 php artisan route:cache
 php artisan view:cache
 

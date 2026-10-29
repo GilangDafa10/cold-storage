@@ -187,7 +187,7 @@ class FloorLocationWorkflowTest extends TestCase
             ->assertSee('Cage masih tertutup QA-UPPER.')
             ->assertSet('cageId', null)->assertSet('sourceLocationId', null)
             ->assertSet('destinationId', null)
-            ->assertDontSeeHtml('id="move-destination"')
+            ->assertSeeHtml('id="move-destination"')
             ->set('barcode', 'QA-UPPER')->call('findCage')
             ->assertHasNoErrors()->assertSet('cageId', $upper->id)
             ->assertSeeHtml('id="move-destination"');
@@ -279,6 +279,141 @@ class FloorLocationWorkflowTest extends TestCase
         $service->move($cage->fresh(), $to, $user, 'Pindah lokasi uji');
     }
 
+    public function test_move_workspace_is_visible_before_lookup_and_tile_guards_include_reservations(): void
+    {
+        $this->actingAs($user = User::factory()->supervisor()->create());
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $reserved = $this->location(3, 1);
+        $blocked = $this->location(4);
+        $blocked->update(['status' => 'blocked']);
+        $pending = $this->cage('QA-RESERVED');
+        $pending->update(['planned_location_id' => $reserved->id]);
+        $cage = $this->cage('QA-TILES');
+        app(FloorLocationService::class)->place($cage->id, $from->id, $user);
+
+        $page = Livewire::test(MoveCage::class)
+            ->assertSeeInOrder(['Pilih cage', 'Pilih tujuan', 'Alasan perpindahan', 'Konfirmasi'])
+            ->assertSeeHtml('data-testid="move-step-one"')->assertSeeHtml('data-testid="move-step-two"')
+            ->assertSeeHtml('data-testid="move-step-three"')->assertSee('Belum ada cage dipilih.')
+            ->set('barcode', 'QA-TILES')->call('findCage');
+        foreach ([$from, $reserved, $blocked] as $unavailable) {
+            $page->call('chooseDestination', $unavailable->id)->assertHasErrors(['destinationId'])->assertSet('destinationId', null);
+        }
+        $page->call('chooseDestination', $to->id)->assertHasNoErrors()
+            ->assertSet('destinationRoom', '4K')->assertSet('destinationRow', '03')->assertSet('destinationId', $to->id)
+            ->call('chooseDestinationRoom', 'MISSING')->assertHasErrors(['destinationRoom'])->assertSet('destinationId', $to->id)
+            ->call('chooseDestinationRoom', '4K')->assertSet('destinationId', $to->id);
+        $this->assertSame($from->id, $cage->fresh()->location_id);
+        $this->assertDatabaseCount('cage_location_movements', 0);
+    }
+
+    public function test_tile_move_uses_actual_next_stack_level_and_preserves_stock_identity(): void
+    {
+        $this->actingAs($user = User::factory()->admin()->create());
+        $from = $this->location(1);
+        $to = $this->location(2, 12);
+        $other = Location::create(['kode' => '5-01-01', 'chamber' => '5', 'baris' => '01', 'kolom' => 1, 'kapasitas' => null]);
+        $service = app(FloorLocationService::class);
+        $top = $this->cage('QA-DEST-TOP');
+        $service->place($top->id, $to->id, $user);
+        $top->update(['stack_position' => 5]);
+        $cage = $this->cage('QA-TILE-SAVE');
+        $service->place($cage->id, $from->id, $user);
+        $before = $cage->fresh()->only(['cage_asset_id', 'tgl_masuk', 'net_kg', 'jumlah_dus_sisa', 'status']);
+        Livewire::test(MoveCage::class)->set('barcode', 'QA-TILE-SAVE')->call('findCage')
+            ->call('chooseDestination', $to->id)->assertSee('Level 6')
+            ->call('chooseDestinationRoom', '5')->assertSet('destinationId', null)->assertSet('destinationRow', null)
+            ->call('chooseDestination', $other->id)->assertSee('Kapasitas tidak dibatasi')
+            ->call('chooseDestination', $to->id)->set('reason', 'Penataan ulang')
+            ->call('move')->assertHasNoErrors()->assertSet('resolvedBarcode', null)->assertSet('cageId', null);
+        $this->assertSame($to->id, $cage->fresh()->location_id);
+        $this->assertSame(6, $cage->fresh()->stack_position);
+        $this->assertEquals($before, $cage->fresh()->only(array_keys($before)));
+        $this->assertDatabaseHas('cage_location_movements', ['cage_id' => $cage->id, 'from_position' => 1, 'to_position' => 6, 'reason' => 'Penataan ulang']);
+    }
+
+    public function test_changing_barcode_invalidates_lookup_and_cannot_move_the_previous_cage(): void
+    {
+        $this->actingAs($user = User::factory()->admin()->create());
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $cage = $this->cage('QA-STALE-LOOKUP');
+        app(FloorLocationService::class)->place($cage->id, $from->id, $user);
+        Livewire::test(MoveCage::class)->set('barcode', 'QA-STALE-LOOKUP')->call('findCage')
+            ->call('chooseDestination', $to->id)->set('reason', 'Penataan ulang')
+            ->set('barcode', 'OTHER')->assertSet('cageId', null)->assertSet('resolvedBarcode', null)
+            ->assertSet('destinationId', null)->call('move')->assertHasErrors(['barcode']);
+        $this->assertSame($from->id, $cage->fresh()->location_id);
+        $this->assertDatabaseCount('cage_location_movements', 0);
+    }
+
+    public function test_move_prefix_suggestions_match_literal_start_and_preserve_movement_guards(): void
+    {
+        $this->actingAs($user = User::factory()->admin()->create());
+        $service = app(FloorLocationService::class);
+        $from = $this->location(1);
+        $lower = $this->cage('D-0101');
+        $top = $this->cage('D-0102');
+        $other = $this->cage('D-0200');
+        $allocated = $this->cage('D-0300');
+        $service->place($lower->id, $from->id, $user);
+        $service->place($top->id, $from->id, $user);
+        $service->place($other->id, $this->location(2)->id, $user);
+        $service->place($allocated->id, $this->location(3)->id, $user);
+        $service->place($this->cage('A-0100')->id, $this->location(4)->id, $user);
+        $this->cage('D-0900');
+        $this->cage('D-9999')->update(['status' => CageStatus::OUT]);
+        $order = OutboundOrder::create(['customer_id' => $allocated->customer_id, 'tanggal' => today()]);
+        $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $allocated->product_id, 'qty_diminta' => 1, 'uom' => 'dus']);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $allocated->id, 'dus_rencana' => 1]);
+
+        $page = Livewire::test(MoveCage::class);
+        $this->assertSame([], $page->get('cageSuggestions'));
+        $page->set('barcode', 'D');
+        $suggestions = collect($page->get('cageSuggestions'))->keyBy('code');
+        $this->assertSame(['D-0101', 'D-0102', 'D-0200', 'D-0300'], $suggestions->keys()->all());
+        $this->assertFalse($suggestions['D-0101']['selectable']);
+        $this->assertSame('Tertutup D-0102', $suggestions['D-0101']['unavailable_reason']);
+        $this->assertTrue($suggestions['D-0102']['selectable']);
+        $this->assertFalse($suggestions['D-0300']['selectable']);
+        $page->call('selectSuggestedCage', $lower->id)->assertHasErrors(['barcode'])->assertSet('cageId', null)
+            ->call('selectSuggestedCage', $allocated->id)->assertHasErrors(['barcode'])->assertSet('cageId', null)
+            ->set('barcode', 'd-01');
+        $this->assertSame(['D-0101', 'D-0102'], array_column($page->get('cageSuggestions'), 'code'));
+        $page->set('barcode', '01');
+        $this->assertSame([], $page->get('cageSuggestions'));
+        $page->set('barcode', 'D%');
+        $this->assertSame([], $page->get('cageSuggestions'));
+        $page->set('barcode', 'D-01')->call('selectSuggestedCage', $other->id)->assertHasErrors(['barcode'])->assertSet('cageId', null)
+            ->set('barcode', 'D-02')->call('selectSuggestedCage', $other->id)->assertHasNoErrors()
+            ->assertSet('barcode', 'D-0200')->assertSet('resolvedBarcode', 'D-0200')->assertSet('cageId', $other->id);
+        $this->assertSame([], $page->get('cageSuggestions'));
+        $this->assertDatabaseCount('cage_location_movements', 0);
+    }
+
+    public function test_move_suggestions_load_later_cages_without_requiring_a_narrower_query(): void
+    {
+        $this->actingAs($user = User::factory()->supervisor()->create());
+        $cages = [];
+        for ($i = 1; $i <= 24; $i++) {
+            $cages[$i] = $this->cage(sprintf('D-%04d', $i));
+            app(FloorLocationService::class)->place($cages[$i]->id, $this->location(10 + $i)->id, $user);
+        }
+        $page = Livewire::test(MoveCage::class)->set('barcode', 'D');
+        $this->assertCount(21, $page->get('cageSuggestions'));
+        $page->assertSeeHtml('data-suggestion-code="D-0020"')->assertDontSeeHtml('data-suggestion-code="D-0021"')
+            ->call('selectSuggestedCage', $cages[21]->id)->assertHasErrors(['barcode'])->assertSet('cageId', null)
+            ->call('loadMoreCageSuggestions', 'OLD-QUERY')->assertSet('suggestionLimit', 20)
+            ->call('loadMoreCageSuggestions', 'D')->assertSet('suggestionLimit', 40);
+        $this->assertCount(24, $page->get('cageSuggestions'));
+        $page->assertSeeHtml('data-suggestion-code="D-0024"')
+            ->call('selectSuggestedCage', $cages[24]->id)->assertHasNoErrors()->assertSet('cageId', $cages[24]->id)
+            ->assertSet('suggestionLimit', 20)->set('barcode', 'D-0004')->assertSet('suggestionLimit', 20)
+            ->call('selectSuggestedCage', $cages[4]->id)->assertHasNoErrors()->assertSet('cageId', $cages[4]->id);
+        $this->assertDatabaseCount('cage_location_movements', 0);
+    }
+
     public function test_full_blocked_and_unmapped_destinations_reject_move(): void
     {
         $user = User::factory()->supervisor()->create();
@@ -326,7 +461,7 @@ class FloorLocationWorkflowTest extends TestCase
         $this->actingAs(User::factory()->forkliftDriver()->create());
         $this->location(1);
         Livewire::test(RoomMap::class)->assertSee('4K-03-01');
-        Livewire::test(MoveCage::class)->assertSee('Pindahkan cage paling atas');
+        Livewire::test(MoveCage::class)->assertSee('Scan / ketik nomor cage');
         $this->actingAs(User::factory()->gateSecurity()->create());
         $this->get(RoomMap::getUrl())->assertForbidden();
         $this->get(MoveCage::getUrl())->assertForbidden();

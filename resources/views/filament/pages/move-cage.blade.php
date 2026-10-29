@@ -1,45 +1,105 @@
 <x-filament-panels::page>
     <x-warehouse-tabs active="move" />
-    <x-filament::section heading="Pindahkan cage paling atas">
-        <form wire:submit="findCage" class="wms-floor-toolbar wms-move-search"><div class="wms-move-field"><label for="move-barcode">Barcode cage</label><input id="move-barcode" wire:model="barcode" required autocomplete="off" class="wms-floor-input"></div><x-filament::button type="submit" wire:loading.attr="disabled">Cari Cage</x-filament::button></form>
-        @error('barcode')<p class="wms-floor-error">{{ $message }}</p>@enderror
-        @if($this->cage)
-            <p class="wms-floor-help">{{ $this->cage->cage_id }} · {{ $this->cage->product?->kode }} · {{ \App\Support\LocationCode::html($this->cage->location?->kode) }} · Level {{ $this->cage->stack_position ?? '—' }}</p>
-            <form wire:submit="move" class="wms-floor-form">
-                <fieldset class="wms-move-destination">
-                    <legend>Tujuan</legend>
-                    <div class="wms-move-field">
-                        <label for="move-room">Kamar</label>
-                        <select id="move-room" wire:model.live="destinationRoom" required class="wms-floor-select" wire:loading.attr="disabled" wire:target="findCage,move">
-                            <option value="">Pilih kamar</option>
-                            @foreach($this->destinationRooms as $room)<option value="{{ $room }}">Kamar {{ $room }}</option>@endforeach
-                        </select>
-                        @error('destinationRoom')<p class="wms-floor-error">{{ $message }}</p>@enderror
+    @php
+        $cage = $this->cage;
+        $locations = $this->locationOptions;
+        $displayedRoom = $destinationRoom ?? $cage?->location?->chamber ?? $locations->first()?->chamber;
+        $roomLocations = $locations->filter(fn ($location) => (string) $location->chamber === (string) $displayedRoom);
+        $selected = $this->selectedDestination;
+        $committed = $selected ? $selected->occupying_cages_count + $selected->pending_inbound_cages_count : 0;
+        $selectedAvailable = $selected && $selected->id !== $sourceLocationId && $selected->status !== 'blocked' && ! $selected->isFull($committed);
+        $nextPosition = $selected ? max((int) $selected->occupying_cages_max_stack_position, $selected->occupying_cages_count) + 1 : null;
+    @endphp
+    <div class="wms-move-workspace">
+        <div class="wms-move-steps" x-data="{ code: $wire.entangle('barcode') }" data-testid="move-workspace">
+            <section class="wms-move-step" aria-labelledby="move-step-one" data-testid="move-step-one">
+                <h2 id="move-step-one"><span>1</span>Pilih cage</h2>
+                <form wire:submit="findCage" novalidate>
+                    <label for="move-barcode">Scan / ketik nomor cage</label>
+                    <div class="wms-move-scan">
+                        <input id="move-barcode" x-model="code" x-on:input.debounce.250ms="$wire.$refresh()" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Contoh: D-0130" class="wms-floor-input" wire:loading.attr="readonly" wire:target="findCage,move,selectSuggestedCage">
+                        <button type="submit" aria-label="Cari cage" wire:loading.attr="disabled" wire:target="findCage,move,selectSuggestedCage"><x-heroicon-o-magnifying-glass /></button>
                     </div>
-                    <div class="wms-move-field">
-                        <label for="move-row">Baris</label>
-                        <select id="move-row" wire:model.live="destinationRow" required class="wms-floor-select" @disabled(blank($destinationRoom)) wire:loading.attr="disabled" wire:target="destinationRoom,findCage,move">
-                            <option value="">Pilih baris</option>
-                            @if(filled($destinationRoom))@foreach($this->destinationRows as $row)<option value="{{ $row }}">Baris {{ $row }}</option>@endforeach @endif
-                        </select>
-                        @error('destinationRow')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                </form>
+                @error('barcode')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                <div class="wms-move-cage-empty" x-show="!$wire.cageId && code.trim() === ''" data-testid="move-cage-empty">Belum ada cage dipilih.</div>
+                @if(trim($barcode) !== '' && ! $cage)
+                    <div class="wms-move-suggestions" wire:key="move-suggestions-{{ md5(trim($barcode)) }}" x-data="{ fetching: false }" x-show="code.trim() === @js(trim($barcode))" x-on:scroll.throttle.150ms="if (!fetching && $el.scrollTop + $el.clientHeight >= $el.scrollHeight - 80 && $el.querySelector('[data-suggestions-more]')) { fetching = true; $wire.loadMoreCageSuggestions(@js(trim($barcode))).finally(() => fetching = false) }" data-testid="move-cage-suggestions" role="region" aria-label="Hasil pencarian cage" tabindex="0" aria-live="polite">
+                        @forelse(array_slice($this->cageSuggestions, 0, $suggestionLimit) as $suggestion)
+                            <button type="button" wire:key="move-suggestion-{{ $suggestion['id'] }}" wire:click="selectSuggestedCage({{ $suggestion['id'] }})" class="wms-move-suggestion" data-suggestion-code="{{ $suggestion['code'] }}" @disabled(! $suggestion['selectable']) wire:loading.attr="disabled" wire:target="barcode,findCage,move,selectSuggestedCage">
+                                <span class="wms-move-suggestion-heading"><strong>{{ $suggestion['code'] }}</strong><small>Level {{ $suggestion['level'] ?? '—' }}</small></span>
+                                <span class="wms-move-suggestion-description" title="{{ $suggestion['customer'] }} · {{ $suggestion['product'] }}">{{ $suggestion['customer'] }} · {{ $suggestion['product'] }}</span>
+                                <span class="wms-move-suggestion-location">{{ \App\Support\LocationCode::html($suggestion['location']) }}@if($suggestion['unavailable_reason'])<small> · {{ $suggestion['unavailable_reason'] }}</small>@endif</span>
+                            </button>
+                        @empty
+                            <p>Tidak ada cage yang cocok.</p>
+                        @endforelse
+                        @if(count($this->cageSuggestions) > $suggestionLimit)<div data-suggestions-more class="wms-move-suggestions-more"><span wire:loading wire:target="loadMoreCageSuggestions">Memuat cage…</span></div>@endif
                     </div>
-                    <div class="wms-move-field">
-                        <label for="move-destination">Kolom</label>
-                        <select id="move-destination" wire:model="destinationId" required class="wms-floor-select" @disabled(blank($destinationRoom) || blank($destinationRow)) wire:loading.attr="disabled" wire:target="destinationRoom,destinationRow,findCage,move">
-                            <option value="">Pilih kolom</option>
-                            @foreach($this->destinationColumns as $location)<option value="{{ $location->id }}">Kolom {{ sprintf('%02d', $location->kolom) }} · {{ $location->kode }}</option>@endforeach
-                        </select>
-                        @error('destinationId')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                @endif
+                @if($cage)
+                    <div class="wms-move-cage-result" x-show="code.trim() === $wire.resolvedBarcode" data-testid="move-cage-result" aria-live="polite">
+                        <strong>{{ $cage->cage_id }}</strong><span>{{ $cage->customer?->nama }}</span><span>{{ $cage->product?->deskripsi ?? $cage->product?->kode }}</span>
+                        <div>{{ \App\Support\LocationCode::html($cage->location?->kode) }} · Level {{ $cage->stack_position ?? '—' }}</div>
                     </div>
-                </fieldset>
-                @if($this->destinations->isEmpty())<p class="wms-floor-help">Tidak ada tujuan tersedia. Semua lokasi lain penuh, diblokir, atau belum dipetakan.</p>@endif
-                <label for="move-reason">Alasan perpindahan</label><textarea id="move-reason" wire:model="reason" wire:loading.attr="disabled" wire:target="findCage,move" required minlength="5" maxlength="1000" class="wms-floor-input"></textarea>
-                @error('reason')<p class="wms-floor-error">{{ $message }}</p>@enderror @error('cageId')<p class="wms-floor-error">{{ $message }}</p>@enderror
-                <x-filament::button type="submit" wire:loading.attr="disabled">Konfirmasi Pindah Lokasi</x-filament::button>
+                @endif
+                @error('cageId')<p class="wms-floor-error">{{ $message }}</p>@enderror
+            </section>
+            <section class="wms-move-step" aria-labelledby="move-step-two" data-testid="move-step-two">
+                <h2 id="move-step-two"><span>2</span>Pilih tujuan</h2>
+                <div class="wms-move-step-body">
+                <div class="wms-move-rooms" role="group" aria-label="Kamar tujuan">
+                    @foreach($locations->pluck('chamber')->unique() as $room)
+                        <button type="button" wire:click="chooseDestinationRoom(@js((string) $room))" aria-pressed="{{ (string) $displayedRoom === (string) $room ? 'true' : 'false' }}" wire:loading.attr="disabled" wire:target="findCage,move,chooseDestination,chooseDestinationRoom" data-move-room="{{ $room }}">Kamar {{ $room }}</button>
+                    @endforeach
+                </div>
+                <div class="wms-move-grid" id="move-destination" data-testid="move-location-grid">
+                    @foreach($roomLocations->groupBy(fn ($location) => sprintf('%02d', (int) $location->baris)) as $row => $rowLocations)
+                        <details class="wms-move-grid-row" name="move-destination-rows" wire:key="move-room-{{ $displayedRoom }}-row-{{ $row }}" wire:ignore.self @if($destinationId && $destinationRow === (string) $row) open @endif>
+                            <summary><span>Baris {{ $row }}</span><x-heroicon-o-chevron-down aria-hidden="true" /></summary>
+                            <div class="wms-move-petaks">
+                                @foreach($rowLocations as $location)
+                                    @php
+                                        $count = $location->occupying_cages_count + $location->pending_inbound_cages_count;
+                                        $state = $location->id === $sourceLocationId ? 'source' : ($location->status === 'blocked' ? 'blocked' : ($location->isFull($count) ? 'full' : 'available'));
+                                        $description = match ($state) { 'source' => 'lokasi asal', 'blocked' => 'diblokir', 'full' => 'penuh', default => $location->isUnlimited() ? 'kapasitas tidak dibatasi' : 'sisa '.$location->sisaKapasitas($count).' slot' };
+                                    @endphp
+                                    <button type="button" wire:key="move-location-{{ $location->id }}" wire:click="chooseDestination({{ $location->id }})" data-move-location="{{ $location->kode }}" data-state="{{ $state }}" aria-label="Tujuan {{ $location->kode }}, {{ $description }}" aria-pressed="{{ $destinationId === $location->id ? 'true' : 'false' }}" @disabled($state !== 'available') wire:loading.attr="disabled" wire:target="findCage,move,chooseDestination,chooseDestinationRoom">{{ $row }}-{{ sprintf('%02d', $location->kolom) }}</button>
+                                @endforeach
+                            </div>
+                        </details>
+                    @endforeach
+                    @if($locations->isEmpty())<p class="wms-floor-help">Belum ada lokasi yang dipetakan.</p>@endif
+                </div>
+                @if($selected)
+                    <div class="wms-move-selected" aria-live="polite">
+                        <strong>{{ \App\Support\LocationCode::html($selected->kode) }}</strong>
+                        <span>{{ $selected->isUnlimited() ? 'Kapasitas tidak dibatasi' : 'Sisa '.$selected->sisaKapasitas($committed).' slot' }}</span>
+                    </div>
+                @endif
+                @error('destinationRoom')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                @error('destinationRow')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                @error('destinationId')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                <div @style(['margin-top: 12px' => ! $selected, 'display: flex', 'align-items: baseline', 'justify-content: space-between', 'gap: 8px'])>
+                    <label for="move-reason">Alasan perpindahan</label>
+                    <small id="move-reason-hint" style="font-size: 11px; font-weight: 400; color: var(--wms-muted); white-space: nowrap">Min. 5 karakter</small>
+                </div>
+                <textarea id="move-reason" aria-describedby="move-reason-hint" style="margin-top: 8px" wire:model.live.debounce.250ms="reason" wire:loading.attr="readonly" wire:target="findCage,move" minlength="5" maxlength="1000" rows="2" placeholder="Tulis alasan…" class="wms-floor-input"></textarea>
+                @error('reason')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                </div>
+            </section>
+            <form wire:submit="move" novalidate class="wms-move-step" aria-labelledby="move-step-three" data-testid="move-step-three">
+                <h2 id="move-step-three"><span>3</span>Konfirmasi</h2>
+                <div class="wms-move-summary" aria-live="polite" data-testid="move-summary">
+                    <div><small>Cage</small><strong x-text="$wire.cageId && code.trim() === $wire.resolvedBarcode ? @js($cage?->cage_id) : 'Belum dipilih'">{{ $cage?->cage_id ?? 'Belum dipilih' }}</strong></div>
+                    <div><small>Dari</small><strong x-show="$wire.cageId && code.trim() === $wire.resolvedBarcode">{{ \App\Support\LocationCode::html($cage?->location?->kode) }}</strong><strong x-show="!$wire.cageId || code.trim() !== $wire.resolvedBarcode">—</strong><span x-show="$wire.cageId && code.trim() === $wire.resolvedBarcode">Level {{ $cage?->stack_position ?? '—' }}</span></div>
+                    <span aria-hidden="true">↓</span>
+                    <div><small>Ke</small><strong>{{ $selected ? \App\Support\LocationCode::html($selected->kode) : '—' }}</strong>@if($selected)<span>Level {{ $nextPosition }} · otomatis</span>@endif</div>
+                </div>
+                <div class="wms-move-confirm"><button type="submit" data-testid="move-confirm" @disabled(! $cage || ! $selectedAvailable || mb_strlen(trim($reason)) < 5) x-bind:disabled="!$wire.cageId || code.trim() !== $wire.resolvedBarcode || !@js((bool) $selectedAvailable) || ($wire.reason || '').trim().length < 5" wire:loading.attr="disabled" wire:target="findCage,move,chooseDestination,chooseDestinationRoom">Konfirmasi Pindah</button></div>
             </form>
-        @endif
-    </x-filament::section>
+        </div>
+    </div>
     <x-filament::section heading="Riwayat perpindahan" class="wms-move-history-section">
         <div class="wms-movement-filters">
             <label class="wms-movement-search"><span class="sr-only">Cari riwayat perpindahan</span><x-heroicon-o-magnifying-glass /><input type="search" wire:model.live.debounce.350ms="historySearch" placeholder="Cari cage, lokasi, atau alasan" aria-label="Cari riwayat perpindahan"></label>
@@ -47,7 +107,9 @@
             <label><span class="sr-only">Tanggal perpindahan</span><input type="date" wire:model.live="historyDate" aria-label="Tanggal perpindahan"></label>
             <button type="button" wire:click="resetHistoryFilters" class="wms-movement-reset"><x-heroicon-o-arrow-path />Reset</button>
         </div>
-        @php($movements = $this->historyTable)
+        @php
+            $movements = $this->historyTable;
+        @endphp
         <div class="wms-movement-table-scroll" role="region" aria-label="Riwayat perpindahan" tabindex="0">
             <table class="wms-movement-table">
                 <thead><tr><th>Tanggal</th><th>Cage ID</th><th>Perubahan level</th><th>Lokasi awal → baru</th><th>Alasan</th><th>Petugas</th><th>Waktu</th></tr></thead>

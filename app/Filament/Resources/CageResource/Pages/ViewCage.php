@@ -28,7 +28,7 @@ class ViewCage extends ViewRecord
     {
         return [
             Actions\Action::make('kembaliKeDaftar')
-                ->label('Daftar Cage')
+                ->label('Detail Cage')
                 ->icon('heroicon-o-arrow-left')
                 ->color('gray')
                 ->url(CageResource::getUrl('index', ['activeTab' => 'all'])),

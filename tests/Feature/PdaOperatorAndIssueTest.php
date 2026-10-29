@@ -21,6 +21,7 @@ use App\Services\FifoService;
 use App\Services\PartialPickService;
 use App\Services\PdaPickService;
 use App\Services\PickOverrideService;
+use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -63,7 +64,7 @@ class PdaOperatorAndIssueTest extends TestCase
             ->assertSessionHasErrors('pin')->assertSessionMissing('_old_input.pin');
         $this->assertGuest();
         $this->post('/cold-storage/pda/login', ['username' => ' DRIVER-ONE ', 'pin' => '123456'])
-            ->assertRedirect(route('pda.workspace'));
+            ->assertRedirect(UserRole::FORKLIFT_DRIVER->portalUrl());
         $this->assertAuthenticatedAs($user);
         $this->assertSame(960, config('session.lifetime'));
     }
@@ -152,7 +153,7 @@ class PdaOperatorAndIssueTest extends TestCase
         $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id']])->assertStatus(422);
         $this->assertAuthenticatedAs($user);
         $this->postJson('/cold-storage/pda/api/report', $event)->assertOk();
-        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id']])->assertOk()->assertJsonPath('data.login_url', route('pda.login'));
+        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id']])->assertOk()->assertJsonPath('data.login_url', UserRole::FORKLIFT_DRIVER->portalUrl());
         $this->assertGuest();
         $this->assertSame($user->id, PickIssue::firstOrFail()->user_id);
     }

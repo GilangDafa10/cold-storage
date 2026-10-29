@@ -2,10 +2,9 @@
     @vite('resources/js/inbound-work.js')
     <x-inbound-tabs active="work" />
     <inbound-work class="wms-inbound-work" data-component-id="{{ $this->getId() }}">
-        <div class="wms-inbound-work-heading">
-            <div><h2>{{ $this->currentOrder?->no ?? 'Penerimaan baru' }}</h2><p>Catat satu cage, simpan dan cetak, lalu lanjut cage berikutnya.</p></div>
-            @if($orderId)<x-filament::button color="gray" outlined wire:click="newReceipt">Penerimaan baru</x-filament::button>@endif
-        </div>
+        @if($orderId)
+            <div class="wms-inbound-work-heading"><span>{{ $this->currentOrder?->no }}</span><x-filament::button color="gray" outlined wire:click="newReceipt">Penerimaan baru</x-filament::button></div>
+        @endif
         @if($this->correctionCage)
             @php($selectedCage = $this->correctionCage)
             <section class="wms-inbound-correction" aria-label="Koreksi siklus cage">
@@ -29,9 +28,9 @@
             </section>
         @endif
         <p data-print-status role="status" wire:ignore></p>
-        <form wire:submit="save" class="wms-inbound-work-form">
-            {{ $this->form }}
-            <div class="wms-inbound-save"><span>Barcode dan lokasi tujuan akan tercetak pada label.</span><x-filament::button type="submit" wire:loading.attr="disabled" wire:target="save" icon="heroicon-o-printer">Simpan &amp; Cetak Label</x-filament::button></div>
+        <form wire:submit="save" class="wms-inbound-work-form" novalidate>
+            <div class="wms-intake-fields">{{ $this->form }}</div>
+            @include('filament.inbound.label-preview')
         </form>
         <div wire:ignore data-label-frame></div>
     </inbound-work>

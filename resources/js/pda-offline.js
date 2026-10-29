@@ -308,10 +308,11 @@ async function start(root) {
     await render();state();
     if('serviceWorker' in navigator) {
         try {
-            const installed=await navigator.serviceWorker.getRegistration(base);
+            const scope=new URL('../',base).href;
+            const installed=await navigator.serviceWorker.getRegistration(scope);
             ready=!!installed?.active;
             if(navigator.onLine) {
-                await navigator.serviceWorker.register(base+'sw.js',{scope:base});
+                await navigator.serviceWorker.register(base+'sw.js',{scope});
                 await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Persiapan offline belum selesai. Periksa koneksi lalu buka ulang Mode PDA.')),15000))]);
                 ready=true;
             }

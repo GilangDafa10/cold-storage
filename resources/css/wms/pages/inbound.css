@@ -24,6 +24,14 @@
 .wms-operational-data-note { color:var(--wms-muted); font-size:var(--wms-text-sm); line-height:1.6; }
 .wms-operational-links { display:flex; flex-direction:column; gap:8px; padding:12px 16px; min-width:150px; }
 .wms-operational-links a { color:var(--wms-brand); font-size:12px; text-decoration:underline; text-underline-offset:3px; }
+.wms-inbound-row-actions { display:flex; flex-wrap:nowrap; align-items:center; gap:8px; width:max-content; min-width:320px; padding:10px 12px; }
+body .wms-inbound-row-actions .fi-btn { flex:none; min-height:36px; padding:7px 10px; border:1px solid var(--wms-line); border-radius:10px; background:var(--wms-panel); color:var(--wms-brand); box-shadow:none; font-size:12px; line-height:20px; font-weight:500; text-decoration:none; white-space:nowrap; }
+body .wms-inbound-row-actions .fi-btn-icon { width:16px; height:16px; color:inherit; }
+body .wms-inbound-row-actions .fi-btn:hover:not(:disabled) { background:var(--wms-selected); }
+body .wms-inbound-row-actions .wms-inbound-row-primary { border-color:var(--wms-brand); background:var(--wms-brand); color:#fff; }
+body .wms-inbound-row-actions .wms-inbound-row-primary:hover { background:var(--wms-brand); filter:brightness(.94); }
+body .wms-inbound-row-actions .fi-btn:disabled { pointer-events:auto; cursor:not-allowed; opacity:1; border-color:var(--wms-line); background:var(--wms-surface-muted); color:var(--wms-muted); }
+@media(pointer:coarse) { body .wms-inbound-row-actions .fi-btn { min-height:44px; } }
 .wms-operational-data .fi-ta-content { overflow-x:auto; }
 .wms-operational-data .fi-ta-text-item { white-space:nowrap; }
 
@@ -45,3 +53,29 @@ body .fi-layout .fi-ta-row:hover .wms-data-id-cell { background:var(--wms-surfac
 .wms-operational-moves { display:grid; gap:16px; }
 .wms-operational-moves article { padding:16px; border:1px solid var(--wms-line); border-radius:var(--wms-radius-md); }
 .wms-operational-moves p { margin-top:8px; color:var(--wms-muted); font-size:var(--wms-text-sm); }
+
+/* One visible filter row for the inbound transaction list. */
+.wms-inbound-data-filters { display:grid; grid-template-columns:minmax(220px,1fr) minmax(160px,190px) minmax(150px,205px) 40px auto; align-items:center; gap:12px; padding:16px 20px; }
+.wms-inbound-data-filters > * { min-width:0; }
+body .wms-inbound-data-filters .fi-ta-search-field { width:100%; max-width:none; }
+body .wms-inbound-data-filters .fi-input-wrp { min-height:40px; border-radius:12px; }
+body .wms-inbound-data-filters :is(.fi-input,.fi-select-input,.fi-btn) { min-height:40px; font-size:13px; }
+body .wms-inbound-data-date .fi-input-wrp { position:relative; }
+body .wms-inbound-data-date .fi-input-wrp-suffix { position:absolute; inset-inline-end:0; top:0; bottom:0; border:0; pointer-events:none; }
+body .wms-inbound-data-date .fi-fo-date-time-picker-display-text-input { height:40px; padding-inline-end:44px; font-size:13px; }
+body .wms-inbound-data-filters .wms-inbound-data-reset { width:40px; height:40px; border:1px solid var(--wms-line); border-radius:12px; background:var(--wms-panel); }
+@media(max-width:1100px) {
+    .wms-inbound-data-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px auto; }
+    .wms-inbound-data-filters > .fi-ta-search-field { grid-column:1 / -1; }
+}
+@media(max-width:639px),(pointer:coarse) {
+    .wms-inbound-data-filters { gap:8px; padding:14px; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px auto; }
+    body .wms-inbound-data-filters :is(.fi-input-wrp,.fi-input,.fi-select-input,.fi-btn,.fi-fo-date-time-picker-display-text-input) { min-height:44px; }
+    body .wms-inbound-data-filters :is(.fi-input,.fi-select-input,.fi-fo-date-time-picker-display-text-input) { font-size:16px; }
+    body .wms-inbound-data-filters .wms-inbound-data-reset { width:44px; height:44px; }
+}
+@media(max-width:479px) {
+    .wms-inbound-data-filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+    .wms-inbound-data-filters > .fi-ta-search-field { grid-column:1 / -1; }
+    .wms-inbound-data-filters > .fi-dropdown:last-child { justify-self:end; }
+}

@@ -7,8 +7,20 @@ use App\Http\Controllers\InvoicePrintController;
 use App\Http\Controllers\LocationLabelController;
 use App\Http\Controllers\OutboundDeliveryNoteController;
 use App\Http\Controllers\PdaController;
+use App\Http\Controllers\RolePortalController;
+use App\Http\Controllers\SessionStatusController;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
+
+Route::prefix('cold-storage')->group(function () {
+    Route::get('/session-status', SessionStatusController::class)->name('session-status');
+    Route::get('/{portal}', [RolePortalController::class, 'show'])
+        ->whereIn('portal', ['supervisor', 'forklift', 'gate'])->name('role-portal');
+    Route::post('/{portal}/login', [RolePortalController::class, 'authenticate'])
+        ->whereIn('portal', ['supervisor', 'admin', 'forklift', 'gate'])->middleware('throttle:60,1')->name('role-portal.login');
+    Route::post('/{portal}/switch', [RolePortalController::class, 'switchAccount'])
+        ->whereIn('portal', ['supervisor', 'admin', 'forklift', 'gate'])->name('role-portal.switch');
+});
 
 Route::prefix('cold-storage/pda')->group(function () {
     Route::get('/login', [PdaController::class, 'login'])->name('pda.login');
@@ -181,5 +193,5 @@ foreach ([
     'inbound-overview' => '', 'putaway-overview' => '', 'outbound-overview' => '',
     'invoicing-overview' => '', 'master-data-overview' => '',
 ] as $oldSlug => $newSlug) {
-    Route::get("cold-storage/admin/{$oldSlug}", fn () => redirect($newSlug === '' ? 'cold-storage/admin' : "cold-storage/admin/{$newSlug}"));
+    Route::get("cold-storage/admin/{$oldSlug}", fn () => redirect($newSlug === '' ? 'cold-storage/admin/home' : "cold-storage/admin/{$newSlug}"));
 }

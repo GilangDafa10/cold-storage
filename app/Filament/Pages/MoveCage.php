@@ -43,7 +43,14 @@ class MoveCage extends Page
 
     public string $barcode = '';
 
+    #[Locked]
+    public int $suggestionLimit = 20;
+
+    #[Locked]
     public ?int $cageId = null;
+
+    #[Locked]
+    public ?string $resolvedBarcode = null;
 
     #[Locked]
     public ?int $sourceLocationId = null;
@@ -64,7 +71,124 @@ class MoveCage extends Page
     #[Computed]
     public function cage(): ?Cage
     {
-        return $this->cageId ? Cage::with(['cageAsset', 'location', 'product'])->find($this->cageId) : null;
+        return $this->cageId ? Cage::with(['cageAsset', 'location', 'product', 'customer'])->find($this->cageId) : null;
+    }
+
+    #[Computed]
+    public function cageSuggestions(): array
+    {
+        $prefix = trim($this->barcode);
+        if ($prefix === '' || $this->cageId !== null || mb_strlen($prefix) > 80) {
+            return [];
+        }
+        $cages = Cage::query()->select('cages.*')->join('cage_assets', 'cage_assets.id', '=', 'cages.cage_asset_id')
+            ->whereIn('cages.status', [CageStatus::STORED, CageStatus::PARTIAL])->whereNotNull('cages.location_id')
+            ->whereRaw('SUBSTR(LOWER(cage_assets.kode), 1, ?) = ?', [mb_strlen($prefix), mb_strtolower($prefix)])
+            ->with(['cageAsset', 'customer', 'product', 'location'])
+            ->withExists(['picks as has_open_pick' => fn ($query) => $query->whereNull('picked_at')])
+            ->orderBy('cage_assets.kode')->orderByDesc('cages.id')->limit($this->suggestionLimit + 1)->get();
+        $access = app(StackAccessibilityService::class);
+        $stacks = $access->buildStacks($cages);
+
+        return $cages->map(function (Cage $cage) use ($access, $stacks): array {
+            $top = $access->isTop($cage, $stacks);
+            $blocker = $top ? null : $access->blocker($cage, $stacks);
+
+            return [
+                'id' => $cage->id, 'code' => $cage->cageAsset->kode,
+                'customer' => $cage->customer?->nama,
+                'product' => $cage->product?->deskripsi ?? $cage->product?->kode,
+                'location' => $cage->location?->kode, 'level' => $cage->stack_position,
+                'selectable' => $top && ! $cage->has_open_pick,
+                'unavailable_reason' => ! $top ? ($blocker ? 'Tertutup '.$blocker->cage_id : 'Tidak di atas tumpukan') : ($cage->has_open_pick ? 'Sedang dialokasikan' : null),
+            ];
+        })->all();
+    }
+
+    public function selectSuggestedCage(int $id): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $suggestion = collect($this->cageSuggestions)->take($this->suggestionLimit)->firstWhere('id', $id);
+        if (! $suggestion || ! $suggestion['selectable']) {
+            $this->addError('barcode', $suggestion['unavailable_reason'] ?? 'Pilih cage dari hasil pencarian terbaru.');
+
+            return;
+        }
+        $this->barcode = $suggestion['code'];
+        $this->findCage();
+    }
+
+    public function loadMoreCageSuggestions(string $prefix): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if ($this->cageId !== null || trim($prefix) === '' || trim($this->barcode) !== trim($prefix)
+            || count($this->cageSuggestions) <= $this->suggestionLimit) {
+            return;
+        }
+        $this->suggestionLimit += 20;
+        unset($this->cageSuggestions);
+    }
+
+    #[Computed]
+    public function locationOptions(): Collection
+    {
+        return Location::whereNotNull('baris')->whereNotNull('kolom')
+            ->whereNotNull('chamber')->where('chamber', '!=', '')
+            ->withCount(['occupyingCages', 'pendingInboundCages'])
+            ->withMax('occupyingCages', 'stack_position')->naturalOrder()->get();
+    }
+
+    #[Computed]
+    public function selectedDestination(): ?Location
+    {
+        return $this->destinationId ? $this->locationOptions->firstWhere('id', $this->destinationId) : null;
+    }
+
+    public function chooseDestinationRoom(string $room): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if (! $this->locationOptions->contains(fn ($location) => (string) $location->chamber === $room)) {
+            $this->addError('destinationRoom', 'Kamar tidak ditemukan.');
+
+            return;
+        }
+        if ($this->destinationRoom === $room) {
+            return;
+        }
+        $this->destinationRoom = $room;
+        $this->updatedDestinationRoom();
+        unset($this->selectedDestination);
+    }
+
+    public function chooseDestination(int $id): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $location = $this->locationOptions->firstWhere('id', $id);
+        $committed = $location ? $location->occupying_cages_count + $location->pending_inbound_cages_count : 0;
+        if (! $location || $location->id === $this->sourceLocationId || $location->status === 'blocked' || $location->isFull($committed)) {
+            $this->addError('destinationId', 'Pilih petak yang tersedia dan berbeda dari lokasi asal.');
+
+            return;
+        }
+        $this->destinationRoom = (string) $location->chamber;
+        $this->destinationRow = sprintf('%02d', (int) $location->baris);
+        $this->destinationId = $location->id;
+        $this->resetValidation(['destinationRoom', 'destinationRow', 'destinationId']);
+        unset($this->selectedDestination, $this->destinationRows, $this->destinationColumns);
+    }
+
+    public function updatedBarcode(): void
+    {
+        $this->clearCageSelection();
+        unset($this->cageSuggestions);
+        $this->resetValidation();
+    }
+
+    private function clearCageSelection(): void
+    {
+        $this->reset('cageId', 'resolvedBarcode', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason', 'suggestionLimit');
+        unset($this->cageSuggestions);
+        unset($this->cage, $this->destinations, $this->destinationRooms, $this->destinationRows, $this->destinationColumns, $this->selectedDestination);
     }
 
     #[Computed]
@@ -105,6 +229,7 @@ class MoveCage extends Page
         $this->reset('destinationRow', 'destinationId');
         $this->resetValidation(['destinationRoom', 'destinationRow', 'destinationId']);
         unset($this->destinationRows, $this->destinationColumns);
+        unset($this->selectedDestination);
     }
 
     public function updatedDestinationRow(): void
@@ -112,6 +237,7 @@ class MoveCage extends Page
         $this->reset('destinationId');
         $this->resetValidation(['destinationRow', 'destinationId']);
         unset($this->destinationColumns);
+        unset($this->selectedDestination);
     }
 
     #[Computed]
@@ -185,8 +311,7 @@ class MoveCage extends Page
     public function findCage(): void
     {
         abort_unless(static::canAccess(), 403);
-        $this->reset('cageId', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason');
-        unset($this->cage, $this->destinations, $this->destinationRooms, $this->destinationRows, $this->destinationColumns);
+        $this->clearCageSelection();
         $this->resetValidation();
         $asset = app(CageLookupService::class)->findAsset(trim($this->barcode));
         $cage = $asset ? Cage::where('cage_asset_id', $asset->id)->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])->latest('id')->first() : null;
@@ -206,12 +331,20 @@ class MoveCage extends Page
             return;
         }
         $this->cageId = $cage->id;
+        $this->resolvedBarcode = trim($this->barcode);
         $this->sourceLocationId = $cage->location_id;
+        unset($this->cageSuggestions);
     }
 
     public function move(): void
     {
         abort_unless(static::canAccess(), 403);
+        if ($this->resolvedBarcode === null || trim($this->barcode) !== $this->resolvedBarcode) {
+            $this->clearCageSelection();
+            $this->addError('barcode', 'Scan atau cari cage kembali sebelum konfirmasi.');
+
+            return;
+        }
         $this->validate([
             'cageId' => 'required|integer', 'destinationRoom' => 'required|string',
             'destinationRow' => 'required|string', 'destinationId' => 'required|integer',
@@ -225,7 +358,9 @@ class MoveCage extends Page
             return;
         }
         app(FloorLocationService::class)->move(Cage::findOrFail($this->cageId), $destination, auth()->user(), $this->reason, $this->sourceLocationId);
-        $this->reset('barcode', 'cageId', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason');
+        $this->reset('barcode', 'resolvedBarcode', 'cageId', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason', 'suggestionLimit');
+        unset($this->cageSuggestions);
+        unset($this->locationOptions, $this->selectedDestination);
         unset($this->history, $this->historyTable, $this->historyActors, $this->destinations, $this->cage, $this->destinationRooms, $this->destinationRows, $this->destinationColumns);
         Notification::make()->success()->title('Cage berhasil dipindahkan')->send();
     }

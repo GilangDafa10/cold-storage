@@ -1,0 +1,25 @@
+<section class="wms-dispatch-tasks-panel" aria-label="Tugas Forklift" @if($orderId) wire:poll.15s @endif>
+    <div class="wms-dispatch-tasks-heading"><h2>4. Tugas Forklift</h2>@if($this->currentOrder)<x-filament::badge>{{ $this->currentOrder->picks->count() }} tugas</x-filament::badge>@endif</div>
+    @if($this->currentOrder)
+        @php($order = $this->currentOrder)
+        <p class="wms-dispatch-tasks-note">{{ $order->picks->whereNotNull('gateout_at')->count() }} dari {{ $order->picks->count() }} tugas sudah keluar · {{ ucfirst($order->status) }}</p>
+        @if($order->picks->isNotEmpty() && $order->picks->whereNull('gateout_at')->isEmpty() && $order->hasRemainingDemand())<p class="wms-outbound-notice">Aktual keluar belum memenuhi permintaan. Periksa jumlah, lalu simpan untuk menyiapkan sisanya.</p>@endif
+        <div class="wms-dispatch-tasks">
+            @forelse($order->picks as $pick)
+                <article class="wms-dispatch-task" wire:key="dispatch-task-{{ $pick->id }}">
+                    <div class="wms-outbound-heading"><strong>{{ $pick->cage?->cage_id }}</strong><x-filament::badge :color="$pick->gateout_at ? 'success' : ($pick->latestIssue && !$pick->latestIssue->resolved_at ? 'danger' : 'warning')">{{ $pick->gateout_at ? 'Sudah keluar' : ($pick->picked_at ? 'Perlu rekonsiliasi Admin' : ($pick->latestIssue && !$pick->latestIssue->resolved_at ? 'Kendala' : ($pick->pda_device_id ? 'Disiapkan di PDA' : 'Siap dimuat'))) }}</x-filament::badge></div>
+                    <p>{{ $pick->outboundLine?->product?->kode }} · {{ $pick->cage?->location?->kode ?? '—' }}</p>
+                    <dl><div><dt>Rencana</dt><dd>{{ $pick->plannedQuantity() }} {{ $pick->quantityUnit() }}@if(!$pick->isWeightOnly() && $pick->net_kg_rencana !== null)<small> · estimasi {{ $pick->net_kg_rencana }} kg</small>@endif</dd></div><div><dt>Aktual keluar</dt><dd>{{ $pick->gateout_at ? $pick->actualQuantity().' '.$pick->quantityUnit() : '—' }}@if($pick->gateout_at && !$pick->isWeightOnly() && $pick->net_kg_rencana !== null)<small> · {{ $pick->net_kg_keluar }} kg</small>@endif</dd></div><div><dt>Waktu keluar</dt><dd>{{ $pick->gateout_at?->format('d/m/Y H:i:s') ?? 'Belum keluar' }}</dd></div><div><dt>Operator</dt><dd>{{ $pick->gateoutBy?->name ?: '—' }}</dd></div></dl>
+                    @if(!$pick->isWeightOnly() && $pick->net_kg_rencana !== null && !$pick->picked_at)<p class="wms-outbound-note">Estimasi dari saldo berat cage. Jika ambil sebagian, timbang ulang sisanya untuk mencatat berat aktual.</p>@endif
+                    @if($pick->latestIssue && !$pick->latestIssue->resolved_at)<p class="wms-outbound-error">{{ $pick->latestIssue->reason }}</p>@endif
+                    @if(!$pick->picked_at)<div class="wms-outbound-actions">@if(!$pick->pda_device_id)<x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('handleIssue', {pick: {{ $pick->id }}})">Tangani tugas</x-filament::button>@elseif(auth()->user()->role===\App\UserRole::SUPERVISOR)<x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('releasePda', {pick: {{ $pick->id }}})">Lepaskan kunci PDA</x-filament::button>@endif</div>@endif
+                </article>
+            @empty
+                <p class="wms-outbound-empty">Belum ada tugas. Periksa permintaan lalu simpan.</p>
+            @endforelse
+        </div>
+    @else
+        <div class="wms-dispatch-allocation-note"><x-filament::icon icon="heroicon-o-list-bullet" /><div><strong>Alokasi otomatis</strong><p>Tugas dan lokasi cage muncul setelah outbound disimpan.</p></div></div>
+        <p class="wms-dispatch-tasks-note">Cage dipilih sesuai urutan FIFO/FEFO. Finalisasi muat dilakukan melalui Forklift → Pengambilan.</p>
+    @endif
+</section>

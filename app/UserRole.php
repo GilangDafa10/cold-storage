@@ -38,6 +38,26 @@ enum UserRole: string
         };
     }
 
+    public function portalSlug(): string
+    {
+        return match ($this) {
+            self::ADMIN => 'admin',
+            self::SUPERVISOR => 'supervisor',
+            self::FORKLIFT_DRIVER => 'forklift',
+            self::GATE_SECURITY => 'gate',
+        };
+    }
+
+    public function usesPin(): bool
+    {
+        return in_array($this, [self::FORKLIFT_DRIVER, self::GATE_SECURITY], true);
+    }
+
+    public function portalUrl(): string
+    {
+        return url('cold-storage/'.$this->portalSlug());
+    }
+
     /**
      * Layar "back office" biasa (Master Data selain User/Tarif, Inbound,
      * Outbound, Invoicing, Laporan, Dashboard) — semua KECUALI dua role
@@ -52,7 +72,7 @@ enum UserRole: string
     public function landingUrl(): string
     {
         return match ($this) {
-            self::FORKLIFT_DRIVER => route('pda.workspace'),
+            self::FORKLIFT_DRIVER => $this->portalUrl(),
             self::GATE_SECURITY => ScanGateOut::getUrl(),
             default => Dashboard::getUrl(),
         };

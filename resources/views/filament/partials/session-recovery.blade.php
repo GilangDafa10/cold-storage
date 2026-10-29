@@ -15,6 +15,16 @@
         font-size: 1rem;
         line-height: 1.5;
     }
+    #wms-session-expired {
+        position: static;
+        max-width: none;
+        margin: 0 0 1rem;
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+        box-shadow: none;
+    }
+    #wms-session-expired[data-state="recovered"] { border-color: #6EE7B7; background: #ECFDF5; color: #064E3B; }
+    #wms-session-expired [hidden] { display: none; }
     :is(#wms-session-expired,#wms-request-unavailable)[hidden] { display: none; }
     :is(#wms-session-expired,#wms-request-unavailable) .wms-session-content { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
     :is(#wms-session-expired,#wms-request-unavailable) p { flex: 1 1 20rem; }
@@ -34,11 +44,14 @@
     :is(#wms-session-expired,#wms-request-unavailable):focus-visible,
     :is(#wms-session-expired,#wms-request-unavailable) a:focus-visible { outline: 2px solid var(--wms-brand, #064635); outline-offset: 3px; }
 </style>
-<aside id="wms-session-expired" role="alert" aria-live="assertive" aria-atomic="true" tabindex="-1" hidden>
+<aside data-session-user="{{ auth()->id() }}" data-session-check-url="{{ route('session-status', absolute: false) }}" id="wms-session-expired" role="alert" aria-live="assertive" aria-atomic="true" tabindex="-1" hidden>
     <div class="wms-session-content">
-        <p>Sesi Anda telah berakhir. Masuk kembali untuk melanjutkan. Perubahan yang belum disimpan perlu diisi ulang. Permintaan ini tidak akan dikirim ulang otomatis.</p>
-        {{-- GET biasa: tidak memakai Livewire atau wire:navigate yang kedaluwarsa. --}}
-        <a href="{{ route('cold-storage.login', absolute: false) }}">Masuk kembali</a>
+        <p data-session-message>Sesi Anda telah berakhir. Masuk kembali di tab baru, lalu kembali ke halaman ini. Isian formulir tetap ada. Permintaan ini tidak akan dikirim ulang otomatis.</p>
+        {{-- Tab baru mempertahankan isian halaman asal. --}}
+        <a href="{{ auth()->user()?->role?->portalUrl() ?? route('cold-storage.login', absolute: false) }}" data-session-login target="_blank" rel="noopener">Masuk kembali</a>
+        <button type="button" data-session-retry hidden>Periksa sesi</button>
+        <button type="button" data-session-reload hidden>Muat ulang</button>
+        <button type="button" data-session-dismiss hidden>Tutup</button>
     </div>
 </aside>
 <aside id="wms-request-unavailable" role="alert" aria-live="assertive" hidden>

@@ -44,7 +44,7 @@ class RoomMap extends Page
 
     public static function getNavigationUrl(): string
     {
-        return auth()->user()?->role?->canAccessBackOffice() ? CageResource::getUrl('index') : static::getUrl();
+        return static::getUrl();
     }
 
     public string $room = '';

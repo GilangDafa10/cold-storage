@@ -6,6 +6,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use App\Http\Middleware\RedirectRecordPagesToDrawers;
+use App\Http\Middleware\RolePortalEntry;
 use App\Http\Middleware\TrackUserActivity;
 use App\UserRole;
 use Filament\Enums\ThemeMode;
@@ -218,6 +219,7 @@ class AdminPanelProvider extends PanelProvider
                 StartSession::class,
                 AuthenticateSession::class,
                 ShareErrorsFromSession::class,
+                RolePortalEntry::class,
                 VerifyCsrfToken::class,
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,

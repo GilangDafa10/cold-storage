@@ -150,7 +150,7 @@ class CageResourceTest extends TestCase
         $old = $this->makeCage(['cage_asset_id' => $stored->cage_asset_id, 'status' => CageStatus::OUT, 'jumlah_dus_sisa' => 0, 'net_kg' => 0]);
 
         $page = Livewire::test(ListCages::class)->assertSet('activeTab', 'active')
-            ->assertSee('Daftar Cage')->assertSee('Stok Aktif')->assertSee('Semua Riwayat')->assertSee('Peta Kamar')->assertSee('Pindah Lokasi')
+            ->assertSee('Detail Cage')->assertSee('Stok Aktif')->assertSee('Semua Riwayat')->assertSee('Peta Kamar')->assertSee('Pindah Lokasi')
             ->assertCanSeeTableRecords([$stored, $partial, $picked])->assertCanNotSeeTableRecords([$pending, $old]);
         $this->assertSame(3, $page->instance()->getTabs()['active']->getBadge());
         $page->set('activeTab', 'all')->assertCanSeeTableRecords([$stored, $partial, $picked, $pending, $old])
@@ -160,11 +160,12 @@ class CageResourceTest extends TestCase
         $this->assertNull($stored->fresh()->jumlah_dus_sisa);
     }
 
-    public function test_warehouse_menu_opens_cage_list_for_backoffice_and_map_for_forklift(): void
+    public function test_warehouse_menu_opens_map_with_reordered_tabs_and_preserves_role_access(): void
     {
         foreach (['admin', 'supervisor'] as $role) {
             $this->actingAs(User::factory()->{$role}()->create());
-            $this->assertSame(CageResource::getUrl('index'), RoomMap::getNavigationUrl());
+            $this->assertSame(RoomMap::getUrl(), RoomMap::getNavigationUrl());
+            $this->get(RoomMap::getUrl())->assertOk()->assertSeeInOrder(['Peta Kamar', 'Pindah Lokasi', 'Detail Cage']);
             $this->get(CageResource::getUrl('index'))->assertOk()->assertSee('data-testid="warehouse-tabs"', false);
         }
         $this->actingAs(User::factory()->forkliftDriver()->create());

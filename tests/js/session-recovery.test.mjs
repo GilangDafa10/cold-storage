@@ -81,3 +81,84 @@ test('a subsequent successful request clears the temporary gateway notice', () =
     f.emit('livewire:navigated');
     assert.equal(f.unavailable.hidden, true);
 });
+
+function recoveryFixture(fetcher) {
+    const f = fixture();
+    const meta = { value: 'stale', setAttribute(name, value) { assert.equal(name, 'content'); this.value = value; } };
+    const script = { value: 'stale', setAttribute(name, value) { assert.equal(name, 'data-csrf'); this.value = value; } };
+    f.banner().dataset = { sessionUser: '12', sessionCheckUrl: '/cold-storage/session-status' };
+    f.win.document.querySelector = (selector) => selector === 'meta[name="csrf-token"]' ? meta : null;
+    f.win.document.querySelectorAll = () => [script];
+    f.win.livewireScriptConfig = { csrf: 'stale' };
+    const windowListeners = new Map();
+    f.win.addEventListener = (name, handler) => windowListeners.set(name, handler);
+    const calls = [];
+    f.win.fetch = (url, options) => {
+        calls.push({ url, options });
+        assert.equal(url, '/cold-storage/session-status');
+        assert.equal(options.method, 'GET');
+        assert.equal(options.credentials, 'same-origin');
+        assert.equal(options.cache, 'no-store');
+        return fetcher();
+    };
+    return { ...f, calls, meta, script, focus: () => windowListeners.get('focus')() };
+}
+const activeSession = (id = 12) => ({ ok: true, status: 200, async json() { return { authenticated: true, user_id: id, csrf_token: 'fresh-token' }; } });
+
+test('stale token with same active account refreshes token without replay or reload', async () => {
+    const f = recoveryFixture(async () => activeSession());
+    const state = installSessionRecovery(f.win);
+    assert.equal(f.fail(419), 1);
+    await state.pending;
+    assert.equal(state.mode, 'recovered');
+    assert.equal(state.expired, false);
+    assert.equal(f.meta.value, 'fresh-token');
+    assert.equal(f.script.value, 'fresh-token');
+    assert.equal(f.win.livewireScriptConfig.csrf, 'fresh-token');
+    assert.equal(f.calls.length, 1);
+    f.hooks[0]({ fail() {}, succeed(callback) { callback(); } });
+    assert.equal(f.banner().hidden, true);
+});
+test('different login account never updates token or replays the old form', async () => {
+    const f = recoveryFixture(async () => activeSession(99));
+    const state = installSessionRecovery(f.win); f.fail(419); await state.pending;
+    assert.equal(state.mode, 'changed');
+    assert.equal(f.meta.value, 'stale');
+    assert.equal(f.script.value, 'stale');
+    f.focus(); assert.equal(f.calls.length, 1);
+});
+test('guest session offers login and rechecks on return from login tab', async () => {
+    let loggedIn = false;
+    const f = recoveryFixture(async () => loggedIn ? activeSession() : { ok: false, status: 401 });
+    const state = installSessionRecovery(f.win); f.fail(419); await state.pending;
+    assert.equal(state.mode, 'expired'); assert.equal(state.expired, true);
+    loggedIn = true; f.focus(); await state.pending;
+    assert.equal(state.mode, 'recovered'); assert.equal(f.calls.length, 2);
+});
+test('concurrent failures share one read-only session inspection', async () => {
+    let resolve;
+    const f = recoveryFixture(() => new Promise((r) => { resolve = r; }));
+    const state = installSessionRecovery(f.win);
+    f.fail(419); f.fail(419); f.focus();
+    assert.equal(f.calls.length, 1);
+    resolve(activeSession()); await state.pending;
+    assert.equal(state.mode, 'recovered');
+});
+test('network or invalid session response does not claim the account is logged out', async () => {
+    for (const fetcher of [async () => { throw new Error('offline'); }, async () => ({ ok: false, status: 503 }), async () => ({ ok: true, status: 200, json: async () => ({}) })]) {
+        const f = recoveryFixture(fetcher);
+        const state = installSessionRecovery(f.win); f.fail(419); await state.pending;
+        assert.equal(state.mode, 'unverified'); assert.equal(f.meta.value, 'stale');
+    }
+});
+
+test('server release mismatch requests explicit reload without a false logout or token probe', () => {
+    const f = fixture(); const state = installSessionRecovery(f.win);
+    f.hooks[0]({
+        respond(callback) { callback({ response: { headers: new Map([['X-WMS-Recovery', 'reload']]) } }); },
+        fail(callback) { callback({ status: 419, preventDefault() {} }); },
+    });
+    assert.equal(state.mode, 'updated');
+    assert.equal(state.expired, false);
+    assert.equal(f.banner().hidden, false);
+});

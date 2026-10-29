@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Filament\Pages\Auth\Login;
 use App\Models\User;
 use App\Session\PdaDatabaseSessionHandler;
+use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -133,7 +134,7 @@ class PdaSessionTest extends TestCase
         $this->get('/cold-storage/pda/password')->assertRedirect(route('cold-storage.login'))
             ->assertSessionHas('url.intended', route('pda.workspace'));
         Livewire::test(Login::class)->fillForm(['username' => $user->username, 'password' => 'shift-password'])
-            ->call('authenticate')->assertHasNoFormErrors()->assertRedirect(route('pda.workspace'));
+            ->call('authenticate')->assertHasNoFormErrors()->assertRedirect(UserRole::FORKLIFT_DRIVER->portalUrl());
         $this->assertAuthenticatedAs($user);
         $this->assertSame(960, config('session.lifetime'));
     }

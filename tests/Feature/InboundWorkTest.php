@@ -60,6 +60,62 @@ class InboundWorkTest extends TestCase
             'stock_status' => 'Normal', 'planned_location_id' => $this->destination->id], $extra);
     }
 
+    public function test_location_selectors_follow_real_room_row_and_cell_without_changing_stock(): void
+    {
+        $second = Location::create(['kode' => '2-03-02', 'chamber' => '2', 'baris' => '03', 'kolom' => 2, 'kapasitas' => 2, 'status' => 'normal']);
+        $third = Location::create(['kode' => '2-04-01', 'chamber' => '2', 'baris' => '04', 'kolom' => 1, 'kapasitas' => 2, 'status' => 'normal']);
+        $page = Livewire::test(InboundWork::class)->fillForm(['customer_id' => $this->customer->id, 'product_id' => $this->product->id])
+            ->call('suggestDestination')->assertSet('destinationRoom', '1')->assertSet('destinationRow', '01')
+            ->assertSee('inbound-inline-location')->assertSee('inbound-label-preview')->assertDontSee('<inbound-location-picker', false)
+            ->set('destinationRoom', '2')->assertSet('destinationRow', '03')->assertSet('data.planned_location_id', $second->id)
+            ->set('destinationRow', '04')->assertSet('data.planned_location_id', $third->id)
+            ->set('destinationRow', '99')->assertSet('data.planned_location_id', null)
+            ->call('suggestDestination')->assertSet('data.planned_location_id', $this->destination->id);
+        $page->call('browseDestinationRoom', '2')->assertSet('destinationRoom', '2')
+            ->assertSet('destinationRow', null)->assertSet('data.planned_location_id', null)
+            ->assertSee('inbound-location-grid')->assertSee('Belum dipilih')
+            ->call('chooseLocation', $third->id)->assertSet('data.planned_location_id', $third->id)->assertSet('destinationRow', '04')
+            ->call('browseDestinationRoom', '2')->assertSet('data.planned_location_id', $third->id)
+            ->call('browseDestinationRoom', '999')->assertHasErrors(['data.planned_location_id'])
+            ->assertSet('data.planned_location_id', $third->id)
+            ->call('chooseLocation', $second->id)->assertHasNoErrors(['data.planned_location_id'])
+            ->assertSet('data.planned_location_id', $second->id);
+        $this->assertDatabaseCount('cages', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_location_selectors_skip_pending_reservations_and_reject_blocked_cells(): void
+    {
+        $this->destination->update(['kapasitas' => 1]);
+        app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
+        $blocked = Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 2, 'status' => 'blocked']);
+        $free = Location::create(['kode' => '1-01-03', 'chamber' => '1', 'baris' => '01', 'kolom' => 3, 'kapasitas' => 2, 'status' => 'normal']);
+        Livewire::test(InboundWork::class)->set('destinationRoom', '1')->assertSet('data.planned_location_id', $free->id)
+            ->call('chooseLocation', $this->destination->id)->assertHasErrors(['data.planned_location_id'])
+            ->call('chooseLocation', $blocked->id)->assertHasErrors(['data.planned_location_id']);
+        $this->assertDatabaseCount('cages', 1);
+    }
+
+    public function test_restored_draft_keeps_location_selectors_in_sync(): void
+    {
+        $other = Location::create(['kode' => '2-05-03', 'chamber' => '2', 'baris' => '05', 'kolom' => 3, 'kapasitas' => 2, 'status' => 'normal']);
+        Livewire::test(InboundWork::class)->call('chooseLocation', $other->id);
+        Livewire::test(InboundWork::class)->assertSet('destinationRoom', '2')->assertSet('destinationRow', '05')->assertSet('data.planned_location_id', $other->id);
+    }
+
+    public function test_preview_uses_real_asset_owner_product_tare_and_planned_location(): void
+    {
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data());
+        $preview = $page->instance()->labelPreview;
+        $this->assertSame('W-0001', $preview['cage']);
+        $this->assertSame($this->customer->nama, $preview['customer']);
+        $this->assertStringContainsString($this->product->kode, $preview['product']);
+        $this->assertSame(20.0, $preview['tare']);
+        $this->assertSame($this->destination->kode, $preview['location']);
+        $this->assertStringStartsWith('data:image/svg+xml;base64,', $preview['barcode']);
+        $this->assertDatabaseCount('cages', 0);
+    }
+
     public function test_save_creates_order_cage_and_destination_without_claiming_physical_placement(): void
     {
         $data = $this->data();
@@ -249,7 +305,7 @@ class InboundWorkTest extends TestCase
     public function test_reprint_from_existing_cage_drawer_retains_inbound_destination(): void
     {
         $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
-        Livewire::test(ListCages::class)
+        Livewire::test(ListCages::class)->set('activeTab', 'all')
             ->mountTableAction('cetakLabel', $cage)->assertSee('1-01-01')->assertSee('Lokasi tujuan')
             ->assertSee(route('inbound-cages.label', ['cage' => $cage, 'download' => 1]), false);
         $this->assertSame(1, StockMovement::count());

@@ -29,7 +29,7 @@ class FrontendAssetsTest extends TestCase
 
     public function test_driver_and_login_keep_the_same_asset_pipeline(): void
     {
-        $this->assertOnePanelStylesheet($this->get('/cold-storage/admin/login')->assertOk()->getContent());
+        $this->assertOnePanelStylesheet($this->get('/cold-storage/login')->assertOk()->getContent());
 
         $this->actingAs(User::factory()->forkliftDriver()->create());
         $this->assertOnePanelStylesheet($this->get(ScanPutaway::getUrl())->assertOk()->getContent());

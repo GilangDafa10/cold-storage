@@ -117,7 +117,7 @@ class AdminDashboardWidgetsTest extends TestCase
         );
         $this->assertSame(['default' => 1, 'lg' => 2], $dashboard->getColumns());
 
-        $this->get('/cold-storage/admin')->assertOk()->assertSeeInOrder([
+        $this->get('/cold-storage/admin/home')->assertOk()->assertSeeInOrder([
             'wms-dashboard-summary',
             'wms-dashboard-attention',
             'wms-dashboard-operations',

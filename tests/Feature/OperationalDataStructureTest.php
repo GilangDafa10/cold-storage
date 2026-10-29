@@ -7,8 +7,10 @@ use App\Filament\Pages\InboundData;
 use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\LaporanMovementLog;
 use App\Filament\Pages\OutboundData;
+use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\WarehouseStock;
 use App\Filament\Resources\CageResource;
+use App\Filament\Support\OperationalDataTable;
 use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -23,6 +25,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\OperationalDataQuery;
+use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -126,7 +129,7 @@ class OperationalDataStructureTest extends TestCase
         $otherRow = OperationalDataQuery::inbound()->where('cage_id', $other->id)->sole();
         $page = Livewire::test(InboundData::class)->searchTable($cage->cage_id)
             ->assertCanSeeTableRecords([$row])->assertCanNotSeeTableRecords([$otherRow])
-            ->call('exportCsv')->assertFileDownloaded();
+            ->callAction('exportCsv')->assertFileDownloaded();
         $csv = base64_decode($page->effects['download']['content']);
         $this->assertStringContainsString($cage->cage_id, $csv);
         $this->assertStringNotContainsString($other->cage_id, $csv);
@@ -141,6 +144,147 @@ class OperationalDataStructureTest extends TestCase
         $this->assertSame($recent->id, (int) $page->instance()->getTableRecords()->first()->cage_id);
         $page->filterTable('sort', 'oldest');
         $this->assertSame($older->id, (int) $page->instance()->getTableRecords()->first()->cage_id);
+    }
+
+    public function test_inbound_toolbar_combines_status_date_search_and_export_then_resets_every_filter(): void
+    {
+        $recent = $this->cage(['status' => CageStatus::PENDING]);
+        $old = $this->cage(['status' => CageStatus::PENDING, 'document_date' => today()->subDays(10)]);
+        $stored = $this->cage();
+        $rows = OperationalDataQuery::inbound()->get();
+        $recentRow = $rows->firstWhere('cage_id', $recent->id);
+        $otherRows = $rows->whereIn('cage_id', [$old->id, $stored->id]);
+
+        $page = Livewire::test(InboundData::class)
+            ->filterTable('cage_status', CageStatus::PENDING->value)
+            ->filterTable('date', ['value' => today()->format('Y-m-d H:i:s')])
+            ->assertCanSeeTableRecords([$recentRow])
+            ->assertCanNotSeeTableRecords($otherRows)
+            ->searchTable($recent->cage_id)
+            ->callAction('exportCsv')->assertFileDownloaded();
+        $csv = base64_decode($page->effects['download']['content']);
+        $this->assertStringContainsString($recent->cage_id, $csv);
+        $this->assertStringNotContainsString($old->cage_id, $csv);
+        $this->assertStringNotContainsString($stored->cage_id, $csv);
+
+        $page->call('removeTableFilters')
+            ->assertSet('tableSearch', '')
+            ->assertCanSeeTableRecords($rows)
+            ->filterTable('cage_status', CageStatus::PENDING->value)
+            ->filterTable('date', ['value' => today()->subDays(10)->toDateString()])
+            ->assertCanSeeTableRecords([$rows->firstWhere('cage_id', $old->id)])
+            ->assertCanNotSeeTableRecords([$recentRow, $rows->firstWhere('cage_id', $stored->id)]);
+    }
+
+    public function test_inbound_order_status_tabs_count_orders_once_filter_export_and_reset(): void
+    {
+        $pending = $this->cage(['status' => CageStatus::PENDING]);
+        $sameOrder = $this->cage();
+        $emptyOrder = $sameOrder->inbound_id;
+        $sameOrder->update(['inbound_id' => $pending->inbound_id]);
+        $completed = $this->cage();
+        InboundOrder::whereKey($emptyOrder)->update(['status' => 'draft']);
+        InboundOrder::whereKey($pending->inbound_id)->update(['status' => 'proses']);
+        InboundOrder::whereKey($completed->inbound_id)->update(['status' => 'selesai']);
+        $rows = OperationalDataQuery::inbound()->get();
+        $processing = $rows->where('order_status', 'proses');
+        $other = $rows->where('order_status', '!=', 'proses');
+
+        $page = Livewire::test(InboundData::class);
+        $this->assertSame(['all' => 3, 'draft' => 1, 'proses' => 1, 'selesai' => 1], $page->instance()->orderStatusCounts);
+        $page->assertCanSeeTableRecords($rows)->call('gotoPage', 2)
+            ->call('selectOrderStatus', 'proses')->assertSet('paginators.page', 1)
+            ->assertCanSeeTableRecords($processing)->assertCanNotSeeTableRecords($other)
+            ->callAction('exportCsv')->assertFileDownloaded();
+        $csv = base64_decode($page->effects['download']['content']);
+        $this->assertStringContainsString($pending->cage_id, $csv);
+        $this->assertStringContainsString($sameOrder->cage_id, $csv);
+        $this->assertStringNotContainsString($completed->cage_id, $csv);
+
+        $page->filterTable('cage_status', CageStatus::STORED->value)
+            ->assertCanSeeTableRecords($processing->where('cage_id', $sameOrder->id))
+            ->assertCanNotSeeTableRecords($processing->where('cage_id', $pending->id));
+        $page->call('removeTableFilters')->assertSet('tableFilters.order_status.value', null)
+            ->assertCanSeeTableRecords($rows)
+            ->call('selectOrderStatus', 'draft')->assertCanSeeTableRecords($rows->where('order_status', 'draft'))
+            ->assertCanNotSeeTableRecords($rows->where('order_status', '!=', 'draft'))
+            ->call('selectOrderStatus', 'selesai')->assertCanSeeTableRecords($rows->where('order_status', 'selesai'))
+            ->assertCanNotSeeTableRecords($rows->where('order_status', '!=', 'selesai'))
+            ->call('selectOrderStatus', 'all')->assertCanSeeTableRecords($rows);
+    }
+
+    public function test_outbound_tabs_count_orders_once_and_combine_task_date_search_export_and_reset(): void
+    {
+        $draft = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
+        $processing = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today(), 'status' => 'proses']);
+        $completed = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()->subDay(), 'status' => 'selesai']);
+        $line = $processing->lines()->create(['product_id' => $this->product->id, 'qty_diminta' => 4, 'uom' => 'dus']);
+        foreach ([false, true] as $exited) {
+            $cage = $this->cage();
+            $processing->picks()->create(['outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 2,
+                'picked_at' => $exited ? now() : null, 'gateout_at' => $exited ? now() : null]);
+        }
+        $rows = OperationalDataQuery::outbound()->get();
+        $ready = $rows->where('task_status', 'Siap dimuat');
+        $page = Livewire::test(OutboundData::class);
+        $this->assertSame(['all' => 3, 'draft' => 1, 'proses' => 1, 'selesai' => 1], $page->instance()->orderStatusCounts);
+        $page->assertCanSeeTableRecords($rows)->call('gotoPage', 2)
+            ->call('selectOrderStatus', 'proses')->assertSet('paginators.page', 1)
+            ->assertCanSeeTableRecords($rows->where('order_id', $processing->id))
+            ->assertCanNotSeeTableRecords($rows->where('order_id', '!=', $processing->id))
+            ->filterTable('task_status', 'Siap dimuat')
+            ->filterTable('date', ['value' => today()->format('Y-m-d H:i:s')])
+            ->searchTable($processing->no)
+            ->assertCanSeeTableRecords($ready)->assertCanNotSeeTableRecords($rows->where('task_status', '!=', 'Siap dimuat'))
+            ->callAction('exportCsv')->assertFileDownloaded();
+        $csv = base64_decode($page->effects['download']['content']);
+        $this->assertStringContainsString($ready->sole()->cage_code, $csv);
+        $this->assertStringNotContainsString($rows->firstWhere('task_status', 'Sudah keluar')->cage_code, $csv);
+        $this->assertStringNotContainsString($draft->no, $csv);
+        $this->assertStringContainsString('Satuan Permintaan', $csv);
+
+        $page->call('removeTableFilters')->assertSet('tableSearch', '')
+            ->assertSet('tableFilters.order_status.value', null)->assertCanSeeTableRecords($rows)
+            ->call('selectOrderStatus', 'draft')->assertCanSeeTableRecords($rows->where('order_id', $draft->id))
+            ->assertCanNotSeeTableRecords($rows->where('order_id', '!=', $draft->id))
+            ->call('selectOrderStatus', 'selesai')
+            ->filterTable('date', ['value' => today()->toDateString()])->assertCountTableRecords(0)
+            ->filterTable('date', ['value' => today()->subDay()->toDateString()])
+            ->assertCanSeeTableRecords($rows->where('order_id', $completed->id))
+            ->call('selectOrderStatus', 'all')->call('removeTableFilters')->assertCanSeeTableRecords($rows);
+    }
+
+    public function test_outbound_columns_start_visible_and_keep_user_choices_separate_from_inbound(): void
+    {
+        $page = Livewire::test(OutboundData::class);
+        $columns = $page->get('toggledTableColumns');
+        $this->assertCount(count(OperationalDataTable::fields('outbound')), $columns);
+        $this->assertNotContains(false, $columns);
+        $this->assertSame('Aksi', $page->instance()->getTable()->getColumn('documents')->getLabel());
+        $this->assertTrue($page->instance()->getTable()->getColumn('documents')->isClickDisabled());
+        $this->assertFalse($page->instance()->getTable()->isFilterable());
+        $this->assertTrue($page->instance()->getTable()->areGroupingSettingsHidden());
+        $this->assertCount(0, $page->instance()->getTable()->getHeaderActions());
+        $page->set('toggledTableColumns.lot_no', false);
+        Livewire::test(OutboundData::class)->assertSet('toggledTableColumns.lot_no', false);
+        Livewire::test(InboundData::class)->assertSet('toggledTableColumns.lot_no', true);
+    }
+
+    public function test_outbound_row_buttons_keep_work_and_delivery_note_destinations_for_admin_and_supervisor(): void
+    {
+        $draft = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
+        $completed = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today(), 'status' => 'selesai']);
+        foreach ([UserRole::ADMIN, UserRole::SUPERVISOR] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]));
+            Livewire::test(OutboundData::class)->assertSee('Status tugas')->assertSee('Status order outbound')
+                ->assertSee('Lanjut')->assertSee('Koreksi')->assertSee('Surat Jalan')
+                ->assertSee(OutboundWork::getUrl(['order' => $draft->id]), false)
+                ->assertSee(OutboundWork::getUrl(['order' => $completed->id]), false)
+                ->assertSee(route('outbound-orders.delivery-note', $completed->id), false)
+                ->assertDontSee('Lanjut / Koreksi')
+                ->assertDontSee('Satu baris per SKU/pengambilan.');
+        }
+        Livewire::test(OutboundData::class)->call('selectOrderStatus', 'invalid')->assertStatus(422);
     }
 
     public function test_historical_pick_location_does_not_follow_later_moves_of_remaining_stock(): void
@@ -202,8 +346,8 @@ class OperationalDataStructureTest extends TestCase
     {
         $cage = $this->cage();
         $this->assertFalse(CageResource::shouldRegisterNavigation());
-        $this->get(CageResource::getUrl('index'))->assertOk()->assertSee('Daftar Cage');
-        $this->followingRedirects()->get(CageResource::getUrl('view', ['record' => $cage]))->assertOk()->assertSee('Daftar Cage');
+        $this->get(CageResource::getUrl('index'))->assertOk()->assertSee('Detail Cage');
+        $this->followingRedirects()->get(CageResource::getUrl('view', ['record' => $cage]))->assertOk()->assertSee('Detail Cage');
         $groups = collect(filament()->getNavigation())->map(fn ($group) => $group->getLabel());
         $this->assertNotContains('Cage', $groups);
     }

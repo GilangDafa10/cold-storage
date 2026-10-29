@@ -1,9 +1,10 @@
 const ASSETS = __PDA_ASSETS__;
 const CACHE = 'kent-pda-__PDA_VERSION__';
 const SHELL = ASSETS[0];
+const isShell = url => ['/cold-storage/forklift', '/cold-storage/pda/workspace'].includes(new URL(url).pathname);
 function canCache(url, response) {
     return response.ok && !response.redirected
-        && (url !== SHELL || response.headers.get('X-PDA-Shell') === 'forklift');
+        && (!isShell(url) || response.headers.get('X-PDA-Shell') === 'forklift');
 }
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE).then(async cache => {

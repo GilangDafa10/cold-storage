@@ -10,7 +10,7 @@ class LogoutResponse extends BaseLogoutResponse
 {
     public function toResponse($request): RedirectResponse|Redirector
     {
-        // Keep the native logout/session invalidation and use the public login URL.
-        return redirect()->route('cold-storage.login');
+        // Keep native session invalidation and return to the departing account's portal.
+        return redirect($request->attributes->get('logout_portal', route('cold-storage.login')));
     }
 }

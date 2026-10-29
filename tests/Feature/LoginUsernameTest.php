@@ -105,7 +105,7 @@ class LoginUsernameTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
 
         Livewire::test(CreateUser::class)
-            ->fillForm(['name' => 'Tanpa Email', 'username' => 'Tanpa.Email', 'role' => UserRole::GATE_SECURITY->value, 'password' => 'rahasia123'])
+            ->fillForm(['name' => 'Tanpa Email', 'username' => 'Tanpa.Email', 'role' => UserRole::GATE_SECURITY->value, 'password' => 'rahasia123', 'pda_pin' => '123456'])
             ->call('create')
             ->assertHasNoFormErrors();
 

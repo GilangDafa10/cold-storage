@@ -159,3 +159,26 @@ test('loading dock events preserve scanned identity, finalization mode and quant
  assert.throws(()=>makeEvent(task,4,80,'pda',clock,()=> 'wrong','WRONG'),/Barcode/);
  assert.equal(makeEvent({...task,finalization:'pick_only'},4,80,'pda',clock).operation,undefined);
 });
+
+test('canonical forklift portal caches its workspace but never its login or switch-account form', async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const shell='https://warehouse.example/cold-storage/forklift', handlers=new Map(), writes=[];
+ let current={ok:true,headers:new Headers({'X-PDA-Shell':'forklift'}),clone(){return this;}};
+ const worker=readFileSync(new URL('../../resources/js/pda-worker.js',import.meta.url),'utf8')
+  .replace('__PDA_ASSETS__',JSON.stringify([shell])).replace('__PDA_VERSION__','test');
+ runInNewContext(worker,{URL,self:{addEventListener:(name,handler)=>handlers.set(name,handler)},
+  fetch:async()=>current,caches:{open:async()=>({put:async(url,response)=>writes.push({url,response})})}});
+ let response, writesDone;
+ const request=()=>handlers.get('fetch')({request:{method:'GET',url:shell},respondWith:p=>{response=p;},waitUntil:p=>{writesDone=p;}});
+ request();await response;await writesDone;
+ assert.equal(writes.length,1);
+ current={ok:true,headers:new Headers(),clone(){return this;}};
+ request();assert.equal(await response,current);
+ assert.equal(writes.length,1,'login/switch HTML must not replace the offline workspace');
+ for(const path of ['/cold-storage/gate','/cold-storage/supervisor','/cold-storage/admin','/cold-storage/forklift/login']){
+  let intercepted=false;
+  handlers.get('fetch')({request:{method:'GET',url:'https://warehouse.example'+path},respondWith:()=>{intercepted=true;}});
+  assert.equal(intercepted,false);
+ }
+});

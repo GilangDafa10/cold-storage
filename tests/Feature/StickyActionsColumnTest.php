@@ -33,7 +33,7 @@ class StickyActionsColumnTest extends TestCase
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
-        $html = $this->get('/cold-storage/admin')->assertOk()->getContent();
+        $html = $this->get('/cold-storage/admin/home')->assertOk()->getContent();
 
         $this->assertStringContainsString('build/assets/admin-', $html);
         $css = $this->compiledPanelCss();

@@ -409,7 +409,7 @@ class InvoiceGenerationService
             $typeId = $this->effectivePricingTypeId($cage);
 
             if ($typeId === null) {
-                $this->warnings[] = "Cage {$cage->cage_id} ({$customer->kode}) belum punya pricing type — tidak ditagih. Pilih di Daftar Cage / atur default customer.";
+                $this->warnings[] = "Cage {$cage->cage_id} ({$customer->kode}) belum punya pricing type — tidak ditagih. Pilih di Detail Cage / atur default customer.";
 
                 continue;
             }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\InboundData;
 use App\Filament\Pages\InboundHub;
 use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\MoveCage;
@@ -55,7 +56,7 @@ class InboundNavigationTest extends TestCase
 
         foreach ([ListInboundOrders::class, InboundWork::class] as $page) {
             Livewire::test($page)
-                ->assertSee('Kerja')->assertSee('Data')
+                ->assertSee('Proses')->assertSee('Daftar Transaksi')
                 ->assertDontSee('Konfirmasi Peletakan')
                 ->assertDontSee('Daftar Cage')
                 ->assertDontSee('data-testid="warehouse-tabs"', false);
@@ -72,13 +73,13 @@ class InboundNavigationTest extends TestCase
             ->assertDontSee('Daftar Cage');
     }
 
-    public function test_orders_remain_grouped_while_cage_and_warehouse_have_their_own_menus(): void
+    public function test_orders_remain_grouped_while_cage_is_listed_under_warehouse(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
         $this->assertFalse(InboundOrderResource::shouldRegisterNavigation());
         $this->assertFalse(ScanPutaway::shouldRegisterNavigation());
-        $this->assertTrue(CageResource::shouldRegisterNavigation());
+        $this->assertFalse(CageResource::shouldRegisterNavigation());
         $this->assertTrue(RoomMap::shouldRegisterNavigation());
 
         $this->get(InboundOrderResource::getUrl('index'))->assertOk();
@@ -102,7 +103,7 @@ class InboundNavigationTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => $role]));
         $urls = [
             'work' => InboundWork::getUrl(),
-            'orders' => InboundOrderResource::getUrl('index'),
+            'orders' => InboundData::getUrl(),
         ];
 
         $response = $this->get($urls[$active])->assertOk();
@@ -148,14 +149,13 @@ class InboundNavigationTest extends TestCase
     {
         $this->actingAs(User::factory()->create(['role' => $role]));
         $groups = collect(filament()->getNavigation())->keyBy(fn ($group) => $group->getLabel());
-        $this->assertSame($cage, $groups->has('Cage'));
+        $this->assertFalse($groups->has('Cage'));
         $this->assertSame($warehouse, $groups->has('Warehouse'));
         if ($cage) {
-            $this->assertSame(CageResource::getUrl('index'), Collection::make($groups['Cage']->getItems())->first()->getUrl());
             $this->get(CageResource::getUrl('index'))->assertOk()->assertDontSee('data-testid="inbound-tabs"', false);
         }
         if ($warehouse) {
-            $urls = [RoomMap::getUrl(), MoveCage::getUrl()];
+            $urls = $cage ? [CageResource::getUrl('index'), RoomMap::getUrl(), MoveCage::getUrl()] : [RoomMap::getUrl(), MoveCage::getUrl()];
             foreach ($urls as $url) {
                 $response = $this->get($url)->assertOk()->assertDontSee('data-testid="inbound-tabs"', false);
                 $this->assertInboundTabStates($response->getContent(), $urls, $url, 'warehouse-tabs');
