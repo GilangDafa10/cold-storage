@@ -6,7 +6,7 @@
     <x-warehouse-tabs active="map" />
     <div class="wms-room-workspace" wire:poll.30s.visible>
         <div data-room-map-source><script type="application/json">@json($this->mapData)</script></div>
-        <wms-room-map wire:ignore class="wms-room-map">
+        <wms-room-map wire:ignore class="wms-room-map" data-initial-location="{{ request()->integer('location') }}" data-initial-cage="{{ request()->integer('cage') }}">
             <div class="wms-room-layout">
                 <section class="wms-room-panel" aria-label="Peta lokasi gudang">
                     <div class="wms-room-controls">

@@ -75,3 +75,46 @@ body.wms-stock-location-report [class~="fi-table-cell-location.kode"] .wms-locat
 .wms-report-tooltip strong { font-weight:500; margin-bottom:6px; }
 .wms-report-chart-hit { cursor:crosshair; }
 .wms-report-chart-hit:focus-visible,.wms-report-bar-row:focus-visible { outline:2px solid var(--wms-brand); outline-offset:2px; }
+
+/* Explicit row actions stay separate from the horizontally scrollable detail. */
+body.wms-reports-screen .fi-ta-actions { flex-wrap: nowrap; gap: 8px; }
+body.wms-reports-screen .kent-report-action { display: inline-flex; width: 36px; height: 36px; min-width: 36px; margin: 0; border: 1px solid #c7ded6; border-radius: 10px; background: #e0eee8; color: #075340; }
+body.wms-reports-screen .kent-report-action:hover { background: #cde3d9; }
+body.wms-reports-screen .kent-report-action:is(:disabled, [disabled], [aria-disabled="true"]) { background: #f0f2f2; border-color: #e0e5e4; color: #a0aaa7; opacity: 1; cursor: not-allowed; }
+body.wms-reports-screen .kent-report-action svg { width: 18px; height: 18px; color: inherit; }
+@media (pointer: coarse), (max-width: 767px) {
+    body.wms-reports-screen .kent-report-action { width: 44px; height: 44px; min-width: 44px; }
+}
+
+/* Keep the native column picker alongside the report filters on wide screens. */
+body.wms-reports-screen .fi-ta-header-toolbar { justify-content: flex-end; }
+@media (min-width: 1200px) {
+    body.wms-reports-screen .fi-ta-header-ctn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    body.wms-reports-screen .kent-inline-table-filters { padding-inline-end: 0; }
+    body.wms-reports-screen .fi-ta-header-toolbar { padding: 18px 20px 18px 12px; border: 0; }
+}
+
+/* Dense report rows: bounded column widths, two lines for prose, full text on hover. */
+body.wms-reports-screen .fi-ta-table .fi-ta-header-cell { padding: 4px 10px; }
+body.wms-reports-screen .fi-ta-table .fi-ta-header-cell-label { min-width: 0; max-width: none; font-size: 12px; line-height: 14px; font-weight: 500; }
+body.wms-reports-screen .fi-ta-text.kent-report-cell { box-sizing: border-box; width: var(--kent-report-cell-width); min-width: 0; max-width: var(--kent-report-cell-width); padding: 6px 10px; gap: 0; }
+body.wms-reports-screen .kent-report-cell > div,
+body.wms-reports-screen .kent-report-cell > div > div,
+body.wms-reports-screen .kent-report-cell .fi-ta-text-item { min-width: 0; max-width: 100%; }
+body.wms-reports-screen .kent-report-cell .fi-ta-text-item-label { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
+body.wms-reports-screen .kent-report-cell-prose .fi-ta-text-item-label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+body.wms-reports-screen .fi-ta-actions-cell { padding: 6px 10px; }
+body.wms-reports-screen .fi-ta-actions { gap: 6px; }
+body.wms-reports-screen .kent-report-action { min-height: 36px; }
+body.wms-reports-screen .fi-ta-icon { padding: 6px 10px; }
+body.wms-reports-screen .kent-report-cell-prose:focus-visible { outline: 2px solid var(--wms-brand); outline-offset: -2px; border-radius: 4px; }
+body.wms-reports-screen .fi-ta-table .fi-ta-cell { vertical-align: middle; }
+body.wms-reports-screen .fi-ta-actions-cell > div { padding: 6px 0; }
+
+/* Freeze the first visible report column; actions scroll with the other detail. */
+body.wms-reports-screen :is(.fi-ta-actions-cell, .fi-ta-actions-header-cell) { position: static; inset-inline-end: auto; right: auto; z-index: auto; box-shadow: none; }
+body.wms-reports-screen .fi-ta-table thead tr > th:first-child:not(:last-child),
+body.wms-reports-screen .fi-ta-table tbody tr.fi-ta-row > td:first-child:not(.fi-ta-actions-cell) { position: sticky; inset-inline-start: 0; left: 0; box-shadow: 1px 0 0 var(--wms-line), 5px 0 8px -6px rgba(32,55,53,.3); }
+body.wms-reports-screen .fi-ta-table thead tr > th:first-child:not(:last-child) { z-index: 6; background: var(--wms-selected); }
+body.wms-reports-screen .fi-ta-table tbody tr.fi-ta-row > td:first-child:not(.fi-ta-actions-cell) { z-index: 5; background: var(--wms-panel); }
+body.wms-reports-screen .fi-ta-table tbody tr.fi-ta-row:hover > td:first-child:not(.fi-ta-actions-cell) { background: var(--wms-surface-muted); }

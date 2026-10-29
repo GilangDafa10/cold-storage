@@ -76,15 +76,16 @@ class TableDetailDrawerTest extends TestCase
         $this->assertModelMissing($customer);
     }
 
-    public function test_report_drawer_stays_read_only_without_export_actions_in_footer(): void
+    public function test_reports_use_explicit_read_actions_without_a_record_drawer(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $customer = Customer::create(['kode' => 'REPORT', 'nama' => 'Pelanggan']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
-        $page = Livewire::test(LaporanInbound::class)->mountTableAction('recordDetails', $order)
-            ->assertTableActionMounted('recordDetails');
-        $footer = $page->instance()->getMountedTableAction()->getModalFooterActions();
-        $this->assertSame(['cancel'], array_keys($footer));
+        $page = Livewire::test(LaporanInbound::class)->assertTableActionDoesNotExist('recordDetails');
+        $table = $page->instance()->getTable();
+        $this->assertNull($table->getRecordAction($order));
+        $this->assertNull($table->getRecordUrl($order));
+        $this->assertSame(['tandaTerima', 'bukaOrder'], array_map(fn ($action) => $action->getName(), $table->getActions()));
     }
 
     public function test_manual_table_drawer_renders_text_safely_with_native_modal(): void

@@ -271,6 +271,7 @@ class InvoiceResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->withoutRecordDrawer()->recordAction(null)->recordUrl(null)
             ->defaultSort('id', 'desc')
             ->inlineFilters()
             ->searchPlaceholder('Cari invoice, pelanggan, atau referensi')
@@ -310,26 +311,14 @@ class InvoiceResource extends Resource
                     // sudah berupa label siap tampil, bukan lagi kode enum
                     // ("per_palet_periode") yang butuh di-parse ulang di sini.
                     ->badge(),
-                // Review 3 S7 (2026-09-08): kolom ini dulu berlabel
-                // "Periode" polos -- padahal periode_awal/periode_akhir
-                // BUKAN "periode yang ditagih" (itu ada per-BARIS di
-                // invoice_lines, mis. "Periode 3 (28/09-27/10)" per cage,
-                // bisa beda-beda per baris kalau invoice ini gabungan
-                // beberapa cage) -- periode_akhir cuma tanggal GENERATE
-                // dijalankan (lihat InvoiceGenerationService::createInvoiceFromPlan()),
-                // periode_awal cuma tanggal transaksi PALING AWAL yang
-                // ikut tertagih. Reviewer eksternal ketemu invoice yang
-                // kepala-nya "28/09–30/09" (rentang generate 2 hari)
-                // padahal baris tagihannya "Periode 3 (28/09–27/10)"
-                // (periode 30 hari sungguhan) -- MEMBINGUNGKAN kalau
-                // invoice ini sampai ke tangan pelanggan. Label diganti
-                // jujur sesuai isinya, BUKAN mengubah data/logic apa pun
-                // (blast radius nol ke perhitungan invoice).
+                // Header transaction bounds differ from the billed periods on each line.
                 Tables\Columns\TextColumn::make('periode_awal')
-                    ->label('Periode Transaksi')
-                    ->toggleable(isToggledHiddenByDefault: true)
-                    ->date()
-                    ->formatStateUsing(fn (Invoice $record) => $record->periode_awal->format('d/m/Y').' – '.$record->periode_akhir->format('d/m/Y')),
+                    ->label('Awal Transaksi')->date('d/m/Y')->toggleable(),
+                Tables\Columns\TextColumn::make('periode_akhir')->label('Akhir Transaksi')->date('d/m/Y')->toggleable(),
+                Tables\Columns\TextColumn::make('jatuh_tempo')->label('Jatuh Tempo')->date('d/m/Y')->placeholder('—')->sortable()->toggleable(),
+                Tables\Columns\TextColumn::make('subtotal')->label('Subtotal')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))->alignEnd()->toggleable(),
+                Tables\Columns\TextColumn::make('diskon')->label('Diskon')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))->alignEnd()->toggleable(),
+                Tables\Columns\TextColumn::make('ppn')->label('PPN')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))->alignEnd()->toggleable(),
                 Tables\Columns\TextColumn::make('total')
                     ->label('Total')
                     ->weight('bold')
@@ -378,6 +367,8 @@ class InvoiceResource extends Resource
                     ->query(fn ($query) => $query->where('status', '!=', 'lunas')),
             ])
             ->actions([
+                Tables\Actions\Action::make('rincianTagihan')->label('Rincian tagihan')->icon('heroicon-o-list-bullet')->color('primary')
+                    ->url(fn (Invoice $record) => \App\Filament\Pages\RincianTagihan::getUrl(['invoice' => $record->id])),
                 CompanyIdentityWarning::confirmBeforePrint(
                     Tables\Actions\Action::make('cetak')
                         ->label('Cetak PDF')
@@ -386,7 +377,7 @@ class InvoiceResource extends Resource
                         ->url(fn (Invoice $record) => route('invoices.print', $record))
                         ->openUrlInNewTab()
                 ),
-                Tables\Actions\EditAction::make(),
+                \App\Filament\Support\InvoiceQuickEdit::configure(Tables\Actions\EditAction::make()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

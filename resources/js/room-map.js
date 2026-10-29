@@ -59,6 +59,13 @@ class RoomMap extends HTMLElement {
             if (this.q('[data-map-back]').hidden) this.q('[data-room-select]').focus({preventScroll:true});
         });
         this.setMode(this.mode);
+        const initial = this.locations.find(location => location.id === Number(this.dataset.initialLocation));
+        if (initial) {
+            this.chooseRoom(initial.room);
+            this.selectLocation(initial);
+            const cageId = Number(this.dataset.initialCage);
+            if (cageId) this.selectCage(initial.cages?.some(cage => cage.id === cageId) ? cageId : null);
+        }
         this.load3d();
     }
 

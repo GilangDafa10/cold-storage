@@ -101,12 +101,12 @@ class RincianTagihanTest extends TestCase
         $this->assertEquals(124234, $invoice->fresh()->total);
     }
 
-    public function test_drawer_charge_action_links_to_selected_invoice_tab(): void
+    public function test_row_charge_action_links_to_selected_invoice_tab(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice('LINK');
-        $page = Livewire::test(ListInvoices::class)->mountTableAction('recordDetails', $invoice);
-        $action = $page->instance()->getMountedTableAction()->getModalFooterActions()['invoiceCharges'];
+        $page = Livewire::test(ListInvoices::class)->assertTableActionDoesNotExist('recordDetails');
+        $action = $page->instance()->getTable()->getAction('rincianTagihan')->record($invoice);
         $this->assertSame(RincianTagihan::getUrl(['invoice' => $invoice->id]), $action->getUrl());
         $page->assertDontSee('Layanan LINK');
     }

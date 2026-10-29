@@ -2,6 +2,7 @@
 
 namespace App\Filament\Concerns;
 
+use App\CageStatus;
 use App\Filament\Pages\LaporanAgingStock;
 use App\Filament\Pages\LaporanInbound;
 use App\Filament\Pages\LaporanMovementLog;
@@ -9,13 +10,224 @@ use App\Filament\Pages\LaporanOkupansi;
 use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanPiutang;
 use App\Filament\Pages\LaporanStockByLocation;
+use App\Filament\Pages\RoomMap;
+use App\Models\Cage;
+use App\Services\ReportAnalyticsService;
+use App\Support\LocationCode;
+use Filament\Tables\Actions\Action;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Js;
 use Livewire\Attributes\Validate;
 
 trait InteractsWithReportLayout
 {
+    protected bool $resetReportColumnPreferences = false;
+
+    /** Reports expose detail as columns and explicit links, never a row drawer. */
+    protected function reportTable(Table $table): Table
+    {
+        // Reset the previous compact report defaults once, including saved sessions.
+        // Later user choices to hide a column continue to persist normally.
+        $key = $this->getTableColumnToggleFormStateSessionKey();
+        if (session()->get($key.'_schema') !== 'visible-details-v2') {
+            session()->forget($key);
+            session()->put($key.'_schema', 'visible-details-v2');
+            $this->resetReportColumnPreferences = true;
+        }
+
+        return $table->withoutRecordDrawer()->withColumnPicker()
+            ->actionsColumnLabel('Aksi')
+            ->actionsAlignment('center')
+            ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button());
+    }
+
+    protected function reportColumns(array $columns): array
+    {
+        foreach ($columns as $column) {
+            $column->toggleable(isToggledHiddenByDefault: false);
+            $name = $column->getName();
+            $width = $this->reportColumnWidth($name);
+            $column->width($width);
+            if ($column instanceof TextColumn) {
+                $prose = str_starts_with($name, 'cages.')
+                    || str_ends_with($name, '.deskripsi')
+                    || str_ends_with($name, '.nama')
+                    || str_ends_with($name, '.name')
+                    || str_contains($name, 'alasan')
+                    || in_array($name, ['supplier', 'gateout_reason', 'outboundOrder.tujuan'], true);
+                $column->listWithLineBreaks(false)
+                    ->extraAttributes([
+                        'class' => 'kent-report-cell'.($prose ? ' kent-report-cell-prose' : ''),
+                        'style' => '--kent-report-cell-width: '.$width.'px',
+                    ] + ($prose ? ['tabindex' => 0] : []), merge: true);
+                if ($prose) {
+                    $column->extraAttributes(function (TextColumn $column): array {
+                        $state = $column->getState();
+                        if ($state instanceof Collection) {
+                            $state = $state->all();
+                        }
+                        if (blank($state)) {
+                            return [];
+                        }
+                        $text = is_array($state) ? implode(', ', $state) : (string) $state;
+
+                        return [
+                            'x-data' => '{}',
+                            'x-tooltip' => '{ content: '.Js::from($text)->toHtml().', allowHTML: false, theme: $store.theme }',
+                        ];
+                    }, merge: true);
+                } else {
+                    $column->extraAttributes(function (TextColumn $column): array {
+                        $state = $column->getState();
+
+                        return is_string($state) && filled($state) ? ['title' => e($state)] : [];
+                    }, merge: true);
+                }
+            }
+            if ($this->resetReportColumnPreferences) {
+                data_set($this->toggledTableColumns, $column->getName(), true);
+            }
+        }
+
+        if ($this->resetReportColumnPreferences) {
+            session()->put($this->getTableColumnToggleFormStateSessionKey(), $this->toggledTableColumns);
+        }
+
+        // Keep each description next to its SKU rather than at the far end.
+        $byName = collect($columns)->keyBy(fn ($column) => $column->getName());
+        $ordered = [];
+        $leading = match (static::class) {
+            LaporanStockByLocation::class, LaporanAgingStock::class => ['cage_id', 'customer.nama', 'product.kode', 'product.deskripsi'],
+            LaporanOutbound::class => ['outboundOrder.no', 'outboundOrder.customer.nama', 'outboundLine.product.kode', 'outboundLine.product.deskripsi', 'cage.cage_id'],
+            default => [],
+        };
+        foreach ($leading as $name) {
+            if ($byName->has($name)) {
+                $ordered[$name] = $byName[$name];
+            }
+        }
+        foreach ($byName as $name => $column) {
+            $ordered[$name] = $column;
+            if (str_ends_with($name, '.kode')) {
+                $description = substr($name, 0, -4).'deskripsi';
+                if ($byName->has($description)) {
+                    $ordered[$description] = $byName[$description];
+                }
+            }
+        }
+
+        return array_values($ordered);
+    }
+
+    /** Widths include cell padding; long text keeps its full value in the tooltip. */
+    protected function reportColumnWidth(string $name): int
+    {
+        return match (true) {
+            str_ends_with($name, '.deskripsi') => 240,
+            str_contains($name, 'alasan'), $name === 'gateout_reason' => 224,
+            str_ends_with($name, '.nama'), str_ends_with($name, '.name'), $name === 'supplier', $name === 'outboundOrder.tujuan' => 184,
+            $name === 'periode_awal' => 208,
+            str_contains($name, 'status'), $name === 'billing_reference' => 176,
+            in_array($name, ['picked_at', 'gateout_time', 'created_at', 'updated_at', 'tgl_masuk', 'tgl_keluar', 'cage.tgl_masuk', 'cage.tgl_keluar'], true) => 152,
+            str_contains($name, 'tanggal'), str_contains($name, 'expiry'), $name === 'jatuh_tempo' => 120,
+            str_ends_with($name, 'location.kode') => 112,
+            in_array($name, ['id', 'cage.id', 'chamber', 'baris', 'kolom'], true) => 80,
+            in_array($name, ['total', 'subtotal', 'diskon', 'ppn'], true) => 144,
+            preg_match('/dus|kg|jumlah|count|kapasitas|kosong|okupansi|aging|umur|jam|stack_position/', $name) === 1 => 112,
+            str_ends_with($name, 'cage_id') => 120,
+            default => 144,
+        };
+    }
+
+    protected function reportAction(string $name, string $label, string $icon): Action
+    {
+        return Action::make($name)->label($label)->tooltip($label)->icon($icon)
+            ->iconButton()->color('primary')
+            ->extraAttributes(['class' => 'kent-report-action', 'aria-label' => $label]);
+    }
+
+    /** Preserve the scalar cage detail formerly reached through the drawer. */
+    protected function reportCageColumns(array $columns, string $relationship = ''): array
+    {
+        $details = [
+            TextColumn::make('id')->label('Siklus Isi')->numeric(),
+            TextColumn::make('status')->label('Status Cage')->badge()->formatStateUsing(fn (CageStatus $state) => $state->label()),
+            TextColumn::make('stock_status')->label('Kondisi Stok')->badge(),
+            TextColumn::make('customer.nama')->label('Pelanggan'),
+            TextColumn::make('product.kode')->label('SKU'),
+            TextColumn::make('product.deskripsi')->label('Deskripsi')->wrap(),
+            TextColumn::make('product.uom')->label('Satuan'),
+            TextColumn::make('product.pallet_denomination')->label('Isi Palet (dus)')->numeric(),
+            TextColumn::make('lot_no')->label('Nomor Lot'),
+            TextColumn::make('nomor_code')->label('Code'),
+            TextColumn::make('pricingType.nama')->label('Jenis Tarif'),
+            TextColumn::make('jumlah_dus_awal')->label('Dus Masuk')->numeric(),
+            TextColumn::make('jumlah_dus_sisa')->label('Dus Sisa')->numeric(),
+            TextColumn::make('net_kg')->label('Berat Sisa (kg)')->numeric(2),
+            TextColumn::make('gross_kg')->label('Gross (kg)')->numeric(2),
+            TextColumn::make('tare_kg')->label('Tare (kg)')->numeric(2),
+            TextColumn::make('tare_alasan')->label('Alasan Koreksi Tare')->wrap(),
+            TextColumn::make('palletType.nama')->label('Jenis Palet'),
+            TextColumn::make('inboundOrder.no')->label('No. Inbound'),
+            TextColumn::make('inboundOrder.tanggal')->label('Tanggal Dokumen Inbound')->date('d/m/Y'),
+            TextColumn::make('inboundOrder.asn_no')->label('No. ASN'),
+            TextColumn::make('location.kode')->label('Lokasi Cage Tercatat / Terakhir')->formatStateUsing(fn (?string $state) => LocationCode::html($state)),
+            TextColumn::make('tgl_masuk')->label('Tanggal Masuk')->dateTime('d/m/Y H:i'),
+            TextColumn::make('stack_position')->label('Level')->numeric(),
+            TextColumn::make('tgl_keluar')->label('Tanggal Keluar')->dateTime('d/m/Y H:i'),
+            TextColumn::make('expiry_date')->label('Kedaluwarsa')->date('d/m/Y'),
+        ];
+        $names = array_map(fn ($column) => $column->getName(), $columns);
+        foreach ($details as $column) {
+            if ($relationship !== '') {
+                $name = $column->getName();
+                $equivalent = match ($name) {
+                    'customer.nama' => 'outboundOrder.customer.nama',
+                    'product.kode' => 'outboundLine.product.kode',
+                    'product.deskripsi' => 'outboundLine.product.deskripsi',
+                    default => null,
+                };
+                if ($equivalent && in_array($equivalent, $names, true)) {
+                    continue;
+                }
+                $column->name($relationship.'.'.$name);
+                $column->label(match ($name) {
+                    'product.kode' => 'SKU Cage',
+                    'product.deskripsi' => 'Deskripsi Cage',
+                    'product.uom' => 'Satuan Produk',
+                    'jumlah_dus_awal' => 'Dus Awal Siklus Cage',
+                    'jumlah_dus_sisa' => 'Dus Sisa Cage Saat Ini',
+                    'net_kg' => 'Berat Sisa Cage Saat Ini (kg)',
+                    'tgl_keluar' => 'Tanggal Keluar Siklus Cage',
+                    'stack_position' => 'Level Terakhir Cage',
+                    default => $column->getLabel(),
+                });
+            }
+            if (! in_array($column->getName(), $names, true)) {
+                $columns[] = $column->placeholder('—')->toggleable(isToggledHiddenByDefault: true);
+            }
+        }
+
+        return $this->reportColumns($columns);
+    }
+
+    protected function reportCageActions(): array
+    {
+        return [
+            $this->reportAction('riwayatCage', 'Riwayat cage', 'heroicon-o-clock')
+                ->url(fn (Cage $record) => LaporanMovementLog::getUrl(['cage' => $record->id])),
+            $this->reportAction('lihatLokasi', 'Lihat lokasi', 'heroicon-o-map-pin')
+                ->disabled(fn (Cage $record) => ! $record->location_id)
+                ->url(fn (Cage $record) => $record->location_id
+                    ? RoomMap::getUrl(['location' => $record->location_id, 'cage' => $record->id]) : null),
+        ];
+    }
+
     #[Validate('required|in:week,month,quarter,year')]
     public string $reportPeriod = 'month';
 
@@ -77,7 +289,7 @@ trait InteractsWithReportLayout
 
     public function getReportAnalytics(): array
     {
-        return app(\App\Services\ReportAnalyticsService::class)->forPage($this);
+        return app(ReportAnalyticsService::class)->forPage($this);
     }
 
     /** Totals use the complete filtered query, including aggregate aliases, without pagination. */

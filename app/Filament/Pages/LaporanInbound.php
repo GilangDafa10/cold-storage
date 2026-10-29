@@ -5,12 +5,14 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Exports\InboundOrderExporter;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -82,12 +84,12 @@ class LaporanInbound extends Page implements HasTable
             ->withCount('cages')
             ->withSum('cages as total_dus', 'jumlah_dus_awal')
             ->withSum('cages as total_berat', Cage::inboundNetKgExpression())
-            ->with('customer');
+            ->with(['customer', 'cages.product', 'cages.cageAsset']);
     }
 
     public function table(Table $table): Table
     {
-        return $table
+        return $this->reportTable($table)
             ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
@@ -95,9 +97,12 @@ class LaporanInbound extends Page implements HasTable
             ->searchPlaceholder('Cari di laporan')
             ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
-            ->columns([
+            ->columns($this->reportColumns([
                 Tables\Columns\TextColumn::make('no')->label('No. Order')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
+                Tables\Columns\TextColumn::make('cages.product.kode')->label('SKU')->listWithLineBreaks()->distinctList()->placeholder('—'),
+                Tables\Columns\TextColumn::make('cages.product.deskripsi')->label('Deskripsi')->listWithLineBreaks()->distinctList()->wrap()->placeholder('—'),
+                Tables\Columns\TextColumn::make('cages.cageAsset.kode')->label('Cage')->listWithLineBreaks()->placeholder('—'),
                 Tables\Columns\TextColumn::make('total_berat')->label('Berat Masuk (kg)')->numeric(2)->alignEnd(),
                 Tables\Columns\TextColumn::make('total_dus')->label('Dus Masuk')->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('cages_count')->label('Jumlah Cage')->numeric()->alignEnd(),
@@ -116,12 +121,16 @@ class LaporanInbound extends Page implements HasTable
                 Tables\Columns\TextColumn::make('supplier')->label('Supplier')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('container_no')->label('No. Container')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('asn_no')->label('No. ASN')->toggleable(isToggledHiddenByDefault: true),
-            ])
+                Tables\Columns\TextColumn::make('plugin_jam')->label('Plug In (jam)')->numeric(2),
+                Tables\Columns\TextColumn::make('overtime_jam')->label('Overtime (jam)')->numeric(2),
+                Tables\Columns\TextColumn::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
+                Tables\Columns\TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
+            ]))
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
                     ->placeholder('Semua pelanggan')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
@@ -133,7 +142,7 @@ class LaporanInbound extends Page implements HasTable
                     )),
                 Tables\Filters\SelectFilter::make('status')
                     ->placeholder('Semua status')
-                    ->modifyFormFieldUsing(fn (\Filament\Forms\Components\Select $field) => $field
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->options([
@@ -180,6 +189,16 @@ class LaporanInbound extends Page implements HasTable
                             'laporan-inbound-'.now()->format('Ymd-His').'.pdf'
                         );
                     }),
+            ])
+            ->actions([
+                CompanyIdentityWarning::confirmBeforePrint(
+                    $this->reportAction('tandaTerima', 'Cetak tanda terima', 'heroicon-o-printer')
+                        ->disabled(fn (InboundOrder $record) => ! $record->cages_count)
+                        ->url(fn (InboundOrder $record) => $record->cages_count ? route('inbound-orders.receipt', $record) : null)
+                        ->openUrlInNewTab()
+                ),
+                $this->reportAction('bukaOrder', 'Buka order inbound', 'heroicon-o-arrow-top-right-on-square')
+                    ->url(fn (InboundOrder $record) => InboundWork::getUrl(['order' => $record->id])),
             ])
             ->defaultSort('tanggal', 'desc');
     }

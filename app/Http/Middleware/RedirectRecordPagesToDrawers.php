@@ -23,6 +23,12 @@ class RedirectRecordPagesToDrawers
             $editing = is_subclass_of($page, EditRecord::class);
             abort_unless($editing ? $resource::canEdit($record) : $resource::canView($record), 403);
 
+            // Explicit cage links may request a page; editing bookmarks still
+            // return to the list, where invoice edits now open a centered modal.
+            if ($resource === CageResource::class && ! $editing && $request->boolean('fullPage')) {
+                return $next($request);
+            }
+
             if ($resource === CageResource::class) {
                 return redirect(CageResource::getUrl('index', ['activeTab' => 'all', 'tableAction' => 'view', 'tableActionRecord' => $record->getRouteKey()]));
             }

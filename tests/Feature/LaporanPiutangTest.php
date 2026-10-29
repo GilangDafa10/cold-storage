@@ -29,7 +29,7 @@ class LaporanPiutangTest extends TestCase
 
     protected function makeInvoice(array $overrides = []): Invoice
     {
-        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji']);
+        $customer = $overrides['customer'] ?? Customer::create(['kode' => 'C'.rand(1000, 9999), 'nama' => 'PT Uji '.(Customer::count() + 1)]);
         unset($overrides['customer']);
 
         $defaults = [

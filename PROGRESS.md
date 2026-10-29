@@ -9,6 +9,142 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Koreksi Ubah Invoice — 29 Oktober 2026
+
+- [x] Ikon Kelola diganti Ubah dan membuka popup terpusat berukuran 540 px.
+  Form hanya berisi identitas baca-saja, status, jatuh tempo, diskon,
+  PPN otomatis/manual dan ringkasan total. Daftar dan Pratinjau memakai
+  form yang sama tanpa pindah halaman; bookmark edit lama membuka popup.
+- [x] Input diskon/PPN hanya mengubah pratinjau form. Batal membuang isian;
+  Simpan memeriksa izin/transisi ulang di dalam transaksi dengan kunci
+  invoice, memakai perhitungan model yang sudah ada, lalu menutup popup
+  dan memperbarui tabel/status. Nilai terakhir tetap tersimpan ketika
+  Simpan ditekan segera setelah mengetik. Tanggal periode tidak berubah.
+- [x] Invoice Terbit/Lunas tetap mengunci nominal; penerbitan dan buka
+  kembali tetap mengikuti role. Hapus tetap tersedia bagi Supervisor
+  melalui ikon footer dengan konfirmasi dan pemeriksaan izin lama.
+- [x] Validasi: 36 tes form/invoice/penguncian/pratinjau lulus, diikuti
+  delapan tes aksi akhir; Vite dan tujuh suite frontend lulus. Browser
+  privat menguji Admin/Supervisor pada desktop/mobile, Batal/Simpan,
+  pembaruan tabel, popup dari Pratinjau dan bookmark edit lama. Deploy
+  mengganti sumber terkait dan entry CSS panel saja.
+
+## Invoicing — tabel lengkap tanpa drawer, 29 Oktober 2026
+
+- [x] Daftar Invoice tetap satu baris per invoice. Jatuh tempo, subtotal,
+  diskon, PPN dan batas tanggal transaksi langsung tampil; seluruh kolom
+  default tercentang. Ikon kanan membuka Rincian Tagihan, Cetak PDF dan
+  halaman Kelola Invoice. Hapus tetap melalui Kelola dengan izin lama.
+- [x] Pratinjau Tagihan menampilkan nominal baru dan invoice yang sudah ada
+  pada kolom terpisah. Ikon rincian membuka tabel komponen di bawah,
+  dengan deskripsi, cage, periode, hari, kg, qty/satuan dan nominal.
+  Seluruh catatan tetap tersedia; pemilih Kolom tersedia pada kedua tabel.
+  Mengubah filter menutup rincian terpilih. Pratinjau tetap hanya membaca.
+- [x] Rincian Tagihan memisahkan Layanan, Deskripsi dan Referensi serta
+  melengkapi detail terstruktur/snapshot tagihan. Ikon cage membuka halaman
+  detail; baris tanpa sumber cage menampilkan ikon nonaktif. Tambah/ubah/
+  hapus baris Draft tetap Supervisor, dengan kalkulasi dan penguncian lama.
+- [x] Tabel mengikuti Laporan: header 12/14 px, deskripsi maksimum dua baris
+  dengan teks lengkap pada tooltip/fokus, Kolom default semua, serta hanya
+  kolom pertama yang tampil dibekukan di kiri. Aksi kanan ikut scroll.
+  Pengalihan bookmark lama dikecualikan untuk halaman Invoice dan tautan
+  cage `fullPage=1`, setelah pemeriksaan izin yang sama.
+- [x] Validasi: 69 tes Invoicing dan lima tes navigasi terarah lulus;
+  Vite dan tujuh suite frontend lulus. Browser privat Admin/Supervisor
+  menguji ketiga tab pada desktop/mobile, pemilih kolom, freeze, tooltip,
+  sumber cage, navigasi Kelola dan filter tanpa drawer/overflow halaman.
+  Tinggi baris 44–49 px pada fixture deskripsi panjang. Deploy hanya
+  memperbarui sumber terkait dan entry CSS panel; bundle JS/PDA/peta lain
+  dipertahankan. Tidak ada migrasi atau perubahan mesin penagihan.
+
+## Header tabel Laporan — 29 Oktober 2026
+
+- [x] Font judul kolom menjadi 12 px, line-height 14 px dan bobot 500;
+  padding vertikal header 4 px. Selector dibatasi ke header tabel Laporan
+  dan diperkuat agar tidak ditimpa tema bersama. Isi tabel dan freeze kiri
+  mempertahankan ukuran/perilaku yang telah disetujui.
+- [x] Browser privat menguji tujuh tab pada desktop/mobile (14 kombinasi):
+  header Stock by Location turun dari 101 px menjadi 51 px, header tab lain
+  23–51 px; font isi tetap 13 px, freeze kiri dan scroll Aksi tetap benar.
+  Seluruh judul tetap ditampilkan. Build Vite dan tujuh suite frontend lulus.
+
+## Freeze kolom Laporan — 29 Oktober 2026
+
+- [x] Pada tujuh tab Laporan, hanya kolom paling kiri yang sedang terlihat
+  yang dibekukan, termasuk judul dan isi. Kolom Aksi di kanan mengikuti
+  scroll horizontal. Saat kolom pertama disembunyikan melalui Kolom,
+  freeze berpindah ke kolom pertama yang masih tampil; Aksi tidak ikut
+  membeku ketika seluruh kolom data disembunyikan.
+- [x] Validasi browser privat: 28 kombinasi Admin/Supervisor × tujuh tab ×
+  desktop/mobile memeriksa posisi kiri tetap, Aksi bergerak sebesar jarak
+  scroll, pilihan kolom, tinggi baris ringkas, serta tanpa overflow halaman.
+  Build Vite dan tujuh suite frontend lulus. Perubahan hanya CSS Laporan.
+
+## Ukuran tabel Laporan — 29 Oktober 2026
+
+- [x] Lebar kolom laporan diatur per jenis data: deskripsi 240 px,
+  pelanggan 184 px, angka 112 px, tanggal 120–152 px, dan kode ringkas.
+  Padding sel/aksi diperkecil dan isi disejajarkan vertikal. Gaya ini hanya
+  berlaku pada tujuh tab Laporan, tanpa mengubah form atau tabel modul lain.
+- [x] Teks panjang tampil maksimal dua baris. Nilai lengkap tetap berada
+  dalam DOM dan tersedia melalui tooltip fokus/hover untuk teks panjang;
+  nilai kode tetap tersedia melalui title. Daftar SKU/cage Inbound tampil
+  ringkas dalam sel yang sama tanpa mengubah jumlah atau menghilangkan item.
+  Kolom tetap default tampil semua dan pemilih Kolom/ekspor tetap berfungsi.
+- [x] Validasi: 27 tes laporan/aksi/filter/performa lulus (942 assertion),
+  build Vite dan tujuh suite frontend lulus. Browser privat menguji tujuh
+  tab pada desktop/mobile dengan deskripsi panjang: tinggi baris maksimum
+  49 px desktop / 57 px mobile; sebelumnya fixture panjang mencapai 497 px.
+  Tooltip teks lengkap juga teruji lewat fokus keyboard. Manifest deploy
+  hanya mengganti CSS panel dan mempertahankan seluruh bundle JavaScript.
+
+## Koreksi detail Laporan — 29 Oktober 2026
+
+- [x] Seluruh kolom detail pada tujuh tab Laporan langsung tampil dan
+  tercentang secara default. Preferensi sesi dari tampilan ringkas lama
+  direset sekali per tab; pengguna tetap dapat menyembunyikan kolom lewat
+  Kolom dan pilihan setelah koreksi tetap tersimpan. Preferensi modul lain
+  tidak diubah.
+- [x] SKU dan Deskripsi diprioritaskan di bagian depan Stock/Aging/Outbound;
+  Inbound menampilkan daftar SKU, deskripsi dan cage per order, tanpa
+  menggandakan jumlah order/dus/berat. Movement Log juga memuat deskripsi,
+  siklus isi, lot dan satuan. Detail Inbound melengkapi jam layanan dan
+  waktu pencatatan. Outbound menyertakan metadata cage, waktu/petugas
+  pengambilan dan keluar, serta alasan koreksi; saldo cage saat ini diberi
+  label terpisah dari berat/dus keluar pada transaksi.
+- [x] Validasi: 116 tes laporan lulus (1.608 assertion), termasuk kolom
+  default benar-benar terlihat, reset preferensi lama sekali, pilihan
+  pengguna berikutnya tetap tersimpan, order dengan banyak produk tetap
+  dihitung sekali, dan saldo cage berbeda dari berat keluar. Browser
+  privat menguji 28 kombinasi role/tab/viewport serta memastikan Deskripsi
+  langsung berada dalam viewport desktop pada kelima laporan produk.
+  Tidak ada perubahan asset frontend, skema database, atau proses stok.
+
+## Laporan — tabel tanpa drawer, 29 Oktober 2026
+
+- [x] Ketujuh tab Laporan (Stock by Location, Inbound, Outbound, Aging Stock,
+  Okupansi, Movement Log, Piutang) menggunakan tabel dengan pemilih **Kolom**
+  dan kolom **Aksi** paling kanan. Klik baris/cage pada laporan tidak lagi
+  membuka drawer. Default kolom telah diperluas melalui koreksi detail di
+  atas; pilihan menyembunyikan kolom tersimpan per halaman.
+- [x] Detail scalar cage (siklus isi, status, tarif, berat/tare, tanggal,
+  palet, dokumen dan level) tersedia sebagai kolom tambahan Stock/Aging.
+  Rincian nominal/metode/jatuh tempo invoice tersedia di Piutang. Riwayat
+  per siklus tetap melalui Movement Log; tabel tidak mencampur banyak event
+  ke dalam satu saldo. Query saldo, periode, ringkasan dan ekspor tetap sama.
+- [x] Ikon berlabel/tooltip membuka tanda terima, surat jalan, order sumber,
+  riwayat cage, peta lokasi, referensi movement, rincian invoice dan cetak
+  invoice sesuai tab. Dokumen/referensi yang belum tersedia tetap terlihat
+  dengan tombol abu-abu nonaktif. Peta menerima lokasi/siklus dari tautan
+  laporan tanpa membuka drawer atau mengulang pilihan saat polling.
+- [x] Validasi: 113 tes laporan lulus (1.172 assertion), lalu 13 tes final
+  terarah lulus (454 assertion, termasuk penolakan seluruh tab untuk
+  Forklift/Gate). Build Vite dan 7 suite frontend lulus. Browser fixture
+  privat menguji 28 kombinasi Admin/Supervisor × 7 tab × desktop/mobile,
+  Kolom, klik baris tanpa drawer, ikon di kanan dan tautan peta. Fixture
+  pelanggan Aging/Piutang disesuaikan agar unik mengikuti validasi nama
+  yang sudah berlaku; validasi produksi tidak diubah.
+
 ## Pengaturan Admin — Users dan Log Aktivitas, 19 Oktober 2026
 
 - [x] Sidebar Pengaturan Admin membuka Users, dengan tab Users dan Log

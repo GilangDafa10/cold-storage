@@ -7,6 +7,7 @@ use App\Filament\Resources\CustomerResource\Pages\ListCustomers;
 use App\Filament\Resources\InboundOrderResource;
 use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\InvoiceResource\Pages\ListInvoices;
+use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
 use App\Livewire\RecordDrawer;
 use App\Models\Customer;
 use App\Models\InboundOrder;
@@ -54,11 +55,11 @@ class RecordDrawerNavigationTest extends TestCase
         $this->assertSame('Sesudah', $customer->fresh()->nama);
     }
 
-    public function test_invoice_drawer_includes_lines_and_can_edit_without_a_page(): void
+    public function test_invoice_list_uses_page_actions_while_shared_context_keeps_existing_guards(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $invoice = $this->invoice();
-        Livewire::test(ListInvoices::class)->mountTableAction('recordDetails', $invoice)
+        Livewire::test(ListInvoices::class)->assertTableActionDoesNotExist('recordDetails')
             ->assertDontSee('Baris detail lengkap')->assertSee('123.000');
         $page = Livewire::test(RecordDrawer::class)->call('open', 'invoice', $invoice->id)
             ->assertActionMounted('details')->assertDontSee('Baris detail lengkap');
@@ -68,28 +69,26 @@ class RecordDrawerNavigationTest extends TestCase
         $this->assertDatabaseHas('activity_logs', ['aksi' => 'invoicing.ubah_status', 'record_id' => $invoice->id]);
     }
 
-    public function test_admin_cannot_issue_invoice_from_drawer(): void
+    public function test_admin_cannot_issue_invoice_from_page(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $invoice = $this->invoice();
-        Livewire::test(ListInvoices::class)->callTableAction('edit', $invoice, data: ['status' => 'terbit'])->assertNoRedirect();
+        Livewire::test(EditInvoice::class, ['record' => $invoice->id])->fillForm(['status' => 'terbit'])->call('save');
         $this->assertSame('draft', $invoice->fresh()->status);
     }
 
-    public function test_invoice_delete_footer_requires_existing_permission_and_confirmation(): void
+    public function test_invoice_page_delete_requires_existing_permission_and_confirmation(): void
     {
         $invoice = $this->invoice();
         foreach (['supervisor' => true, 'admin' => false] as $role => $allowed) {
             $this->actingAs(User::factory()->{$role}()->create());
-            $page = Livewire::test(ListInvoices::class)->mountTableAction('recordDetails', $invoice);
-            $footer = $page->instance()->getMountedTableAction()->getModalFooterActions();
-            $this->assertArrayNotHasKey('cancel', $footer);
+            $page = Livewire::test(EditInvoice::class, ['record' => $invoice->id]);
             if ($allowed) {
-                $this->assertArrayHasKey('deleteInvoice', $footer);
-                $this->assertTrue($footer['deleteInvoice']->isVisible());
-                $this->assertNotNull($footer['deleteInvoice']->getModalIcon());
+                $page->assertActionVisible('delete');
+                $action = $page->instance()->getAction('delete');
+                $this->assertTrue($action->shouldOpenModal());
             } else {
-                $this->assertTrue(! isset($footer['deleteInvoice']) || $footer['deleteInvoice']->isHidden());
+                $page->assertActionHidden('delete');
             }
         }
         $this->assertDatabaseHas('invoices', ['id' => $invoice->id]);

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\InvoiceResource\Pages;
 
 use App\Filament\Concerns\HasStatusTabs;
+use App\Filament\Concerns\InteractsWithInvoicingTable;
 use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Exports\EFakturInvoiceExporter;
 use App\Filament\Resources\InvoiceResource;
@@ -22,11 +23,17 @@ use Livewire\Attributes\On;
 class ListInvoices extends ListRecords
 {
     use HasStatusTabs;
-    use OpensRecordDrawers;
+    use InteractsWithInvoicingTable;
+    use OpensRecordDrawers; // Mount legacy edit bookmarks; the action itself is a centered modal.
 
     protected array $extraBodyAttributes = ['class' => 'wms-invoice-screen'];
 
     protected static string $resource = InvoiceResource::class;
+
+    public function table(\Filament\Tables\Table $table): \Filament\Tables\Table
+    {
+        return $this->invoicingTable(parent::table($table));
+    }
 
     #[On('invoice-lines-updated')]
     public function refreshInvoiceSummary(int $invoiceId): void

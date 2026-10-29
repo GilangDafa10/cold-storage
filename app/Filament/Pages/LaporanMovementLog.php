@@ -110,7 +110,7 @@ class LaporanMovementLog extends Page implements HasTable
 
     public static function reportQuery(): Builder
     {
-        return StockMovement::query()->with(['cage.product', 'cage.customer', 'cage.cageAsset', 'user']);
+        return StockMovement::query()->with(['cage.product', 'cage.customer', 'cage.cageAsset', 'user', 'inboundReference', 'pickReference.outboundOrder']);
     }
 
     /**
@@ -144,9 +144,21 @@ class LaporanMovementLog extends Page implements HasTable
         );
     }
 
+    protected function referenceUrl(StockMovement $record): ?string
+    {
+        if (str_contains((string) $record->ref_type, 'InboundOrder') && $record->inboundReference) {
+            return InboundWork::getUrl(['order' => $record->inboundReference->id]);
+        }
+        if ($record->ref_type === 'pick' && $record->pickReference?->outboundOrder) {
+            return OutboundWork::getUrl(['order' => $record->pickReference->outbound_id]);
+        }
+
+        return null;
+    }
+
     public function table(Table $table): Table
     {
-        return $table
+        return $this->reportTable($table)
             ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter laporan untuk melihat data lainnya.')
@@ -154,12 +166,16 @@ class LaporanMovementLog extends Page implements HasTable
             ->searchPlaceholder('Cari di laporan')
             ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
-            ->columns([
+            ->columns($this->reportColumns([
                 Tables\Columns\TextColumn::make('tanggal')->label('Tanggal')->date('d/m/Y')->sortable(),
                 Tables\Columns\TextColumn::make('cage.cage_id')->label('Cage Number')->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cage.cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('cage.customer.nama')->label('Pelanggan')->sortable(),
                 Tables\Columns\TextColumn::make('cage.product.kode')->label('Produk'),
+                Tables\Columns\TextColumn::make('cage.product.deskripsi')->label('Deskripsi')->wrap(),
+                Tables\Columns\TextColumn::make('cage.id')->label('Siklus Isi')->numeric(),
+                Tables\Columns\TextColumn::make('cage.lot_no')->label('Nomor Lot'),
+                Tables\Columns\TextColumn::make('cage.product.uom')->label('Satuan Produk'),
                 Tables\Columns\TextColumn::make('tipe')
                     ->label('Tipe')
                     ->badge()
@@ -188,7 +204,7 @@ class LaporanMovementLog extends Page implements HasTable
                     // tidak pernah kejadian karena cache diisi dari baris yang
                     // sama persis yang lagi dirender).
                     ->state(fn (StockMovement $record) => $this->referenceLabelCache()[$record->id] ?? $record->referenceLabel() ?? '-'),
-            ])
+            ]))
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')
                     ->placeholder('Semua pelanggan')
@@ -277,6 +293,11 @@ class LaporanMovementLog extends Page implements HasTable
                             'laporan-movement-log-'.now()->format('Ymd-His').'.pdf'
                         );
                     }),
+            ])
+            ->actions([
+                $this->reportAction('bukaReferensi', 'Buka referensi transaksi', 'heroicon-o-arrow-top-right-on-square')
+                    ->disabled(fn (StockMovement $record) => $this->referenceUrl($record) === null)
+                    ->url(fn (StockMovement $record) => $this->referenceUrl($record)),
             ])
             ->defaultSort('tanggal', 'desc');
     }
