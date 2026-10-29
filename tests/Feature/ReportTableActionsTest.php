@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\InboundData;
 use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\LaporanAgingStock;
 use App\Filament\Pages\LaporanInbound;
@@ -66,10 +67,51 @@ class ReportTableActionsTest extends TestCase
         }
         foreach ($table->getColumns() as $column) {
             $this->assertTrue($column->isToggleable());
+            $this->assertFalse($column->isToggledHiddenByDefault());
+            $this->assertFalse($column->isToggledHidden());
             $this->assertNull($column->getAction());
         }
         // Existing filtered exports remain header actions, not row actions.
         $page->assertTableActionExists('export')->assertTableActionExists('exportPdf');
+    }
+
+    public function test_old_compact_preferences_are_reset_once_and_later_column_choices_persist(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $cage = $this->cage();
+        $key = 'tables.'.md5(LaporanStockByLocation::class).'_toggled_columns';
+        session()->put($key, ['product' => ['deskripsi' => false], 'tare_kg' => false]);
+        $unrelated = 'tables.'.md5(InboundData::class).'_toggled_columns';
+        session()->put($unrelated, ['lot_no' => false]);
+        $page = Livewire::test(LaporanStockByLocation::class)
+            ->assertSet('toggledTableColumns.product.deskripsi', true)
+            ->assertSet('toggledTableColumns.tare_kg', true)
+            ->assertSee('Produk laporan');
+        $page->set('toggledTableColumns.product.deskripsi', false)->set('toggledTableColumns.tare_kg', false);
+        Livewire::test(LaporanStockByLocation::class)
+            ->assertSet('toggledTableColumns.product.deskripsi', false)
+            ->assertSet('toggledTableColumns.tare_kg', false);
+        $this->assertSame(['lot_no' => false], session()->get($unrelated));
+    }
+
+    public function test_inbound_lists_all_products_and_descriptions_without_duplicating_order_totals(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $cage = $this->cage();
+        $product = Product::create(['customer_id' => $cage->customer_id, 'kode' => 'SKU-KEDUA', 'deskripsi' => 'Produk kedua', 'uom' => 'dus']);
+        $asset = CageAsset::create(['kode' => 'D-KEDUA', 'barcode' => 'D-KEDUA', 'pallet_type_id' => $cage->pallet_type_id]);
+        $second = $cage->replicate();
+        $second->cage_asset_id = $asset->id;
+        $second->product_id = $product->id;
+        $second->stack_position = 2;
+        $second->save();
+        $page = Livewire::test(LaporanInbound::class)
+            ->assertCountTableRecords(1)->assertSee('Produk laporan')->assertSee('Produk kedua')
+            ->assertSee('SKU-REPORT')->assertSee('SKU-KEDUA')->assertSee('D-REPORT')->assertSee('D-KEDUA');
+        $row = $page->instance()->getFilteredTableQuery()->first();
+        $this->assertSame(2, (int) $row->cages_count);
+        $this->assertEquals(20, $row->total_dus);
+        $this->assertEquals(200, $row->total_berat);
     }
 
     public function test_field_roles_cannot_access_any_report_or_its_actions(): void
@@ -109,7 +151,7 @@ class ReportTableActionsTest extends TestCase
             foreach (['id', 'status', 'stock_status', 'customer.nama', 'product.kode', 'product.deskripsi', 'lot_no', 'nomor_code', 'pricingType.nama', 'jumlah_dus_awal', 'jumlah_dus_sisa', 'net_kg', 'gross_kg', 'tare_kg', 'tare_alasan', 'palletType.nama', 'inboundOrder.no', 'tgl_masuk', 'stack_position', 'tgl_keluar', 'expiry_date'] as $column) {
                 $page->assertTableColumnExists($column);
             }
-            $page->assertSet('toggledTableColumns.tare_alasan', false)->set('toggledTableColumns.tare_alasan', true)
+            $page->assertSet('toggledTableColumns.tare_alasan', true)
                 ->assertTableColumnVisible('tare_alasan')->assertSee('Koreksi terverifikasi')
                 ->assertTableActionHasUrl('riwayatCage', LaporanMovementLog::getUrl(['cage' => $cage->id]), $cage)
                 ->assertTableActionHasUrl('lihatLokasi', RoomMap::getUrl(['location' => $cage->location_id, 'cage' => $cage->id]), $cage);
@@ -133,9 +175,10 @@ class ReportTableActionsTest extends TestCase
             ->assertTableActionEnabled('tandaTerima', $cage->inbound_id)
             ->assertTableActionHasUrl('tandaTerima', route('inbound-orders.receipt', $cage->inboundOrder), $cage->inbound_id)
             ->assertTableActionHasUrl('bukaOrder', InboundWork::getUrl(['order' => $cage->inbound_id]), $cage->inboundOrder)
-            ->assertSet('toggledTableColumns.supplier', false)->set('toggledTableColumns.supplier', true)
+            ->assertSet('toggledTableColumns.supplier', true)
             ->assertTableColumnVisible('supplier')->assertSee('Supplier lengkap');
-        Livewire::test(LaporanInbound::class)->assertSet('toggledTableColumns.supplier', true);
+        $page->set('toggledTableColumns.supplier', false);
+        Livewire::test(LaporanInbound::class)->assertSet('toggledTableColumns.supplier', false);
         $page->searchTable($empty->no)->assertCanSeeTableRecords([$empty])->assertCanNotSeeTableRecords([$cage->inboundOrder]);
     }
 
@@ -145,8 +188,12 @@ class ReportTableActionsTest extends TestCase
         $cage = $this->cage();
         $order = OutboundOrder::create(['customer_id' => $cage->customer_id, 'tanggal' => today(), 'dock_finalization' => true]);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 10, 'uom' => 'dus']);
-        $pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10, 'dus_aktual' => 10, 'net_kg_keluar' => 100, 'picked_at' => now()]);
+        $pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10, 'dus_aktual' => 10, 'net_kg_keluar' => 70, 'picked_at' => now()]);
         Livewire::test(LaporanOutbound::class)->assertTableActionDisabled('suratJalan', $pick)
+            ->assertSee('Produk laporan')
+            ->assertTableColumnStateSet('outboundLine.product.deskripsi', 'Produk laporan', $pick)
+            ->assertTableColumnStateSet('net_kg_keluar', 70, $pick)
+            ->assertTableColumnStateSet('cage.net_kg', 100, $pick)
             ->assertTableActionHasUrl('bukaOrder', OutboundWork::getUrl(['order' => $order->id]), $pick);
         $pick->update(['gateout_at' => now()]);
         Livewire::test(LaporanOutbound::class)->assertTableActionEnabled('suratJalan', $pick)
@@ -155,7 +202,7 @@ class ReportTableActionsTest extends TestCase
         $out = StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 10, 'net_kg' => 100, 'tanggal' => today(), 'ref_type' => 'pick', 'ref_id' => $pick->id]);
         $missing = StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'dus' => 0, 'net_kg' => 0, 'tanggal' => today(), 'ref_type' => InboundOrder::class, 'ref_id' => 999999]);
         $unknown = StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 0, 'net_kg' => 0, 'tanggal' => today(), 'ref_type' => 'legacy', 'ref_id' => $pick->id]);
-        Livewire::test(LaporanMovementLog::class)
+        Livewire::test(LaporanMovementLog::class)->assertSee('Produk laporan')
             ->assertTableActionHasUrl('bukaReferensi', InboundWork::getUrl(['order' => $cage->inbound_id]), $in)
             ->assertTableActionHasUrl('bukaReferensi', OutboundWork::getUrl(['order' => $order->id]), $out)
             ->assertTableActionDisabled('bukaReferensi', $missing)->assertTableActionDisabled('bukaReferensi', $unknown);
@@ -170,7 +217,7 @@ class ReportTableActionsTest extends TestCase
             ->assertTableActionHasUrl('bukaInvoice', RincianTagihan::getUrl(['invoice' => $invoice->id]), $invoice)
             ->assertTableActionHasUrl('lihatInvoice', route('invoices.print', $invoice), $invoice);
         foreach (['status', 'metode', 'jatuh_tempo', 'subtotal', 'diskon', 'ppn'] as $column) {
-            $page->assertSet('toggledTableColumns.'.$column, false)->set('toggledTableColumns.'.$column, true)->assertTableColumnVisible($column);
+            $page->assertSet('toggledTableColumns.'.$column, true)->assertTableColumnVisible($column);
         }
         $page->assertTableColumnStateSet('diskon', '10000.00', $invoice)->assertSee('110.000');
     }

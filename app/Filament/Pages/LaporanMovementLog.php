@@ -172,6 +172,10 @@ class LaporanMovementLog extends Page implements HasTable
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cage.cageAsset', fn (Builder $q) => $q->where('kode', 'like', "%{$search}%"))),
                 Tables\Columns\TextColumn::make('cage.customer.nama')->label('Pelanggan')->sortable(),
                 Tables\Columns\TextColumn::make('cage.product.kode')->label('Produk'),
+                Tables\Columns\TextColumn::make('cage.product.deskripsi')->label('Deskripsi')->wrap(),
+                Tables\Columns\TextColumn::make('cage.id')->label('Siklus Isi')->numeric(),
+                Tables\Columns\TextColumn::make('cage.lot_no')->label('Nomor Lot'),
+                Tables\Columns\TextColumn::make('cage.product.uom')->label('Satuan Produk'),
                 Tables\Columns\TextColumn::make('tipe')
                     ->label('Tipe')
                     ->badge()

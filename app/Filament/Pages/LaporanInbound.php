@@ -84,7 +84,7 @@ class LaporanInbound extends Page implements HasTable
             ->withCount('cages')
             ->withSum('cages as total_dus', 'jumlah_dus_awal')
             ->withSum('cages as total_berat', Cage::inboundNetKgExpression())
-            ->with('customer');
+            ->with(['customer', 'cages.product', 'cages.cageAsset']);
     }
 
     public function table(Table $table): Table
@@ -100,6 +100,9 @@ class LaporanInbound extends Page implements HasTable
             ->columns($this->reportColumns([
                 Tables\Columns\TextColumn::make('no')->label('No. Order')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('customer.nama')->label('Pelanggan')->sortable(),
+                Tables\Columns\TextColumn::make('cages.product.kode')->label('SKU')->listWithLineBreaks()->distinctList()->placeholder('—'),
+                Tables\Columns\TextColumn::make('cages.product.deskripsi')->label('Deskripsi')->listWithLineBreaks()->distinctList()->wrap()->placeholder('—'),
+                Tables\Columns\TextColumn::make('cages.cageAsset.kode')->label('Cage')->listWithLineBreaks()->placeholder('—'),
                 Tables\Columns\TextColumn::make('total_berat')->label('Berat Masuk (kg)')->numeric(2)->alignEnd(),
                 Tables\Columns\TextColumn::make('total_dus')->label('Dus Masuk')->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('cages_count')->label('Jumlah Cage')->numeric()->alignEnd(),
@@ -118,6 +121,10 @@ class LaporanInbound extends Page implements HasTable
                 Tables\Columns\TextColumn::make('supplier')->label('Supplier')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('container_no')->label('No. Container')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('asn_no')->label('No. ASN')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('plugin_jam')->label('Plug In (jam)')->numeric(2),
+                Tables\Columns\TextColumn::make('overtime_jam')->label('Overtime (jam)')->numeric(2),
+                Tables\Columns\TextColumn::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
+                Tables\Columns\TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
             ]))
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button())
             ->filters([

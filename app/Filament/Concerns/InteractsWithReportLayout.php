@@ -13,6 +13,7 @@ use App\Filament\Pages\LaporanStockByLocation;
 use App\Filament\Pages\RoomMap;
 use App\Models\Cage;
 use App\Services\ReportAnalyticsService;
+use App\Support\LocationCode;
 use Filament\Tables\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -23,9 +24,20 @@ use Livewire\Attributes\Validate;
 
 trait InteractsWithReportLayout
 {
+    protected bool $resetReportColumnPreferences = false;
+
     /** Reports expose detail as columns and explicit links, never a row drawer. */
     protected function reportTable(Table $table): Table
     {
+        // Reset the previous compact report defaults once, including saved sessions.
+        // Later user choices to hide a column continue to persist normally.
+        $key = $this->getTableColumnToggleFormStateSessionKey();
+        if (session()->get($key.'_schema') !== 'visible-details-v2') {
+            session()->forget($key);
+            session()->put($key.'_schema', 'visible-details-v2');
+            $this->resetReportColumnPreferences = true;
+        }
+
         return $table->withoutRecordDrawer()->withColumnPicker()
             ->actionsColumnLabel('Aksi')
             ->actionsAlignment('center')
@@ -35,12 +47,43 @@ trait InteractsWithReportLayout
     protected function reportColumns(array $columns): array
     {
         foreach ($columns as $column) {
-            if (! $column->isToggleable()) {
-                $column->toggleable();
+            $column->toggleable(isToggledHiddenByDefault: false);
+            if (str_ends_with($column->getName(), '.deskripsi')) {
+                $column->width('18rem');
+            }
+            if ($this->resetReportColumnPreferences) {
+                data_set($this->toggledTableColumns, $column->getName(), true);
             }
         }
 
-        return $columns;
+        if ($this->resetReportColumnPreferences) {
+            session()->put($this->getTableColumnToggleFormStateSessionKey(), $this->toggledTableColumns);
+        }
+
+        // Keep each description next to its SKU rather than at the far end.
+        $byName = collect($columns)->keyBy(fn ($column) => $column->getName());
+        $ordered = [];
+        $leading = match (static::class) {
+            LaporanStockByLocation::class, LaporanAgingStock::class => ['cage_id', 'customer.nama', 'product.kode', 'product.deskripsi'],
+            LaporanOutbound::class => ['outboundOrder.no', 'outboundOrder.customer.nama', 'outboundLine.product.kode', 'outboundLine.product.deskripsi', 'cage.cage_id'],
+            default => [],
+        };
+        foreach ($leading as $name) {
+            if ($byName->has($name)) {
+                $ordered[$name] = $byName[$name];
+            }
+        }
+        foreach ($byName as $name => $column) {
+            $ordered[$name] = $column;
+            if (str_ends_with($name, '.kode')) {
+                $description = substr($name, 0, -4).'deskripsi';
+                if ($byName->has($description)) {
+                    $ordered[$description] = $byName[$description];
+                }
+            }
+        }
+
+        return array_values($ordered);
     }
 
     protected function reportAction(string $name, string $label, string $icon): Action
@@ -51,7 +94,7 @@ trait InteractsWithReportLayout
     }
 
     /** Preserve the scalar cage detail formerly reached through the drawer. */
-    protected function reportCageColumns(array $columns): array
+    protected function reportCageColumns(array $columns, string $relationship = ''): array
     {
         $details = [
             TextColumn::make('id')->label('Siklus Isi')->numeric(),
@@ -60,6 +103,8 @@ trait InteractsWithReportLayout
             TextColumn::make('customer.nama')->label('Pelanggan'),
             TextColumn::make('product.kode')->label('SKU'),
             TextColumn::make('product.deskripsi')->label('Deskripsi')->wrap(),
+            TextColumn::make('product.uom')->label('Satuan'),
+            TextColumn::make('product.pallet_denomination')->label('Isi Palet (dus)')->numeric(),
             TextColumn::make('lot_no')->label('Nomor Lot'),
             TextColumn::make('nomor_code')->label('Code'),
             TextColumn::make('pricingType.nama')->label('Jenis Tarif'),
@@ -71,6 +116,9 @@ trait InteractsWithReportLayout
             TextColumn::make('tare_alasan')->label('Alasan Koreksi Tare')->wrap(),
             TextColumn::make('palletType.nama')->label('Jenis Palet'),
             TextColumn::make('inboundOrder.no')->label('No. Inbound'),
+            TextColumn::make('inboundOrder.tanggal')->label('Tanggal Dokumen Inbound')->date('d/m/Y'),
+            TextColumn::make('inboundOrder.asn_no')->label('No. ASN'),
+            TextColumn::make('location.kode')->label('Lokasi Cage Tercatat / Terakhir')->formatStateUsing(fn (?string $state) => LocationCode::html($state)),
             TextColumn::make('tgl_masuk')->label('Tanggal Masuk')->dateTime('d/m/Y H:i'),
             TextColumn::make('stack_position')->label('Level')->numeric(),
             TextColumn::make('tgl_keluar')->label('Tanggal Keluar')->dateTime('d/m/Y H:i'),
@@ -78,6 +126,30 @@ trait InteractsWithReportLayout
         ];
         $names = array_map(fn ($column) => $column->getName(), $columns);
         foreach ($details as $column) {
+            if ($relationship !== '') {
+                $name = $column->getName();
+                $equivalent = match ($name) {
+                    'customer.nama' => 'outboundOrder.customer.nama',
+                    'product.kode' => 'outboundLine.product.kode',
+                    'product.deskripsi' => 'outboundLine.product.deskripsi',
+                    default => null,
+                };
+                if ($equivalent && in_array($equivalent, $names, true)) {
+                    continue;
+                }
+                $column->name($relationship.'.'.$name);
+                $column->label(match ($name) {
+                    'product.kode' => 'SKU Cage',
+                    'product.deskripsi' => 'Deskripsi Cage',
+                    'product.uom' => 'Satuan Produk',
+                    'jumlah_dus_awal' => 'Dus Awal Siklus Cage',
+                    'jumlah_dus_sisa' => 'Dus Sisa Cage Saat Ini',
+                    'net_kg' => 'Berat Sisa Cage Saat Ini (kg)',
+                    'tgl_keluar' => 'Tanggal Keluar Siklus Cage',
+                    'stack_position' => 'Level Terakhir Cage',
+                    default => $column->getLabel(),
+                });
+            }
             if (! in_array($column->getName(), $names, true)) {
                 $columns[] = $column->placeholder('—')->toggleable(isToggledHiddenByDefault: true);
             }

@@ -9,13 +9,35 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Koreksi detail Laporan — 29 Oktober 2026
+
+- [x] Seluruh kolom detail pada tujuh tab Laporan langsung tampil dan
+  tercentang secara default. Preferensi sesi dari tampilan ringkas lama
+  direset sekali per tab; pengguna tetap dapat menyembunyikan kolom lewat
+  Kolom dan pilihan setelah koreksi tetap tersimpan. Preferensi modul lain
+  tidak diubah.
+- [x] SKU dan Deskripsi diprioritaskan di bagian depan Stock/Aging/Outbound;
+  Inbound menampilkan daftar SKU, deskripsi dan cage per order, tanpa
+  menggandakan jumlah order/dus/berat. Movement Log juga memuat deskripsi,
+  siklus isi, lot dan satuan. Detail Inbound melengkapi jam layanan dan
+  waktu pencatatan. Outbound menyertakan metadata cage, waktu/petugas
+  pengambilan dan keluar, serta alasan koreksi; saldo cage saat ini diberi
+  label terpisah dari berat/dus keluar pada transaksi.
+- [x] Validasi: 116 tes laporan lulus (1.608 assertion), termasuk kolom
+  default benar-benar terlihat, reset preferensi lama sekali, pilihan
+  pengguna berikutnya tetap tersimpan, order dengan banyak produk tetap
+  dihitung sekali, dan saldo cage berbeda dari berat keluar. Browser
+  privat menguji 28 kombinasi role/tab/viewport serta memastikan Deskripsi
+  langsung berada dalam viewport desktop pada kelima laporan produk.
+  Tidak ada perubahan asset frontend, skema database, atau proses stok.
+
 ## Laporan — tabel tanpa drawer, 29 Oktober 2026
 
 - [x] Ketujuh tab Laporan (Stock by Location, Inbound, Outbound, Aging Stock,
   Okupansi, Movement Log, Piutang) menggunakan tabel dengan pemilih **Kolom**
   dan kolom **Aksi** paling kanan. Klik baris/cage pada laporan tidak lagi
-  membuka drawer. Kolom utama tetap tampil; detail pelengkap dapat ditampilkan
-  lewat Kolom dan pilihan tersimpan per halaman.
+  membuka drawer. Default kolom telah diperluas melalui koreksi detail di
+  atas; pilihan menyembunyikan kolom tersimpan per halaman.
 - [x] Detail scalar cage (siklus isi, status, tarif, berat/tare, tanggal,
   palet, dokumen dan level) tersedia sebagai kolom tambahan Stock/Aging.
   Rincian nominal/metode/jatuh tempo invoice tersedia di Piutang. Riwayat

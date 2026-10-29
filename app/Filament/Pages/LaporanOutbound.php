@@ -74,7 +74,7 @@ class LaporanOutbound extends Page implements HasTable
     {
         return Pick::query()
             ->whereNotNull('picked_at')
-            ->with(['outboundOrder.customer', 'cage', 'outboundLine.product']);
+            ->with(['outboundOrder.customer', 'cage.cageAsset', 'cage.product', 'cage.customer', 'cage.location', 'cage.palletType', 'cage.pricingType', 'cage.inboundOrder', 'outboundLine.product', 'pickedBy', 'gateoutBy']);
     }
 
     public function table(Table $table): Table
@@ -87,7 +87,7 @@ class LaporanOutbound extends Page implements HasTable
             ->searchPlaceholder('Cari di laporan')
             ->inlineFilters()
             ->query(fn () => $this->reportPeriodQuery(static::reportQuery()))
-            ->columns($this->reportColumns([
+            ->columns($this->reportCageColumns([
                 Tables\Columns\TextColumn::make('outboundOrder.no')
                     ->label('No. Outbound Order')
                     ->weight('bold')
@@ -110,6 +110,9 @@ class LaporanOutbound extends Page implements HasTable
                     ->searchable(),
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('Produk'),
+                Tables\Columns\TextColumn::make('outboundLine.product.deskripsi')->label('Deskripsi')->wrap(),
+                Tables\Columns\TextColumn::make('outboundLine.uom')->label('Satuan Permintaan'),
+                Tables\Columns\TextColumn::make('outboundOrder.status')->label('Status Order')->badge(),
                 Tables\Columns\TextColumn::make('dus_aktual')
                     ->label('Dus Keluar')
                     ->numeric()->alignEnd(),
@@ -128,7 +131,11 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('Override')
                     ->placeholder('—')
                     ->toggleable(isToggledHiddenByDefault: true),
-            ]))
+                Tables\Columns\TextColumn::make('pickedBy.name')->label('Petugas Pengambilan'),
+                Tables\Columns\TextColumn::make('gateout_time')->label('Waktu Keluar Gudang')->state(fn (Pick $record) => $record->gateout_at)->dateTime('d/m/Y H:i'),
+                Tables\Columns\TextColumn::make('gateoutBy.name')->label('Petugas Pencatatan Keluar'),
+                Tables\Columns\TextColumn::make('gateout_reason')->label('Alasan Koreksi Waktu Keluar')->wrap(),
+            ], 'cage'))
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_filter')
                     ->placeholder('Semua pelanggan')
