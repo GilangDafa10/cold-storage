@@ -26,6 +26,18 @@ class OutboundDeliveryNoteControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_delivery_preview_returns_html_with_the_same_order_and_enforces_access(): void
+    {
+        config(['print.paper' => 'a4']);
+        $order = $this->makeOrderWithPick();
+        $url = route('outbound-orders.delivery-note', ['outboundOrder' => $order, 'preview' => 1]);
+        $this->actingAs(User::factory()->supervisor()->create());
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8')
+            ->assertSee($order->no)->assertSee('SKU1')->assertSee('name="preview-width" content="794"', false);
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        $this->get($url)->assertForbidden();
+    }
+
     protected function makeOrderWithPick(): OutboundOrder
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);

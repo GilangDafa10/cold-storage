@@ -79,6 +79,8 @@ class CageAssetResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->withoutRecordDrawer()
+            ->actionsColumnLabel('Aksi')->actionsAlignment('center')
             ->modifyQueryUsing(fn ($query) => $query->withExists(['cages as has_active_contents' => fn ($cages) => $cages->where('status', '!=', CageStatus::OUT->value)]))
             ->heading(null)
             ->emptyStateHeading('Tidak ada cage asset sesuai pilihan')
@@ -100,10 +102,10 @@ class CageAssetResource extends Resource
                     ->wrap()
                     ->label('Jenis Palet')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('barcode')->label('Barcode')->fontFamily('mono'),
                 Tables\Columns\TextColumn::make('nomor_lama')
                     ->label('Nomor Lama')
-                    ->placeholder('—')
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->placeholder('—'),
                 // The correlated EXISTS uses the same active-content definition as scanning.
                 Tables\Columns\TextColumn::make('status_terisi')
                     ->label('Status')
@@ -117,8 +119,8 @@ class CageAssetResource extends Resource
                     ->color(fn (CageAssetKondisi $state) => $state->color()),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('kondisi')
@@ -130,17 +132,15 @@ class CageAssetResource extends Resource
             ])
 
             ->actions([
-                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
-                Tables\Actions\ActionGroup::make([
-                    Tables\Actions\Action::make('cetakLabel')
-                        ->label('Cetak Label')
-                        ->icon('heroicon-o-printer')
-                        ->color('warning')
-                        ->extraAttributes(['class' => 'kent-master-label-print'])
-                        ->url(fn (CageAsset $record) => route('cage-assets.label', $record))
-                        ->openUrlInNewTab(),
-                    GuardedDelete::action(),
-                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
+                Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),
+                Tables\Actions\Action::make('cetakLabel')
+                    ->label('Cetak Label')
+                    ->icon('heroicon-o-printer')
+                    ->color('warning')
+                    ->extraAttributes(['class' => 'kent-master-label-print'], merge: true)
+                    ->url(fn (CageAsset $record) => route('cage-assets.label', $record))
+                    ->openUrlInNewTab(),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

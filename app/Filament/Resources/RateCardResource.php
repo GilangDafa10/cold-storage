@@ -102,6 +102,8 @@ class RateCardResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->withoutRecordDrawer()
+            ->actionsColumnLabel('Aksi')->actionsAlignment('center')
             ->heading(null)
             ->emptyStateHeading('Tidak ada tarif sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Tarif.')
@@ -135,6 +137,8 @@ class RateCardResource extends Resource
                     ->label('Minimum')
                     ->alignEnd()
                     ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
+                Tables\Columns\TextColumn::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
+                Tables\Columns\TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')
@@ -145,10 +149,8 @@ class RateCardResource extends Resource
                     ->options(fn () => PricingType::query()->pluck('nama', 'id')),
             ])
             ->actions([
-                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
-                Tables\Actions\ActionGroup::make([
-                    Tables\Actions\DeleteAction::make(),
-                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
+                Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),
+                Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

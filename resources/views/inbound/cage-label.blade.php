@@ -16,6 +16,7 @@
         p { margin:.5mm 0; } .screen-controls { display:none; }
         @media screen { .screen-controls { display:block; text-align:center; margin-bottom:16px; } body { background:#eef2f1; padding:24px; } .label { background:white; width:{{ config('print.label.width_mm') - 2 * config('print.label.margin_mm') }}mm; padding:3mm; margin:auto; } }
     </style>
+    @include('pdf.partials.browser-preview', ['labelPreview' => true])
 </head>
 <body>
     <div class="screen-controls"><button type="button" onclick="window.print()">Cetak label</button></div>

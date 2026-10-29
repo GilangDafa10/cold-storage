@@ -11,6 +11,18 @@ body.wms-master-screen .fi-header .fi-ac .fi-btn.fi-color-info:hover { backgroun
 .wms-master-screen .fi-ta-header-actions { flex-wrap: wrap; gap: var(--wms-space-2); }
 .wms-master-screen .fi-ta-header { gap: var(--wms-space-4); }
 .wms-master-screen .fi-fo-actions .fi-btn { min-width: 7rem; }
+body.wms-master-screen .fi-ta-table { width: max-content; min-width: 100%; }
+body.wms-master-screen .fi-ta-text { min-width: 140px; max-width: 360px; }
+body.wms-master-screen .fi-ta-actions { flex-wrap: nowrap; gap: 8px; }
+body.wms-master-screen .fi-ta-actions .kent-master-action { width: 36px; height: 36px; min-width: 36px; min-height: 36px; margin: 0; border-radius: 8px; background: var(--master-action-bg); color: var(--master-action-ink, #fff); }
+body.wms-master-screen .fi-ta-actions .kent-master-action:hover { background: var(--master-action-hover); }
+body.wms-master-screen .fi-ta-actions .kent-master-action svg { color: inherit; }
+.kent-master-action--edit { --master-action-bg: #facc15; --master-action-hover: #eab308; --master-action-ink: #713f12; }
+.kent-master-action--delete { --master-action-bg: #dc2626; --master-action-hover: #b91c1c; }
+.kent-master-action--print { --master-action-bg: #2563eb; --master-action-hover: #1d4ed8; }
+.kent-master-action--map { --master-action-bg: #0d9488; --master-action-hover: #0f766e; }
+body.wms-master-screen .fi-ta-actions-cell,
+body.wms-master-screen .fi-ta-table > thead > tr > th:last-child { position: sticky; right: 0; z-index: 4; }
 @media (max-width: 767px) {
     .wms-master-screen .fi-ta-header { flex-direction: column; align-items: stretch; }
     .wms-master-screen .fi-ta-header-actions { justify-content: flex-start; }

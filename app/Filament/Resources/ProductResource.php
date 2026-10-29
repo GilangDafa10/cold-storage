@@ -113,6 +113,8 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->withoutRecordDrawer()
+            ->actionsColumnLabel('Aksi')->actionsAlignment('center')
             ->heading(null)
             ->emptyStateHeading('Tidak ada produk sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Produk.')
@@ -136,11 +138,9 @@ class ProductResource extends Resource
                     ->wrap()
                     ->searchable(),
                 Tables\Columns\TextColumn::make('brand')
-                    ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->searchable(),
                 Tables\Columns\TextColumn::make('tipe')
-                    ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->searchable(),
                 // Review 3 S3 -- 2 desimal eksplisit (lihat AppServiceProvider::boot()).
                 Tables\Columns\TextColumn::make('berat_per_dus')
                     ->numeric(2)->alignEnd()
@@ -158,25 +158,20 @@ class ProductResource extends Resource
                     ->label('Override Pengambilan')
                     ->badge()
                     ->formatStateUsing(fn (?FifoMode $state) => $state?->label() ?? 'Ikuti Pelanggan')
-                    ->placeholder('Ikuti Pelanggan')
-                    ->toggleable(),
+                    ->placeholder('Ikuti Pelanggan'),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('updated_at')
                     ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
             ])
             ->filters([
                 //
             ])
             ->actions([
-                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
-                Tables\Actions\ActionGroup::make([
-                    GuardedDelete::action(),
-                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
+                Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

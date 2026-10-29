@@ -280,10 +280,12 @@ class InboundWorkTest extends TestCase
         $url = route('inbound-cages.label', $cage);
         $this->get($url)->assertOk()->assertSee('1-01-01')->assertSee('W-0001')->assertSee('300.00 kg')->assertSee('Tanpa dus');
         $this->get($url.'?download=1')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get($url.'?preview=1')->assertOk()->assertSee('preview-width')->assertSee('300.00 kg');
         $this->assertSame(1, Cage::count());
         $this->assertSame(1, StockMovement::count());
         $this->actingAs(User::factory()->forkliftDriver()->create());
         $this->get($url)->assertForbidden();
+        $this->get($url.'?preview=1')->assertForbidden();
     }
 
     public function test_blocked_label_destination_requires_actual_selection_and_reason_on_pda(): void

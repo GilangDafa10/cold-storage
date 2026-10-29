@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\CageResource\Pages;
 use App\Filament\Support\CompanyIdentityWarning;
+use App\Filament\Support\OperationalDataTable;
 use App\Livewire\RecordDrawer;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -179,6 +180,7 @@ class CageResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->withAllocatedDus()->withAllocatedKg())
             ->header(fn () => view('filament.tables.cage-filters'))
             ->searchable(false)
             ->deferFilters(false)
@@ -211,6 +213,15 @@ class CageResource extends Resource
                 Tables\Columns\TextColumn::make('product.kode')
                     ->label('SKU')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('lot_no')
+                    ->label('Lot')
+                    ->placeholder('—')
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('stock_status')
+                    ->label('Kondisi Stok')->badge()
+                    ->color(fn (string $state) => match ($state) {
+                        'Normal' => 'success', 'Hold' => 'warning', 'Damaged' => 'danger', default => 'gray',
+                    }),
                 Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))
                     ->label('Lokasi')
                     ->placeholder('—'),
@@ -241,13 +252,23 @@ class CageResource extends Resource
                     ->suffix(' kg')
                     ->numeric(2)->alignEnd()
                     ->sortable(),
+                Tables\Columns\TextColumn::make('reserved_qty')
+                    ->label('Direservasi')
+                    ->state(fn (Cage $record) => (float) ($record->jumlah_dus_sisa === null ? $record->allocated_kg : $record->allocated_dus))
+                    ->formatStateUsing(fn ($state, Cage $record) => OperationalDataTable::quantity($state, $record->jumlah_dus_sisa === null ? 'kg' : 'dus'))
+                    ->alignEnd(),
+                Tables\Columns\TextColumn::make('free_qty')
+                    ->label('Bebas Reservasi')
+                    ->state(fn (Cage $record) => max(0, (float) ($record->jumlah_dus_sisa ?? $record->net_kg)
+                        - (float) ($record->jumlah_dus_sisa === null ? $record->allocated_kg : $record->allocated_dus)))
+                    ->formatStateUsing(fn ($state, Cage $record) => OperationalDataTable::quantity($state, $record->jumlah_dus_sisa === null ? 'kg' : 'dus'))
+                    ->alignEnd(),
                 Tables\Columns\TextColumn::make('nomor_code')
                     ->label('Code')
                     ->width('240px')
                     ->extraCellAttributes(['style' => 'min-width: 240px'])
                     ->wrap()
-                    // Lot remains searchable while its detail is available in the drawer.
-                    ->searchable(['nomor_code', 'lot_no'])
+                    ->searchable()
                     ->placeholder('—'),
             ])
             ->filters([
@@ -361,7 +382,7 @@ class CageResource extends Resource
                 try {
                     app(CageManagementService::class)->save($record, $data, auth()->user());
                 } catch (ValidationException $error) {
-                    $form = $livewire instanceof HasTable
+                    $form = $livewire instanceof HasTable && $livewire->getMountedTableAction()
                         ? $livewire->getMountedTableActionForm() : $livewire->getMountedActionForm();
                     throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(
                         fn ($messages, $key) => [$form->getStatePath().'.'.($key === 'cage' ? 'lot_no' : $key) => $messages]

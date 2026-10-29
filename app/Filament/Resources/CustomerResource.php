@@ -122,6 +122,8 @@ class CustomerResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->withoutRecordDrawer()
+            ->actionsColumnLabel('Aksi')->actionsAlignment('center')
             ->heading(null)
             ->emptyStateHeading('Tidak ada pelanggan sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Pelanggan.')
@@ -141,8 +143,8 @@ class CustomerResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('npwp')
                     ->label('NPWP')
-                    ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->searchable(),
+                Tables\Columns\TextColumn::make('alamat')->label('Alamat')->wrap()->placeholder('—'),
                 Tables\Columns\TextColumn::make('pic')
                     ->label('PIC')
                     ->searchable(),
@@ -154,23 +156,20 @@ class CustomerResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (FifoMode $state) => $state->label())
                     ->color(fn (FifoMode $state) => $state === FifoMode::FEFO ? 'warning' : 'gray'),
+                Tables\Columns\TextColumn::make('defaultPricingType.nama')->label('Tarif Default (Storage)')->placeholder('—'),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('updated_at')
                     ->dateTime('d/m/Y H:i')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
             ])
             ->filters([
                 //
             ])
             ->actions([
-                Tables\Actions\EditAction::make()->label('Ubah')->color('gray'),
-                Tables\Actions\ActionGroup::make([
-                    GuardedDelete::action(),
-                ])->label('Tindakan lainnya')->tooltip('Tindakan lainnya')->extraAttributes(['aria-label' => 'Tindakan lainnya'])->icon('heroicon-o-ellipsis-horizontal')->color('gray'),
+                Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

@@ -88,7 +88,8 @@ body .fi-modal-window .kent-cage-drawer-print .fi-btn-icon { color: #59400b; }
 /* Activity controls are visible above one compact audit table. */
 .kent-activity-screen .fi-ta-header-toolbar { display: none; }
 body.kent-activity-screen .kent-activity-filters { grid-template-columns: minmax(220px,1fr) minmax(130px,150px) minmax(190px,220px) minmax(170px,210px) auto; }
-body.kent-activity-screen .fi-ta-table { min-width: 900px; }
+body.kent-activity-screen .fi-ta-table { width: max-content; min-width: 100%; }
+body.kent-activity-screen .fi-ta-text { min-width: 150px; max-width: 360px; }
 body.kent-activity-screen .fi-table-cell-user-name .fi-ta-text-item-label { font-weight: 700; }
 body.kent-activity-screen .kent-activity-role-cell .fi-badge { display: inline-flex; width: fit-content; max-width: 100%; min-height: 20px; padding: 2px 8px; font: 500 11px/16px var(--wms-font-body); white-space: nowrap; }
 @media (max-width: 1279px) {
