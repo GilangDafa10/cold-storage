@@ -377,8 +377,7 @@ class InvoiceResource extends Resource
                         ->url(fn (Invoice $record) => route('invoices.print', $record))
                         ->openUrlInNewTab()
                 ),
-                Tables\Actions\EditAction::make()->label('Kelola invoice')->icon('heroicon-o-pencil-square')->color('primary')
-                    ->url(fn (Invoice $record) => static::getUrl('edit', ['record' => $record])),
+                \App\Filament\Support\InvoiceQuickEdit::configure(Tables\Actions\EditAction::make()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

@@ -44,12 +44,13 @@ class InvoicingTableLayoutTest extends TestCase
         $this->assertTrue($table->hasToggleableColumns());
         foreach ($table->getActions() as $action) $this->assertTrue($action->isIconButton());
         $this->assertSame(RincianTagihan::getUrl(['invoice' => $invoice->id]), $table->getAction('rincianTagihan')->record($invoice)->getUrl());
-        $this->assertSame(InvoiceResource::getUrl('edit', ['record' => $invoice]), $table->getAction('edit')->record($invoice)->getUrl());
+        $this->assertNull($table->getAction('edit')->record($invoice)->getUrl());
+        $this->assertFalse($table->getAction('edit')->isModalSlideOver());
         $this->assertEquals(200000, $table->getColumn('subtotal')->record($invoice)->getState());
         $this->assertEquals(195000, $table->getColumn('total')->record($invoice)->getState());
         $page->searchTable('PT Tabel')->assertCountTableRecords(1);
         $this->assertDatabaseCount('invoice_lines', 2);
-        $this->get(InvoiceResource::getUrl('edit', ['record' => $invoice]))->assertOk();
+        $this->get(InvoiceResource::getUrl('edit', ['record' => $invoice]))->assertRedirect(InvoiceResource::getUrl('index', ['tableAction' => 'edit', 'tableActionRecord' => $invoice->id]));
     }
 
     public function test_billing_columns_reset_old_hidden_defaults_once_and_keep_later_choices(): void

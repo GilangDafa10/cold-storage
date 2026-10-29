@@ -9,6 +9,26 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Koreksi Ubah Invoice — 29 Oktober 2026
+
+- [x] Ikon Kelola diganti Ubah dan membuka popup terpusat berukuran 540 px.
+  Form hanya berisi identitas baca-saja, status, jatuh tempo, diskon,
+  PPN otomatis/manual dan ringkasan total. Daftar dan Pratinjau memakai
+  form yang sama tanpa pindah halaman; bookmark edit lama membuka popup.
+- [x] Input diskon/PPN hanya mengubah pratinjau form. Batal membuang isian;
+  Simpan memeriksa izin/transisi ulang di dalam transaksi dengan kunci
+  invoice, memakai perhitungan model yang sudah ada, lalu menutup popup
+  dan memperbarui tabel/status. Nilai terakhir tetap tersimpan ketika
+  Simpan ditekan segera setelah mengetik. Tanggal periode tidak berubah.
+- [x] Invoice Terbit/Lunas tetap mengunci nominal; penerbitan dan buka
+  kembali tetap mengikuti role. Hapus tetap tersedia bagi Supervisor
+  melalui ikon footer dengan konfirmasi dan pemeriksaan izin lama.
+- [x] Validasi: 36 tes form/invoice/penguncian/pratinjau lulus, diikuti
+  delapan tes aksi akhir; Vite dan tujuh suite frontend lulus. Browser
+  privat menguji Admin/Supervisor pada desktop/mobile, Batal/Simpan,
+  pembaruan tabel, popup dari Pratinjau dan bookmark edit lama. Deploy
+  mengganti sumber terkait dan entry CSS panel saja.
+
 ## Invoicing — tabel lengkap tanpa drawer, 29 Oktober 2026
 
 - [x] Daftar Invoice tetap satu baris per invoice. Jatuh tempo, subtotal,

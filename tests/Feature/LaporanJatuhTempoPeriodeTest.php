@@ -236,4 +236,19 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $customer = $this->customer('TNP', withRate: false);
         $this->page()->call('openCustomerPreview', $customer->id)->assertStatus(404);
     }
+    public function test_existing_invoice_edits_in_a_centered_preview_modal_without_navigation(): void
+    {
+        $customer = $this->customer('POPUP', '2026-09-10');
+        $invoice = app(InvoiceGenerationService::class)->generateForCustomer($customer, Carbon::parse('2026-09-15'))->first();
+        $before = $invoice->getAttributes();
+        $page = $this->page()->call('openCustomerPreview', $customer->id)->mountAction('editInvoice')
+            ->assertActionMounted('editInvoice')->assertSee('Ubah invoice');
+        $this->assertFalse($page->instance()->getMountedAction()->isModalSlideOver());
+        $page->setActionData(['diskon' => 1000])->assertSee('Total');
+        $this->assertSame($before, $invoice->fresh()->getAttributes());
+        $page->callMountedAction()->assertHasNoActionErrors()->assertNoRedirect();
+        $this->assertEquals(1000, $invoice->fresh()->diskon);
+        $this->assertEquals($invoice->fresh()->total, $page->instance()->selectedPreview['invoice']->total);
+    }
+
 }

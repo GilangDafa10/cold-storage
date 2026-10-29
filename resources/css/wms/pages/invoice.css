@@ -380,3 +380,16 @@ body.wms-invoice-screen .kent-billing-review-panel { overflow:visible; }
     .kent-invoicing-preview-detail > header { padding:14px; }
     .kent-invoicing-preview-totals { gap:10px 18px; padding-inline:14px; }
 }
+
+/* Quick edits keep the invoice list visible behind a small centered form. */
+body .fi-modal-window.kent-invoice-quick-edit .fi-modal-header { padding:18px 20px 12px; }
+body .fi-modal-window.kent-invoice-quick-edit .fi-modal-heading { font:600 20px/28px var(--wms-font-heading); color:var(--wms-brand); }
+body .fi-modal-window.kent-invoice-quick-edit .fi-modal-description { font:400 13px/18px var(--wms-font-body); overflow-wrap:anywhere; }
+body .fi-modal-window.kent-invoice-quick-edit .fi-modal-content { padding:8px 20px 18px; }
+body .fi-modal-window.kent-invoice-quick-edit .fi-fo-component-ctn { gap:16px; }
+body .fi-modal-window.kent-invoice-quick-edit .fi-modal-footer { padding:14px 20px; }
+.kent-invoice-quick-totals { display:grid; grid-template-columns:1fr 1fr; gap:12px 20px; padding:14px 16px; border-radius:12px; background:var(--wms-selected); }
+.kent-invoice-quick-totals dt { color:var(--wms-muted); font:400 12px/18px var(--wms-font-body); }
+.kent-invoice-quick-totals dd { margin:2px 0 0; color:var(--wms-brand); font:500 14px/20px var(--wms-font-body); }
+.kent-invoice-quick-totals > div:last-child dd { font-weight:600; font-size:18px; }
+body .fi-modal .fi-modal-window.kent-invoice-quick-edit { max-width:min(540px,calc(100% - 32px)); }

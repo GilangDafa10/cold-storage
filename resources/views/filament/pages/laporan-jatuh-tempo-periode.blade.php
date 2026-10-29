@@ -90,7 +90,7 @@
                     @empty<tr><td colspan="11" class="kent-billing-review-empty">Tidak ada baris tagihan baru untuk pilihan ini.</td></tr>@endforelse</tbody>
                 </table></div>
                 <footer>
-                    @if($row['invoice'])<x-filament::button tag="a" :href="\App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $row['invoice']])">Kelola invoice</x-filament::button>
+                    @if($row['invoice']){{ $this->editInvoiceAction }}
                     @elseif(blank($p['blocked']) && count($p['lines']) && \App\Filament\Resources\InvoiceResource::canCreate())<x-filament::button tag="a" :href="\App\Filament\Resources\InvoiceResource::getUrl('index', ['action' => 'generate'])">Buat invoice</x-filament::button>@endif
                 </footer>
             </section>

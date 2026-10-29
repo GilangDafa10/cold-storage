@@ -136,6 +136,13 @@ class LaporanJatuhTempoPeriode extends Page
         return \App\Models\Cage::with('cageAsset')->whereIn('id', $ids)->get()->keyBy('id');
     }
 
+    public function editInvoiceAction(): \Filament\Actions\EditAction
+    {
+        return \App\Filament\Support\InvoiceQuickEdit::configure(\Filament\Actions\EditAction::make('editInvoice'))
+            ->record(fn () => $this->selectedPreview['invoice'] ?? null)
+            ->visible(fn () => ($this->selectedPreview['invoice'] ?? null) !== null);
+    }
+
     public static function previewNotices(array $preview): array
     {
         return array_values(array_unique(array_filter([

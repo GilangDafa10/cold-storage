@@ -4,6 +4,7 @@ namespace App\Filament\Resources\InvoiceResource\Pages;
 
 use App\Filament\Concerns\HasStatusTabs;
 use App\Filament\Concerns\InteractsWithInvoicingTable;
+use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Exports\EFakturInvoiceExporter;
 use App\Filament\Resources\InvoiceResource;
 use App\Models\Customer;
@@ -23,6 +24,7 @@ class ListInvoices extends ListRecords
 {
     use HasStatusTabs;
     use InteractsWithInvoicingTable;
+    use OpensRecordDrawers; // Mount legacy edit bookmarks; the action itself is a centered modal.
 
     protected array $extraBodyAttributes = ['class' => 'wms-invoice-screen'];
 
