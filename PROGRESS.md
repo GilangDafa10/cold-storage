@@ -9,6 +9,18 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Freeze kolom Laporan — 29 Oktober 2026
+
+- [x] Pada tujuh tab Laporan, hanya kolom paling kiri yang sedang terlihat
+  yang dibekukan, termasuk judul dan isi. Kolom Aksi di kanan mengikuti
+  scroll horizontal. Saat kolom pertama disembunyikan melalui Kolom,
+  freeze berpindah ke kolom pertama yang masih tampil; Aksi tidak ikut
+  membeku ketika seluruh kolom data disembunyikan.
+- [x] Validasi browser privat: 28 kombinasi Admin/Supervisor × tujuh tab ×
+  desktop/mobile memeriksa posisi kiri tetap, Aksi bergerak sebesar jarak
+  scroll, pilihan kolom, tinggi baris ringkas, serta tanpa overflow halaman.
+  Build Vite dan tujuh suite frontend lulus. Perubahan hanya CSS Laporan.
+
 ## Ukuran tabel Laporan — 29 Oktober 2026
 
 - [x] Lebar kolom laporan diatur per jenis data: deskripsi 240 px,
