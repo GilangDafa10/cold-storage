@@ -1,5 +1,5 @@
 <style>
-    :is(#wms-session-expired,#wms-request-unavailable) {
+    #wms-session-expired {
         position: fixed;
         inset-inline: 1rem;
         bottom: 1rem;
@@ -25,10 +25,10 @@
     }
     #wms-session-expired[data-state="recovered"] { border-color: #6EE7B7; background: #ECFDF5; color: #064E3B; }
     #wms-session-expired [hidden] { display: none; }
-    :is(#wms-session-expired,#wms-request-unavailable)[hidden] { display: none; }
-    :is(#wms-session-expired,#wms-request-unavailable) .wms-session-content { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
-    :is(#wms-session-expired,#wms-request-unavailable) p { flex: 1 1 20rem; }
-    :is(#wms-session-expired,#wms-request-unavailable) :is(a,button) {
+    #wms-session-expired[hidden] { display: none; }
+    #wms-session-expired .wms-session-content { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+    #wms-session-expired p { flex: 1 1 20rem; }
+    #wms-session-expired :is(a,button) {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -40,9 +40,15 @@
         font-weight: 600;
         text-decoration: none;
     }
-    :is(#wms-session-expired,#wms-request-unavailable) a:hover { background: var(--wms-brand-ink, #04392b); }
-    :is(#wms-session-expired,#wms-request-unavailable):focus-visible,
-    :is(#wms-session-expired,#wms-request-unavailable) a:focus-visible { outline: 2px solid var(--wms-brand, #064635); outline-offset: 3px; }
+    #wms-session-expired a:hover { background: var(--wms-brand-ink, #04392b); }
+    #wms-session-expired:focus-visible,
+    #wms-session-expired a:focus-visible { outline: 2px solid var(--wms-brand, #064635); outline-offset: 3px; }
+    .wms-inline-request-error {
+        margin-top: 0.5rem;
+        color: #92400E;
+        font-size: 0.75rem;
+        line-height: 1.5;
+    }
 </style>
 <aside data-session-user="{{ auth()->id() }}" data-session-check-url="{{ route('session-status', absolute: false) }}" id="wms-session-expired" role="alert" aria-live="assertive" aria-atomic="true" tabindex="-1" hidden>
     <div class="wms-session-content">
@@ -52,12 +58,6 @@
         <button type="button" data-session-retry hidden>Periksa sesi</button>
         <button type="button" data-session-reload hidden>Muat ulang</button>
         <button type="button" data-session-dismiss hidden>Tutup</button>
-    </div>
-</aside>
-<aside id="wms-request-unavailable" role="alert" aria-live="assertive" hidden>
-    <div class="wms-session-content">
-        <p>Server sedang tidak dapat dihubungi. Isian formulir tetap ada di halaman ini. Jika tadi menyimpan atau mengonfirmasi, periksa status data sebelum mencoba lagi. Permintaan tidak dikirim ulang otomatis.</p>
-        <button type="button" x-data x-on:click="$el.closest('aside').hidden = true">Tutup</button>
     </div>
 </aside>
 @vite('resources/js/session-recovery.js')

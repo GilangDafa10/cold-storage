@@ -64,22 +64,66 @@ test('independent tabs maintain their own recovery state', () => {
 });
 
 for (const status of [502, 503, 504]) {
-    test(`temporary gateway failure ${status} shows a safe notice without replaying`, () => {
+    test(`gateway failure ${status} on a read never shows a global notice or reappears on navigation`, () => {
         const f = fixture(); installSessionRecovery(f.win);
         assert.equal(f.fail(status), 1);
-        assert.equal(f.unavailable.hidden, false);
+        assert.equal(f.unavailable.hidden, true);
         assert.equal(f.banner().hidden, true);
         f.emit('livewire:navigated');
-        assert.equal(f.unavailable.hidden, false);
+        assert.equal(f.unavailable.hidden, true);
+        assert.equal(f.banner().hidden, true);
     });
 }
 
-test('a subsequent successful request clears the temporary gateway notice', () => {
-    const f = fixture(); installSessionRecovery(f.win); f.fail(502);
-    f.hooks[0]({ fail() {}, succeed(callback) { callback(); } });
-    assert.equal(f.unavailable.hidden, true);
-    f.emit('livewire:navigated');
-    assert.equal(f.unavailable.hidden, true);
+function actionFixture() {
+    const f = fixture();
+    const notices = [];
+    const anchor = { isConnected: true, insertAdjacentElement(position, notice) {
+        assert.equal(position, 'afterend'); notice.owner = root; notices.push(notice);
+    } };
+    const button = { closest(selector) { return selector === 'button' ? this : anchor; } };
+    const form = { getAttribute() { return 'save'; }, querySelector() { return button; } };
+    const root = { getAttribute() { return 'form-one'; }, contains(element) { return element === button || element?.owner === root; }, querySelectorAll() { return [form]; } };
+    f.win.document.activeElement = button;
+    f.win.document.querySelectorAll = () => [root];
+    f.win.document.createElement = () => ({ setAttribute(name, value) { this[name] = value; }, remove() { this.removed = true; } });
+    installSessionRecovery(f.win);
+    return { ...f, notices, anchor, visible: () => notices.filter(n => !n.removed), request(method = 'save') {
+        const callbacks = {};
+        f.hooks[0]({ payload: JSON.stringify({ components: [{ snapshot: JSON.stringify({ memo: { id: 'form-one' } }), calls: [{ method }] }] }),
+            fail(fn) { callbacks.fail = fn; }, succeed(fn) { callbacks.succeed = fn; } });
+        return { fail(status = 503) { let prevented = false; callbacks.fail({ status, preventDefault() { prevented = true; } }); assert.equal(prevented, true); }, succeed() { callbacks.succeed(); } };
+    } };
+}
+for (const method of ['save', 'move', 'callMountedAction', 'callMountedTableAction', 'callMountedFormComponentAction']) {
+    test(`failed ${method} shows one inline uncertain-result message without replaying`, () => {
+        const f = actionFixture(); f.request(method).fail();
+        assert.equal(f.visible().length, 1);
+        assert.equal(f.visible()[0].role, 'alert');
+        assert.match(f.visible()[0].textContent, /Hasil belum terkonfirmasi/);
+        assert.equal(f.unavailable.hidden, true);
+        f.emit('livewire:navigated');
+        assert.equal(f.visible().length, 0);
+        f.emit('livewire:navigated');
+        assert.equal(f.visible().length, 0);
+    });
+}
+test('filter/search updates remain quiet and cannot clear uncertainty about a save', () => {
+    const f = actionFixture(); f.request().fail();
+    for (const method of ['findCage', 'selectOrderStatus', 'getFormSelectOptions']) {
+        const read = f.request(method); read.fail(); read.succeed();
+        assert.equal(f.visible().length, 1);
+    }
+    f.request().succeed();
+    assert.equal(f.visible().length, 0);
+});
+test('late failures from an earlier action do not overwrite a newer action result', () => {
+    const f = actionFixture(); const earlier = f.request(); f.request().succeed(); earlier.fail();
+    assert.equal(f.visible().length, 0);
+});
+test('a failed action from a removed page never inserts a notice in the next page', () => {
+    const f = actionFixture(); const pending = f.request(); f.anchor.isConnected = false; f.emit('livewire:navigated'); pending.fail();
+    assert.equal(f.visible().length, 0);
 });
 
 function recoveryFixture(fetcher) {

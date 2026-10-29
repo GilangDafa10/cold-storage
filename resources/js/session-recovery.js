@@ -2,7 +2,7 @@
 export function installSessionRecovery(win) {
     if (win.__wmsSessionRecovery) return win.__wmsSessionRecovery;
 
-    const state = { installed: false, expired: false, unavailable: false, mode: null, pending: null };
+    const state = { installed: false, expired: false, mode: null, pending: null };
     win.__wmsSessionRecovery = state;
     const panel = () => win.document.getElementById('wms-session-expired');
     const messages = {
@@ -14,10 +14,6 @@ export function installSessionRecovery(win) {
         unverified: 'Sesi belum dapat diperiksa. Isian formulir tetap ada. Periksa koneksi lalu coba periksa sesi lagi.',
     };
     const show = () => {
-        if (state.unavailable) {
-            const notice = win.document.getElementById('wms-request-unavailable');
-            if (notice) notice.hidden = false;
-        }
         const banner = panel();
         if (!banner) return;
         // Keep the notice in normal page flow, outside the Livewire component.
@@ -90,23 +86,59 @@ export function installSessionRecovery(win) {
         })();
         return state.pending;
     };
+    const inlineNotices = new Set();
+    const actionVersions = new WeakMap();
+    const clearInlineNotices = (root = null) => {
+        for (const notice of inlineNotices) {
+            if (!root || root.contains(notice)) { notice.remove(); inlineNotices.delete(notice); }
+        }
+    };
+    const actionContext = (payload) => {
+        try { if (typeof payload === 'string') payload = JSON.parse(payload); } catch { return null; }
+        const changesData = /^(?:save|store|create|update|delete|destroy|submit|move|scan|confirm|generate|finalize|complete|resolve|cancel|callMounted(?:Table|FormComponent)?Action)(?:$|[A-Z])/;
+        const component = payload?.components?.find(item => item.calls?.some(call => changesData.test(call.method)));
+        if (!component) return null;
+        let id;
+        try { id = JSON.parse(component.snapshot).memo.id; } catch { return null; }
+        const root = [...win.document.querySelectorAll('[wire\\:id]')].find(element => element.getAttribute('wire:id') === id);
+        if (!root) return null;
+        const methods = component.calls.map(call => call.method);
+        const form = [...root.querySelectorAll('form')].find(element => methods.includes(element.getAttribute('wire:submit')?.split('(')[0]));
+        const active = win.document.activeElement;
+        const button = (root.contains(active) && active?.closest('button')) || form?.querySelector('button[type="submit"]');
+        const anchor = button?.closest('.fi-modal-footer-actions, .fi-ac, .wms-intake-submit, .wms-dispatch-submit, .wms-move-confirm') || button || form;
+        if (!anchor) return null;
+        clearInlineNotices(root);
+        const version = Symbol();
+        actionVersions.set(root, version);
+        return { root, anchor, version };
+    };
+    const showInlineFailure = (context) => {
+        if (!context?.anchor.isConnected || actionVersions.get(context.root) !== context.version) return;
+        clearInlineNotices(context.root);
+        const notice = win.document.createElement('p');
+        notice.className = 'wms-inline-request-error';
+        notice.setAttribute('role', 'alert');
+        notice.textContent = 'Hasil belum terkonfirmasi. Periksa data sebelum mencoba lagi.';
+        context.anchor.insertAdjacentElement('afterend', notice);
+        inlineNotices.add(notice);
+    };
     const register = () => {
         if (state.installed || !win.Livewire) return;
         state.installed = true;
-        win.Livewire.hook('request', ({ fail, succeed, respond }) => {
+        win.Livewire.hook('request', ({ payload, fail, succeed, respond }) => {
+            const action = actionContext(payload);
             let requiresReload = false;
             respond?.(({ response }) => {
                 requiresReload = response.headers?.get('X-WMS-Recovery') === 'reload';
             });
             succeed?.(() => {
-                state.unavailable = false;
-                const notice = win.document.getElementById('wms-request-unavailable');
-                if (notice) notice.hidden = true;
+                if (action && actionVersions.get(action.root) === action.version) clearInlineNotices(action.root);
                 if (state.mode === 'recovered') { state.mode = null; show(); }
             });
             fail(({ status, preventDefault }) => {
                 if ([502, 503, 504].includes(status)) {
-                    preventDefault(); state.unavailable = true; show(); return;
+                    preventDefault(); showInlineFailure(action); return;
                 }
                 if (status !== 419) return;
                 preventDefault();
@@ -123,7 +155,7 @@ export function installSessionRecovery(win) {
         });
     };
     win.document.addEventListener('livewire:init', register, { once: true });
-    win.document.addEventListener('livewire:navigated', show);
+    win.document.addEventListener('livewire:navigated', () => { clearInlineNotices(); show(); });
     win.addEventListener?.('focus', () => { if (state.expired) checkSession(); });
     win.document.addEventListener('click', (event) => {
         const button = event.target.closest?.('[data-session-dismiss], [data-session-reload], [data-session-retry]');
