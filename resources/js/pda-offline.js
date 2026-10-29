@@ -92,6 +92,34 @@ export async function requestPersistentStorage(storage) {
     }
 }
 
+export function startTaskRefresh({canRefresh, refresh, windowTarget = window, documentTarget = document, interval = 10000}) {
+    let running = false, timer = null, stopped = false;
+    const tick = async () => {
+        if (stopped || running || documentTarget.visibilityState === 'hidden' || !canRefresh()) return;
+        running = true;
+        try { await refresh(); } finally { running = false; }
+    };
+    const trigger = () => { void tick().catch(() => {}); };
+    const pause = () => { if (timer !== null) windowTarget.clearInterval(timer); timer = null; };
+    const resume = () => {
+        if (timer === null && !stopped) timer = windowTarget.setInterval(trigger, interval);
+        trigger();
+    };
+    timer = windowTarget.setInterval(trigger, interval);
+    windowTarget.addEventListener('focus', trigger);
+    windowTarget.addEventListener('pageshow', resume);
+    windowTarget.addEventListener('pagehide', pause);
+    documentTarget.addEventListener('visibilitychange', trigger);
+    return () => {
+        stopped = true;
+        pause();
+        windowTarget.removeEventListener('focus', trigger);
+        windowTarget.removeEventListener('pageshow', resume);
+        windowTarget.removeEventListener('pagehide', pause);
+        documentTarget.removeEventListener('visibilitychange', trigger);
+    };
+}
+
 async function start(root) {
     const $=id=>document.getElementById(id), base=root.dataset.base.replace(/\/$/,'')+'/';
     if (!globalThis.isSecureContext || typeof crypto.randomUUID !== 'function' || !('serviceWorker' in navigator)) {
@@ -182,7 +210,7 @@ async function start(root) {
         if(!ready)throw new Error('Penyimpanan offline belum siap.');
         if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
         if(!task.own){await refresh();task=await api('report-claim',{pick_id:task.id});snapshot.tasks=snapshot.tasks.map(item=>item.id===task.id?task:item);await put(db,'meta',snapshot,'snapshot');}
-        reportSelected=task;$('issue-title').textContent=task.code+' · '+task.sku;$('issue-reason').value='';$('issue-not-picked').checked=false;ui.enterReport();
+        reportSelected=task;$('issue-title').textContent=task.code+' · '+task.sku;$('issue-form').reset();ui.enterReport();
     }
     ui?.setHandlers({
         notice,
@@ -257,7 +285,7 @@ async function start(root) {
         }
         if(!ui&&!events.length)$('events').append(node('p','Tidak ada antrean.'));
         const rooms=[...new Set((snapshot?.locations||[]).map(l=>l.room))], current=$('room').value;
-        $('room').replaceChildren(...rooms.map(room=>{const o=node('option',room);o.value=room;return o;}));
+        $('room').replaceChildren(...rooms.map(room=>{const o=node('option',ui?'Kamar '+room:room);o.value=room;return o;}));
         if(rooms.includes(current))$('room').value=current;renderMap();
         ui?.render(snapshot,events,(snapshot?.tasks||[]).filter(task=>!pending.has(task.id)),id=>run(()=>openTask(id)),ready&&!!clock&&!busy);
         if(ui)state();
@@ -288,7 +316,11 @@ async function start(root) {
     $('cancel').onclick=()=>{$('capture').hidden=true;selected=null;ui?.finish();};
     $('issue-form').onsubmit=e=>{e.preventDefault();run(async()=>{
         if(!reportSelected||!$('issue-not-picked').checked)throw new Error('Pastikan barang belum diambil.');
-        const event=makeIssueEvent(reportSelected,$('issue-reason').value,device,clock);
+        const selectedReason = root.querySelector('input[name="issue-type"]:checked')?.value;
+        if (root.querySelector('input[name="issue-type"]') && !selectedReason) throw new Error('Pilih alasan kendala.');
+        const note = $('issue-reason').value.trim();
+        const reason = selectedReason && selectedReason !== 'Lainnya' ? selectedReason + (note ? ' — ' + note : '') : note;
+        const event=makeIssueEvent(reportSelected,reason,device,clock);
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:reportSelected.code,user_id:snapshot.user_id}));
         reportSelected=null;$('issue-capture').hidden=true;ui?.finish('queue');notice('Laporan tersimpan di PDA. Menunggu penanganan Admin setelah terkirim.');await render();if(navigator.onLine)await sync();
     });};
@@ -320,6 +352,12 @@ async function start(root) {
     }else notice('Browser ini belum mendukung penyimpanan halaman offline.',true);
     if(navigator.onLine)await run(sync);
     else notice('Data tersimpan dapat dibaca. Setelah membuka ulang halaman, hubungkan sebentar untuk menyelaraskan jam sebelum mencatat pengambilan baru.');
+    if (ui) startTaskRefresh({
+        canRefresh: () => navigator.onLine && ready && !busy && !selected && !reportSelected
+            && $('login').hidden && ['home', 'tasks'].includes(root.dataset.activePane)
+            && !root.querySelector('[data-pda-form-open="true"]'),
+        refresh: () => run(refresh),
+    });
 }
 if(typeof document!=='undefined') {
     const root=document.getElementById('pda-app');

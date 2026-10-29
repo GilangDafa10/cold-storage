@@ -182,3 +182,33 @@ test('canonical forklift portal caches its workspace but never its login or swit
   assert.equal(intercepted,false);
  }
 });
+
+test('task refresh updates periodically and on return, while hidden or guarded screens stay untouched', async()=>{
+ const {startTaskRefresh}=await import('../../resources/js/pda-offline.js');
+ const win=new EventTarget(),doc=new EventTarget(),timers=new Map();
+ let timerId=0,allowed=true,calls=0;
+ doc.visibilityState='visible';
+ win.setInterval=(callback,delay)=>{assert.equal(delay,10000);timers.set(++timerId,callback);return timerId;};
+ win.clearInterval=id=>timers.delete(id);
+ const stop=startTaskRefresh({windowTarget:win,documentTarget:doc,canRefresh:()=>allowed,refresh:async()=>{calls++;}});
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ timers.values().next().value();await flush();assert.equal(calls,1);
+ doc.visibilityState='hidden';timers.values().next().value();await flush();assert.equal(calls,1);
+ doc.visibilityState='visible';allowed=false;doc.dispatchEvent(new Event('visibilitychange'));await flush();assert.equal(calls,1);
+ allowed=true;win.dispatchEvent(new Event('focus'));await flush();assert.equal(calls,2);
+ win.dispatchEvent(new Event('pagehide'));assert.equal(timers.size,0);
+ win.dispatchEvent(new Event('pageshow'));await flush();assert.equal(timers.size,1);assert.equal(calls,3);
+ stop();assert.equal(timers.size,0);win.dispatchEvent(new Event('focus'));await flush();assert.equal(calls,3);
+});
+
+test('task refresh never overlaps requests and retries after a failed refresh', async()=>{
+ const {startTaskRefresh}=await import('../../resources/js/pda-offline.js');
+ const win=new EventTarget(),doc=new EventTarget();doc.visibilityState='visible';
+ let tick,calls=0,finish;
+ win.setInterval=callback=>{tick=callback;return 1;};win.clearInterval=()=>{};
+ const stop=startTaskRefresh({windowTarget:win,documentTarget:doc,canRefresh:()=>true,refresh:()=>{calls++;return new Promise((resolve,reject)=>{finish={resolve,reject};});}});
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ tick();tick();win.dispatchEvent(new Event('focus'));assert.equal(calls,1);
+ finish.reject(new Error('Connection lost'));await flush();
+ tick();assert.equal(calls,2);finish.resolve();await flush();stop();
+});

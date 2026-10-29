@@ -115,6 +115,15 @@ export function init(root) {
         input.focus({preventScroll:true});
     }
     function updateGross() { $('gross-section').hidden = !captureTask || captureTask.unit === 'kg' || Number($('quantity').value) >= captureTask.remaining; }
+    function updateIssueFields() {
+        const reason = root.querySelector('input[name="issue-type"]:checked')?.value;
+        const custom = reason === 'Lainnya';
+        $('issue-note-label').textContent = custom ? 'Jelaskan kendala (wajib)' : 'Catatan tambahan (opsional)';
+        $('issue-reason').required = custom;
+        $('issue-reason').minLength = custom ? 5 : 0;
+        $('issue-reason').maxLength = reason && !custom ? 1000 - reason.length - 3 : 1000;
+    }
+    root.querySelectorAll('input[name="issue-type"]').forEach(input => input.addEventListener('change', updateIssueFields));
     function applyFilter() {
         for (const card of $('tasks').children) {
             card.hidden = card.dataset.taskId ? !(filter === 'all' || filter === 'own' && card.dataset.own === 'true' || filter === 'available' && card.dataset.claimed === 'false') : false;
@@ -230,14 +239,21 @@ export function init(root) {
             $('dock-inline-confirm').hidden=!dock;$('capture-review').hidden=dock;
             $('capture-quantity-label').textContent = task.unit === 'kg' ? 'Berat aktual keluar (kg)' : 'Jumlah dus aktual';
             $('capture-title').replaceChildren(el('strong',task.code),el('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'+(task.estimated_kg!=null?' · estimasi '+task.estimated_kg+' kg':'')),el('small','Lokasi asal'),el('b',(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')));
+            const shipping = el('dl', undefined, 'pd-shipping-context');
+            for (const [label, value] of [['No. Order', task.order_no], ['Tujuan pengiriman', task.destination]]) {
+                const row = el('div');
+                row.append(el('dt', label), el('dd', value || 'Belum tersedia'));
+                shipping.append(row);
+            }
+            $('capture-title').append(shipping);
             $('capture-remaining').textContent = `Rencana ${task.planned} ${task.unit||'dus'} · Sisa cage ${task.remaining} ${task.unit||'dus'}`;
             showPane('capture', true); showStep(0); updateGross();
         },
-        enterReport() { editing = true; showPane('issue', true); },
+        enterReport() { editing = true; updateIssueFields(); showPane('issue', true); },
         partialRequested() { return partialCapture; },
         scanned() { $('capture-partial-toggle').hidden=true;$('capture-dock-hint').hidden=true;showStep(1); },
         review() {
-            const rows = [['Cage', captureTask.code], ['Lokasi asal', captureTask.location || '—'], [captureTask.unit==='kg'?'Kg aktual':'Dus aktual', $('quantity').value+' '+(captureTask.unit||'dus')]];
+            const rows = [['Cage', captureTask.code], ['No. Order', captureTask.order_no || 'Belum tersedia'], ['Tujuan pengiriman', captureTask.destination || 'Belum tersedia'], ['Lokasi asal', captureTask.location || '—'], [captureTask.unit==='kg'?'Kg aktual':'Dus aktual', $('quantity').value+' '+(captureTask.unit||'dus')]];
             if (captureTask.unit !== 'kg' && Number($('quantity').value) < captureTask.remaining) rows.push(['Gross sisa', $('gross').value+' kg']);
             $('capture-review-values').replaceChildren(...rows.map(([label,value]) => { const row=el('div'); row.append(el('dt',label), el('dd',value)); return row; }));
             showStep(2);

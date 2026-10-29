@@ -152,11 +152,18 @@ class PdaOfflineTest extends TestCase
 
     public function test_snapshot_includes_server_clock_and_map_without_customer_identity(): void
     {
+        $order = $this->pick->outboundOrder;
+        $order->update(['tujuan' => 'Loading dock Jakarta']);
         $r = $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertOk()->assertJsonPath('status', 'success');
-        $r->assertJsonPath('data.tasks.0.code', 'PDA-0001')->assertJsonPath('data.locations.0.code', '4K-03-05');
+        $r->assertJsonPath('data.tasks.0.code', 'PDA-0001')->assertJsonPath('data.locations.0.code', '4K-03-05')
+            ->assertJsonPath('data.tasks.0.order_no', $order->no)
+            ->assertJsonPath('data.tasks.0.destination', 'Loading dock Jakarta');
         $this->assertNotEmpty($r->json('data.server_time'));
         $this->assertNotEmpty($r->json('data.csrf_token'));
         $this->assertStringNotContainsString('Customer rahasia', $r->getContent());
+        $task = $this->claim();
+        $this->assertSame($order->no, $task['order_no']);
+        $this->assertSame('Loading dock Jakarta', $task['destination']);
     }
 
     public function test_claim_is_durable_and_cannot_be_stolen_by_another_device_or_user(): void

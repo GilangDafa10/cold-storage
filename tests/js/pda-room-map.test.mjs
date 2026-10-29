@@ -26,3 +26,19 @@ test('offline map tab uses the cached shell without its fragment; private endpoi
  assert.deepEqual(matched,['https://example.test/cold-storage/pda/workspace']);
  events.get('fetch')({request:{method:'GET',url:'https://example.test/cold-storage/pda/api#map'},respondWith:()=>assert.fail('Private API must not be cached')});
 });
+
+test('cage search finds a location across rooms and includes unmapped legacy locations', async()=>{
+ const {findCages}=await import('../../resources/js/pda-room-map.js');
+ const locations=[loc('1','01',1,'1-01-01',{cages:[{code:'A-0001'}]}),loc('2','03',9,'2-03-09',{cages:[{code:'B-0004'}]}),loc('3',null,null,'LEGACY',{cages:[{code:'A-0003'}]})];
+ assert.equal(findCages(locations,' b-0004 ')[0].location.code,'2-03-09');
+ assert.equal(findCages(locations,'a-0003')[0].location.code,'LEGACY');
+ assert.deepEqual(findCages(locations,'missing'),[]);assert.deepEqual(findCages(locations,' '),[]);
+});
+
+test('map filters distinguish usable empty locations from blocked and occupied locations', async()=>{
+ const {filterLocations}=await import('../../resources/js/pda-room-map.js');
+ const locations=[loc('1','01',1,'empty'),loc('1','01',2,'blocked',{blocked:true}),loc('1','01',3,'filled',{cages:[{}]}),loc('1','01',4,'full',{cages:[{}],capacity:1})];
+ assert.deepEqual(filterLocations(locations,'empty').map(l=>l.code),['empty']);
+ assert.deepEqual(filterLocations(locations,'filled').map(l=>l.code),['filled','full']);
+ assert.equal(filterLocations(locations,'all').length,4);
+});

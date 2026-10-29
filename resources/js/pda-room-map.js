@@ -11,47 +11,71 @@ export function locationState(location) {
     if (!location.cages.length) return 'empty';
     return location.capacity != null && location.cages.length >= location.capacity ? 'full' : 'filled';
 }
+export function findCages(locations, query) {
+    const code = query.trim().toLocaleUpperCase('id-ID');
+    return code ? locations.flatMap(location => location.cages
+        .filter(cage => cage.code.toLocaleUpperCase('id-ID').includes(code))
+        .map(cage => ({location, cage}))).slice(0, 5) : [];
+}
+export function filterLocations(locations, filter) {
+    return locations.filter(location => filter === 'all'
+        || filter === 'filled' && location.cages.length > 0
+        || filter === 'empty' && locationState(location) === 'empty');
+}
 const node = (tag, text, className) => {
     const element = document.createElement(tag);
     if (text !== undefined) element.textContent = text;
     if (className) element.className = className;
     return element;
 };
+const displayNumber = value => /^\d+$/.test(String(value)) ? String(Number(value)) : String(value);
+const rowLabel = value => value ? 'Baris '+displayNumber(value) : 'Baris belum dipetakan';
+const columnLabel = location => location.column == null ? 'Lokasi '+location.code : 'Kolom '+displayNumber(location.column);
+const locationLabel = location => `Kamar ${location.room} · ${rowLabel(location.row)} · ${columnLabel(location)}`;
 export function initRoomMap(root) {
     const $ = id => root.querySelector('#'+id);
-    let locations = [], room = null, row = '', page = 0, selected = null, rows = [];
+    let locations = [], room = null, row = '', page = 0, selected = null, rows = [], filter = 'all';
     const dialog = $('pd-map-dialog');
     function setDialogOpen(open) {
-        dialog.hidden=!open;
-        document.body.classList.toggle('pd-map-modal-open',open);
+        dialog.hidden = !open;
+        document.body.classList.toggle('pd-map-modal-open', open);
     }
     function close() {
         setDialogOpen(false);
-        const code = selected;
-        [...$('map').querySelectorAll('[data-map-code]')].find(button => button.dataset.mapCode === code)?.focus({ preventScroll: true });
+        ([...$('map').querySelectorAll('[data-map-code]')].find(button => button.dataset.mapCode === selected)
+            ?? $('pd-map-search')).focus({preventScroll: true});
     }
     function markSelection() {
-        for(const button of $('map').querySelectorAll('[data-map-code]'))button.setAttribute('aria-pressed',String(button.dataset.mapCode===selected));
-        $('pd-map-selected').hidden=!selected;
-        $('pd-map-selected').textContent=selected?'Lokasi dipilih: '+selected:'';
+        for (const button of $('map').querySelectorAll('[data-map-code]')) button.setAttribute('aria-pressed', String(button.dataset.mapCode === selected));
+        const location = locations.find(item => item.code === selected && String(item.room) === String(room));
+        $('pd-map-selected').hidden = !location;
+        $('pd-map-selected').textContent = location ? 'Lokasi dipilih: '+locationLabel(location) : '';
     }
     function detail(code) {
         const location = locations.find(item => item.code === code && String(item.room) === String(room));
-        if (!location) { selected=null;markSelection();close();return; }
-        selected = code; markSelection(); $('pd-map-title').textContent = code;
-        const capacity = location.capacity == null ? 'tanpa batas kapasitas' : 'kapasitas '+location.capacity;
-        $('pd-map-description').textContent = `Kamar ${room} · ${row ? 'Baris '+row : 'Baris belum dipetakan'} · ${location.cages.length} cage · ${capacity}`;
+        if (!location) { selected = null; markSelection(); setDialogOpen(false); return; }
+        selected = code; markSelection();
+        $('pd-map-title').textContent = columnLabel(location);
+        $('pd-map-description').textContent = locationLabel(location)+' · '+location.code;
+        const meta = $('pd-map-detail-meta'); meta.replaceChildren();
+        meta.append(node('span', 'Terisi '+location.cages.length+' cage'), node('span', 'Kapasitas '+(location.capacity ?? 'tanpa batas')));
         const body = $('pd-map-cages'); body.replaceChildren();
-        if (location.blocked) body.append(node('p', 'Lokasi diblokir. Periksa kondisi fisik sebelum digunakan.', 'pd-map-warning'));
+        if (location.blocked) body.append(node('p', 'Lokasi diblokir. Jangan digunakan untuk peletakan.', 'pd-map-warning'));
         if (!location.cages.length) body.append(node('p', 'Belum ada cage tersimpan di lokasi ini.', 'pd-muted'));
-        const cages = [...location.cages].sort((a,b) => (Number(b.level)||0)-(Number(a.level)||0));
+        const cages = [...location.cages].sort((a, b) => (Number(b.level) || 0) - (Number(a.level) || 0));
         cages.forEach((cage, index) => {
-            const article = node('article', undefined, 'pd-map-cage');
-            const identity = node('span'); identity.append(node('strong', cage.code),node('small', cage.sku || '—'));
-            article.append(identity,node('span', 'Level '+(cage.level ?? '—')+(index===0 && Number(cage.level)>0 ? ' · teratas' : ''), 'pd-map-level'));body.append(article);
+            const top = index === 0 && Number(cage.level) > 0;
+            const article = node('article', undefined, 'pd-map-cage'+(top ? ' pd-map-cage--top' : ''));
+            const identity = node('span', undefined, 'pd-map-cage-identity');
+            identity.append(node('strong', cage.code), node('small', cage.sku || '—'));
+            const level = node('span', cage.level ?? '—', 'pd-map-level');
+            level.setAttribute('aria-label', 'Tingkat '+(cage.level ?? 'belum tercatat'));
+            article.append(level, identity);
+            if (top) article.append(node('span', 'Paling atas', 'pd-map-top-label'));
+            body.append(article);
         });
         const wasHidden = dialog.hidden; setDialogOpen(true);
-        if (wasHidden) $('pd-map-close').focus({ preventScroll: true });
+        if (wasHidden) $('pd-map-close').focus({preventScroll: true});
     }
     function render(nextLocations = locations) {
         locations = nextLocations;
@@ -60,53 +84,86 @@ export function initRoomMap(root) {
         rows = roomRows(locations, room);
         if (!rows.includes(row)) { row = rows[0] ?? ''; page = 0; }
         const index = rows.indexOf(row);
-        $('pd-map-row-label').textContent = rows.length ? (row ? 'Baris '+row : 'Belum dipetakan') : 'Belum ada baris';
+        $('pd-map-row-label').textContent = rows.length ? rowLabel(row) : 'Belum ada baris';
+        $('pd-map-row-position').textContent = rows.length ? `${index+1} dari ${rows.length} baris` : '';
+        $('pd-map-room-count').textContent = locations.filter(location => String(location.room) === String(room)).length;
         $('pd-map-prev-row').disabled = index <= 0;
         $('pd-map-next-row').disabled = index < 0 || index >= rows.length-1;
-        const all = rowLocations(locations, room, row);
+        const all = filterLocations(rowLocations(locations, room, row), filter);
         if (page*8 >= all.length) page = 0;
-        const visible = all.slice(page*8,page*8+8);
-        $('pd-map-context').textContent = rows.length ? `Kamar ${room} · ${row ? 'Baris '+row : 'Lokasi lama'}` : 'Belum ada lokasi';
+        const visible = all.slice(page*8, page*8+8);
+        $('pd-map-context').textContent = rows.length ? `Kamar ${room} · ${rowLabel(row)}` : 'Belum ada lokasi';
         $('map').replaceChildren();
-        if (!all.length) $('map').append(node('p', 'Tidak ada lokasi untuk pilihan ini.', 'pd-muted'));
-        else {
-            const left = node('div', undefined, 'pd-map-bank'), right = node('div', undefined, 'pd-map-bank');
-            const gap = node('span');gap.setAttribute('aria-hidden','true');
-            visible.forEach((location, index) => {
-                const state = locationState(location);
-                const button = node('button', undefined, 'pd-map-tile '+state);
-                const label=state==='blocked'?'Diblokir':state==='empty'?'Kosong':state==='full'?'Penuh':'Terisi';
-                button.append(node('strong',location.column == null ? location.code : 'Kolom '+String(location.column).padStart(2,'0')),node('small',location.cages.length+' / '+(location.capacity??'∞')+' cage'),node('span',label,'pd-map-tile-state'));
-                button.type = 'button'; button.dataset.mapCode = location.code;
-                button.setAttribute('aria-label', `${location.code}, ${label}, ${location.cages.length} cage, kapasitas ${location.capacity??'tanpa batas'}`);
-                button.setAttribute('aria-pressed',String(location.code===selected));
-                button.onclick = () => detail(location.code);
-                (index%2===0?left:right).append(button);
-            });
-            $('map').append(left, gap, right);
+        if (!all.length) $('map').append(node('p', 'Tidak ada lokasi untuk pilihan ini.', 'pd-map-empty'));
+        for (const location of visible) {
+            const state = locationState(location);
+            const label = {blocked: 'Diblokir', empty: 'Kosong', full: 'Penuh', filled: 'Terisi'}[state];
+            const button = node('button', undefined, 'pd-map-tile '+state);
+            const heading = node('span', undefined, 'pd-map-tile-heading');
+            const symbol = $(state === 'blocked' ? 'pd-lock-icon' : 'pd-box-icon').content.cloneNode(true);
+            heading.append(node('strong', columnLabel(location)), symbol);
+            const summary = node('span', undefined, 'pd-map-tile-summary');
+            summary.append(node('small', location.cages.length+' cage · '+(location.capacity == null ? 'tanpa batas' : 'maks. '+location.capacity)), node('span', label, 'pd-map-tile-state'));
+            button.append(heading, node('span', location.code, 'pd-map-tile-code'), summary);
+            button.type = 'button'; button.dataset.mapCode = location.code;
+            button.setAttribute('aria-label', `${locationLabel(location)}, ${label}, ${location.cages.length} cage, kapasitas ${location.capacity ?? 'tanpa batas'}`);
+            button.setAttribute('aria-pressed', String(location.code === selected));
+            button.onclick = () => detail(location.code);
+            $('map').append(button);
         }
         $('pd-map-pagination').hidden = all.length <= 8;
         $('pd-map-page-label').textContent = `${all.length ? page*8+1 : 0}–${Math.min(page*8+8, all.length)} dari ${all.length} lokasi`;
         $('pd-map-prev-page').disabled = page === 0;
         $('pd-map-next-page').disabled = (page+1)*8 >= all.length;
-        if(selected&&!locations.some(location=>location.code===selected&&String(location.room)===String(room))){selected=null;setDialogOpen(false);}
+        if (selected && !locations.some(location => location.code === selected && String(location.room) === String(room))) { selected = null; setDialogOpen(false); }
         markSelection();
         if (selected && !dialog.hidden) detail(selected);
+        if (!$('pd-map-search-results').hidden) search();
+    }
+    function setFilter() {
+        for (const button of root.querySelectorAll('[data-map-filter]')) button.setAttribute('aria-pressed', String(button.dataset.mapFilter === filter));
+    }
+    function search() {
+        const query = $('pd-map-search').value.trim();
+        $('pd-map-search-clear').hidden = !query;
+        const results = $('pd-map-search-results'); results.hidden = !query; results.replaceChildren();
+        if (!query) return;
+        const hits = findCages(locations, query);
+        if (!hits.length) results.append(node('p', 'Cage tidak ditemukan pada data peta tersimpan.', 'pd-map-empty'));
+        for (const {location, cage} of hits) {
+            const button = node('button', undefined, 'pd-map-search-result'); button.type = 'button';
+            const identity = node('span'); identity.append(node('strong', cage.code), node('small', locationLabel(location)));
+            button.append(identity, $('pd-arrow-icon').content.cloneNode(true));
+            button.onclick = () => {
+                room = String(location.room); row = String(location.row ?? ''); selected = location.code; filter = 'all';
+                $('room').value = room; setFilter();
+                const all = rowLocations(locations, room, row); page = Math.floor(all.findIndex(item => item.code === selected)/8);
+                results.hidden = true; render(); detail(location.code);
+            };
+            results.append(button);
+        }
     }
     function changeRow(delta) {
         const next = rows[rows.indexOf(row)+delta];
         if (next === undefined) return;
         row = next; page = 0; setDialogOpen(false); selected = null; render();
     }
+    $('pd-map-search').oninput = search;
+    $('pd-map-search-clear').onclick = () => { $('pd-map-search').value = ''; selected = null; search(); render(); $('pd-map-search').focus(); };
+    for (const button of root.querySelectorAll('[data-map-filter]')) button.onclick = () => { filter = button.dataset.mapFilter; page = 0; setFilter(); selected = null; setDialogOpen(false); render(); };
     $('pd-map-prev-row').onclick = () => changeRow(-1);
     $('pd-map-next-row').onclick = () => changeRow(1);
-    $('pd-map-prev-page').onclick = () => { page = Math.max(0,page-1); render(); };
+    $('pd-map-prev-page').onclick = () => { page = Math.max(0, page-1); render(); };
     $('pd-map-next-page').onclick = () => { page++; render(); };
-    $('pd-map-close').onclick = close;
+    $('pd-map-close').onclick = $('pd-map-done').onclick = close;
     dialog.onclick = event => { if (event.target === dialog) close(); };
     dialog.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.preventDefault(); close(); }
-        if (event.key === 'Tab') { event.preventDefault(); $('pd-map-close').focus(); }
+        if (event.key === 'Tab') {
+            const first = $('pd-map-close'), last = $('pd-map-done');
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
     });
-    return { render };
+    return {render};
 }
