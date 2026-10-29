@@ -28,6 +28,10 @@ Perintah ini hanya menjalankan server web development, bukan queue atau Vite.
 otomatis memakai launcher cepat. Lihat [spesifikasi dan petunjuk lengkap](docs/superpowers/specs/2026-10-14-local-navigation-performance-design.md).
 Jangan gunakan server built-in ini untuk deployment production.
 
+## Serah terima revisi 29 Oktober 2026
+
+Mulai dari [catatan serah terima](docs/handover-2026-10-29.md) untuk tampilan yang sudah disetujui, hasil merge tim, dan acuan revisi final.
+
 ## Deployment Cold Storage
 
 Konfigurasi server, PostgreSQL lokal, prosedur backup/restore, dan hasil

@@ -32,3 +32,7 @@ Thumbs.db
 /.impeccable/
 /storage/framework/testing-views/
 /tmp/
+
+# Local audit/render artifacts and standalone prototype checkout.
+/work/
+/sites/
