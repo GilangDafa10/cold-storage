@@ -96,7 +96,8 @@ body.wms-reports-screen .fi-ta-header-toolbar { justify-content: flex-end; }
 
 /* Dense report rows: bounded column widths, two lines for prose, full text on hover. */
 body.wms-reports-screen .fi-ta-table .fi-ta-header-cell { padding: 4px 10px; }
-body.wms-reports-screen .fi-ta-table .fi-ta-header-cell-label { min-width: 0; max-width: none; font-size: 12px; line-height: 14px; font-weight: 500; }
+body.wms-reports-screen .fi-ta-table .fi-ta-header-cell-label { min-width: 0; max-width: none; font-size: 14px; line-height: 20px; font-weight: 500; }
+body.wms-reports-screen .fi-ta-table .fi-ta-header-cell-label[data-report-header-compact] { font-size: 12px; line-height: 14px; }
 body.wms-reports-screen .fi-ta-text.kent-report-cell { box-sizing: border-box; width: var(--kent-report-cell-width); min-width: 0; max-width: var(--kent-report-cell-width); padding: 6px 10px; gap: 0; }
 body.wms-reports-screen .kent-report-cell > div,
 body.wms-reports-screen .kent-report-cell > div > div,
