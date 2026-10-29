@@ -95,13 +95,13 @@ class SupervisorUsersTest extends TestCase
         $this->assertSame($updated, $user->fresh()->updated_at->toDateTimeString());
     }
 
-    public function test_supervisor_cannot_disable_own_account_and_admin_can_view_users(): void
+    public function test_supervisor_cannot_disable_own_account_and_admin_cannot_view_users(): void
     {
         $user = User::factory()->supervisor()->create();
         $this->actingAs($user);
         Livewire::test(EditUser::class, ['record' => $user->id])->fillForm(['is_active' => false])->call('save')->assertHasNoFormErrors();
         $this->assertTrue($user->fresh()->is_active);
         $this->actingAs(User::factory()->admin()->create());
-        $this->get(UserResource::getUrl())->assertOk();
+        $this->get(UserResource::getUrl())->assertForbidden();
     }
 }

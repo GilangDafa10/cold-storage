@@ -7,7 +7,7 @@ use App\Policies\Concerns\AuthorizesByRole;
 use App\UserRole;
 
 /**
- * Users: Admin may read; only Supervisor manages accounts.
+ * Users: only Supervisor may view or manage accounts.
  */
 class UserPolicy
 {
@@ -20,7 +20,7 @@ class UserPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->role->canAccessBackOffice();
+        return $this->isAllowed($user);
     }
 
     public function view(User $user): bool

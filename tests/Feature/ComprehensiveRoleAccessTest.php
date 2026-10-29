@@ -70,7 +70,6 @@ class ComprehensiveRoleAccessTest extends TestCase
     public static function backOfficeOnlyPageProvider(): array
     {
         return [
-            'UserResource' => [UserResource::class],
             'LogAktivitas' => [LogAktivitas::class],
             'CageResource' => [CageResource::class],
             'CustomerResource' => [CustomerResource::class],
@@ -93,12 +92,13 @@ class ComprehensiveRoleAccessTest extends TestCase
     }
 
     /**
-     * Supervisor-only: configuration and rates. The approved Admin revision
-     * opens Users (view/restricted deletion) and Log Aktivitas separately.
+     * Supervisor-only: accounts, configuration and rates. Admin retains
+     * access to the separate read-only activity log.
      */
     public static function supervisorOnlyPageProvider(): array
     {
         return [
+            'UserResource' => [UserResource::class],
             'RateCardResource' => [RateCardResource::class],
             'PricingTypeResource' => [PricingTypeResource::class],
             'Pengaturan' => [Pengaturan::class],

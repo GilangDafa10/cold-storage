@@ -48,8 +48,7 @@ class UserResourceTest extends TestCase
         $this->assertTrue(Hash::check('password-baru-uji', $target->fresh()->password));
 
         $this->actingAs(User::factory()->admin()->create());
-        Livewire::test(ListUsers::class)->assertTableActionHidden('changePassword', $target)
-            ->call('mountTableAction', 'changePassword', $target->id);
+        Livewire::test(ListUsers::class)->assertForbidden();
         $this->assertTrue(Hash::check('password-baru-uji', $target->fresh()->password));
     }
 

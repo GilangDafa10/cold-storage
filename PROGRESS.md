@@ -9,6 +9,20 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Users khusus Supervisor — 29 Oktober 2026
+
+- [x] Atas permintaan pemilik, hak baca Users Admin dicabut. Policy
+  daftar/detail kini khusus Supervisor, sehingga navigasi/tab Users
+  hilang dari Admin dan akses langsung URL maupun Livewire ditolak.
+  Hak buat/ubah/hapus tetap khusus Supervisor; larangan hapus diri
+  sendiri serta akses baca Log Aktivitas Admin tetap berlaku.
+- [x] Sebanyak 111 tes akses role dan pengelolaan akun lulus (270
+  assertions). Browser privat memastikan navigasi Users tidak ada
+  pada Admin, URL daftar/tambah mendapat 403, Log Aktivitas dapat
+  dibuka, serta navigasi dan daftar Users Supervisor tetap tersedia.
+  Deploy hanya policy dan dokumentasi/tes; tanpa perubahan data,
+  migrasi, sesi login atau aset tampilan.
+
 ## Sambungan tab status Invoice — 29 Oktober 2026
 
 - [x] Aturan sambungan tab mengikuti pembungkus `.kent-invoice-table`

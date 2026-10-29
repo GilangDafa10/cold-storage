@@ -180,6 +180,12 @@ Contoh nyata (hasil validasi scan cage saat putaway):
 
 ## 7. Aturan Skema Data & Status (Wajib Dipatuhi, Bukan Diinterpretasi Ulang)
 
+**Revisi Users, 29 Oktober 2026:** Akses Users sepenuhnya khusus Supervisor.
+Admin tidak boleh melihat daftar/detail akun, membuat, mengubah atau menghapus
+akun; navigasi Users disembunyikan dan akses URL/Livewire langsung ditolak.
+Log Aktivitas tetap dapat dibaca Admin. Ketentuan ini menggantikan hak baca
+Users Admin pada revisi 19 Oktober di bawah.
+
 **Revisi Users Admin, 19 Oktober 2026:** Pengaturan untuk Admin berisi Users
 dan Log Aktivitas. Revisi client berikutnya mencabut seluruh hak hapus user
 Admin: daftar/log tetap dapat dibaca, pengelolaan akun hanya Supervisor.

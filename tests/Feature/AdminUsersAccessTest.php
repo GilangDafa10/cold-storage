@@ -18,12 +18,17 @@ class AdminUsersAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_settings_contains_users_and_read_only_activity_log(): void
+    public function test_admin_cannot_access_users_but_can_read_activity_log(): void
     {
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
-        $this->get(UserResource::getUrl())->assertOk()->assertSee('Navigasi Pengaturan')->assertSee('Log Aktivitas')->assertDontSee('Tambah User');
-        $this->get(LogAktivitas::getUrl())->assertOk();
+        $this->get(UserResource::getUrl())->assertForbidden();
+        $this->assertFalse(UserResource::canViewAny());
+        $this->get(LogAktivitas::getUrl())->assertOk()
+            ->assertDontSee(UserResource::getUrl(), false);
+        Livewire::test(ListUsers::class)->assertForbidden();
+        $this->assertFalse(Gate::allows('viewAny', User::class));
+        $this->assertFalse(Gate::allows('view', $admin));
         $this->get(Pengaturan::getUrl())->assertForbidden();
         $this->get(RateCardResource::getUrl())->assertForbidden();
         $this->get(UserResource::getUrl('create'))->assertForbidden();
@@ -37,7 +42,7 @@ class AdminUsersAccessTest extends TestCase
         $targets = [$admin, User::factory()->admin()->create(), User::factory()->supervisor()->create()];
         foreach ($targets as $target) {
             $this->assertFalse(Gate::allows('delete', $target));
-            Livewire::test(ListUsers::class)->assertTableActionVisible('delete', $target)->assertTableActionDisabled('delete', $target)->callTableAction('delete', $target);
+            Livewire::test(ListUsers::class)->assertForbidden();
             $this->assertModelExists($target);
         }
         $this->assertFalse(Gate::allows('deleteAny', User::class));
@@ -50,7 +55,7 @@ class AdminUsersAccessTest extends TestCase
         foreach (['forklift_driver', 'gate_security'] as $role) {
             $target = User::factory()->create(['role' => $role]);
             $this->assertFalse(Gate::allows('delete', $target));
-            Livewire::test(ListUsers::class)->assertTableActionDisabled('delete', $target)->callTableAction('delete', $target);
+            Livewire::test(ListUsers::class)->assertForbidden();
             $this->assertModelExists($target);
         }
     }
@@ -72,7 +77,7 @@ class AdminUsersAccessTest extends TestCase
         $this->actingAs($admin);
         foreach ([User::factory()->supervisor()->create(), User::factory()->admin()->create(), User::factory()->forkliftDriver()->create()] as $target) {
             $this->assertFalse(Gate::allows('update', $target));
-            Livewire::test(ListUsers::class)->assertTableActionHidden('edit', $target);
+            Livewire::test(ListUsers::class)->assertForbidden();
         }
     }
 }
