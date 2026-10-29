@@ -102,13 +102,12 @@ class InvoiceResourceTest extends TestCase
         $component = Livewire::test(LinesRelationManager::class, [
             'ownerRecord' => $invoice,
             'pageClass' => EditInvoice::class,
-        ])
-            ->assertTableColumnStateSet('cage', 'CG-TEST-1', $line);
+            'fullTable' => true,
+        ])->assertTableColumnStateSet('cage', 'CG-TEST-1', $line);
+        $this->assertNull($component->instance()->getTable()->getColumn('cage')->getAction());
+        $action = $component->instance()->getTable()->getAction('lihatCage')->record($line);
+        $this->assertSame(\App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage, 'fullPage' => 1]), $action->getUrl());
 
-        $html = $component->html();
-        $this->assertNull($component->instance()->getTable()->getColumn('cage')->record($line)->getUrl());
-        $component->call('callTableColumnAction', 'cage', (string) $line->id)
-            ->assertDispatched('open-record-drawer', kind: 'cage', id: $cage->id);
     }
 
     public function test_manual_line_shows_no_cage_link(): void
@@ -151,7 +150,9 @@ class InvoiceResourceTest extends TestCase
         // InvoiceGenerationService melempar exception (mock), lalu
         // memastikan action-nya menangkap itu dan mengirim notifikasi
         // "danger" -- bukan meneruskan exception mentah ke Livewire.
-        $this->mock(InvoiceGenerationService::class, function ($mock) {
+        $preview = app(InvoiceGenerationService::class)->previewForCustomer($this->customer, now()->subMonthNoOverflow()->startOfMonth());
+        $this->mock(InvoiceGenerationService::class, function ($mock) use ($preview) {
+            $mock->shouldReceive('previewForCustomer')->andReturn($preview);
             $mock->shouldReceive('generateForCustomer')->andThrow(new \RuntimeException('DB sedang tidak bisa dihubungi'));
         });
 
@@ -343,10 +344,11 @@ class InvoiceResourceTest extends TestCase
         Livewire::test(ListInvoices::class)
             ->assertTableColumnExists('periode_awal');
 
-        // Optional columns remain available in the row detail drawer.
+        // Transaction bounds are visible without opening a drawer.
         Livewire::test(ListInvoices::class)
-            ->mountTableAction('recordDetails', $invoice)
-            ->assertSee('Periode Awal')->assertSee('Periode Akhir');
+            ->assertTableColumnVisible('periode_awal')->assertTableColumnVisible('periode_akhir')
+            ->assertSee('Awal Transaksi')->assertSee('Akhir Transaksi')
+            ->assertTableActionDoesNotExist('recordDetails');
     }
 
     /**

@@ -84,15 +84,12 @@ class LaporanJatuhTempoPeriode extends Page
         abort_unless($this->visibleRows->contains(fn ($row) => $row['customer']->id === $customerId), 404);
         $this->previewCustomerId = $customerId;
         unset($this->selectedPreview);
-        $this->dispatch('open-modal', id: 'billing-customer-preview');
     }
 
     public function closeCustomerPreview(): void
     {
-        $wasOpen = $this->previewCustomerId !== null;
         $this->previewCustomerId = null;
         unset($this->selectedPreview);
-        if ($wasOpen) $this->dispatch('close-modal', id: 'billing-customer-preview');
     }
 
     public function updatedBulan(): void
@@ -129,6 +126,14 @@ class LaporanJatuhTempoPeriode extends Page
     public function selectedPreview(): ?array
     {
         return $this->visibleRows->first(fn ($row) => $row['customer']->id === $this->previewCustomerId);
+    }
+
+    #[Computed]
+    public function previewCages(): Collection
+    {
+        $ids = collect($this->selectedPreview['preview']['lines'] ?? [])->pluck('cage_id')->filter()->unique();
+
+        return \App\Models\Cage::with('cageAsset')->whereIn('id', $ids)->get()->keyBy('id');
     }
 
     public static function previewNotices(array $preview): array

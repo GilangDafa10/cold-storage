@@ -9,6 +9,34 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Invoicing — tabel lengkap tanpa drawer, 29 Oktober 2026
+
+- [x] Daftar Invoice tetap satu baris per invoice. Jatuh tempo, subtotal,
+  diskon, PPN dan batas tanggal transaksi langsung tampil; seluruh kolom
+  default tercentang. Ikon kanan membuka Rincian Tagihan, Cetak PDF dan
+  halaman Kelola Invoice. Hapus tetap melalui Kelola dengan izin lama.
+- [x] Pratinjau Tagihan menampilkan nominal baru dan invoice yang sudah ada
+  pada kolom terpisah. Ikon rincian membuka tabel komponen di bawah,
+  dengan deskripsi, cage, periode, hari, kg, qty/satuan dan nominal.
+  Seluruh catatan tetap tersedia; pemilih Kolom tersedia pada kedua tabel.
+  Mengubah filter menutup rincian terpilih. Pratinjau tetap hanya membaca.
+- [x] Rincian Tagihan memisahkan Layanan, Deskripsi dan Referensi serta
+  melengkapi detail terstruktur/snapshot tagihan. Ikon cage membuka halaman
+  detail; baris tanpa sumber cage menampilkan ikon nonaktif. Tambah/ubah/
+  hapus baris Draft tetap Supervisor, dengan kalkulasi dan penguncian lama.
+- [x] Tabel mengikuti Laporan: header 12/14 px, deskripsi maksimum dua baris
+  dengan teks lengkap pada tooltip/fokus, Kolom default semua, serta hanya
+  kolom pertama yang tampil dibekukan di kiri. Aksi kanan ikut scroll.
+  Pengalihan bookmark lama dikecualikan untuk halaman Invoice dan tautan
+  cage `fullPage=1`, setelah pemeriksaan izin yang sama.
+- [x] Validasi: 69 tes Invoicing dan lima tes navigasi terarah lulus;
+  Vite dan tujuh suite frontend lulus. Browser privat Admin/Supervisor
+  menguji ketiga tab pada desktop/mobile, pemilih kolom, freeze, tooltip,
+  sumber cage, navigasi Kelola dan filter tanpa drawer/overflow halaman.
+  Tinggi baris 44–49 px pada fixture deskripsi panjang. Deploy hanya
+  memperbarui sumber terkait dan entry CSS panel; bundle JS/PDA/peta lain
+  dipertahankan. Tidak ada migrasi atau perubahan mesin penagihan.
+
 ## Header tabel Laporan — 29 Oktober 2026
 
 - [x] Font judul kolom menjadi 12 px, line-height 14 px dan bobot 500;

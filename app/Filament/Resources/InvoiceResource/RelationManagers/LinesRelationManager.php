@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\InvoiceResource\RelationManagers;
 
+use App\Filament\Concerns\InteractsWithInvoicingTable;
 use App\Filament\Exports\InvoiceLineExporter;
 use App\Filament\Resources\CageResource;
 use App\Models\Invoice;
@@ -26,6 +27,7 @@ use Livewire\Attributes\On;
  */
 class LinesRelationManager extends RelationManager
 {
+    use InteractsWithInvoicingTable;
     protected static string $view = 'filament.invoices.lines-relation-manager';
 
     protected static bool $isLazy = false;
@@ -89,19 +91,31 @@ class LinesRelationManager extends RelationManager
             ->paginated($this->fullTable ? [25, 50, 100] : false)
             ->searchPlaceholder('Cari cage atau layanan')
             ->searchable($this->fullTable ? false : null)
-            ->modifyQueryUsing(fn ($query) => $query->with(['pricingType', 'cage', 'billingPeriod.cage', 'stockMovement.cage', 'handlingStockMovement.cage']))
+            ->modifyQueryUsing(fn ($query) => $query->with(['pricingType', 'cage.cageAsset', 'billingPeriod.cage.cageAsset', 'stockMovement.cage.cageAsset', 'handlingStockMovement.cage.cageAsset']))
             ->columns($this->fullTable ? [
-                Tables\Columns\TextColumn::make('cage')->label('Cage')->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id)->placeholder('—')->color('primary')->weight('semibold')
-                    ->action(function (InvoiceLine $record) { if ($cage = $record->sourceCage()) $this->dispatch('open-record-drawer', kind: 'cage', id: $cage->id); }),
-                Tables\Columns\ViewColumn::make('deskripsi')->label('Layanan')->view('filament.invoices.line-service')
+                Tables\Columns\TextColumn::make('cage')->label('Cage')->state(fn (InvoiceLine $record) => $record->sourceCage()?->cage_id ?? $record->pallet_no)->placeholder('—')->color('primary')->weight('semibold'),
+                Tables\Columns\TextColumn::make('layanan')->label('Layanan')->state(fn (InvoiceLine $record) => $record->serviceName()),
+                Tables\Columns\TextColumn::make('deskripsi')->label('Deskripsi')->wrap()
                     ->searchable(query: fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query
                         ->where('deskripsi', 'like', '%'.$search.'%')->orWhere('pallet_no', 'like', '%'.$search.'%')
                         ->orWhere('referensi', 'like', '%'.$search.'%')->orWhere('code', 'like', '%'.$search.'%')
                         ->orWhereHas('pricingType', fn (Builder $query) => $query->where('nama', 'like', '%'.$search.'%')))),
+                Tables\Columns\TextColumn::make('referensi')->label('Referensi')->placeholder('—'),
+                Tables\Columns\TextColumn::make('tanggal')->label('Tanggal Transaksi')->date('d/m/Y')->placeholder('—'),
                 Tables\Columns\TextColumn::make('periode_awal')->label('Periode awal')->date('d/m/Y')->placeholder('—'),
                 Tables\Columns\TextColumn::make('periode_akhir')->label('Periode akhir')->date('d/m/Y')->placeholder('—'),
                 Tables\Columns\TextColumn::make('hari')->label('Hari tagihan')->suffix(' hari')->placeholder('—'),
-                Tables\Columns\TextColumn::make('qty')->label('Qty')->numeric(2)->suffix(fn (InvoiceLine $record) => ' '.$record->satuan),
+                Tables\Columns\TextColumn::make('qty')->label('Qty')->numeric(2),
+                Tables\Columns\TextColumn::make('satuan')->label('Satuan'),
+                Tables\Columns\TextColumn::make('kg')->label('Berat Tagihan (kg)')->numeric(2)->placeholder('—'),
+                Tables\Columns\TextColumn::make('lokasi')->label('Lokasi Saat Tagihan')->placeholder('—'),
+                Tables\Columns\TextColumn::make('tipe')->label('Tipe')->placeholder('—'),
+                Tables\Columns\TextColumn::make('uom')->label('UOM')->placeholder('—'),
+                Tables\Columns\TextColumn::make('code')->label('Code')->placeholder('—'),
+                Tables\Columns\TextColumn::make('basis')->label('Basis')->formatStateUsing(fn ($state) => match ($state) {
+                    'period_based' => 'Month', 'per_event_per_day' => 'Day', 'transaction' => 'Transaction', default => $state,
+                })->placeholder('—'),
+                Tables\Columns\TextColumn::make('manual')->label('Sumber Baris')->formatStateUsing(fn ($state) => $state ? 'Manual' : 'Otomatis'),
                 Tables\Columns\TextColumn::make('tarif')->label('Tarif')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
                 Tables\Columns\TextColumn::make('jumlah')->label('Jumlah')->weight('semibold')->color(fn ($state) => $state < 0 ? 'danger' : 'primary')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
             ] : [
@@ -136,6 +150,9 @@ class LinesRelationManager extends RelationManager
                     ->after(fn () => $this->recalculate()),
             ])
             ->actions([
+                ...($this->fullTable ? [Tables\Actions\Action::make('lihatCage')->label('Detail cage')->icon('heroicon-o-cube')->color('primary')
+                    ->disabled(fn (InvoiceLine $record) => $record->sourceCage() === null)
+                    ->url(fn (InvoiceLine $record) => ($cage = $record->sourceCage()) ? CageResource::getUrl('view', ['record' => $cage, 'fullPage' => 1]) : null)] : []),
                 Tables\Actions\EditAction::make()
                     ->label($this->fullTable ? 'Ubah baris' : __('filament-actions::edit.single.label'))->icon('heroicon-o-pencil-square')->iconButton($this->fullTable)
                     ->extraAttributes(['class' => $this->fullTable ? 'kent-charge-line-action' : ''])
@@ -175,6 +192,7 @@ class LinesRelationManager extends RelationManager
 
         if ($this->fullTable) {
             $table->inlineFilters()->filters($this->chargeFilters());
+            $this->invoicingTable($table);
         }
 
         return $table;

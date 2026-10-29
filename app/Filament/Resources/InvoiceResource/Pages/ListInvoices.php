@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\InvoiceResource\Pages;
 
 use App\Filament\Concerns\HasStatusTabs;
-use App\Filament\Concerns\OpensRecordDrawers;
+use App\Filament\Concerns\InteractsWithInvoicingTable;
 use App\Filament\Exports\EFakturInvoiceExporter;
 use App\Filament\Resources\InvoiceResource;
 use App\Models\Customer;
@@ -22,11 +22,16 @@ use Livewire\Attributes\On;
 class ListInvoices extends ListRecords
 {
     use HasStatusTabs;
-    use OpensRecordDrawers;
+    use InteractsWithInvoicingTable;
 
     protected array $extraBodyAttributes = ['class' => 'wms-invoice-screen'];
 
     protected static string $resource = InvoiceResource::class;
+
+    public function table(\Filament\Tables\Table $table): \Filament\Tables\Table
+    {
+        return $this->invoicingTable(parent::table($table));
+    }
 
     #[On('invoice-lines-updated')]
     public function refreshInvoiceSummary(int $invoiceId): void

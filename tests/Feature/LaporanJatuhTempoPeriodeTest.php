@@ -209,14 +209,15 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
             $response->assertDontSee($deadPattern, false);
         }
     }
-    public function test_review_drawer_is_read_only_and_closes_when_filters_change(): void
+    public function test_inline_review_is_read_only_and_clears_when_filters_change(): void
     {
         $customer = $this->customer('AAA', '2026-09-10');
         $this->customer('BBB', '2026-09-12');
         $cursor = Cage::first()->tgl_tertagih_sampai;
         $page = $this->page()->call('openCustomerPreview', $customer->id)
             ->assertSet('previewCustomerId', $customer->id)
-            ->assertDispatched('open-modal', id: 'billing-customer-preview');
+            ->assertNotDispatched('open-modal')
+            ->assertSee('kent-invoicing-preview-detail', false);
         $page->set('previewSearch', 'BBB')->assertSet('previewCustomerId', null);
         $this->assertSame(['BBB'], $page->instance()->visibleRows->pluck('customer.kode')->all());
         $this->assertDatabaseCount('invoices', 0);
@@ -230,7 +231,7 @@ class LaporanJatuhTempoPeriodeTest extends TestCase
         $this->assertSame(['Selesaikan gate-out.', 'Periksa tarif.'], LaporanJatuhTempoPeriode::previewNotices($preview));
     }
 
-    public function test_drawer_rejects_customer_without_a_visible_rate_preview(): void
+    public function test_inline_review_rejects_customer_without_a_visible_rate_preview(): void
     {
         $customer = $this->customer('TNP', withRate: false);
         $this->page()->call('openCustomerPreview', $customer->id)->assertStatus(404);
