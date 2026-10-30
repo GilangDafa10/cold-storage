@@ -91,7 +91,9 @@ class ScanGateOutTest extends TestCase
     {
         $this->actingAs(User::factory()->gateSecurity()->create());
         $cage = $this->makePickedCage();
-        Livewire::test(ScanGateOut::class)->assertSee('Pantauan Keluar')->assertSee('CG-TEST-1')->assertDontSee('Scan Berikutnya')
+        Livewire::test(ScanGateOut::class)->assertSee('Pantauan Keluar')->call('setMonitorStage', 'legacy')
+            ->call('openMonitorOrder', Pick::where('cage_id', $cage->id)->sole()->outbound_id)
+            ->assertSee('CG-TEST-1')->assertDontSee('Scan Berikutnya')
             ->call('scan', 'CG-TEST-1')->assertForbidden();
         $this->assertNull(Pick::where('cage_id', $cage->id)->sole()->gateout_at);
     }

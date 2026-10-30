@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Exceptions\ExpiredStockException;
+use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Services\GateOutService;
 use App\Services\PendingGateOutService;
@@ -25,10 +26,28 @@ class ScanGateOut extends Page
 
     public string $monitorSearch = '';
 
-    public string $monitorStage = 'waiting';
+    public string $monitorStage = 'all';
+
+    public string $monitorDate = 'last3';
+
+    public string $monitorDesktopDate = 'last3';
 
     #[Locked]
-    public ?int $monitorPickId = null;
+    public string $monitorStart = '';
+
+    #[Locked]
+    public string $monitorEnd = '';
+
+    public string $monitorDateDraft = 'last3';
+
+    public string $monitorStartDraft = '';
+
+    public string $monitorEndDraft = '';
+
+    public bool $monitorLegacy = false;
+
+    #[Locked]
+    public ?int $monitorOrderId = null;
 
     protected array $extraBodyAttributes = ['class' => 'wms-outbound-screen'];
 
@@ -74,62 +93,251 @@ class ScanGateOut extends Page
 
     private function monitorQuery(): Builder
     {
-        return Pick::where(fn ($q) => $q->whereHas('outboundOrder', fn ($q) => $q->whereIn('status', ['proses', 'selesai']))->orWhereNotNull('picked_at'))
-            ->with(['cage.product', 'cage.customer', 'cage.cageAsset', 'cage.location', 'outboundOrder', 'pickedBy', 'gateoutBy']);
+        abort_unless(auth()->user()?->role === UserRole::GATE_SECURITY, 403);
+
+        return OutboundOrder::query()->whereHas('picks')
+            ->where(fn ($q) => $q->whereIn('status', ['proses', 'selesai'])->orWhereHas('picks', fn ($picks) => $picks->whereNotNull('picked_at')));
+    }
+
+    private function monitorLegacyQuery(Builder $query, bool $legacy): Builder
+    {
+        $pending = fn ($picks) => $picks->whereNotNull('picked_at')->whereNull('gateout_at');
+
+        return $legacy ? $query->whereHas('picks', $pending) : $query->whereDoesntHave('picks', $pending);
+    }
+
+    private function monitorDateQuery(Builder $query, string $date): Builder
+    {
+        $range = $this->monitorDateRange($date);
+
+        return $range ? $query->whereDate('tanggal', '>=', $range[0])->whereDate('tanggal', '<=', $range[1]) : $query;
+    }
+
+    private function monitorDateRange(string $date): ?array
+    {
+        $today = today('Asia/Jakarta');
+
+        return match ($date) {
+            'last3' => [$today->copy()->subDays(2)->toDateString(), $today->toDateString()],
+            'last7' => [$today->copy()->subDays(6)->toDateString(), $today->toDateString()],
+            'month' => [$today->copy()->subMonthNoOverflow()->addDay()->toDateString(), $today->toDateString()],
+            'today' => [$today->toDateString(), $today->toDateString()],
+            'all' => null,
+            'custom' => [$this->monitorStart, $this->monitorEnd],
+            default => abort(422),
+        };
+    }
+
+    #[Computed]
+    public function monitorPeriodLabel(): string
+    {
+        $label = match ($this->monitorDate) {
+            'last3' => '3 hari terakhir', 'last7' => '7 hari terakhir',
+            'month' => '1 bulan terakhir', 'all' => 'Semua tanggal', 'custom' => 'Rentang tanggal',
+            default => abort(422),
+        };
+        $range = $this->monitorDateRange($this->monitorDate);
+
+        return $range ? $label.' · '.Carbon::parse($range[0])->translatedFormat('d M Y').' – '.Carbon::parse($range[1])->translatedFormat('d M Y') : $label;
+    }
+
+    public function openMonitorFilters(): void
+    {
+        $this->resetValidation();
+        $this->monitorDateDraft = $this->monitorDate;
+        [$this->monitorStartDraft, $this->monitorEndDraft] = $this->monitorDateRange($this->monitorDate) ?? $this->monitorDateRange('last3');
+        $this->dispatch('open-modal', id: 'gate-monitor-filters');
+    }
+
+    public function selectMonitorPeriod(string $period): void
+    {
+        abort_unless(in_array($period, ['last3', 'last7', 'month'], true), 422);
+        $this->monitorDesktopDate = $period;
+        $this->updatedMonitorDesktopDate();
+    }
+
+    public function updatedMonitorDesktopDate(): void
+    {
+        abort_unless(in_array($this->monitorDesktopDate, ['last3', 'last7', 'month', 'all', 'custom'], true), 422);
+        $this->resetValidation();
+        $this->monitorDateDraft = $this->monitorDesktopDate;
+        if ($this->monitorDesktopDate === 'custom') {
+            [$this->monitorStartDraft, $this->monitorEndDraft] = $this->monitorDateRange($this->monitorDate) ?? $this->monitorDateRange('last3');
+        } else {
+            $this->applyMonitorFilters();
+        }
+    }
+
+    public function applyMonitorFilters(): void
+    {
+        $this->validate([
+            'monitorDateDraft' => ['required', 'in:last3,last7,month,all,custom'],
+            ...($this->monitorDateDraft === 'custom' ? [
+                'monitorStartDraft' => ['required', 'date_format:Y-m-d'],
+                'monitorEndDraft' => ['required', 'date_format:Y-m-d', 'after_or_equal:monitorStartDraft'],
+            ] : []),
+        ], [
+            'monitorStartDraft.required' => 'Pilih tanggal awal.',
+            'monitorEndDraft.required' => 'Pilih tanggal akhir.',
+            'monitorStartDraft.date_format' => 'Tanggal awal tidak valid.',
+            'monitorEndDraft.date_format' => 'Tanggal akhir tidak valid.',
+            'monitorEndDraft.after_or_equal' => 'Tanggal akhir harus sama atau setelah tanggal awal.',
+        ]);
+        $this->monitorDate = $this->monitorDateDraft;
+        $this->monitorDesktopDate = $this->monitorDate;
+        $this->monitorStart = $this->monitorDate === 'custom' ? $this->monitorStartDraft : '';
+        $this->monitorEnd = $this->monitorDate === 'custom' ? $this->monitorEndDraft : '';
+        $this->updatedMonitorFilters();
+        $this->dispatch('close-modal', id: 'gate-monitor-filters');
+    }
+
+    private function monitorStatusQuery(Builder $query, string $stage): Builder
+    {
+        abort_unless(in_array($stage, ['all', 'waiting', 'out'], true), 422);
+        $incomplete = fn ($picks) => $picks->whereNull('picked_at')->orWhereNull('gateout_at');
+
+        return match ($stage) {
+            'out' => $query->where('status', 'selesai')->whereDoesntHave('picks', $incomplete),
+            'waiting' => $query->where(fn ($q) => $q->where('status', '!=', 'selesai')->orWhereHas('picks', $incomplete)),
+            default => $query,
+        };
     }
 
     public function setMonitorStage(string $stage): void
     {
-        abort_unless(in_array($stage, ['waiting', 'out', 'legacy'], true), 422);
-        $this->monitorStage = $stage;
-        $this->resetPage('monitorPage');
+        abort_unless(in_array($stage, ['all', 'waiting', 'out', 'legacy'], true), 422);
+        if ($stage === 'legacy') {
+            $this->monitorLegacy = true;
+            $this->monitorDate = 'all';
+            $this->monitorDesktopDate = 'all';
+            $this->monitorStage = 'all';
+        } else {
+            $this->monitorStage = $stage;
+        }
+        $this->updatedMonitorFilters();
     }
 
     public function updatedMonitorSearch(): void
     {
+        $this->updatedMonitorFilters();
+    }
+
+    public function updatedMonitorStage(): void
+    {
+        $this->updatedMonitorFilters();
+    }
+
+    public function updatedMonitorDate(): void
+    {
+        $this->monitorDesktopDate = $this->monitorDate;
+        $this->updatedMonitorFilters();
+    }
+
+    private function updatedMonitorFilters(): void
+    {
         $this->resetPage('monitorPage');
+        unset($this->monitorRows, $this->monitorCounts, $this->monitorPeriodLabel);
+    }
+
+    public function toggleMonitorLegacy(): void
+    {
+        $this->monitorLegacy = ! $this->monitorLegacy;
+        $this->monitorDate = $this->monitorLegacy ? 'all' : 'last3';
+        $this->monitorDesktopDate = $this->monitorDate;
+        $this->monitorStage = 'all';
+        $this->updatedMonitorFilters();
+    }
+
+    public function resetMonitorFilters(): void
+    {
+        $this->reset('monitorSearch', 'monitorStage', 'monitorLegacy');
+        $this->resetMonitorPeriod();
+    }
+
+    public function resetMonitorPeriod(): void
+    {
+        $this->reset('monitorDate', 'monitorDesktopDate', 'monitorStart', 'monitorEnd', 'monitorDateDraft', 'monitorStartDraft', 'monitorEndDraft');
+        $this->resetValidation();
+        $this->updatedMonitorFilters();
+    }
+
+    public function selectMonitorSummary(string $stage): void
+    {
+        $this->resetMonitorFilters();
+        $this->setMonitorStage($stage);
+    }
+
+    public function refreshMonitor(): void
+    {
+        unset($this->monitorRows, $this->monitorCounts, $this->monitorTodayCounts, $this->monitorOrder);
     }
 
     #[Computed]
     public function monitorRows(): LengthAwarePaginator
     {
-        $query = $this->monitorQuery();
-        if ($this->monitorStage === 'out') {
-            $query->whereNotNull('gateout_at')->orderByDesc('gateout_at');
-        } elseif ($this->monitorStage === 'legacy') {
-            $query->whereNotNull('picked_at')->whereNull('gateout_at')->orderBy('picked_at');
-        } else {
-            $query->whereNull('gateout_at')->orderBy('id');
-        }
+        $query = $this->monitorStatusQuery($this->monitorDateQuery($this->monitorLegacyQuery($this->monitorQuery(), $this->monitorLegacy), $this->monitorDate), $this->monitorStage);
         $search = mb_strtolower(trim($this->monitorSearch));
         if ($search !== '') {
             $query->where(fn ($q) => $q
-                ->whereHas('cage.cageAsset', fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.$search.'%']))
-                ->orWhereHas('cage.product', fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.$search.'%']))
-                ->orWhereHas('outboundOrder', fn ($q) => $q->whereRaw('LOWER(no) LIKE ?', ['%'.$search.'%'])->orWhereRaw('LOWER(no_kendaraan) LIKE ?', ['%'.$search.'%'])));
+                ->whereRaw('LOWER(no) LIKE ?', ['%'.$search.'%'])
+                ->orWhereRaw('LOWER(COALESCE(no_kendaraan, \'\')) LIKE ?', ['%'.$search.'%'])
+                ->orWhereRaw('LOWER(COALESCE(tujuan, \'\')) LIKE ?', ['%'.$search.'%'])
+                ->orWhereHas('customer', fn ($q) => $q->whereRaw('LOWER(nama) LIKE ?', ['%'.$search.'%']))
+                ->orWhereHas('picks.cage.cageAsset', fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.$search.'%']))
+                ->orWhereHas('picks.cage.product', fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.$search.'%'])->orWhereRaw('LOWER(deskripsi) LIKE ?', ['%'.$search.'%'])));
         }
 
-        return $query->paginate(12, pageName: 'monitorPage');
+        return $query->with(['customer',
+            'picks' => fn ($q) => $q->select('id', 'outbound_id', 'cage_id', 'dus_rencana', 'net_kg_rencana', 'dus_aktual', 'net_kg_keluar', 'picked_at', 'picked_by', 'gateout_at', 'gateout_by')->orderBy('id'),
+            'picks.cage.cageAsset', 'picks.cage.product', 'picks.pickedBy', 'picks.gateoutBy'])
+            ->orderByDesc('tanggal')->orderByDesc('id')->paginate(12, pageName: 'monitorPage');
     }
 
     #[Computed]
     public function monitorCounts(): array
     {
-        return ['waiting' => $this->monitorQuery()->whereNull('gateout_at')->count(),
-            'out' => $this->monitorQuery()->whereNotNull('gateout_at')->count(),
-            'legacy' => $this->monitorQuery()->whereNotNull('picked_at')->whereNull('gateout_at')->count()];
+        $query = $this->monitorDateQuery($this->monitorLegacyQuery($this->monitorQuery(), $this->monitorLegacy), $this->monitorDate);
+
+        return ['all' => (clone $query)->count(),
+            'waiting' => $this->monitorStatusQuery(clone $query, 'waiting')->count(),
+            'out' => $this->monitorStatusQuery(clone $query, 'out')->count(),
+            'legacy' => $this->monitorLegacyQuery($this->monitorQuery(), true)->count()];
     }
 
-    public function openMonitorPick(int $id): void
+    #[Computed]
+    public function monitorTodayCounts(): array
     {
-        $this->monitorPickId = $this->monitorQuery()->findOrFail($id)->id;
+        $query = $this->monitorDateQuery($this->monitorLegacyQuery($this->monitorQuery(), false), 'today');
+
+        return ['waiting' => $this->monitorStatusQuery(clone $query, 'waiting')->count(),
+            'out' => $this->monitorStatusQuery(clone $query, 'out')->count()];
+    }
+
+    public function monitorSummary(OutboundOrder $order): array
+    {
+        $groups = $order->picks->groupBy('cage_id');
+        $loaded = $groups->filter(fn ($picks) => $picks->every(fn ($pick) => $pick->picked_at && $pick->gateout_at))->count();
+        $legacy = $order->picks->contains(fn ($pick) => $pick->picked_at && ! $pick->gateout_at);
+        $complete = $groups->isNotEmpty() && $loaded === $groups->count() && $order->status === 'selesai';
+
+        return ['total' => $groups->count(), 'loaded' => $loaded, 'complete' => $complete, 'legacy' => $legacy,
+            'label' => $legacy ? 'Perlu rekonsiliasi' : ($complete ? 'Selesai dimuat' : 'Menunggu dimuat'),
+            'time' => $order->picks->max('gateout_at')];
+    }
+
+    public function openMonitorOrder(int $id): void
+    {
+        $this->monitorOrderId = $this->monitorQuery()->findOrFail($id)->id;
+        unset($this->monitorOrder);
         $this->dispatch('open-modal', id: 'gate-monitor-detail');
     }
 
     #[Computed]
-    public function monitorPick(): ?Pick
+    public function monitorOrder(): ?OutboundOrder
     {
-        return $this->monitorPickId ? $this->monitorQuery()->find($this->monitorPickId) : null;
+        return $this->monitorOrderId ? $this->monitorQuery()->with(['customer',
+            'picks' => fn ($q) => $q->select('id', 'outbound_id', 'cage_id', 'dus_rencana', 'net_kg_rencana', 'dus_aktual', 'net_kg_keluar', 'picked_at', 'picked_by', 'gateout_at', 'gateout_by')->orderBy('id'),
+            'picks.cage.cageAsset', 'picks.cage.product', 'picks.pickedBy', 'picks.gateoutBy'])->find($this->monitorOrderId) : null;
     }
 
     public function getSubheading(): string

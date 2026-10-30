@@ -1,5 +1,6 @@
 import './report-tooltips';
 import './report-headers';
+import './gate-monitor';
 import './document-preview';
 // Native Filament Chart.js plugin; no separate chart runtime.
 const plugin = {

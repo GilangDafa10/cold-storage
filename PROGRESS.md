@@ -9,6 +9,116 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Pantauan Gate desktop dan mobile — 30 Oktober 2026
+
+- [x] Desain mockup Gate yang disetujui diterapkan: desktop memakai tabel
+  bergaya Data Inbound (tab tersambung, header mint, pencarian/status/tanggal,
+  reset dan pemilih kolom); mobile memakai kartu satu kolom.
+- [x] Pengiriman dikelompokkan per outbound. Revisi desktop: seluruh rincian
+  cage/SKU/deskripsi/rencana/aktual/petugas masuk ke tabel dengan scroll
+  horizontal, tanpa aksi pembuka modal; catatan bawah dan Mode pantauan
+  dihapus pada desktop maupun mobile. Mobile mempertahankan kartu dan modal tengah.
+  Progres menghitung cage unik; selesai memerlukan seluruh pemuatan dan
+  status order selesai.
+- [x] Filter tanggal outbound, refresh otomatis setiap 60 detik,
+  indikator offline/gagal dan waktu pembaruan terakhir terkonfirmasi. Gate
+  tetap baca-saja; status pemuatan bukan konfirmasi kendaraan melewati gerbang.
+- [x] Build dan 8 suite frontend lulus; 29 tes backend terkait Gate (186
+  assertions) lulus pada SQLite terpisah. Browser baca-saja memeriksa data
+  server pada 320/390/768/1440 px, filter/pencarian/detail, modal terpusat,
+  pemisahan transaksi lama serta pemulihan offline dan respons 503.
+- [x] Diterapkan ke server tanpa migrasi, dependency baru atau perubahan data
+  transaksi. Kode belum di-commit/push pada tahap penerapan ini.
+- [x] Revisi rincian desktop: 20 tes backend (95 assertions), build dan 8
+  suite frontend lulus. Data relasi diambil sekaligus untuk tabel detail.
+- [x] Dua kartu ringkasan Menunggu dimuat/Selesai dimuat dihapus atas permintaan
+  pemilik; halaman langsung menampilkan daftar pengiriman setelah judul.
+- [x] Header Gate dibuat sticky di atas halaman pada desktop dan mobile.
+- [x] Modal mobile dibatasi tinggi layar; hanya isi modal yang bergulir,
+  sementara header dan tombol tutup tetap utuh di dalam jendela modal.
+- [x] Lengkungan tab Gate aktif tidak lagi memunculkan scrollbar pada tab.
+- [x] Header mobile Gate mengikuti Forklift: warna hijau, ukuran logo/teks,
+  subjudul role, tombol profil 44px dan lengkungan bawah. Build dan browser
+  pada 320/375/390/565/740px lulus; profil dan sticky bekerja, header desktop
+  tetap 88px dengan subjudul semula.
+- [x] Periode Gate default 3 hari kalender terakhir (hari ini dan dua hari
+  sebelumnya, WIB); pilihan 7 hari terakhir, bulan ini, semua tanggal dan
+  rentang khusus. Dropdown desktop/modal filter mobile memakai periode
+  yang sama, dengan periode aktif di atas daftar. Perubahan modal diterapkan
+  melalui Tampilkan pengiriman; tanggal wajib/format/urutan divalidasi.
+  Reset kembali ke 3 hari terakhir dan pergantian filter mereset pagination.
+- [x] Validasi periode: 23 tes backend Gate/ScanGateOut (128 assertions) pada
+  SQLite terpisah, 8 suite frontend, Pint dan build lulus. Browser baca-saja
+  pada 1440/768/390/320px memeriksa pilihan periode, rentang inklusif,
+  validasi, hasil kosong, reset, pembatalan dan modal tanpa overflow.
+- [x] Desktop memakai dropdown periode tanpa modal; preset
+  langsung diterapkan dan rentang khusus menampilkan tanggal awal/akhir serta
+  Terapkan periode di halaman. Mobile memakai modal khusus periode/tanggal.
+  Dropdown status desktop/mobile dihapus; status dipilih melalui tab.
+  Perubahan/reset periode mempertahankan status/pencarian.
+  Dua belas tes Gate lulus (120 assertions), build serta
+  browser 1440/768/390/320px memastikan dropdown/rentang desktop tanpa modal,
+  tab status, perubahan periode dan modal mobile tetap bekerja tanpa overflow.
+- [x] Toolbar Gate dirapikan setelah penghapusan dropdown status: pencarian
+  mengisi sisa ruang, periode/reset/Kolom berjarak tetap 12px dan sejajar;
+  layar tablet menempatkan pencarian pada baris tersendiri. Build dan browser
+  1920/1810/1440/1280/1100/1024/768/390/320px memeriksa posisi, jarak nyata
+  antarkontrol, tepi kanan serta ketiadaan overflow halaman.
+- [x] Atas konfirmasi pemilik bahwa data ini dummy, OUT-260926-0002 (order 2,
+  line 2, pick 6, mutasi OUT 16) dihapus dalam transaksi database dengan lock
+  customer/cage dan pemeriksaan relasi/tagihan. Stok A-0002 dipulihkan dari
+  15 dus/130kg menjadi 25 dus/250kg, gross 270kg, status STORED, lokasi tetap.
+  Backup sebelum penghapusan: /tmp/cold-gate-legacy-dummy-backup-20261030-135223.json;
+  penghapusan dicatat di log aktivitas. Jumlah transaksi lama kini 0.
+- [x] Tombol/catatan Transaksi lama di Gate beserta CSS terkait dihapus.
+  Build dan 12 tes Gate (120 assertions) lulus. Browser 1440/768/390/320px
+  memastikan tombol hilang, delapan pengiriman lainnya tetap tampil,
+  tab status bekerja dan halaman tidak overflow.
+- [x] Tampilan Gate diringkas: teks Terhubung/waktu pembaruan, eyebrow
+  OPERASIONAL / GATE & SECURITY, keterangan Waktu Indonesia Barat dan baris
+  periode panjang dihapus. Switch 3d/7d/1m ditempatkan di samping pencarian;
+  default 3d. 1m menghitung satu bulan kalender
+  terakhir sampai hari ini (tanpa tanggal masa depan), termasuk batas akhir
+  bulan. Pemilihan periode kini hanya melalui switch tersebut; dropdown lama,
+  filter periode mobile, form rentang inline serta modal filter dihapus agar
+  tidak ada kontrol periode duplikat.
+  Build, 13 tes Gate (130 assertions) dan browser 1440/1024/768/565/390/320px
+  lulus: switch/refresh bekerja, tinggi dan posisi kontrol sejajar, teks yang
+  diminta hilang dan tidak ada overflow halaman.
+- [x] Penyederhanaan periode diverifikasi dengan build, 13 tes Gate (128
+  assertions) dan browser 1440/768/390/320px: hanya satu switch periode,
+  seluruh pemilih periode lama hilang, switch/refresh bekerja dan tidak ada
+  overflow. Toolbar berisi pencarian/periode/reset/Kolom di desktop dan
+  pencarian/periode di mobile.
+- [x] Judul Daftar pengiriman beserta jumlah/subjudul dan tombol refresh
+  manual dihapus. Switch periode dipindahkan tepat ke kanan pencarian;
+  refresh otomatis diubah menjadi 60 detik. Build dan 13 tes Gate (128
+  assertions) lulus. Browser 1440/1024/768/390/320px memeriksa posisi/tinggi
+  kontrol, pergantian periode dan ketiadaan overflow; timer Livewire terdaftar
+  pada 60000ms dan callback timer berhasil memperbarui data.
+- [x] Kartu Gate mobile dipadatkan: padding 12px/13px dan gap antarkartu
+  8px; font kendaraan 16px, pelanggan 14px, tujuan 13px, serta order/waktu/
+  status/progres 12px. Margin antarbaris dan padding footer dirapatkan.
+  Build dan browser 320/390/440/565px lulus: kartu contoh turun dari 214px
+  menjadi 167px pada 390–565px; pada 320px menjadi 167–189px dari 210px.
+  Font lebih besar, detail tetap dapat dibuka/ditutup dan tidak ada overflow.
+  Perbandingan browser desktop 1440px memastikan ukuran/style tabel tetap.
+- [x] Kartu Gate mobile mengikuti mockup yang disetujui: ikon kendaraan
+  tanpa garis samping, pelanggan/tujuan dua kolom dengan tujuan rata kanan,
+  nomor outbound dan waktu ringkas, serta footer progres pemuatan. Border
+  hover/fokus mengikuti status: hijau untuk selesai dan kuning untuk menunggu.
+  Build, cache Blade dan 13 tes Gate (128 assertions) lulus. Browser live
+  320/390/440/565/767px memeriksa tampilan, kedua warna border, ketiadaan
+  overflow/tumpang tindih serta buka/tutup modal. Warna menunggu diverifikasi
+  melalui pergantian kelas DOM sementara karena data live seluruhnya selesai;
+  tidak menambahkan transaksi. Tabel desktop 768/1440px identik ukuran/style
+  dengan sebelumnya. Aset diterapkan di server; belum commit/push.
+- [x] Jarak tab status ke kartu Gate mobile pertama dibuat 8px, sama dengan
+  jarak antarkartu. Build dan pemeriksaan browser live 320/390/440px lulus;
+  stylesheet diperbarui di server.
+- [x] Seluruh revisi role Gate disimpan dalam commit lokal sesuai permintaan
+  pemilik; tidak di-push ke remote. Folder dokumentasi lain tidak disertakan.
+
 ## Logout langsung Forklift — 30 Oktober 2026
 
 - [x] Revisi pemilik: Logout langsung mengakhiri sesi meski ada tugas aktif,
