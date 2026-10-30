@@ -34,7 +34,7 @@
         $hasOrder = filled($record->order_id);
         $continueLabel = $record->order_status === 'selesai' ? 'Koreksi' : 'Lanjut';
     @endphp
-    <div class="wms-inbound-row-actions" role="group" aria-label="Aksi outbound {{ $record->order_no }}" x-on:click.stop>
+    <div class="wms-inbound-row-actions wms-outbound-row-actions" role="group" aria-label="Aksi outbound {{ $record->order_no }}" x-on:click.stop>
         @if($hasOrder)
             <x-filament::button tag="a" :href="\App\Filament\Pages\OutboundWork::getUrl(['order' => $record->order_id])"
                 icon="heroicon-o-pencil-square" size="sm" class="wms-inbound-row-primary" wire:navigate>{{ $continueLabel }}</x-filament::button>

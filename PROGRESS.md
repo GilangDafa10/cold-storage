@@ -9,6 +9,17 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Tombol Aksi Inbound dan Outbound — 30 Oktober 2026
+
+- [x] Hover Lanjut/Koreksi dibuat hijau lebih muda dari kondisi normal dengan
+  teks putih tetap terbaca; aturan hover umum tidak lagi menimpa tombol utama.
+  Tombol Outbound dipusatkan pada kolom Aksi dengan gap 8px dan padding kiri/
+  kanan seimbang, tanpa lebar minimum kelompok tiga tombol Inbound.
+  Build dan cache Blade lulus. Browser live memverifikasi warna kedua halaman
+  serta posisi tombol Outbound pada 1440/768/390px: sejajar, tepat di tengah,
+  gap 8px dan tanpa overflow halaman. Aset diterapkan. Sebelum commit/push,
+  origin/main diperiksa: tetap 1493582, tanpa commit baru di luar riwayat lokal.
+
 ## Pantauan Gate desktop dan mobile — 30 Oktober 2026
 
 - [x] Desain mockup Gate yang disetujui diterapkan: desktop memakai tabel
