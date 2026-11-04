@@ -191,7 +191,7 @@ async function start(root) {
         if((await allEvents(db)).some(event=>event.pick_id===id))throw new Error('Tugas sudah ada dalam antrean. Jangan ambil ulang.');
         if(task.block_reason)throw new Error(task.block_reason);
         if(!task.own) {
-            if(task.claimed)throw new Error('Tugas dikunci ke PDA lain.');
+            if(task.claimed)throw new Error('Tugas sedang dipegang '+(task.claimed_by_name||'operator tidak tersedia')+'.');
             if(!connected||!navigator.onLine)throw new Error('Hubungkan PDA untuk menyiapkan tugas baru.');
             await refresh();task=await api('claim',{pick_id:id});
             snapshot.tasks=snapshot.tasks.map(item=>item.id===task.id?task:item);await put(db,'meta',snapshot,'snapshot');
@@ -234,17 +234,17 @@ async function start(root) {
             const position=node('p',task.sku+' · ');position.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')));
             if(ui) {
                 const card=node('article','','pd-task');card.dataset.taskId=task.id;card.dataset.own=String(task.own);card.dataset.claimed=String(task.claimed);
-                const top=node('div','','pd-task-top');top.append(node('h3',task.code),node('span',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?'PDA lain':'Tersedia','pd-label'+(task.block_reason?' blocked':task.claimed&&!task.own?' locked':'')));
+                const top=node('div','','pd-task-top');top.append(node('h3',task.code),node('span',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?(task.claimed_by_name||'Operator tidak tersedia'):'Tersedia','pd-label'+(task.block_reason?' blocked':task.claimed&&!task.own?' locked':'')));
                 const location=node('p');location.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')+' · sisa '+task.remaining+' '+(task.unit||'dus')));
                 card.append(top,node('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'),location);
                 if(task.estimated_kg!==null&&task.estimated_kg!==undefined)card.append(node('p','Estimasi '+task.estimated_kg+' kg · timbang ulang sisa jika ambil sebagian.','pd-muted'));
                 if(task.block_reason)card.append(node('p',task.block_reason,'error'));
-                card.append(action(task.own?'Lanjutkan':task.claimed?'Dikunci PDA lain':'Siapkan & mulai',()=>openTask(task.id),!ready||!clock||busy||!!task.block_reason||task.claimed&&!task.own||!task.own&&!connected));
+                card.append(action(task.own?'Lanjutkan':task.claimed?'Dipegang '+(task.claimed_by_name||'operator tidak tersedia'):'Siapkan & mulai',()=>openTask(task.id),!ready||!clock||busy||!!task.block_reason||task.claimed&&!task.own||!task.own&&!connected));
                 if(!task.issue_pending&&(task.own||!task.claimed&&connected)){const report=action('Lapor Kendala',()=>openReport(task),!ready||!clock||busy);report.className='pd-report-button';card.append(report);}
                 $('tasks').append(card);continue;
             }
             const card=node('article','','card');card.append(node('h3',task.code),position,
-                node('p','Rencana '+task.planned+' '+(task.unit||'dus')+' · sisa '+task.remaining+' '+(task.unit||'dus')),node('p',task.own?'Disiapkan untuk PDA ini':task.claimed?'Dikunci ke PDA lain':'Belum disiapkan','muted'));
+                node('p','Rencana '+task.planned+' '+(task.unit||'dus')+' · sisa '+task.remaining+' '+(task.unit||'dus')),node('p',task.own?'Disiapkan untuk PDA ini':task.claimed?'Dipegang '+(task.claimed_by_name||'operator tidak tersedia'):'Belum disiapkan','muted'));
             if(task.block_reason)card.append(node('p',task.block_reason,'error'));
             if(task.own) card.append(action('Konfirmasi Pengambilan',async()=>{
                 if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');

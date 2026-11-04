@@ -268,10 +268,17 @@ export function init(root) {
             saved.title = savedAt ? savedAt.toLocaleString('id-ID', {timeZone:snapshot.timezone}) : 'Hubungkan untuk menyimpan peta di perangkat ini.';
             const own = tasks.find(task => task.own && !task.block_reason), available = tasks.find(task => !task.claimed && !task.block_reason), featured = own || available;
             $('task-count').textContent = tasks.length+' tugas';
+            const empty = !!snapshot && !tasks.length;
+            $('home-task-hero').hidden = empty;
+            $('home-empty').hidden = !empty;
+            $('next-tasks-heading').hidden = empty;
+            $('next-tasks').hidden = empty;
             queue = events; featuredTask = featured; canStartTask = canStart; operatorTasks = tasks.filter(task=>task.own);
             $('hero-code').textContent = featured?.code || (tasks.length ? 'Belum ada tugas siap' : 'Tidak ada pengambilan');
             $('hero-room').textContent = featured?.location ? 'Lokasi '+featured.location : 'Peta tersimpan di PDA';
-            $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} ${featured.unit||'dus'} rencana` : tasks.length ? tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason).length+' dikunci PDA lain · '+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru muncul setelah Admin menyimpan outbound.';
+            const locked = tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason);
+            const holders = [...new Set(locked.map(task=>task.claimed_by_name||'operator tidak tersedia'))].join(', ');
+            $('hero-description').textContent = featured ? `${featured.location || 'Tanpa lokasi'} · ${featured.planned} ${featured.unit||'dus'} rencana` : tasks.length ? (locked.length ? locked.length+' dipegang '+holders+' · ' : '')+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru muncul setelah Admin menyimpan outbound.';
             $('hero-status').textContent = own ? 'TUGAS SIAP DILANJUTKAN' : available ? 'TUGAS TERSEDIA' : 'PENGAMBILAN BARANG';
             $('hero-start').disabled = !featured || !canStart;
             $('hero-start').onclick = () => { if (featured) openTask(featured.id); };
@@ -323,7 +330,7 @@ export function init(root) {
                 const row=el('button',undefined,'pd-next-row'); row.type='button';
                 const symbol=el('span',undefined,'pd-task-symbol');symbol.append(icon(task.claimed&&!task.own?'lock':'box'));
                 const info=el('span',undefined,'pd-task-info');info.append(el('strong',task.code),el('small',`${task.location || '—'} · ${task.planned} ${task.unit||'dus'}`));
-                const tail=el('span',undefined,'pd-task-tail');tail.append(el('em',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?'PDA lain':'Tersedia'),icon('arrow'));
+                const tail=el('span',undefined,'pd-task-tail');tail.append(el('em',task.block_reason?'Kendala':task.own?'Tugas saya':task.claimed?(task.claimed_by_name||'Operator tidak tersedia'):'Tersedia'),icon('arrow'));
                 row.append(symbol,info,tail);row.dataset.startable=String(!task.block_reason&&(task.own||!task.claimed));row.dataset.own=String(task.own);row.onclick=()=>{if(!task.block_reason&&(task.own||!task.claimed))openTask(task.id);else showPane('tasks');};$('next-tasks').append(row);
             }
             if (!$('next-tasks').children.length) $('next-tasks').append(el('p', 'Tidak ada tugas berikutnya.', 'pd-muted'));

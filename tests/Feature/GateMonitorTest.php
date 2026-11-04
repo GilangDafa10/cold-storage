@@ -59,6 +59,22 @@ class GateMonitorTest extends TestCase
         $this->assertSame(1, $page->instance()->monitorCounts['legacy']);
     }
 
+    public function test_empty_message_follows_period_status_and_search(): void
+    {
+        OutboundOrder::query()->update(['tanggal' => today()->subMonths(2)]);
+        $page = Livewire::test(ScanGateOut::class);
+        foreach (['last3' => '3 hari terakhir', 'last7' => '7 hari terakhir', 'month' => '1 bulan terakhir'] as $period => $label) {
+            $page->call('selectMonitorPeriod', $period)->assertSee('Tidak ada pengiriman dalam '.$label);
+            $this->assertSame(0, $page->instance()->monitorRows->total());
+        }
+        $page->call('setMonitorStage', 'waiting')->assertSee('Tidak ada pengiriman yang menunggu dimuat dalam 1 bulan terakhir')
+            ->call('setMonitorStage', 'out')->assertSee('Tidak ada pengiriman yang selesai dimuat dalam 1 bulan terakhir')
+            ->set('monitorSearch', 'tidak cocok')->assertSee('Pengiriman tidak ditemukan')
+            ->assertDontSee('Tidak ada pengiriman yang selesai dimuat dalam 1 bulan terakhir')
+            ->call('resetMonitorFilters')->assertSee('Tidak ada pengiriman dalam 3 hari terakhir');
+        $this->assertSame(3, Pick::count());
+    }
+
     public function test_gate_cannot_bypass_hidden_controls_using_livewire_actions(): void
     {
         foreach ([['scan', ['MON-2']], ['confirmExit', []], ['selectPending', [$this->legacy->id]], ['confirmActualExit', []], ['acknowledgeReview', [$this->legacy->id]]] as [$method,$args]) {

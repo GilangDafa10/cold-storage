@@ -141,6 +141,29 @@ class ScanGateOut extends Page
         return $range ? $label.' · '.Carbon::parse($range[0])->translatedFormat('d M Y').' – '.Carbon::parse($range[1])->translatedFormat('d M Y') : $label;
     }
 
+    public function monitorEmptyState(): array
+    {
+        if (trim($this->monitorSearch) !== '') {
+            return ['title' => 'Pengiriman tidak ditemukan', 'description' => 'Coba kata pencarian lain atau ubah periode.'];
+        }
+
+        $period = match ($this->monitorDate) {
+            'last3' => ' dalam 3 hari terakhir',
+            'last7' => ' dalam 7 hari terakhir',
+            'month' => ' dalam 1 bulan terakhir',
+            'today' => ' hari ini',
+            'custom' => ' dalam rentang tanggal ini',
+            default => '',
+        };
+        $stage = match ($this->monitorStage) {
+            'waiting' => ' yang menunggu dimuat',
+            'out' => ' yang selesai dimuat',
+            default => '',
+        };
+
+        return ['title' => 'Tidak ada pengiriman'.$stage.$period, 'description' => 'Pilih periode lain untuk melihat pengiriman.'];
+    }
+
     public function openMonitorFilters(): void
     {
         $this->resetValidation();

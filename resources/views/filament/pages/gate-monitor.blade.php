@@ -60,7 +60,7 @@
                                     </tr>
                                 @endforeach
                             </tbody>
-                        @empty<tbody><tr><td colspan="{{ count($columns) }}" class="gate-empty"><x-heroicon-o-magnifying-glass /><strong>Pengiriman tidak ditemukan</strong><p>Coba kata pencarian lain atau sesuaikan filter.</p><button type="button" wire:click="resetMonitorFilters">Reset pencarian & filter</button></td></tr></tbody>@endforelse
+                        @empty<tbody><tr><td colspan="{{ count($columns) }}" class="gate-empty"><x-heroicon-o-magnifying-glass /><strong>{{ $this->monitorEmptyState()['title'] }}</strong><p>{{ $this->monitorEmptyState()['description'] }}</p><button type="button" wire:click="resetMonitorFilters">Reset pencarian & filter</button></td></tr></tbody>@endforelse
                     </table></div>
                     <div class="gate-mobile-list">
                         @forelse($rows as $order)
@@ -83,7 +83,7 @@
                                     <span class="gate-card-open"><x-heroicon-o-chevron-right /></span>
                                 </span>
                             </button>
-                        @empty<div class="gate-empty"><x-heroicon-o-magnifying-glass /><strong>Pengiriman tidak ditemukan</strong><p>Coba kata pencarian lain atau sesuaikan filter.</p><button type="button" wire:click="resetMonitorFilters">Reset pencarian & filter</button></div>@endforelse
+                        @empty<div class="gate-empty"><x-heroicon-o-magnifying-glass /><strong>{{ $this->monitorEmptyState()['title'] }}</strong><p>{{ $this->monitorEmptyState()['description'] }}</p><button type="button" wire:click="resetMonitorFilters">Reset pencarian & filter</button></div>@endforelse
                     </div>
                     <div class="gate-list-footer"><div>Menampilkan {{ $rows->count() }} dari {{ $rows->total() }} pengiriman</div></div>
                     @if($rows->hasPages())<div class="gate-pagination">{{ $rows->links() }}</div>@endif

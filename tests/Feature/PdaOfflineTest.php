@@ -211,6 +211,27 @@ class PdaOfflineTest extends TestCase
         $this->assertSame($this->device, $this->pick->fresh()->pda_device_id);
     }
 
+    public function test_claim_owner_name_is_visible_without_exposing_the_claim_token(): void
+    {
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)
+            ->assertOk()->assertJsonPath('data.tasks.0.claimed_by_name', null);
+        $task = $this->claim();
+        $this->assertSame($this->driver->name, $task['claimed_by_name']);
+        $otherDevice = (string) Str::uuid();
+        foreach ([$this->driver, User::factory()->create(['role' => 'forklift_driver'])] as $operator) {
+            $this->actingAs($operator);
+            $response = $this->getJson('/cold-storage/pda/api?device_id='.$otherDevice)
+                ->assertOk()->assertJsonPath('data.tasks.0.claimed_by_name', $this->driver->name)
+                ->assertJsonPath('data.tasks.0.claimed', true)
+                ->assertJsonPath('data.tasks.0.own', false)
+                ->assertJsonPath('data.tasks.0.claim_token', null);
+            $this->assertStringNotContainsString($task['claim_token'], $response->getContent());
+            $this->postJson('/cold-storage/pda/api/claim', ['device_id' => $otherDevice, 'pick_id' => $this->pick->id])
+                ->assertStatus(422)->assertJsonPath('message', 'Tugas sedang dipegang '.$this->driver->name.'.');
+        }
+        $this->assertSame($this->device, $this->pick->fresh()->pda_device_id);
+    }
+
     public function test_existing_online_scan_cannot_bypass_a_pda_claim(): void
     {
         $this->claim();

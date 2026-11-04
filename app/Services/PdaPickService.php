@@ -25,7 +25,7 @@ class PdaPickService
             'timezone' => config('app.timezone'),
             'offline_window_minutes' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960)),
             'tasks' => Pick::whereNull('picked_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
-                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'latestIssue', 'outboundOrder'])->orderBy('id')->get()
+                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'latestIssue', 'outboundOrder', 'pdaUser'])->orderBy('id')->get()
                 ->map(fn (Pick $pick) => $this->task($pick, $user, $device))->all(),
             'locations' => Location::with(['occupyingCages.cageAsset', 'occupyingCages.product'])->naturalOrder()->get()
                 ->map(fn (Location $location) => [
@@ -56,6 +56,7 @@ class PdaPickService
             'block_reason' => $issuePending ? 'Kendala menunggu penanganan Admin.' : app(StockEligibilityService::class)->pickBlockReason($pick->cage),
             'issue_pending' => (bool) $issuePending,
             'claimed' => $pick->pda_device_id !== null, 'own' => $own,
+            'claimed_by_name' => $pick->pda_device_id !== null ? ($pick->pdaUser?->name ?? 'Operator tidak tersedia') : null,
             'claim_token' => $own ? $pick->pda_claim_token : null,
         ];
     }
@@ -76,7 +77,7 @@ class PdaPickService
                 $this->reject('Tugas sudah selesai atau order tidak sedang diproses.');
             }
             if ($fresh->pda_device_id && ($fresh->pda_device_id !== $device || (int) $fresh->pda_user_id !== $user->id)) {
-                $this->reject('Tugas sudah dikunci ke PDA lain.');
+                $this->reject('Tugas sedang dipegang '.($fresh->pdaUser?->name ?? 'operator tidak tersedia').'.');
             }
             if ($fresh->issues()->whereNull('resolved_at')->exists()) {
                 $this->reject('Kendala menunggu penanganan Admin.');

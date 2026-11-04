@@ -185,3 +185,5 @@
 #pda-app[data-forklift] .pd-map-search input:focus-visible { outline:0; box-shadow:none; }
 .pd-map-legend { justify-content:center; }
 .pd-map-footnote { text-align:center; }
+
+.pd-home-empty{display:flex;align-items:center;gap:12px;padding:18px;background:#fff;border:1px solid #dfe7df;border-radius:18px}.pd-home-empty>svg{width:28px;height:28px;flex-shrink:0;color:#46785a}.pd-home-empty h2{margin:0;font-size:18px}.pd-home-empty p{margin:4px 0 0;font-size:14px;line-height:1.5;color:#65786e}.pd-task-top .pd-label{max-width:55%;white-space:normal;overflow-wrap:anywhere;text-align:right}.pd-next-row .pd-task-tail{max-width:45%;min-width:0}.pd-task-tail em{white-space:normal;overflow-wrap:anywhere}
