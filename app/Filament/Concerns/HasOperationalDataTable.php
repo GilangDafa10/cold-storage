@@ -68,4 +68,9 @@ trait HasOperationalDataTable
             fclose($output);
         }, static::$dataKind.'-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
+
+    public function transactionDateRangeError(): ?string
+    {
+        return OperationalDataTable::dateRangeError($this->tableFilters['date'] ?? []);
+    }
 }

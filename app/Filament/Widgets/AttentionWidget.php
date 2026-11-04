@@ -5,9 +5,11 @@ namespace App\Filament\Widgets;
 use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Invoice;
+use App\Models\Pick;
 use App\Services\PendingGateOutService;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Computed;
 
 /**
  * Insight batch (2026-09-02) — "Perlu Perhatian" di Dashboard. User lapor
@@ -50,6 +52,24 @@ class AttentionWidget extends Widget
     public static function canView(): bool
     {
         return auth()->user()?->role?->canAccessBackOffice() ?? false;
+    }
+
+    #[Computed]
+    public function forkliftAttention(): array
+    {
+        abort_unless(static::canView(), 403);
+        $pending = Pick::whereNull('picked_at')->whereHas('outboundOrder', fn ($query) => $query->where('status', 'proses'));
+        $openIssue = fn ($query) => $query->whereNull('resolved_at');
+        $attention = (clone $pending)->where(fn ($query) => $query->whereNotNull('pda_device_id')->orWhereHas('issues', $openIssue));
+
+        return [
+            'issues' => (clone $pending)->whereHas('issues', $openIssue)->count(),
+            'claimed' => (clone $pending)->whereNotNull('pda_device_id')->count(),
+            'total' => (clone $attention)->count(),
+            'tasks' => $attention->with(['outboundOrder', 'cage.cageAsset', 'pdaUser', 'issues' => fn ($query) => $query->whereNull('resolved_at')->latest('id')])
+                ->withExists(['issues as has_open_issue' => $openIssue])
+                ->orderByDesc('has_open_issue')->orderBy('pda_claimed_at')->orderBy('id')->limit(5)->get(),
+        ];
     }
 
     /**

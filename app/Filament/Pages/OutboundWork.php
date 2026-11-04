@@ -234,7 +234,8 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                 Forms\Components\Grid::make(['default' => 1, 'sm' => 2])->extraAttributes(['class' => 'wms-dispatch-detail-sides'])->schema([
                     Forms\Components\Section::make('Pengiriman')->columnSpan(1)->extraAttributes(['class' => 'wms-dispatch-detail-group'])->schema([
                         Forms\Components\TextInput::make('tujuan')->label('Tujuan pengiriman')->hint('Opsional')->maxLength(255)->live(onBlur: true),
-                        Forms\Components\TextInput::make('no_kendaraan')->label('No. kendaraan')->hint('Opsional')->maxLength(255)->live(onBlur: true),
+                        Forms\Components\TextInput::make('no_kendaraan')->label('No. kendaraan')->hint('Opsional')->maxLength(255)->live(onBlur: true)
+                            ->helperText(fn (Get $get): ?string => blank($get('no_kendaraan')) ? 'Nomor kendaraan belum diisi. Lengkapi sebelum pemuatan.' : null),
                     ]),
                     Forms\Components\Section::make('Layanan tambahan')->columnSpan(1)->extraAttributes(['class' => 'wms-dispatch-detail-group'])->schema([
                         Forms\Components\TextInput::make('plugin_jam')->label('Plug In (jam)')->hint('Opsional')->numeric()->minValue(0)->step(.25)->default(0),

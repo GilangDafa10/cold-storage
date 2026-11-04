@@ -32,6 +32,11 @@ class ActivityLogger
 {
     public static function record(string $aksi, string $tabel, int $recordId, ?array $metadata = null): ActivityLog
     {
+        $user = auth()->user();
+        $metadata = array_merge($metadata ?? [], ['actor' => $user ? [
+            'type' => 'user', 'id' => $user->id, 'name' => $user->name, 'role' => $user->role?->value,
+        ] : ['type' => 'system']]);
+
         return ActivityLog::create([
             'user_id' => auth()->id(),
             'aksi' => $aksi,
@@ -59,6 +64,12 @@ class ActivityLogger
     public static function label(string $aksi): string
     {
         return match ($aksi) {
+            'user.buat' => 'Tambah Pengguna',
+            'user.update' => 'Ubah Pengguna',
+            'user.delete' => 'Hapus Pengguna',
+            'outbound.hapus_order' => 'Hapus Outbound Order',
+            'outbound.hapus_data_dummy' => 'Hapus Transaksi Outbound Dummy',
+            'location.demo_density' => 'Siapkan Data Contoh Lokasi',
             'user.master_permission' => 'Ubah Izin Tambah Pelanggan / SKU',
             'inbound.buat_order' => 'Buat Inbound Order',
             'inbound.buat_cage' => 'Buat Cage',

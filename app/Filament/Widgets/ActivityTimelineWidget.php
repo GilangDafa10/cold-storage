@@ -66,7 +66,7 @@ class ActivityTimelineWidget extends Widget
                 'id' => $log->id,
                 'label' => ActivityLogger::label($log->aksi),
                 'subject' => $sources[$log->tabel][$log->record_id] ?? 'Catatan #'.$log->record_id,
-                'user' => $log->user?->name ?? '—',
+                'user' => $log->actorLabel(),
                 'time' => $log->waktu,
             ]),
         ];

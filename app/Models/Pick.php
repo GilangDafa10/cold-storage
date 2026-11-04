@@ -116,6 +116,11 @@ class Pick extends Model
         return $this->belongsTo(User::class, 'picked_by');
     }
 
+    public function pdaUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'pda_user_id');
+    }
+
     public function gateoutBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'gateout_by');

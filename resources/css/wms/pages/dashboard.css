@@ -94,6 +94,24 @@ body .wms-dashboard .kent-warehouse-summary .fi-section-content { padding-bottom
 .kent-dashboard-tooltip-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .kent-dashboard-tooltip-row strong { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kent-dashboard-tooltip-dot { width: 8px; height: 8px; border-radius: 50%; }
+.wms-forklift-attention { padding:18px 20px; margin-bottom:20px; border:1px solid var(--wms-line); border-radius:16px; background:var(--wms-panel); }
+.wms-forklift-attention > header { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+body .wms-forklift-attention h2 { font-size:17px; line-height:24px; margin:0; }
+.wms-forklift-attention header p,.wms-forklift-attention li p,.wms-forklift-task-empty,.wms-forklift-task-limit { font-size:12px; line-height:19px; color:var(--wms-muted); margin:5px 0 0; overflow-wrap:anywhere; }
+.wms-forklift-counts { display:flex; gap:8px; flex-wrap:wrap; }
+.wms-forklift-counts > span,.wms-forklift-task-title > span { padding:5px 8px; border-radius:7px; font-size:12px; background:var(--wms-status-warning-surface); color:var(--wms-status-warning-ink); }
+.wms-forklift-counts .is-issue,.wms-forklift-task-title .is-issue { background:var(--wms-status-danger-surface); color:var(--wms-status-danger-ink); }
+.wms-forklift-attention ul { display:grid; gap:0; margin-top:12px; }
+.wms-forklift-attention li + li { border-top:1px solid var(--wms-line); }
+.wms-forklift-attention li a { display:block; padding-block:12px; }
+.wms-forklift-attention li a:hover .wms-forklift-task-link { text-decoration:underline; }
+.wms-forklift-task-title { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.wms-forklift-task-title strong { font-size:13px; overflow-wrap:anywhere; }
+.wms-forklift-task-title > span { flex-shrink:0; }
+.wms-forklift-task-link { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--wms-brand); margin-top:8px; }
+.wms-forklift-task-link svg { width:15px; height:15px; }
+.wms-forklift-task-empty { margin-top:12px; }
+@media(max-width:767px) { .wms-forklift-attention { padding:16px; } .wms-forklift-attention > header { align-items:flex-start; } }
 .kent-dashboard-tooltip-status { border-top: 1px solid rgba(255,255,255,.2); padding-top: 10px; margin-top: 12px; }
 .kent-dashboard-tooltip-status > span { margin-bottom: 2px; color: rgba(255,255,255,.75); }
 /* The global search keeps one rounded focus boundary, including keyboard focus. */

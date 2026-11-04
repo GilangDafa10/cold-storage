@@ -1,6 +1,36 @@
 <x-filament-widgets::widget class="wms-animate-in wms-attention-kanban">
     @include('filament.partials.pending-gate-outs', ['pending'=>collect(), 'invoiceReviews'=>$invoiceExitReviews])
     @php
+        $forklift = $this->forkliftAttention;
+    @endphp
+    <section class="wms-forklift-attention" aria-label="Ringkasan tugas Forklift" wire:poll.60s>
+        <header>
+            <div><h2>Tugas Forklift</h2><p>Belum selesai · seluruh tanggal</p></div>
+            <div class="wms-forklift-counts"><span class="is-issue"><strong>{{ $forklift['issues'] }}</strong> Terkendala</span><span><strong>{{ $forklift['claimed'] }}</strong> Dikunci operator</span></div>
+        </header>
+        @if($forklift['total'])
+            <ul>
+                @foreach($forklift['tasks'] as $task)
+                    <li wire:key="forklift-attention-{{ $task->id }}"><a href="{{ \App\Filament\Pages\OutboundWork::getUrl(['order' => $task->outbound_id]) }}" wire:navigate>
+                        <div class="wms-forklift-task-title"><strong>{{ $task->outboundOrder->no }} · {{ $task->cage?->cage_id ?? 'Cage tidak tersedia' }}</strong><span class="{{ $task->has_open_issue ? 'is-issue' : '' }}">{{ $task->has_open_issue ? 'Kendala' : 'Dikunci' }}</span></div>
+                        @if($task->has_open_issue)<p>{{ $task->issues->first()?->reason }}</p>@endif
+                        @if($task->pda_device_id)
+                            <p>{{ $task->pdaUser?->name ?? 'Akun operator tidak tersedia' }}
+                                @if($task->pda_claimed_at)
+                                    · Sejak {{ $task->pda_claimed_at->timezone('Asia/Jakarta')->format('d/m H:i') }} WIB
+                                @endif
+                            </p>
+                        @endif
+                        <span class="wms-forklift-task-link">Buka outbound <x-filament::icon icon="heroicon-o-arrow-right" /></span>
+                    </a></li>
+                @endforeach
+            </ul>
+            @if($forklift['total'] > 5)<p class="wms-forklift-task-limit">Menampilkan 5 dari {{ $forklift['total'] }} tugas yang perlu perhatian.</p>@endif
+        @else
+            <p class="wms-forklift-task-empty">Tidak ada tugas terkendala atau dikunci operator.</p>
+        @endif
+    </section>
+    @php
         $columns = [
             ['key' => 'expired', 'title' => 'Stok Expired', 'items' => $expiredCages, 'empty' => 'Tidak ada stok yang sudah expired.', 'hint' => 'Stok aktif yang masih bersaldo', 'url' => \App\Filament\Resources\CageResource::getUrl('index', ['activeTab' => 'all', 'tableFilters' => ['attention' => ['value' => 'expired']]])],
             ['key' => 'hold', 'title' => 'Cage Hold / Damaged', 'items' => $holdDamagedCages, 'empty' => 'Semua cage aman.', 'hint' => 'Tidak ada cage Hold atau Damaged', 'url' => \App\Filament\Resources\CageResource::getUrl('index', ['activeTab' => 'all', 'tableFilters' => ['attention' => ['value' => 'hold']]])],

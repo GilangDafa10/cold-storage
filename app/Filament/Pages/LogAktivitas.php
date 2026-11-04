@@ -118,9 +118,10 @@ class LogAktivitas extends Page implements HasTable
                     ->timezone(config('app.timezone'))->width('150px')
                     ->description(fn (ActivityLog $record): string => $record->waktu->copy()->timezone(config('app.timezone'))->format('H:i:s').' WIB')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('user.name')->label('User')->searchable()->wrap()->weight('bold')
-                    ->placeholder('Pengguna dihapus')->width('210px'),
+                Tables\Columns\TextColumn::make('user.name')->label('Pelaku')->searchable()->wrap()->weight('bold')
+                    ->state(fn (ActivityLog $record): string => $record->actorLabel())->width('210px'),
                 Tables\Columns\TextColumn::make('user.role')->label('Role')->badge()->placeholder('—')->width('160px')
+                    ->state(fn (ActivityLog $record): ?UserRole => $record->actorRole())
                     ->extraCellAttributes(['class' => 'kent-activity-role-cell'])
                     ->formatStateUsing(fn (?UserRole $state): ?string => $state?->label())
                     ->color(fn (?UserRole $state): string => match ($state) {

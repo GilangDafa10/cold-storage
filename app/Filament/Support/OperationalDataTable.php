@@ -18,6 +18,57 @@ use Illuminate\Database\Eloquent\Builder;
 
 class OperationalDataTable
 {
+    public static function dateRangeFilter(string $kind): Tables\Filters\Filter
+    {
+        $label = $kind === 'outbound' ? 'outbound' : 'penerimaan';
+
+        return Tables\Filters\Filter::make('date')->form([
+            DatePicker::make('from')->label('Tanggal awal '.$label)->hiddenLabel()
+                ->native(false)->displayFormat('d/m/y')->placeholder('Dari')
+                ->suffixIcon('heroicon-o-calendar-days')->closeOnDateSelection()
+                ->extraTriggerAttributes(['aria-label' => 'Tanggal awal '.$label]),
+            DatePicker::make('until')->label('Tanggal akhir '.$label)->hiddenLabel()
+                ->native(false)->displayFormat('d/m/y')->placeholder('Sampai')
+                ->suffixIcon('heroicon-o-calendar-days')->closeOnDateSelection()
+                ->extraTriggerAttributes(['aria-label' => 'Tanggal akhir '.$label]),
+        ])->query(function (Builder $query, array $data): Builder {
+            if (self::dateRangeError($data)) {
+                return $query->whereRaw('1 = 0');
+            }
+            foreach (['from' => '>=', 'until' => '<='] as $key => $operator) {
+                if ($date = self::filterDate($data[$key] ?? null)) {
+                    $query->whereDate('tanggal', $operator, $date);
+                }
+            }
+
+            return $query;
+        });
+    }
+
+    private static function filterDate(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+        $format = strlen($value) === 19 ? 'Y-m-d H:i:s' : 'Y-m-d';
+        $date = \DateTimeImmutable::createFromFormat('!'.$format, $value);
+
+        return $date && $date->format($format) === $value ? $date->format('Y-m-d') : null;
+    }
+
+    public static function dateRangeError(array $data): ?string
+    {
+        foreach (['from' => 'awal', 'until' => 'akhir'] as $key => $label) {
+            if (filled($data[$key] ?? null) && ! self::filterDate($data[$key])) {
+                return 'Tanggal '.$label.' tidak valid.';
+            }
+        }
+        $from = self::filterDate($data['from'] ?? null);
+        $until = self::filterDate($data['until'] ?? null);
+
+        return $from && $until && $from > $until ? 'Tanggal akhir harus sama atau setelah tanggal awal.' : null;
+    }
+
     public static function fields(string $kind): array
     {
         $common = ['order_no' => 'No. Order', 'tanggal' => $kind === 'inbound' ? 'Tanggal Penerimaan' : 'Tanggal', 'customer_name' => 'Pelanggan / PT', 'sku' => 'SKU', 'description' => 'Deskripsi', 'cage_code' => 'Cage', 'cage_id' => 'Siklus Isi', 'lot_no' => 'Lot', 'expiry_date' => 'Expiry', 'stock_status' => 'Kondisi', 'location_code' => $kind === 'stock' ? 'Lokasi Aktual' : ($kind === 'outbound' ? 'Lokasi Saat Diambil' : 'Lokasi Aktual / Terakhir')];
@@ -76,6 +127,11 @@ class OperationalDataTable
             }
             if ($name === 'requested_qty') {
                 $column->formatStateUsing(fn ($state, OperationalDataRow $record) => self::quantity($state, $record->requested_unit));
+            }
+            if ($kind === 'outbound' && $name === 'no_kendaraan') {
+                $column->placeholder('Belum diisi')
+                    ->state(fn (OperationalDataRow $record): string => filled($record->no_kendaraan) ? $record->no_kendaraan : 'Belum diisi')
+                    ->description(fn (OperationalDataRow $record): ?string => blank($record->no_kendaraan) ? 'Lengkapi sebelum pemuatan.' : null);
             }
             if (in_array($name, ['reserved_qty', 'free_qty'], true)) {
                 $column->formatStateUsing(fn ($state, OperationalDataRow $record) => self::quantity($state, $record->quantity_unit));

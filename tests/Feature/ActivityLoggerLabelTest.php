@@ -25,6 +25,10 @@ class ActivityLoggerLabelTest extends TestCase
         // dijaga test_unknown_code_falls_back_to_raw_code_not_crash di
         // bawah, bukan diam-diam hilang.
         return [
+            'user.buat' => ['user.buat', 'Tambah Pengguna'],
+            'outbound.hapus_order' => ['outbound.hapus_order', 'Hapus Outbound Order'],
+            'outbound.hapus_data_dummy' => ['outbound.hapus_data_dummy', 'Hapus Transaksi Outbound Dummy'],
+            'location.demo_density' => ['location.demo_density', 'Siapkan Data Contoh Lokasi'],
             'inbound.buat_order' => ['inbound.buat_order', 'Buat Inbound Order'],
             'inbound.buat_cage' => ['inbound.buat_cage', 'Buat Cage'],
             'putaway.scan' => ['putaway.scan', 'Konfirmasi Peletakan'],

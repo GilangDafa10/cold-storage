@@ -3,15 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\HasOperationalDataTable;
+use App\Filament\Support\OperationalDataTable;
 use App\Models\InboundOrder;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Computed;
 
 class InboundData extends Page implements HasTable
@@ -80,22 +78,7 @@ class InboundData extends Page implements HasTable
         $table = $this->operationalDataTable($table);
         $filters = $table->getFilters();
         unset($filters['period']);
-        $filters[] = Filter::make('date')
-            ->form([
-                DatePicker::make('value')->label('Tanggal penerimaan')->hiddenLabel()
-                    ->native(false)->displayFormat('d/m/y')->placeholder('dd/mm/yy')
-                    ->suffixIcon('heroicon-o-calendar-days')->closeOnDateSelection()
-                    ->extraTriggerAttributes(['aria-label' => 'Tanggal penerimaan']),
-            ])
-            ->query(function (Builder $query, array $data): Builder {
-                $value = $data['value'] ?? null;
-                $format = is_string($value) && strlen($value) === 19 ? 'Y-m-d H:i:s' : 'Y-m-d';
-                $date = is_string($value) ? \DateTimeImmutable::createFromFormat('!'.$format, $value) : false;
-
-                return $date && $date->format($format) === $value
-                    ? $query->whereDate('tanggal', $date->format('Y-m-d'))
-                    : $query;
-            });
+        $filters[] = OperationalDataTable::dateRangeFilter('inbound');
 
         return $table->filters($filters)
             ->headerActions([])

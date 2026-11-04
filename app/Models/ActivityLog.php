@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\UserRole;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -40,5 +41,24 @@ class ActivityLog extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function actorLabel(): string
+    {
+        if ($this->user) {
+            return $this->user->name;
+        }
+        $actor = $this->metadata['actor'] ?? [];
+
+        return match ($actor['type'] ?? null) {
+            'system' => 'Sistem',
+            'user' => ($actor['name'] ?? 'Pengguna').' (akun dihapus)',
+            default => 'Pelaku tidak tercatat',
+        };
+    }
+
+    public function actorRole(): ?UserRole
+    {
+        return $this->user?->role ?? UserRole::tryFrom($this->metadata['actor']['role'] ?? '');
     }
 }

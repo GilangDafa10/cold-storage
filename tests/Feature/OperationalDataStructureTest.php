@@ -11,6 +11,7 @@ use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\WarehouseStock;
 use App\Filament\Resources\CageResource;
 use App\Filament\Support\OperationalDataTable;
+use App\Filament\Widgets\AttentionWidget;
 use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -27,6 +28,8 @@ use App\Services\ActivityLogger;
 use App\Services\OperationalDataQuery;
 use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -157,7 +160,7 @@ class OperationalDataStructureTest extends TestCase
 
         $page = Livewire::test(InboundData::class)
             ->filterTable('cage_status', CageStatus::PENDING->value)
-            ->filterTable('date', ['value' => today()->format('Y-m-d H:i:s')])
+            ->filterTable('date', ['from' => today()->format('Y-m-d H:i:s'), 'until' => today()->format('Y-m-d H:i:s')])
             ->assertCanSeeTableRecords([$recentRow])
             ->assertCanNotSeeTableRecords($otherRows)
             ->searchTable($recent->cage_id)
@@ -171,7 +174,7 @@ class OperationalDataStructureTest extends TestCase
             ->assertSet('tableSearch', '')
             ->assertCanSeeTableRecords($rows)
             ->filterTable('cage_status', CageStatus::PENDING->value)
-            ->filterTable('date', ['value' => today()->subDays(10)->toDateString()])
+            ->filterTable('date', ['from' => today()->subDays(10)->toDateString(), 'until' => today()->subDays(10)->toDateString()])
             ->assertCanSeeTableRecords([$rows->firstWhere('cage_id', $old->id)])
             ->assertCanNotSeeTableRecords([$recentRow, $rows->firstWhere('cage_id', $stored->id)]);
     }
@@ -233,7 +236,7 @@ class OperationalDataStructureTest extends TestCase
             ->assertCanSeeTableRecords($rows->where('order_id', $processing->id))
             ->assertCanNotSeeTableRecords($rows->where('order_id', '!=', $processing->id))
             ->filterTable('task_status', 'Siap dimuat')
-            ->filterTable('date', ['value' => today()->format('Y-m-d H:i:s')])
+            ->filterTable('date', ['from' => today()->format('Y-m-d H:i:s'), 'until' => today()->format('Y-m-d H:i:s')])
             ->searchTable($processing->no)
             ->assertCanSeeTableRecords($ready)->assertCanNotSeeTableRecords($rows->where('task_status', '!=', 'Siap dimuat'))
             ->callAction('exportCsv')->assertFileDownloaded();
@@ -248,8 +251,8 @@ class OperationalDataStructureTest extends TestCase
             ->call('selectOrderStatus', 'draft')->assertCanSeeTableRecords($rows->where('order_id', $draft->id))
             ->assertCanNotSeeTableRecords($rows->where('order_id', '!=', $draft->id))
             ->call('selectOrderStatus', 'selesai')
-            ->filterTable('date', ['value' => today()->toDateString()])->assertCountTableRecords(0)
-            ->filterTable('date', ['value' => today()->subDay()->toDateString()])
+            ->filterTable('date', ['from' => today()->toDateString(), 'until' => today()->toDateString()])->assertCountTableRecords(0)
+            ->filterTable('date', ['from' => today()->subDay()->toDateString(), 'until' => today()->subDay()->toDateString()])
             ->assertCanSeeTableRecords($rows->where('order_id', $completed->id))
             ->call('selectOrderStatus', 'all')->call('removeTableFilters')->assertCanSeeTableRecords($rows);
     }
@@ -362,5 +365,77 @@ class OperationalDataStructureTest extends TestCase
         }
         $this->actingAs(User::factory()->admin()->create(['is_active' => false]));
         Livewire::test(InboundData::class)->assertForbidden();
+    }
+
+    public function test_date_ranges_include_boundaries_support_open_ends_and_do_not_export_invalid_ranges(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-02 12:00:00'));
+        $older = $this->cage(['document_date' => '2026-10-26']);
+        $start = $this->cage(['document_date' => '2026-10-27']);
+        $end = $this->cage(['document_date' => '2026-11-02']);
+        foreach (['2026-10-26', '2026-10-27', '2026-11-02'] as $date) {
+            OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => $date, 'date_correction_reason' => 'Tanggal sesuai dokumen uji']);
+        }
+        foreach ([InboundData::class, OutboundData::class] as $pageClass) {
+            $page = Livewire::test($pageClass)->filterTable('date', ['from' => '2026-10-27', 'until' => '2026-11-02'])
+                ->assertCountTableRecords(2)->callAction('exportCsv')->assertFileDownloaded();
+            $csv = base64_decode($page->effects['download']['content']);
+            $this->assertStringContainsString('2026-10-27', $csv);
+            $this->assertStringNotContainsString('2026-10-26', $csv);
+            $page->filterTable('date', ['from' => '2026-11-02', 'until' => null])->assertCountTableRecords(1)
+                ->filterTable('date', ['from' => null, 'until' => '2026-10-26'])->assertCountTableRecords(1)
+                ->filterTable('date', ['from' => '2026-11-02', 'until' => '2026-10-27'])
+                ->assertCountTableRecords(0)->assertSee('Tanggal akhir harus sama atau setelah tanggal awal.')
+                ->callAction('exportCsv')->assertFileDownloaded();
+            $this->assertCount(1, array_filter(explode("\n", trim(base64_decode($page->effects['download']['content'])))));
+            $page->filterTable('date', ['from' => '2026-02-30', 'until' => null])->assertCountTableRecords(0)
+                ->assertSee('Tanggal awal tidak valid.')
+                ->call('removeTableFilters')->assertCountTableRecords(3)->assertDontSee('Tanggal awal tidak valid.');
+        }
+    }
+
+    public function test_home_forklift_summary_excludes_completed_resolved_and_draft_work(): void
+    {
+        $operator = User::factory()->forkliftDriver()->create(['name' => 'Operator Ringkasan']);
+        $create = function (string $status = 'proses', bool $done = false, bool $claim = false) use ($operator) {
+            $cage = $this->cage();
+            $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today(), 'status' => $status]);
+            $line = $order->lines()->create(['product_id' => $this->product->id, 'qty_diminta' => 2, 'uom' => 'dus']);
+
+            return $order->picks()->create(['outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 2,
+                'picked_at' => $done ? now() : null, 'gateout_at' => $done ? now() : null,
+                'pda_device_id' => $claim ? (string) Str::uuid() : null,
+                'pda_user_id' => $claim ? $operator->id : null, 'pda_claimed_at' => $claim ? now()->subHours(2) : null]);
+        };
+        $claimed = $create(claim: true);
+        $blocked = $create();
+        $resolved = $create();
+        foreach ([$blocked, $resolved] as $pick) {
+            $pick->issues()->create(['event_id' => (string) Str::uuid(), 'payload_hash' => str_repeat('a', 64),
+                'cage_id' => $pick->cage_id, 'cage_code' => $pick->cage->cage_id, 'order_no' => $pick->outboundOrder->no,
+                'user_id' => $operator->id, 'device_id' => (string) Str::uuid(),
+                'reason' => 'Cage tidak sesuai kondisi fisik', 'occurred_at' => now(), 'resolved_at' => $pick->id === $resolved->id ? now() : null]);
+        }
+        $create(done: true, claim: true);
+        $create(status: 'draft', claim: true);
+        $widget = Livewire::test(AttentionWidget::class)->assertSee('Operator Ringkasan')->assertSee('Cage tidak sesuai kondisi fisik');
+        $summary = $widget->instance()->forkliftAttention;
+        $this->assertSame(1, $summary['issues']);
+        $this->assertSame(1, $summary['claimed']);
+        $this->assertSame(2, $summary['total']);
+        $this->assertSame([$blocked->id, $claimed->id], $summary['tasks']->pluck('id')->all());
+        $claimed->update(['picked_at' => now(), 'gateout_at' => now()]);
+        $widget->call('$refresh');
+        $this->assertSame(0, $widget->instance()->forkliftAttention['claimed']);
+    }
+
+    public function test_vehicle_reminder_does_not_make_vehicle_required(): void
+    {
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
+        Livewire::test(OutboundData::class)->assertSee('Lengkapi sebelum pemuatan.');
+        Livewire::test(OutboundWork::class, ['order' => $order->id])
+            ->assertSee('Nomor kendaraan belum diisi. Lengkapi sebelum pemuatan.')
+            ->set('data.no_kendaraan', 'B-1234-KCS')->assertDontSee('Nomor kendaraan belum diisi. Lengkapi sebelum pemuatan.')
+            ->set('data.no_kendaraan', '')->assertSee('Nomor kendaraan belum diisi. Lengkapi sebelum pemuatan.');
     }
 }

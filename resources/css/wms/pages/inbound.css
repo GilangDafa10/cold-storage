@@ -57,7 +57,7 @@ body .fi-layout .fi-ta-row:hover .wms-data-id-cell { background:var(--wms-surfac
 .wms-operational-moves p { margin-top:8px; color:var(--wms-muted); font-size:var(--wms-text-sm); }
 
 /* One visible filter row for the inbound transaction list. */
-.wms-inbound-data-filters { display:grid; grid-template-columns:minmax(220px,1fr) minmax(160px,190px) minmax(150px,205px) 40px auto; align-items:center; gap:12px; padding:16px 20px; }
+.wms-inbound-data-filters { display:grid; grid-template-columns:minmax(200px,1fr) minmax(145px,170px) minmax(280px,340px) 40px auto; align-items:center; gap:12px; padding:16px 20px; }
 .wms-inbound-data-filters > * { min-width:0; }
 body .wms-inbound-data-filters .fi-ta-search-field { width:100%; max-width:none; }
 body .wms-inbound-data-filters .fi-input-wrp { min-height:40px; border-radius:12px; }
@@ -108,4 +108,12 @@ body .fi-modal .wms-document-window > .fi-modal-content { flex:1; min-height:0; 
     .wms-document-actions .fi-btn { min-height:40px; }
     .wms-document-zoom { flex:1; }
     .wms-document-original { flex-basis:100%; order:1; }
+}
+
+.wms-inbound-data-range { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0; }
+.wms-inbound-data-range > div { min-width:0; }
+.wms-inbound-date-error { padding:0 20px 14px; font-size:12px; color:var(--wms-status-danger-ink); }
+@media(max-width:767px) {
+ .wms-inbound-data-filters { grid-template-columns:minmax(0,1fr) 44px auto; }
+ .wms-inbound-data-filters > .wms-inbound-data-range { grid-column:1 / -1; grid-row:3; }
 }

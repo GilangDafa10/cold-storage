@@ -17,8 +17,9 @@
         </x-filament::input.select>
     </x-filament::input.wrapper>
 
-    <div class="wms-inbound-data-date">
-        {{ $this->getTableFiltersForm()->getFlatFields()['date.value'] }}
+    <div class="wms-inbound-data-range" role="group" aria-label="Rentang tanggal {{ $kind === 'outbound' ? 'outbound' : 'penerimaan' }}">
+        <div class="wms-inbound-data-date">{{ $this->getTableFiltersForm()->getFlatFields()['date.from'] }}</div>
+        <div class="wms-inbound-data-date">{{ $this->getTableFiltersForm()->getFlatFields()['date.until'] }}</div>
     </div>
 
     <x-filament::icon-button icon="heroicon-o-arrow-path" color="gray" label="Reset pencarian dan filter" title="Reset pencarian dan filter"
@@ -31,3 +32,7 @@
         :width="$table->getColumnToggleFormWidth()"
     />
 </div>
+
+@if($dateError = $this->transactionDateRangeError())
+    <p class="wms-inbound-date-error" role="alert">{{ $dateError }}</p>
+@endif

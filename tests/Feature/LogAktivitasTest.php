@@ -11,7 +11,10 @@ use App\Models\InboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\ActivityLogger;
+use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -44,14 +47,14 @@ class LogAktivitasTest extends TestCase
 
     public function test_period_shortcuts_include_both_boundary_days_and_reset_pagination(): void
     {
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-10-26 12:00:00'));
+        $this->travelTo(Carbon::parse('2026-10-26 12:00:00'));
         $this->actingAs(User::factory()->supervisor()->create());
 
         foreach (['7d' => '2026-10-20', '1m' => '2026-09-27', '90d' => '2026-07-29', '1y' => '2025-10-27'] as $period => $from) {
             ActivityLog::query()->delete();
             $start = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 1, 'waktu' => $from.' 00:00:00']);
             $end = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 2, 'waktu' => '2026-10-26 23:59:59']);
-            $before = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 3, 'waktu' => \Illuminate\Support\Carbon::parse($from)->subSecond()]);
+            $before = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 3, 'waktu' => Carbon::parse($from)->subSecond()]);
             $after = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 4, 'waktu' => '2026-10-27 00:00:00']);
 
             Livewire::test(LogAktivitas::class)->call('gotoPage', 2)
@@ -84,7 +87,7 @@ class LogAktivitasTest extends TestCase
         $known = ActivityLog::create(['user_id' => auth()->id(), 'aksi' => 'inbound.buat_order', 'tabel' => 'inbound_orders', 'record_id' => $order->id, 'waktu' => now()]);
         $deleted = ActivityLog::create(['user_id' => null, 'aksi' => 'putaway.scan', 'tabel' => 'cages', 'record_id' => 99999, 'waktu' => now()]);
         Livewire::test(LogAktivitas::class)->assertTableColumnStateSet('related_data', $order->no, $known)
-            ->assertCanSeeTableRecords([$deleted])->assertSee('Catatan #99999')->assertSee('Pengguna dihapus');
+            ->assertCanSeeTableRecords([$deleted])->assertSee('Catatan #99999')->assertSee('Pelaku tidak tercatat');
     }
 
     public function test_backoffice_can_access_but_forklift_and_gate_cannot(): void
@@ -192,5 +195,27 @@ class LogAktivitasTest extends TestCase
 
         $this->assertDatabaseCount('activity_logs', 1);
         $this->assertSame($before, $log->fresh()->getAttributes());
+    }
+
+    public function test_system_deleted_user_and_legacy_unknown_actors_remain_distinct(): void
+    {
+        $operator = User::factory()->admin()->create(['name' => 'Rian Riwayat']);
+        $this->actingAs($operator);
+        $userLog = ActivityLogger::record('user.buat', 'users', $operator->id, ['actor' => ['type' => 'system'], 'reason' => 'Catatan asli']);
+        $this->assertSame($operator->id, $userLog->metadata['actor']['id']);
+        $this->assertSame('Catatan asli', $userLog->metadata['reason']);
+        auth()->logout();
+        $system = ActivityLogger::record('maintenance.reconcile_fifo', 'cages', 1);
+        $unknown = ActivityLog::create(['aksi' => 'user.buat', 'tabel' => 'users', 'record_id' => 999, 'waktu' => now()]);
+        $operator->delete();
+        $this->actingAs(User::factory()->supervisor()->create());
+        $this->assertSame('Rian Riwayat (akun dihapus)', $userLog->fresh()->actorLabel());
+        Livewire::test(LogAktivitas::class)
+            ->assertTableColumnStateSet('user.name', 'Rian Riwayat (akun dihapus)', $userLog)
+            ->assertTableColumnStateSet('user.name', 'Sistem', $system)
+            ->assertTableColumnStateSet('user.name', 'Pelaku tidak tercatat', $unknown)
+            ->assertSee('Tambah Pengguna');
+        $this->assertSame(UserRole::ADMIN, $userLog->fresh()->actorRole());
+        $this->assertDatabaseCount('activity_logs', 3);
     }
 }

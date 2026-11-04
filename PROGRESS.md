@@ -9,6 +9,51 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Log, ringkasan tugas Home dan filter transaksi — 2 November 2026
+
+- [x] Nama aksi pengguna/hapus transaksi/contoh lokasi diperjelas. Logger
+  menyimpan snapshot identitas pelaku di metadata: aktivitas sistem dibedakan
+  dari akun dihapus (nama tetap tampil). Log lama tanpa snapshot ditampilkan
+  sebagai Pelaku tidak tercatat, tanpa menebak atau menulis ulang riwayat.
+  Penamaan pelaku dipakai pada tabel Log Aktivitas dan timeline Home.
+- [x] Home menampilkan ringkasan tugas Forklift terkendala/dikunci beserta
+  jumlah, order/cage, alasan, nama operator dan waktu mulai kunci. Maksimal
+  lima tugas, kendala didahulukan, tautan membuka order terkait dan refresh
+  setiap 60 detik. Tugas selesai, order draft dan kendala selesai dikecualikan.
+- [x] Form Proses Outbound dan kolom Kendaraan memberi pengingat nomor
+  kendaraan kosong, tanpa menjadikannya syarat simpan. Filter Data Inbound/
+  Outbound memakai Dari–Sampai secara inklusif, mendukung satu batas tanggal;
+  tanggal tidak valid/terbalik menampilkan pesan dan hasil kosong. Pencarian,
+  tab status, ekspor CSV dan reset mengikuti rentang yang sama.
+- [x] 52 tes backend/456 assertions, 8 suite frontend, Pint dan build lulus.
+  Browser preview SQLite menguji pelaku sistem/akun dihapus, tugas aktif dan
+  tautan penanganan, filter/reset serta 1440/1024/768/390/320px tanpa overflow.
+  Browser live memeriksa pemilihan kalender asli, tanggal tampil dan reset,
+  Home, label log lama dan pengingat kendaraan. Hanya pembacaan/form belum
+  disimpan; data transaksi mingguan tidak diubah. CSS dan cache Blade sudah
+  diperbarui.
+
+## Penyegaran transaksi mingguan dummy — 2 November 2026
+
+- [x] Atas persetujuan pemilik, transaksi 27 Oktober–2 November 2026 WIB
+  diganti: 2 inbound/5 outbound lama beserta relasi transaksi terkait dihapus,
+  saldo siklus lama dipulihkan sebelum digunakan kembali melalui FIFO.
+  Dibuat 14 inbound (dua setiap hari) dan 16 outbound baru untuk PT GILANG
+  PERKASA, PT Sumber Rejeki Frozen dan CV Cahaya Segar, seluruhnya memakai
+  master yang tersedia. Ada contoh kg, dus, full dan partial; 15 outbound
+  selesai dan satu menunggu. Invoice, billing serta riwayat lain tetap.
+- [x] Skenario diuji dalam transaksi rollback sebelum diterapkan atomik.
+  Hash master dan tagihan lama identik; ledger berat/dus seimbang, satu
+  siklus aktif per aset, kapasitas lokasi dan waktu transaksi valid.
+  Backup database lengkap serta laporan penerapan disimpan privat di
+  storage/app/private/data-backups/weekly-refresh-20261102/.
+- [x] Browser Admin/Supervisor memeriksa Data Inbound/Outbound, Warehouse
+  dan Home; Forklift melihat OUT-261102-0002 (A-0003, 15 kg tersedia) serta
+  B-0004 menunggu peletakan dari IN-261102-0002. Saldo A-0003 30 kg, reservasi
+  15 kg, bebas 15 kg. Gate menampilkan 6 pengiriman pada 3d dan 16 pada 7d,
+  termasuk satu menunggu dimuat; modal detail bekerja. Tidak memproses tugas
+  yang disediakan untuk pengguna. Tidak ada perubahan source aplikasi.
+
 ## Tombol Aksi Inbound dan Outbound — 30 Oktober 2026
 
 - [x] Hover Lanjut/Koreksi dibuat hijau lebih muda dari kondisi normal dengan
