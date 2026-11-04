@@ -65,6 +65,14 @@ class LoginUsernameTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_numeric_password_remains_valid_when_the_account_has_a_different_pin(): void
+    {
+        $user = User::factory()->gateSecurity()->create(['password' => '123456', 'pda_pin' => '654321']);
+        Livewire::test(Login::class)->fillForm(['username' => $user->username, 'password' => '123456'])
+            ->call('authenticate')->assertHasNoFormErrors();
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_email_can_no_longer_be_used_to_log_in(): void
     {
         $user = User::factory()->create(['username' => 'budi', 'email' => 'budi@example.com']);

@@ -3,11 +3,15 @@
 namespace App\Filament\Pages\Auth;
 
 use App\Http\Controllers\RolePortalController;
+use App\Models\User;
 use App\UserRole;
+use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Component;
 use Filament\Forms\Components\TextInput;
 use Filament\Http\Responses\Auth\Contracts\LoginResponse;
 use Filament\Pages\Auth\Login as BaseLogin;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -26,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  * `$layout` custom (cuma bungkus `layout.base` tanpa kartu) ada di
  * resources/views/filament/components/layout/login.blade.php.
  *
- * Validasi login dan rate limiting tetap memakai parent Filament.
+ * Form dan rate limiting memakai Filament; akun menerima password atau PIN tersimpan.
  * Setelah login Forklift berhasil, durasi cookie mengikuti sesi shift PDA.
  */
 class Login extends BaseLogin
@@ -37,9 +41,9 @@ class Login extends BaseLogin
 
     public function mount(): void
     {
-        if (auth()->user()?->role === UserRole::FORKLIFT_DRIVER) {
+        if (auth()->check()) {
             session()->forget('url.intended');
-            $this->redirect(auth()->user()->role->portalUrl());
+            $this->redirect(RolePortalController::destination(auth()->user()->role));
 
             return;
         }
@@ -49,16 +53,31 @@ class Login extends BaseLogin
 
     public function authenticate(): ?LoginResponse
     {
-        $response = parent::authenticate();
-        if ($response && auth()->user()) {
-            session()->put('url.intended', RolePortalController::destination(auth()->user()->role));
-            session()->put('auth.portal', auth()->user()->role->portalSlug());
+        try {
+            $this->rateLimit(5);
+        } catch (TooManyRequestsException $exception) {
+            $this->getRateLimitedNotification($exception)?->send();
+
+            return null;
         }
-        if ($response && auth()->user()?->role === UserRole::FORKLIFT_DRIVER) {
+        $data = $this->form->getState();
+        $credentials = $this->getCredentialsFromFormData($data);
+        $user = User::where('username', $credentials['username'])->where('is_active', true)->first();
+        $secret = $credentials['password'];
+        $passwordMatches = $user && Hash::check($secret, $user->password);
+        $pinMatches = $user && $user->pda_pin && preg_match('/^[0-9]{6}$/D', $secret)
+            && Hash::check($secret, $user->pda_pin);
+        if ((! $passwordMatches && ! $pinMatches) || ! $user?->canAccessPanel(Filament::getCurrentPanel())) {
+            $this->throwFailureValidationException();
+        }
+        Filament::auth()->login($user, $data['remember'] ?? false);
+        session()->regenerate();
+        session()->put('url.intended', RolePortalController::destination($user->role));
+        if ($user->role === UserRole::FORKLIFT_DRIVER) {
             config(['session.lifetime' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960))]);
         }
 
-        return $response;
+        return app(LoginResponse::class);
     }
 
     public function getHeading(): string
@@ -68,7 +87,13 @@ class Login extends BaseLogin
 
     public function getSubheading(): string
     {
-        return 'Masuk untuk mengelola inbound, outbound, dan penagihan gudang.';
+        return 'Masuk menggunakan username dan password atau PIN akun Anda.';
+    }
+
+    protected function getPasswordFormComponent(): Component
+    {
+        return parent::getPasswordFormComponent()
+            ->label('Password / PIN');
     }
 
     /**
@@ -103,7 +128,7 @@ class Login extends BaseLogin
     protected function throwFailureValidationException(): never
     {
         throw ValidationException::withMessages([
-            'data.username' => __('filament-panels::pages/auth/login.messages.failed'),
+            'data.username' => 'Username atau password / PIN tidak sesuai.',
         ]);
     }
 }

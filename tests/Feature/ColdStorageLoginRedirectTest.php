@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\ScanPutaway;
 use App\Models\User;
 use App\UserRole;
 use Filament\Facades\Filament;
@@ -38,7 +39,7 @@ class ColdStorageLoginRedirectTest extends TestCase
         $this->actingAs(User::factory()->forkliftDriver()->create());
 
         foreach (['/cold-storage/login', route('filament.admin.auth.login')] as $url) {
-            $this->withSession(['url.intended' => \App\Filament\Pages\ScanPutaway::getUrl()])
+            $this->withSession(['url.intended' => ScanPutaway::getUrl()])
                 ->get($url)->assertRedirect(UserRole::FORKLIFT_DRIVER->portalUrl())
                 ->assertSessionMissing('url.intended');
         }
@@ -57,7 +58,7 @@ class ColdStorageLoginRedirectTest extends TestCase
             $oldToken = session()->token();
 
             $this->post(route('filament.admin.auth.logout'))
-                ->assertRedirect($user->role->portalUrl())
+                ->assertRedirect(route('cold-storage.login'))
                 ->assertSessionMissing('previous_role_marker');
 
             $this->assertGuest();
@@ -127,6 +128,6 @@ class ColdStorageLoginRedirectTest extends TestCase
     {
         $response = $this->get(route('filament.admin.auth.login'));
 
-        $response->assertRedirect(UserRole::ADMIN->portalUrl());
+        $response->assertRedirect(route('cold-storage.login'));
     }
 }

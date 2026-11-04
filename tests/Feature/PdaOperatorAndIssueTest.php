@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\PickList;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Models\Cage;
@@ -55,37 +56,27 @@ class PdaOperatorAndIssueTest extends TestCase
         return [$user, $pick, $event];
     }
 
-    public function test_pin_authenticates_personal_active_forklift_account_and_never_flashes_pin(): void
+    public function test_pin_authenticates_personal_active_forklift_account_through_shared_login(): void
     {
         $user = User::factory()->forkliftDriver()->create(['username' => 'driver-one', 'pda_pin' => '123456']);
         $this->assertTrue(Hash::check('123456', $user->pda_pin));
         $this->assertArrayNotHasKey('pda_pin', $user->toArray());
-        $this->post('/cold-storage/pda/login', ['username' => $user->username, 'pin' => '999999'])
-            ->assertSessionHasErrors('pin')->assertSessionMissing('_old_input.pin');
-        $this->assertGuest();
-        $this->post('/cold-storage/pda/login', ['username' => ' DRIVER-ONE ', 'pin' => '123456'])
-            ->assertRedirect(UserRole::FORKLIFT_DRIVER->portalUrl());
+        Livewire::test(Login::class)
+            ->fillForm(['username' => ' DRIVER-ONE ', 'password' => '123456'])
+            ->call('authenticate')->assertHasNoFormErrors()->assertRedirect(UserRole::FORKLIFT_DRIVER->portalUrl());
         $this->assertAuthenticatedAs($user);
         $this->assertSame(960, config('session.lifetime'));
     }
 
-    public function test_pin_rejects_disabled_non_forklift_and_accounts_without_pin(): void
-    {
-        foreach ([['role' => 'admin'], ['role' => 'supervisor'], ['role' => 'gate_security'], ['role' => 'forklift_driver', 'is_active' => false], ['role' => 'forklift_driver', 'pda_pin' => null]] as $attributes) {
-            $user = User::factory()->create(array_merge(['pda_pin' => '123456'], $attributes));
-            $this->post('/cold-storage/pda/login', ['username' => $user->username, 'pin' => '123456'])->assertSessionHasErrors('pin');
-            $this->assertGuest();
-        }
-    }
-
-    public function test_pin_attempts_are_rate_limited(): void
+    public function test_shared_login_rate_limits_pin_attempts(): void
     {
         $user = User::factory()->forkliftDriver()->create(['pda_pin' => '123456']);
+        $login = Livewire::test(Login::class);
         for ($i = 0; $i < 5; $i++) {
-            $this->post('/cold-storage/pda/login', ['username' => $user->username, 'pin' => '999999'])->assertSessionHasErrors('pin');
+            $login->fillForm(['username' => $user->username, 'password' => '999999'])
+                ->call('authenticate')->assertHasErrors(['data.username']);
         }
-        $this->post('/cold-storage/pda/login', ['username' => $user->username, 'pin' => '123456'])
-            ->assertSessionHasErrors(['pin' => 'Terlalu banyak percobaan. Tunggu satu menit lalu coba kembali.']);
+        $login->fillForm(['password' => '123456'])->call('authenticate')->assertNotified();
         $this->assertGuest();
     }
 
@@ -155,7 +146,7 @@ class PdaOperatorAndIssueTest extends TestCase
         $token = session()->token();
 
         $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id']])
-            ->assertOk()->assertJsonPath('data.login_url', UserRole::FORKLIFT_DRIVER->portalUrl());
+            ->assertOk()->assertJsonPath('data.login_url', route('cold-storage.login'));
         $this->assertGuest();
         $this->assertNotSame($sessionId, session()->getId());
         $this->assertNotSame($token, session()->token());

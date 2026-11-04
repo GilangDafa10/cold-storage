@@ -13,6 +13,7 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Livewire\Exceptions\LivewireReleaseTokenMismatchException;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -30,7 +31,7 @@ class ExpiredSessionRecoveryTest extends TestCase
             ->assertSee('Masuk kembali')->assertSee('session-recovery-', false)
             ->assertSee('data-session-check-url="/cold-storage/session-status"', false)
             ->assertSee('target="_blank"', false);
-        $this->get(route('filament.admin.auth.login'))->assertRedirect('/cold-storage/admin');
+        $this->get(route('filament.admin.auth.login'))->assertRedirect(route('cold-storage.login'));
     }
 
     public function test_status_inspection_requires_an_active_login_and_is_never_cached(): void
@@ -105,7 +106,7 @@ class ExpiredSessionRecoveryTest extends TestCase
 
     public function test_component_release_mismatch_requests_reload_instead_of_login(): void
     {
-        Route::post('/f10-release-mismatch', fn () => throw new \Livewire\Exceptions\LivewireReleaseTokenMismatchException)->middleware('web');
+        Route::post('/f10-release-mismatch', fn () => throw new LivewireReleaseTokenMismatchException)->middleware('web');
         $this->withHeader('X-Livewire', '')->postJson('/f10-release-mismatch')
             ->assertStatus(419)->assertHeader('X-WMS-Recovery', 'reload')
             ->assertJsonPath('message', 'Halaman telah diperbarui. Muat ulang sebelum melanjutkan.');

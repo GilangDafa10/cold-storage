@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\Dashboard;
-use App\Filament\Pages\ScanGateOut;
+use App\Filament\Pages\Auth\Login;
+use App\Http\Controllers\RolePortalController;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -16,143 +17,134 @@ class RolePortalTest extends TestCase
 
     public static function portals(): array
     {
-        return [
-            ['supervisor', UserRole::SUPERVISOR, 'password'],
-            ['admin', UserRole::ADMIN, 'password'],
-            ['forklift', UserRole::FORKLIFT_DRIVER, 'pin'],
-            ['gate', UserRole::GATE_SECURITY, 'pin'],
-        ];
+        return array_map(fn (UserRole $role): array => [$role], UserRole::cases());
     }
 
     private function account(UserRole $role): User
     {
         return User::factory()->create([
             'username' => $role->portalSlug(), 'role' => $role,
-            'password' => 'demo1234', 'pda_pin' => $role->usesPin() ? '123456' : null,
+            'password' => 'demo1234', 'pda_pin' => '012345',
         ]);
     }
 
     #[DataProvider('portals')]
-    public function test_portals_render_their_own_login_form(string $portal, UserRole $role, string $field): void
+    public function test_guest_role_urls_redirect_to_the_shared_login(UserRole $role): void
     {
-        $this->get('/cold-storage/'.$portal)->assertOk()
-            ->assertSee('Masuk '.$role->label())
-            ->assertSee('name="'.$field.'"', false)
-            ->assertDontSee('name="'.($field === 'pin' ? 'password' : 'pin').'"', false)
-            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->get($role->portalUrl())->assertRedirect(route('cold-storage.login'));
+    }
+
+    public function test_shared_login_has_one_username_and_one_password_or_pin_field(): void
+    {
+        $this->get('/cold-storage/login')->assertOk()->assertSee('Username')->assertSee('Password / PIN')
+            ->assertDontSee('Masuk Forklift Driver')->assertDontSee('Masuk Gate / Security');
     }
 
     #[DataProvider('portals')]
-    public function test_uppercase_and_mixed_case_usernames_login_to_the_correct_workspace(string $portal, UserRole $role, string $field): void
+    public function test_password_login_detects_role_and_normalizes_username(UserRole $role): void
     {
         $user = $this->account($role);
-        foreach ([strtoupper($portal), ucfirst($portal), ' '.$portal.' '] as $username) {
-            auth()->logout();
-            $this->post('/cold-storage/'.$portal.'/login', [
-                'username' => $username, $field => $field === 'pin' ? '123456' : 'demo1234',
-            ])->assertRedirect($role->portalUrl())->assertSessionMissing('url.intended');
-            $this->assertAuthenticatedAs($user);
-            if ($role === UserRole::FORKLIFT_DRIVER) {
-                $this->get($role->portalUrl())->assertOk()->assertHeader('X-PDA-Shell', 'forklift')
-                    ->assertSee('data-forklift="true"', false)->assertDontSee('name="pin"', false);
-            } else {
-                $this->get($role->portalUrl())->assertRedirect($role === UserRole::GATE_SECURITY
-                    ? ScanGateOut::getUrl(panel: 'admin') : Dashboard::getUrl(panel: 'admin'));
-            }
+        Livewire::test(Login::class)->fillForm(['username' => ' '.strtoupper($user->username).' ', 'password' => 'demo1234'])
+            ->call('authenticate')->assertHasNoFormErrors()->assertRedirect(RolePortalController::destination($role));
+        $this->assertAuthenticatedAs($user);
+        if ($role === UserRole::FORKLIFT_DRIVER) {
+            $this->get($role->portalUrl())->assertOk()->assertHeader('X-PDA-Shell', 'forklift');
         }
     }
 
     #[DataProvider('portals')]
-    public function test_wrong_credentials_and_disabled_users_are_rejected_without_flashing_secrets(string $portal, UserRole $role, string $field): void
+    public function test_pin_login_preserves_password_and_pin_hashes_and_rotates_session(UserRole $role): void
     {
         $user = $this->account($role);
-        $this->from($role->portalUrl())->post('/cold-storage/'.$portal.'/login', [
-            'username' => $portal, $field => $field === 'pin' ? '999999' : 'wrong-password',
-        ])->assertRedirect($role->portalUrl())->assertSessionHasErrors($field)
-            ->assertSessionMissing('_old_input.'.$field);
+        $hashes = $user->only(['password', 'pda_pin']);
+        $this->withSession(['url.intended' => 'https://other.example/path']);
+        $oldId = session()->getId();
+        Livewire::test(Login::class)->fillForm(['username' => ucfirst($user->username), 'password' => '012345'])
+            ->call('authenticate')->assertHasNoFormErrors()->assertRedirect(RolePortalController::destination($role));
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotSame($oldId, session()->getId());
+        $this->assertSame($hashes, $user->fresh()->only(['password', 'pda_pin']));
+    }
+
+    #[DataProvider('portals')]
+    public function test_incorrect_secrets_and_inactive_accounts_cannot_login(UserRole $role): void
+    {
+        $user = $this->account($role);
+        Livewire::test(Login::class)->fillForm(['username' => $user->username, 'password' => '999999'])
+            ->call('authenticate')->assertHasErrors(['data.username']);
         $this->assertGuest();
         $user->update(['is_active' => false]);
-        $this->post('/cold-storage/'.$portal.'/login', [
-            'username' => $portal, $field => $field === 'pin' ? '123456' : 'demo1234',
-        ])->assertSessionHasErrors($field);
-        $this->assertGuest();
+        foreach (['012345', 'demo1234'] as $secret) {
+            Livewire::test(Login::class)->fillForm(['username' => $user->username, 'password' => $secret])
+                ->call('authenticate')->assertHasErrors(['data.username']);
+            $this->assertGuest();
+        }
     }
 
-    public function test_portal_rejects_accounts_of_another_role_even_with_correct_credentials(): void
+    public function test_pin_is_account_specific_and_missing_pin_does_not_accept_a_default(): void
     {
-        $this->account(UserRole::SUPERVISOR);
-        $this->post('/cold-storage/admin/login', ['username' => 'supervisor', 'password' => 'demo1234'])
-            ->assertSessionHasErrors('password');
-        $this->assertGuest();
-        $this->account(UserRole::GATE_SECURITY);
-        $this->post('/cold-storage/forklift/login', ['username' => 'gate', 'pin' => '123456'])
-            ->assertSessionHasErrors('pin');
+        $this->account(UserRole::FORKLIFT_DRIVER);
+        $gate = $this->account(UserRole::GATE_SECURITY);
+        $gate->update(['pda_pin' => null]);
+        Livewire::test(Login::class)->fillForm(['username' => $gate->username, 'password' => '012345'])
+            ->call('authenticate')->assertHasErrors(['data.username']);
         $this->assertGuest();
     }
 
-    public function test_switching_from_gate_to_forklift_is_explicit_and_rotates_the_session(): void
+    public function test_old_login_posts_only_redirect_and_never_authenticate_or_flash_secrets(): void
+    {
+        foreach (UserRole::cases() as $role) {
+            $user = $this->account($role);
+            $this->post($role->portalUrl().'/login', ['username' => $user->username, 'password' => 'demo1234', 'pin' => '012345'])
+                ->assertRedirect(route('cold-storage.login'))->assertSessionMissing('_old_input.password')->assertSessionMissing('_old_input.pin');
+            $this->assertGuest();
+        }
+        $this->post('/cold-storage/pda/login', ['username' => 'forklift', 'pin' => '012345'])
+            ->assertRedirect(route('cold-storage.login'));
+        $this->assertGuest();
+    }
+
+    public function test_authenticated_role_aliases_return_to_current_workspace_without_switching_accounts(): void
     {
         $gate = $this->account(UserRole::GATE_SECURITY);
-        $forklift = $this->account(UserRole::FORKLIFT_DRIVER);
-        $this->actingAs($gate)->withSession(['old_role_marker' => 'gate']);
-        $this->get('/cold-storage/forklift')->assertOk()->assertSee('Akun aktif:')
-            ->assertSee('Ganti ke akun Forklift Driver')->assertDontSee('name="pin"', false);
-        $this->post('/cold-storage/forklift/login', ['username' => 'forklift', 'pin' => '123456'])
-            ->assertSessionHasErrors('username');
+        $this->actingAs($gate)->get('/cold-storage/forklift')->assertRedirect(RolePortalController::destination($gate->role));
         $this->assertAuthenticatedAs($gate);
+    }
+
+    public function test_switching_accounts_ends_session_and_returns_to_shared_login(): void
+    {
+        $this->actingAs($this->account(UserRole::GATE_SECURITY))->withSession(['old_role_marker' => 'gate']);
         $oldId = session()->getId();
         $oldToken = session()->token();
-        $this->post('/cold-storage/forklift/switch')->assertRedirect('/cold-storage/forklift')
-            ->assertSessionMissing('old_role_marker');
+        $this->post('/cold-storage/forklift/switch')->assertRedirect(route('cold-storage.login'))->assertSessionMissing('old_role_marker');
         $this->assertGuest();
         $this->assertNotSame($oldId, session()->getId());
         $this->assertNotSame($oldToken, session()->token());
-        $this->post('/cold-storage/forklift/login', ['username' => 'forklift', 'pin' => '123456'])
-            ->assertRedirect('/cold-storage/forklift');
-        $this->assertAuthenticatedAs($forklift);
     }
 
-    public function test_forklift_switch_uses_the_existing_handover_guards(): void
+    public function test_forklift_switch_keeps_the_existing_handover_guards(): void
     {
         $forklift = $this->account(UserRole::FORKLIFT_DRIVER);
-        $this->actingAs($forklift)->get('/cold-storage/gate')->assertOk()
-            ->assertSee('Ganti Operator')->assertDontSee('/gate/switch', false);
-        $this->post('/cold-storage/gate/switch')->assertSessionHasErrors('username');
+        $this->actingAs($forklift)->post('/cold-storage/gate/switch')->assertSessionHasErrors('username');
         $this->assertAuthenticatedAs($forklift);
     }
 
-    public function test_each_portal_rate_limits_failed_credentials(): void
+    public function test_old_pda_entry_urls_redirect_to_shared_login(): void
     {
-        foreach (self::portals() as [$portal, $role, $field]) {
-            $this->account($role);
-            for ($i = 0; $i < 5; $i++) {
-                $this->post('/cold-storage/'.$portal.'/login', ['username' => strtoupper($portal), $field => '999999'])
-                    ->assertSessionHasErrors($field);
-            }
-            $this->post('/cold-storage/'.$portal.'/login', ['username' => $portal, $field => $role->usesPin() ? '123456' : 'demo1234'])
-                ->assertSessionHasErrors([$field => 'Terlalu banyak percobaan. Tunggu satu menit lalu coba kembali.']);
-            $this->assertGuest();
+        foreach (['/cold-storage/pda/login', '/cold-storage/pda/password', '/cold-storage/pda/workspace', '/cold-storage/pda/menus/putaway', '/cold-storage/pda/menus/move'] as $url) {
+            $this->get($url)->assertRedirect(route('cold-storage.login'));
         }
     }
 
-    public function test_old_pda_links_lead_to_the_forklift_portal_and_gate_does_not_get_an_offline_shell(): void
+    #[DataProvider('portals')]
+    public function test_all_roles_logout_to_shared_login(UserRole $role): void
     {
-        $this->get('/cold-storage/pda/login')->assertRedirect('/cold-storage/forklift');
-        $this->get('/cold-storage/pda/workspace')->assertRedirect('/cold-storage/forklift');
-        $this->actingAs($this->account(UserRole::GATE_SECURITY))->get('/cold-storage/pda/workspace')
-            ->assertRedirect(\App\Filament\Pages\ScanGateOut::getUrl(panel: 'admin'));
+        $this->actingAs($this->account($role))->post(route('filament.admin.auth.logout'))
+            ->assertRedirect(route('cold-storage.login'));
+        $this->assertGuest();
     }
 
-    public function test_role_logout_returns_to_its_own_portal(): void
-    {
-        foreach ([UserRole::SUPERVISOR, UserRole::ADMIN, UserRole::GATE_SECURITY] as $role) {
-            $this->actingAs($this->account($role))->post(route('filament.admin.auth.logout'))
-                ->assertRedirect($role->portalUrl());
-            $this->assertGuest();
-        }
-    }
-
-    public function test_worker_covers_the_canonical_forklift_url_and_never_precaches_login_html(): void
+    public function test_worker_caches_only_the_forklift_shell_and_never_login_html(): void
     {
         $this->get('/cold-storage/pda/sw.js')->assertOk()->assertHeader('Service-Worker-Allowed', '/cold-storage/')
             ->assertSee('/cold-storage/forklift', false)->assertSee('X-PDA-Shell', false);

@@ -132,7 +132,7 @@ class PdaSessionTest extends TestCase
     {
         $user = User::factory()->forkliftDriver()->create(['username' => 'shift-driver', 'password' => 'shift-password']);
         $this->get('/cold-storage/pda/password')->assertRedirect(route('cold-storage.login'))
-            ->assertSessionHas('url.intended', route('pda.workspace'));
+            ->assertSessionMissing('url.intended');
         Livewire::test(Login::class)->fillForm(['username' => $user->username, 'password' => 'shift-password'])
             ->call('authenticate')->assertHasNoFormErrors()->assertRedirect(UserRole::FORKLIFT_DRIVER->portalUrl());
         $this->assertAuthenticatedAs($user);

@@ -12,8 +12,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -22,13 +20,11 @@ class PdaController extends Controller
 {
     public function login(Request $request)
     {
-        return redirect(UserRole::FORKLIFT_DRIVER->portalUrl());
+        return redirect()->route('cold-storage.login');
     }
 
     public function passwordLogin(Request $request)
     {
-        $request->session()->put('url.intended', route('pda.workspace'));
-
         return redirect()->route('cold-storage.login');
     }
 
@@ -41,9 +37,7 @@ class PdaController extends Controller
     {
         $user = auth()->user();
         if (! $user || ! $user->is_active) {
-            return redirect(Route::has('role-portal')
-                ? url('cold-storage/forklift')
-                : route('pda.login'));
+            return redirect()->route('cold-storage.login');
         }
 
         if ($user->role->canAccessBackOffice()) {
@@ -65,6 +59,9 @@ class PdaController extends Controller
 
     public function menu(string $menu)
     {
+        if (! auth()->check()) {
+            return redirect()->route('cold-storage.login');
+        }
         abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER, 403);
         abort_unless(in_array($menu, ['putaway', 'move'], true), 404);
 
@@ -119,7 +116,7 @@ class PdaController extends Controller
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                return (new PdaResource(['login_url' => UserRole::FORKLIFT_DRIVER->portalUrl()]))->response()->header('Cache-Control', 'no-store');
+                return (new PdaResource(['login_url' => route('cold-storage.login')]))->response()->header('Cache-Control', 'no-store');
             }
             if ($action === 'snapshot') {
                 $result = $service->snapshot($request->user(), $data['device_id']);
