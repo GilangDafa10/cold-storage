@@ -10,10 +10,12 @@ use App\Filament\Resources\InvoiceResource;
 use App\Models\Customer;
 use App\Services\Billing\BillingBlocked;
 use App\Services\InvoiceGenerationService;
+use App\Services\MonthlyInvoiceService;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Tables\Table;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -30,7 +32,7 @@ class ListInvoices extends ListRecords
 
     protected static string $resource = InvoiceResource::class;
 
-    public function table(\Filament\Tables\Table $table): \Filament\Tables\Table
+    public function table(Table $table): Table
     {
         return $this->invoicingTable(parent::table($table));
     }
@@ -68,9 +70,31 @@ class ListInvoices extends ListRecords
     #[Locked]
     public ?array $preview = null;
 
+    #[Locked]
+    public ?array $monthlyReview = null;
+
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('prepareMonthly')
+                ->label('Siapkan Draft Bulanan')->icon('heroicon-o-calendar-days')->color('gray')
+                ->authorize(fn (): bool => InvoiceResource::canCreate())
+                ->modalHeading('Draft Invoice Bulanan')->modalWidth('5xl')
+                ->modalDescription('Otomatis setiap tanggal 1 pukul 00.10 WIB untuk bulan sebelumnya. Proses ulang menambahkan tagihan baru ke Draft; invoice Terbit/Lunas tetap.')
+                ->modalSubmitActionLabel('Siapkan Draft Bulanan')->stickyModalHeader()->stickyModalFooter()
+                ->fillForm(fn (): array => $this->monthlyDefaults())
+                ->form(fn (): array => $this->monthlyForm())
+                ->action(fn (array $data) => $this->prepareMonthly($data['bulan'])),
+            Actions\Action::make('issueMonthly')
+                ->label('Terbitkan Semua yang Bersih')->icon('heroicon-o-check-circle')
+                ->authorize(fn (): bool => auth()->user()?->role?->canIssueInvoice() ?? false)
+                ->modalHeading('Tinjau Invoice Bulanan')->modalWidth('5xl')
+                ->modalDescription('Periksa rincian dan nominal draft sebelum menerbitkan. Hanya draft berstatus Siap yang diterbitkan; pelanggan yang tertahan dilewati.')
+                ->modalSubmitActionLabel('Terbitkan Draft yang Siap')->stickyModalHeader()->stickyModalFooter()
+                ->fillForm(fn (): array => $this->monthlyDefaults())
+                ->form(fn (): array => $this->monthlyForm())
+                ->modalSubmitAction(fn (Actions\StaticAction $action) => $action->disabled(fn (): bool => ! collect($this->monthlyReview['rows'] ?? [])->contains('status', 'ready')))
+                ->action(fn (array $data) => $this->issueMonthly($data['bulan'])),
             Actions\ExportAction::make('exportEFaktur')
                 ->label('Export e-Faktur')->color('primary')->icon('heroicon-o-document-arrow-down')
                 ->authorize(fn (): bool => InvoiceResource::canViewAny())
@@ -113,6 +137,86 @@ class ListInvoices extends ListRecords
                     ]))
                 ->action(fn (array $data) => $this->generateDraft($data)),
         ];
+    }
+
+    protected function monthlyDefaults(): array
+    {
+        $month = now()->subMonthNoOverflow()->startOfMonth()->toDateString();
+        $this->reviewMonthlyInvoices($month);
+
+        return ['bulan' => $month];
+    }
+
+    protected function monthlyForm(): array
+    {
+        return [
+            Forms\Components\Select::make('bulan')->label('Bulan tagihan')
+                ->options(fn (): array => collect(InvoiceResource::bulanOptions())
+                    ->filter(fn ($label, $key): bool => $key < now()->startOfMonth()->toDateString())->all())
+                ->required()->live()
+                ->afterStateUpdated(fn (?string $state) => $this->reviewMonthlyInvoices($state)),
+            Forms\Components\View::make('filament.invoices.monthly-review')
+                ->viewData(fn (): array => ['review' => $this->monthlyReview]),
+        ];
+    }
+
+    public function reviewMonthlyInvoices(?string $month): void
+    {
+        abort_unless(InvoiceResource::canViewAny(), 403);
+        $this->monthlyReview = null;
+        if (! $month) {
+            return;
+        }
+        validator(['bulan' => $month], ['bulan' => 'required|date_format:Y-m-d'])->validate();
+        try {
+            $this->monthlyReview = app(MonthlyInvoiceService::class)->review(Carbon::parse($month));
+        } catch (BillingBlocked $error) {
+            Notification::make()->title('Bulan belum dapat diproses')->body($error->getMessage())->warning()->send();
+        }
+    }
+
+    protected function prepareMonthly(string $month): void
+    {
+        abort_unless(InvoiceResource::canCreate(), 403);
+        try {
+            $results = app(MonthlyInvoiceService::class)->prepare(Carbon::parse($month));
+        } catch (BillingBlocked $error) {
+            Notification::make()->title('Draft bulanan ditolak')->body($error->getMessage())->warning()->send();
+
+            return;
+        }
+        $counts = $results->countBy('status');
+        Notification::make()->title('Draft bulanan selesai diproses')
+            ->body(($counts['ready'] ?? 0).' siap ditinjau, '.($counts['blocked'] ?? 0).' tertahan, '
+                .($counts['empty'] ?? 0).' tanpa tagihan, '.($counts['issued'] ?? 0).' sudah terbit/lunas, '
+                .($counts['failed'] ?? 0).' gagal. Buka tinjauan bulanan untuk melihat alasannya.')
+            ->status(($counts['failed'] ?? 0) > 0 ? 'warning' : 'success')->persistent()->send();
+        $this->refreshMonthlyTable();
+    }
+
+    protected function issueMonthly(string $month): void
+    {
+        abort_unless(auth()->user()?->role?->canIssueInvoice(), 403);
+        if ($month !== ($this->monthlyReview['month'] ?? null)) {
+            Notification::make()->title('Buka ulang tinjauan untuk bulan yang dipilih')->warning()->send();
+
+            return;
+        }
+        $reviewed = collect($this->monthlyReview['rows'])->where('status', 'ready')->pluck('fingerprint', 'invoice_id')->all();
+        $result = app(MonthlyInvoiceService::class)->issue(Carbon::parse($month), $reviewed, auth()->user());
+        Notification::make()->title($result['issued'].' invoice diterbitkan')->success()->send();
+        if ($result['skipped'] !== []) {
+            Notification::make()->title(count($result['skipped']).' invoice dilewati')
+                ->body(implode("\n", array_slice($result['skipped'], 0, 8)))->warning()->persistent()->send();
+        }
+        $this->monthlyReview = null;
+        $this->refreshMonthlyTable();
+    }
+
+    protected function refreshMonthlyTable(): void
+    {
+        $this->flushCachedTableRecords();
+        unset($this->statusSummary);
     }
 
     public function refreshInvoicePreview(?string $customerId, ?string $month): void

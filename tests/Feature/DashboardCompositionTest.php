@@ -54,7 +54,7 @@ class DashboardCompositionTest extends TestCase
         $this->cage(['status' => CageStatus::PENDING]);
         $order = OutboundOrder::create(['customer_id' => $cage->customer_id, 'tanggal' => today()]);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 10, 'uom' => 'dus']);
-        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'picked_at' => now(), 'net_kg_keluar' => 25]);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'picked_at' => now(), 'gateout_at' => now(), 'net_kg_keluar' => 25]);
         Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'picked_at' => null]);
 
         $widget = Livewire::test(WarehouseActivityChartWidget::class, ['filters' => ['period' => 'today']]);
@@ -82,7 +82,7 @@ class DashboardCompositionTest extends TestCase
         $cage = $this->cage(['tgl_masuk' => today()->subDay()]);
         $order = OutboundOrder::create(['customer_id' => $cage->customer_id, 'tanggal' => today()]);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 5, 'uom' => 'dus']);
-        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'net_kg_keluar' => 25, 'picked_at' => now()]);
+        Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'net_kg_keluar' => 25, 'picked_at' => now(), 'gateout_at' => now()]);
         $widget = Livewire::test(GoodsFlowChartWidget::class, ['filters' => ['period' => 'today']])->instance();
         $data = (fn () => $this->getData())->call($widget);
         $this->assertSame('line', $data['datasets'][0]['type']);

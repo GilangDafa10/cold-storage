@@ -3,6 +3,7 @@
 namespace App\Filament\Concerns;
 
 use App\CageStatus;
+use App\DashboardPeriod;
 use App\Filament\Pages\LaporanAgingStock;
 use App\Filament\Pages\LaporanInbound;
 use App\Filament\Pages\LaporanMovementLog;
@@ -19,6 +20,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Js;
@@ -228,7 +230,7 @@ trait InteractsWithReportLayout
         ];
     }
 
-    #[Validate('required|in:week,month,quarter,year')]
+    #[Validate('required|in:all,week,month,quarter,year')]
     public string $reportPeriod = 'month';
 
     public function getHeader(): ?View
@@ -242,6 +244,12 @@ trait InteractsWithReportLayout
         return ! $this instanceof LaporanOkupansi;
     }
 
+    public function reportPeriodOptions(): array
+    {
+        return ($this instanceof LaporanStockByLocation ? ['all' => 'Semua stok aktif'] : [])
+            + ['week' => '7 Hari', 'month' => $this instanceof LaporanOutbound ? '30 Hari' : '1 Bulan', 'quarter' => '90 Hari', 'year' => '1 Tahun'];
+    }
+
     public function updatedReportPeriod(): void
     {
         $this->validateOnly('reportPeriod');
@@ -250,20 +258,15 @@ trait InteractsWithReportLayout
 
     public function reportPeriodQuery(Builder $query): Builder
     {
-        if (! $this->hasReportPeriod()) {
+        if (! $this->hasReportPeriod() || $this->reportPeriod === 'all') {
             return $query;
         }
         $column = match (static::class) {
             LaporanStockByLocation::class, LaporanAgingStock::class => 'tgl_masuk',
-            LaporanOutbound::class => 'picked_at',
+            LaporanOutbound::class => 'gateout_at',
             default => 'tanggal',
         };
-        $start = match ($this->reportPeriod) {
-            'week' => today()->subDays(6),
-            'quarter' => today()->subDays(89),
-            'year' => today()->subYear()->addDay(),
-            default => today()->subMonthNoOverflow()->addDay(),
-        };
+        $start = $this->reportPeriodStart();
 
         if ($this instanceof LaporanPiutang) {
             // Legacy invoices have no issue date; the existing report uses creation time.
@@ -275,12 +278,30 @@ trait InteractsWithReportLayout
             ->where($query->qualifyColumn($column), '<', today()->addDay()->toDateString());
     }
 
+    public function reportPeriodStart(): Carbon
+    {
+        if ($this instanceof LaporanOutbound && $this->reportPeriod !== 'quarter') {
+            return match ($this->reportPeriod) {
+                'week' => DashboardPeriod::WEEK->start(),
+                'year' => DashboardPeriod::YEAR->start(),
+                default => DashboardPeriod::MONTH->start(),
+            };
+        }
+
+        return match ($this->reportPeriod) {
+            'week' => today()->subDays(6),
+            'quarter' => today()->subDays(89),
+            'year' => today()->subYear()->addDay(),
+            default => today()->subMonthNoOverflow()->addDay(),
+        };
+    }
+
     public function reportPeriodNote(): string
     {
         return match (static::class) {
-            LaporanStockByLocation::class, LaporanAgingStock::class => 'Periode mengikuti tanggal masuk cage; saldo menunjukkan posisi saat ini.',
+            LaporanStockByLocation::class, LaporanAgingStock::class => $this->reportPeriod === 'all' ? 'Seluruh stok aktif ditampilkan tanpa batas tanggal masuk; saldo menunjukkan posisi saat ini.' : 'Periode mengikuti tanggal masuk cage; saldo menunjukkan posisi saat ini.',
             LaporanInbound::class => 'Periode mengikuti tanggal dokumen inbound.',
-            LaporanOutbound::class => 'Periode mengikuti waktu pengambilan.',
+            LaporanOutbound::class => 'Periode mengikuti waktu keluar yang sudah dikonfirmasi; pengambilan yang belum dimuat tidak dihitung keluar.',
             LaporanMovementLog::class => 'Periode mengikuti tanggal pergerakan stok.',
             LaporanPiutang::class => 'Periode mengikuti tanggal invoice yang sudah terbit dan belum lunas.',
             default => 'Okupansi menunjukkan posisi saat ini, mengikuti pencarian dan filter lokasi. Lokasi diblokir tidak dihitung dalam kapasitas aktif.',

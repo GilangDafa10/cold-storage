@@ -6,13 +6,16 @@ use App\Models\CageAsset;
 use App\Models\InboundOrder;
 use App\Models\Product;
 use App\Services\CageLookupService;
+use App\Services\InboundWeightCheckService;
 use App\Services\TareCalculatorService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Get;
+use Illuminate\Validation\ValidationException;
 
 class InboundCageForm
 {
@@ -48,7 +51,7 @@ class InboundCageForm
                             ? 'Default dari customer; ganti bila cage ini memakai tipe lain.'
                             : '⚠ Customer ini belum punya tarif storage — cage belum dapat ditagih.'),
 
-                    TextInput::make('jumlah_dus')
+                    TextInput::make('jumlah_dus')->live(onBlur: true)
                         ->label('Jumlah Dus')
                         ->numeric()->integer()->minValue(1)->nullable()
                         ->helperText('Kosongkan jika barang tanpa dus; stok dan pengambilan menggunakan kg.'),
@@ -63,7 +66,12 @@ class InboundCageForm
                         ->afterStateUpdated(function ($state, callable $set, TextInput $component): void {
                             $set('tare_kg', self::defaultTareFor($state));
                             $set('tare_alasan', null);
-                            $component->getLivewire()->validateOnly($component->getStatePath());
+                            try {
+                                $component->getLivewire()->validateOnly($component->getStatePath());
+                            } catch (ValidationException $error) {
+                                $component->getLivewire()->dispatch('inbound-scan-failed');
+                                throw $error;
+                            }
                         })
                         ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail): void {
                             $asset = self::resolveAsset($value);
@@ -112,10 +120,10 @@ class InboundCageForm
                     TextInput::make('tare_alasan')
                         ->columnSpanFull()
                         ->label('Alasan ubah tare')
-                        ->maxLength(255)->minLength(5)
+                        ->maxLength(255)
                         ->visible(fn (Get $get) => self::isTareOverridden($get('cage_asset_kode'), $get('tare_kg')))
-                        ->required(fn (Get $get) => self::isTareOverridden($get('cage_asset_kode'), $get('tare_kg')))
-                        ->helperText('Wajib karena tare berbeda dari jenis palet (minimal 5 karakter).'),
+                        ->required(false)
+                        ->hidden()->dehydrated(false),
 
                     TextInput::make('gross_kg')
                         ->label('Berat Kotor (kg)')
@@ -141,12 +149,18 @@ class InboundCageForm
 
                             return number_format($net, 2).' kg (= '.number_format($gross, 2).' − '.number_format($tare, 2).')';
                         }),
+                    Placeholder::make('weight_check')->label('Pemeriksaan berat per dus')->columnSpanFull()
+                        ->content(fn (Get $get): string => (self::weightCheck($get)['outside'] ? '⚠ ' : '').self::weightCheck($get)['message']),
+                    Textarea::make('weight_variance_reason')->label('Alasan selisih berat')->columnSpanFull()
+                        ->visible(fn (Get $get): bool => self::weightCheck($get)['outside'])
+                        ->required(fn (Get $get): bool => self::weightCheck($get)['outside'])->minLength(5)->maxLength(1000)
+                        ->helperText('Periksa berat dan jumlah dus terlebih dahulu. Isi alasan hanya jika hasil timbang benar.'),
                 ]),
 
             Section::make('Lot & kondisi barang')
                 ->columns(['default' => 1, 'sm' => 2])
                 ->schema([
-                    TextInput::make('lot_no')->label('Nomor Lot')->required()->maxLength(255),
+                    TextInput::make('lot_no')->label('Nomor Lot')->maxLength(255)->helperText('Kosongkan untuk nomor kontainer/order + tanggal.'),
                     DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa'),
                     Select::make('stock_status')
                         ->label('Status Stok')
@@ -154,6 +168,16 @@ class InboundCageForm
                         ->default('Normal')->required(),
                 ]),
         ];
+    }
+
+    public static function weightCheck(Get $get): array
+    {
+        $tare = self::effectiveTare($get('cage_asset_kode'), $get('tare_kg')) ?? 0;
+        $net = (float) ($get('gross_kg') ?? 0) - $tare;
+
+        return app(InboundWeightCheckService::class)->assess(
+            Product::find($get('product_id')), filled($get('jumlah_dus')) ? (int) $get('jumlah_dus') : null, $net,
+        );
     }
 
     private static function resolveAsset(?string $code): ?CageAsset

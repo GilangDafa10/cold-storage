@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\DashboardPeriod;
-use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\LaporanGrafik;
 use App\Filament\Widgets\CageStatusChartWidget;
 use App\Filament\Widgets\GoodsFlowChartWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
@@ -105,17 +105,17 @@ class DashboardPeriodFilterTest extends TestCase
             ->computeSeries();
     }
 
-    public function test_home_starts_with_seven_days_even_after_a_previous_session_selection(): void
+    public function test_report_charts_start_with_seven_days_even_after_a_previous_session_selection(): void
     {
-        $sessionKey = (new Dashboard)->getFiltersSessionKey();
+        $sessionKey = (new LaporanGrafik)->getFiltersSessionKey();
         session()->put($sessionKey, ['period' => '30d']);
 
-        Livewire::test(Dashboard::class)
+        Livewire::test(LaporanGrafik::class)
             ->assertSet('filters.period', '7d')
             ->set('filters.period', '1y')
             ->assertSet('filters.period', '1y');
 
-        Livewire::test(Dashboard::class)->assertSet('filters.period', '7d');
+        Livewire::test(LaporanGrafik::class)->assertSet('filters.period', '7d');
     }
 
     public function test_period_ranges_and_buckets_are_what_the_labels_promise(): void
@@ -237,7 +237,7 @@ class DashboardPeriodFilterTest extends TestCase
             'cage_id' => $cage->id,
             'dus_rencana' => 5,
             'net_kg_keluar' => 75.25,
-            'picked_at' => '2026-09-03 14:30:00',
+            'picked_at' => '2026-09-03 14:30:00', 'gateout_at' => '2026-09-03 14:30:00',
         ]);
 
         $series = $this->seriesFor('7d');
@@ -296,7 +296,7 @@ class DashboardPeriodFilterTest extends TestCase
 
     public function test_dashboard_renders_the_period_toggle_with_every_option(): void
     {
-        $html = Livewire::test(Dashboard::class)->assertOk()->html();
+        $html = Livewire::test(LaporanGrafik::class)->assertOk()->html();
 
         foreach (DashboardPeriod::options() as $label) {
             $this->assertStringContainsString($label, $html, "Opsi periode '{$label}' harus tampil di filter Home.");
@@ -308,7 +308,7 @@ class DashboardPeriodFilterTest extends TestCase
         $this->makeInbound('2026-09-04');
         $this->makeInbound('2026-08-20');
 
-        $dashboard = Livewire::test(Dashboard::class);
+        $dashboard = Livewire::test(LaporanGrafik::class);
 
         // Default 7 hari -> cuma order 4 Sep yang masuk.
         $this->assertSame('7d', $dashboard->get('filters.period'));
@@ -324,7 +324,7 @@ class DashboardPeriodFilterTest extends TestCase
 
     public function test_subheading_stays_concise_when_the_selected_period_changes(): void
     {
-        $dashboard = Livewire::test(Dashboard::class);
+        $dashboard = Livewire::test(LaporanGrafik::class);
         foreach (['7d', '1y', 'today', '30d'] as $period) {
             $dashboard->set('filters.period', $period);
             $this->assertSame('Ringkasan operasional cold storage.', $dashboard->instance()->getSubheading());

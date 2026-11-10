@@ -24,8 +24,13 @@ class LocationSuggestionService
 {
     public function suggest(Cage $cage): ?Location
     {
-        if ($cage->planned_location_id) {
-            return $cage->plannedLocation;
+        if ($cage->planned_location_id && $planned = Location::whereKey($cage->planned_location_id)->compatibleWith($cage)->accessibleFromAisle()->where('status', '!=', 'blocked')->hasRoom($cage->id)->first()) {
+            return $planned;
+        }
+        if ($cage->product?->is_temporary) {
+            return Location::where('status', '!=', 'blocked')->forCustomer((int) $cage->customer_id)->whereNotNull('kolom')->hasRoom()
+                ->doesntHave('occupyingCages')->doesntHave('pendingInboundCages')->compatibleWith($cage)->accessibleFromAisle()
+                ->orderByRaw('COALESCE(lane, kolom, 0)')->orderByRaw('COALESCE(depth, 0) DESC')->naturalOrder()->first();
         }
         $groupedChambers = Cage::query()
             ->where('customer_id', $cage->customer_id)
@@ -41,7 +46,7 @@ class LocationSuggestionService
 
         if ($groupedChambers->isNotEmpty()) {
             $suggestion = $this->firstEmptyLocation(
-                fn (Builder $query) => $query->whereIn('chamber', $groupedChambers)
+                fn (Builder $query) => $query->whereIn('chamber', $groupedChambers), $cage
             );
 
             if ($suggestion) {
@@ -52,21 +57,25 @@ class LocationSuggestionService
         // Fallback: tidak ada cage lain dari kombinasi customer+SKU yang
         // sama (atau chamber-nya sudah penuh semua) — cari lokasi kosong
         // terdekat secara umum.
-        return $this->firstEmptyLocation();
+        return $this->firstEmptyLocation(context: $cage);
     }
 
-    protected function firstEmptyLocation(?callable $scope = null): ?Location
+    protected function firstEmptyLocation(?callable $scope = null, ?Cage $context = null): ?Location
     {
         $query = Location::query()
             // Review #1 D-6: nilai kolom di-rename aktif/nonaktif ->
             // normal/blocked — lokasi blocked (rusak/maintenance) tetap
             // dikecualikan dari saran, sama seperti sebelumnya.
             ->where('status', '!=', 'blocked')
-            ->hasRoom()
+            ->hasRoom()->accessibleFromAisle()
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
-            ->naturalOrder();
+            ->orderByRaw('LENGTH(chamber)')->orderBy('chamber')->orderBy('baris')
+            ->orderByRaw('COALESCE(lane, kolom, 0)')->orderByRaw('COALESCE(depth, 0) DESC')->naturalOrder();
 
+        if ($context) {
+            $query->compatibleWith($context);
+        }
         if ($scope) {
             $scope($query);
         }
@@ -88,7 +97,7 @@ class LocationSuggestionService
         return Location::query()
             ->where('status', '!=', 'blocked')
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
-            ->hasRoom($exceptCageId)
+            ->hasRoom($exceptCageId)->accessibleFromAisle()
             ->when(filled($kamar), fn (Builder $q) => $q->where('chamber', $kamar))
             ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
             ->withCount(['pendingInboundCages as inbound_reservations_count' => fn ($q) => $q->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))])

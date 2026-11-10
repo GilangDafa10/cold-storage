@@ -18,7 +18,7 @@ class ReportPeriodSummaryTest extends StockAuditTestCase
             $cage = $this->cage(['tgl_masuk' => today()->subDays($i < 11 ? 1 : 60)]);
             $this->reserve($cage, $i === 0 ? 15 : 4);
         }
-        $page = Livewire::test(LaporanStockByLocation::class)->set('tableRecordsPerPage', 10);
+        $page = Livewire::test(LaporanStockByLocation::class)->set('reportPeriod', 'month')->set('tableRecordsPerPage', 10);
         $this->assertSame(['Total Cage' => 11.0, 'Total Dus' => 110.0, 'Berat Sisa (kg)' => 1100.0, 'Dus Direservasi' => 55.0, 'Dus Bebas Reservasi' => 60.0], $page->instance()->getReportSummary());
         $page->set('reportPeriod', 'quarter');
         $this->assertSame(13.0, $page->instance()->getReportSummary()['Total Cage']);

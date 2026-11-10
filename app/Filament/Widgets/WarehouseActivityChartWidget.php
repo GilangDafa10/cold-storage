@@ -33,7 +33,7 @@ class WarehouseActivityChartWidget extends ChartWidget
 
     public function getDescription(): string
     {
-        return $this->period()->rangeLabel().' · Order, cage dibuat, dan pick terkonfirmasi.';
+        return $this->period()->rangeLabel().' · Order, cage dibuat, dan barang keluar terkonfirmasi.';
     }
 
     public function computeSeries(): array
@@ -43,7 +43,7 @@ class WarehouseActivityChartWidget extends ChartWidget
             'inbound' => $this->bucketCounts(InboundOrder::query(), 'tanggal'),
             'outbound' => $this->bucketCounts(OutboundOrder::query(), 'tanggal'),
             'cages' => $this->bucketCounts(Cage::query(), 'tgl_masuk'),
-            'picks' => $this->bucketCounts(Pick::query()->whereNotNull('picked_at'), 'picked_at'),
+            'picks' => $this->bucketCounts(Pick::exited(), 'gateout_at'),
             // Status sekarang untuk kelompok cage menurut tanggal masuknya.
             'waiting' => $this->bucketCounts(Cage::query()->where('status', CageStatus::PENDING), 'tgl_masuk'),
             'placed' => $this->bucketCounts(Cage::query()->where('status', '!=', CageStatus::PENDING), 'tgl_masuk'),
@@ -74,7 +74,7 @@ class WarehouseActivityChartWidget extends ChartWidget
                     'cubicInterpolationMode' => 'monotone', 'borderWidth' => 2, 'pointRadius' => 3, 'fill' => false, 'order' => 0,
                 ],
                 [
-                    'type' => 'line', 'label' => 'Pick Terkonfirmasi', 'unit' => 'pick',
+                    'type' => 'line', 'label' => 'Barang Keluar', 'unit' => 'pengeluaran',
                     'data' => $series['picks'], 'borderColor' => '#9D3B21', 'backgroundColor' => '#9D3B21', 'pointBackgroundColor' => '#9D3B21', 'pointBorderColor' => '#9D3B21',
                     'cubicInterpolationMode' => 'monotone', 'borderWidth' => 2, 'borderDash' => [5, 4], 'pointRadius' => 3, 'fill' => false, 'order' => 0,
                 ],

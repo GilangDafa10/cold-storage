@@ -47,6 +47,7 @@ class Cage extends Model
         'gross_kg',
         'tare_kg',
         'tare_alasan',
+        'inbound_weight_variance_reason',
         'net_kg',
         'lot_no',
         'expiry_date',
@@ -66,6 +67,11 @@ class Cage extends Model
         'code_tanggal',
         'code_urut',
         'placed_at',
+        'return_pending_at',
+        'in_transit_at',
+        'putaway_user_id',
+        'putaway_claim_token',
+        'putaway_claimed_at',
         'stack_position',
     ];
 
@@ -82,8 +88,16 @@ class Cage extends Model
             'tare_kg' => 'decimal:2',
             'net_kg' => 'decimal:2',
             'placed_at' => 'datetime',
+            'return_pending_at' => 'datetime',
+            'in_transit_at' => 'datetime',
+            'putaway_claimed_at' => 'datetime',
             'stack_position' => 'integer',
         ];
+    }
+
+    public function putawayUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'putaway_user_id');
     }
 
     public function inboundOrder(): BelongsTo

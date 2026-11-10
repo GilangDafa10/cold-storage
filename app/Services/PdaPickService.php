@@ -19,14 +19,17 @@ class PdaPickService
             'user_id' => $user->id,
             'user_username' => $user->username,
             'user_name' => $user->name,
+            'forklift_zone' => $user->forklift_zone,
             'can_switch' => $user->role === UserRole::FORKLIFT_DRIVER,
             'supervisor' => $user->role === UserRole::SUPERVISOR,
             'server_time' => now()->toIso8601String(),
             'timezone' => config('app.timezone'),
             'offline_window_minutes' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960)),
-            'tasks' => Pick::whereNull('picked_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
+            'tasks' => Pick::whereNull('gateout_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
                 ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'latestIssue', 'outboundOrder', 'pdaUser'])->orderBy('id')->get()
-                ->map(fn (Pick $pick) => $this->task($pick, $user, $device))->all(),
+                ->filter(fn (Pick $pick) => ! $pick->outboundOrder->zoned_workflow ? ! $pick->picked_at
+                    : $user->role->canAccessBackOffice() || $user->forklift_zone === ($pick->room_prepared_at ? 'dock' : 'room'))
+                ->values()->map(fn (Pick $pick) => $this->task($pick, $user, $device))->all(),
             'locations' => Location::with(['occupyingCages.cageAsset', 'occupyingCages.product'])->naturalOrder()->get()
                 ->map(fn (Location $location) => [
                     'code' => $location->kode, 'room' => $location->chamber, 'row' => $location->baris,
@@ -40,6 +43,9 @@ class PdaPickService
 
     public function task(Pick $pick, User $user, string $device): array
     {
+        if ($pick->outboundOrder->zoned_workflow) {
+            return app(ZonedForkliftService::class)->task($pick, $user, $device);
+        }
         $own = $pick->pda_device_id === $device && (int) $pick->pda_user_id === $user->id;
         $issuePending = $pick->relationLoaded('latestIssue')
             ? ($pick->latestIssue && $pick->latestIssue->resolved_at === null)
@@ -72,6 +78,10 @@ class PdaPickService
 
     public function claim(Pick $pick, User $user, string $device, bool $forReport = false): array
     {
+        if ($pick->outboundOrder->zoned_workflow) {
+            return app(ZonedForkliftService::class)->claim($pick, $user, $device, $forReport);
+        }
+
         return $this->locked($pick, function (Pick $fresh) use ($user, $device, $forReport) {
             if ($fresh->picked_at || $fresh->outboundOrder->status !== 'proses') {
                 $this->reject('Tugas sudah selesai atau order tidak sedang diproses.');
@@ -107,7 +117,10 @@ class PdaPickService
             if ($receipt = $this->reportedReceipt($user, $event)) {
                 return $receipt;
             }
-            if ($fresh->picked_at || $fresh->pda_device_id !== $event['device_id'] || (int) $fresh->pda_user_id !== $user->id || $fresh->pda_claim_token !== $event['claim_token']) {
+            if ($fresh->outboundOrder->zoned_workflow) {
+                app(ZonedForkliftService::class)->assertZone($fresh, $user);
+            }
+            if (($fresh->picked_at && ! $fresh->admin_weighed_at) || $fresh->pda_device_id !== $event['device_id'] || (int) $fresh->pda_user_id !== $user->id || $fresh->pda_claim_token !== $event['claim_token']) {
                 $this->reject('Kunci tugas tidak berlaku untuk laporan ini. Antrean tetap disimpan.');
             }
             $at = Carbon::parse($event['occurred_at'])->setTimezone(config('app.timezone'));
@@ -148,7 +161,7 @@ class PdaPickService
             $this->reject('Catatan penanganan wajib diisi minimal 5 karakter.');
         }
         $this->locked($pick, function (Pick $fresh) use ($user, $resolution) {
-            if ($fresh->picked_at || $fresh->pda_device_id) {
+            if (($fresh->picked_at && ! ($fresh->outboundOrder->zoned_workflow && $fresh->admin_weighed_at && ! $fresh->gateout_at)) || $fresh->pda_device_id) {
                 $this->reject('Tugas sudah diproses atau masih dikunci ke PDA.');
             }
             foreach ($fresh->issues()->whereNull('resolved_at')->get() as $issue) {
@@ -162,7 +175,7 @@ class PdaPickService
     {
         abort_unless($user->role === UserRole::SUPERVISOR, 403);
         $this->locked($pick, function (Pick $fresh) use ($reason) {
-            if ($fresh->picked_at) {
+            if ($fresh->picked_at && ! ($fresh->outboundOrder->zoned_workflow && $fresh->admin_weighed_at && ! $fresh->gateout_at)) {
                 $this->reject('Pengambilan sudah selesai dan tidak dapat dilepaskan.');
             }
             $fresh->update(['pda_device_id' => null, 'pda_user_id' => null, 'pda_claim_token' => null, 'pda_claimed_at' => null, 'pda_snapshot_hash' => null, 'pda_release_reason' => $reason]);
@@ -172,6 +185,10 @@ class PdaPickService
 
     public function synchronize(Pick $pick, User $user, array $event): array
     {
+        if ($pick->outboundOrder->zoned_workflow) {
+            return app(ZonedForkliftService::class)->synchronize($pick, $user, $event);
+        }
+
         return $this->locked($pick, function (Pick $fresh) use ($user, $event) {
             $quantity = $event['quantity'] ?? null;
             if (! is_numeric($quantity) || ! is_finite((float) $quantity) || (float) $quantity <= 0

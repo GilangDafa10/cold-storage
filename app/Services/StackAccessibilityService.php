@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\CageStatus;
 use App\Models\Cage;
+use App\Models\Location;
 use Illuminate\Support\Collection;
 
 class StackAccessibilityService
@@ -21,6 +22,20 @@ class StackAccessibilityService
 
         if ($locationIds->isEmpty()) {
             return [];
+        }
+
+        $locations = Location::whereIn('id', $locationIds)->get()->keyBy('id');
+        foreach ($locations as $location) {
+            $front = $location->usesBlockLayout()
+                ? app(FloorLaneService::class)->peers($location)->where('depth', '<', $location->depth)->orderBy('depth')->get()
+                : collect();
+            $location->setRelation('laneFrontLocations', $front);
+            $locationIds = $locationIds->merge($front->pluck('id'))->unique()->values();
+        }
+        foreach ($candidates as $candidate) {
+            if ($location = $locations->get($candidate->location_id)) {
+                $candidate->setRelation('location', $location);
+            }
         }
 
         return Cage::query()
@@ -57,12 +72,36 @@ class StackAccessibilityService
     /** @param  array<int, array<int, Cage>>  $stacks */
     public function isAccessible(Cage $cage, array $stacks): bool
     {
-        return $this->isTop($cage, $stacks) && $cage->location?->status !== 'blocked';
+        return $this->isTop($cage, $stacks) && $this->isSideAccessible($cage, $stacks) && $cage->location?->status !== 'blocked';
+    }
+
+    public function isSideAccessible(Cage $cage, array $stacks): bool
+    {
+        $location = $cage->location;
+        if (! $location?->usesBlockLayout()) {
+            return true;
+        }
+        $front = $location->relationLoaded('laneFrontLocations') ? $location->getRelation('laneFrontLocations')
+            : app(FloorLaneService::class)->peers($location)->where('depth', '<', $location->depth)->orderBy('depth')->get();
+        if ($front->count() !== $location->depth - 1) {
+            return false;
+        }
+
+        return $front->every(fn ($cell) => empty($stacks[$cell->id]));
     }
 
     /** @param  array<int, array<int, Cage>>  $stacks */
     public function blocker(Cage $cage, array $stacks): ?Cage
     {
+        if ($cage->location?->usesBlockLayout() && ! $this->isSideAccessible($cage, $stacks)) {
+            $front = $cage->location->relationLoaded('laneFrontLocations') ? $cage->location->getRelation('laneFrontLocations')
+                : app(FloorLaneService::class)->peers($cage->location)->where('depth', '<', $cage->location->depth)->orderBy('depth')->get();
+            foreach ($front as $cell) {
+                if (! empty($stacks[$cell->id])) {
+                    return $stacks[$cell->id][0];
+                }
+            }
+        }
         if (! $cage->location_id || $this->isTop($cage, $stacks)) {
             return null;
         }
@@ -122,7 +161,7 @@ class StackAccessibilityService
 
         $blocker = $this->blocker($cage, $stacks);
 
-        return $this->isTop($cage, $stacks)
+        return $this->isAccessible($cage, $stacks)
             ? 'paling atas'
             : ($blocker ? "terhalang {$blocker->cage_id}" : 'terhalang');
     }

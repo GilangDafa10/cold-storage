@@ -40,7 +40,7 @@ class OutboundTrendChartWidgetTest extends TestCase
         $line = OutboundLine::create(['outbound_id' => $orderToday->id, 'product_id' => $product->id, 'qty_diminta' => 5, 'uom' => 'dus']);
 
         // 1 pick selesai hari ini, 1 masih pending (tidak boleh ikut kehitung).
-        Pick::create(['outbound_id' => $orderToday->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'picked_at' => now()]);
+        Pick::create(['outbound_id' => $orderToday->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5, 'picked_at' => now(), 'gateout_at' => now()]);
         Pick::create(['outbound_id' => $orderToday->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 3, 'picked_at' => null]);
 
         $series = Livewire::test(OutboundTrendChartWidget::class, ['filters' => ['period' => 'today']])

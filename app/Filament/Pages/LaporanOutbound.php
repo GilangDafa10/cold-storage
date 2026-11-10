@@ -27,9 +27,8 @@ use Illuminate\Database\Eloquent\Builder;
  * pengambilan cage), bukan satu baris per Outbound Order, lihat komentar
  * App\Filament\Exports\PickExporter untuk alasannya.
  *
- * Cuma pick yang SUDAH discan (picked_at terisi) yang dianggap "outbound"
- * -- baris pick list yang masih pending (belum discan) bukan pergerakan
- * barang sungguhan, jadi tidak masuk laporan ini.
+ * Hanya barang yang sudah dikonfirmasi keluar (gateout_at) dihitung.
+ * Pengambilan/timbang sisa yang belum dimuat tetap menjadi tugas pending.
  */
 class LaporanOutbound extends Page implements HasTable
 {
@@ -67,13 +66,12 @@ class LaporanOutbound extends Page implements HasTable
 
     public function getSubheading(): string
     {
-        return 'Telusuri pengambilan barang dan periksa apakah barang sudah keluar gudang.';
+        return 'Telusuri barang yang sudah dikonfirmasi keluar gudang berdasarkan waktu keluar.';
     }
 
     public static function reportQuery(): Builder
     {
-        return Pick::query()
-            ->whereNotNull('picked_at')
+        return Pick::exited()
             ->with(['outboundOrder.customer', 'cage.cageAsset', 'cage.product', 'cage.customer', 'cage.location', 'cage.palletType', 'cage.pricingType', 'cage.inboundOrder', 'outboundLine.product', 'pickedBy', 'gateoutBy']);
     }
 
@@ -187,19 +185,19 @@ class LaporanOutbound extends Page implements HasTable
                     )),
                 Tables\Filters\Filter::make('picked_at')
                     ->form([
-                        DatePicker::make('dari')->label('Tanggal Pengambilan Dari'),
-                        DatePicker::make('sampai')->label('Tanggal Pengambilan Sampai'),
+                        DatePicker::make('dari')->label('Tanggal Keluar Dari'),
+                        DatePicker::make('sampai')->label('Tanggal Keluar Sampai'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
-                            ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->whereDate('picked_at', '>=', $date))
-                            ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->whereDate('picked_at', '<=', $date));
+                            ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->whereDate('gateout_at', '>=', $date))
+                            ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->whereDate('gateout_at', '<=', $date));
                     }),
             ])
             ->headerActions([
                 Tables\Actions\ExportAction::make()
                     ->label('Export Excel')
-                    ->modalHeading('Export riwayat pengambilan')
+                    ->modalHeading('Export barang keluar')
                     ->modalDescription('Ekspor seluruh hasil pencarian dan filter, termasuk data pada halaman tabel lainnya. File tersedia melalui notifikasi setelah selesai diproses.')
                     ->modalSubmitActionLabel('Mulai export')
                     ->modalWidth('2xl')
@@ -237,6 +235,6 @@ class LaporanOutbound extends Page implements HasTable
                     ->disabled(fn (Pick $record) => ! $record->outboundOrder)
                     ->url(fn (Pick $record) => $record->outboundOrder ? OutboundWork::getUrl(['order' => $record->outbound_id]) : null),
             ])
-            ->defaultSort('picked_at', 'desc');
+            ->defaultSort('gateout_at', 'desc');
     }
 }

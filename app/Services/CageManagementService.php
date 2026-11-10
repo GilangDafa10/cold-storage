@@ -31,6 +31,9 @@ class CageManagementService
 
     public function deleteBlockReason(Cage $cage): ?string
     {
+        if ($cage->putaway_claim_token) {
+            return 'Tugas peletakan masih dikunci operator.';
+        }
         if ($cage->status !== CageStatus::PENDING || $cage->location_id !== null || $cage->placed_at !== null
             || $cage->stack_position !== null || $cage->tgl_keluar !== null || $cage->tgl_tertagih_sampai !== null) {
             return 'Hanya cage yang masih menunggu peletakan dan belum diproses yang dapat dihapus.';

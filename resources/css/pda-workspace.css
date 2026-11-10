@@ -187,3 +187,15 @@
 .pd-map-footnote { text-align:center; }
 
 .pd-home-empty{display:flex;align-items:center;gap:12px;padding:18px;background:#fff;border:1px solid #dfe7df;border-radius:18px}.pd-home-empty>svg{width:28px;height:28px;flex-shrink:0;color:#46785a}.pd-home-empty h2{margin:0;font-size:18px}.pd-home-empty p{margin:4px 0 0;font-size:14px;line-height:1.5;color:#65786e}.pd-task-top .pd-label{max-width:55%;white-space:normal;overflow-wrap:anywhere;text-align:right}.pd-next-row .pd-task-tail{max-width:45%;min-width:0}.pd-task-tail em{white-space:normal;overflow-wrap:anywhere}
+
+/* Cabin view: cage identity and destination stay readable at a glance. */
+.pd-putaway-approved .pd-menu-summary > strong { display:block; font-size:32px; line-height:1.2; }
+.pd-putaway-approved .pd-menu-summary > b { display:block; font-size:36px; line-height:1.2; margin-block:8px; }
+.pd-nav[data-zone="dock"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+
+/* Errors remain above the fixed navigation, including server validation in online menus. */
+#pda-app .pd-error-toast { position:fixed; z-index:120; left:50%; transform:translateX(-50%); bottom:calc(98px + env(safe-area-inset-bottom, 0px)); width:calc(100% - 32px); max-width:448px; display:flex; align-items:flex-start; gap:12px; padding:14px 16px; border:1px solid #e5bbb0; border-radius:14px; background:#fff2ed; color:#853d29; box-shadow:0 6px 24px #263b3026; }
+#pda-app .pd-error-toast[hidden] { display:none!important; }
+#pda-app .pd-error-toast p { flex:1; min-width:0; margin:0; font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
+#pda-app .pd-error-toast button { display:grid; place-items:center; flex-shrink:0; width:32px; height:32px; padding:5px; border-radius:8px; background:transparent; color:inherit; }
+#pda-app .pd-error-toast button svg { width:20px; height:20px; }

@@ -45,6 +45,12 @@ class StockEligibilityService
     /** Eligibility at confirmation; the reservation check remains in the locked operation. */
     public function pickBlockReason(Cage $cage): ?string
     {
+        if ($cage->product?->is_temporary) {
+            return 'SKU belum diketahui. Minta Admin melengkapi SKU sebelum pengambilan.';
+        }
+        if ($cage->return_pending_at || $cage->in_transit_at) {
+            return 'Sisa cage masih menunggu peletakan kembali.';
+        }
         if ($this->isExpired($cage)) {
             return $this->expiredMessage($cage);
         }
@@ -58,8 +64,8 @@ class StockEligibilityService
         $cage->loadMissing('location');
         if ($cage->location?->kolom !== null) {
             $access = app(StackAccessibilityService::class);
-            if (! $access->isTop($cage, $access->buildStacks(collect([$cage])))) {
-                return 'Cage tertutup cage lain. Selesaikan cage paling atas atau pindahkan melalui Pindah Lokasi.';
+            if (! $access->isAccessible($cage, $access->buildStacks(collect([$cage])))) {
+                return 'Cage terhalang tumpukan atau petak depan. Kosongkan jalur dan pindahkan cage penghalang melalui Pindah Lokasi.';
             }
         }
 
@@ -82,7 +88,7 @@ class StockEligibilityService
             $reserved = max(0, (float) $cage->allocated_kg);
             $free = round(max(0, $physical - $reserved), 2);
             $eligible = in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
-                && $cage->stock_status === 'Normal' && ! $this->isExpired($cage, $onDate);
+                && $cage->stock_status === 'Normal' && ! $cage->return_pending_at && ! $cage->in_transit_at && ! $cage->product?->is_temporary && ! $this->isExpired($cage, $onDate);
 
             return [
                 'physical_dus' => null, 'reserved_dus' => null, 'unreserved_dus' => null,
@@ -99,7 +105,7 @@ class StockEligibilityService
         $reserved = max(0, (int) $cage->allocated_dus);
         $free = max(0, $physical - $reserved);
         $eligible = in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
-            && $cage->stock_status === 'Normal' && ! $this->isExpired($cage, $onDate);
+            && $cage->stock_status === 'Normal' && ! $cage->return_pending_at && ! $cage->in_transit_at && ! $cage->product?->is_temporary && ! $this->isExpired($cage, $onDate);
 
         return [
             'physical_dus' => $physical,

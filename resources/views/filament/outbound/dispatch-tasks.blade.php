@@ -7,12 +7,22 @@
         <div class="wms-dispatch-tasks">
             @forelse($order->picks as $pick)
                 <article class="wms-dispatch-task" wire:key="dispatch-task-{{ $pick->id }}">
-                    <div class="wms-outbound-heading"><strong>{{ $pick->cage?->cage_id }}</strong><x-filament::badge :color="$pick->gateout_at ? 'success' : ($pick->latestIssue && !$pick->latestIssue->resolved_at ? 'danger' : 'warning')">{{ $pick->gateout_at ? 'Sudah keluar' : ($pick->picked_at ? 'Perlu rekonsiliasi Admin' : ($pick->latestIssue && !$pick->latestIssue->resolved_at ? 'Kendala' : ($pick->pda_device_id ? 'Disiapkan di PDA' : 'Siap dimuat'))) }}</x-filament::badge></div>
+                    <div class="wms-outbound-heading"><strong>{{ $pick->cage?->cage_id }}</strong><x-filament::badge :color="$pick->gateout_at ? 'success' : ($pick->latestIssue && !$pick->latestIssue->resolved_at ? 'danger' : 'warning')">{{ $pick->workflowLabel() }}</x-filament::badge></div>
                     <p>{{ $pick->outboundLine?->product?->kode }} · {{ $pick->cage?->location?->kode ?? '—' }}</p>
                     <dl><div><dt>Rencana</dt><dd>{{ $pick->plannedQuantity() }} {{ $pick->quantityUnit() }}@if(!$pick->isWeightOnly() && $pick->net_kg_rencana !== null)<small> · estimasi {{ $pick->net_kg_rencana }} kg</small>@endif</dd></div><div><dt>Aktual keluar</dt><dd>{{ $pick->gateout_at ? $pick->actualQuantity().' '.$pick->quantityUnit() : '—' }}@if($pick->gateout_at && !$pick->isWeightOnly() && $pick->net_kg_rencana !== null)<small> · {{ $pick->net_kg_keluar }} kg</small>@endif</dd></div><div><dt>Waktu keluar</dt><dd>{{ $pick->gateout_at?->format('d/m/Y H:i:s') ?? 'Belum keluar' }}</dd></div><div><dt>Operator</dt><dd>{{ $pick->gateoutBy?->name ?: '—' }}</dd></div></dl>
                     @if(!$pick->isWeightOnly() && $pick->net_kg_rencana !== null && !$pick->picked_at)<p class="wms-outbound-note">Estimasi dari saldo berat cage. Jika ambil sebagian, timbang ulang sisanya untuk mencatat berat aktual.</p>@endif
                     @if($pick->latestIssue && !$pick->latestIssue->resolved_at)<p class="wms-outbound-error">{{ $pick->latestIssue->reason }}</p>@endif
-                    @if(!$pick->picked_at)<div class="wms-outbound-actions">@if(!$pick->pda_device_id)<x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('handleIssue', {pick: {{ $pick->id }}})">Tangani tugas</x-filament::button>@elseif(auth()->user()->role===\App\UserRole::SUPERVISOR)<x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('releasePda', {pick: {{ $pick->id }}})">Lepaskan kunci PDA</x-filament::button>@endif</div>@endif
+                    @if($order->dock_finalization && !$pick->gateout_at && !$pick->pda_device_id && !($pick->latestIssue && !$pick->latestIssue->resolved_at) && (!$order->zoned_workflow || $pick->room_prepared_at))
+                        <div class="wms-outbound-actions">
+                            @if(!$pick->picked_at && ($pick->isWeightOnly() ? (float)$pick->cage->net_kg > .01 : $pick->cage->jumlah_dus_sisa > 1))
+                                <x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('weighPartial', {pick: {{ $pick->id }}})">Timbang sebagian</x-filament::button>
+                            @endif
+                            @if($pick->admin_weighed_at || (!$pick->picked_at && ($pick->isWeightOnly() ? abs((float)$pick->net_kg_rencana - (float)$pick->cage->net_kg) < .005 : $pick->dus_rencana === $pick->cage->jumlah_dus_sisa)))
+                                <x-filament::button type="button" size="sm" wire:click="mountAction('confirmLoading', {pick: {{ $pick->id }}})">Konfirmasi muat</x-filament::button>
+                            @endif
+                        </div>
+                    @endif
+                    @if(!$pick->gateout_at)<div class="wms-outbound-actions">@if(!$pick->pda_device_id)<x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('handleIssue', {pick: {{ $pick->id }}})">Tangani tugas</x-filament::button>@elseif(auth()->user()->role===\App\UserRole::SUPERVISOR)<x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('releasePda', {pick: {{ $pick->id }}})">Lepaskan kunci PDA</x-filament::button>@endif</div>@endif
                 </article>
             @empty
                 <p class="wms-outbound-empty">Belum ada tugas. Periksa permintaan lalu simpan.</p>

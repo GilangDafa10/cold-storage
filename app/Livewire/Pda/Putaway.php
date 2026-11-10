@@ -10,7 +10,7 @@ class Putaway extends ScanPutaway
 {
     public function boot(): void
     {
-        abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER, 403);
+        abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER && auth()->user()->canWorkRoom(), 403);
     }
 
     public function render(): View

@@ -6,7 +6,7 @@
             <p class="wms-dashboard-subtitle">{{ $this->getSubheading() }}</p>
         </div>
         <div class="kent-dashboard-actions">
-            <div class="wms-dashboard-period" role="group" aria-label="Periode dashboard">{{ $this->filtersForm }}</div>
+            <x-filament::button tag="a" :href="\App\Filament\Pages\LaporanGrafik::getUrl()" color="gray" icon="heroicon-o-chart-bar" wire:navigate>Lihat grafik</x-filament::button>
             <div class="kent-dashboard-links">
                 @if (\App\Filament\Resources\InboundOrderResource::canCreate())
                     <x-filament::button tag="a" :href="\App\Filament\Pages\InboundWork::getUrl()" icon="heroicon-o-plus" wire:navigate>Buat inbound</x-filament::button>
@@ -27,7 +27,7 @@
         @php($widgets = array_values(array_intersect($widgets, $visibleWidgets)))
 
         @if ($widgets)
-            <div class="wms-dashboard-section wms-dashboard-{{ $group }}" wire:key="dashboard-section-{{ $group }}">
+            <div @if($group === 'alerts') id="home-warnings" @endif class="wms-dashboard-section wms-dashboard-{{ $group }}" wire:key="dashboard-section-{{ $group }}">
                 <x-filament-widgets::widgets
                     :columns="$group === 'inventory' ? ['default' => 1, 'md' => 2, 'xl' => 3] : ($group === 'operations' ? $this->getColumns() : 1)"
                     :data="$widgetData"

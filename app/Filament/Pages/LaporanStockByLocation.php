@@ -111,6 +111,7 @@ class LaporanStockByLocation extends Page implements HasTable
                     LaporanOkupansi::getRouteName(),
                     LaporanMovementLog::getRouteName(),
                     LaporanPiutang::getRouteName(),
+                    LaporanGrafik::getRouteName(),
                 ))
                 ->badge(static::getNavigationBadge(), color: static::getNavigationBadgeColor())
                 ->badgeTooltip(static::getNavigationBadgeTooltip())
@@ -120,6 +121,11 @@ class LaporanStockByLocation extends Page implements HasTable
     }
 
     /** Cage yang dianggap "di lokasi" untuk laporan ini — bukan PENDING (belum ditaruh) atau OUT (sudah keluar). */
+    public function mount(): void
+    {
+        $this->reportPeriod = 'all';
+    }
+
     public static function reportQuery(): Builder
     {
         return Cage::query()

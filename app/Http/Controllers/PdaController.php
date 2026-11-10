@@ -64,6 +64,7 @@ class PdaController extends Controller
         }
         abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER, 403);
         abort_unless(in_array($menu, ['putaway', 'move'], true), 404);
+        abort_unless(auth()->user()->canWorkRoom(), 403);
 
         return response()->view('pda.workspace-forklift', ['onlineMenu' => $menu])->header('Cache-Control', 'no-store');
     }
@@ -144,7 +145,7 @@ class PdaController extends Controller
                     'report-claim' => $service->claim($pick, $request->user(), $data['device_id'], true),
                     'sync' => $service->synchronize($pick, $request->user(), $request->validate([
                         'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
-                        'operation' => 'sometimes|in:dock_exit', 'barcode' => 'sometimes|string|max:255',
+                        'operation' => 'sometimes|in:dock_exit,room_prepare', 'barcode' => 'sometimes|string|max:255',
                         'quantity' => 'required|numeric|min:0.01|decimal:0,2', 'unit' => 'sometimes|in:dus,kg', 'gross_remaining' => 'nullable|numeric|min:0',
                         'occurred_at' => 'required|date',
                     ])),
@@ -171,9 +172,14 @@ class PdaController extends Controller
                 'wrong-cage' => 'Barcode cage tidak cocok dengan tugas loading dock.',
                 'legacy-exit-pending' => 'Cage masih memiliki transaksi lama yang belum keluar. Hubungi Admin untuk rekonsiliasi.',
                 'legacy-task' => 'Tugas lama menggunakan alur sebelumnya. Perbarui daftar tugas.',
-                'stock-inaccessible' => 'Cage tertutup cage lain. Periksa kondisi fisik bersama Supervisor.',
+                'stock-inaccessible' => 'Cage terhalang tumpukan atau petak depan. Periksa kondisi fisik bersama Supervisor.',
                 'stock-not-pickable', 'stock-expired' => 'Kondisi atau expiry cage sudah tidak memenuhi syarat. Hubungi Supervisor.',
-                'invalid-quantity', 'invalid-weight', 'remaining-weight-zero', 'remaining-weight-not-reduced' => 'Jumlah atau hasil timbang ulang tidak valid. Hubungi Supervisor.',
+                'invalid-quantity' => 'Jumlah aktual tidak valid atau melebihi saldo yang dapat diambil. Periksa jumlah dan alokasi tugas.',
+                'invalid-weight' => 'Berat kotor sisa harus lebih besar dari tare dan lebih kecil dari berat kotor awal. Periksa hasil timbang.',
+                'remaining-weight-zero' => 'Masih ada dus tersisa, tetapi berat bersih sisa nol. Periksa jumlah dus dan hasil timbang.',
+                'remaining-weight-not-reduced' => 'Berat sisa belum berkurang. Periksa hasil timbang setelah barang diambil.',
+                'stock-busy' => 'Stok sedang diproses operator lain. Tunggu sebentar lalu sinkronkan kembali.',
+                'already-picked' => 'Tugas sudah diproses. Perbarui daftar dan periksa antrean sebelum mengambil ulang.',
                 default => 'Data stok berubah atau sedang diproses. Antrean tetap disimpan; hubungi Supervisor atau coba sinkronkan lagi.',
             }, 409);
         }

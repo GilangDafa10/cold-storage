@@ -55,10 +55,19 @@ class AttentionWidget extends Widget
     }
 
     #[Computed]
+    public function incompleteSkuSummary(): array
+    {
+        abort_unless(static::canView(), 403);
+        $query = Cage::whereHas('product', fn ($q) => $q->where('is_temporary', true))->whereIn('status', ['PENDING', 'STORED', 'PARTIAL']);
+
+        return ['total' => (clone $query)->count(), 'cages' => $query->with(['cageAsset', 'customer'])->orderBy('id')->limit(5)->get()];
+    }
+
+    #[Computed]
     public function forkliftAttention(): array
     {
         abort_unless(static::canView(), 403);
-        $pending = Pick::whereNull('picked_at')->whereHas('outboundOrder', fn ($query) => $query->where('status', 'proses'));
+        $pending = Pick::whereNull('gateout_at')->whereHas('outboundOrder', fn ($query) => $query->where('status', 'proses'));
         $openIssue = fn ($query) => $query->whereNull('resolved_at');
         $attention = (clone $pending)->where(fn ($query) => $query->whereNotNull('pda_device_id')->orWhereHas('issues', $openIssue));
 
@@ -97,6 +106,12 @@ class AttentionWidget extends Widget
 
     public function mount(): void
     {
+        $this->refreshSnapshot();
+    }
+
+    public function refreshSnapshot(): void
+    {
+        abort_unless(static::canView(), 403);
         $this->invoiceExitReviews = app(PendingGateOutService::class)->outstandingReviews()->with(['cage.cageAsset', 'outboundOrder'])->orderBy('gateout_recorded_at')->limit(3)->get();
         $this->expiredCages = Cage::expiredStock()
             ->with(['customer', 'product', 'cageAsset'])

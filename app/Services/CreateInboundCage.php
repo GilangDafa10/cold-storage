@@ -8,6 +8,7 @@ use App\Models\CageAsset;
 use App\Models\InboundOrder;
 use App\Models\Product;
 use App\Models\StockMovement;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -24,14 +25,21 @@ class CreateInboundCage
      */
     public function handle(InboundOrder $order, array $data): Cage
     {
+        $data['lot_no'] = filled($data['lot_no'] ?? null) ? trim($data['lot_no'])
+            : substr(trim((string) $order->container_no) ?: $order->no, 0, 240).'-'.today()->format('Ymd');
         Validator::make($data, [
             'jumlah_dus' => ['nullable', 'integer', 'min:1'],
             'gross_kg' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
             'tare_kg' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
+            'weight_variance_reason' => ['nullable', 'string', 'max:1000'],
             'lot_no' => ['required', 'string', 'max:255'],
             'expiry_date' => ['nullable', 'date'],
             'stock_status' => ['sometimes', 'in:Normal,Hold,Damaged'],
         ])->validate();
+        if (filled($data['expiry_date'] ?? null) && Carbon::parse($data['expiry_date'])->startOfDay()->lt(today())
+            && ($data['stock_status'] ?? 'Normal') === 'Normal') {
+            $data['stock_status'] = 'Hold';
+        }
         $data['jumlah_dus'] = filled($data['jumlah_dus'] ?? null) ? (int) $data['jumlah_dus'] : null;
         $order->loadMissing('customer');
         $product = Product::findOrFail($data['product_id']);
@@ -72,18 +80,14 @@ class CreateInboundCage
             ]);
         }
 
-        if ($tareOverridden && mb_strlen($reason) < 5) {
-            throw ValidationException::withMessages([
-                'tare_alasan' => 'Alasan ubah tare wajib diisi (minimal 5 karakter).',
-            ]);
-        }
-
         $netKg = $this->tareCalculator->netWeight((float) $data['gross_kg'], $tare);
         if ($netKg <= 0) {
             throw ValidationException::withMessages(['gross_kg' => 'Berat bersih harus lebih dari 0 kg pada presisi 0,01 kg.']);
         }
 
-        return DB::transaction(function () use ($order, $product, $asset, $data, $tare, $tareOverridden, $reason, $netKg): Cage {
+        $weightCheck = app(InboundWeightCheckService::class)->validate($product, $data['jumlah_dus'], $netKg, $data['weight_variance_reason'] ?? null);
+
+        return DB::transaction(function () use ($order, $product, $asset, $data, $tare, $tareOverridden, $reason, $netKg, $defaultTare, $weightCheck): Cage {
             $lockedAsset = CageAsset::query()->whereKey($asset->id)->lockForUpdate()->firstOrFail();
 
             if ($message = $this->cageLookup->canBeFilled($lockedAsset)) {
@@ -102,8 +106,9 @@ class CreateInboundCage
                 'pallet_type_id' => $lockedAsset->pallet_type_id,
                 'pricing_type_id' => $data['pricing_type_id'] ?? null,
                 'gross_kg' => $data['gross_kg'],
+                'inbound_weight_variance_reason' => $weightCheck['outside'] ? trim($data['weight_variance_reason']) : null,
                 'tare_kg' => $tare,
-                'tare_alasan' => $tareOverridden ? $reason : null,
+                'tare_alasan' => $tareOverridden && filled($reason) ? $reason : null,
                 'net_kg' => $netKg,
                 'lot_no' => $data['lot_no'],
                 'expiry_date' => $data['expiry_date'] ?? null,
@@ -125,6 +130,15 @@ class CreateInboundCage
 
             $order->syncStatusFromCages();
             ActivityLogger::record('inbound.buat_cage', 'cages', $cage->id);
+            if ($weightCheck['outside']) {
+                ActivityLogger::record('inbound.selisih_berat', 'cages', $cage->id, [
+                    'actual_kg_per_carton' => $weightCheck['actual'], 'reference_kg_per_carton' => $weightCheck['reference'],
+                    'tolerance_percent' => $weightCheck['tolerance'], 'reason' => trim($data['weight_variance_reason']),
+                ]);
+            }
+            if ($tareOverridden) {
+                ActivityLogger::record('inbound.ubah_tare', 'cages', $cage->id, ['before_kg' => $defaultTare, 'after_kg' => $tare]);
+            }
 
             return $cage;
         });

@@ -5,13 +5,10 @@ namespace Tests\Feature;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\ActivityTimelineWidget;
 use App\Filament\Widgets\AttentionWidget;
-use App\Filament\Widgets\CageStatusChartWidget;
-use App\Filament\Widgets\GoodsFlowChartWidget;
+use App\Filament\Widgets\HomeOperationalWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
 use App\Filament\Widgets\PendingGateOutAlertWidget;
 use App\Filament\Widgets\StockByCustomerWidget;
-use App\Filament\Widgets\WarehouseActivityChartWidget;
-use App\Filament\Widgets\WarehouseSummaryWidget;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Filament\Widgets\AccountWidget;
@@ -69,12 +66,8 @@ class AdminDashboardWidgetsTest extends TestCase
 
         $this->assertSame([
             PendingGateOutAlertWidget::class,
-            OperationalOverviewWidget::class,
+            HomeOperationalWidget::class,
             AttentionWidget::class,
-            WarehouseActivityChartWidget::class,
-            WarehouseSummaryWidget::class,
-            CageStatusChartWidget::class,
-            GoodsFlowChartWidget::class,
             ActivityTimelineWidget::class,
         ], $widgets);
     }
@@ -103,16 +96,16 @@ class AdminDashboardWidgetsTest extends TestCase
         }
     }
 
-    public function test_home_follows_the_approved_six_card_and_paired_chart_layout(): void
+    public function test_home_shows_current_operations_and_moves_charts_to_reports(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
         $dashboard = new Dashboard;
         $widgets = $dashboard->getWidgets();
 
-        $this->assertCount(8, $widgets);
+        $this->assertCount(4, $widgets);
         $this->assertSame($widgets, array_values(array_unique($widgets)));
         $this->assertSame(
-            ['alerts', 'summary', 'attention', 'operations', 'inventory'],
+            ['alerts', 'summary', 'attention', 'activity'],
             array_keys($dashboard->getWidgetGroups()),
         );
         $this->assertSame(['default' => 1, 'lg' => 2], $dashboard->getColumns());
@@ -120,8 +113,7 @@ class AdminDashboardWidgetsTest extends TestCase
         $this->get('/cold-storage/admin/home')->assertOk()->assertSeeInOrder([
             'wms-dashboard-summary',
             'wms-dashboard-attention',
-            'wms-dashboard-operations',
-            'wms-dashboard-inventory',
+            'wms-dashboard-activity',
         ], false);
     }
 }

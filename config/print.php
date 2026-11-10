@@ -54,6 +54,13 @@ return [
         'margin_mm' => (float) env('PRINT_LABEL_MARGIN_MM', 3),
     ],
 
+    // Label isi cage sesuai brief Kent: label permanen aset tetap memakai print.label.
+    'inbound_label' => [
+        'width_mm' => 100,
+        'height_mm' => 150,
+        'margin_mm' => 3,
+    ],
+
     // Revisi P3-8: label barcode lokasi rak. Config TERPISAH dari 'label'
     // (stiker cage) supaya ukuran stiker rak bisa diganti tanpa
     // memengaruhi label cage. Default sementara sama dengan stiker cage

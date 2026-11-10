@@ -217,16 +217,17 @@ class RoomMap extends HTMLElement {
         if (!location) this.locationFocused = false;
         this.selected = location || null;
         this.q('[data-detail-title]').replaceChildren(location ? locationCodeNode(location.code) : document.createTextNode('Pilih titik lantai'));
-        this.q('[data-detail-help]').textContent = location ? `${roomLabel(location.room)}${mapped(location) ? ` · Baris ${String(location.row).padStart(2,'0')} · Kolom ${String(location.column).padStart(2,'0')}` : ' · Belum dipetakan'}` : 'Klik kode atau petak lokasi pada peta untuk melihat detail cage.';
+        this.q('[data-detail-help]').textContent = location ? `${roomLabel(location.room)}${mapped(location) ? ` · Baris ${String(location.row).padStart(2,'0')} · Kolom ${String(location.column).padStart(2,'0')}` : ' · Belum dipetakan'}${location.location_type ? ` · ${location.location_type}` : ''}${location.storage_zone ? ` · ${location.storage_zone}` : ''}${location.assigned_customer ? ` · Khusus ${location.assigned_customer}` : ''}` : 'Klik kode atau petak lokasi pada peta untuk melihat detail cage.';
         this.q('[data-detail-content]').hidden = !location;
         if (location) {
             this.q('[data-detail-tone]').textContent = LABELS[location.tone]; this.q('[data-detail-tone]').dataset.tone = location.tone;
             this.q('[data-detail-count]').textContent = `${location.count} / ${location.capacity ?? '∞'} cage`;
             const stack = this.q('[data-stack]'); stack.replaceChildren();
-            for (const level of [...location.levels].sort((a,b) => b-a).slice(0,12)) {
+            for (const level of [...location.levels].sort((a,b) => b-a)) {
                 const cage = location.cages?.find(cage => cage.level === level);
                 const tile = node(cage ? 'button' : 'div', `Level ${level}`, 'wms-room-stack-tile'); tile.dataset.tone = location.tone; tile.style.setProperty('--level-color', levelColor(level));
                 if (cage) {
+                    tile.replaceChildren(node('strong', `Level ${level} · ${cage.code || '—'}`), node('span', cage.customer || 'Customer belum tercatat'), node('span', `SKU ${cage.sku || '—'}`));
                     tile.type = 'button';
                     tile.dataset.cageId = cage.id;
                     tile.setAttribute('aria-pressed', String(cage.id === this.selectedCageId));

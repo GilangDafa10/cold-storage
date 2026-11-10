@@ -54,7 +54,7 @@ class OutboundTrendChartWidget extends ChartWidget
 
     public function getDescription(): string
     {
-        return 'Outbound order dibuat dibanding pengambilan yang sudah dikonfirmasi.';
+        return 'Outbound order dibuat dibanding barang yang sudah dikonfirmasi keluar.';
     }
 
     protected function getType(): string
@@ -70,7 +70,7 @@ class OutboundTrendChartWidget extends ChartWidget
         return [
             'labels' => $this->bucketLabels(),
             'orders' => $this->bucketCounts(OutboundOrder::query(), 'tanggal'),
-            'picks' => $this->bucketCounts(Pick::query()->whereNotNull('picked_at'), 'picked_at'),
+            'picks' => $this->bucketCounts(Pick::exited(), 'gateout_at'),
         ];
     }
 
@@ -89,7 +89,7 @@ class OutboundTrendChartWidget extends ChartWidget
                     'maxBarThickness' => 28,
                 ],
                 [
-                    'label' => 'Pengambilan Selesai',
+                    'label' => 'Barang Keluar',
                     'data' => $series['picks'],
                     'backgroundColor' => 'rgba(16, 185, 129, 0.85)',
                     'borderColor' => '#10B981',

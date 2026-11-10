@@ -20,37 +20,46 @@ class FloorLocationService
         return max((int) $cages->max('stack_position'), $cages->count()) + 1;
     }
 
-    public function place(int $cageId, int $locationId, User $user, ?string $reason = null): Cage
+    public function place(int $cageId, int $locationId, User $user, ?string $reason = null, ?string $claimToken = null): Cage
     {
-        abort_unless($user->role->canScanPutaway(), 403);
+        abort_unless($user->canWorkRoom(), 403);
         $context = Cage::findOrFail($cageId);
         $customerId = $context->customer_id;
 
-        return app(StockReservationService::class)->run($customerId, function () use ($cageId, $locationId, $reason, $context) {
-            $locations = Location::whereIn('id', array_filter([$locationId, $context->planned_location_id]))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        return app(StockReservationService::class)->run($customerId, function () use ($cageId, $locationId, $reason, $context, $user, $claimToken) {
+            $locations = app(FloorLaneService::class)->lockLocations([$locationId, $context->planned_location_id]);
             $location = $locations->get($locationId);
             if (! $location) {
                 throw new \RuntimeException('location-full');
             }
             $cage = Cage::whereKey($cageId)->lockForUpdate()->firstOrFail();
-            if ($cage->status !== CageStatus::PENDING) {
+            if ($cage->putaway_claim_token && ((int) $cage->putaway_user_id !== $user->id || $cage->putaway_claim_token !== $claimToken)) {
+                throw new \RuntimeException('putaway-claimed');
+            }
+            if ($cage->status !== CageStatus::PENDING && ! ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at)) {
                 throw new \RuntimeException('already-processed');
             }
+            app(FloorLaneService::class)->assertDestination($location, $cage, 'scannedLocationId', physical: true);
             if (! $location->canReceive($cage->id)) {
                 throw new \RuntimeException('location-full');
             }
-            if ($cage->planned_location_id && $cage->planned_location_id !== $location->id) {
+            if (! $location->allowsCustomer((int) $cage->customer_id)) {
+                throw ValidationException::withMessages(['scannedLocationId' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
+            }
+            $mixing = $location->mixingWarning($cage);
+            if ($mixing || ($cage->planned_location_id && $cage->planned_location_id !== $location->id)) {
                 validator(['reason' => $reason], ['reason' => ['required', 'string', 'min:5', 'max:1000']], [
-                    'reason.required' => 'Isi alasan jika lokasi aktual berbeda dari label.',
+                    'reason.required' => $mixing ?? 'Isi alasan jika lokasi aktual berbeda dari label.',
                 ])->validate();
             }
-            $cage->update(['status' => CageStatus::STORED, 'location_id' => $location->id, 'stack_position' => $this->nextPosition($location), 'placed_at' => now()]);
+            $cage->update(['status' => $cage->return_pending_at ? CageStatus::PARTIAL : CageStatus::STORED, 'return_pending_at' => null, 'putaway_user_id' => null, 'putaway_claim_token' => null, 'putaway_claimed_at' => null, 'location_id' => $location->id, 'stack_position' => $this->nextPosition($location), 'placed_at' => now()]);
             app(CageCodeGenerator::class)->assign($cage);
             $cage->inboundOrder?->syncStatusFromCages();
             ActivityLogger::record('putaway.scan', 'cages', $cage->id, [
                 'cage_code' => $cage->cage_id,
                 'location_code' => $location->kode,
                 'reason' => $reason,
+                'mixed_storage' => $mixing !== null,
             ]);
 
             return $cage->fresh();
@@ -80,25 +89,32 @@ class FloorLocationService
 
     public function move(Cage $context, Location $destination, User $user, string $reason, ?int $expectedLocationId = null): CageLocationMovement
     {
-        abort_unless($user->role->canScanPutaway(), 403);
+        abort_unless($user->canWorkRoom(), 403);
         if (mb_strlen(trim($reason)) < 5 || mb_strlen($reason) > 1000) {
             throw ValidationException::withMessages(['reason' => 'Isi alasan perpindahan minimal 5 dan maksimal 1000 karakter.']);
         }
         $expectedLocationId ??= $context->location_id;
 
         return app(StockReservationService::class)->run($context->customer_id, function () use ($context, $destination, $user, $reason, $expectedLocationId) {
-            $locations = Location::whereIn('id', [$context->location_id, $destination->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $locations = app(FloorLaneService::class)->lockLocations([$context->location_id, $destination->id]);
             $cage = Cage::whereKey($context->id)->lockForUpdate()->firstOrFail();
             $to = $locations->get($destination->id);
             if ($cage->location_id !== $expectedLocationId || ! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)) {
                 throw ValidationException::withMessages(['cageId' => 'Lokasi/status cage berubah. Muat ulang dan pilih cage kembali.']);
             }
+            if ($to) {
+                app(FloorLaneService::class)->assertDestination($to, $cage, 'destinationId', physical: true);
+            }
             if (! $to || $to->id === $cage->location_id || $to->kolom === null || ! $to->canReceive()) {
                 throw ValidationException::withMessages(['destinationId' => 'Tujuan harus sudah dipetakan, berbeda, dapat digunakan dan belum penuh.']);
             }
+            if (! $to->allowsCustomer((int) $cage->customer_id)) {
+                throw ValidationException::withMessages(['destinationId' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
+            }
+            $mixing = $to->mixingWarning($cage);
             $access = app(StackAccessibilityService::class);
-            if (! $access->isTop($cage, $access->buildStacks(collect([$cage])))) {
-                throw ValidationException::withMessages(['cageId' => 'Cage masih tertutup cage lain. Pindahkan cage paling atas terlebih dahulu.']);
+            if (! $access->isAccessible($cage, $access->buildStacks(collect([$cage])))) {
+                throw ValidationException::withMessages(['cageId' => 'Cage masih terhalang tumpukan atau petak depan. Kosongkan jalur dan pindahkan cage penghalang terlebih dahulu.']);
             }
             if (Pick::where('cage_id', $cage->id)->whereNull('picked_at')->exists()) {
                 throw ValidationException::withMessages(['cageId' => 'Cage sedang dialokasikan untuk pengambilan. Selesaikan atau batalkan alokasi terlebih dahulu.']);
@@ -106,7 +122,7 @@ class FloorLocationService
             $position = $this->nextPosition($to);
             $movement = CageLocationMovement::create(['cage_id' => $cage->id, 'from_location_id' => $cage->location_id, 'to_location_id' => $to->id, 'from_position' => $cage->stack_position, 'to_position' => $position, 'user_id' => $user->id, 'reason' => trim($reason)]);
             $cage->update(['location_id' => $to->id, 'stack_position' => $position, 'placed_at' => now()]);
-            ActivityLogger::record('location.move', 'cage_location_movements', $movement->id);
+            ActivityLogger::record('location.move', 'cage_location_movements', $movement->id, ['mixed_storage' => $mixing !== null, 'reason' => trim($reason)]);
 
             return $movement;
         });

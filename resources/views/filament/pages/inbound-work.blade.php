@@ -2,6 +2,17 @@
     @vite('resources/js/inbound-work.js')
     <x-inbound-tabs active="work" />
     <inbound-work class="wms-inbound-work" data-component-id="{{ $this->getId() }}">
+        @if($this->incompleteSkuCages->isNotEmpty())
+            <section class="wms-outbound-notice" aria-label="SKU perlu dilengkapi">
+                <strong>{{ $this->incompleteSkuCages->count() }} cage belum diketahui SKU-nya</strong>
+                <p>Lengkapi SKU sebelum dialokasikan ke outbound.</p>
+                @foreach($this->incompleteSkuCages->take(10) as $unknownCage)
+                    <p>{{ $unknownCage->cage_id }} · {{ $unknownCage->customer?->nama }}
+                        <x-filament::button type="button" size="sm" color="gray" wire:click="mountAction('completeSku', {cage: {{ $unknownCage->id }}})">Lengkapi SKU</x-filament::button>
+                    </p>
+                @endforeach
+            </section>
+        @endif
         @if($orderId)
             <div class="wms-inbound-work-heading"><span>{{ $this->currentOrder?->no }}</span><x-filament::button color="gray" outlined wire:click="newReceipt">Penerimaan baru</x-filament::button></div>
         @endif
@@ -12,6 +23,7 @@
                 <p>Koreksi hanya lot, expiry, dan kondisi stok. Data stok serta identitas cage mengikuti transaksi asal.</p>
                 <div class="wms-correction-actions">
                     {{ $this->correctCageAction }}
+                    {{ $this->releasePutawayAction }}
                     {{ $this->deletePendingCageAction }}
                     <a href="{{ \App\Filament\Pages\InboundData::getUrl(['cage' => $selectedCage->id]) }}" wire:navigate>Data siklus ini →</a>
                 </div>

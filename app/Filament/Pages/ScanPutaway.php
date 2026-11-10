@@ -6,11 +6,15 @@ use App\CageStatus;
 use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\Location;
+use App\Models\Setting;
 use App\Services\CageLookupService;
 use App\Services\FloorLocationService;
 use App\Services\LocationSuggestionService;
+use App\Services\StockReservationService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 
@@ -51,7 +55,50 @@ class ScanPutaway extends Page
      */
     public static function canAccess(): bool
     {
-        return auth()->user()?->role?->canScanPutaway() ?? false;
+        return auth()->user()?->canWorkRoom() ?? false;
+    }
+
+    #[Locked]
+    public ?string $putawayToken = null;
+
+    public function mount(): void
+    {
+        if (auth()->user()?->forklift_zone === 'room') {
+            $this->putawayToken = session('putaway_device_token');
+            if (! $this->putawayToken) {
+                $this->putawayToken = (string) Str::uuid();
+                session(['putaway_device_token' => $this->putawayToken]);
+            }
+            $this->claimNext();
+        }
+    }
+
+    public function claimNext(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if ($this->step !== 'cage') {
+            return;
+        }
+        unset($this->pendingCages);
+        $next = $this->pendingCages->first(fn ($row) => ! $row['cage']->putaway_claim_token
+            || ($row['cage']->putaway_claim_token === $this->putawayToken && (int) $row['cage']->putaway_user_id === auth()->id()));
+        if ($next) {
+            $this->selectCage($next['cage']->cage_id);
+        }
+    }
+
+    public function finishSuggested(string $code): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if ($this->step === 'cage') {
+            $this->selectCage($code);
+        }
+        if ($this->scannedCage?->cage_id !== $code || $this->step !== 'confirm' || $this->scannedLocationId !== $this->suggestedLocationId) {
+            $this->feedback('error', 'Periksa lokasi tujuan sebelum menyelesaikan peletakan.');
+
+            return;
+        }
+        $this->savePutaway();
     }
 
     public function getSubheading(): string
@@ -71,6 +118,7 @@ class ScanPutaway extends Page
         'lokasi_penuh' => 'Lokasi penuh',
         'rusak' => 'Rusak',
         'lainnya' => 'Lainnya',
+        'campur_disetujui' => 'Pencampuran customer/SKU disetujui',
     ];
 
     /** cage | location | confirm */
@@ -118,10 +166,9 @@ class ScanPutaway extends Page
     #[Computed]
     public function pendingCages(): Collection
     {
-        return Cage::where('status', CageStatus::PENDING)
-            ->with(['product', 'customer', 'plannedLocation'])
-            ->orderBy('tgl_masuk')
-            ->limit(20)
+        return Cage::where(fn ($q) => $q->where('status', CageStatus::PENDING)->orWhereNotNull('return_pending_at'))
+            ->with(['product', 'customer', 'plannedLocation', 'putawayUser'])
+            ->orderByRaw('COALESCE(return_pending_at, created_at)')->orderBy('id')
             ->get()
             ->map(function (Cage $cage) {
                 $suggestion = app(LocationSuggestionService::class)->suggest($cage);
@@ -131,6 +178,12 @@ class ScanPutaway extends Page
                     'suggested' => $suggestion,
                 ];
             });
+    }
+
+    #[Computed]
+    public function transitWarningMinutes(): int
+    {
+        return Setting::transitWarningMinutes();
     }
 
     #[Computed]
@@ -158,7 +211,7 @@ class ScanPutaway extends Page
 
         $locations = app(LocationSuggestionService::class)->availableLocations($this->kamarFilter, $this->scannedCageId);
 
-        return $locations->sortBy(fn (Location $l) => $l->id === $this->suggestedLocationId ? 0 : 1)->values();
+        return $locations->filter(fn (Location $l) => ! $this->scannedCage || $l->allowsCustomer((int) $this->scannedCage->customer_id))->sortBy(fn (Location $l) => $l->id === $this->suggestedLocationId ? 0 : 1)->values();
     }
 
     #[Computed]
@@ -208,6 +261,11 @@ class ScanPutaway extends Page
     public function selectCage(string $value): void
     {
         abort_unless(static::canAccess(), 403);
+        if ($this->scannedCageId && $this->scannedCage?->cage_id !== trim($value)) {
+            $this->feedback('error', 'Selesaikan atau batalkan peletakan aktif terlebih dahulu.');
+
+            return;
+        }
         $this->resetFlow();
         $this->handleCageScan(trim($value));
     }
@@ -215,7 +273,12 @@ class ScanPutaway extends Page
     public function restartPutaway(): void
     {
         abort_unless(static::canAccess(), 403);
+        if ($this->scannedCageId && $this->putawayToken) {
+            Cage::whereKey($this->scannedCageId)->where('putaway_user_id', auth()->id())->where('putaway_claim_token', $this->putawayToken)
+                ->update(['putaway_user_id' => null, 'putaway_claim_token' => null, 'putaway_claimed_at' => null]);
+        }
         $this->resetFlow();
+        unset($this->pendingCages);
     }
 
     public function scan(string $value): void
@@ -246,12 +309,33 @@ class ScanPutaway extends Page
             return;
         }
 
-        if ($cage->status !== CageStatus::PENDING) {
+        if ($cage->status !== CageStatus::PENDING && ! ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at)) {
             $this->feedback('error', "Peletakan cage {$cage->cage_id} sudah dikonfirmasi (status: {$cage->status->label()}).");
 
             return;
         }
 
+        if (auth()->user()->forklift_zone === 'room') {
+            $this->putawayToken ??= session('putaway_device_token') ?: (string) Str::uuid();
+            session(['putaway_device_token' => $this->putawayToken]);
+            $claimed = app(StockReservationService::class)->run($cage->customer_id, function () use ($cage) {
+                $locked = Cage::lockForUpdate()->findOrFail($cage->id);
+                if ($locked->status !== CageStatus::PENDING && ! ($locked->status === CageStatus::PARTIAL && $locked->return_pending_at)) {
+                    return false;
+                }
+                if ($locked->putaway_claim_token && ($locked->putaway_claim_token !== $this->putawayToken || (int) $locked->putaway_user_id !== auth()->id())) {
+                    return false;
+                }
+                $locked->update(['putaway_user_id' => auth()->id(), 'putaway_claim_token' => $this->putawayToken, 'putaway_claimed_at' => now()]);
+
+                return true;
+            });
+            if (! $claimed) {
+                $this->feedback('error', 'Peletakan sedang dipegang operator/PDA lain. Pilih cage lain.');
+
+                return;
+            }
+        }
         $suggestion = app(LocationSuggestionService::class)->suggest($cage);
 
         $this->scannedCageId = $cage->id;
@@ -260,7 +344,7 @@ class ScanPutaway extends Page
         unset($this->availableLocations);
         $this->step = 'location';
 
-        if ($cage->planned_location_id && $suggestion && $suggestion->canReceive($cage->id)) {
+        if ($cage->planned_location_id && $suggestion && $suggestion->id === $cage->planned_location_id && $suggestion->canReceive($cage->id)) {
             $this->scannedLocationId = $suggestion->id;
             $this->step = 'confirm';
             $this->feedback('success', 'Lokasi pada label: '.$suggestion->kode.'. Jika sesuai, tekan OK.');
@@ -298,12 +382,31 @@ class ScanPutaway extends Page
             return;
         }
 
+        if ($this->scannedCage && ! $location->allowsCustomer((int) $this->scannedCage->customer_id)) {
+            $this->feedback('error', 'Lokasi ini khusus customer lain. Pilih petak lain.');
+
+            return;
+        }
         $this->scannedLocationId = $location->id;
 
         $this->reason = null;
         $this->kamarFilter = $location->chamber;
         $this->step = 'confirm';
         $this->feedback('idle', 'Periksa cage dan lokasi tujuan, lalu tekan Simpan.');
+    }
+
+    #[Computed]
+    public function storageWarning(): ?string
+    {
+        return $this->scannedLocation && $this->scannedCage ? $this->scannedLocation->mixingWarning($this->scannedCage) : null;
+    }
+
+    #[Computed]
+    public function requiresLocationReason(): bool
+    {
+        $expected = $this->scannedCage?->planned_location_id ?? $this->suggestedLocationId;
+
+        return $this->scannedLocationId !== $expected || $this->storageWarning !== null;
     }
 
     public function savePutaway(): void
@@ -313,7 +416,7 @@ class ScanPutaway extends Page
             return;
         }
 
-        $different = $this->scannedLocationId !== $this->suggestedLocationId;
+        $different = $this->requiresLocationReason;
         if ($different && ! array_key_exists((string) $this->reason, self::REASON_LABELS)) {
             $this->feedback('error', 'Alasan perubahan lokasi wajib dipilih sebelum menyimpan.');
 
@@ -341,9 +444,14 @@ class ScanPutaway extends Page
         $locationId = $this->scannedLocationId;
 
         try {
-            $cage = app(FloorLocationService::class)->place($cageId, $locationId, auth()->user(), $reason);
+            $cage = app(FloorLocationService::class)->place($cageId, $locationId, auth()->user(), $reason, $this->putawayToken);
+        } catch (ValidationException $e) {
+            $this->feedback('error', collect($e->errors())->flatten()->first());
+
+            return;
         } catch (\RuntimeException $e) {
             $this->feedback('error', match ($e->getMessage()) {
+                'putaway-claimed' => 'Tugas dipegang operator/PDA lain. Perbarui antrean.',
                 'already-processed' => 'Peletakan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak disimpan ulang.',
                 'location-full' => 'Lokasi sudah penuh oleh proses lain. Pindai atau pilih lokasi lain.',
                 default => 'Gagal mengonfirmasi peletakan, coba lagi.',
@@ -357,13 +465,16 @@ class ScanPutaway extends Page
 
         $this->feedback('success', "Peletakan cage {$cage->cage_id} di lokasi {$cage->location->kode} berhasil dikonfirmasi.");
         $this->resetFlow(keepMessage: true);
+        if (auth()->user()->forklift_zone === 'room') {
+            $this->claimNext();
+        }
     }
 
     protected function feedback(string $status, ?string $message): void
     {
         $this->status = $status;
         $this->message = $message;
-        $this->dispatch('scan-fed-back', status: $status);
+        $this->dispatch('scan-fed-back', status: $status, message: $message);
     }
 
     protected function resetFlow(bool $keepMessage = false): void

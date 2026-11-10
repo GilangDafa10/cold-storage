@@ -23,6 +23,7 @@ class Product extends Model
     }
 
     protected $fillable = [
+        'is_temporary',
         'customer_id',
         'kode',
         'deskripsi',
@@ -37,6 +38,7 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'is_temporary' => 'boolean',
             'berat_per_dus' => 'decimal:2',
             'pallet_denomination' => 'integer',
             'fifo_mode' => FifoMode::class,

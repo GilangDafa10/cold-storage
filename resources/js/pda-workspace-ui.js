@@ -1,5 +1,6 @@
 import '../css/pda-workspace.css';
 import { initRoomMap } from './pda-room-map.js';
+import { createPdaErrorFeedback, operationalErrorMessage, watchOnlineFormErrors } from './pda-feedback.js';
 import { BrowserMultiFormatReader } from '@zxing/library';
 
 const el = (tag, text, className) => {
@@ -10,6 +11,14 @@ const el = (tag, text, className) => {
 };
 export function init(root) {
     const $ = id => root.querySelector('#'+id);
+    const errorFeedback = createPdaErrorFeedback(root);
+    watchOnlineFormErrors(root, errorFeedback);
+    const scanFeedback = event => {
+        if(event.detail?.status === 'error' && event.detail?.message) errorFeedback.show(event.detail.message, {repeat:true});
+        else if(event.detail?.status === 'success') errorFeedback.clear();
+    };
+    window.addEventListener('scan-fed-back', scanFeedback);
+
     let handlers = {}, editing = false, filter = 'all', reader = null, cameraGeneration = 0, captureTask = null, partialCapture = false;
     const roomMap = initRoomMap(root);
     let activity = {connected:false, online:navigator.onLine, busy:false, syncing:false, sendingId:null, ready:false};
@@ -215,6 +224,8 @@ export function init(root) {
     return {
         setHandlers(value) { handlers = value; },
         feedback(message, error) {
+            if(error && message) errorFeedback.show(message, {repeat:true});
+            else errorFeedback.clear();
             if (popup === 'profile') {
                 $('pd-profile-notice').hidden = !message;
                 $('pd-profile-notice').textContent = message;
@@ -223,8 +234,7 @@ export function init(root) {
             const inline=error&&!$('capture').hidden;
             $('pda-capture-feedback').hidden=!inline;
             $('pda-capture-feedback').textContent=inline?message:'';
-            if(inline)$('pda-capture-feedback').scrollIntoView({block:'nearest',behavior:'smooth'});
-            return inline;
+            return inline || (error && !!message);
         },
         renderMap(locations) { roomMap.render(locations); },
         state(value) { activity = value; updateActivity(); },
@@ -234,9 +244,14 @@ export function init(root) {
             $('capture-heading').textContent=dock?'Muat & Keluar':'Pengambilan (transaksi lama)';
             $('capture-dock-hint').hidden=!dock;
             $('capture-dock-hint').textContent=Number(task.planned)===Number(task.remaining)?'Scan saat cage dimuat ke truk. Scan penuh langsung mencatat keluar; pilih Ambil sebagian jika jumlahnya berbeda.':'Scan saat dimuat ke truk, lalu isi jumlah aktual dan hasil timbang sisa bila berdus.';
-            $('capture-partial-toggle').hidden=!dock||Number(task.planned)!==Number(task.remaining);
+            $('capture-partial-toggle').hidden=!!task.zoned||!dock||Number(task.planned)!==Number(task.remaining);
             $('capture-partial-toggle').setAttribute('aria-pressed','false');$('capture-partial-toggle').textContent='Ambil sebagian';
             $('dock-inline-confirm').hidden=!dock;$('capture-review').hidden=dock;
+            if(task.zoned){
+                $('capture-dock-hint').hidden=false;
+                $('capture-dock-hint').textContent=task.finalization==='room_prepare'?'Scan cage setelah diambil dari petak dan siap dibawa ke bawah. Stok belum dicatat keluar.':task.weighed?'Scan nomor order saat barang tanpa cage dimuat ke truk.':'Scan cage utuh saat dimuat ke truk. Stok keluar setelah sinkronisasi berhasil.';
+                $('capture-heading').textContent=task.finalization==='room_prepare'?'Ambil dari kamar':'Pemuatan dock';
+            }
             $('capture-quantity-label').textContent = task.unit === 'kg' ? 'Berat aktual keluar (kg)' : 'Jumlah dus aktual';
             $('capture-title').replaceChildren(el('strong',task.code),el('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'+(task.estimated_kg!=null?' · estimasi '+task.estimated_kg+' kg':'')),el('small','Lokasi asal'),el('b',(task.location||'Tanpa lokasi')+' · Level '+(task.level??'—')));
             const shipping = el('dl', undefined, 'pd-shipping-context');
@@ -245,6 +260,7 @@ export function init(root) {
                 row.append(el('dt', label), el('dd', value || 'Belum tersedia'));
                 shipping.append(row);
             }
+            if(task.weighed)shipping.append(el('p','Identitas untuk scan: '+task.scan_code));
             $('capture-title').append(shipping);
             $('capture-remaining').textContent = `Rencana ${task.planned} ${task.unit||'dus'} · Sisa cage ${task.remaining} ${task.unit||'dus'}`;
             showPane('capture', true); showStep(0); updateGross();
@@ -268,6 +284,8 @@ export function init(root) {
             saved.title = savedAt ? savedAt.toLocaleString('id-ID', {timeZone:snapshot.timezone}) : 'Hubungkan untuk menyimpan peta di perangkat ini.';
             const own = tasks.find(task => task.own && !task.block_reason), available = tasks.find(task => !task.claimed && !task.block_reason), featured = own || available;
             $('task-count').textContent = tasks.length+' tugas';
+            const homeHeading=root.querySelector('.pd-title h1');
+            if(homeHeading)homeHeading.textContent=snapshot?.forklift_zone==='dock'?'Siap memuat barang?':'Siap ambil tugas?';
             const empty = !!snapshot && !tasks.length;
             $('home-task-hero').hidden = empty;
             $('home-empty').hidden = !empty;
@@ -289,7 +307,7 @@ export function init(root) {
                 const heading=el('div',undefined,'pd-event-heading');heading.append(el('h3',item.code),el('span','Menunggu dikirim','pd-event-status'));
                 card.append(heading,el('p',item.event.kind==='issue'?'Laporan kendala · '+item.event.reason:(item.event.operation==='dock_exit'?'Muat & keluar · ':'Pengambilan lama · ')+item.event.quantity+' '+(item.event.unit||'dus')));
                 card.append(el('p',new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}),'pd-event-time'));
-                if(item.error)card.append(el('p',item.error,'error'));
+                if(item.error)card.append(el('p',operationalErrorMessage(item.error),'error'));
                 $('events').append(card);
             }
             if(!events.length) {

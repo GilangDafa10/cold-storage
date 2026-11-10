@@ -66,6 +66,8 @@ class Setting extends Model
     protected $fillable = [
         'company_name',
         'gateout_warning_minutes',
+        'transit_warning_minutes',
+        'inbound_weight_tolerance_percent',
         'company_address',
         'company_npwp',
         'company_phone',
@@ -80,6 +82,7 @@ class Setting extends Model
         'ppn_rate',
         'dpp_numerator',
         'dpp_denominator',
+        'copies_inbound_label',
         'copies_invoice',
         'copies_tanda_terima',
         'copies_surat_jalan',
@@ -95,12 +98,15 @@ class Setting extends Model
         return [
             'margin_top_mm' => 'integer',
             'gateout_warning_minutes' => 'integer',
+            'transit_warning_minutes' => 'integer',
+            'inbound_weight_tolerance_percent' => 'decimal:2',
             'margin_right_mm' => 'integer',
             'margin_bottom_mm' => 'integer',
             'margin_left_mm' => 'integer',
             'ppn_rate' => 'decimal:2',
             'dpp_numerator' => 'integer',
             'dpp_denominator' => 'integer',
+            'copies_inbound_label' => 'integer',
             'copies_invoice' => 'integer',
             'copies_tanda_terima' => 'integer',
             'copies_surat_jalan' => 'integer',
@@ -118,6 +124,16 @@ class Setting extends Model
         // Baris yang baru dibuat belum membawa default kolom DB di memori
         // (ppn_rate dll) -- muat ulang supaya form/perhitungan tidak dapat null.
         return $setting->wasRecentlyCreated ? $setting->fresh() : $setting;
+    }
+
+    public static function inboundLabelCopies(): int
+    {
+        return max(1, min(2, (int) (static::forPrintConfig()?->copies_inbound_label ?? 1)));
+    }
+
+    public static function transitWarningMinutes(): int
+    {
+        return max(1, min(10080, (int) (static::forPrintConfig()?->transit_warning_minutes ?? 30)));
     }
 
     /**

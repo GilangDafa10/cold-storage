@@ -6,6 +6,7 @@ use App\Models\OutboundOrder;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
+use App\UserRole;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -28,7 +29,7 @@ class OutboundDispatchService
         $data['plugin_jam'] = $data['plugin_jam'] ?? 0;
         $data['overtime_jam'] = $data['overtime_jam'] ?? 0;
         foreach ($data['lines'] as $key => $line) {
-            if (! Product::whereKey($line['product_id'])->where('customer_id', $data['customer_id'])->exists()) {
+            if (! Product::whereKey($line['product_id'])->where('customer_id', $data['customer_id'])->where('is_temporary', false)->exists()) {
                 throw ValidationException::withMessages(["lines.{$key}.product_id" => 'SKU harus milik pelanggan yang dipilih.']);
             }
             if ($line['uom'] === 'dus' && (float) $line['qty_diminta'] !== (float) (int) $line['qty_diminta']) {
@@ -75,6 +76,7 @@ class OutboundDispatchService
             Setting::whereKey(Setting::current()->id)->lockForUpdate()->firstOrFail();
             $order = OutboundOrder::create(Arr::only($data, ['customer_id', 'tujuan', 'no_kendaraan', 'plugin_jam', 'overtime_jam']) + [
                 'tanggal' => today(), 'status' => 'draft', 'dock_finalization' => true,
+                'zoned_workflow' => User::where('role', UserRole::FORKLIFT_DRIVER->value)->where('is_active', true)->whereIn('forklift_zone', ['room', 'dock'])->exists(),
                 'dispatch_token' => $token, 'dispatch_payload_hash' => $hash, 'dispatch_user_id' => $user->id,
             ]);
             foreach ($data['lines'] as $line) {

@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\Services\CageCodeGenerator;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Section;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Tabs;
 use Filament\Forms\Components\Tabs\Tab;
 use Filament\Forms\Components\Textarea;
@@ -79,11 +80,11 @@ class Pengaturan extends Page implements HasForms
     {
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
-            'gateout_warning_minutes',
+            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
             'ppn_rate', 'dpp_numerator', 'dpp_denominator',
-            'copies_invoice', 'copies_tanda_terima', 'copies_surat_jalan',
+            'copies_inbound_label', 'copies_invoice', 'copies_tanda_terima', 'copies_surat_jalan',
             'lembar_labels_invoice', 'lembar_labels_tanda_terima', 'lembar_labels_surat_jalan',
             'code_format', 'code_date_format',
         ]));
@@ -183,6 +184,14 @@ class Pengaturan extends Page implements HasForms
                                         TextInput::make('margin_left_mm')->label('Kiri')->numeric()->minValue(0)->suffix('mm')->placeholder((string) config('print.margin.left')),
                                     ])->columns(['default' => 2, 'md' => 4]),
 
+                                Section::make('Label Thermal Cage')
+                                    ->description('Label isi cage berukuran 100 × 150 mm.')
+                                    ->schema([
+                                        Select::make('copies_inbound_label')->label('Label per cage')
+                                            ->options([1 => '1 label', 2 => '2 label — untuk dua sisi cage'])->required()->rules(['integer', 'in:1,2'])
+                                            ->helperText('Berlaku saat Simpan & Cetak maupun cetak ulang label isi cage.'),
+                                    ]),
+
                                 Section::make('Rangkap Dokumen')
                                     ->description('Jumlah rangkap dan nama lembar, dipisahkan koma.')
                                     ->schema([
@@ -241,6 +250,16 @@ class Pengaturan extends Page implements HasForms
                                     ])->columns(2),
                             ]),
                         Tab::make('Operasional')->schema([
+                            Section::make('Pemeriksaan Berat Inbound')->schema([
+                                TextInput::make('inbound_weight_tolerance_percent')->label('Toleransi berat per dus')->suffix('%')
+                                    ->numeric()->required()->minValue(0)->maxValue(100)->default(10)
+                                    ->helperText('Dibandingkan dengan berat per dus pada master SKU. Hasil di luar toleransi memerlukan alasan.'),
+                            ]),
+                            Section::make('Peringatan Transit')->schema([
+                                TextInput::make('transit_warning_minutes')->label('Batas menunggu peletakan di transit (menit)')
+                                    ->required()->integer()->minValue(1)->maxValue(10080)->default(30)
+                                    ->helperText('Berlaku untuk penerimaan dan sisa cage yang menunggu ditaruh kembali. Bawaan 30 menit.'),
+                            ]),
                             Section::make('Peringatan Keluar Gudang')->schema([
                                 TextInput::make('gateout_warning_minutes')->label('Batas menunggu gate-out (menit)')->required()->integer()->minValue(1)->maxValue(10080)->default(120)
                                     ->helperText('Pengambilan melewati batas ini ditandai terlambat.'),

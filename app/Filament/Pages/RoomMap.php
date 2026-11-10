@@ -73,9 +73,9 @@ class RoomMap extends Page
     public function locations(): Collection
     {
         return Location::query()->when($this->room !== '', fn ($q) => $q->where('chamber', $this->room))
-            ->withCount('occupyingCages')
-            ->with(['occupyingCages' => fn ($q) => $q->select('id', 'location_id', 'stack_position', 'cage_asset_id')
-                ->with('cageAsset.palletType:id,nama')])
+            ->with('assignedCustomer')->withCount('occupyingCages')
+            ->with(['occupyingCages' => fn ($q) => $q->select('id', 'location_id', 'stack_position', 'cage_asset_id', 'customer_id', 'product_id')
+                ->with(['cageAsset.palletType:id,nama', 'customer:id,nama', 'product:id,kode,deskripsi'])])
             ->naturalOrder()->get();
     }
 
@@ -86,16 +86,24 @@ class RoomMap extends Page
             'id' => $location->id,
             'code' => $location->kode,
             'room' => $location->chamber,
-            'row' => (int) $location->baris,
+            'row' => $location->usesBlockLayout() ? $location->block : (int) $location->baris,
+            'block' => $location->block,
+            'lane' => $location->lane,
+            'depth' => $location->depth,
             'column' => (int) $location->kolom,
             'count' => $location->occupying_cages_count,
             'capacity' => $location->kapasitas,
+            'location_type' => $location->location_type === 'rack' ? 'Rak' : 'Lantai',
+            'storage_zone' => $location->storage_zone,
+            'assigned_customer' => $location->assignedCustomer?->nama,
             'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->occupying_cages_count) ? 'full' : ($location->occupying_cages_count ? 'occupied' : 'empty')),
             'levels' => $location->occupyingCages->pluck('stack_position')->filter(fn ($level) => $level > 0)->map(fn ($level) => (int) $level)->values()->all(),
             'cages' => $location->occupyingCages->map(fn ($cage): array => [
                 'id' => $cage->id,
                 'level' => (int) $cage->stack_position,
                 'code' => $cage->cageAsset?->kode,
+                'customer' => $cage->customer?->nama,
+                'sku' => $cage->product?->kode,
                 'type' => $cage->cageAsset?->palletType?->nama,
                 'shape' => $cage->cageAsset?->palletType?->mapShape() ?? 'neutral',
             ])->values()->all(),

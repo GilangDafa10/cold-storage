@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\LaporanOkupansi;
+use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanStockByLocation;
+use App\Models\Location;
+use App\Models\Pick;
 use Livewire\Livewire;
 use Tests\Feature\Support\StockAuditTestCase;
 
@@ -13,7 +17,7 @@ class ReportAnalyticsTest extends StockAuditTestCase
         for ($i = 0; $i < 13; $i++) {
             $this->cage(['tgl_masuk' => today()->subDays($i < 11 ? 1 : 60)]);
         }
-        $page = Livewire::test(LaporanStockByLocation::class)->set('tableRecordsPerPage', 10);
+        $page = Livewire::test(LaporanStockByLocation::class)->set('reportPeriod', 'month')->set('tableRecordsPerPage', 10);
         $analytics = $page->instance()->getReportAnalytics();
         $this->assertSame(11.0, $analytics['metrics'][0]['value']);
         $this->assertEquals(11, array_sum(array_column($analytics['bars'], 'value')));
@@ -27,18 +31,19 @@ class ReportAnalyticsTest extends StockAuditTestCase
         $this->assertSame([], $analytics['bars']);
         $this->assertEquals(0, array_sum(array_column($analytics['line'], 'value')));
     }
+
     public function test_outbound_counts_orders_once_and_vehicle_filter_applies_to_charts(): void
     {
-        $first = $this->reserve($this->cage(), 3, ['picked_at' => now(), 'dus_aktual' => 3, 'net_kg_keluar' => 30]);
+        $first = $this->reserve($this->cage(), 3, ['picked_at' => now(), 'gateout_at' => now(), 'dus_aktual' => 3, 'net_kg_keluar' => 30]);
         $first->outboundOrder->update(['no_kendaraan' => 'B 1234 UJI']);
-        \App\Models\Pick::create([
+        Pick::create([
             'outbound_id' => $first->outbound_id, 'outbound_line_id' => $first->outbound_line_id,
             'cage_id' => $this->cage()->id, 'dus_rencana' => 2, 'dus_aktual' => 2,
-            'net_kg_keluar' => 20, 'picked_at' => now(),
+            'net_kg_keluar' => 20, 'picked_at' => now(), 'gateout_at' => now(),
         ]);
-        $other = $this->reserve($this->cage(), 7, ['picked_at' => now(), 'dus_aktual' => 7, 'net_kg_keluar' => 70]);
+        $other = $this->reserve($this->cage(), 7, ['picked_at' => now(), 'gateout_at' => now(), 'dus_aktual' => 7, 'net_kg_keluar' => 70]);
         $other->outboundOrder->update(['no_kendaraan' => 'B 9999 UJI']);
-        $page = Livewire::test(\App\Filament\Pages\LaporanOutbound::class);
+        $page = Livewire::test(LaporanOutbound::class);
         $this->assertEquals(2, $page->instance()->getReportAnalytics()['metrics'][0]['value']);
         $page->filterTable('no_kendaraan', 'B 1234 UJI');
         $analytics = $page->instance()->getReportAnalytics();
@@ -47,13 +52,14 @@ class ReportAnalyticsTest extends StockAuditTestCase
         $this->assertEquals(5, array_sum(array_column($analytics['bars'], 'value')));
         $this->assertEquals(5, array_sum(array_column($analytics['line'], 'value')));
     }
+
     public function test_occupancy_uses_current_capacity_and_weighted_other_rooms_not_fake_history(): void
     {
         foreach (range(1, 5) as $room) {
-            $location = \App\Models\Location::create(['kode' => 'ROOM-'.$room, 'chamber' => (string) $room, 'kapasitas' => 2, 'status' => 'normal']);
+            $location = Location::create(['kode' => 'ROOM-'.$room, 'chamber' => (string) $room, 'kapasitas' => 2, 'status' => 'normal']);
             $this->cage(['location_id' => $location->id]);
         }
-        $page = Livewire::test(\App\Filament\Pages\LaporanOkupansi::class);
+        $page = Livewire::test(LaporanOkupansi::class);
         $analytics = $page->instance()->getReportAnalytics();
         $this->assertEquals(50, $analytics['metrics'][0]['value']);
         $this->assertCount(4, $analytics['bars']);

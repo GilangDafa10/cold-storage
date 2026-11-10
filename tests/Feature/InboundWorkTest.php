@@ -278,9 +278,9 @@ class InboundWorkTest extends TestCase
         $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
         $cage->update(['net_kg' => 100, 'gross_kg' => 120]);
         $url = route('inbound-cages.label', $cage);
-        $this->get($url)->assertOk()->assertSee('1-01-01')->assertSee('W-0001')->assertSee('300.00 kg')->assertSee('Tanpa dus');
+        $this->get($url)->assertOk()->assertSee('1-01-01')->assertSee('W-0001')->assertSee('100.00 kg')->assertSee('Tanpa dus');
         $this->get($url.'?download=1')->assertOk()->assertHeader('Content-Type', 'application/pdf');
-        $this->get($url.'?preview=1')->assertOk()->assertSee('preview-width')->assertSee('300.00 kg');
+        $this->get($url.'?preview=1')->assertOk()->assertSee('preview-width')->assertSee('100.00 kg');
         $this->assertSame(1, Cage::count());
         $this->assertSame(1, StockMovement::count());
         $this->actingAs(User::factory()->forkliftDriver()->create());
@@ -308,7 +308,7 @@ class InboundWorkTest extends TestCase
     {
         $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
         Livewire::test(ListCages::class)->set('activeTab', 'all')
-            ->mountTableAction('cetakLabel', $cage)->assertSee('1-01-01')->assertSee('Lokasi tujuan')
+            ->mountTableAction('cetakLabel', $cage)->assertSee('1-01-01')->assertSee('LOKASI TUJUAN')
             ->assertSee(route('inbound-cages.label', ['cage' => $cage, 'download' => 1]), false);
         $this->assertSame(1, StockMovement::count());
     }

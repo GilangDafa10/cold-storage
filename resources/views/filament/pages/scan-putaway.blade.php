@@ -7,6 +7,9 @@
             <p>Pindai cage, lalu pindai atau pilih lokasi tujuan penyimpanan.</p>
         </header>
 
+        @if($this->pendingCages->contains(fn ($row) => ($row['cage']->return_pending_at ?? $row['cage']->created_at)?->lt(now()->subMinutes($this->transitWarningMinutes))))
+            <p class="wms-invoice-notice" role="status">Ada cage menunggu di transit lebih dari {{ $this->transitWarningMinutes }} menit. Dahulukan antrean terlama.</p>
+        @endif
         <x-scan-workbench label="Antrean dan detail peletakan" class="wms-putaway-workspace" :queue-count="$this->pendingCages->count()">
             <x-slot:queue>
                 <section class="wms-putaway-panel wms-putaway-queue" aria-labelledby="putaway-queue-heading">
@@ -132,7 +135,8 @@
                         @if ($status === 'error' && $message)
                             <p class="wms-putaway-reason-feedback" role="alert">{{ $message }}</p>
                         @endif
-                        @if ($scannedLocationId !== $suggestedLocationId)
+                        @if($this->storageWarning)<p class="wms-putaway-reason-feedback" role="alert">{{ $this->storageWarning }}</p>@endif
+                        @if ($this->requiresLocationReason)
                             <p class="wms-putaway-save-hint">Tujuan berbeda dari lokasi disarankan. Pilih alasan perubahan.</p>
                             <fieldset class="wms-putaway-reasons">
                                 <legend>Alasan perubahan lokasi <span aria-hidden="true">*</span></legend>

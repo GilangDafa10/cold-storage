@@ -27,6 +27,7 @@
         </div>
         <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$suggested) data-testid="inbound-use-suggestion">Pakai saran</button>
     </div>
+    <details><summary>Ubah lokasi tujuan</summary>
     @if($rooms->isNotEmpty())
         <div class="wms-intake-room-bar">
             <span>Kamar</span>
@@ -74,6 +75,7 @@
     @else
         <p class="wms-intake-help">Belum ada petak gudang yang dipetakan.</p>
     @endif
+    </details>
     <div class="wms-intake-location-summary" role="status">
         <div class="wms-intake-location-chosen"><x-filament::icon icon="heroicon-o-map-pin" /><span>Tujuan label:</span><strong data-testid="inbound-location-code">{{ $selected['code'] ?? 'Belum dipilih' }}</strong></div>
         @if($selectedAvailable)

@@ -208,3 +208,20 @@ test('task refresh never overlaps requests and retries after a failed refresh', 
  finish.reject(new Error('Connection lost'));await flush();
  tick();assert.equal(calls,2);finish.resolve();await flush();stop();
 });
+
+test('room scan queues preparation without a fake reweigh or stock exit',()=>{
+ const task={id:51,own:true,claim_token:'token',zoned:true,finalization:'room_prepare',scan_code:'A-0051',unit:'dus',planned:8,remaining:40};
+ const clock=new ServerClock('2026-11-09T08:00:00Z',()=>0);
+ const event=makeEvent(task,8,null,'pda',clock,()=> 'room-event');
+ assert.equal(event.operation,'room_prepare');assert.equal(event.barcode,'A-0051');assert.equal(event.gross_remaining,null);
+ assert.throws(()=>makeEvent({...task,own:false},8,null,'pda',clock),/Siapkan tugas/);
+});
+
+test('weighed partial at dock accepts only the order identity and fixed actual quantity',()=>{
+ const task={id:52,own:true,claim_token:'token',zoned:true,finalization:'dock_exit',scan_code:'OUT-261109-0001',code:'A-0052',unit:'dus',planned:8,remaining:8};
+ const clock=new ServerClock('2026-11-09T08:00:00Z',()=>0);
+ assert.equal(makeEvent(task,8,null,'pda',clock,()=> 'dock-event').barcode,task.scan_code);
+ assert.throws(()=>makeEvent(task,8,null,'pda',clock,()=> 'wrong','A-0052'),/identitas tugas/);
+ assert.throws(()=>makeEvent(task,7,null,'pda',clock),/identitas tugas/);
+ assert.throws(()=>makeEvent(task,8,340,'pda',clock),/Timbang sebagian/);
+});

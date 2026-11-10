@@ -84,7 +84,7 @@ class GateOutService
     /** Only called after the validated loading transaction has recorded its pick. */
     public function recordDockExit(Pick $context, User $user, Carbon $at): Pick
     {
-        abort_unless($user->is_active && $user->role === UserRole::FORKLIFT_DRIVER, 403);
+        abort_unless($user->is_active && ($user->role === UserRole::FORKLIFT_DRIVER || $user->role->canAccessBackOffice()), 403);
 
         return app(StockReservationService::class)->run($context->cage->customer_id, function () use ($context, $user, $at) {
             $pick = Pick::with('outboundOrder')->lockForUpdate()->findOrFail($context->id);
@@ -98,6 +98,33 @@ class GateOutService
         });
     }
 
+    public function recordAdminWeighedExit(Pick $context, User $user): Pick
+    {
+        abort_unless($user->is_active && $user->role->canAccessBackOffice(), 403);
+
+        return app(StockReservationService::class)->run($context->cage->customer_id, function () use ($context, $user) {
+            $pick = Pick::with('outboundOrder')->lockForUpdate()->findOrFail($context->id);
+            $cage = Cage::lockForUpdate()->findOrFail($pick->cage_id);
+            if (! $pick->admin_weighed_at || ! $pick->picked_at || $pick->gateout_at || $pick->pda_device_id || ! $pick->outboundOrder->dock_finalization) {
+                throw new \RuntimeException('invalid-loading-exit');
+            }
+
+            return $this->persistExit($pick, $cage, $user, now(), null, 'outbound.muat_admin');
+        });
+    }
+
+    public function recordWeighedDockExit(Pick $context, User $user, Carbon $at): Pick
+    {
+        abort_unless($user->is_active && $user->role === UserRole::FORKLIFT_DRIVER && $user->forklift_zone === 'dock', 403);
+        $pick = Pick::with('outboundOrder')->lockForUpdate()->findOrFail($context->id);
+        $cage = Cage::lockForUpdate()->findOrFail($pick->cage_id);
+        if (! $pick->outboundOrder->zoned_workflow || ! $pick->admin_weighed_at || $pick->gateout_at || $at->lt($pick->admin_weighed_at)) {
+            throw new \RuntimeException('invalid-loading-exit');
+        }
+
+        return $this->persistExit($pick, $cage, $user, $at, null, 'outbound.loading_dock');
+    }
+
     private function persistExit(Pick $pick, Cage $cage, User $user, Carbon $actual, ?string $reason, string $action): Pick
     {
         $review = InvoiceLine::where('cage_id', $cage->id)->where('jenis_baris', 'like', 'sewa_%')->where('periode_akhir', '>=', $actual->toDateString())->exists();
@@ -105,7 +132,7 @@ class GateOutService
         $pick->update(['gateout_by' => $user->id, 'gateout_at' => $actual, 'gateout_recorded_at' => now(), 'gateout_reason' => $reason, 'gateout_invoice_review' => $review]);
         if ($cage->status === CageStatus::PICKED || ($cage->status === CageStatus::OUT && ($cage->jumlah_dus_sisa === null ? (float) $cage->net_kg === 0.0 : $cage->jumlah_dus_sisa === 0))) {
             $last = Pick::where('cage_id', $cage->id)->whereNotNull('gateout_at')->max('gateout_at');
-            $cage->update(['status' => CageStatus::OUT, 'location_id' => null, 'tgl_keluar' => Carbon::parse($last)->toDateString()]);
+            $cage->update(['status' => CageStatus::OUT, 'location_id' => null, 'in_transit_at' => null, 'tgl_keluar' => Carbon::parse($last)->toDateString()]);
         }
         ActivityLogger::record($action, 'picks', $pick->id);
         $pick->outboundOrder?->syncStatusFromPicks();

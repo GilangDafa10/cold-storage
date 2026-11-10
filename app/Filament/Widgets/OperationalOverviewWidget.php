@@ -102,12 +102,10 @@ class OperationalOverviewWidget extends StatsOverviewWidget
             'inbound' => $this->countWithComparison(InboundOrder::query(), 'tanggal'),
             'outbound' => $this->countWithComparison(OutboundOrder::query(), 'tanggal'),
             // Berat masuk = riwayat IN per siklus cage pada periode ini.
-            // Saldo cage berubah saat partial pick. Berat keluar = net_kg_keluar dari
-            // picks -- definisi yang SAMA PERSIS dengan "Berat Keluar
-            // Hari Ini" di OutboundOverviewStatsWidget, bukan definisi
-            // kedua yang beda sendiri.
+            // Saldo cage berubah saat partial pick. Berat keluar mengikuti
+            // gateout_at yang sama dengan Laporan Outbound dan Arus Barang.
             'berat_masuk' => $this->sumWithComparison(Cage::query(), 'tgl_masuk', Cage::inboundNetKgExpression()),
-            'berat_keluar' => $this->sumWithComparison(Pick::query(), 'picked_at', 'net_kg_keluar'),
+            'berat_keluar' => $this->sumWithComparison(Pick::exited(), 'gateout_at', 'net_kg_keluar'),
         ];
     }
 

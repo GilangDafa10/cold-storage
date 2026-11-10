@@ -7,6 +7,7 @@ use App\Models\Cage;
 use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
+use App\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
@@ -18,7 +19,10 @@ class PickOverrideService
             ->where('customer_id', $pick->outboundOrder->customer_id)
             ->where('product_id', $pick->outboundLine->product_id)
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])
+            ->whereHas('location', fn ($q) => $q->accessibleFromAisle())
             ->where('stock_status', 'Normal')
+            ->whereNull('return_pending_at')->whereNull('in_transit_at')->whereHas('product', fn ($q) => $q->where('is_temporary', false))
+            ->when(auth()->user()?->role !== UserRole::SUPERVISOR, fn ($q) => $q->whereDate('tgl_masuk', '<=', $pick->cage->tgl_masuk))
             ->when($pick->isWeightOnly(), fn ($q) => $q->whereNull('jumlah_dus_sisa')->where('net_kg', '>', 0), fn ($q) => $q->where('jumlah_dus_sisa', '>', 0))
             ->whereKeyNot($pick->cage_id)
             ->withAllocatedDus()->withAllocatedKg()
@@ -29,9 +33,7 @@ class PickOverrideService
     {
         abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
         $reason = trim($reason);
-        if ($reason === '') {
-            throw ValidationException::withMessages(['alasan_override' => 'Alasan override wajib diisi.']);
-        }
+        validator(['alasan_override' => $reason], ['alasan_override' => 'required|string|min:5|max:1000'])->validate();
 
         $context = Pick::query()->with('outboundOrder:id,customer_id')->find($pick->id);
         if (! $context) {
@@ -44,7 +46,7 @@ class PickOverrideService
                 if (! $freshPick) {
                     throw new \RuntimeException('stock-context-changed');
                 }
-                if ($freshPick->picked_at !== null || $freshPick->gateout_at !== null) {
+                if ($freshPick->room_prepared_at || $freshPick->picked_at !== null || $freshPick->gateout_at !== null) {
                     throw ValidationException::withMessages(['cage_id' => 'Pick sudah dikonfirmasi dan tidak dapat diganti.']);
                 }
                 if ($freshPick->pda_device_id !== null) {
@@ -61,13 +63,20 @@ class PickOverrideService
 
                 // Hitung reservasi setelah lock cage diperoleh, agar tidak memakai
                 // hasil subquery lama saat request lain selesai sambil menunggu lock.
+                $candidateContext = Cage::find($cageId);
+                if ($candidateContext?->location_id) {
+                    app(FloorLaneService::class)->lockLocations([$candidateContext->location_id]);
+                }
                 $candidate = Cage::query()->lockForUpdate()->find($cageId);
+                if ($candidate && $candidate->location_id !== $candidateContext?->location_id) {
+                    throw new \RuntimeException('stock-context-changed');
+                }
                 $reserved = $candidate && $candidate->customer_id === $order->customer_id && $candidate->product_id === $line->product_id
                     ? ($freshPick->isWeightOnly()
                         ? app(StockReservationService::class)->pendingKg([$candidate->id], lock: true)
                         : app(StockReservationService::class)->pendingDus([$candidate->id], lock: true))
                     : [];
-                if (! $candidate || $candidate->id === $freshPick->cage_id
+                if (! $candidate || $candidate->return_pending_at || $candidate->in_transit_at || $candidate->product?->is_temporary || $candidate->id === $freshPick->cage_id
                     || $candidate->customer_id !== $freshPick->outboundOrder->customer_id
                     || $candidate->product_id !== $freshPick->outboundLine->product_id
                     || ! in_array($candidate->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
@@ -85,20 +94,34 @@ class PickOverrideService
                     ]);
                 }
 
+                $access = app(StackAccessibilityService::class);
+                if (! $access->isSideAccessible($candidate, $access->buildStacks(collect([$candidate])))) {
+                    throw ValidationException::withMessages(['cage_id' => 'Cage di petak belakang masih terhalang petak depan. Kosongkan jalurnya dahulu.']);
+                }
+
+                $original = Cage::findOrFail($freshPick->cage_id);
+                $newer = $candidate->tgl_masuk->gt($original->tgl_masuk);
+                if ($newer && auth()->user()->role !== UserRole::SUPERVISOR) {
+                    throw ValidationException::withMessages(['cage_id' => 'Pemilihan stok lebih baru dari FIFO harus dilakukan Supervisor dengan alasan.']);
+                }
                 $freshPick->update([
                     'cage_id' => $candidate->id,
                     ...(! $freshPick->isWeightOnly() && $freshPick->net_kg_rencana !== null ? [
                         'net_kg_rencana' => round((float) $candidate->net_kg * $freshPick->dus_rencana / $candidate->jumlah_dus_sisa, 2),
                     ] : []),
                     'alasan_override' => $reason,
-                    'fifo_selection_reason' => 'Override manual: '.$reason,
+                    'fifo_selection_reason' => ($newer ? 'Pengecualian FIFO oleh Supervisor: ' : 'Override manual: ').$reason,
                     ...app(FifoGroupingService::class)->snapshot($candidate),
                 ]);
                 foreach ($freshPick->issues()->whereNull('resolved_at')->get() as $issue) {
                     $issue->update(['resolved_at' => now(), 'resolved_by' => auth()->id(), 'resolution' => 'Diganti ke '.$candidate->cage_id.': '.$reason]);
                     ActivityLogger::record('outbound.pda_issue_resolved', 'pick_issues', $issue->id);
                 }
-                ActivityLogger::record('outbound.override_cage', 'picks', $freshPick->id);
+                ActivityLogger::record('outbound.override_cage', 'picks', $freshPick->id, [
+                    'previous_cage_id' => $original->id, 'previous_cage_code' => $original->cage_id, 'previous_entry_date' => $original->tgl_masuk->toDateString(),
+                    'replacement_cage_id' => $candidate->id, 'replacement_cage_code' => $candidate->cage_id, 'replacement_entry_date' => $candidate->tgl_masuk->toDateString(),
+                    'fifo_exception' => $newer, 'reason' => $reason,
+                ]);
 
                 return $freshPick;
             });

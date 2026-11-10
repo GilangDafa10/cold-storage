@@ -99,7 +99,7 @@ class PdaOfflineTest extends TestCase
             ->assertDontSeeHtml('class="pd-progress"')
             ->call('scan', $cage->cage_id)->assertSet('step', 'location')->assertSeeHtml('data-pda-form-open="true"')
             ->call('pickLocation', $location->id)->assertSet('step', 'confirm')
-            ->assertSee('Simpan peletakan');
+            ->assertSee('SELESAI');
         $this->assertEquals(CageStatus::PENDING, $cage->fresh()->status);
         $component->call('savePutaway')->assertSet('step', 'cage')->assertSeeHtml('data-pda-form-open="false"')->assertDontSeeHtml('aria-current="step"');
         $this->assertEquals(CageStatus::STORED, $cage->fresh()->status);

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\ValidationException;
 
 class User extends Authenticatable implements FilamentUser
 {
@@ -20,6 +21,12 @@ class User extends Authenticatable implements FilamentUser
 
     protected static function booted(): void
     {
+        static::updating(function (User $user) {
+            if ($user->isDirty('forklift_zone') && (Pick::where('pda_user_id', $user->id)->whereNotNull('pda_device_id')->whereNull('gateout_at')->exists()
+                || Cage::where('putaway_user_id', $user->id)->whereNotNull('putaway_claim_token')->exists())) {
+                throw ValidationException::withMessages(['forklift_zone' => 'Selesaikan atau lepaskan tugas terkunci sebelum mengganti zona.']);
+            }
+        });
         static::updated(function (User $user): void {
             if ($user->wasChanged('can_create_operational_master') && auth()->check()) {
                 ActivityLogger::record('user.master_permission', 'users', $user->id, [
@@ -44,6 +51,7 @@ class User extends Authenticatable implements FilamentUser
         'password',
         'pda_pin',
         'role',
+        'forklift_zone',
         'is_active',
         'can_create_operational_master',
     ];
@@ -83,6 +91,11 @@ class User extends Authenticatable implements FilamentUser
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->is_active;
+    }
+
+    public function canWorkRoom(): bool
+    {
+        return $this->is_active && ($this->role->canAccessBackOffice() || ($this->role === UserRole::FORKLIFT_DRIVER && ($this->forklift_zone === 'room' || ($this->forklift_zone === null && ! static::where('role', UserRole::FORKLIFT_DRIVER->value)->where('is_active', true)->whereIn('forklift_zone', ['room', 'dock'])->exists()))));
     }
 
     public function canCreateOperationalMaster(): bool

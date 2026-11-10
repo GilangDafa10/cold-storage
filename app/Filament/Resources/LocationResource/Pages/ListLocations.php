@@ -35,10 +35,7 @@ class ListLocations extends MasterDataListRecords
             Actions\CreateAction::make()->label('+ Lokasi')->modalHeading('Tambah Lokasi')
                 ->extraModalFooterActions([$this->generateLocationsAction()])
                 ->mutateFormDataUsing(function (array $data): array {
-                    $data['kode'] = Location::composeKode($data['chamber'], $data['baris'], $data['kolom']);
-                    $data['baris'] = sprintf('%02d', (int) $data['baris']);
-
-                    return $data;
+                    return LocationResource::normalizeCoordinates($data);
                 }),
             Actions\ImportAction::make()
                 ->authorize(fn (): bool => LocationResource::canCreate())

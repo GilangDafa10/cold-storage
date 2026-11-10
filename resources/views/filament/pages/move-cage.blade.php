@@ -84,6 +84,7 @@
                     <label for="move-reason">Alasan perpindahan</label>
                     <small id="move-reason-hint" style="font-size: 11px; font-weight: 400; color: var(--wms-muted); white-space: nowrap">Min. 5 karakter</small>
                 </div>
+                @if($this->storageWarning)<p role="alert">{{ $this->storageWarning }}</p>@endif
                 <textarea id="move-reason" aria-describedby="move-reason-hint" style="margin-top: 8px" wire:model.live.debounce.250ms="reason" wire:loading.attr="readonly" wire:target="findCage,move" minlength="5" maxlength="1000" rows="2" placeholder="Tulis alasan…" class="wms-floor-input"></textarea>
                 @error('reason')<p class="wms-floor-error">{{ $message }}</p>@enderror
                 </div>

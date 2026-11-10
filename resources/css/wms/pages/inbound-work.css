@@ -192,3 +192,16 @@ body .wms-intake-master-field .choices__list--dropdown .choices__input { min-hei
 @media(pointer:coarse) {
  .wms-inbound-work .wms-intake-use-suggestion,.wms-inbound-work .wms-intake-room-options button { min-height:44px; }
 }
+
+/* Preview label thermal isi cage: lokasi → customer → barcode → saldo. */
+.wms-intake-label .wms-intake-label-destination { padding:0 0 10px; border-bottom:1px solid var(--wms-line); text-align:center; }
+.wms-intake-label .wms-intake-label-destination strong { font-size:32px; line-height:1.15; }
+.wms-intake-label .wms-intake-label-customer { font-size:17px; line-height:1.3; text-align:center; margin:12px 0; }
+.wms-intake-label .wms-intake-label-cage { font-size:18px; text-align:center; margin:4px 0 12px; }
+.wms-intake-label-balances { display:grid; grid-template-columns:1.3fr 1fr; gap:12px; margin:14px 0; }
+.wms-intake-label-balances small,.wms-intake-label-balances strong { display:block; }
+.wms-intake-label-balances small { font-size:10px; }
+.wms-intake-label-balances strong { font-size:18px; margin-top:4px; }
+.wms-intake-label-qty { min-height:120px; border:1px solid var(--wms-ink); padding:10px; }
+.wms-intake-label-initials { min-height:75px; border:1px solid var(--wms-line); margin-top:12px; padding:8px; font-size:10px; }
+.wms-intake-label-paper { font-size:10px; color:var(--wms-muted); margin-top:8px; }

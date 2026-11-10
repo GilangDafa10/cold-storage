@@ -22,6 +22,10 @@ class LocationImporter extends Importer
             ImportColumn::make('chamber')
                 ->requiredMapping()
                 ->rules(['required', 'max:255']),
+            ImportColumn::make('block')->label('Blok')->rules(['nullable', 'regex:/^[A-HJ-NP-Z]$/iD']),
+            ImportColumn::make('lane')->label('Lajur')->numeric()->rules(['nullable', 'integer', 'min:1', 'max:50']),
+            ImportColumn::make('depth')->label('Kedalaman')->numeric()->rules(['nullable', 'integer', 'in:1,2']),
+            ImportColumn::make('position_number')->label('Nomor petak')->numeric()->rules(['nullable', 'integer', 'min:1', 'max:99']),
             ImportColumn::make('baris')
                 ->rules(['max:255']),
             ImportColumn::make('kolom')->numeric()->rules(['nullable', 'integer', 'min:1', 'max:99']),
@@ -40,6 +44,14 @@ class LocationImporter extends Importer
     public function resolveRecord(): ?Location
     {
         $kode = $this->data['kode'] ?? null;
+        if (filled($this->data['block'] ?? null)) {
+            $normalized = Location::normalizeBlockData($this->data);
+            if (filled($kode) && $kode !== $normalized['kode']) {
+                throw ValidationException::withMessages(['kode' => 'Kode tidak sesuai kamar, blok, lajur, dan kedalaman.']);
+            }
+            $this->data = array_merge($this->data, $normalized);
+            $kode = $normalized['kode'];
+        }
         if (blank($kode) && filled($this->data['chamber'] ?? null) && filled($this->data['baris'] ?? null) && filled($this->data['kolom'] ?? null)) {
             $kode = Location::composeKode($this->data['chamber'], $this->data['baris'], $this->data['kolom']);
             $this->data['kode'] = $kode;
@@ -47,7 +59,7 @@ class LocationImporter extends Importer
         $existing = filled($kode) ? Location::where(fn ($q) => $q->where('kode', $kode)->orWhere('legacy_kode', $kode))->first() : null;
         if ($existing) {
             // An import may update capacity/status, never relocate existing stock or its barcode.
-            foreach (['kode', 'chamber', 'baris', 'kolom'] as $key) {
+            foreach (['kode', 'chamber', 'baris', 'kolom', 'block', 'lane', 'depth', 'position_number'] as $key) {
                 $same = $key === 'baris' && is_numeric($this->data[$key] ?? null) && is_numeric($existing->$key) ? (int) $this->data[$key] === (int) $existing->$key : (string) ($this->data[$key] ?? '') === (string) $existing->$key;
                 if (filled($this->data[$key] ?? null) && ! $same && ! ($key === 'kode' && $this->data[$key] === $existing->legacy_kode)) {
                     throw ValidationException::withMessages([$key => 'Koordinat lokasi existing tidak boleh diubah melalui import. Gunakan Petakan Lokasi Lama.']);
@@ -56,6 +68,9 @@ class LocationImporter extends Importer
             }
 
             return $existing;
+        }
+        if (filled($this->data['block'] ?? null)) {
+            return new Location(['kode' => $kode]);
         }
         if (isset($this->data['baris']) && ctype_digit((string) $this->data['baris'])) {
             $this->data['baris'] = (int) $this->data['baris'];

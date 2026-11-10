@@ -93,7 +93,7 @@ class BoundedReportPdfTest extends TestCase
         $order = OutboundOrder::create(['customer_id' => $cage->customer_id, 'tanggal' => '2026-10-14']);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 1, 'uom' => 'dus']);
 
-        return Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1, 'dus_aktual' => 1, 'net_kg_keluar' => 10, 'picked_at' => '2026-10-14 23:59:59']);
+        return Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 1, 'dus_aktual' => 1, 'net_kg_keluar' => 10, 'picked_at' => '2026-10-14 23:59:59', 'gateout_at' => '2026-10-14 23:59:59']);
     }
 
     #[DataProvider('reports')]

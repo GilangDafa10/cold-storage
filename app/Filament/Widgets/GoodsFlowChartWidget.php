@@ -27,9 +27,8 @@ use Filament\Widgets\ChartWidget;
  * definisi baru:
  * - Berat masuk = movement IN per siklus cage, dikelompokkan per tgl_masuk.
  *   Berat ini tidak berubah setelah partial pick.
- * - Berat keluar = `picks.net_kg_keluar` di-sum per `picked_at`, sama
- *   persis dengan kartu "Berat Keluar Hari Ini" di
- *   OutboundOverviewStatsWidget.
+ * - Berat keluar = `picks.net_kg_keluar` setelah konfirmasi keluar,
+ *   dikelompokkan per `gateout_at`, sama dengan Laporan Outbound.
  *
  * Tipe chart 'bar' (bukan line/area yang lebih "cantik") itu keputusan
  * SADAR: periode "Hari Ini" cuma menghasilkan SATU bucket, dan line
@@ -95,7 +94,7 @@ class GoodsFlowChartWidget extends ChartWidget
         return [
             'labels' => $this->bucketLabels(),
             'masuk' => $this->bucketSums(Cage::query()->select('tgl_masuk')->withInboundWeight(), 'tgl_masuk', 'inbound_net_kg'),
-            'keluar' => $this->bucketSums(Pick::query(), 'picked_at', 'net_kg_keluar'),
+            'keluar' => $this->bucketSums(Pick::exited(), 'gateout_at', 'net_kg_keluar'),
         ];
     }
 

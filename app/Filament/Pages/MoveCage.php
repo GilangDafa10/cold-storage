@@ -65,7 +65,7 @@ class MoveCage extends Page
 
     public static function canAccess(): bool
     {
-        return auth()->user()?->role?->canScanPutaway() ?? false;
+        return auth()->user()?->canWorkRoom() ?? false;
     }
 
     #[Computed]
@@ -91,7 +91,7 @@ class MoveCage extends Page
         $stacks = $access->buildStacks($cages);
 
         return $cages->map(function (Cage $cage) use ($access, $stacks): array {
-            $top = $access->isTop($cage, $stacks);
+            $top = $access->isAccessible($cage, $stacks);
             $blocker = $top ? null : $access->blocker($cage, $stacks);
 
             return [
@@ -132,7 +132,7 @@ class MoveCage extends Page
     #[Computed]
     public function locationOptions(): Collection
     {
-        return Location::whereNotNull('baris')->whereNotNull('kolom')
+        return Location::whereNotNull('baris')->whereNotNull('kolom')->when($this->cage, fn ($q) => $q->forCustomer((int) $this->cage->customer_id))
             ->whereNotNull('chamber')->where('chamber', '!=', '')
             ->withCount(['occupyingCages', 'pendingInboundCages'])
             ->withMax('occupyingCages', 'stack_position')->naturalOrder()->get();
@@ -142,6 +142,12 @@ class MoveCage extends Page
     public function selectedDestination(): ?Location
     {
         return $this->destinationId ? $this->locationOptions->firstWhere('id', $this->destinationId) : null;
+    }
+
+    #[Computed]
+    public function storageWarning(): ?string
+    {
+        return $this->cage && $this->selectedDestination ? $this->selectedDestination->mixingWarning($this->cage) : null;
     }
 
     public function chooseDestinationRoom(string $room): void
@@ -171,7 +177,7 @@ class MoveCage extends Page
             return;
         }
         $this->destinationRoom = (string) $location->chamber;
-        $this->destinationRow = sprintf('%02d', (int) $location->baris);
+        $this->destinationRow = (ctype_digit((string) $location->baris) ? sprintf('%02d', (int) $location->baris) : (string) $location->baris);
         $this->destinationId = $location->id;
         $this->resetValidation(['destinationRoom', 'destinationRow', 'destinationId']);
         unset($this->selectedDestination, $this->destinationRows, $this->destinationColumns);
@@ -194,7 +200,7 @@ class MoveCage extends Page
     #[Computed]
     public function destinations(): Collection
     {
-        return Location::whereNotNull('baris')->whereNotNull('kolom')->where('status', '!=', 'blocked')
+        return Location::whereNotNull('baris')->whereNotNull('kolom')->where('status', '!=', 'blocked')->when($this->cage, fn ($q) => $q->forCustomer((int) $this->cage->customer_id))
             ->when($this->sourceLocationId, fn ($query) => $query->whereKeyNot($this->sourceLocationId))
             ->hasRoom()->naturalOrder()->get();
     }
@@ -209,7 +215,7 @@ class MoveCage extends Page
     public function destinationRows(): array
     {
         return $this->destinations->where('chamber', $this->destinationRoom)
-            ->map(fn (Location $location) => sprintf('%02d', (int) $location->baris))
+            ->map(fn (Location $location) => (ctype_digit((string) $location->baris) ? sprintf('%02d', (int) $location->baris) : (string) $location->baris))
             ->unique()->values()->all();
     }
 
@@ -221,7 +227,7 @@ class MoveCage extends Page
         }
 
         return $this->destinations->filter(fn (Location $location) => $location->chamber === $this->destinationRoom
-            && sprintf('%02d', (int) $location->baris) === $this->destinationRow)->values();
+            && (ctype_digit((string) $location->baris) ? sprintf('%02d', (int) $location->baris) : (string) $location->baris) === $this->destinationRow)->values();
     }
 
     public function updatedDestinationRoom(): void
@@ -322,7 +328,7 @@ class MoveCage extends Page
         }
         $access = app(StackAccessibilityService::class);
         $stacks = $access->buildStacks(collect([$cage]));
-        if (! $access->isTop($cage, $stacks)) {
+        if (! $access->isAccessible($cage, $stacks)) {
             $blocker = $access->blocker($cage, $stacks);
             $this->addError('barcode', $blocker
                 ? "Cage masih tertutup {$blocker->cage_id}. Pindahkan cage paling atas terlebih dahulu."

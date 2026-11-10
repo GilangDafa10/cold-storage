@@ -21,14 +21,13 @@ class CreateLocation extends CreateRecord
     /** Kode titik lantai disusun otomatis dari kamar, baris dan kolom. */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        $data['kode'] = Location::composeKode($data['chamber'], $data['baris'], $data['kolom']);
+        $data = LocationResource::normalizeCoordinates($data);
 
         if (Location::where(fn ($q) => $q->where('kode', $data['kode'])->orWhere('legacy_kode', $data['kode']))->exists()) {
             throw ValidationException::withMessages([
-                'data.kolom' => "Lokasi {$data['kode']} sudah ada.",
+                (filled($data['block'] ?? null) ? 'data.depth' : 'data.kolom') => "Lokasi {$data['kode']} sudah ada.",
             ]);
         }
-        $data['baris'] = sprintf('%02d', (int) $data['baris']);
 
         return $data;
     }

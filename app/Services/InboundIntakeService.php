@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Cage;
 use App\Models\InboundOrder;
-use App\Models\Location;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -30,7 +29,7 @@ class InboundIntakeService
         ])->validate();
         $customerId = (int) $data['customer_id'];
         $payload = [];
-        foreach (['customer_id', 'product_id', 'planned_location_id', 'pricing_type_id', 'cage_asset_kode', 'gross_kg', 'tare_kg', 'tare_alasan', 'jumlah_dus', 'lot_no', 'expiry_date', 'stock_status', 'supplier', 'container_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $key) {
+        foreach (['customer_id', 'product_id', 'planned_location_id', 'pricing_type_id', 'cage_asset_kode', 'gross_kg', 'tare_kg', 'tare_alasan', 'weight_variance_reason', 'jumlah_dus', 'lot_no', 'expiry_date', 'stock_status', 'supplier', 'container_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $key) {
             $payload[$key] = $data[$key] ?? null;
         }
         $hash = hash('sha256', json_encode([$orderId, $payload], JSON_THROW_ON_ERROR));
@@ -60,9 +59,14 @@ class InboundIntakeService
                 ]);
                 ActivityLogger::record('inbound.buat_order', 'inbound_orders', $order->id);
             }
-            $destination = Location::whereKey($data['planned_location_id'])->lockForUpdate()->firstOrFail();
+            $destination = app(FloorLaneService::class)->lockLocations([(int) $data['planned_location_id']])->get((int) $data['planned_location_id']);
+            abort_unless($destination, 404);
+            app(FloorLaneService::class)->assertDestination($destination, new Cage(['customer_id' => $customerId, 'product_id' => $data['product_id']]), 'planned_location_id');
             if ($destination->kolom === null || ! $destination->canReceive()) {
                 throw ValidationException::withMessages(['planned_location_id' => 'Lokasi tujuan penuh, diblokir, atau belum dipetakan. Pilih tujuan lain.']);
+            }
+            if (! $destination->allowsCustomer($customerId)) {
+                throw ValidationException::withMessages(['planned_location_id' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
             }
             $cage = app(CreateInboundCage::class)->handle($order, $data);
             $cage->update([

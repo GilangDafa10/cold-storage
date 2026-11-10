@@ -189,7 +189,9 @@ class ReportTableActionsTest extends TestCase
         $order = OutboundOrder::create(['customer_id' => $cage->customer_id, 'tanggal' => today(), 'dock_finalization' => true]);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $cage->product_id, 'qty_diminta' => 10, 'uom' => 'dus']);
         $pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10, 'dus_aktual' => 10, 'net_kg_keluar' => 70, 'picked_at' => now()]);
-        Livewire::test(LaporanOutbound::class)->assertTableActionDisabled('suratJalan', $pick)
+        Livewire::test(LaporanOutbound::class)->assertCanNotSeeTableRecords([$pick]);
+        $pick->update(['gateout_at' => now()]);
+        Livewire::test(LaporanOutbound::class)->assertTableActionEnabled('suratJalan', $pick)
             ->assertSee('Produk laporan')
             ->assertTableColumnStateSet('outboundLine.product.deskripsi', 'Produk laporan', $pick)
             ->assertTableColumnStateSet('net_kg_keluar', 70, $pick)

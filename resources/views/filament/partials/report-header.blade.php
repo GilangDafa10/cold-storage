@@ -3,7 +3,7 @@
     <div class="wms-report-controls">
         @if ($this->hasReportPeriod())
             <div class="wms-report-periods" role="group" aria-label="Periode laporan">
-                @foreach (['week' => '7 Hari', 'month' => '1 Bulan', 'quarter' => '90 Hari', 'year' => '1 Tahun'] as $value => $label)
+                @foreach ($this->reportPeriodOptions() as $value => $label)
                     <button type="button" wire:click="$set('reportPeriod', '{{ $value }}')"
                         @class(['wms-report-period', 'is-active' => $this->reportPeriod === $value])
                         aria-pressed="{{ $this->reportPeriod === $value ? 'true' : 'false' }}">{{ $label }}</button>

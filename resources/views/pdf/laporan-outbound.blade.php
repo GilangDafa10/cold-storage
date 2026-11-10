@@ -15,7 +15,7 @@
                 <th style="border: 1px solid #999; padding: 4px;">Dus Keluar</th>
                 <th style="border: 1px solid #999; padding: 4px;">Berat Keluar (kg)</th>
                 <th style="border: 1px solid #999; padding: 4px;">Tgl Pengambilan</th>
-                <th style="border: 1px solid #999; padding: 4px;">Keluar Gudang</th>
+                <th style="border: 1px solid #999; padding: 4px;">Waktu Keluar Gudang</th>
             </tr>
         </thead>
         <tbody>
@@ -30,7 +30,7 @@
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $pick->dus_aktual }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $pick->net_kg_keluar }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->picked_at?->format('d/m/Y H:i') }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->gateout_at ? 'Ya' : 'Belum' }}</td>
+                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->gateout_at?->format('d/m/Y H:i') ?? '—' }}</td>
                 </tr>
             @endforeach
         </tbody>

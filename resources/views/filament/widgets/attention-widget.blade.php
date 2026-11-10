@@ -1,9 +1,21 @@
-<x-filament-widgets::widget class="wms-animate-in wms-attention-kanban">
+<x-filament-widgets::widget class="wms-animate-in wms-attention-kanban" wire:poll.60s="refreshSnapshot">
+    @php
+        $incompleteSku = $this->incompleteSkuSummary;
+    @endphp
+    @if($incompleteSku['total'])
+        <section class="wms-forklift-attention" aria-label="SKU perlu dilengkapi">
+            <header><h2>{{ $incompleteSku['total'] }} cage belum diketahui SKU-nya</h2></header>
+            <p>Lengkapi SKU agar cage dapat dialokasikan ke outbound.</p>
+            <ul>@foreach($incompleteSku['cages'] as $unknownCage)
+                <li><a href="{{ \App\Filament\Pages\InboundWork::getUrl(['cage' => $unknownCage->id]) }}" wire:navigate>{{ $unknownCage->cage_id }} · {{ $unknownCage->customer?->nama }} → Lengkapi SKU</a></li>
+            @endforeach</ul>
+        </section>
+    @endif
     @include('filament.partials.pending-gate-outs', ['pending'=>collect(), 'invoiceReviews'=>$invoiceExitReviews])
     @php
         $forklift = $this->forkliftAttention;
     @endphp
-    <section class="wms-forklift-attention" aria-label="Ringkasan tugas Forklift" wire:poll.60s>
+    <section class="wms-forklift-attention" aria-label="Ringkasan tugas Forklift">
         <header>
             <div><h2>Tugas Forklift</h2><p>Belum selesai · seluruh tanggal</p></div>
             <div class="wms-forklift-counts"><span class="is-issue"><strong>{{ $forklift['issues'] }}</strong> Terkendala</span><span><strong>{{ $forklift['claimed'] }}</strong> Dikunci operator</span></div>

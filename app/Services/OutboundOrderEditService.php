@@ -68,7 +68,7 @@ class OutboundOrderEditService
             $sorted = $normalized;
             usort($sorted, fn ($a, $b) => ($a['id'] ?? 0) <=> ($b['id'] ?? 0));
             $changed = (int) $header['customer_id'] !== $fresh->customer_id || $before !== $sorted;
-            if ($changed && $picks->contains(fn ($pick) => $pick->picked_at !== null)) {
+            if ($changed && $picks->contains(fn ($pick) => $pick->picked_at !== null || $pick->room_prepared_at !== null)) {
                 throw ValidationException::withMessages(['data.lines' => OutboundOrder::STOCK_LOCK_MESSAGE]);
             }
             $validProducts = Product::where('customer_id', $header['customer_id'])->whereIn('id', array_column($normalized, 'product_id'))->pluck('id')->all();

@@ -522,7 +522,7 @@ class FloorLocationWorkflowTest extends TestCase
         $data = $page->instance()->mapData;
         $mapped = collect($data)->firstWhere('id', $location->id);
         $this->assertSame([1], $mapped['levels']);
-        $this->assertSame([['id' => $cage->id, 'level' => 1, 'code' => 'MAP-A', 'type' => 'Uji', 'shape' => 'neutral']], $mapped['cages']);
+        $this->assertSame([['id' => $cage->id, 'level' => 1, 'code' => 'MAP-A', 'customer' => 'Uji Lantai', 'sku' => 'SKU', 'type' => 'Uji', 'shape' => 'neutral']], $mapped['cages']);
         $this->assertSame(3, $mapped['row']);
         $this->assertSame(5, $mapped['column']);
         $this->assertSame(1, $mapped['count']);
@@ -545,7 +545,7 @@ class FloorLocationWorkflowTest extends TestCase
             // The asset is authoritative, even if the stock cycle has an older type.
             $cage->cageAsset->update(['pallet_type_id' => $type->id]);
             app(FloorLocationService::class)->place($cage->id, $location->id, $user);
-            $expected[] = ['id' => $cage->id, 'level' => count($expected) + 1, 'code' => $cage->cageAsset->kode, 'type' => $name, 'shape' => $shape];
+            $expected[] = ['id' => $cage->id, 'level' => count($expected) + 1, 'code' => $cage->cageAsset->kode, 'customer' => 'Uji Lantai', 'sku' => 'SKU', 'type' => $name, 'shape' => $shape];
         }
         $data = Livewire::test(RoomMap::class)->instance()->mapData;
         $actual = collect(collect($data)->firstWhere('id', $location->id)['cages'])->sortBy('level')->values()->all();

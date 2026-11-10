@@ -209,19 +209,15 @@ class InboundPresentationTest extends TestCase
             'lot_no' => 'LOT-UI', 'stock_status' => 'Normal', 'customer_id' => $customer->id, 'planned_location_id' => $location->id,
         ];
 
-        $page->fillForm($data)->call('save')
-            ->assertHasFormErrors(['tare_alasan' => 'required'])
-            ->assertSee('2. Cage & timbangan')->assertSee('Alasan perubahan tare')->assertDontSee('Koreksi tare')
-            ->assertSee('3. Detail barang')->assertSee('4. Lokasi tujuan')->assertSee('Pengiriman')->assertSee('Penagihan & layanan');
-        $this->assertSame(0, Cage::count());
-
-        $page->fillForm(array_replace($data, ['tare_alasan' => 'Hasil timbang aktual']))->call('save')
-            ->assertHasNoFormErrors();
+        $page->fillForm($data)->call('save')->assertHasNoFormErrors()
+            ->assertSee('2. Cage & timbangan')->assertDontSee('Alasan perubahan tare')
+            ->assertSee('3. Lainnya — detail barang')->assertSee('4. Lokasi tujuan');
 
         $cage = Cage::firstOrFail();
         $this->assertSame('95.00', (string) $cage->net_kg);
         $this->assertSame('25.00', (string) $cage->tare_kg);
-        $this->assertSame('Hasil timbang aktual', $cage->tare_alasan);
+        $this->assertNull($cage->tare_alasan);
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'inbound.ubah_tare', 'record_id' => $cage->id]);
         $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'IN']);
         Livewire::test(ListInboundOrders::class)
             ->callTableAction(['detailInbound', 'edit'], $order, data: ['status' => 'draft', 'supplier' => 'Status tetap otomatis'])

@@ -129,7 +129,9 @@ class LogAktivitas extends Page implements HasTable
                         UserRole::FORKLIFT_DRIVER => 'warning', default => 'gray',
                     }),
                 Tables\Columns\TextColumn::make('aksi')->label('Keterangan Aktivitas')->wrap()
-                    ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))->searchable(['aksi', 'tabel']),
+                    ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))->searchable(['aksi', 'tabel'])
+                    ->description(fn (ActivityLog $record): ?string => $record->aksi === 'outbound.override_cage' && isset($record->metadata['reason'])
+                        ? ($record->metadata['previous_cage_code'] ?? '—').' → '.($record->metadata['replacement_cage_code'] ?? '—').' · '.$record->metadata['reason'] : null),
                 Tables\Columns\TextColumn::make('related_data')->label('Data Terkait')->wrap()
                     ->state(fn (ActivityLog $record): string => $this->relatedLabels[$record->id] ?? 'Catatan #'.$record->record_id),
                 Tables\Columns\TextColumn::make('tabel')->label('Tabel Sumber')->fontFamily('mono'),

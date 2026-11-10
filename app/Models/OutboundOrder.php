@@ -19,7 +19,7 @@ class OutboundOrder extends Model
 
     public function hasConfirmedPicks(): bool
     {
-        return $this->exists && $this->picks()->whereNotNull('picked_at')->exists();
+        return $this->exists && $this->picks()->where(fn ($q) => $q->whereNotNull('picked_at')->orWhereNotNull('room_prepared_at'))->exists();
     }
 
     protected static function booted(): void
@@ -65,6 +65,7 @@ class OutboundOrder extends Model
     protected $fillable = [
         'no',
         'dock_finalization',
+        'zoned_workflow',
         'dispatch_token',
         'dispatch_payload_hash',
         'dispatch_user_id',
@@ -85,6 +86,7 @@ class OutboundOrder extends Model
         return [
             'tanggal' => 'date',
             'dock_finalization' => 'boolean',
+            'zoned_workflow' => 'boolean',
             'plugin_jam' => 'decimal:2',
             'overtime_jam' => 'decimal:2',
         ];

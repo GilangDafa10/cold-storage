@@ -79,6 +79,11 @@ class UserResource extends Resource
                             ->required()
                             ->live()
                             ->default(UserRole::ADMIN->value),
+                        Forms\Components\Select::make('forklift_zone')->label('Zona Forklift')
+                            ->options(['room' => 'Forklift Kamar — lantai atas', 'dock' => 'Forklift Dock — lantai bawah'])
+                            ->visible(fn (Forms\Get $get) => in_array($get('role'), [UserRole::FORKLIFT_DRIVER, UserRole::FORKLIFT_DRIVER->value], true))
+                            ->default('room')->required(fn (?User $record) => $record === null)
+                            ->helperText('Selesaikan tugas yang dikunci sebelum mengganti zona.'),
                         Forms\Components\Toggle::make('can_create_operational_master')
                             ->label('Boleh tambah Pelanggan / SKU')
                             ->helperText('Khusus Admin utama yang ditunjuk. Tidak memberikan akses tarif atau penerbitan invoice.')

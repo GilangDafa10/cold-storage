@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\CageStatus;
 use App\Models\Cage;
-use App\Models\Location;
 use App\Models\Pick;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -74,7 +73,7 @@ class PartialPickService
 
             $locationId = Cage::whereKey($freshPick->cage_id)->value('location_id');
             if ($locationId) {
-                Location::whereKey($locationId)->lockForUpdate()->first();
+                app(FloorLaneService::class)->lockLocations([$locationId]);
             }
 
             $cage = Cage::where('id', $freshPick->cage_id)->lockForUpdate()->first();
@@ -87,6 +86,9 @@ class PartialPickService
                 throw new \RuntimeException('stock-context-changed');
             }
 
+            if ($cage->return_pending_at || $cage->product?->is_temporary || ($cage->in_transit_at && ! ($pdaContext['allow_transit'] ?? false))) {
+                throw new \RuntimeException('stock-not-pickable');
+            }
             app(StockEligibilityService::class)->assertNotExpired($cage, $pickedAt->toDateString());
 
             // QC dapat mengubah status setelah pick list/layar scan dimuat.
@@ -97,7 +99,7 @@ class PartialPickService
             $cage->loadMissing('location');
             if ($cage->location?->kolom !== null) {
                 $access = app(StackAccessibilityService::class);
-                if (! $access->isTop($cage, $access->buildStacks(collect([$cage])))) {
+                if (! $access->isAccessible($cage, $access->buildStacks(collect([$cage])))) {
                     throw new \RuntimeException('stock-inaccessible');
                 }
             }

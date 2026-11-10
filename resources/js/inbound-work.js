@@ -9,6 +9,10 @@ class InboundWork extends HTMLElement {
             const field=this.querySelector('input[id$=".cage_asset_kode"]');
             field?.focus({preventScroll:true});
         }, {signal:this.abort.signal});
+        window.addEventListener('inbound-scan-failed', () => {
+            const field=this.querySelector('input[id$=".cage_asset_kode"]');
+            field?.focus({preventScroll:true}); field?.select();
+        }, {signal:this.abort.signal});
         this.addEventListener('keydown', event => {
             if(event.key==='Enter'&&event.target.matches('input[id$=".cage_asset_kode"]')) {
                 event.preventDefault();event.target.blur();this.querySelector('input[id$=".gross_kg"]')?.focus();

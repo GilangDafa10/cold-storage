@@ -60,7 +60,7 @@ class LaporanOutboundTest extends TestCase
             'dus_rencana' => 20,
             'dus_aktual' => 20,
             'net_kg_keluar' => 400,
-            'picked_at' => now(),
+            'picked_at' => now(), 'gateout_at' => now(),
         ], $overrides));
     }
 
@@ -101,7 +101,7 @@ class LaporanOutboundTest extends TestCase
             'net_kg' => 0, 'lot_no' => 'LOT1', 'status' => CageStatus::PICKED->value, 'tgl_masuk' => now(),
         ]);
         $otherLine = OutboundLine::create(['outbound_id' => $otherOrder->id, 'product_id' => $otherProduct->id, 'qty_diminta' => 20, 'uom' => 'dus']);
-        $other = Pick::create(['outbound_id' => $otherOrder->id, 'outbound_line_id' => $otherLine->id, 'cage_id' => $otherCage->id, 'dus_rencana' => 20, 'dus_aktual' => 20, 'net_kg_keluar' => 400, 'picked_at' => now()]);
+        $other = Pick::create(['outbound_id' => $otherOrder->id, 'outbound_line_id' => $otherLine->id, 'cage_id' => $otherCage->id, 'dus_rencana' => 20, 'dus_aktual' => 20, 'net_kg_keluar' => 400, 'picked_at' => now(), 'gateout_at' => now()]);
 
         Livewire::test(LaporanOutbound::class)
             ->filterTable('customer_filter', $this->customer->id)

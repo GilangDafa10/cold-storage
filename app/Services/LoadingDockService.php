@@ -12,7 +12,7 @@ class LoadingDockService
 {
     public function execute(Pick $context, string $barcode, ?int $cartons, ?float $grossRemaining, ?float $kg, User $user, Carbon $at, array $pdaContext): Pick
     {
-        abort_unless($user->is_active && $user->role === UserRole::FORKLIFT_DRIVER, 403);
+        abort_unless($user->is_active && ($user->role === UserRole::FORKLIFT_DRIVER || $user->role->canAccessBackOffice()), 403);
 
         return app(StockReservationService::class)->run($context->cage->customer_id, function () use ($context, $barcode, $cartons, $grossRemaining, $kg, $user, $at, $pdaContext) {
             $pick = Pick::with(['cage.cageAsset', 'outboundOrder'])->lockForUpdate()->findOrFail($context->id);

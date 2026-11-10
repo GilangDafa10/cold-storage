@@ -7,6 +7,7 @@ use App\Filament\Support\GuardedDelete;
 use App\Models\Location;
 use App\Services\FloorLocationService;
 use App\Support\LocationCode;
+use App\UserRole;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
@@ -41,6 +42,46 @@ class LocationResource extends Resource
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         // Koordinat fisik terkunci setelah dibuat; lokasi lama dipetakan melalui tindakan khusus.
+                        Forms\Components\Select::make('layout_format')->label('Format lokasi')
+                            ->options(['legacy' => 'Baris–kolom (lama)', 'block' => 'Blok–lajur–kedalaman'])
+                            ->default(fn (?Location $record): string => $record?->usesBlockLayout() ? 'block' : 'legacy')
+                            ->live()->dehydrated(false)->disabledOn('edit')
+                            ->afterStateUpdated(function ($state, Forms\Set $set): void {
+                                foreach (['block', 'lane', 'depth', 'baris', 'kolom'] as $field) {
+                                    $set($field, null);
+                                }
+                                if ($state === 'block') {
+                                    $set('location_type', 'floor');
+                                }
+                            }),
+                        Forms\Components\TextInput::make('block')->label('Blok')->maxLength(1)->regex('/^[A-HJ-NP-Z]$/iD')
+                            ->dehydrateStateUsing(fn ($state) => strtoupper(trim((string) $state)))
+                            ->visible(fn (Get $get): bool => $get('layout_format') === 'block')->required(fn (Get $get): bool => $get('layout_format') === 'block')
+                            ->helperText('Satu huruf, tanpa I atau O.')->live(onBlur: true)->disabledOn('edit'),
+                        Forms\Components\TextInput::make('lane')->label('Lajur')->integer()->minValue(1)->maxValue(50)
+                            ->visible(fn (Get $get): bool => $get('layout_format') === 'block')->required(fn (Get $get): bool => $get('layout_format') === 'block')
+                            ->live(onBlur: true)->disabledOn('edit'),
+                        Forms\Components\Select::make('depth')->label('Kedalaman')->options([1 => '1 — depan / sisi jalan', 2 => '2 — belakang'])
+                            ->visible(fn (Get $get): bool => $get('layout_format') === 'block')->required(fn (Get $get): bool => $get('layout_format') === 'block')
+                            ->live()->disabledOn('edit')
+                            ->rules([fn (Get $get, ?Location $record) => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
+                                if ($record || blank($get('chamber')) || blank($get('block')) || blank($get('lane')) || blank($value)) {
+                                    return;
+                                }
+                                $number = ((int) $get('lane') - 1) * 2 + (int) $value;
+                                if ($number > 99) {
+                                    $fail('Nomor petak maksimal 99. Pilih lajur lain.');
+
+                                    return;
+                                }
+                                $code = sprintf('%s-%s%02d', $get('chamber'), strtoupper(trim((string) $get('block'))), $number);
+                                if (Location::where(fn ($q) => $q->where('kode', $code)->orWhere('legacy_kode', $code))->exists()) {
+                                    $fail("Lokasi {$code} sudah ada.");
+                                }
+                            }]),
+                        Forms\Components\Placeholder::make('position_number_preview')->label('Nomor petak (otomatis)')
+                            ->visible(fn (Get $get): bool => $get('layout_format') === 'block')
+                            ->content(fn (Get $get) => filled($get('lane')) && filled($get('depth')) ? ((int) $get('lane') - 1) * 2 + (int) $get('depth') : '—'),
                         Forms\Components\TextInput::make('chamber')
                             ->label('Kamar')
                             ->helperText('Nomor kamar tanpa awalan huruf, contoh: 1, 2, atau 3.')
@@ -54,7 +95,8 @@ class LocationResource extends Resource
                         Forms\Components\TextInput::make('baris')
                             ->label('Baris')
                             ->mutateStateForValidationUsing(fn ($state) => filled($state) && ctype_digit((string) $state) ? (int) $state : $state)
-                            ->required(fn (string $operation) => $operation === 'create')
+                            ->visible(fn (Get $get): bool => $get('layout_format') !== 'block')
+                            ->required(fn (string $operation, Get $get) => $operation === 'create' && $get('layout_format') !== 'block')
                             ->numeric()
                             ->integer()
                             ->minValue(1)
@@ -62,7 +104,8 @@ class LocationResource extends Resource
                             ->live(onBlur: true)
                             ->disabledOn('edit'),
                         Forms\Components\TextInput::make('kolom')
-                            ->label('Kolom')->required(fn (string $operation) => $operation === 'create')->numeric()->integer()->minValue(1)->maxValue(99)
+                            ->label('Kolom')->visible(fn (Get $get): bool => $get('layout_format') !== 'block')
+                            ->required(fn (string $operation, Get $get) => $operation === 'create' && $get('layout_format') !== 'block')->numeric()->integer()->minValue(1)->maxValue(99)
                             ->live(onBlur: true)->disabledOn('edit')
                             ->rules([fn (Get $get, ?Location $record) => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
                                 if ($record || blank($get('chamber')) || blank($get('baris')) || blank($value)) {
@@ -75,12 +118,25 @@ class LocationResource extends Resource
                             }]),
                         Forms\Components\TextInput::make('kode')
                             ->label('Kode Lokasi')
-                            ->helperText('Nomor kamar–baris–kolom, contoh 1-03-05. Level cage mengikuti urutan penempatan.')
+                            ->helperText('Blok: 5-B17 = kamar 5, blok B, lajur 9, depan. Level tumpukan cage tidak masuk kode.')
                             ->disabled()
                             ->dehydrated(false)
-                            ->placeholder(fn (Get $get) => filled($get('chamber')) && filled($get('baris')) && filled($get('kolom'))
+                            ->placeholder(fn (Get $get) => $get('layout_format') === 'block'
+                                ? (filled($get('chamber')) && filled($get('block')) && filled($get('lane')) && filled($get('depth'))
+                                    ? sprintf('%s-%s%02d', $get('chamber'), strtoupper((string) $get('block')), ((int) $get('lane') - 1) * 2 + (int) $get('depth')) : 'Isi kamar, blok, lajur, dan kedalaman')
+                                : (filled($get('chamber')) && filled($get('baris')) && filled($get('kolom'))
                                 ? Location::composeKode((string) $get('chamber'), $get('baris'), $get('kolom'))
-                                : 'Isi Kamar, Baris dan Kolom'),
+                                : 'Isi Kamar, Baris dan Kolom')),
+                        Forms\Components\Select::make('location_type')->label('Tipe lokasi')
+                            ->options(fn (Get $get): array => $get('layout_format') === 'block' ? ['floor' => 'Lantai'] : ['floor' => 'Lantai', 'rack' => 'Rak'])->default('floor')->required()
+                            ->disabled(fn () => auth()->user()?->role !== UserRole::SUPERVISOR),
+                        Forms\Components\TextInput::make('storage_zone')->label('Zona penyimpanan')->maxLength(50)
+                            ->placeholder('Contoh: Halal atau Ikan')->helperText('Isi sesuai pembagian fisik gudang.')
+                            ->disabled(fn () => auth()->user()?->role !== UserRole::SUPERVISOR),
+                        Forms\Components\Select::make('assigned_customer_id')->label('Customer khusus')
+                            ->relationship('assignedCustomer', 'nama')->searchable()->preload()->placeholder('Semua customer')
+                            ->helperText('Jika diisi, lokasi hanya dapat dipakai customer ini.')
+                            ->disabled(fn () => auth()->user()?->role !== UserRole::SUPERVISOR),
                         Forms\Components\TextInput::make('kapasitas')
                             ->label('Kapasitas (cage)')->default(10)
                             ->helperText(fn (?Location $record): string => 'Batas cage per titik lantai, contoh 10 atau 12. '.($record ? 'Saat ini terisi '.$record->occupyingCages()->count().' cage. ' : '').'Kosongkan = tidak dibatasi.')
@@ -105,6 +161,17 @@ class LocationResource extends Resource
             ]);
     }
 
+    public static function normalizeCoordinates(array $data): array
+    {
+        if (filled($data['block'] ?? null)) {
+            return Location::normalizeBlockData($data);
+        }
+        $data['kode'] = Location::composeKode($data['chamber'], $data['baris'], $data['kolom']);
+        $data['baris'] = sprintf('%02d', (int) $data['baris']);
+
+        return $data;
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -120,7 +187,7 @@ class LocationResource extends Resource
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
             // Review #1 D-6: butuh hitungan cage yang menempati untuk
             // menentukan kosong/terisi — lihat Location::occupancyStatus().
-            ->modifyQueryUsing(fn (Builder $query) => $query->withCount('occupyingCages'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('assignedCustomer')->withCount('occupyingCages'))
             ->columns([
                 Tables\Columns\TextColumn::make('kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))
                     ->weight('semibold')
@@ -130,6 +197,13 @@ class LocationResource extends Resource
                 Tables\Columns\TextColumn::make('baris')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('kolom')->label('Kolom')->placeholder('Belum dipetakan'),
+                Tables\Columns\TextColumn::make('block')->label('Blok')->placeholder('—'),
+                Tables\Columns\TextColumn::make('position_number')->label('Nomor petak')->placeholder('—'),
+                Tables\Columns\TextColumn::make('lane')->label('Lajur')->placeholder('—'),
+                Tables\Columns\TextColumn::make('depth')->label('Kedalaman')->placeholder('—'),
+                Tables\Columns\TextColumn::make('location_type')->label('Tipe')->formatStateUsing(fn (?string $state) => $state === 'rack' ? 'Rak' : 'Lantai'),
+                Tables\Columns\TextColumn::make('storage_zone')->label('Zona')->placeholder('Belum ditetapkan')->searchable(),
+                Tables\Columns\TextColumn::make('assignedCustomer.nama')->label('Customer khusus')->placeholder('Semua customer')->searchable(),
                 Tables\Columns\TextColumn::make('occupying_cages_count')->label('Isi tumpukan')->suffix(' cage'),
                 Tables\Columns\TextColumn::make('kapasitas')
                     ->numeric()->alignEnd()
@@ -157,6 +231,9 @@ class LocationResource extends Resource
                     ->sortable(),
             ])
             ->filters([
+                Tables\Filters\SelectFilter::make('location_type')->label('Tipe lokasi')->options(['floor' => 'Lantai', 'rack' => 'Rak']),
+                Tables\Filters\SelectFilter::make('storage_zone')->label('Zona')->options(fn () => Location::whereNotNull('storage_zone')->distinct()->orderBy('storage_zone')->pluck('storage_zone', 'storage_zone')->all()),
+                Tables\Filters\SelectFilter::make('assigned_customer_id')->label('Customer khusus')->relationship('assignedCustomer', 'nama')->searchable()->preload(),
                 Tables\Filters\SelectFilter::make('occupancy_status')
                     ->label('Status')
                     ->options([
@@ -175,12 +252,8 @@ class LocationResource extends Resource
                             return $query->where('status', 'blocked');
                         }
 
-                        // "kosong"/"terisi" lewat scope Location::hasRoom/isFull
-                        // (subquery correlated di WHERE, bukan alias withCount --
-                        // Postgres/MySQL tidak izinkan alias SELECT di WHERE) yang
-                        // juga menangani kapasitas NULL (tidak dibatasi).
                         return $query->where('status', '!=', 'blocked')
-                            ->{$value === 'kosong' ? 'hasRoom' : 'isFull'}();
+                            ->{$value === 'kosong' ? 'whereDoesntHave' : 'whereHas'}('occupyingCages');
                     }),
             ])
             ->actions([

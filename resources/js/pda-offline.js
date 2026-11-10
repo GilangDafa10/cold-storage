@@ -1,4 +1,5 @@
 import { locationCodeNode } from './location-code.js';
+import { createPdaErrorFeedback, operationalErrorMessage } from './pda-feedback.js';
 // This workspace is independent of Livewire so its UI remains usable without WiFi.
 export class ServerClock {
     constructor(serverTime, monotonic = () => performance.now(), maxElapsedMs = 16 * 3600 * 1000) {
@@ -15,9 +16,14 @@ export class ServerClock {
     }
 }
 
-export function makeEvent(task, quantity, gross, device, clock, uuid = () => crypto.randomUUID(), barcode = task.barcode || task.code) {
+export function makeEvent(task, quantity, gross, device, clock, uuid = () => crypto.randomUUID(), barcode = task.scan_code || task.barcode || task.code) {
     if (!task.own || !task.claim_token) throw new Error('Siapkan tugas pada PDA ini saat masih terhubung.');
     if (!clock) throw new Error('Hubungkan sebentar untuk menyelaraskan jam sebelum mencatat pengambilan.');
+    if (task.zoned) {
+        if (barcode !== task.scan_code || quantity !== Number(task.planned) || gross !== null) throw new Error('Pindai identitas tugas yang benar. Timbang sebagian melalui Admin.');
+        return {event_id:uuid(),pick_id:task.id,device_id:device,claim_token:task.claim_token,operation:task.finalization,barcode,
+            quantity,unit:task.unit||'dus',gross_remaining:null,occurred_at:clock.now().toISOString()};
+    }
     const dock = task.finalization === 'dock_exit';
     if (dock && ![task.code,task.barcode].includes(barcode)) throw new Error('Barcode tidak cocok dengan tugas loading dock.');
     if (dock && quantity > task.planned) throw new Error('Jumlah aktual melebihi alokasi tugas.');
@@ -127,7 +133,7 @@ async function start(root) {
     });
     let snapshot=await get(db,'meta','snapshot'), clock=null, csrf=null, busy=false, selected=null, reportSelected=null, ready=false, connected=false, syncing=false, sendingId=null;
     $('device').textContent='PDA '+device.slice(0,8);
-    function notice(message,error=false) {$('notice').textContent=ui?.feedback(message,error)?'':message;$('notice').className=ui ? 'pd-notice'+(error?' error':'') : error?'error':'';}
+    function notice(message,error=false) {if(error)message=operationalErrorMessage(message);$('notice').textContent=ui?.feedback(message,error)?'':message;$('notice').className=ui ? 'pd-notice'+(error?' error':'') : error?'error':'';}
     function state() {$('connection').textContent=connected?'Terhubung':'Offline / belum tersambung';ui?.state({connected, online:navigator.onLine, busy, syncing, sendingId, ready:ready&&!!clock});}
     async function api(action,data={}) {
         const method=action==='snapshot'?'GET':'POST';
@@ -139,6 +145,8 @@ async function start(root) {
                 ...(method==='POST'?{body:JSON.stringify({device_id:device,...data})}:{}),
             });
             if (response.status===401||response.status===419) {connected=false;state();$('login').hidden=false;throw new Error('Sesi login berakhir. Login kembali dengan akun yang sama; antrean tetap tersimpan.');}
+            if(response.status===429) throw new Error('Terlalu banyak permintaan. Tunggu sebentar lalu coba kembali; antrean tetap tersimpan.');
+            if(response.status>=500) throw new Error('Server sedang mengalami gangguan. Coba sinkronkan kembali; antrean tetap tersimpan.');
             const payload=await response.json();
             if(!response.ok||payload.status!=='success') throw new Error(payload.message||'Server belum menerima kiriman. Antrean tetap tersimpan.');
             connected=true;state();return payload.data;
@@ -151,7 +159,7 @@ async function start(root) {
     function action(text,handler,disabled=false) {const b=node('button',text);b.disabled=disabled;b.onclick=()=>run(handler);return b;}
     async function run(fn) {
         if(busy)return;busy=true;state();
-        try{await fn();}catch(error){notice(error.message,true);}finally{busy=false;await render();state();}
+        try{await fn();}catch(error){notice(operationalErrorMessage(error),true);}finally{busy=false;await render();state();}
     }
     async function refresh() {
         const before=performance.now(), fresh=await api('snapshot');
@@ -171,11 +179,12 @@ async function start(root) {
                 try {
                     const receipt=await api(item.event.kind==='issue'?'report':'sync',item.event);
                     if(receipt.event_id!==item.event_id||receipt.pick_id!==item.pick_id)throw new Error('Konfirmasi server tidak cocok; antrean tetap disimpan.');
+                    if(item.event.operation==='room_prepare' && (!receipt.room_prepared_at || receipt.finalization!=='room_prepare')) throw new Error('Konfirmasi persiapan kamar belum lengkap; antrean tetap disimpan.');
                     if(item.event.operation==='dock_exit' && (!receipt.gateout_at || receipt.finalization!=='dock_exit')) throw new Error('Konfirmasi keluar belum lengkap; antrean tetap disimpan.');
                     await removeEvent(db,item.event_id);
                     sendingId=null;await render();
                 } catch(error) {
-                    item.error=error.message;await put(db,'events',item);
+                    item.error=operationalErrorMessage(error);await put(db,'events',item);
                     // Preserve physical operation order: do not send later picks after a conflict.
                     throw error;
                 }
@@ -190,7 +199,7 @@ async function start(root) {
         if(!task)throw new Error('Tugas tidak tersedia. Perbarui daftar tugas.');
         if((await allEvents(db)).some(event=>event.pick_id===id))throw new Error('Tugas sudah ada dalam antrean. Jangan ambil ulang.');
         if(task.block_reason)throw new Error(task.block_reason);
-        if(!task.own) {
+        if(!task.own && !task.zoned) {
             if(task.claimed)throw new Error('Tugas sedang dipegang '+(task.claimed_by_name||'operator tidak tersedia')+'.');
             if(!connected||!navigator.onLine)throw new Error('Hubungkan PDA untuk menyiapkan tugas baru.');
             await refresh();task=await api('claim',{pick_id:id});
@@ -204,20 +213,34 @@ async function start(root) {
         if(!ready)throw new Error('Penyimpanan offline belum siap.');
         if(selected||reportSelected)throw new Error('Selesaikan atau batalkan form yang sedang terbuka.');
         if(!task.own){await refresh();task=await api('report-claim',{pick_id:task.id});snapshot.tasks=snapshot.tasks.map(item=>item.id===task.id?task:item);await put(db,'meta',snapshot,'snapshot');}
-        reportSelected=task;$('issue-title').textContent=task.code+' · '+task.sku;$('issue-form').reset();ui.enterReport();
+        reportSelected=task;
+        const issueLabel=$('issue-not-picked').parentElement.lastChild;
+        if(issueLabel?.nodeType===3)issueLabel.textContent=task.zoned&&task.finalization==='dock_exit'?'Barang belum dimuat ke truk.':'Barang pada tugas ini belum diambil.';
+        $('issue-title').textContent=task.code+' · '+task.sku;$('issue-form').reset();ui.enterReport();
     }
     ui?.setHandlers({
         notice,
         logout: () => run(logout),
-        scan:()=>{
-            if(!selected||![selected.code,selected.barcode].includes($('barcode').value.trim())){notice('Barcode tidak cocok dengan tugas yang dipilih.',true);return;}
+        scan:()=>run(async()=>{
+            const code=$('barcode').value.trim();
+            if(!selected || (selected.zoned ? code!==selected.scan_code : ![selected.code,selected.barcode].includes(code))) {
+                notice('Barcode tidak cocok dengan tugas yang dipilih.',true);$('barcode').focus();$('barcode').select();return;
+            }
             notice('');
-            if(selected.finalization==='dock_exit' && Number(selected.planned)===Number(selected.remaining) && !ui.partialRequested()) { run(saveSelected);return; }
+            if(selected.zoned) {
+                if(!selected.own) {
+                    if(!connected||!navigator.onLine)throw new Error('Hubungkan PDA untuk mengunci tugas saat scan.');
+                    selected=await api('claim',{pick_id:selected.id});
+                    snapshot.tasks=snapshot.tasks.map(task=>task.id===selected.id?selected:task);await put(db,'meta',snapshot,'snapshot');
+                }
+                await saveSelected();return;
+            }
+            if(selected.finalization==='dock_exit' && Number(selected.planned)===Number(selected.remaining) && !ui.partialRequested()) { await saveSelected();return; }
             ui.scanned();
-        },
+        }),
         review:()=>{
             try {makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock,()=>crypto.randomUUID(),$('barcode').value.trim());notice('');ui.review();}
-            catch(error){notice(error.message,true);}
+            catch(error){notice(operationalErrorMessage(error),true);}
         },
         report:()=>run(async()=>{const task=selected;if(!task)return;selected=null;await openReport(task);}),
     });
@@ -239,7 +262,8 @@ async function start(root) {
                 card.append(top,node('p',task.sku+' · '+task.planned+' '+(task.unit||'dus')+' rencana'),location);
                 if(task.estimated_kg!==null&&task.estimated_kg!==undefined)card.append(node('p','Estimasi '+task.estimated_kg+' kg · timbang ulang sisa jika ambil sebagian.','pd-muted'));
                 if(task.block_reason)card.append(node('p',task.block_reason,'error'));
-                card.append(action(task.own?'Lanjutkan':task.claimed?'Dipegang '+(task.claimed_by_name||'operator tidak tersedia'):'Siapkan & mulai',()=>openTask(task.id),!ready||!clock||busy||!!task.block_reason||task.claimed&&!task.own||!task.own&&!connected));
+                for(const step of task.relocations||[])card.append(node('p','Pindahkan '+step.code+(step.to?' ke petak '+step.to:' ke petak kosong')+', lalu ambil '+task.code+'.','pd-info'));
+                card.append(action(task.own?'Lanjutkan':task.claimed?'Dipegang '+(task.claimed_by_name||'operator tidak tersedia'):(task.zoned?'Pindai untuk mulai':'Siapkan & mulai'),()=>openTask(task.id),!ready||!clock||busy||!!task.block_reason||task.claimed&&!task.own||!task.own&&!connected));
                 if(!task.issue_pending&&(task.own||!task.claimed&&connected)){const report=action('Lapor Kendala',()=>openReport(task),!ready||!clock||busy);report.className='pd-report-button';card.append(report);}
                 $('tasks').append(card);continue;
             }
@@ -299,8 +323,8 @@ async function start(root) {
     }
     async function saveSelected() {
         if(!selected)throw new Error('Pilih tugas terlebih dahulu.');
-        if(![selected.code,selected.barcode].includes($('barcode').value.trim()))throw new Error('Barcode tidak cocok dengan tugas yang dipilih.');
-        const event=makeEvent(selected,Number($('quantity').value),$('gross').value===''?null:Number($('gross').value),device,clock,()=>crypto.randomUUID(),$('barcode').value.trim());
+        if(selected.zoned ? $('barcode').value.trim()!==selected.scan_code : ![selected.code,selected.barcode].includes($('barcode').value.trim()))throw new Error('Barcode tidak cocok dengan tugas yang dipilih.');
+        const event=makeEvent(selected,Number($('quantity').value),selected.zoned?null:($('gross').value===''?null:Number($('gross').value)),device,clock,()=>crypto.randomUUID(),$('barcode').value.trim());
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
         $('capture').hidden=true;selected=null;ui?.finish('queue');notice(event.operation==='dock_exit'?'Finalisasi muat tersimpan di PDA. Belum tercatat keluar di server sampai sinkronisasi berhasil.':'Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
         await render();
@@ -350,7 +374,7 @@ async function start(root) {
                 await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('Persiapan offline belum selesai. Periksa koneksi lalu buka ulang Mode PDA.')),15000))]);
                 ready=true;
             }
-        } catch(error) {notice('Penyimpanan halaman offline belum siap. '+error.message,true);}
+        } catch(error) {notice('Penyimpanan halaman offline belum siap. '+operationalErrorMessage(error),true);}
     }else notice('Browser ini belum mendukung penyimpanan halaman offline.',true);
     if(navigator.onLine)await run(sync);
     else notice('Data tersimpan dapat dibaca. Setelah membuka ulang halaman, hubungkan sebentar untuk menyelaraskan jam sebelum mencatat pengambilan baru.');
@@ -363,5 +387,8 @@ async function start(root) {
 }
 if(typeof document!=='undefined') {
     const root=document.getElementById('pda-app');
-    if(root)start(root).catch(error=>{document.getElementById('notice').textContent=error.message;});
+    if(root)start(root).catch(error=>{
+        if(root.dataset.forklift==='true') createPdaErrorFeedback(root).show(operationalErrorMessage(error));
+        else document.getElementById('notice').textContent=operationalErrorMessage(error);
+    });
 }

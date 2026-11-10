@@ -21,12 +21,12 @@ class Move extends MoveCage
         $this->findCage();
         $this->status = $this->cageId ? 'success' : 'error';
         $this->message = $this->cageId ? 'Cage ditemukan. Pilih lokasi tujuan.' : $this->getErrorBag()->first('barcode');
-        $this->dispatch('scan-fed-back', status: $this->status);
+        $this->dispatch('scan-fed-back', status: $this->status, message: $this->message);
     }
 
     public function boot(): void
     {
-        abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER, 403);
+        abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::FORKLIFT_DRIVER && auth()->user()->canWorkRoom(), 403);
     }
 
     public function cancelMove(): void

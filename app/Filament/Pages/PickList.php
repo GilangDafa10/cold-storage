@@ -477,7 +477,7 @@ class PickList extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->icon('heroicon-o-arrow-path')
-                    ->visible(fn (Pick $record) => $record->picked_at === null)
+                    ->visible(fn (Pick $record) => $record->picked_at === null && ! $record->room_prepared_at)
                     ->form([
                         Forms\Components\Select::make('cage_id')
                             ->label('Ganti ke Cage')
@@ -506,7 +506,7 @@ class PickList extends Page implements HasTable
                         Forms\Components\Textarea::make('alasan_override')
                             ->label('Alasan Override')
                             ->required()
-                            ->helperText('Wajib diisi untuk mencatat alasan penggantian cage FIFO secara manual.'),
+                            ->minLength(5)->maxLength(1000)->helperText('Stok lebih baru hanya dapat dipilih Supervisor. Catat alasan pengecualian FIFO.'),
                     ])
                     ->action(function (Pick $record, array $data): void {
                         try {
