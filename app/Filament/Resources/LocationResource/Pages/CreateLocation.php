@@ -25,7 +25,7 @@ class CreateLocation extends CreateRecord
 
         if (Location::where(fn ($q) => $q->where('kode', $data['kode'])->orWhere('legacy_kode', $data['kode']))->exists()) {
             throw ValidationException::withMessages([
-                (filled($data['block'] ?? null) ? 'data.depth' : 'data.kolom') => "Lokasi {$data['kode']} sudah ada.",
+                (filled($data['rack_code'] ?? null) ? 'data.rack_level' : (filled($data['block'] ?? null) ? 'data.depth' : 'data.kolom')) => "Lokasi {$data['kode']} sudah ada.",
             ]);
         }
 

@@ -20,9 +20,26 @@ class Location extends Model
     protected static function booted(): void
     {
         static::saving(function (self $location): void {
-            $geometry = ['block', 'position_number', 'lane', 'depth'];
-            if ($location->exists && ($location->isDirty($geometry) || (filled($location->getRawOriginal('block')) && $location->isDirty(['chamber', 'kode', 'baris', 'kolom', 'location_type'])))) {
+            $geometry = ['block', 'position_number', 'lane', 'depth', 'rack_code', 'rack_column', 'rack_level'];
+            if ($location->exists && ($location->isDirty($geometry) || ((filled($location->getRawOriginal('block')) || filled($location->getRawOriginal('rack_code'))) && $location->isDirty(['chamber', 'kode', 'baris', 'kolom', 'location_type'])))) {
                 throw ValidationException::withMessages(['block' => 'Koordinat lokasi yang sudah tersimpan tidak dapat diubah. Buat lokasi baru sesuai posisi fisik.']);
+            }
+            if (filled($location->rack_code)) {
+                if (filled($location->block) || filled($location->lane) || filled($location->depth) || filled($location->position_number)) {
+                    throw ValidationException::withMessages(['rack_code' => 'Posisi rak tidak memakai blok, lajur, atau kedalaman lantai.']);
+                }
+                $location->forceFill(static::normalizeRackData($location->getAttributes()));
+                if (! $location->exists && static::where(fn ($q) => $q->where('kode', $location->kode)->orWhere('legacy_kode', $location->kode))->exists()) {
+                    throw ValidationException::withMessages(['rack_code' => 'Posisi '.$location->kode.' sudah terdaftar.']);
+                }
+                if ($location->exists && $location->isDirty('max_weight_kg') && $location->max_weight_kg !== null) {
+                    $tooHeavy = fn ($q) => $q->whereRaw('COALESCE(net_kg, 0) + COALESCE(tare_kg, 0) > CAST(? AS NUMERIC)', [(float) $location->max_weight_kg]);
+                    if ($location->occupyingCages()->where($tooHeavy)->exists() || $location->pendingInboundCages()->where($tooHeavy)->exists()) {
+                        throw ValidationException::withMessages(['max_weight_kg' => 'Batas beban lebih kecil dari berat total cage yang menempati atau dipesan untuk posisi ini.']);
+                    }
+                }
+            } elseif (filled($location->rack_column) || filled($location->rack_level) || filled($location->max_weight_kg)) {
+                throw ValidationException::withMessages(['rack_code' => 'Isi kode rak untuk menggunakan konfigurasi posisi rak.']);
             }
             if (filled($location->block)) {
                 $location->forceFill(static::normalizeBlockData($location->getAttributes()));
@@ -33,7 +50,7 @@ class Location extends Model
                 throw ValidationException::withMessages(['block' => 'Isi blok untuk menggunakan nomor, lajur, dan kedalaman.']);
             }
 
-            $settings = ['location_type', 'storage_zone', 'assigned_customer_id'];
+            $settings = ['location_type', 'storage_zone', 'assigned_customer_id', 'max_weight_kg'];
             if ($location->isDirty($settings)) {
                 $custom = $location->exists || ($location->location_type && $location->location_type !== 'floor') || filled($location->storage_zone) || $location->assigned_customer_id;
                 if ($custom && auth()->user()) {
@@ -70,7 +87,7 @@ class Location extends Model
             ])->validate();
         });
         static::updated(function (self $location): void {
-            $fields = ['location_type', 'storage_zone', 'assigned_customer_id'];
+            $fields = ['location_type', 'storage_zone', 'assigned_customer_id', 'max_weight_kg'];
             if ($location->wasChanged($fields)) {
                 ActivityLogger::record('location.settings', 'locations', $location->id, [
                     'before' => array_intersect_key($location->getRawOriginal(), array_flip($fields)),
@@ -82,11 +99,11 @@ class Location extends Model
 
     public function save(array $options = []): bool
     {
-        if (! filled($this->block) && ! filled($this->getRawOriginal('block'))) {
+        if (! filled($this->block) && ! filled($this->getRawOriginal('block')) && ! filled($this->rack_code) && ! filled($this->getRawOriginal('rack_code'))) {
             return parent::save($options);
         }
         if (! $this->exists) {
-            $this->forceFill(static::normalizeBlockData($this->getAttributes()));
+            $this->forceFill(filled($this->rack_code) ? static::normalizeRackData($this->getAttributes()) : static::normalizeBlockData($this->getAttributes()));
         }
 
         return DB::transaction(function () use ($options) {
@@ -96,7 +113,7 @@ class Location extends Model
             }
             if ($this->exists) {
                 app(FloorLaneService::class)->lockLocations([$this->id]);
-            } else {
+            } elseif ($this->usesBlockLayout()) {
                 app(FloorLaneService::class)->peers($this)->orderBy('id')->lockForUpdate()->get();
             }
 
@@ -112,6 +129,7 @@ class Location extends Model
         'kolom',
         'legacy_kode',
         'block', 'position_number', 'lane', 'depth',
+        'rack_code', 'rack_column', 'rack_level', 'max_weight_kg',
         'location_type',
         'storage_zone',
         'assigned_customer_id',
@@ -132,6 +150,53 @@ class Location extends Model
     public function usesBlockLayout(): bool
     {
         return filled($this->block) && $this->location_type === 'floor';
+    }
+
+    public function isRackSlot(): bool
+    {
+        return $this->location_type === 'rack' && filled($this->rack_code);
+    }
+
+    public static function normalizeRackData(array $data): array
+    {
+        $data['rack_code'] = strtoupper(trim((string) ($data['rack_code'] ?? '')));
+        $data['kapasitas'] ??= 1;
+        $data['location_type'] ??= 'rack';
+        $data['status'] ??= 'blocked';
+        validator($data, [
+            'chamber' => ['required', 'regex:'.self::ROOM_NUMBER_PATTERN, 'max:50'],
+            'rack_code' => ['required', 'regex:/^[A-HJ-NP-Z]$/D'],
+            'rack_column' => 'required|integer|min:1|max:99',
+            'rack_level' => 'required|integer|min:1|max:99',
+            'location_type' => 'required|in:rack',
+            'kapasitas' => 'required|integer|in:1',
+            'status' => 'required|in:normal,blocked',
+            'max_weight_kg' => ['nullable', 'numeric', 'gt:0', 'max:99999999.99', 'decimal:0,2', 'required_if:status,normal'],
+        ], [
+            'kapasitas.in' => 'Satu posisi rak hanya untuk satu cage.',
+            'max_weight_kg.required_if' => 'Isi batas beban dari vendor sebelum posisi rak dapat digunakan.',
+            'rack_code.regex' => 'Kode rak harus satu huruf A–Z, tanpa I atau O.',
+        ])->validate();
+        $data['kode'] = sprintf('%s-%s%02d-%d', $data['chamber'], $data['rack_code'], $data['rack_column'], $data['rack_level']);
+        $data['baris'] = $data['rack_code'];
+        $data['kolom'] = (int) $data['rack_column'];
+        $data['level'] = (string) $data['rack_level'];
+
+        return $data;
+    }
+
+    public function assertCageWeight(Cage $cage, string $field): void
+    {
+        if (! $this->isRackSlot()) {
+            return; // Legacy type labels are not configured rack positions.
+        }
+        $gross = (float) $cage->net_kg + (float) $cage->tare_kg;
+        if (! $this->isRackSlot() || ! $this->max_weight_kg || $gross <= 0) {
+            throw ValidationException::withMessages([$field => 'Konfigurasi rak dan batas beban vendor harus lengkap sebelum digunakan.']);
+        }
+        if ($gross > (float) $this->max_weight_kg + .005) {
+            throw ValidationException::withMessages([$field => 'Berat total cage '.number_format($gross, 2).' kg melebihi batas posisi rak '.number_format((float) $this->max_weight_kg, 2).' kg.']);
+        }
     }
 
     public static function normalizeBlockData(array $data): array
@@ -266,6 +331,10 @@ class Location extends Model
         $different = fn ($q) => $q->whereKeyNot($cage->id ?? 0)->where(fn ($q) => $q->where('customer_id', '!=', $cage->customer_id)->orWhere('product_id', '!=', $cage->product_id));
         $query->forCustomer((int) $cage->customer_id)->whereDoesntHave('occupyingCages', $different)->whereDoesntHave('pendingInboundCages', $different);
         app(FloorLaneService::class)->compatibleQuery($query, $cage);
+        $gross = (float) $cage->net_kg + (float) $cage->tare_kg;
+        $query->where(fn ($q) => $q->whereNull('locations.rack_code')
+            ->orWhere(fn ($rack) => $rack->whereNotNull('locations.rack_code')->whereNotNull('locations.max_weight_kg')
+                ->where('locations.max_weight_kg', '>=', max(.01, $gross))->whereRaw('? > 0', [$gross])));
     }
 
     public function allowsCustomer(int $customerId): bool
@@ -311,7 +380,7 @@ class Location extends Model
 
     public function canReceive(?int $exceptCageId = null): bool
     {
-        return $this->status !== 'blocked' && ! $this->isFull($this->committedCageCount($exceptCageId))
+        return $this->status !== 'blocked' && (! $this->isRackSlot() || (float) $this->max_weight_kg > 0) && ! $this->isFull($this->committedCageCount($exceptCageId))
             && (! $this->usesBlockLayout() || static::whereKey($this->id)->accessibleFromAisle()->exists());
     }
 
@@ -354,6 +423,7 @@ class Location extends Model
             'kapasitas' => 'integer',
             'kolom' => 'integer',
             'position_number' => 'integer', 'lane' => 'integer', 'depth' => 'integer',
+            'rack_column' => 'integer', 'rack_level' => 'integer', 'max_weight_kg' => 'decimal:2',
         ];
     }
 

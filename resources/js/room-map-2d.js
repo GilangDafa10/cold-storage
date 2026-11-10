@@ -1,5 +1,5 @@
 import { locationCodeNode } from './location-code.js';
-import { PLAN, mapped, roomNumber, roomLabel, placeLocations } from './room-map-layout';
+import { PLAN, mapped, roomNumber, roomLabel, placeLocations, sameRoom, layoutLocations, roomBlueprint, cellKey } from './room-map-layout';
 
 const el=(tag,attributes={},text)=>{
     const item=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -51,7 +51,7 @@ export class RoomMap2D {
         else if(target.dataset.floorRoom)this.onRoom(target.dataset.floorRoom);
     }
 
-    update(locations,room,selectedId){
+    update(locations,room,selectedId,format='legacy'){
         this.locations=locations;this.selectedId=selectedId;
         const physical=PLAN.find(item=>item.number===roomNumber(room));
         const rooms=room?[{...(physical||{x:0,z:0,width:36,depth:28}),key:room}]:PLAN.map(item=>({...item,key:locations.find(location=>roomNumber(location.room)===item.number)?.room||`${item.number}K`}));
@@ -63,18 +63,21 @@ export class RoomMap2D {
             fragment.append(el('rect',{x:-24,y:9,width:48,height:12,class:'wms-floorplan-common'}));fragment.append(el('text',{x:0,y:16,'text-anchor':'middle',class:'wms-floorplan-area'},'Loading Dock'));
         }
         for(const item of rooms){
-            const items=locations.filter(location=>room?location.room===item.key:roomNumber(location.room)===item.number),valid=items.filter(mapped);
+            const items=layoutLocations(locations.filter(location=>sameRoom(location.room,item.key)),format),valid=items.filter(mapped);
             const group=el('g',{'data-plan-room':item.key});
             group.style.setProperty('--plan-room-floor',this.colors[item.number||roomNumber(item.key)]?.[0]||'#dce5ef');
             group.append(el('rect',{x:item.x-item.width/2,y:item.z-item.depth/2,width:item.width,height:item.depth,rx:.35,class:'wms-floorplan-room-surface'}));
             const title=el('g',{'data-floor-room':item.key,role:'button',tabindex:0,'aria-label':`Lihat ${roomLabel(item.key)}`,class:'wms-floorplan-room-title'});
             title.append(el('text',{x:item.x-item.width/2+1.3,y:item.z-item.depth/2+2.8,'data-room-name':''},roomLabel(item.key)));group.append(title);
-            const layout={...item,depth:item.depth-3,z:item.z+1.5},rows=Math.max(1,...valid.map(location=>location.row)),columns=Math.max(1,...valid.map(location=>location.column));
-            const width=Math.min((item.width-3)/columns*.88,7.6),height=Math.min((layout.depth-4)/rows*.7,5.4);
-            for(const point of placeLocations(valid,layout)){
+            const blueprint=format==='block'?roomBlueprint(item):null;
+            if(blueprint)this.drawBlueprint(group,blueprint,valid,!!room);
+            const layout=format==='block'?item:{...item,depth:item.depth-3,z:item.z+1.5},rows=Math.max(1,...valid.map(location=>Number(location.row)||1)),columns=Math.max(1,...valid.map(location=>location.column));
+            const tileWidth=Math.min((item.width-3)/columns*.88,7.6),tileHeight=Math.min((layout.depth-4)/rows*.7,5.4);
+            for(const point of placeLocations(valid,layout,format)){
+                const width=blueprint?point.size*1.15:tileWidth,height=blueprint?point.size*1.15:tileHeight;
                 const location=point.location;this.points.push({...point,width,height});
-                const tile=el('g',{role:'button',tabindex:0,'data-grid-location':location.id,'data-tone':location.tone,'data-location-room':item.key,'aria-label':`Pilih lokasi ${location.code}`,class:'wms-floorplan-location'});
-                tile.append(el('title',{},`${location.code} · ${location.count} / ${location.capacity??'∞'} cage`));
+                const tile=el('g',{role:'button',tabindex:0,'data-grid-location':location.id,'data-tone':location.tone,'data-side-blocked':location.side_accessible===false,'data-location-room':item.key,'aria-label':`Pilih lokasi ${location.code}${location.access_message?' · '+location.access_message:''}`,class:'wms-floorplan-location'});
+                tile.append(el('title',{},`${location.code} · ${location.count} / ${location.capacity??'∞'} cage${location.access_message?' · '+location.access_message:''}`));
                 tile.append(el('rect',{x:point.x-width/2,y:point.z-height/2,width,height,rx:.5,class:'wms-floorplan-tile'}));
                 tile.append(el('circle',{cx:point.x-width/2+.4,cy:point.z-height*.36,r:Math.min(.16,height*.065),class:'wms-floorplan-status'}));
                 const font=Math.min(1.18,width/(location.code.length*.62+1.4),height*.25);
@@ -87,16 +90,37 @@ export class RoomMap2D {
                 }
                 group.append(tile);
             }
-            if(!valid.length)group.append(el('text',{x:item.x,y:item.z+1.5,'text-anchor':'middle',class:'wms-floorplan-empty'},items.length?'Koordinat belum diisi':'Belum ada lokasi'));
+            if(!valid.length&&!blueprint)group.append(el('text',{x:item.x,y:item.z+1.5,'text-anchor':'middle',class:'wms-floorplan-empty'},format==='block'&&roomNumber(item.key)===3?'Rencana rak · menunggu denah vendor':items.length?'Koordinat belum diisi':'Belum ada lokasi'));
             fragment.append(group);
         }
         this.svg.replaceChildren(fragment);this.select(selectedId);this.paintView();
     }
 
+    drawBlueprint(group,plan,locations,detail){
+        const registered=new Set(locations.map(cellKey));
+        for(const aisle of plan.aisles)group.append(el('rect',{x:aisle.x,y:aisle.z,width:aisle.width,height:aisle.height,class:'wms-floorplan-aisle'}));
+        for(const cell of plan.cells){
+            if(registered.has(cellKey(cell)))continue;
+            const size=cell.size*1.15;
+            const slot=el('g',{'data-plan-slot':`${cell.block}${cell.position_number}`});
+            slot.append(el('title',{},`${cell.block}${cell.position_number} · Belum terdaftar`));
+            slot.append(el('rect',{x:cell.x-size/2,y:cell.z-size/2,width:size,height:size,class:'wms-floorplan-unregistered'}));
+            if(detail)slot.append(el('text',{x:cell.x,y:cell.z+size*.12,'text-anchor':'middle','font-size':plan.unit*.3,class:'wms-floorplan-slot-number'},String(cell.position_number)));
+            group.append(slot);
+        }
+        if(detail)for(const block of plan.blocks){
+            const label=el('text',{x:block.labelX,y:block.labelZ,'text-anchor':'middle','font-size':plan.unit*.62,class:'wms-floorplan-block'},`${block.letter} ${block.direction}`);
+            label.append(el('title',{},`Blok ${block.letter} · nomor 1–${block.lanes*2} · sisi jalan`));group.append(label);
+        }
+        const door=plan.door,width=door.axis==='x'?plan.unit*2.2:plan.unit*.2,height=door.axis==='x'?plan.unit*.2:plan.unit*1.5;
+        group.append(el('rect',{x:door.x-width/2,y:door.z-height/2,width,height,class:'wms-floorplan-door'}));
+        if(detail)group.append(el('text',{x:door.x+(door.axis==='z'?plan.unit*1.4:0),y:door.z-plan.unit*.6,'text-anchor':'middle','font-size':plan.unit*.55,class:'wms-floorplan-block'},'Pintu'));
+    }
+
     select(id){
         this.selectedId=id;const point=this.points?.find(item=>item.location.id===id);
         for(const tile of this.svg.querySelectorAll('[data-grid-location]'))tile.setAttribute('aria-pressed',String(Number(tile.dataset.gridLocation)===id));
-        for(const group of this.svg.querySelectorAll('[data-plan-room]'))group.dataset.selected=String(!!point&&group.dataset.planRoom===point.location.room);
+        for(const group of this.svg.querySelectorAll('[data-plan-room]'))group.dataset.selected=String(!!point&&sameRoom(group.dataset.planRoom,point.location.room));
     }
     paintView(){
         if(!this.view)return;

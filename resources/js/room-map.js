@@ -4,7 +4,7 @@ import { placeLabel, overlaps } from './room-map-labels';
 import { RoomMap2D } from './room-map-2d';
 import { searchMap } from './room-map-search';
 import { createCageGeometry, CAGE_STYLES } from './room-map-cage';
-import { PLAN, roomNumber, roomLabel, mapped, placeLocations } from './room-map-layout';
+import { PLAN, roomNumber, roomLabel, mapped, placeLocations, sameRoom, isBlockLocation, layoutLocations, roomBlueprint, locationGeometryLabel, cellKey } from './room-map-layout';
 
 const TONES = { empty: '#dce5ec', occupied: '#438566', full: '#d7a74d', blocked: '#b9565f' };
 const LEVEL_COLORS = ['#1674c8', '#c77510', '#8046c1', '#008a83', '#c43875', '#5465b6'];
@@ -19,6 +19,7 @@ class RoomMap extends HTMLElement {
         this.abort = new AbortController();
         this.mode = window.matchMedia('(pointer: coarse), (max-width: 767px)').matches ? '2d' : '3d';
         this.selectedRoom = '';
+        this.layout = 'block';
         this.locations = [];
         this.pickables = [];
         this.q = selector => this.querySelector(selector);
@@ -46,6 +47,7 @@ class RoomMap extends HTMLElement {
         on(this.q('[data-search-clear]'), 'click', () => { input.value = ''; this.updateSearch(); input.focus(); });
         on(document, 'pointerdown', e => { if (!search.contains(e.target)) this.closeSearch(); });
         on(this.q('[data-room-select]'), 'change', e => this.chooseRoom(e.target.value));
+        on(this.q('[data-layout-select]'), 'change', e => this.chooseLayout(e.target.value));
         for (const button of this.querySelectorAll('[data-mode]')) on(button, 'click', () => this.setMode(button.dataset.mode));
         for (const button of this.querySelectorAll('[data-zoom]')) on(button, 'click', () => this.zoom(button.dataset.zoom === 'in' ? 1.25 : .8));
         on(this.q('[data-reset]'), 'click', () => this.reset());
@@ -61,6 +63,7 @@ class RoomMap extends HTMLElement {
         this.setMode(this.mode);
         const initial = this.locations.find(location => location.id === Number(this.dataset.initialLocation));
         if (initial) {
+            this.chooseLayout(isBlockLocation(initial) ? 'block' : 'legacy');
             this.chooseRoom(initial.room);
             this.selectLocation(initial);
             const cageId = Number(this.dataset.initialCage);
@@ -101,7 +104,8 @@ class RoomMap extends HTMLElement {
         const location = this.locations.find(item => item.id === match.location.id);
         if (!location) { this.updateSearch(); return; }
         this.closeSearch();
-        if (this.selectedRoom !== location.room) this.chooseRoom(location.room);
+        this.chooseLayout(isBlockLocation(location) ? 'block' : 'legacy');
+        if (!sameRoom(this.selectedRoom, location.room)) this.chooseRoom(location.room);
         this.selectLocation(location);
         this.q('[data-search-status]').textContent = `${match.code} dipilih di ${location.code}.`;
         if (match.cage) this.selectCage(match.cage.id);
@@ -160,10 +164,23 @@ class RoomMap extends HTMLElement {
         for (const room of PLAN) if (!values.some(value => roomNumber(value) === room.number)) values.push(`${room.number}K`);
         select.replaceChildren(new Option('Semua Kamar', ''), ...values.map(value => new Option(`${roomLabel(value)}${this.locations.some(l => l.room === value) ? '' : ' · belum ada data'}`, value)));
         if (!values.includes(this.selectedRoom)) this.selectedRoom = '';
+        this.q('[data-layout-picker]').hidden = !this.locations.some(location => !isBlockLocation(location));
+        this.q('[data-layout-select]').value = this.layout;
         select.value = this.selectedRoom;
     }
 
-    visibleLocations() { return this.locations.filter(l => !this.selectedRoom || l.room === this.selectedRoom); }
+    roomLocations() { return this.locations.filter(l => !this.selectedRoom || sameRoom(l.room, this.selectedRoom)); }
+
+    visibleLocations() { return layoutLocations(this.roomLocations(), this.layout); }
+
+    chooseLayout(layout) {
+        if (!['block', 'legacy'].includes(layout) || this.layout === layout) return;
+        this.layout = layout;
+        this.q('[data-layout-select]').value = layout;
+        this.selectLocation(null);
+        this.updateViews();
+        if (this.ready) this.buildScene(true, true);
+    }
 
     chooseRoom(value) {
         this.selectedRoom = value;
@@ -185,10 +202,12 @@ class RoomMap extends HTMLElement {
     updateViews() {
         const items = this.visibleLocations();
         const missing = items.filter(l => !mapped(l)).length;
+        const legacy = this.layout === 'block' ? this.roomLocations().filter(l => !isBlockLocation(l)).length : 0;
         const unknown = !this.selectedRoom && items.some(l => roomNumber(l.room) === null);
         const notice = this.q('[data-unmapped-note]');
-        notice.hidden = !missing && !unknown;
-        notice.textContent = [missing ? `${missing} lokasi belum memiliki koordinat baris–kolom.` : '', unknown ? 'Kode kamar pada data belum seluruhnya cocok dengan Kamar 1–6 di denah. Pilih kamar tersebut untuk melihat petanya secara terpisah.' : '', 'Lokasi tanpa koordinat belum dapat ditampilkan pada peta. Lengkapi koordinat lokasi terlebih dahulu.'].filter(Boolean).join(' ');
+        notice.hidden = !missing && !unknown && !legacy;
+        notice.textContent = [legacy ? `${legacy} lokasi memakai format lama. Pilih “Lokasi lama” untuk melihat posisi dan isinya.` : '', missing ? `${missing} lokasi belum sesuai koordinat atau denah kamar yang tersedia.` : '', unknown ? 'Denah kamar ini belum tersedia. Lokasi lama dapat dilihat terpisah.' : ''].filter(Boolean).join(' ');
+        for (const legend of this.querySelectorAll('[data-block-legend]')) legend.hidden = this.layout !== 'block';
         this.updateGrid();
         this.updateOverview();
     }
@@ -197,17 +216,20 @@ class RoomMap extends HTMLElement {
         const items = this.visibleLocations();
         const occupied = items.filter(l => l.count > 0).length;
         const total = this.q('[data-map-totals]');
-        if (total) total.textContent = `${items.length} lokasi · ${occupied} terisi · ${items.length - occupied} kosong`;
+        if (total) total.textContent = `${items.length} lokasi terdaftar · ${occupied} terisi`;
+        this.q('[data-layout-note]').textContent = this.layout === 'block'
+            ? 'Denah sesuai brief · petak garis putus-putus belum terdaftar. Arah panah menunjukkan nomor membesar.'
+            : 'Lokasi lama · posisi mengikuti baris dan kolom yang tersimpan.';
 
     }
 
     updateGrid() {
-        this.floorMap.update(this.locations,this.selectedRoom,this.selected?.id);
+        this.floorMap.update(this.locations,this.selectedRoom,this.selected?.id,this.layout);
     }
 
     selectLocation(location, { focus = true } = {}) {
         if (focus) this.focusedRow = null;
-        if (location && focus && this.mode === '3d' && this.selectedRoom !== location.room) {
+        if (location && focus && this.mode === '3d' && !sameRoom(this.selectedRoom, location.room)) {
             this.chooseRoom(location.room);
             this.selectLocation(location);
             return;
@@ -217,8 +239,10 @@ class RoomMap extends HTMLElement {
         if (!location) this.locationFocused = false;
         this.selected = location || null;
         this.q('[data-detail-title]').replaceChildren(location ? locationCodeNode(location.code) : document.createTextNode('Pilih titik lantai'));
-        this.q('[data-detail-help]').textContent = location ? `${roomLabel(location.room)}${mapped(location) ? ` · Baris ${String(location.row).padStart(2,'0')} · Kolom ${String(location.column).padStart(2,'0')}` : ' · Belum dipetakan'}${location.location_type ? ` · ${location.location_type}` : ''}${location.storage_zone ? ` · ${location.storage_zone}` : ''}${location.assigned_customer ? ` · Khusus ${location.assigned_customer}` : ''}` : 'Klik kode atau petak lokasi pada peta untuk melihat detail cage.';
+        this.q('[data-detail-help]').textContent = location ? `${roomLabel(location.room)}${mapped(location) ? ` · ${locationGeometryLabel(location)}` : ' · Belum dipetakan'}${location.location_type ? ` · ${location.location_type}` : ''}${location.storage_zone ? ` · ${location.storage_zone}` : ''}${location.assigned_customer ? ` · Khusus ${location.assigned_customer}` : ''}` : 'Klik kode atau petak lokasi pada peta untuk melihat detail cage.';
         this.q('[data-detail-content]').hidden = !location;
+        this.q('[data-access-note]').hidden = !location?.access_message;
+        this.q('[data-access-note]').textContent = location?.access_message || '';
         if (location) {
             this.q('[data-detail-tone]').textContent = LABELS[location.tone]; this.q('[data-detail-tone]').dataset.tone = location.tone;
             this.q('[data-detail-count]').textContent = `${location.count} / ${location.capacity ?? '∞'} cage`;
@@ -455,22 +479,32 @@ class RoomMap extends HTMLElement {
             }
         }
         for(const room of rooms){
-            const locations=this.locations.filter(l=>l.room===room.key);
+            const locations=layoutLocations(this.locations.filter(l=>sameRoom(l.room,room.key)),this.layout);
+            const blueprint = this.layout === 'block' ? roomBlueprint(room) : null;
             const [floorColor,accent]=ROOM_COLORS[room.number||roomNumber(room.key)]||['#dce5ef','#416b8b'];
             const floor=box(room.x,-.05,room.z,room.width,.3,room.depth,floorColor);floor.userData.room=room.key;this.pickables.push(floor);
             const wallHeight = 5.6;
             const rearWall = box(room.x,.1+wallHeight/2,room.z-room.depth/2,room.width,wallHeight,.45,'#264d63');
-            const sideWall = box(room.x-room.width/2,.1+wallHeight/2,room.z,.45,wallHeight,room.depth,'#305b70');
-            rearWall.userData.kind = sideWall.userData.kind = 'room-wall';
+            const sideWalls=[];
+            if(blueprint?.door.axis==='z'){
+                const gap=blueprint.unit*1.8,start=room.z-room.depth/2,end=room.z+room.depth/2;
+                for(const [from,to] of [[start,blueprint.door.z-gap/2],[blueprint.door.z+gap/2,end]])if(to>from)
+                    sideWalls.push(box(room.x-room.width/2,.1+wallHeight/2,(from+to)/2,.45,wallHeight,to-from,'#305b70'));
+            }else sideWalls.push(box(room.x-room.width/2,.1+wallHeight/2,room.z,.45,wallHeight,room.depth,'#305b70'));
+            rearWall.userData.kind = 'room-wall';sideWalls.forEach(wall=>wall.userData.kind='room-wall');
             // Front/right walls are cut away so stock remains visible from the default view.
             box(room.x+room.width/2,.7,room.z,.4,1.2,room.depth,'#e0e9f0');
-            const front=room.z+room.depth/2;box(room.x-room.width*.3,.7,front,room.width*.4,1.2,.4,'#e0e9f0');box(room.x+room.width*.3,.7,front,room.width*.4,1.2,.4,'#e0e9f0');
+            const front=room.z+room.depth/2;
+            if(blueprint?.door.axis==='z')box(room.x,.7,front,room.width,1.2,.4,'#e0e9f0');
+            else{box(room.x-room.width*.3,.7,front,room.width*.4,1.2,.4,'#e0e9f0');box(room.x+room.width*.3,.7,front,room.width*.4,1.2,.4,'#e0e9f0');}
             box(room.x,.1+wallHeight,room.z-room.depth/2,room.width,.16,.5,accent);
             label(roomLabel(room.key),room.x,wallHeight+1.2,room.z-room.depth/2+2.5,Math.min(room.width*.7,18),accent,
                 this.selectedRoom?'':`${locations.length} lokasi · ${locations.filter(location=>location.count>0).length} terisi`);
-            this.points.push(...placeLocations(locations,room));
-            if(!locations.some(mapped))label(locations.length ? 'Koordinat belum diisi' : 'Belum ada lokasi',room.x,.4,room.z,Math.min(room.width*.65,17),'#70869c');
+            if (blueprint) this.drawBlockPlan(blueprint,locations,label,box,accent);
+            this.points.push(...placeLocations(locations,room,this.layout));
+            if(!blueprint&&!locations.some(mapped))label(this.layout === 'block' && roomNumber(room.key) === 3 ? 'Rencana rak · menunggu denah' : locations.length ? 'Koordinat belum diisi' : 'Belum ada lokasi',room.x,.4,room.z,Math.min(room.width*.65,17),'#70869c');
         }
+        this.drawSideAccessMarkers();
         const matrix=new T.Matrix4(),position=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3();
         for(const [tone,color] of Object.entries(TONES)){
             const points=this.points.filter(p=>p.location.tone===tone);if(!points.length)continue;
@@ -529,7 +563,7 @@ class RoomMap extends HTMLElement {
         this.bounds=new T.Box3();rooms.forEach(r=>{this.bounds.expandByPoint(new T.Vector3(r.x-r.width/2,0,r.z-r.depth/2));this.bounds.expandByPoint(new T.Vector3(r.x+r.width/2,8,r.z+r.depth/2));});
         for(const p of this.points)for(const level of p.location.levels)this.bounds.expandByPoint(new T.Vector3(p.x,.4+level*p.size*.7,p.z));
         this.roomBounds = this.bounds.clone();
-        if(this.selectedRoom && this.points.length){
+        if(this.selectedRoom && this.points.length && this.layout !== 'block'){
             const focus = new T.Box3();
             for(const point of this.points){
                 const radius=point.size*.65;
@@ -543,6 +577,46 @@ class RoomMap extends HTMLElement {
         if(resetView)this.reset(animate);else this.render();
         if(this.selected)this.selectLocation(this.selected,{focus:false});
     }
+
+    drawBlockPlan(plan, locations, label, box, accent) {
+        const T=this.THREE, vertices=[];
+        const registered=locations.filter(mapped),keys=new Set(registered.map(cellKey));
+        for(const aisle of plan.aisles)box(aisle.x+aisle.width/2,.116,aisle.z+aisle.height/2,aisle.width,.025,aisle.height,'#f3f5ef');
+        for(const cell of plan.cells){
+            if(keys.has(cellKey(cell)))continue;
+            const r=cell.size*.575;
+            // Open corners distinguish unregistered reference slots from empty stock locations.
+            for(const [sx,sz] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+                const x=cell.x+sx*r,z=cell.z+sz*r;
+                vertices.push(x,.16,z,x-sx*r*.4,.16,z,x,.16,z,x,.16,z-sz*r*.4);
+            }
+        }
+        if(vertices.length){
+            const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+            const outlines=new T.LineSegments(geometry,new T.LineBasicMaterial({color:'#8a9ba5',transparent:true,opacity:.75}));
+            outlines.userData.kind='reference-slots';this.scene.add(outlines);
+        }
+        if(this.selectedRoom)for(const block of plan.blocks){
+            if(!registered.some(location=>location.block===block.letter))
+                label(`${block.letter} ${block.direction}`,block.labelX,.55,block.labelZ,plan.unit*2,accent);
+        }
+        const door=plan.door;
+        box(door.x,.25,door.z,door.axis==='x'?plan.unit*2.2:plan.unit*.2,.22,door.axis==='x'?plan.unit*.2:plan.unit*1.5,'#2874ad');
+        if(this.selectedRoom)label('Pintu',door.x+(door.axis==='z'?plan.unit*1.8:0),.6,door.z-plan.unit*.55,plan.unit*2,'#2874ad');
+    }
+
+    drawSideAccessMarkers() {
+        const T=this.THREE,vertices=[];
+        for(const point of this.points.filter(point=>point.location.side_accessible===false)){
+            const r=point.size*.6,x=point.x,z=point.z;
+            for(const [a,b] of [[[-r,-r],[r,-r]],[[r,-r],[r,r]],[[r,r],[-r,r]],[[-r,r],[-r,-r]]])vertices.push(x+a[0],.31,z+a[1],x+b[0],.31,z+b[1]);
+        }
+        if(!vertices.length)return;
+        const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+        const markers=new T.LineSegments(geometry,new T.LineBasicMaterial({color:'#c07b12'}));markers.userData.kind='side-access-blocked';this.scene.add(markers);
+    }
+
+    rowTitle(row) { return this.layout === 'block' ? `Blok ${row}` : `Baris ${String(row).padStart(2,'0')}`; }
 
     createMapLabels() {
         const container = this.q('[data-map-labels]');
@@ -567,11 +641,12 @@ class RoomMap extends HTMLElement {
         for(const point of this.points){const key=`${point.location.room}:${point.location.row}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(point);}
         for(const points of groups.values()){
             points.sort((a,b)=>a.location.column-b.location.column);
-            const first=points[0],last=points[points.length-1],row=String(first.location.row).padStart(2,'0');
-            const range=`Kolom ${String(first.location.column).padStart(2,'0')}–${String(last.location.column).padStart(2,'0')}`;
+            const first=points[0],last=points[points.length-1],row=this.rowTitle(first.location.row);
+            const range=`${isBlockLocation(first.location) ? 'Petak' : 'Kolom'} ${String(first.location.column).padStart(2,'0')}–${String(last.location.column).padStart(2,'0')}`;
             const button=node('button',undefined,'wms-room-row-label');button.type='button';button.dataset.mapRow=first.location.row;
-            button.setAttribute('aria-label',`Lihat Baris ${row}, ${range}, ${roomLabel(first.location.room)}`);
-            button.append(node('strong',`Baris ${row} →`),node('span',`${range} · ${points.length} lokasi`));
+            button.setAttribute('aria-label',`Lihat ${row}, ${range}, ${roomLabel(first.location.room)}`);
+            const direction=this.layout==='block'?roomBlueprint({...PLAN.find(item=>item.number===roomNumber(first.location.room)),key:first.location.room})?.blocks.find(block=>block.letter===first.location.block)?.direction:'→';
+            button.append(node('strong',`${row} ${direction||''}`),node('span',`${range} · ${points.length} lokasi`));
             button.addEventListener('click',()=>this.focusRow(first.location.room,first.location.row));rows.append(button);
             this.rowLabels.push({button,room:first.location.room,row:first.location.row,points});
         }
@@ -585,7 +660,7 @@ class RoomMap extends HTMLElement {
         const T=this.THREE,bounds=new T.Box3();
         for(const point of points){const size=point.size,height=Math.max(2,...point.location.levels.map(level=>level*size*.7+.6));bounds.expandByPoint(new T.Vector3(point.x-size,0,point.z-size));bounds.expandByPoint(new T.Vector3(point.x+size,height,point.z+size));}
         this.focusedRow=row;this.locationFocused=true;this.updateRoomLabels();this.updateBackButton();
-        this.q('[data-detail-title]').textContent=`Baris ${String(row).padStart(2,'0')}`;
+        this.q('[data-detail-title]').textContent=this.rowTitle(row);
         this.q('[data-detail-help]').textContent=`${roomLabel(room)} · ${points.length} lokasi. Pilih petak atau kode lokasi untuk melihat detail.`;
         this.fitView(bounds,new T.Vector3(0,1.1,1.05).normalize(),true);
     }
@@ -599,12 +674,13 @@ class RoomMap extends HTMLElement {
             if(!overlay.hidden){const r=overlay.getBoundingClientRect();markers.push({left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top});}
         }
         for(const {button,row,points} of this.rowLabels||[]){
-            const first=points[0],anchor=new this.THREE.Vector3(first.x-first.size*.8,.35,first.z).project(this.camera);
+            const first=points[0],block=this.layout==='block'?roomBlueprint({...PLAN.find(r=>r.number===roomNumber(first.location.room)),key:first.location.room})?.blocks.find(block=>block.letter===row):null;
+            const anchor=new this.THREE.Vector3(block?.labelX??first.x-first.size*.8,.35,block?.labelZ??first.z).project(this.camera);
             button.hidden=anchor.z<-1||anchor.z>1;
             if(button.hidden)continue;
             button.setAttribute('aria-pressed',String(this.focusedRow===row));
             const x=(anchor.x+1)*rect.width/2,y=(1-anchor.y)*rect.height/2;
-            const bounds={left:x-button.offsetWidth-8,right:x-8,top:y-button.offsetHeight/2,bottom:y+button.offsetHeight/2};
+            const bounds={left:x-button.offsetWidth/2,right:x+button.offsetWidth/2,top:y-button.offsetHeight/2,bottom:y+button.offsetHeight/2};
             if(bounds.left<6||bounds.right>rect.width-6||bounds.top<6||bounds.bottom>rect.height-6||markers.some(box=>overlaps(bounds,box))){button.hidden=true;continue;}
             button.style.left=`${bounds.left}px`;button.style.top=`${bounds.top}px`;markers.push(bounds);occupied.push(bounds);
         }
@@ -725,7 +801,7 @@ class RoomMap extends HTMLElement {
         this.q('[data-gesture-3d]').hidden=mode!=='3d';this.q('[data-gesture-2d]').hidden=mode!=='2d';
         for (const note of this.querySelectorAll('[data-3d-note]')) note.hidden=mode!=='3d';
         this.q('[data-map-description]').textContent=mode==='2d' ? 'Tampak atas · Pilih kamar untuk memperbesar, lalu klik petak lokasi.' : 'Kotak bergaris adalah titik lokasi. Bentuk cage muncul jika lokasi terisi.';
-        if (mode==='2d') this.q('[data-label-help]').textContent='Klik petak untuk melihat detail lokasi. Pilih level untuk membuka detail cage.';
+        if (mode==='2d') this.q('[data-label-help]').textContent='Klik petak terdaftar untuk melihat detail. Angka kecil menandai nomor petak acuan.';
         for (const b of this.querySelectorAll('[data-mode]')) {b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=b.dataset.mode==='3d'&&this.failed;}
         for (const b of this.querySelectorAll('[data-zoom],[data-reset]')) b.disabled=false;
         if (mode==='3d') this.resize();

@@ -15,6 +15,9 @@ class FloorLocationService
 {
     public function nextPosition(Location $location): int
     {
+        if ($location->isRackSlot()) {
+            return 1;
+        }
         $cages = $location->occupyingCages()->get(['stack_position']);
 
         return max((int) $cages->max('stack_position'), $cages->count()) + 1;
@@ -39,6 +42,7 @@ class FloorLocationService
             if ($cage->status !== CageStatus::PENDING && ! ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at)) {
                 throw new \RuntimeException('already-processed');
             }
+            $location->assertCageWeight($cage, 'scannedLocationId');
             app(FloorLaneService::class)->assertDestination($location, $cage, 'scannedLocationId', physical: true);
             if (! $location->canReceive($cage->id)) {
                 throw new \RuntimeException('location-full');
@@ -103,6 +107,7 @@ class FloorLocationService
                 throw ValidationException::withMessages(['cageId' => 'Lokasi/status cage berubah. Muat ulang dan pilih cage kembali.']);
             }
             if ($to) {
+                $to->assertCageWeight($cage, 'destinationId');
                 app(FloorLaneService::class)->assertDestination($to, $cage, 'destinationId', physical: true);
             }
             if (! $to || $to->id === $cage->location_id || $to->kolom === null || ! $to->canReceive()) {

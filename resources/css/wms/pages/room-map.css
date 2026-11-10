@@ -1,5 +1,7 @@
 /* Room map only: scoped styles from d202d43. */
 
+.wms-room-map [hidden] { display:none!important; }
+
 .wms-room-map { display:block; min-width:0; color:var(--wms-ink); }
 .wms-room-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:22px; }
 .wms-room-heading h2 { font-family:var(--wms-font-heading); font-size:22px; font-weight:600; }
@@ -28,6 +30,16 @@
 .wms-room-picker { display:flex; gap:10px; align-items:center; font-size:13px; }
 .wms-room-picker label { color:var(--wms-muted); }
 .wms-room-picker select { background-color:var(--wms-panel); color:var(--wms-ink); border:1px solid var(--wms-line); border-radius:11px; min-height:44px; padding:9px 36px 9px 12px; max-width:250px; font-size:14px; }
+.wms-floorplan-aisle { fill:#f3f5ef; }
+.wms-floorplan-unregistered { fill:none; stroke:#8a9ba5; stroke-width:.06; stroke-dasharray:.18 .12; }
+.wms-floorplan-slot-number { fill:#788b95; pointer-events:none; }
+.wms-floorplan-block { fill:var(--wms-brand); font-weight:650; }
+.wms-floorplan-door { fill:#2874ad; }
+.wms-floorplan-location[data-side-blocked=true]>.wms-floorplan-tile { stroke:#c07b12; stroke-width:.16; stroke-dasharray:.22 .1; }
+.wms-room-access-note { padding:10px 12px; margin:0 0 14px; border:1px solid #e4ca90; border-radius:10px; background:#fff8e8; color:#80520d; font-size:13px; line-height:1.6; }
+.wms-room-layout-note { margin:10px 0 0; font-size:12px; line-height:1.6; color:var(--wms-muted); }
+.wms-room-legend [data-tone=unregistered]::before { border:1px dashed #8a9ba5; border-radius:2px; background:transparent; }
+.wms-room-legend [data-tone=side-blocked]::before { border:2px solid #c07b12; border-radius:2px; background:transparent; }
 .wms-room-tools,.wms-room-modes { display:flex; gap:6px; align-items:center; }
 .wms-room-tools>button { display:grid; place-items:center; width:44px; height:44px; border:1px solid var(--wms-line); border-radius:10px; }
 .wms-room-tools svg { width:20px; height:20px; }
@@ -162,12 +174,12 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 
 /* Map controls and legend stay outside the interactive viewport. */
 .wms-room-sidebar { min-width:0; }
-.wms-room-controls { display:grid; grid-template-columns:minmax(180px,1.5fr) minmax(150px,1fr) minmax(150px,1fr) auto; align-items:center; gap:16px; padding:20px; }
+.wms-room-controls { display:grid; grid-template-columns:minmax(160px,1.8fr) minmax(120px,1fr) minmax(120px,1fr) auto; align-items:center; gap:12px 16px; padding:20px; }
 .wms-room-controls .wms-room-search { margin:0; min-width:0; }
 .wms-room-controls .wms-room-picker { display:grid; min-width:0; }
 .wms-room-controls .wms-room-picker select { width:100%; max-width:none; min-width:0; }
-.wms-room-totals { align-self:center; padding-top:0; font-size:13px; line-height:1.6; font-weight:600; color:var(--wms-brand); }
-.wms-room-controls .wms-room-modes { margin:0; align-self:center; }
+.wms-room-totals { grid-column:1 / -1; grid-row:2; align-self:center; padding-top:0; font-size:13px; line-height:1.6; font-weight:600; color:var(--wms-brand); }
+.wms-room-controls .wms-room-modes { grid-column:4; grid-row:1; margin:0; align-self:center; }
 .wms-room-toolbar { padding-block:14px; border-bottom:1px solid var(--wms-line); }
 .wms-room-all { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--wms-brand); font-size:13px; font-weight:600; }
 .wms-room-all svg { width:18px; height:18px; flex-shrink:0; }
@@ -183,13 +195,15 @@ button.wms-room-stack-tile:hover,button.wms-room-stack-tile:focus-visible { outl
 @media(min-width:1200px) and (max-width:1399px), (min-width:640px) and (max-width:899px) {
     .wms-room-controls { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
     .wms-room-controls .wms-room-search { grid-column:1 / -1; }
-    .wms-room-totals { padding-top:0; }
+    .wms-room-controls .wms-room-modes { grid-column:3; grid-row:2; }
+    .wms-room-totals { grid-row:3; padding-top:0; }
 }
 @media(max-width:639px) {
     .wms-room-controls { grid-template-columns:minmax(0,1fr) auto; gap:12px; padding:16px 14px; }
     .wms-room-controls .wms-room-search { grid-column:1 / -1; }
     .wms-room-controls .wms-room-picker { width:auto; }
-    .wms-room-totals { grid-row:3; grid-column:1 / -1; padding:0; font-size:12px; }
+    .wms-room-controls [data-layout-picker] { grid-column:1 / -1; grid-row:3; }
+    .wms-room-totals { grid-row:auto; grid-column:1 / -1; padding:0; font-size:12px; }
     .wms-room-controls .wms-room-modes { grid-column:2; grid-row:2; }
     .wms-room-toolbar { gap:4px; padding:10px 14px; }
     .wms-room-tools { width:auto; justify-content:flex-end; gap:4px; }

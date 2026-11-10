@@ -69,6 +69,7 @@ class InboundIntakeService
                 throw ValidationException::withMessages(['planned_location_id' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
             }
             $cage = app(CreateInboundCage::class)->handle($order, $data);
+            $destination->assertCageWeight($cage, 'planned_location_id');
             $cage->update([
                 'planned_location_id' => $destination->id, 'planned_location_code' => $destination->kode,
                 'intake_token' => $token, 'intake_payload_hash' => $hash, 'intake_user_id' => $user->id,

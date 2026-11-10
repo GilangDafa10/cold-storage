@@ -82,32 +82,50 @@ class RoomMap extends Page
     #[Computed]
     public function mapData(): array
     {
-        return $this->locations->map(fn (Location $location): array => [
-            'id' => $location->id,
-            'code' => $location->kode,
-            'room' => $location->chamber,
-            'row' => $location->usesBlockLayout() ? $location->block : (int) $location->baris,
-            'block' => $location->block,
-            'lane' => $location->lane,
-            'depth' => $location->depth,
-            'column' => (int) $location->kolom,
-            'count' => $location->occupying_cages_count,
-            'capacity' => $location->kapasitas,
-            'location_type' => $location->location_type === 'rack' ? 'Rak' : 'Lantai',
-            'storage_zone' => $location->storage_zone,
-            'assigned_customer' => $location->assignedCustomer?->nama,
-            'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->occupying_cages_count) ? 'full' : ($location->occupying_cages_count ? 'occupied' : 'empty')),
-            'levels' => $location->occupyingCages->pluck('stack_position')->filter(fn ($level) => $level > 0)->map(fn ($level) => (int) $level)->values()->all(),
-            'cages' => $location->occupyingCages->map(fn ($cage): array => [
-                'id' => $cage->id,
-                'level' => (int) $cage->stack_position,
-                'code' => $cage->cageAsset?->kode,
-                'customer' => $cage->customer?->nama,
-                'sku' => $cage->product?->kode,
-                'type' => $cage->cageAsset?->palletType?->nama,
-                'shape' => $cage->cageAsset?->palletType?->mapShape() ?? 'neutral',
-            ])->values()->all(),
-        ])->all();
+        $lanes = $this->locations->filter->usesBlockLayout()->groupBy(fn (Location $location) => $location->chamber.'|'.$location->block.'|'.$location->lane);
+
+        return $this->locations->map(function (Location $location) use ($lanes): array {
+            $front = $location->usesBlockLayout()
+                ? $lanes->get($location->chamber.'|'.$location->block.'|'.$location->lane, collect())->filter(fn ($cell) => $cell->depth < $location->depth)
+                : collect();
+            $blockers = $front->filter(fn ($cell) => $cell->occupying_cages_count > 0)->pluck('kode')->values()->all();
+            $missingFront = $location->usesBlockLayout() && $front->count() !== $location->depth - 1;
+            $sideAccessible = ! $missingFront && $blockers === [];
+
+            return [
+                'id' => $location->id,
+                'code' => $location->kode,
+                'room' => $location->chamber,
+                'row' => $location->usesBlockLayout() ? $location->block : (int) $location->baris,
+                'block' => $location->block,
+                'lane' => $location->lane,
+                'depth' => $location->depth,
+                'position_number' => $location->position_number,
+                'rack_code' => $location->rack_code, 'rack_column' => $location->rack_column,
+                'rack_level' => $location->rack_level, 'max_weight_kg' => $location->max_weight_kg,
+                'side_accessible' => $sideAccessible,
+                'side_blockers' => $blockers,
+                'access_message' => $missingFront ? 'Petak depan belum terdaftar. Akses belakang belum dapat dipastikan.'
+                    : ($blockers ? 'Akses terhalang petak '.implode(', ', $blockers).'. Kosongkan petak depan terlebih dahulu.' : null),
+                'column' => (int) $location->kolom,
+                'count' => $location->occupying_cages_count,
+                'capacity' => $location->kapasitas,
+                'location_type' => $location->location_type === 'rack' ? 'Rak' : 'Lantai',
+                'storage_zone' => $location->storage_zone,
+                'assigned_customer' => $location->assignedCustomer?->nama,
+                'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->occupying_cages_count) ? 'full' : ($location->occupying_cages_count ? 'occupied' : 'empty')),
+                'levels' => $location->occupyingCages->pluck('stack_position')->filter(fn ($level) => $level > 0)->map(fn ($level) => (int) $level)->values()->all(),
+                'cages' => $location->occupyingCages->map(fn ($cage): array => [
+                    'id' => $cage->id,
+                    'level' => (int) $cage->stack_position,
+                    'code' => $cage->cageAsset?->kode,
+                    'customer' => $cage->customer?->nama,
+                    'sku' => $cage->product?->kode,
+                    'type' => $cage->cageAsset?->palletType?->nama,
+                    'shape' => $cage->cageAsset?->palletType?->mapShape() ?? 'neutral',
+                ])->values()->all(),
+            ];
+        })->all();
     }
 
     #[Computed]

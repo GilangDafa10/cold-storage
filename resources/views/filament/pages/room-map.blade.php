@@ -17,6 +17,7 @@
                             <span class="sr-only" data-search-status role="status" aria-live="polite"></span>
                         </form>
                         <div class="wms-room-picker"><label class="sr-only" for="floor-room">Kamar</label><select id="floor-room" data-room-select><option value="">Semua Kamar</option>@foreach($this->rooms as $item)<option value="{{ $item }}">Kamar {{ $item }}</option>@endforeach</select></div>
+                        <div class="wms-room-picker" data-layout-picker hidden><label class="sr-only" for="room-map-layout">Format lokasi</label><select id="room-map-layout" data-layout-select><option value="block">Denah blok</option><option value="legacy">Lokasi lama</option></select></div>
                         <p class="wms-room-totals" data-map-totals aria-live="polite"></p>
                         <div class="wms-room-modes" role="group" aria-label="Mode peta"><button type="button" data-mode="2d" aria-pressed="false">2D</button><button type="button" data-mode="3d" aria-pressed="true">3D</button></div>
                     </div>
@@ -39,7 +40,8 @@
                         <span class="wms-room-gesture" data-gesture><span data-gesture-3d><span class="wms-tab-desktop">Drag kiri: geser · Drag kanan: putar · Scroll: zoom</span><span class="wms-tab-mobile">Geser: pindah peta · Cubit: zoom</span></span><span data-gesture-2d hidden>Geser: pindah denah · Scroll / cubit: zoom</span></span>
                     </div>
                     <section class="wms-room-map-footer" aria-label="Legenda peta">
-                        <div class="wms-room-legend"><span data-tone="empty">Kosong</span><span data-tone="occupied">Terisi</span><span data-tone="full">Penuh</span><span data-tone="blocked">Diblokir</span></div>
+                        <div class="wms-room-legend"><span data-tone="empty">Kosong</span><span data-tone="occupied">Terisi</span><span data-tone="full">Penuh</span><span data-tone="blocked">Diblokir</span><span data-block-legend data-tone="side-blocked">Akses terhalang</span><span data-block-legend data-tone="unregistered">Belum terdaftar</span></div>
+                        <p class="wms-room-layout-note" data-layout-note></p>
                         <div class="wms-room-map-guidance">
                             <p>Klik lokasi untuk melihat detail.</p>
                             <x-info-popover label="Informasi peta" class="wms-room-map-info">
@@ -59,6 +61,7 @@
                         <p data-detail-help>Klik kode atau petak lokasi pada peta untuk melihat detail cage.</p></header>
                         <div data-detail-content hidden>
                             <div class="wms-room-summary"><span data-detail-tone></span><strong data-detail-count></strong></div>
+                            <p class="wms-room-access-note" data-access-note role="status" hidden></p>
                             <h4 class="wms-room-stack-heading" data-stack-heading>Urutan tumpukan cage <span>Atas → bawah</span></h4>
                             <div class="wms-room-stack-preview" data-stack></div>
                             <p data-stack-empty class="wms-room-note" hidden>Lokasi ini kosong.</p>
