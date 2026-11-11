@@ -68,6 +68,7 @@ class Setting extends Model
         'gateout_warning_minutes',
         'transit_warning_minutes',
         'inbound_weight_tolerance_percent',
+        'validate_container_numbers',
         'company_address',
         'company_npwp',
         'company_phone',
@@ -100,6 +101,7 @@ class Setting extends Model
             'gateout_warning_minutes' => 'integer',
             'transit_warning_minutes' => 'integer',
             'inbound_weight_tolerance_percent' => 'decimal:2',
+            'validate_container_numbers' => 'boolean',
             'margin_right_mm' => 'integer',
             'margin_bottom_mm' => 'integer',
             'margin_left_mm' => 'integer',
@@ -129,6 +131,11 @@ class Setting extends Model
     public static function inboundLabelCopies(): int
     {
         return max(1, min(2, (int) (static::forPrintConfig()?->copies_inbound_label ?? 1)));
+    }
+
+    public static function containerValidationEnabled(): bool
+    {
+        return (bool) (static::forPrintConfig()?->validate_container_numbers ?? true);
     }
 
     public static function transitWarningMinutes(): int

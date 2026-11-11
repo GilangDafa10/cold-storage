@@ -11,6 +11,7 @@ use App\Filament\Support\OrderDateCorrectionFields;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Setting;
+use App\Rules\ContainerNumber;
 use Filament\Actions\StaticAction;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -48,7 +49,7 @@ class InboundOrderResource extends Resource
 
     public static function getGloballySearchableAttributes(): array
     {
-        return ['no', 'container_no', 'asn_no'];
+        return ['no', 'container_no', 'truck_plate', 'customer_delivery_note_no', 'asn_no'];
     }
 
     public static function form(Form $form, bool $compact = false, bool $drawer = false): Form
@@ -84,8 +85,10 @@ class InboundOrderResource extends Resource
                         ->default(now()),
                     OrderDateCorrectionFields::reason(),
                     Forms\Components\TextInput::make('container_no')
-                        ->label('No. Container/Lot')
-                        ->maxLength(255),
+                        ->label('Nomor kontainer')->maxLength(255)
+                        ->rules(fn (?InboundOrder $record): array => [new ContainerNumber($record?->container_no)]),
+                    Forms\Components\TextInput::make('truck_plate')->label('Plat truk')->maxLength(50),
+                    Forms\Components\TextInput::make('customer_delivery_note_no')->label('Nomor surat jalan customer')->maxLength(255),
                     Forms\Components\TextInput::make('asn_no')
                         ->label('No. ASN')
                         ->maxLength(255),
@@ -151,7 +154,7 @@ class InboundOrderResource extends Resource
                     ->icon('heroicon-o-truck')->collapsible()->collapsed()
                     ->extraAttributes(['class' => 'wms-inbound-drawer-card'])
                     ->columns(['default' => 1, 'sm' => 2])
-                    ->schema([$fields['supplier']->columnSpanFull(), $fields['container_no'], $fields['asn_no']]),
+                    ->schema([$fields['supplier']->columnSpanFull(), $fields['container_no'], $fields['truck_plate'], $fields['customer_delivery_note_no'], $fields['asn_no']]),
                 $schema[1]->icon('heroicon-o-bolt')->collapsible()->collapsed()
                     ->extraAttributes(['class' => 'wms-inbound-drawer-card']),
                 Forms\Components\Section::make('Cage dalam order')
@@ -246,6 +249,8 @@ class InboundOrderResource extends Resource
                     ->alignCenter()
                     ->label('No. Container')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('truck_plate')->label('Plat truk')->searchable()->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('customer_delivery_note_no')->label('Surat jalan customer')->searchable()->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('asn_no')
                     ->alignCenter()
                     ->label('No. ASN')
@@ -323,7 +328,9 @@ class InboundOrderResource extends Resource
                 ->description(fn (InboundOrder $record): string => implode(' · ', array_filter([$record->supplier, $record->container_no])))
                 ->extraAttributes(['class' => 'wms-inbound-drawer-card'])->columns(['default' => 2, 'sm' => 2])->schema([
                     TextEntry::make('supplier')->label('Supplier')->placeholder('—')->columnSpanFull(),
-                    TextEntry::make('container_no')->label('No. Container/Lot')->placeholder('—'),
+                    TextEntry::make('container_no')->label('Nomor kontainer')->placeholder('—'),
+                    TextEntry::make('truck_plate')->label('Plat truk')->placeholder('—'),
+                    TextEntry::make('customer_delivery_note_no')->label('Nomor surat jalan customer')->placeholder('—'),
                     TextEntry::make('asn_no')->label('No. ASN')->placeholder('—'),
                 ]),
             Section::make('Layanan tambahan')->icon('heroicon-o-bolt')->collapsible()->collapsed()

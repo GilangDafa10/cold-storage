@@ -26,7 +26,7 @@ class CreateInboundCage
     public function handle(InboundOrder $order, array $data): Cage
     {
         $data['lot_no'] = filled($data['lot_no'] ?? null) ? trim($data['lot_no'])
-            : substr(trim((string) $order->container_no) ?: $order->no, 0, 240).'-'.today()->format('Ymd');
+            : $order->defaultLot();
         Validator::make($data, [
             'jumlah_dus' => ['nullable', 'integer', 'min:1'],
             'gross_kg' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
@@ -35,7 +35,7 @@ class CreateInboundCage
             'lot_no' => ['required', 'string', 'max:255'],
             'expiry_date' => ['nullable', 'date'],
             'stock_status' => ['sometimes', 'in:Normal,Hold,Damaged'],
-        ])->validate();
+        ], ['lot_no.required' => 'Isi lot manual atau lengkapi nomor kontainer, surat jalan customer, atau plat truk.'])->validate();
         if (filled($data['expiry_date'] ?? null) && Carbon::parse($data['expiry_date'])->startOfDay()->lt(today())
             && ($data['stock_status'] ?? 'Normal') === 'Normal') {
             $data['stock_status'] = 'Hold';

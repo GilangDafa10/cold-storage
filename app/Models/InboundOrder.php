@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\CageStatus;
 use App\Models\Concerns\GuardsOrderDateCorrections;
+use App\Rules\ContainerNumber;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,6 +54,8 @@ class InboundOrder extends Model
         'tanggal',
         'date_correction_reason',
         'container_no',
+        'truck_plate',
+        'customer_delivery_note_no',
         'asn_no',
         'estimasi_jumlah',
         'status',
@@ -68,6 +72,36 @@ class InboundOrder extends Model
             'plugin_jam' => 'decimal:2',
             'overtime_jam' => 'decimal:2',
         ];
+    }
+
+    public function setContainerNoAttribute(?string $value): void
+    {
+        $this->attributes['container_no'] = ContainerNumber::normalize($value);
+    }
+
+    public function setTruckPlateAttribute(?string $value): void
+    {
+        $this->attributes['truck_plate'] = filled($value) ? strtoupper(trim($value)) : null;
+    }
+
+    public function setCustomerDeliveryNoteNoAttribute(?string $value): void
+    {
+        $this->attributes['customer_delivery_note_no'] = filled($value) ? trim($value) : null;
+    }
+
+    public function defaultLot(?CarbonInterface $enteredAt = null): ?string
+    {
+        if (filled($this->container_no)) {
+            return trim($this->container_no);
+        }
+        if (filled($this->customer_delivery_note_no)) {
+            return trim($this->customer_delivery_note_no);
+        }
+        if (filled($this->truck_plate)) {
+            return preg_replace('/[\s-]+/u', '', strtoupper($this->truck_plate)).'-'.($enteredAt ?? $this->tanggal ?? now())->copy()->setTimezone(config('app.timezone'))->format('Ymd');
+        }
+
+        return null;
     }
 
     public function customer(): BelongsTo

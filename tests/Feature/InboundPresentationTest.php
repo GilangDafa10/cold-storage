@@ -150,12 +150,12 @@ class InboundPresentationTest extends TestCase
             $page->setTableActionData([
                 'customer_id' => $customer->id, 'tanggal' => today()->subDay()->toDateString(),
                 'date_correction_reason' => 'Tanggal penerimaan disesuaikan dengan dokumen asli',
-                'supplier' => 'Supplier Baru', 'container_no' => 'EDIT-CONT', 'asn_no' => 'EDIT-ASN',
+                'supplier' => 'Supplier Baru', 'container_no' => 'MNBU3649018', 'asn_no' => 'EDIT-ASN',
                 'estimasi_jumlah' => 12, 'status' => 'proses', 'plugin_jam' => 2.5, 'overtime_jam' => 1.25,
             ])->callMountedTableAction()->assertHasNoTableActionErrors()->assertNoRedirect()
                 ->assertTableActionMounted('detailInbound')->assertSee('Supplier Baru');
             $this->assertDatabaseHas('inbound_orders', [
-                'id' => $order->id, 'supplier' => 'Supplier Baru', 'container_no' => 'EDIT-CONT',
+                'id' => $order->id, 'supplier' => 'Supplier Baru', 'container_no' => 'MNBU3649018',
                 'asn_no' => 'EDIT-ASN', 'status' => 'proses', 'estimasi_jumlah' => 12,
                 'plugin_jam' => 2.5, 'overtime_jam' => 1.25,
             ]);

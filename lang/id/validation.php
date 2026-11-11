@@ -163,6 +163,7 @@ return [
         'cage_asset_kode' => 'Kode cage', 'barcode' => 'Barcode', 'planned_location_id' => 'Lokasi tujuan',
         'reason' => 'Alasan', 'device_id' => 'Perangkat PDA', 'pick_id' => 'Tugas', 'event_id' => 'Kiriman',
         'claim_token' => 'Kunci tugas', 'occurred_at' => 'Waktu kejadian', 'search' => 'Pencarian',
+        'container_no' => 'Nomor kontainer', 'truck_plate' => 'Plat truk', 'customer_delivery_note_no' => 'Nomor surat jalan customer',
         'uom' => 'Satuan', 'lot_no' => 'Nomor lot', 'expiry_date' => 'Tanggal kedaluwarsa', 'bulan' => 'Bulan tagihan',
     ],
 ];

@@ -160,7 +160,7 @@ class InboundCageForm
             Section::make('Lot & kondisi barang')
                 ->columns(['default' => 1, 'sm' => 2])
                 ->schema([
-                    TextInput::make('lot_no')->label('Nomor Lot')->maxLength(255)->helperText('Kosongkan untuk nomor kontainer/order + tanggal.'),
+                    TextInput::make('lot_no')->label('Nomor Lot')->maxLength(255)->helperText('Kosongkan untuk nomor kontainer, surat jalan customer, atau plat truk + tanggal.'),
                     DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa'),
                     Select::make('stock_status')
                         ->label('Status Stok')

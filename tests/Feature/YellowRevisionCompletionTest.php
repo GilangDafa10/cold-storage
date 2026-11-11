@@ -58,11 +58,11 @@ class YellowRevisionCompletionTest extends TestCase
 
     public function test_closing_invalid_sku_modal_clears_its_errors_and_retains_intake_values(): void
     {
-        $page = Livewire::test(InboundWork::class)->fillForm(['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'gross_kg' => 125, 'container_no' => 'TRUCK-1'])
+        $page = Livewire::test(InboundWork::class)->fillForm(['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'gross_kg' => 125, 'truck_plate' => 'B 1111 XY'])
             ->callFormComponentAction('product_id', 'createOption', data: ['search' => '', 'kode' => '', 'deskripsi' => '', 'uom' => 'dus'])
             ->assertHasFormComponentActionErrors(['search' => 'required', 'kode' => 'required', 'deskripsi' => 'required']);
         $page->call('unmountFormComponentAction')->assertHasNoErrors()
-            ->assertSet('data.gross_kg', 125)->assertSet('data.container_no', 'TRUCK-1')
+            ->assertSet('data.gross_kg', 125)->assertSet('data.truck_plate', 'B 1111 XY')
             ->callFormComponentAction('product_id', 'createOption', data: ['search' => 'SKU-NEW', 'kode' => 'SKU-NEW', 'deskripsi' => 'Produk Baru', 'uom' => 'dus'])
             ->assertHasNoFormComponentActionErrors();
         $this->assertDatabaseHas('products', ['kode' => 'SKU-NEW']);

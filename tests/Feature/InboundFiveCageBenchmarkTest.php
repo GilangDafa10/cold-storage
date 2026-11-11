@@ -36,14 +36,14 @@ class InboundFiveCageBenchmarkTest extends TestCase
             CageAsset::create(['kode' => 'S-'.$i, 'barcode' => 'S-'.$i, 'pallet_type_id' => $pallet->id]);
         }
         $page = Livewire::test(InboundWork::class)->fillForm(['customer_id' => $customer->id, 'product_id' => $product->id,
-            'pricing_type_id' => $type, 'container_no' => 'TRUCK-FIVE', 'supplier' => 'Supplier Uji', 'plugin_jam' => 2, 'overtime_jam' => 1]);
+            'pricing_type_id' => $type, 'truck_plate' => 'B 5555 XY', 'supplier' => 'Supplier Uji', 'plugin_jam' => 2, 'overtime_jam' => 1]);
         $times = [];
         for ($i = 1; $i <= 5; $i++) {
             $started = hrtime(true);
             $page->fillForm(['cage_asset_kode' => 'S-'.$i, 'gross_kg' => 120 + $i, 'jumlah_dus' => 10,
                 'planned_location_id' => $location->id])->call('save')->assertHasNoFormErrors()
                 ->assertDispatched('inbound-label-requested')->assertDispatched('inbound-focus-cage')
-                ->assertSet('data.container_no', 'TRUCK-FIVE')->assertSet('data.product_id', $product->id);
+                ->assertSet('data.truck_plate', 'B 5555 XY')->assertSet('data.product_id', $product->id);
             $times[] = round((hrtime(true) - $started) / 1e6, 2);
             $this->assertDatabaseCount('cages', $i);
             $this->assertDatabaseCount('inbound_orders', 1);

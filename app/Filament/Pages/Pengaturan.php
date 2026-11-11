@@ -11,6 +11,7 @@ use Filament\Forms\Components\Tabs;
 use Filament\Forms\Components\Tabs\Tab;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
@@ -80,7 +81,7 @@ class Pengaturan extends Page implements HasForms
     {
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
-            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent',
+            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'validate_container_numbers',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
             'ppn_rate', 'dpp_numerator', 'dpp_denominator',
@@ -250,6 +251,10 @@ class Pengaturan extends Page implements HasForms
                                     ])->columns(2),
                             ]),
                         Tab::make('Operasional')->schema([
+                            Section::make('Identitas Penerimaan')->schema([
+                                Toggle::make('validate_container_numbers')->label('Validasi nomor kontainer (ISO 6346)')->default(true)
+                                    ->helperText('Periksa format dan angka kontrol saat nomor kontainer baru diisi. Tidak berlaku untuk plat truk atau surat jalan customer.'),
+                            ]),
                             Section::make('Pemeriksaan Berat Inbound')->schema([
                                 TextInput::make('inbound_weight_tolerance_percent')->label('Toleransi berat per dus')->suffix('%')
                                     ->numeric()->required()->minValue(0)->maxValue(100)->default(10)
@@ -291,6 +296,7 @@ class Pengaturan extends Page implements HasForms
 
     public function save(): void
     {
+        abort_unless(auth()->user()?->is_active && static::canAccess(), 403);
         Setting::current()->update($this->form->getState());
 
         $this->dispatch('settings-saved', data: $this->data);

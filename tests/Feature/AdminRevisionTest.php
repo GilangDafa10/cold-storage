@@ -62,7 +62,7 @@ class AdminRevisionTest extends TestCase
 
         return array_merge(['customer_id' => $this->customer->id, 'product_id' => $this->product->id,
             'cage_asset_kode' => $code, 'gross_kg' => 420, 'jumlah_dus' => 40, 'stock_status' => 'Normal',
-            'container_no' => 'TRK-ADMIN', 'planned_location_id' => $this->location->id], $extra);
+            'truck_plate' => 'B 9123 XY', 'planned_location_id' => $this->location->id], $extra);
     }
 
     private function intake(array $extra = []): Cage
@@ -84,7 +84,7 @@ class AdminRevisionTest extends TestCase
     public function test_blank_lot_expired_hold_and_tare_audit_are_applied_at_intake(): void
     {
         $cage = $this->intake(['tare_kg' => 25, 'expiry_date' => today()->subDay()->toDateString()]);
-        $this->assertSame('TRK-ADMIN-'.today()->format('Ymd'), $cage->lot_no);
+        $this->assertSame('B9123XY-'.today()->format('Ymd'), $cage->lot_no);
         $this->assertSame('Hold', $cage->stock_status);
         $this->assertSame('395.00', $cage->net_kg);
         $log = ActivityLog::where('aksi', 'inbound.ubah_tare')->sole();

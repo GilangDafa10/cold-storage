@@ -6,6 +6,7 @@ use App\Models\Cage;
 use App\Models\InboundOrder;
 use App\Models\Setting;
 use App\Models\User;
+use App\Rules\ContainerNumber;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -22,14 +23,16 @@ class InboundIntakeService
             'planned_location_id' => ['required', 'integer', 'exists:locations,id'],
             'intake_token' => ['required', 'uuid'],
             'supplier' => ['nullable', 'string', 'max:255'],
-            'container_no' => ['nullable', 'string', 'max:255'],
+            'container_no' => ['nullable', 'string', 'max:255', ...($orderId ? [] : [new ContainerNumber])],
+            'truck_plate' => ['nullable', 'string', 'max:50'],
+            'customer_delivery_note_no' => ['nullable', 'string', 'max:255'],
             'asn_no' => ['nullable', 'string', 'max:255'],
             'plugin_jam' => ['nullable', 'numeric', 'min:0'],
             'overtime_jam' => ['nullable', 'numeric', 'min:0'],
         ])->validate();
         $customerId = (int) $data['customer_id'];
         $payload = [];
-        foreach (['customer_id', 'product_id', 'planned_location_id', 'pricing_type_id', 'cage_asset_kode', 'gross_kg', 'tare_kg', 'tare_alasan', 'weight_variance_reason', 'jumlah_dus', 'lot_no', 'expiry_date', 'stock_status', 'supplier', 'container_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $key) {
+        foreach (['customer_id', 'product_id', 'planned_location_id', 'pricing_type_id', 'cage_asset_kode', 'gross_kg', 'tare_kg', 'tare_alasan', 'weight_variance_reason', 'jumlah_dus', 'lot_no', 'expiry_date', 'stock_status', 'supplier', 'container_no', 'truck_plate', 'customer_delivery_note_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $key) {
             $payload[$key] = $data[$key] ?? null;
         }
         $hash = hash('sha256', json_encode([$orderId, $payload], JSON_THROW_ON_ERROR));
@@ -54,6 +57,7 @@ class InboundIntakeService
                 $order = InboundOrder::create([
                     'customer_id' => $customerId, 'tanggal' => today(), 'status' => 'draft',
                     'supplier' => $data['supplier'] ?? null, 'container_no' => $data['container_no'] ?? null,
+                    'truck_plate' => $data['truck_plate'] ?? null, 'customer_delivery_note_no' => $data['customer_delivery_note_no'] ?? null,
                     'asn_no' => $data['asn_no'] ?? null,
                     'plugin_jam' => $data['plugin_jam'] ?? 0, 'overtime_jam' => $data['overtime_jam'] ?? 0,
                 ]);

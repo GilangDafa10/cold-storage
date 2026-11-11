@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\Product;
+use App\Rules\ContainerNumber;
 use App\Services\BarcodeService;
 use App\Services\CageLookupService;
 use App\Services\InboundIntakeService;
@@ -98,13 +99,18 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             $order = InboundOrder::findOrFail($orderId);
             Gate::authorize('update', $order);
             $this->orderId = $order->id;
-            $this->form->fill(['customer_id' => $order->customer_id, 'stock_status' => 'Normal', 'supplier' => $order->supplier, 'container_no' => $order->container_no, 'asn_no' => $order->asn_no, 'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam, 'pricing_type_id' => $order->customer?->default_pricing_type_id]);
+            $this->form->fill(['customer_id' => $order->customer_id, 'stock_status' => 'Normal', 'supplier' => $order->supplier, 'container_no' => $order->container_no, 'truck_plate' => $order->truck_plate, 'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no, 'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam, 'pricing_type_id' => $order->customer?->default_pricing_type_id]);
         } else {
             $this->orderId = $draft['order_id'] ?? null;
             if ($this->orderId && ! InboundOrder::whereKey($this->orderId)->exists()) {
                 $this->orderId = null;
             }
             $this->form->fill($draft['data'] ?? ['stock_status' => 'Normal']);
+            if ($order = $this->orderId ? InboundOrder::find($this->orderId) : null) {
+                foreach (['customer_id', 'supplier', 'container_no', 'truck_plate', 'customer_delivery_note_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $field) {
+                    $this->data[$field] = $order->$field;
+                }
+            }
         }
         $this->intakeToken = (string) Str::uuid();
         $this->syncDestinationSelectors();
@@ -207,6 +213,21 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         session()->put($this->draftKey(), ['order_id' => $this->orderId, 'data' => $this->data]);
     }
 
+    private function validateContainerInput(): void
+    {
+        $this->resetValidation('data.container_no');
+        if ($this->orderId !== null) {
+            return;
+        }
+        $validator = validator(['container_no' => $this->data['container_no'] ?? null], [
+            'container_no' => ['nullable', 'string', 'max:255', new ContainerNumber],
+        ]);
+        if ($validator->fails()) {
+            // Keep other batched inputs and unrelated validation messages intact.
+            $this->addError('data.container_no', $validator->errors()->first('container_no'));
+        }
+    }
+
     public function form(Form $form): Form
     {
         return $form->statePath('data')->schema([
@@ -268,9 +289,17 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                     ->createOptionForm(fn () => $this->productCreateFields())
                     ->createOptionUsing(fn (array $data, Form $form) => $this->createOption($data, $form, 'product'))
                     ->createOptionAction(fn ($action) => $action->label('Tambah SKU')->modalHeading('Tambah SKU / Produk')->authorize(fn () => auth()->user()->canCreateOperationalMaster())),
-                Forms\Components\TextInput::make('container_no')->label('Nomor kontainer / truk')->maxLength(255)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 4]),
-                Forms\Components\TextInput::make('plugin_jam')->label('Plug-in (jam)')->numeric()->minValue(0)->step(.25)->default(0)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 4]),
-                Forms\Components\TextInput::make('overtime_jam')->label('Lembur (jam)')->numeric()->minValue(0)->step(.25)->default(0)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 4]),
+                Forms\Components\TextInput::make('container_no')->label('Nomor kontainer')->maxLength(255)->live(onBlur: true)
+                    ->rules(fn () => $this->orderId === null ? [new ContainerNumber] : [])
+                    ->afterStateUpdated(fn () => $this->validateContainerInput())
+                    ->helperText('Kosongkan untuk truk tanpa kontainer.')
+                    ->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 4]),
+                Forms\Components\TextInput::make('truck_plate')->label('Plat truk')->maxLength(50)
+                    ->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 4]),
+                Forms\Components\TextInput::make('customer_delivery_note_no')->label('Nomor surat jalan customer')->maxLength(255)
+                    ->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 4]),
+                Forms\Components\TextInput::make('plugin_jam')->label('Plug-in (jam)')->numeric()->minValue(0)->step(.25)->default(0)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 6]),
+                Forms\Components\TextInput::make('overtime_jam')->label('Lembur (jam)')->numeric()->minValue(0)->step(.25)->default(0)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 6]),
                 Forms\Components\Section::make('Lainnya — data truk')->collapsible()->collapsed()->columnSpanFull()->schema([
                     Forms\Components\TextInput::make('supplier')->label('Supplier')->maxLength(255)->readOnly(fn () => $this->orderId !== null),
                     Forms\Components\TextInput::make('asn_no')->label('Nomor ASN')->maxLength(255)->readOnly(fn () => $this->orderId !== null),
@@ -490,11 +519,13 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->correctionCageId = null;
         $this->intakeToken = (string) Str::uuid();
         unset($this->currentOrder, $this->lastCage, $this->locationData);
+        $order = $cage->inboundOrder;
         $this->form->fill([
             'customer_id' => $state['customer_id'], 'product_id' => $state['product_id'],
             'pricing_type_id' => $state['pricing_type_id'] ?? null, 'stock_status' => 'Normal',
-            'supplier' => $state['supplier'] ?? null, 'container_no' => $state['container_no'] ?? null, 'asn_no' => $state['asn_no'] ?? null,
-            'plugin_jam' => $state['plugin_jam'] ?? 0, 'overtime_jam' => $state['overtime_jam'] ?? 0,
+            'supplier' => $order->supplier, 'container_no' => $order->container_no, 'truck_plate' => $order->truck_plate,
+            'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no,
+            'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam,
         ]);
         $this->suggestDestination();
         $this->updatedData();
