@@ -8,6 +8,7 @@ use App\Models\CageLocationMovement;
 use App\Models\Location;
 use App\Models\Pick;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -23,13 +24,13 @@ class FloorLocationService
         return max((int) $cages->max('stack_position'), $cages->count()) + 1;
     }
 
-    public function place(int $cageId, int $locationId, User $user, ?string $reason = null, ?string $claimToken = null): Cage
+    public function place(int $cageId, int $locationId, User $user, ?string $reason = null, ?string $claimToken = null, ?CarbonInterface $occurredAt = null): Cage
     {
         abort_unless($user->canWorkRoom(), 403);
         $context = Cage::findOrFail($cageId);
         $customerId = $context->customer_id;
 
-        return app(StockReservationService::class)->run($customerId, function () use ($cageId, $locationId, $reason, $context, $user, $claimToken) {
+        return app(StockReservationService::class)->run($customerId, function () use ($cageId, $locationId, $reason, $context, $user, $claimToken, $occurredAt) {
             $locations = app(FloorLaneService::class)->lockLocations([$locationId, $context->planned_location_id]);
             $location = $locations->get($locationId);
             if (! $location) {
@@ -56,7 +57,7 @@ class FloorLocationService
                     'reason.required' => $mixing ?? 'Isi alasan jika lokasi aktual berbeda dari label.',
                 ])->validate();
             }
-            $cage->update(['status' => $cage->return_pending_at ? CageStatus::PARTIAL : CageStatus::STORED, 'return_pending_at' => null, 'putaway_user_id' => null, 'putaway_claim_token' => null, 'putaway_claimed_at' => null, 'location_id' => $location->id, 'stack_position' => $this->nextPosition($location), 'placed_at' => now()]);
+            $cage->update(['status' => $cage->return_pending_at ? CageStatus::PARTIAL : CageStatus::STORED, 'return_pending_at' => null, 'putaway_user_id' => null, 'putaway_claim_token' => null, 'putaway_claimed_at' => null, 'putaway_device_id' => null, 'putaway_snapshot_hash' => null, 'location_id' => $location->id, 'stack_position' => $this->nextPosition($location), 'placed_at' => $occurredAt ?? now()]);
             app(CageCodeGenerator::class)->assign($cage);
             $cage->inboundOrder?->syncStatusFromCages();
             ActivityLogger::record('putaway.scan', 'cages', $cage->id, [

@@ -43,6 +43,7 @@ export function init(root) {
         $('connection').textContent = status === 'offline' ? 'Offline · data tersimpan' : status === 'sending' ? (activity.sendingId ? 'Mengirim antrean…' : 'Memperbarui data…') : status === 'attention' ? 'Kiriman perlu perhatian' : status === 'online' ? 'Terhubung ke server' : 'Belum tersambung ke server';
         $('queue-count').textContent = queue.length;
         for(const id of ['save-dock','save-pick','capture-next','capture-partial-toggle']) if($(id)) $(id).disabled=activity.busy;
+        for (const button of root.querySelectorAll('[data-putaway-save]')) button.disabled=activity.busy||!activity.ready||button.dataset.blocked==='true';
         $('sync').disabled = activity.busy || !activity.online || !queue.length;
         $('sync').setAttribute('aria-busy', String(activity.syncing));
         $('sync-label').textContent = activity.syncing ? 'Sedang sinkronisasi…' : !queue.length ? 'Tidak ada kiriman tertunda' : !activity.online ? 'Menunggu koneksi' : failed ? 'Coba kirim ulang' : 'Kirim '+queue.length+' antrean';
@@ -98,20 +99,22 @@ export function init(root) {
             notify('Selesaikan atau batalkan form yang sedang terbuka.');
             return false;
         }
-        if (!force && ['putaway', 'move'].includes(root.dataset.initialPane)) {
+        if (!force && ['putaway-online', 'move'].includes(root.dataset.initialPane)) {
             window.location.assign((root.dataset.workspace || root.dataset.base+'/workspace')+'#'+name);
             return true;
         }
         closeHeaderPopup();
+        const previousPane = root.dataset.activePane;
         root.dataset.activePane = name;
         stopCamera();
         for (const pane of root.querySelectorAll('[data-pda-pane]')) pane.hidden = pane.dataset.pdaPane !== name;
         for (const button of root.querySelectorAll('.pd-nav [data-menu]')) button.setAttribute('aria-current', button.dataset.menu === name ? 'page' : 'false');
         for (const button of root.querySelectorAll('.pd-nav [data-pane]')) {
-            button.setAttribute('aria-current', button.dataset.pane === name || (button.dataset.pane === 'home' && ['tasks','capture','issue'].includes(name)) ? 'page' : 'false');
+            button.setAttribute('aria-current', button.dataset.pane === name || (button.dataset.pane === 'putaway' && name === 'putaway-online') || (button.dataset.pane === 'home' && ['tasks','capture','issue'].includes(name)) ? 'page' : 'false');
         }
         updateOperator();
         window.scrollTo({top: 0, behavior: 'instant'});
+        handlers.paneChanged?.(name, previousPane);
         return true;
     }
     function showStep(step) {
@@ -151,7 +154,7 @@ export function init(root) {
         if (pane) { event.preventDefault(); showPane(pane.dataset.pane); return; }
         const link = event.target.closest('[data-online-link]');
         if (link && (editing || onlineFormOpen() || !navigator.onLine)) {
-            event.preventDefault(); notify(editing || onlineFormOpen() ? 'Selesaikan atau batalkan form yang sedang terbuka.' : 'Peletakan dan pindah lokasi memerlukan koneksi server.');
+            event.preventDefault(); notify(editing || onlineFormOpen() ? 'Selesaikan atau batalkan form yang sedang terbuka.' : 'Perubahan tujuan dan pindah lokasi memerlukan koneksi server.');
         }
         const taskFilter = event.target.closest('[data-task-filter]');
         if (taskFilter) { filter = taskFilter.dataset.taskFilter; applyFilter(); }
@@ -187,39 +190,43 @@ export function init(root) {
         if (!root.querySelector('[data-capture-step="0"]').hidden) handlers.scan?.();
         else if (!root.querySelector('[data-capture-step="1"]').hidden) {if(captureTask?.finalization==='dock_exit')$('capture-form').requestSubmit();else handlers.review?.();}
     });
-    $('pda-camera').onclick = async () => {
+    let scanInput = $('barcode'), scanComplete = () => handlers.scan?.();
+    const openScanner = async (input = $('barcode'), complete = () => handlers.scan?.()) => {
+        scanInput = input; scanComplete = complete;
         stopCamera();
         const generation = cameraGeneration;
         $('pda-camera-dialog').hidden = false;
+        $('pda-camera-title').textContent = input.id === 'putaway-location' ? 'Pindai lokasi tujuan' : 'Pindai cage';
         $('pda-camera-status').textContent = 'Arahkan kamera ke QR / barcode.';
         reader = new BrowserMultiFormatReader();
         try {
             await reader.decodeFromVideoDevice(undefined, $('pda-video'), result => {
                 if (!result || generation !== cameraGeneration) return;
-                $('barcode').value = result.getText(); stopCamera(); handlers.scan?.();
+                scanInput.value = result.getText(); stopCamera(); scanComplete();
             });
             if (generation !== cameraGeneration) $('pda-video').srcObject?.getTracks?.().forEach(track => track.stop());
         } catch { if (generation === cameraGeneration) { stopCamera(); notify('Kamera tidak tersedia. Izinkan akses kamera, gunakan scanner perangkat atau ketik kode cage.'); } }
     };
+    $('pda-camera').onclick = () => openScanner();
     $('pda-camera-close').onclick = stopCamera;
     $('pda-camera-dialog').addEventListener('keydown', event => {
         if (event.key === 'Escape') stopCamera();
         if (event.key === 'Tab') { event.preventDefault(); $('pda-camera-close').focus(); }
     });
     const openGallery = () => { stopCamera(); $('pda-gallery').click(); };
-    $('pda-gallery-open').onclick = openGallery;
+    $('pda-gallery-open').onclick = () => { scanInput = $('barcode'); scanComplete = () => handlers.scan?.(); openGallery(); };
     root.querySelector('[data-pick-gallery]').onclick = openGallery;
     $('pda-gallery').onchange = async event => {
         const file = event.target.files?.[0];
         if (!file) return;
         const url = URL.createObjectURL(file), decoder = new BrowserMultiFormatReader();
-        try { const result = await decoder.decodeFromImageUrl(url); $('barcode').value = result.getText(); handlers.scan?.(); }
+        try { const result = await decoder.decodeFromImageUrl(url); scanInput.value = result.getText(); scanComplete(); }
         catch { notify('QR / barcode tidak terbaca. Gunakan gambar lebih jelas atau ketik kode cage.'); }
         finally { decoder.reset(); URL.revokeObjectURL(url); event.target.value = ''; }
     };
     window.addEventListener('pagehide', stopCamera);
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
-    const initial = ['map','queue','operator','tasks'].includes(location.hash.slice(1)) ? location.hash.slice(1) : root.dataset.initialPane || 'home';
+    const initial = ['map','queue','operator','tasks','putaway'].includes(location.hash.slice(1)) ? location.hash.slice(1) : root.dataset.initialPane || 'home';
     showPane(initial, true);
     return {
         setHandlers(value) { handlers = value; },
@@ -236,6 +243,7 @@ export function init(root) {
             $('pda-capture-feedback').textContent=inline?message:'';
             return inline || (error && !!message);
         },
+        openScanner,
         renderMap(locations) { roomMap.render(locations); },
         state(value) { activity = value; updateActivity(); },
         enterCapture(task) {
@@ -305,7 +313,7 @@ export function init(root) {
             for (const item of [...events].sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
                 const card=el('article',undefined,'pd-event');card.dataset.eventId=item.event_id;
                 const heading=el('div',undefined,'pd-event-heading');heading.append(el('h3',item.code),el('span','Menunggu dikirim','pd-event-status'));
-                card.append(heading,el('p',item.event.kind==='issue'?'Laporan kendala · '+item.event.reason:(item.event.operation==='dock_exit'?'Muat & keluar · ':'Pengambilan lama · ')+item.event.quantity+' '+(item.event.unit||'dus')));
+                card.append(heading,el('p',item.event.kind==='issue'?'Laporan kendala · '+item.event.reason:item.event.kind==='putaway'?'Peletakan · '+item.event.location_code:(item.event.operation==='room_prepare'?'Persiapan kamar · ':item.event.operation==='dock_exit'?'Muat & keluar · ':'Pengambilan lama · ')+item.event.quantity+' '+(item.event.unit||'dus')));
                 card.append(el('p',new Date(item.event.occurred_at).toLocaleString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}),'pd-event-time'));
                 if(item.error)card.append(el('p',operationalErrorMessage(item.error),'error'));
                 $('events').append(card);

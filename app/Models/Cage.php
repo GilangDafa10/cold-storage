@@ -72,6 +72,8 @@ class Cage extends Model
         'putaway_user_id',
         'putaway_claim_token',
         'putaway_claimed_at',
+        'putaway_device_id',
+        'putaway_snapshot_hash',
         'stack_position',
     ];
 

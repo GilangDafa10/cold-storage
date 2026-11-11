@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {ServerClock} from '../../resources/js/pda-offline.js';
+import {initPutaway,makePutawayEvent,nextPutawayTask} from '../../resources/js/pda-putaway.js';
+
+// Small DOM fixture exercising the real capture handlers without browser/network dependencies.
+class Node {
+ constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.style={};this.attributes={};this.hidden=false;this.value='';this._text='';}
+ set textContent(value){this._text=String(value??'');this.children=[];}
+ get textContent(){return this._text+this.children.map(node=>node.textContent).join('');}
+ append(...nodes){this.children.push(...nodes);}
+ replaceChildren(...nodes){this._text='';this.children=[...nodes];}
+ setAttribute(name,value){this.attributes[name]=value;if(name==='id')this.id=value;}
+ removeAttribute(name){delete this.attributes[name];if(name.startsWith('data-'))delete this.dataset[this.key(name.slice(5))];}
+ key(name){return name.replace(/-([a-z])/g,(_,c)=>c.toUpperCase());}
+ matches(selector){if(selector.startsWith('#'))return this.id===selector.slice(1);const data=/^\[data-([\w-]+)\]$/.exec(selector);return data?Object.hasOwn(this.dataset,this.key(data[1])):this.tagName===selector.toUpperCase();}
+ querySelectorAll(selector){return this.children.flatMap(node=>[...(node.matches?.(selector)?[node]:[]),...(node.querySelectorAll?.(selector)||[])]);}
+ querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
+ focus(){this.focused=true;}
+ select(){this.selected=true;}
+}
+const task=(id=1,extra={})=>({id,code:'A-000'+id,barcode:'BC-'+id,sku:'SKU',customer:'Customer',quantity:10,unit:'dus',own:true,claimed:true,claim_token:'claim-'+id,location_id:id,location:'1-A0'+id,dependencies:[],...extra});
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+function fixture(tasks=[task()]){
+ const previous={document:globalThis.document,navigator:globalThis.navigator,window:globalThis.window};
+ globalThis.document={createElement:tag=>new Node(tag)};
+ Object.defineProperty(globalThis,'navigator',{value:{onLine:false},configurable:true});
+ globalThis.window={confirm:()=>true};globalThis.crypto??=webcrypto;
+ const root=new Node('main');root.dataset.activePane='putaway';
+ for(const id of ['putaway-tasks','putaway-form']){const node=new Node('div');node.id=id;root.append(node);}
+ const events=[],notices=[],calls=[],errors=[];
+ const state={device:'pda',clock:new ServerClock('2026-11-11T01:00:00Z',()=>0),ready:true,connected:false,busy:false,snapshot:{user_id:1,putaway_tasks:tasks}};
+ let module,failStorage=false;
+ const notice=(message,error=false)=>notices.push({message,error});
+ const run=async fn=>{if(state.busy)return;state.busy=true;try{await fn();}catch(e){errors.push(e);notice(e.message,true);}finally{state.busy=false;module.render(state.snapshot,events);}};
+ module=initPutaway(root,{run,getState:()=>state,notice,allEvents:async()=>events,
+  enqueue:async row=>{if(failStorage)throw new Error('Penyimpanan penuh');events.push(JSON.parse(JSON.stringify(row)));},
+  api:async(action,data)=>{calls.push({action,data});return {...tasks.find(row=>row.id===data.cage_id),own:true,claimed:true,claim_token:'new-claim',server_time:'2026-11-11T01:00:00Z'};},
+  saveTask:async row=>{state.snapshot.putaway_tasks=state.snapshot.putaway_tasks.map(item=>item.id===row.id?row:item);},
+  setClock:()=>{},refresh:async()=>{},sync:async()=>{},ui:{finish:()=>{root.dataset.activePane='putaway';},openScanner:()=>{}},
+ });
+ return {root,state,events,notices,calls,errors,module,fail:()=>{failStorage=true;},recover:()=>{failStorage=false;},
+  async start(){module.render(state.snapshot,events);await settle();},
+  submit:()=>root.querySelector('form').onsubmit({preventDefault(){}}),
+  dispose(){for(const [key,value] of Object.entries(previous)){if(value===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,{value,configurable:true});}}
+ };
+}
+
+test('SELESAI stores offline placement without scanning or a confirmation checkbox, then opens next prepared task',async()=>{
+ const f=fixture([task(1),task(2,{returning:true})]);
+ try{
+  await f.start();assert.equal(f.module.active(),true);
+  assert.equal(f.root.querySelector('[data-putaway-save]').textContent,'SELESAI');
+  assert.equal(f.root.querySelectorAll('input').length,1);assert.notEqual(f.root.querySelector('input').required,true);
+  await f.submit();await settle();
+  assert.equal(f.events.length,1);assert.equal(f.events[0].event.barcode,'BC-1');assert.equal(f.events[0].event.location_code,'1-A01');
+  assert.match(f.root.querySelector('#putaway-form').textContent,/A-0002/);
+  await f.submit();await settle();assert.equal(f.events.length,2);assert.equal(f.events[1].cage_id,2);
+  assert.equal(f.calls.length,0);assert.equal(f.errors.length,0);
+ }finally{f.dispose();}
+});
+
+test('optional wrong scan is selected for replacement and cannot create a placement event',async()=>{
+ const f=fixture();try{
+  await f.start();const input=f.root.querySelector('input');input.value='WRONG';await f.submit();
+  assert.equal(input.selected,true);assert.equal(f.events.length,0);assert.equal(f.module.active(),true);
+  input.value='A-0001';await f.submit();assert.equal(f.events.length,1);
+ }finally{f.dispose();}
+});
+
+test('failed durable save keeps the active task available for retry',async()=>{
+ const f=fixture();try{
+  await f.start();f.fail();await f.submit();
+  assert.equal(f.events.length,0);assert.equal(f.module.active(),true);assert.match(f.notices.at(-1).message,/Penyimpanan penuh/);
+  f.recover();await f.submit();assert.equal(f.events.length,1);assert.equal(f.module.active(),false);
+ }finally{f.dispose();}
+});
+
+test('refresh after supervisor release blocks the old active form and never silently claims it again',async()=>{
+ const f=fixture();try{
+  await f.start();f.state.snapshot.putaway_tasks=[task(1,{own:false,claimed:false,claim_token:null})];
+  f.module.render(f.state.snapshot,f.events);
+  assert.equal(f.root.querySelector('[data-putaway-save]').disabled,true);
+  await f.submit();assert.equal(f.events.length,0);assert.match(f.errors.at(-1).message,/Kunci tugas berubah/);assert.equal(f.calls.length,0);
+ }finally{f.dispose();}
+});
+
+test('new tasks are not claimed offline or in a hidden pane; entering putaway online prepares one task',async()=>{
+ const f=fixture([task(1,{own:false,claimed:false,claim_token:null})]);try{
+  await f.start();assert.equal(f.calls.length,0);assert.equal(f.module.active(),false);
+  f.state.connected=true;navigator.onLine=true;f.root.dataset.activePane='home';await f.start();assert.equal(f.calls.length,0);
+  f.root.dataset.activePane='putaway';f.module.paneChanged('putaway','home');await settle();await settle();
+  assert.equal(f.calls.length,1);assert.equal(f.calls[0].action,'putaway-claim');assert.equal(f.module.active(),true);
+ }finally{f.dispose();}
+});
+
+test('next task respects rear dependencies, queued errors and other operators',()=>{
+ const front=task(1,{dependencies:[2]}),rear=task(2),other=task(3,{own:false,claimed:true});
+ assert.equal(nextPutawayTask([front,rear,other],[]).id,2);
+ assert.equal(nextPutawayTask([front,rear,other],[{cage_id:2,event:{kind:'putaway'}}]).id,1);
+ assert.equal(nextPutawayTask([front,rear,other],[{cage_id:2,event:{kind:'putaway'},error:'Rejected'}]),undefined);
+ const clock=new ServerClock('2026-11-11T01:00:00Z',()=>0);
+ assert.equal(makePutawayEvent(rear,'','','pda',clock,[],()=> 'fixed').barcode,'BC-2');
+});

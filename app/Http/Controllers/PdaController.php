@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanGateOut;
 use App\Http\Resources\PdaResource;
+use App\Models\Cage;
 use App\Models\Pick;
 use App\Services\PdaPickService;
+use App\Services\PdaPutawayService;
 use App\UserRole;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -123,6 +125,8 @@ class PdaController extends Controller
                 $result = $service->snapshot($request->user(), $data['device_id']);
                 $result['server_time'] = now()->toISOString();
                 $result['csrf_token'] = csrf_token();
+            } elseif (in_array($action, ['putaway-claim', 'putaway-sync', 'putaway-cancel'], true)) {
+                $result = $this->putaway($request, $action);
             } else {
                 $request->validate(['pick_id' => 'required|integer|min:1']);
                 $reportEvent = null;
@@ -183,6 +187,27 @@ class PdaController extends Controller
                 default => 'Data stok berubah atau sedang diproses. Antrean tetap disimpan; hubungi Supervisor atau coba sinkronkan lagi.',
             }, 409);
         }
+    }
+
+    private function putaway(Request $request, string $action): array
+    {
+        $data = $request->validate(['cage_id' => 'required|integer|min:1', 'device_id' => 'required|uuid']);
+        $cage = Cage::findOrFail($data['cage_id']);
+        $service = app(PdaPutawayService::class);
+        if ($action === 'putaway-claim') {
+            return $service->claim($cage, $request->user(), $data['device_id']);
+        }
+        if ($action === 'putaway-cancel') {
+            $cancel = $request->validate(['claim_token' => 'required|uuid', 'physical_not_placed' => 'required|accepted']);
+
+            return $service->cancel($cage, $request->user(), $data['device_id'], $cancel['claim_token']);
+        }
+
+        return $service->synchronize($cage, $request->user(), $request->validate([
+            'event_id' => 'required|uuid', 'device_id' => 'required|uuid', 'claim_token' => 'required|uuid',
+            'location_id' => 'required|integer|min:1', 'barcode' => 'required|string|max:255',
+            'location_code' => 'required|string|max:255', 'occurred_at' => 'required|date',
+        ]));
     }
 
     private function release(Request $request, Pick $pick, PdaPickService $service): array

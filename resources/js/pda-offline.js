@@ -81,6 +81,15 @@ const put = (db,store,value,key) => storeOperation(db,store,'readwrite',s=>{key=
 const allEvents = db => storeOperation(db,'events','readonly',(s,done)=>{s.getAll().onsuccess=e=>done(e.target.result);});
 const removeEvent = (db,id) => storeOperation(db,'events','readwrite',s=>s.delete(id));
 
+export function enqueuePutaway(db, item) {
+    return storeOperation(db,'events','readwrite',store=>{
+        store.getAll().onsuccess=event=>{
+            if(event.target.result.some(row=>row.event.kind==='putaway'&&row.cage_id===item.cage_id)) { store.transaction.abort(); return; }
+            store.add(item);
+        };
+    });
+}
+
 export async function requestPersistentStorage(storage) {
     try {
         if (await storage?.persisted?.()) return true;
@@ -177,8 +186,8 @@ async function start(root) {
             for(const item of (await allEvents(db)).sort((a,b)=>a.event.occurred_at.localeCompare(b.event.occurred_at))) {
                 sendingId=item.event_id;state();
                 try {
-                    const receipt=await api(item.event.kind==='issue'?'report':'sync',item.event);
-                    if(receipt.event_id!==item.event_id||receipt.pick_id!==item.pick_id)throw new Error('Konfirmasi server tidak cocok; antrean tetap disimpan.');
+                    const receipt=await api(item.event.kind==='putaway'?'putaway-sync':item.event.kind==='issue'?'report':'sync',item.event);
+                    if(receipt.event_id!==item.event_id||(item.event.kind==='putaway' ? receipt.cage_id!==item.cage_id||receipt.location_id!==item.event.location_id||receipt.location_code!==item.event.location_code||!receipt.placed_at : receipt.pick_id!==item.pick_id))throw new Error('Konfirmasi server tidak cocok; antrean tetap disimpan.');
                     if(item.event.operation==='room_prepare' && (!receipt.room_prepared_at || receipt.finalization!=='room_prepare')) throw new Error('Konfirmasi persiapan kamar belum lengkap; antrean tetap disimpan.');
                     if(item.event.operation==='dock_exit' && (!receipt.gateout_at || receipt.finalization!=='dock_exit')) throw new Error('Konfirmasi keluar belum lengkap; antrean tetap disimpan.');
                     await removeEvent(db,item.event_id);
@@ -218,8 +227,16 @@ async function start(root) {
         if(issueLabel?.nodeType===3)issueLabel.textContent=task.zoned&&task.finalization==='dock_exit'?'Barang belum dimuat ke truk.':'Barang pada tugas ini belum diambil.';
         $('issue-title').textContent=task.code+' · '+task.sku;$('issue-form').reset();ui.enterReport();
     }
+    const putaway=ui ? (await import('./pda-putaway.js')).initPutaway(root,{
+        run,api,notice,ui,refresh,sync,
+        getState:()=>({snapshot,device,clock,ready,connected,busy}),
+        setClock:time=>{clock=new ServerClock(time,()=>performance.now(),(snapshot?.offline_window_minutes||960)*60000);},
+        saveTask:async task=>{snapshot.putaway_tasks=(snapshot.putaway_tasks||[]).map(row=>row.id===task.id?task:row);await put(db,'meta',snapshot,'snapshot');},
+        enqueue:item=>enqueuePutaway(db,item),allEvents:()=>allEvents(db),
+    }) : null;
     ui?.setHandlers({
         notice,
+        paneChanged:(name,previous)=>putaway?.paneChanged(name,previous),
         logout: () => run(logout),
         scan:()=>run(async()=>{
             const code=$('barcode').value.trim();
@@ -307,6 +324,7 @@ async function start(root) {
         $('room').replaceChildren(...rooms.map(room=>{const o=node('option',ui?'Kamar '+room:room);o.value=room;return o;}));
         if(rooms.includes(current))$('room').value=current;renderMap();
         ui?.render(snapshot,events,(snapshot?.tasks||[]).filter(task=>!pending.has(task.id)),id=>run(()=>openTask(id)),ready&&!!clock&&!busy);
+        putaway?.render(snapshot,events);
         if(ui)state();
     }
     function renderMap() {
@@ -379,8 +397,8 @@ async function start(root) {
     if(navigator.onLine)await run(sync);
     else notice('Data tersimpan dapat dibaca. Setelah membuka ulang halaman, hubungkan sebentar untuk menyelaraskan jam sebelum mencatat pengambilan baru.');
     if (ui) startTaskRefresh({
-        canRefresh: () => navigator.onLine && ready && !busy && !selected && !reportSelected
-            && $('login').hidden && ['home', 'tasks'].includes(root.dataset.activePane)
+        canRefresh: () => navigator.onLine && ready && !busy && !selected && !reportSelected && !putaway?.active()
+            && $('login').hidden && ['home', 'tasks', 'putaway'].includes(root.dataset.activePane)
             && !root.querySelector('[data-pda-form-open="true"]'),
         refresh: () => run(refresh),
     });

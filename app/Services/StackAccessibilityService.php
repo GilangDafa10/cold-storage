@@ -72,7 +72,7 @@ class StackAccessibilityService
     /** @param  array<int, array<int, Cage>>  $stacks */
     public function isAccessible(Cage $cage, array $stacks): bool
     {
-        return $this->isTop($cage, $stacks) && $this->isSideAccessible($cage, $stacks) && $cage->location?->status !== 'blocked';
+        return $this->isTop($cage, $stacks) && $this->isSideAccessible($cage, $stacks) && $cage->location?->status !== 'blocked' && ! $cage->location?->hasOfflinePutaway();
     }
 
     public function isSideAccessible(Cage $cage, array $stacks): bool
@@ -87,7 +87,7 @@ class StackAccessibilityService
             return false;
         }
 
-        return $front->every(fn ($cell) => empty($stacks[$cell->id]));
+        return $front->every(fn ($cell) => empty($stacks[$cell->id]) && ! $cell->hasOfflinePutaway());
     }
 
     /** @param  array<int, array<int, Cage>>  $stacks */

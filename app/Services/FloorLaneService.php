@@ -77,6 +77,10 @@ class FloorLaneService
         if (! $this->compatibleQuery(Location::whereKey($location->id), $cage)->exists()) {
             throw ValidationException::withMessages([$field => 'Satu lajur hanya boleh untuk satu customer dan satu SKU, termasuk antrean peletakan. Pilih lajur lain.']);
         }
+        if (! $cage->putaway_device_id && $this->peers($location)->where('depth', '<', $location->depth)
+            ->whereHas('pendingInboundCages', fn ($q) => $q->whereNotNull('putaway_device_id'))->exists()) {
+            throw ValidationException::withMessages([$field => 'Petak depan sedang dikunci untuk peletakan offline. Tunggu sinkronisasi sebelum menggunakan petak belakang.']);
+        }
         if ($physical && $this->peers($location)->where('depth', '>', $location->depth)
             ->whereHas('pendingInboundCages', fn ($query) => $query->whereKeyNot($cage->id ?? 0))->exists()) {
             throw ValidationException::withMessages([$field => 'Masih ada cage yang menunggu ditaruh di belakang. Selesaikan peletakan petak belakang sebelum menutup petak depan.']);

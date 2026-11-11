@@ -302,6 +302,7 @@ class Location extends Model
     /** Lokasi yang masih bisa menerima cage: tanpa batas ATAU jumlah < kapasitas. */
     public function scopeHasRoom($query, ?int $exceptCageId = null): void
     {
+        $query->whereDoesntHave('pendingInboundCages', fn ($q) => $q->whereNotNull('putaway_device_id')->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId)));
         $pending = "(select count(*) from cages where cages.planned_location_id = locations.id and (cages.status = 'PENDING' or cages.return_pending_at is not null or cages.in_transit_at is not null)".($exceptCageId ? ' and cages.id <> ?' : '').')';
         $query->where(function ($q) use ($pending, $exceptCageId) {
             $q->whereNull('locations.kapasitas')
@@ -378,9 +379,16 @@ class Location extends Model
             ->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))->count();
     }
 
+    /** A prepared offline placement owns this physical stack until acknowledged or cancelled. */
+    public function hasOfflinePutaway(?int $exceptCageId = null): bool
+    {
+        return $this->pendingInboundCages()->whereNotNull('putaway_device_id')
+            ->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))->exists();
+    }
+
     public function canReceive(?int $exceptCageId = null): bool
     {
-        return $this->status !== 'blocked' && (! $this->isRackSlot() || (float) $this->max_weight_kg > 0) && ! $this->isFull($this->committedCageCount($exceptCageId))
+        return ! $this->hasOfflinePutaway($exceptCageId) && $this->status !== 'blocked' && (! $this->isRackSlot() || (float) $this->max_weight_kg > 0) && ! $this->isFull($this->committedCageCount($exceptCageId))
             && (! $this->usesBlockLayout() || static::whereKey($this->id)->accessibleFromAisle()->exists());
     }
 

@@ -275,7 +275,7 @@ class ScanPutaway extends Page
         abort_unless(static::canAccess(), 403);
         if ($this->scannedCageId && $this->putawayToken) {
             Cage::whereKey($this->scannedCageId)->where('putaway_user_id', auth()->id())->where('putaway_claim_token', $this->putawayToken)
-                ->update(['putaway_user_id' => null, 'putaway_claim_token' => null, 'putaway_claimed_at' => null]);
+                ->update(['putaway_user_id' => null, 'putaway_claim_token' => null, 'putaway_claimed_at' => null, 'putaway_device_id' => null, 'putaway_snapshot_hash' => null]);
         }
         $this->resetFlow();
         unset($this->pendingCages);

@@ -9,13 +9,12 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\Product;
-use App\Services\ActivityLogger;
 use App\Services\BarcodeService;
 use App\Services\CageLookupService;
 use App\Services\InboundIntakeService;
 use App\Services\LocationSuggestionService;
 use App\Services\MasterDataIdentity;
-use App\Services\StockReservationService;
+use App\Services\PdaPutawayService;
 use App\Services\TemporarySkuService;
 use App\UserRole;
 use Filament\Actions\Action;
@@ -169,16 +168,16 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         return Action::make('releasePutaway')->label('Lepaskan kunci peletakan')
             ->visible(fn () => auth()->user()->role === UserRole::SUPERVISOR && $this->correctionCage?->putaway_claim_token)
             ->authorize(fn () => auth()->user()->role === UserRole::SUPERVISOR)
-            ->modalDescription('Pastikan operator sudah berhenti menangani cage ini sebelum kuncinya dilepas.')
-            ->form([Forms\Components\Textarea::make('reason')->label('Alasan')->required()->minLength(5)->maxLength(1000)])
+            ->modalDescription('Pastikan operator berhenti menangani cage, tidak ada hasil offline yang belum disinkronkan, dan kondisi fisik sudah diperiksa. Kiriman dengan kunci lama akan ditolak setelah pelepasan.')
+            ->form([
+                Forms\Components\Hidden::make('expected_claim_token')->default(fn () => $this->correctionCage?->putaway_claim_token)->required()->rules(['uuid']),
+                Forms\Components\Textarea::make('reason')->label('Alasan')->required()->minLength(5)->maxLength(1000),
+                Forms\Components\Checkbox::make('physical_verified')->label('Operator sudah berhenti; kondisi fisik dan antrean offline sudah diperiksa.')->accepted(),
+            ])
             ->action(function (array $data) {
                 $cage = $this->correctionCage;
                 abort_unless($cage, 404);
-                app(StockReservationService::class)->run($cage->customer_id, function () use ($cage, $data) {
-                    $locked = Cage::lockForUpdate()->findOrFail($cage->id);
-                    $locked->update(['putaway_user_id' => null, 'putaway_claim_token' => null, 'putaway_claimed_at' => null]);
-                    ActivityLogger::record('putaway.release', 'cages', $locked->id, ['reason' => $data['reason']]);
-                });
+                app(PdaPutawayService::class)->release($cage, auth()->user(), $data['reason'], $data['expected_claim_token']);
                 unset($this->correctionCage);
                 Notification::make()->success()->title('Kunci peletakan dilepas')->send();
             });

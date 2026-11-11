@@ -225,3 +225,48 @@ test('weighed partial at dock accepts only the order identity and fixed actual q
  assert.throws(()=>makeEvent(task,7,null,'pda',clock),/identitas tugas/);
  assert.throws(()=>makeEvent(task,8,340,'pda',clock),/Timbang sebagian/);
 });
+
+test('putaway and return events require prepared ownership, correct cage and target, and server clock', async()=>{
+ const {makePutawayEvent}=await import('../../resources/js/pda-putaway.js');
+ const task={id:91,code:'CG-91',barcode:'BC-91',own:true,claim_token:'putaway-claim',location_id:17,location:'1-A02',returning:true};
+ const clock=new ServerClock('2026-11-10T08:00:00Z',()=>0);
+ const event=makePutawayEvent(task,'BC-91','1-A02','device',clock,[],()=> 'fixed-putaway-id');
+ assert.equal(event.kind,'putaway');assert.equal(event.cage_id,91);assert.equal(event.pick_id,undefined);
+ assert.equal(event.location_id,17);assert.equal(event.location_code,'1-A02');assert.equal(event.claim_token,'putaway-claim');
+ assert.deepEqual(JSON.parse(JSON.stringify(event)),event);
+ assert.throws(()=>makePutawayEvent({...task,own:false},'BC-91','1-A02','device',clock),/Siapkan tugas/);
+ assert.throws(()=>makePutawayEvent(task,'BC-91','1-A02','device',null),/menyelaraskan jam/);
+ assert.throws(()=>makePutawayEvent(task,'WRONG','1-A02','device',clock),/Barcode cage/);
+ assert.throws(()=>makePutawayEvent(task,'BC-91','WRONG','device',clock),/Kode lokasi/);
+ assert.throws(()=>makePutawayEvent(task,'BC-91','1-A02','device',clock,[{cage_id:91,event}]),/sudah tersimpan/);
+});
+
+test('offline front placement is allowed only after rear placement is safely queued on this PDA',async()=>{
+ const {makePutawayEvent}=await import('../../resources/js/pda-putaway.js');
+ const task={id:91,code:'CG-91',own:true,claim_token:'claim',location_id:17,location:'1-A01',dependencies:[92]};
+ const clock=new ServerClock('2026-11-10T08:00:00Z',()=>0);
+ const make=events=>makePutawayEvent(task,'CG-91','1-A01','device',clock,events,()=> 'front');
+ assert.throws(()=>make([]),/petak belakang/);
+ assert.throws(()=>make([{pick_id:92,event:{kind:'issue'}}]),/petak belakang/);
+ assert.throws(()=>make([{cage_id:92,event:{kind:'putaway'},error:'Location blocked'}]),/petak belakang/);
+ assert.equal(make([{cage_id:92,event:{kind:'putaway'}}]).event_id,'front');
+});
+
+test('putaway storage rejects duplicates atomically without changing legacy outbound index or queue',async()=>{
+ const {enqueuePutaway}=await import('../../resources/js/pda-offline.js');
+ const rows=[{event_id:'pick-event',pick_id:8,event:{quantity:3}}];
+ const db={transaction(name,mode,options){
+  assert.equal(name,'events');assert.equal(mode,'readwrite');assert.equal(options.durability,'strict');
+  const tx={objectStore(){return store;},abort(){queueMicrotask(()=>tx.onabort());}};
+  const store={transaction:tx,getAll(){const request={};queueMicrotask(()=>request.onsuccess({target:{result:[...rows]}}));return request;},
+   add(item){assert.equal(Object.hasOwn(item,'pick_id'),false);rows.push(item);queueMicrotask(()=>tx.oncomplete());}};
+  return tx;
+ }};
+ const item={event_id:'placed',cage_id:8,event:{kind:'putaway'}};
+ await enqueuePutaway(db,item);
+ assert.equal(rows.length,2);assert.equal(rows[0].event_id,'pick-event');
+ await assert.rejects(enqueuePutaway(db,{...item,event_id:'duplicate'}),/sudah ada dalam antrean/);
+ assert.equal(rows.length,2);
+ await enqueuePutaway(db,{event_id:'another-cage',cage_id:9,event:{kind:'putaway'}});
+ assert.equal(rows.length,3);
+});

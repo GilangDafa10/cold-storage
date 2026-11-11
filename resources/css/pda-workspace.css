@@ -199,3 +199,5 @@
 #pda-app .pd-error-toast p { flex:1; min-width:0; margin:0; font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
 #pda-app .pd-error-toast button { display:grid; place-items:center; flex-shrink:0; width:32px; height:32px; padding:5px; border-radius:8px; background:transparent; color:inherit; }
 #pda-app .pd-error-toast button svg { width:20px; height:20px; }
+
+#putaway-form .pd-putaway-finish{min-height:76px;font-size:22px!important;font-weight:600;letter-spacing:.04em;margin-block:12px}#putaway-form details{margin-block:14px}#putaway-form details summary{min-height:44px;cursor:pointer;padding-block:12px}#putaway-form>.pd-secondary{margin-top:10px}#putaway-form .pd-menu-summary{overflow-wrap:anywhere}

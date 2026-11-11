@@ -1,0 +1,315 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\CageStatus;
+use App\Filament\Pages\InboundWork;
+use App\Models\Cage;
+use App\Models\CageAsset;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\PutawayEvent;
+use App\Models\User;
+use App\Services\FloorLaneService;
+use App\Services\FloorLocationService;
+use App\Services\PdaPutawayService;
+use App\Services\StackAccessibilityService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
+
+class PdaPutawayOfflineTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $driver;
+
+    private Cage $cage;
+
+    private Location $location;
+
+    private string $device;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(now()->startOfSecond());
+        $this->driver = User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => 'room']);
+        $this->device = (string) Str::uuid();
+        $customer = Customer::create(['kode' => 'OFF', 'nama' => 'Offline customer']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'OFF-SKU', 'deskripsi' => 'Uji offline', 'uom' => 'dus']);
+        $pallet = PalletType::create(['nama' => 'Offline', 'tare_kg' => 20]);
+        $asset = CageAsset::create(['kode' => 'OFF-0001', 'barcode' => 'BAR-OFF-0001', 'pallet_type_id' => $pallet->id]);
+        $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
+        $this->location = Location::create(['kode' => '4-01-01', 'chamber' => '4', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 3, 'status' => 'normal']);
+        $this->cage = Cage::create(['cage_asset_id' => $asset->id, 'customer_id' => $customer->id, 'product_id' => $product->id,
+            'inbound_id' => $order->id, 'pallet_type_id' => $pallet->id, 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10,
+            'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100, 'lot_no' => 'OFF', 'status' => CageStatus::PENDING,
+            'stock_status' => 'Normal', 'tgl_masuk' => today(), 'planned_location_id' => $this->location->id, 'planned_location_code' => $this->location->kode]);
+        $this->actingAs($this->driver);
+    }
+
+    private function claim(): array
+    {
+        return $this->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => $this->device])->assertOk()->json('data');
+    }
+
+    private function event(array $claim): array
+    {
+        return ['kind' => 'putaway', 'event_id' => (string) Str::uuid(), 'cage_id' => $this->cage->id,
+            'device_id' => $this->device, 'claim_token' => $claim['claim_token'], 'location_id' => $claim['location_id'],
+            'barcode' => $this->cage->barcode, 'location_code' => $claim['location'], 'occurred_at' => now()->toISOString()];
+    }
+
+    public function test_generic_workspace_contains_offline_putaway_ui_without_embedding_customer_records(): void
+    {
+        $this->followingRedirects()->get(route('pda.workspace'))->assertOk()
+            ->assertSeeHtml('id="putaway-tasks"')->assertSeeHtml('id="putaway-form"')
+            ->assertSeeHtml('data-pane="putaway"')->assertDontSee('Offline customer')->assertDontSee('wire:snapshot', false);
+        $this->get(route('pda.worker'))->assertOk()->assertDontSee('/menus/putaway', false);
+    }
+
+    public function test_snapshot_shows_operator_without_leaking_other_device_token(): void
+    {
+        $claim = $this->claim();
+        $this->assertTrue($claim['own']);
+        $this->assertSame($claim['claim_token'], $this->claim()['claim_token']);
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertOk()->assertJsonPath('data.putaway_tasks.0.claim_token', $claim['claim_token']);
+        $this->getJson('/cold-storage/pda/api?device_id='.Str::uuid())->assertOk()
+            ->assertJsonPath('data.putaway_tasks.0.own', false)->assertJsonPath('data.putaway_tasks.0.claim_token', null)
+            ->assertJsonPath('data.putaway_tasks.0.claimed_by_name', $this->driver->name);
+        $this->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => (string) Str::uuid()])->assertUnprocessable();
+        $this->actingAs(User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => 'room']))
+            ->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => $this->device])->assertUnprocessable();
+    }
+
+    public function test_delayed_sync_and_lost_receipt_retry_place_exactly_once(): void
+    {
+        $event = $this->event($this->claim());
+        $this->travel(3)->hours();
+        $receipt = $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->json('data');
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->assertExactJson(['status' => 'success', 'data' => $receipt]);
+        $fresh = $this->cage->fresh();
+        $this->assertSame(CageStatus::STORED, $fresh->status);
+        $this->assertSame(1, $fresh->stack_position);
+        $this->assertSame(strtotime($event['occurred_at']), $fresh->placed_at->timestamp);
+        $this->assertSame(now()->timestamp, strtotime($receipt['synced_at']));
+        $this->assertNull($fresh->putaway_claim_token);
+        $this->assertNull($fresh->putaway_device_id);
+        $this->assertSame('100.00', $fresh->net_kg);
+        $this->assertSame(1, PutawayEvent::count());
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'putaway.pda_sync', 'record_id' => $fresh->id]);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', array_replace($event, ['barcode' => $fresh->cage_id]))->assertUnprocessable();
+    }
+
+    public function test_return_putaway_keeps_remaining_stock_and_previous_receipt_after_next_cycle(): void
+    {
+        $this->cage->update(['status' => CageStatus::PARTIAL, 'return_pending_at' => now(), 'jumlah_dus_sisa' => 4, 'net_kg' => 40]);
+        $claim = $this->claim();
+        $this->assertTrue($claim['returning']);
+        $event = $this->event($claim);
+        $receipt = $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->json('data');
+        $this->assertSame(CageStatus::PARTIAL, $this->cage->fresh()->status);
+        $this->assertNull($this->cage->fresh()->return_pending_at);
+        $this->assertSame(4, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame('40.00', $this->cage->fresh()->net_kg);
+        $this->travel(1)->hours();
+        $this->cage->refresh()->update(['location_id' => null, 'return_pending_at' => now()]);
+        $next = $this->claim();
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->assertJsonPath('data.event_id', $receipt['event_id']);
+        $this->assertSame($next['claim_token'], $this->cage->fresh()->putaway_claim_token);
+        $this->assertNotNull($this->cage->fresh()->return_pending_at);
+    }
+
+    public function test_sync_rejects_changed_stock_and_retains_claim_without_a_receipt(): void
+    {
+        $event = $this->event($this->claim());
+        $this->cage->refresh()->update(['net_kg' => 90]);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertUnprocessable()->assertJsonPath('status', 'error');
+        $this->assertDatabaseCount('putaway_events', 0);
+        $this->assertSame(CageStatus::PENDING, $this->cage->fresh()->status);
+        $this->assertNotNull($this->cage->fresh()->putaway_claim_token);
+    }
+
+    public function test_location_blocked_after_claim_rolls_back_both_placement_and_receipt(): void
+    {
+        $event = $this->event($this->claim());
+        $this->location->update(['status' => 'blocked']);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertConflict();
+        $this->assertDatabaseCount('putaway_events', 0);
+        $this->assertNull($this->cage->fresh()->placed_at);
+        $this->location->update(['status' => 'normal']);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
+    }
+
+    public function test_barcode_location_owner_and_clock_are_validated(): void
+    {
+        $event = $this->event($this->claim());
+        foreach ([['barcode' => 'WRONG'], ['location_code' => 'WRONG'], ['location_id' => 9999], ['device_id' => (string) Str::uuid()],
+            ['claim_token' => (string) Str::uuid()], ['occurred_at' => now()->subMinute()->toISOString()], ['occurred_at' => now()->addMinute()->toISOString()]] as $change) {
+            $this->postJson('/cold-storage/pda/api/putaway-sync', array_replace($event, $change))->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('putaway_events', 0);
+    }
+
+    public function test_room_only_authorization_for_snapshot_and_all_putaway_actions(): void
+    {
+        $event = $this->event($this->claim());
+        foreach (['dock', 'admin', 'supervisor', 'gate_security'] as $role) {
+            $user = User::factory()->create(['role' => $role === 'dock' ? 'forklift_driver' : $role, 'forklift_zone' => $role === 'dock' ? 'dock' : null]);
+            $this->actingAs($user);
+            $this->postJson('/cold-storage/pda/api/putaway-claim', $event)->assertForbidden();
+            $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertForbidden();
+            $this->postJson('/cold-storage/pda/api/putaway-cancel', $event + ['physical_not_placed' => true])->assertForbidden();
+            if ($role !== 'gate_security') {
+                $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertOk()->assertJsonPath('data.putaway_tasks', []);
+            }
+        }
+        $this->driver->update(['is_active' => false]);
+        $this->actingAs($this->driver)->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertUnauthorized();
+    }
+
+    public function test_online_putaway_cannot_steal_offline_claim(): void
+    {
+        $this->claim();
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('putaway-claimed');
+        app(FloorLocationService::class)->place($this->cage->id, $this->location->id, $this->driver);
+    }
+
+    public function test_cancellation_requires_physical_confirmation_and_invalidates_old_events(): void
+    {
+        $event = $this->event($this->claim());
+        $this->postJson('/cold-storage/pda/api/putaway-cancel', $event)->assertUnprocessable();
+        $this->postJson('/cold-storage/pda/api/putaway-cancel', $event + ['physical_not_placed' => true])->assertOk();
+        $this->assertNull($this->cage->fresh()->putaway_claim_token);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertUnprocessable();
+        $this->assertNotSame($event['claim_token'], $this->claim()['claim_token']);
+    }
+
+    public function test_supervisor_release_requires_physical_confirmation_and_clears_all_offline_locks(): void
+    {
+        $claim = $this->claim();
+        $event = $this->event($claim);
+        $supervisor = User::factory()->supervisor()->create();
+        $this->actingAs($supervisor);
+        $component = Livewire::withQueryParams(['order' => $this->cage->inbound_id, 'cage' => $this->cage->id])
+            ->test(InboundWork::class)->mountAction('releasePutaway')
+            ->setActionData(['reason' => 'Operator berhenti dan kondisi fisik sudah diperiksa', 'physical_verified' => false])
+            ->callMountedAction()->assertHasActionErrors(['physical_verified']);
+        $this->assertSame($claim['claim_token'], $this->cage->fresh()->putaway_claim_token);
+        $component->setActionData(['reason' => 'Operator berhenti dan kondisi fisik sudah diperiksa', 'physical_verified' => true])
+            ->callMountedAction()->assertHasNoActionErrors();
+        $fresh = $this->cage->fresh();
+        foreach (['putaway_user_id', 'putaway_device_id', 'putaway_claim_token', 'putaway_claimed_at', 'putaway_snapshot_hash'] as $field) {
+            $this->assertNull($fresh->$field);
+        }
+        $this->assertFalse($this->location->fresh()->hasOfflinePutaway());
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'putaway.release', 'record_id' => $fresh->id, 'user_id' => $supervisor->id]);
+        $this->actingAs($this->driver)->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertUnprocessable();
+        $this->assertDatabaseCount('putaway_events', 0);
+        $this->assertNotSame($claim['claim_token'], $this->claim()['claim_token']);
+    }
+
+    public function test_stale_supervisor_release_cannot_clear_a_reassigned_claim(): void
+    {
+        $old = $this->claim();
+        app(PdaPutawayService::class)->cancel($this->cage, $this->driver, $this->device, $old['claim_token']);
+        $new = $this->claim();
+        $supervisor = User::factory()->supervisor()->create();
+        $this->actingAs($supervisor);
+        try {
+            app(PdaPutawayService::class)->release($this->cage, $supervisor, 'Periksa ulang kunci lama', $old['claim_token']);
+            $this->fail('Old form must not release a new claim');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('putaway', $e->errors());
+        }
+        $this->assertSame($new['claim_token'], $this->cage->fresh()->putaway_claim_token);
+    }
+
+    public function test_admin_cannot_release_an_offline_claim(): void
+    {
+        $claim = $this->claim();
+        $admin = User::factory()->admin()->create();
+        $this->expectException(HttpException::class);
+        app(PdaPutawayService::class)->release($this->cage, $admin, 'Tidak boleh mengambil alih', $claim['claim_token']);
+    }
+
+    public function test_unplanned_destination_is_reserved_and_not_shared_beyond_capacity(): void
+    {
+        $this->location->update(['kapasitas' => 1]);
+        $this->cage->update(['planned_location_id' => null, 'planned_location_code' => null]);
+        $this->assertSame($this->location->id, $this->claim()['location_id']);
+        $this->assertFalse($this->location->fresh()->canReceive());
+    }
+
+    public function test_prepared_offline_target_blocks_other_placement_and_access_to_existing_stack(): void
+    {
+        $asset = $this->cage->cageAsset->replicate();
+        $asset->kode = 'OFF-OLD';
+        $asset->barcode = 'BAR-OFF-OLD';
+        $asset->save();
+        $existing = $this->cage->replicate();
+        $existing->cage_asset_id = $asset->id;
+        $existing->status = CageStatus::STORED;
+        $existing->location_id = $this->location->id;
+        $existing->stack_position = 1;
+        $existing->planned_location_id = null;
+        $existing->save();
+        $existing->refresh();
+        $access = app(StackAccessibilityService::class);
+        $this->assertTrue($access->isAccessible($existing, $access->buildStacks(collect([$existing]))));
+        $event = $this->event($this->claim());
+        $this->assertFalse($this->location->fresh()->canReceive());
+        $this->assertFalse($access->isAccessible($existing, $access->buildStacks(collect([$existing]))));
+        $this->assertFalse(Location::whereKey($this->location->id)->hasRoom()->exists());
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
+        $this->assertSame(2, $this->cage->fresh()->stack_position);
+        $this->assertTrue($this->location->fresh()->canReceive());
+    }
+
+    public function test_front_offline_claim_prevents_new_reservations_behind_it(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 1]);
+        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 1]);
+        $this->cage->update(['planned_location_id' => $front->id, 'planned_location_code' => $front->kode]);
+        $this->claim();
+        $this->expectException(ValidationException::class);
+        app(FloorLaneService::class)->assertDestination($rear, new Cage([
+            'customer_id' => $this->cage->customer_id, 'product_id' => $this->cage->product_id,
+        ]), 'planned_location_id');
+    }
+
+    public function test_front_placement_waits_for_pending_rear_and_then_retries_successfully(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'position_number' => 1, 'kapasitas' => 1]);
+        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'position_number' => 2, 'kapasitas' => 1]);
+        $this->cage->update(['planned_location_id' => $front->id, 'planned_location_code' => $front->kode]);
+        $asset = $this->cage->cageAsset->replicate();
+        $asset->kode = 'OFF-0002';
+        $asset->barcode = 'BAR-OFF-0002';
+        $asset->save();
+        $back = $this->cage->replicate();
+        $back->cage_asset_id = $asset->id;
+        $back->planned_location_id = $rear->id;
+        $back->planned_location_code = $rear->kode;
+        $back->save();
+        $back->refresh();
+        $service = app(PdaPutawayService::class);
+        $rearClaim = $service->claim($back, $this->driver, $this->device);
+        $claim = $this->claim();
+        $this->assertSame([$back->id], $claim['dependencies']);
+        $event = $this->event($claim);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertUnprocessable();
+        $rearEvent = array_replace($event, ['event_id' => (string) Str::uuid(), 'cage_id' => $back->id, 'claim_token' => $rearClaim['claim_token'], 'location_id' => $rear->id, 'location_code' => $rear->kode, 'barcode' => $back->barcode]);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $rearEvent)->assertOk();
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
+    }
+}
