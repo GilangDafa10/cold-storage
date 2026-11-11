@@ -164,6 +164,13 @@ return [
         'reason' => 'Alasan', 'device_id' => 'Perangkat PDA', 'pick_id' => 'Tugas', 'event_id' => 'Kiriman',
         'claim_token' => 'Kunci tugas', 'occurred_at' => 'Waktu kejadian', 'search' => 'Pencarian',
         'container_no' => 'Nomor kontainer', 'truck_plate' => 'Plat truk', 'customer_delivery_note_no' => 'Nomor surat jalan customer',
+        'storage_plans' => 'Perkiraan cage per SKU', 'storage_plans.*.product_id' => 'SKU perkiraan',
+        'storage_plans.*.expected_cages' => 'Perkiraan jumlah cage', 'storage_plans.*.storage_type' => 'Pilihan penyimpanan',
+        'floor_rack_threshold' => 'Batas lantai atau rak',
+        'storage_category' => 'Kategori penyimpanan', 'halal_status' => 'Status halal', 'outbound_speed' => 'Kecepatan keluar',
+        'large_lot_min_cages' => 'Batas kiriman besar', 'room_storage_rules' => 'Aturan kamar',
+        'room_storage_rules.*.chamber' => 'Kamar', 'room_storage_rules.*.categories' => 'Kategori kamar',
+        'room_storage_rules.*.halal_policy' => 'Zona halal kamar', 'room_storage_rules.*.size' => 'Ukuran kamar',
         'uom' => 'Satuan', 'lot_no' => 'Nomor lot', 'expiry_date' => 'Tanggal kedaluwarsa', 'bulan' => 'Bulan tagihan',
     ],
 ];

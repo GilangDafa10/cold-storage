@@ -68,6 +68,7 @@ class FloorLaneService
 
     public function assertDestination(Location $location, Cage $cage, string $field, bool $physical = false): void
     {
+        app(StorageZoneService::class)->assertDestination($location, $cage, $field);
         if (! $location->usesBlockLayout()) {
             return;
         }

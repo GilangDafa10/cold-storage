@@ -308,7 +308,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                     Forms\Components\Select::make('mode')->label('Tindakan')->options($pick->room_prepared_at ? ['resolve' => 'Kendala selesai, lanjut pengiriman'] : ($hasIssue ? ['resolve' => 'Kendala selesai, lanjut cage yang sama', 'replace' => 'Ganti cage dengan alasan'] : ['replace' => 'Ganti cage dengan alasan']))->default($hasIssue ? 'resolve' : 'replace')->live()->required(),
                     Forms\Components\Select::make('cage_id')->label('Cage pengganti')->searchable()
                         ->options(app(PickOverrideService::class)->candidates($pick)->get()->filter(fn ($c) => ! app(StockEligibilityService::class)->pickBlockReason($c))->mapWithKeys(fn ($c) => [$c->id => $c->cage_id.' · '.$c->location?->kode.' · Masuk '.$c->tgl_masuk?->format('d/m/Y')])->all())
-                        ->helperText('Stok lebih baru hanya dapat dipilih Supervisor. Alasan perubahan wajib dicatat.')->visible(fn (Get $get) => $get('mode') === 'replace')->required(fn (Get $get) => $get('mode') === 'replace'),
+                        ->helperText('Kelompok FIFO lebih baru hanya dapat dipilih Supervisor. Alasan perubahan wajib dicatat.')->visible(fn (Get $get) => $get('mode') === 'replace')->required(fn (Get $get) => $get('mode') === 'replace'),
                     Forms\Components\Textarea::make('reason')->label('Catatan penanganan')->required()->minLength(5)->maxLength(1000),
                 ];
             })->action(function (array $arguments, array $data) {

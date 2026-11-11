@@ -121,6 +121,10 @@ class StackAccessibilityService
     public function sortAccessible(Collection $cages): Collection
     {
         return $cages->sort(function (Cage $a, Cage $b): int {
+            $depthComparison = ($a->location?->depth ?? 1) <=> ($b->location?->depth ?? 1);
+            if ($depthComparison !== 0) {
+                return $depthComparison;
+            }
             $locationComparison = strnatcasecmp($a->location?->kode ?? '', $b->location?->kode ?? '');
             if ($locationComparison !== 0) {
                 return $locationComparison;

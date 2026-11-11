@@ -15,11 +15,14 @@
         <div class="wms-intake-suggestion-main">
             <x-filament::icon icon="heroicon-o-sparkles" />
             <div><small>Saran otomatis</small>
+                @if(filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null))
+                    <p>{{ $this->storageDecision['label'] }}</p>
+                @endif
                 @if($suggested)
                     <strong>{{ $suggested['code'] }}</strong>
                     <span>Kamar {{ $suggested['room'] }} · Baris {{ str_pad((string) $suggested['row'], 2, '0', STR_PAD_LEFT) }} · Kolom {{ str_pad((string) $suggested['column'], 2, '0', STR_PAD_LEFT) }}</span>
                 @elseif(filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null))
-                    <p>Belum ada lokasi yang dapat disarankan.</p>
+                    <p>{{ $this->storageDecision['effective_type'] === 'rack' && empty($this->data['gross_kg']) ? 'Isi berat kotor untuk memeriksa batas beban rak.' : 'Belum ada lokasi yang dapat disarankan. Periksa pilihan lantai/rak atau pilih lokasi lain.' }}</p>
                 @else
                     <p>Pilih customer dan SKU untuk mendapatkan saran lokasi.</p>
                 @endif

@@ -1,0 +1,329 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\CageStatus;
+use App\FifoMode;
+use App\Filament\Pages\Pengaturan;
+use App\Models\ActivityLog;
+use App\Models\Cage;
+use App\Models\CageAsset;
+use App\Models\Customer;
+use App\Models\InboundOrder;
+use App\Models\Location;
+use App\Models\OutboundLine;
+use App\Models\OutboundOrder;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\FifoGroupingService;
+use App\Services\FifoService;
+use App\Services\PickOverrideService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class FifoArrivalWindowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Customer $customer;
+
+    private Product $product;
+
+    private PalletType $pallet;
+
+    private InboundOrder $inbound;
+
+    private int $sequence = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(now()->setDate(2026, 11, 20)->startOfDay());
+        $this->actingAs(User::factory()->admin()->create());
+        $this->customer = Customer::create(['kode' => 'WINDOW', 'nama' => 'PT Uji Kelompok']);
+        $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'WINDOW-SKU', 'deskripsi' => 'Uji', 'uom' => 'dus']);
+        $this->pallet = PalletType::create(['nama' => 'Palet Uji', 'tare_kg' => 20]);
+        $this->inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
+    }
+
+    private function cage(string $date, array $extra = []): Cage
+    {
+        $code = 'WINDOW-'.++$this->sequence;
+        $asset = CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $this->pallet->id]);
+        $location = Location::create(['kode' => $code, 'chamber' => 'TEST', 'level' => '1', 'kapasitas' => 10]);
+
+        return Cage::create(array_replace([
+            'cage_asset_id' => $asset->id, 'customer_id' => $this->customer->id, 'product_id' => $this->product->id,
+            'inbound_id' => $this->inbound->id, 'pallet_type_id' => $this->pallet->id,
+            'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100, 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10,
+            'lot_no' => 'LOT-'.$code, 'tgl_masuk' => $date, 'placed_at' => $date.' 10:00:00',
+            'status' => CageStatus::STORED, 'stock_status' => 'Normal', 'location_id' => $location->id, 'stack_position' => 1,
+        ], $extra));
+    }
+
+    private function order(float $qty = 5, string $unit = 'dus', bool $zoned = false): OutboundOrder
+    {
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today(), 'zoned_workflow' => $zoned]);
+        OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => $qty, 'uom' => $unit]);
+
+        return $order;
+    }
+
+    public function test_default_groups_cross_calendar_weeks_and_use_inclusive_anchored_windows_without_chaining(): void
+    {
+        $this->assertSame(FifoMode::ARRIVAL_WINDOW, $this->customer->fresh()->fifo_mode);
+        $grouping = app(FifoGroupingService::class);
+        $first = $this->cage('2026-11-01'); // Sunday
+        $seventh = $this->cage('2026-11-07');
+        $eighth = $this->cage('2026-11-08');
+        $thirteenth = $this->cage('2026-11-13');
+        $groups = $grouping->metadataFor(collect([$first, $seventh, $eighth, $thirteenth]));
+        $this->assertSame('arrival:2026-11-01:7', $groups[$first->id]['key']);
+        $this->assertSame($groups[$first->id], $groups[$seventh->id]);
+        $this->assertSame('arrival:2026-11-08:7', $groups[$eighth->id]['key']);
+        $this->assertSame($groups[$eighth->id], $groups[$thirteenth->id]);
+        $this->assertSame('Kedatangan 1 November 2026 – 7 November 2026', $groups[$first->id]['label']);
+    }
+
+    public function test_windows_cross_year_boundaries_and_do_not_merge_different_customer_or_sku(): void
+    {
+        $old = $this->cage('2025-12-29');
+        $next = $this->cage('2026-01-04');
+        $other = Product::create(['customer_id' => $this->customer->id, 'kode' => 'OTHER', 'deskripsi' => 'Lain', 'uom' => 'dus']);
+        $otherSku = $this->cage('2026-01-04', ['product_id' => $other->id]);
+        $customer = Customer::create(['kode' => 'OTHER', 'nama' => 'PT Kelompok Lain']);
+        $otherCustomer = $this->cage('2026-01-04', ['customer_id' => $customer->id]);
+        $groups = app(FifoGroupingService::class)->metadataFor(collect([$old, $next, $otherSku, $otherCustomer]));
+        $this->assertSame($groups[$old->id], $groups[$next->id]);
+        $this->assertSame('arrival:2026-01-04:7', $groups[$otherSku->id]['key']);
+        $this->assertSame('arrival:2026-01-04:7', $groups[$otherCustomer->id]['key']);
+    }
+
+    public function test_group_anchor_survives_pick_hold_expiry_and_out_status(): void
+    {
+        $anchor = $this->cage('2026-11-01');
+        $remaining = $this->cage('2026-11-07');
+        $next = $this->cage('2026-11-08');
+        $grouping = app(FifoGroupingService::class);
+        $before = $grouping->metadata($remaining);
+        foreach (['Hold', 'Damaged'] as $status) {
+            $anchor->update(['stock_status' => $status]);
+            $this->assertSame($before, $grouping->metadata($remaining));
+        }
+        $anchor->update(['status' => CageStatus::OUT, 'jumlah_dus_sisa' => 0, 'net_kg' => 0, 'location_id' => null]);
+        $this->assertSame($before, $grouping->metadata($remaining));
+        $this->assertNotSame($before['key'], $grouping->metadata($next)['key']);
+    }
+
+    public function test_supervisor_changes_tolerance_immediately_but_saved_pick_snapshot_is_unchanged(): void
+    {
+        $old = $this->cage('2026-11-01');
+        $next = $this->cage('2026-11-07');
+        $order = $this->order();
+        app(FifoService::class)->generatePickList($order);
+        $pick = $order->picks()->sole();
+        $snapshot = $pick->only(['fifo_mode_snapshot', 'fifo_group_key', 'fifo_group_label']);
+        $this->actingAs(User::factory()->supervisor()->create());
+        $page = Livewire::test(Pengaturan::class)->fillForm(['fifo_tolerance_days' => 3])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(3, Setting::fifoToleranceDays());
+        $this->assertNotSame(app(FifoGroupingService::class)->metadata($old)['key'], app(FifoGroupingService::class)->metadata($next)['key']);
+        $this->assertSame($snapshot, $pick->fresh()->only(array_keys($snapshot)));
+        foreach ([0, 366, 1.5] as $invalid) {
+            $page->fillForm(['fifo_tolerance_days' => $invalid])->call('save')->assertHasFormErrors(['fifo_tolerance_days']);
+            $this->assertSame(3, Setting::fifoToleranceDays());
+        }
+        $page = Livewire::test(Pengaturan::class)->fillForm(['fifo_tolerance_days' => 9]);
+        $this->actingAs(User::factory()->admin()->create());
+        $page->call('save')->assertForbidden();
+        $this->assertSame(3, Setting::fifoToleranceDays());
+    }
+
+    public function test_top_cage_in_same_group_is_used_without_unstack_even_when_arriving_later(): void
+    {
+        $bottom = $this->cage('2026-11-01');
+        $top = $this->cage('2026-11-07', ['location_id' => $bottom->location_id, 'stack_position' => 2]);
+        $order = $this->order(zoned: true);
+        app(FifoService::class)->generatePickList($order);
+        $pick = $order->picks()->sole();
+        $this->assertSame($top->id, $pick->cage_id);
+        $this->assertSame('arrival:2026-11-01:7', $pick->fifo_group_key);
+        $this->assertStringContainsString('paling atas', $pick->fifo_selection_reason);
+        $this->assertStringNotContainsString('bongkar', $pick->fifo_selection_reason);
+    }
+
+    public function test_accessible_cage_in_oldest_group_is_chosen_before_unstack_or_a_newer_group(): void
+    {
+        $blocked = $this->cage('2026-11-01');
+        $blocker = $this->cage('2026-11-09', ['location_id' => $blocked->location_id, 'stack_position' => 2]);
+        $accessible = $this->cage('2026-11-07');
+        $order = $this->order(zoned: true);
+        app(FifoService::class)->generatePickList($order);
+        $this->assertSame($accessible->id, $order->picks()->sole()->cage_id);
+        $this->assertDatabaseMissing('picks', ['cage_id' => $blocked->id]);
+        $this->assertDatabaseMissing('picks', ['cage_id' => $blocker->id]);
+    }
+
+    public function test_unstack_is_allocated_only_after_free_oldest_group_stock_is_exhausted(): void
+    {
+        $blocked = $this->cage('2026-11-01');
+        $blocker = $this->cage('2026-11-09', ['location_id' => $blocked->location_id, 'stack_position' => 2]);
+        $accessible = $this->cage('2026-11-07');
+        $order = $this->order(15, zoned: true);
+        $result = app(FifoService::class)->generatePickList($order);
+        $picks = $order->picks()->orderBy('id')->get();
+        $this->assertSame([$accessible->id, $blocked->id], $picks->pluck('cage_id')->all());
+        $this->assertStringContainsString('pilihan terakhir', $picks->last()->fifo_selection_reason);
+        $this->assertSame(0, $result['lines'][0]['shortage_dus']);
+        $this->assertDatabaseMissing('picks', ['cage_id' => $blocker->id]);
+    }
+
+    public function test_non_zoned_pick_stops_at_blocked_group_instead_of_selecting_newer_stock(): void
+    {
+        $old = $this->cage('2026-11-01');
+        $this->cage('2026-11-09', ['location_id' => $old->location_id, 'stack_position' => 2]);
+        $this->cage('2026-11-10');
+        $order = $this->order();
+        $result = app(FifoService::class)->generatePickList($order);
+        $this->assertSame(5, $result['lines'][0]['shortage_dus']);
+        $this->assertNotNull($result['lines'][0]['fifo_warning']);
+        $this->assertDatabaseCount('picks', 0);
+    }
+
+    public function test_unstack_fallback_never_selects_missing_or_blocked_locations(): void
+    {
+        foreach ([null, 'blocked'] as $status) {
+            $old = $this->cage('2026-11-01');
+            $this->cage('2026-11-09', ['location_id' => $old->location_id, 'stack_position' => 2]);
+            if ($status === null) {
+                $old->update(['location_id' => null]);
+            } else {
+                $old->location->update(['status' => $status]);
+            }
+        }
+        $order = $this->order(zoned: true);
+        $result = app(FifoService::class)->generatePickList($order);
+        $this->assertSame(5, $result['lines'][0]['shortage_dus']);
+        $this->assertDatabaseCount('picks', 0);
+    }
+
+    public function test_accessible_depth_one_is_preferred_and_occupied_front_is_never_bypassed(): void
+    {
+        $front = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'location_type' => 'floor', 'kapasitas' => 3]);
+        $back = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'location_type' => 'floor', 'kapasitas' => 3]);
+        $otherFront = Location::create(['chamber' => '5', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'location_type' => 'floor', 'kapasitas' => 3]);
+        $rearCage = $this->cage('2026-11-01', ['location_id' => $back->id]);
+        $frontCage = $this->cage('2026-11-07', ['location_id' => $otherFront->id]);
+        $order = $this->order(zoned: true);
+        app(FifoService::class)->generatePickList($order);
+        $this->assertSame($frontCage->id, $order->picks()->sole()->cage_id);
+        $this->cage('2026-11-10', ['location_id' => $front->id]);
+        $order = $this->order(20, zoned: true);
+        $result = app(FifoService::class)->generatePickList($order);
+        $this->assertDatabaseMissing('picks', ['outbound_id' => $order->id, 'cage_id' => $rearCage->id]);
+        $this->assertGreaterThan(0, $result['lines'][0]['shortage_dus']);
+    }
+
+    public function test_window_order_applies_to_kg_and_ton_and_preserves_reservations(): void
+    {
+        $bottom = $this->cage('2026-11-01', ['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);
+        $top = $this->cage('2026-11-07', ['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null, 'location_id' => $bottom->location_id, 'stack_position' => 2]);
+        foreach (['kg' => 20, 'ton' => 0.02] as $unit => $qty) {
+            $order = $this->order($qty, $unit, true);
+            $result = app(FifoService::class)->generatePickList($order);
+            $pick = $order->picks()->sole();
+            $this->assertSame($top->id, $pick->cage_id);
+            $this->assertEquals(20, $pick->net_kg_rencana);
+            $this->assertSame(0.0, $result['lines'][0]['shortage_kg']);
+            $this->assertSame('arrival:2026-11-01:7', $pick->fifo_group_key);
+        }
+        $this->assertEquals(40, Cage::whereKey($top->id)->withAllocatedKg()->firstOrFail()->allocated_kg);
+    }
+
+    public function test_admin_can_replace_with_later_arrival_in_same_group_but_not_newer_group(): void
+    {
+        $old = $this->cage('2026-11-01');
+        $same = $this->cage('2026-11-07');
+        $newer = $this->cage('2026-11-08');
+        $order = $this->order();
+        app(FifoService::class)->generatePickList($order);
+        $pick = $order->picks()->sole();
+        $service = app(PickOverrideService::class);
+        $this->assertTrue($service->candidates($pick)->whereKey($same->id)->exists());
+        $this->assertFalse($service->candidates($pick)->whereKey($newer->id)->exists());
+        try {
+            $service->replace($pick, $newer->id, 'Cage lebih mudah diakses');
+            $this->fail('Newer group must require Supervisor');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('cage_id', $e->errors());
+        }
+        $this->assertSame($old->id, $pick->fresh()->cage_id);
+        $service->replace($pick, $same->id, 'Cage dalam kelompok yang sama');
+        $this->assertFalse(ActivityLog::where('aksi', 'outbound.override_cage')->sole()->metadata['fifo_exception']);
+        $this->actingAs(User::factory()->supervisor()->create());
+        try {
+            $service->replace($pick, $newer->id, ' ');
+            $this->fail('Reason required');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('alasan_override', $e->errors());
+        }
+        $service->replace($pick, $newer->id, 'Kelompok lama perlu pemeriksaan fisik');
+        $this->assertSame($newer->id, $pick->fresh()->cage_id);
+        $log = ActivityLog::where('aksi', 'outbound.override_cage')->orderByDesc('id')->first();
+        $this->assertTrue($log->metadata['fifo_exception']);
+        $this->assertSame('arrival:2026-11-01:7', $log->metadata['previous_fifo_group']);
+        $this->assertSame('arrival:2026-11-08:7', $log->metadata['replacement_fifo_group']);
+    }
+
+    public function test_migration_replaces_weekly_default_and_preserves_custom_modes_and_historical_picks(): void
+    {
+        // A separate connection permits SQLite's table rebuild without the outer
+        // RefreshDatabase transaction preventing foreign-key suspension.
+        $original = DB::getDefaultConnection();
+        config(['database.connections.fifo_migration' => array_replace(config('database.connections.sqlite'), ['database' => ':memory:'])]);
+        DB::setDefaultConnection('fifo_migration');
+        try {
+            Schema::create('settings', fn ($table) => $table->id());
+            Schema::create('customers', function ($table) {
+                $table->id();
+                $table->string('fifo_mode')->default('calendar_week');
+            });
+            Schema::create('products', function ($table) {
+                $table->id();
+                $table->foreignId('customer_id')->constrained()->cascadeOnDelete();
+                $table->string('fifo_mode')->nullable();
+            });
+            Schema::create('picks', function ($table) {
+                $table->id();
+                $table->foreignId('product_id')->constrained()->cascadeOnDelete();
+                $table->string('fifo_mode_snapshot');
+                $table->string('fifo_group_key');
+            });
+            DB::table('customers')->insert([
+                ['id' => 1, 'fifo_mode' => 'calendar_week'], ['id' => 2, 'fifo_mode' => 'fefo'], ['id' => 3, 'fifo_mode' => 'strict'],
+            ]);
+            DB::table('products')->insert(['id' => 1, 'customer_id' => 1, 'fifo_mode' => 'calendar_week']);
+            DB::table('picks')->insert(['product_id' => 1, 'fifo_mode_snapshot' => 'calendar_week', 'fifo_group_key' => 'week:2026-42']);
+            $before = (array) DB::table('picks')->sole();
+            $migration = require database_path('migrations/2026_11_11_113105_add_fifo_arrival_window_configuration.php');
+            $migration->up();
+            $this->assertSame(['arrival_window', 'fefo', 'strict'], DB::table('customers')->orderBy('id')->pluck('fifo_mode')->all());
+            $this->assertSame('arrival_window', DB::table('products')->value('fifo_mode'));
+            DB::table('customers')->insert(['id' => 4]);
+            $this->assertSame('arrival_window', DB::table('customers')->where('id', 4)->value('fifo_mode'));
+            DB::table('settings')->insert(['id' => 1]);
+            $this->assertSame(7, DB::table('settings')->value('fifo_tolerance_days'));
+            $this->assertSame($before, (array) DB::table('picks')->sole());
+            $migration->down();
+            $this->assertSame($before, (array) DB::table('picks')->sole());
+        } finally {
+            DB::setDefaultConnection($original);
+            DB::purge('fifo_migration');
+        }
+    }
+}

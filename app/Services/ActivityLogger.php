@@ -81,6 +81,8 @@ class ActivityLogger
             'outbound.kembali_kamar' => 'Siapkan Pengembalian Sisa Cage',
             'inbound.buat_cage' => 'Buat Cage',
             'inbound.tujuan' => 'Tetapkan Lokasi Tujuan Inbound',
+            'inbound.storage_plan' => 'Ubah Perkiraan Cage dan Pilihan Lantai/Rak',
+            'customer.outbound_speed' => 'Ubah Kelas Kecepatan Keluar Pelanggan',
             'cage.update' => 'Ubah Cage',
             'cage.delete' => 'Hapus Cage',
             'putaway.pda_claim' => 'Menyiapkan tugas peletakan di PDA',

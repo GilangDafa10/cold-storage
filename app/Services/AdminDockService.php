@@ -58,12 +58,23 @@ class AdminDockService
             $result = $weightOnly
                 ? app(PartialPickService::class)->executeWeight($pick, $cartons, $user, $transit)
                 : app(PartialPickService::class)->execute($pick, (int) $cartons, $grossRemaining, $user, $transit);
-            $result->update(['admin_weighed_at' => $result->picked_at, 'weight_variance_reason' => filled($reason) ? trim($reason) : null]);
+            $result->update(['admin_weighed_at' => $result->picked_at, 'weight_variance_reason' => filled($reason) ? trim($reason) : null,
+                'source_location_code' => $sourceCode]);
             $cage->refresh()->update(['return_pending_at' => now(), 'in_transit_at' => null, 'planned_location_id' => $source,
                 'planned_location_code' => $sourceCode, 'location_id' => null, 'stack_position' => null]);
+            $destination = app(LocationSuggestionService::class)->suggest($cage->fresh());
+            if ($destination) {
+                app(FloorLaneService::class)->lockLocations([$destination->id]);
+                // A different customer may have reserved an empty slot while we waited for its lock.
+                if (app(LocationSuggestionService::class)->suggest($cage->fresh())?->id !== $destination->id) {
+                    $destination = null;
+                }
+            }
+            $cage->update(['planned_location_id' => $destination?->id, 'planned_location_code' => $destination?->kode]);
             ActivityLogger::record('outbound.timbang_admin', 'picks', $pick->id, ['gross_remaining' => $grossRemaining,
                 'expected_kg' => round($expected, 2), 'actual_kg' => round($actual, 2), 'reason' => $reason]);
-            ActivityLogger::record('outbound.kembali_kamar', 'cages', $cage->id, ['location_code' => $sourceCode]);
+            ActivityLogger::record('outbound.kembali_kamar', 'cages', $cage->id, ['location_code' => $destination?->kode,
+                'source_location_code' => $sourceCode]);
 
             return $result->fresh();
         });

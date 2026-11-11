@@ -3,12 +3,16 @@
 namespace App\Models;
 
 use App\FifoMode;
+use App\Services\ActivityLogger;
 use App\Services\MasterDataIdentity;
+use App\Services\StorageZoneService;
+use App\UserRole;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 
 class Customer extends Model
 {
@@ -17,9 +21,22 @@ class Customer extends Model
     protected static function booted(): void
     {
         static::saving(function (Customer $customer): void {
+            if ($customer->isDirty('outbound_speed')) {
+                if (auth()->user()) {
+                    abort_unless(auth()->user()->is_active && auth()->user()->role === UserRole::SUPERVISOR, 403);
+                }
+                validator($customer->getAttributes(), ['outbound_speed' => ['nullable', Rule::in(array_keys(StorageZoneService::SPEEDS))]])->validate();
+            }
             if (! $customer->exists || $customer->isDirty('nama')) {
                 MasterDataIdentity::validateCustomer($customer->nama, $customer->id);
                 $customer->name_identity = MasterDataIdentity::customer($customer->nama);
+            }
+        });
+        static::updated(function (Customer $customer): void {
+            if ($customer->wasChanged('outbound_speed')) {
+                ActivityLogger::record('customer.outbound_speed', 'customers', $customer->id, [
+                    'before' => $customer->getRawOriginal('outbound_speed'), 'after' => $customer->outbound_speed,
+                ]);
             }
         });
     }
@@ -32,6 +49,7 @@ class Customer extends Model
         'pic',
         'telp',
         'fifo_mode',
+        'outbound_speed',
         'default_pricing_type_id',
     ];
 

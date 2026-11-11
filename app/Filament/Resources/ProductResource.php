@@ -7,6 +7,7 @@ use App\Filament\Resources\ProductResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Product;
 use App\Services\MasterDataIdentity;
+use App\Services\StorageZoneService;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -119,6 +120,23 @@ class ProductResource extends Resource
                             ->placeholder('Ikuti pengaturan pelanggan')
                             ->helperText('Opsional. Jika kosong, produk mengikuti aturan pada Master Pelanggan.'),
                     ]),
+                Forms\Components\Section::make('Zona penyimpanan')->columnSpanFull()->columns(2)->schema([
+                    Forms\Components\Select::make('storage_category')->label('Kategori penyimpanan')
+                        ->options(StorageZoneService::CATEGORIES)->placeholder('Belum diklasifikasi')->live()
+                        ->afterStateUpdated(function (Forms\Set $set, $state): void {
+                            if ($state === 'pork') {
+                                $set('halal_status', 'non_halal');
+                            }
+                        }),
+                    Forms\Components\Select::make('halal_status')->label('Status halal')->options(StorageZoneService::HALAL_STATUSES)
+                        ->default('unknown')->required()
+                        ->rules([fn (Forms\Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
+                            if ($get('storage_category') === 'pork' && $value === 'halal') {
+                                $fail('Kategori babi tidak dapat berstatus Halal.');
+                            }
+                        }])
+                        ->helperText('Dasarkan pada informasi customer. Kategori dan status ini menentukan kamar yang boleh digunakan.'),
+                ]),
             ]);
     }
 
@@ -171,6 +189,10 @@ class ProductResource extends Resource
                     ->badge()
                     ->formatStateUsing(fn (?FifoMode $state) => $state?->label() ?? 'Ikuti Pelanggan')
                     ->placeholder('Ikuti Pelanggan'),
+                Tables\Columns\TextColumn::make('storage_category')->label('Kategori penyimpanan')
+                    ->formatStateUsing(fn ($state) => StorageZoneService::CATEGORIES[$state] ?? $state)->placeholder('Belum diklasifikasi'),
+                Tables\Columns\TextColumn::make('halal_status')->label('Status halal')
+                    ->formatStateUsing(fn ($state) => StorageZoneService::HALAL_STATUSES[$state] ?? $state),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),

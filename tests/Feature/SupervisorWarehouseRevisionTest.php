@@ -197,7 +197,7 @@ class SupervisorWarehouseRevisionTest extends TestCase
 
     public function test_newer_fifo_override_requires_supervisor_and_records_before_after_reason(): void
     {
-        $old = $this->cage(['status' => CageStatus::STORED, 'tgl_masuk' => today()->subDays(3)]);
+        $old = $this->cage(['status' => CageStatus::STORED, 'tgl_masuk' => today()->subDays(8)]);
         $new = $this->cage(['status' => CageStatus::STORED, 'tgl_masuk' => today()]);
         $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->product->id, 'qty_diminta' => 5, 'uom' => 'dus']);

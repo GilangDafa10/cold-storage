@@ -7,6 +7,8 @@ use App\Filament\Resources\CustomerResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Customer;
 use App\Services\MasterDataIdentity;
+use App\Services\StorageZoneService;
+use App\UserRole;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -122,9 +124,13 @@ class CustomerResource extends Resource
                         Forms\Components\Select::make('fifo_mode')
                             ->label('Urutan Pengambilan Otomatis')
                             ->options(collect(FifoMode::cases())->mapWithKeys(fn (FifoMode $m) => [$m->value => $m->label()]))
-                            ->default(FifoMode::CALENDAR_WEEK->value)
+                            ->default(FifoMode::ARRIVAL_WINDOW->value)
                             ->required()
                             ->helperText('Default pelanggan. Produk dapat memiliki override sendiri; jika kosong, aturan ini yang digunakan.'),
+                        Forms\Components\Select::make('outbound_speed')->label('Kecepatan keluar')->options(StorageZoneService::SPEEDS)
+                            ->placeholder('Belum ditentukan')->disabled(fn () => auth()->user()?->role !== UserRole::SUPERVISOR)
+                            ->dehydrated(fn () => auth()->user()?->role === UserRole::SUPERVISOR)
+                            ->helperText('Diisi Supervisor: Cepat dekat pintu, Lambat jauh dari pintu. Berlaku untuk lajur yang sudah memiliki nomor urutan dari pintu.'),
                     ]),
             ]);
     }
@@ -167,6 +173,8 @@ class CustomerResource extends Resource
                     ->formatStateUsing(fn (FifoMode $state) => $state->label())
                     ->color(fn (FifoMode $state) => $state === FifoMode::FEFO ? 'warning' : 'gray'),
                 Tables\Columns\TextColumn::make('defaultPricingType.nama')->label('Tarif Default (Storage)')->placeholder('—'),
+                Tables\Columns\TextColumn::make('outbound_speed')->label('Kecepatan keluar')
+                    ->formatStateUsing(fn ($state) => StorageZoneService::SPEEDS[$state] ?? $state)->placeholder('Belum ditentukan'),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),

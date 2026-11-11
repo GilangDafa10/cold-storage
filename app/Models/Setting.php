@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\StorageZoneService;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -15,6 +16,17 @@ class Setting extends Model
 {
     protected static function booted(): void
     {
+        static::saving(function (self $setting): void {
+            if ($setting->isDirty('room_storage_rules')) {
+                $service = app(StorageZoneService::class);
+                $rules = $service->normalizeRules($setting->room_storage_rules ?? []);
+                $service->assertExistingStockFits($rules);
+                $setting->room_storage_rules = $rules;
+            }
+            if ($setting->isDirty('large_lot_min_cages')) {
+                validator($setting->getAttributes(), ['large_lot_min_cages' => 'nullable|integer|min:1|max:100000'])->validate();
+            }
+        });
         $invalidate = function (self $setting): void {
             static::forgetPrintCache();
 
@@ -69,6 +81,10 @@ class Setting extends Model
         'transit_warning_minutes',
         'inbound_weight_tolerance_percent',
         'validate_container_numbers',
+        'fifo_tolerance_days',
+        'floor_rack_threshold',
+        'large_lot_min_cages',
+        'room_storage_rules',
         'company_address',
         'company_npwp',
         'company_phone',
@@ -102,6 +118,10 @@ class Setting extends Model
             'transit_warning_minutes' => 'integer',
             'inbound_weight_tolerance_percent' => 'decimal:2',
             'validate_container_numbers' => 'boolean',
+            'fifo_tolerance_days' => 'integer',
+            'floor_rack_threshold' => 'integer',
+            'large_lot_min_cages' => 'integer',
+            'room_storage_rules' => 'array',
             'margin_right_mm' => 'integer',
             'margin_bottom_mm' => 'integer',
             'margin_left_mm' => 'integer',
@@ -136,6 +156,16 @@ class Setting extends Model
     public static function containerValidationEnabled(): bool
     {
         return (bool) (static::forPrintConfig()?->validate_container_numbers ?? true);
+    }
+
+    public static function fifoToleranceDays(): int
+    {
+        return max(1, min(365, (int) (static::forPrintConfig()?->fifo_tolerance_days ?? 7)));
+    }
+
+    public static function floorRackThreshold(): int
+    {
+        return max(1, min(10000, (int) (static::forPrintConfig()?->floor_rack_threshold ?? 3)));
     }
 
     public static function transitWarningMinutes(): int

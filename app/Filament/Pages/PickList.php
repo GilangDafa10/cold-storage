@@ -486,16 +486,17 @@ class PickList extends Page implements HasTable
                                     ->filter(fn (Cage $cage) => $cage->available_quantity >= $record->plannedQuantity());
                                 $accessibility = app(StackAccessibilityService::class);
                                 $stacks = $accessibility->buildStacks($cages);
+                                $groups = app(FifoGroupingService::class)->metadataFor($cages);
 
                                 return $cages
                                     // Kebijakan B F01/F02: expired tidak boleh
                                     // dipilih, termasuk lewat override manual.
-                                    ->mapWithKeys(function (Cage $c) use ($accessibility, $stacks, $record) {
+                                    ->mapWithKeys(function (Cage $c) use ($accessibility, $stacks, $record, $groups) {
                                         $expiryLabel = $c->expiry_date
                                             ? "expiry {$c->expiry_date->format('d/m/Y')}"
                                             : 'expiry tidak tercatat';
 
-                                        $group = app(FifoGroupingService::class)->metadata($c);
+                                        $group = $groups[$c->id];
                                         $accessLabel = $accessibility->accessibilityLabel($c, $stacks);
 
                                         return [$c->id => "{$c->cage_id} ({$group['label']}, {$accessLabel}, tersedia {$c->available_quantity} {$record->quantityUnit()}, masuk {$c->tgl_masuk->format('d/m/Y')}, {$expiryLabel})"];
@@ -506,7 +507,7 @@ class PickList extends Page implements HasTable
                         Forms\Components\Textarea::make('alasan_override')
                             ->label('Alasan Override')
                             ->required()
-                            ->minLength(5)->maxLength(1000)->helperText('Stok lebih baru hanya dapat dipilih Supervisor. Catat alasan pengecualian FIFO.'),
+                            ->minLength(5)->maxLength(1000)->helperText('Kelompok FIFO lebih baru hanya dapat dipilih Supervisor. Catat alasan pengecualian FIFO.'),
                     ])
                     ->action(function (Pick $record, array $data): void {
                         try {

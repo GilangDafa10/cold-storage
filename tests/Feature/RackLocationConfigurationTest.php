@@ -182,7 +182,7 @@ class RackLocationConfigurationTest extends TestCase
         InboundOrder::query()->delete();
         try {
             app(InboundIntakeService::class)->store(null, ['customer_id' => $sample->customer_id, 'product_id' => $sample->product_id,
-                'planned_location_id' => $rack->id, 'cage_asset_kode' => $asset->kode, 'gross_kg' => 120, 'jumlah_dus' => 10], $this->supervisor, (string) Str::uuid());
+                'planned_location_id' => $rack->id, 'cage_asset_kode' => $asset->kode, 'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'RACK-LOAD'], $this->supervisor, (string) Str::uuid());
             $this->fail('Inbound accepted overweight rack reservation');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('planned_location_id', $e->errors());

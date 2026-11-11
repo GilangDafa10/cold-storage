@@ -15,18 +15,26 @@ class PickOverrideService
 {
     public function candidates(Pick $pick): Builder
     {
-        return app(StockEligibilityService::class)->excludeExpired(Cage::query())
+        $query = app(StockEligibilityService::class)->excludeExpired(Cage::query())
             ->where('customer_id', $pick->outboundOrder->customer_id)
             ->where('product_id', $pick->outboundLine->product_id)
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])
             ->whereHas('location', fn ($q) => $q->accessibleFromAisle())
             ->where('stock_status', 'Normal')
             ->whereNull('return_pending_at')->whereNull('in_transit_at')->whereHas('product', fn ($q) => $q->where('is_temporary', false))
-            ->when(auth()->user()?->role !== UserRole::SUPERVISOR, fn ($q) => $q->whereDate('tgl_masuk', '<=', $pick->cage->tgl_masuk))
             ->when($pick->isWeightOnly(), fn ($q) => $q->whereNull('jumlah_dus_sisa')->where('net_kg', '>', 0), fn ($q) => $q->where('jumlah_dus_sisa', '>', 0))
             ->whereKeyNot($pick->cage_id)
             ->withAllocatedDus()->withAllocatedKg()
-            ->with(['location', 'cageAsset']);
+            ->with(['location', 'cageAsset', 'customer', 'product', 'inboundOrder']);
+
+        if (auth()->user()?->role !== UserRole::SUPERVISOR) {
+            $candidates = (clone $query)->get();
+            $groups = app(FifoGroupingService::class)->metadataFor($candidates->concat([$pick->cage]));
+            $originalOrder = $groups[$pick->cage_id]['order'];
+            $query->whereKey($candidates->filter(fn (Cage $cage) => $groups[$cage->id]['order'] <= $originalOrder)->modelKeys());
+        }
+
+        return $query;
     }
 
     public function replace(Pick $pick, int $cageId, string $reason): Pick
@@ -100,7 +108,9 @@ class PickOverrideService
                 }
 
                 $original = Cage::findOrFail($freshPick->cage_id);
-                $newer = $candidate->tgl_masuk->gt($original->tgl_masuk);
+                $grouping = app(FifoGroupingService::class);
+                $groups = $grouping->metadataFor(collect([$original, $candidate]));
+                $newer = $groups[$candidate->id]['order'] > $groups[$original->id]['order'];
                 if ($newer && auth()->user()->role !== UserRole::SUPERVISOR) {
                     throw ValidationException::withMessages(['cage_id' => 'Pemilihan stok lebih baru dari FIFO harus dilakukan Supervisor dengan alasan.']);
                 }
@@ -111,7 +121,7 @@ class PickOverrideService
                     ] : []),
                     'alasan_override' => $reason,
                     'fifo_selection_reason' => ($newer ? 'Pengecualian FIFO oleh Supervisor: ' : 'Override manual: ').$reason,
-                    ...app(FifoGroupingService::class)->snapshot($candidate),
+                    ...$grouping->snapshotFromMetadata($groups[$candidate->id]),
                 ]);
                 foreach ($freshPick->issues()->whereNull('resolved_at')->get() as $issue) {
                     $issue->update(['resolved_at' => now(), 'resolved_by' => auth()->id(), 'resolution' => 'Diganti ke '.$candidate->cage_id.': '.$reason]);
@@ -120,6 +130,7 @@ class PickOverrideService
                 ActivityLogger::record('outbound.override_cage', 'picks', $freshPick->id, [
                     'previous_cage_id' => $original->id, 'previous_cage_code' => $original->cage_id, 'previous_entry_date' => $original->tgl_masuk->toDateString(),
                     'replacement_cage_id' => $candidate->id, 'replacement_cage_code' => $candidate->cage_id, 'replacement_entry_date' => $candidate->tgl_masuk->toDateString(),
+                    'previous_fifo_group' => $groups[$original->id]['key'], 'replacement_fifo_group' => $groups[$candidate->id]['key'],
                     'fifo_exception' => $newer, 'reason' => $reason,
                 ]);
 

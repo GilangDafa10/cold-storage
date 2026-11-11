@@ -63,7 +63,10 @@ class PdaPutawayService
 
         return app(StockReservationService::class)->run($context->customer_id, function () use ($context, $user, $device) {
             $candidate = $context->fresh(['product']);
-            $locationId = $candidate->planned_location_id ?? app(LocationSuggestionService::class)->suggest($candidate)?->id;
+            $locationId = $candidate->planned_location_id;
+            if (! $candidate->putaway_claim_token && ($candidate->return_pending_at || ! $locationId)) {
+                $locationId = app(LocationSuggestionService::class)->suggest($candidate)?->id;
+            }
             // The destination is reserved before the PDA goes offline; overrides use the online screen.
             $locations = app(FloorLaneService::class)->lockLocations([$locationId]);
             $cage = Cage::whereKey($context->id)->lockForUpdate()->firstOrFail();
@@ -95,13 +98,15 @@ class PdaPutawayService
                 }
                 $location->assertCageWeight($cage, 'location_id');
                 app(FloorLaneService::class)->assertDestination($location, $cage, 'location_id');
+                $previousLocation = $cage->planned_location_code;
                 $cage->fill(['planned_location_id' => $location->id, 'planned_location_code' => $location->kode]);
                 $cage->fill([
                     'putaway_user_id' => $user->id, 'putaway_device_id' => $device,
                     'putaway_claim_token' => (string) Str::uuid(), 'putaway_claimed_at' => now(),
                     'putaway_snapshot_hash' => $this->fingerprint($cage),
                 ])->save();
-                ActivityLogger::record('putaway.pda_claim', 'cages', $cage->id, ['location_code' => $location->kode]);
+                ActivityLogger::record('putaway.pda_claim', 'cages', $cage->id, ['location_code' => $location->kode,
+                    'previous_location_code' => $previousLocation, 'returning' => (bool) $cage->return_pending_at]);
             }
 
             return $this->task($cage->fresh(), $user, $device) + ['server_time' => now()->toISOString()];

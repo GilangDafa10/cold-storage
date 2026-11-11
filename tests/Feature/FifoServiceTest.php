@@ -480,9 +480,9 @@ class FifoServiceTest extends TestCase
         (new FifoService)->generatePickList($order);
         $pick = Pick::where('outbound_id', $order->id)->firstOrFail();
 
-        $this->assertSame(FifoMode::CALENDAR_WEEK->value, $pick->fifo_mode_snapshot);
-        $this->assertSame('week:2026-42', $pick->fifo_group_key);
-        $this->assertSame('Minggu 42, 12–18 Oktober 2026', $pick->fifo_group_label);
+        $this->assertSame(FifoMode::ARRIVAL_WINDOW->value, $pick->fifo_mode_snapshot);
+        $this->assertSame('arrival:2026-10-13:7', $pick->fifo_group_key);
+        $this->assertSame('Kedatangan 13 Oktober 2026 – 19 Oktober 2026', $pick->fifo_group_label);
     }
 
     public function test_oldest_group_blocked_by_newer_cage_does_not_select_newer_group(): void
@@ -502,7 +502,7 @@ class FifoServiceTest extends TestCase
         $plan = (new FifoService)->pickPlan($this->customer->id, $this->product->id);
 
         $this->assertCount(0, $plan['cages']);
-        $this->assertSame('week:2026-40', $plan['blocked']['group_key']);
+        $this->assertSame('arrival:2026-09-28:7', $plan['blocked']['group_key']);
         $this->assertSame([$old->id], $plan['blocked']['cage_ids']);
         $this->assertNotContains($new->id, $plan['blocked']['cage_ids']);
     }

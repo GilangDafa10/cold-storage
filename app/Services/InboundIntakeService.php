@@ -29,11 +29,18 @@ class InboundIntakeService
             'asn_no' => ['nullable', 'string', 'max:255'],
             'plugin_jam' => ['nullable', 'numeric', 'min:0'],
             'overtime_jam' => ['nullable', 'numeric', 'min:0'],
+            'storage_plans' => ['sometimes', 'array', 'max:100'],
         ])->validate();
         $customerId = (int) $data['customer_id'];
+        if (array_key_exists('storage_plans', $data)) {
+            $data['storage_plans'] = app(InboundStoragePlanService::class)->normalize($customerId, $data['storage_plans']);
+        }
         $payload = [];
         foreach (['customer_id', 'product_id', 'planned_location_id', 'pricing_type_id', 'cage_asset_kode', 'gross_kg', 'tare_kg', 'tare_alasan', 'weight_variance_reason', 'jumlah_dus', 'lot_no', 'expiry_date', 'stock_status', 'supplier', 'container_no', 'truck_plate', 'customer_delivery_note_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $key) {
             $payload[$key] = $data[$key] ?? null;
+        }
+        if (array_key_exists('storage_plans', $data)) {
+            $payload['storage_plans'] = $data['storage_plans'];
         }
         $hash = hash('sha256', json_encode([$orderId, $payload], JSON_THROW_ON_ERROR));
 
@@ -62,6 +69,11 @@ class InboundIntakeService
                     'plugin_jam' => $data['plugin_jam'] ?? 0, 'overtime_jam' => $data['overtime_jam'] ?? 0,
                 ]);
                 ActivityLogger::record('inbound.buat_order', 'inbound_orders', $order->id);
+            }
+            if (array_key_exists('storage_plans', $data) && ($order->storage_plans ?? []) !== $data['storage_plans']) {
+                $before = $order->storage_plans ?? [];
+                $order->update(['storage_plans' => $data['storage_plans']]);
+                ActivityLogger::record('inbound.storage_plan', 'inbound_orders', $order->id, ['before' => $before, 'after' => $data['storage_plans']]);
             }
             $destination = app(FloorLaneService::class)->lockLocations([(int) $data['planned_location_id']])->get((int) $data['planned_location_id']);
             abort_unless($destination, 404);

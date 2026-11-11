@@ -92,6 +92,7 @@ class ReconcileLegacyData extends Command
                                 'week' => FifoMode::CALENDAR_WEEK,
                                 'month' => FifoMode::CALENDAR_MONTH,
                                 'expiry' => FifoMode::FEFO,
+                                'arrival' => FifoMode::ARRIVAL_WINDOW,
                                 default => null,
                             };
                             if ($mode === null) {

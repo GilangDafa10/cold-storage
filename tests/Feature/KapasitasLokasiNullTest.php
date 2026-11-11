@@ -139,7 +139,7 @@ class KapasitasLokasiNullTest extends TestCase
         $this->assertSame('4K-L2', app(LocationSuggestionService::class)->suggest($this->cage())->kode);
     }
 
-    public function test_table_filter_kosong_includes_unlimited_and_terisi_does_not(): void
+    public function test_table_filters_follow_actual_cage_presence_including_unlimited_locations(): void
     {
         $bebas = $this->lokasi('4K-01-01', null);
         $this->isi($bebas, 3);
@@ -149,21 +149,21 @@ class KapasitasLokasiNullTest extends TestCase
 
         Livewire::test(ListLocations::class)
             ->filterTable('occupancy_status', 'kosong')
-            ->assertCanSeeTableRecords([$bebas, $kosong])
-            ->assertCanNotSeeTableRecords([$penuh]);
+            ->assertCanSeeTableRecords([$kosong])
+            ->assertCanNotSeeTableRecords([$bebas, $penuh]);
 
         Livewire::test(ListLocations::class)
             ->filterTable('occupancy_status', 'terisi')
-            ->assertCanSeeTableRecords([$penuh])
-            ->assertCanNotSeeTableRecords([$bebas, $kosong]);
+            ->assertCanSeeTableRecords([$bebas, $penuh])
+            ->assertCanNotSeeTableRecords([$kosong]);
     }
 
-    public function test_occupancy_status_of_unlimited_is_never_terisi(): void
+    public function test_unlimited_location_with_stock_is_terisi(): void
     {
         $bebas = $this->lokasi('4K-01-01', null);
         $this->isi($bebas, 10);
 
-        $this->assertSame('kosong', $bebas->occupancyStatus());
+        $this->assertSame('terisi', $bebas->occupancyStatus());
     }
 
     public function test_summary_excludes_unlimited_from_percent_no_over_100_and_no_division_by_zero(): void

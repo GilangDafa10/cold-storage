@@ -2,9 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Location;
 use App\Models\Setting;
 use App\Services\CageCodeGenerator;
+use App\Services\StorageZoneService;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Tabs;
@@ -15,8 +18,10 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
+use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Halaman Pengaturan (Review #1 T-5, 2026-08-31) — identitas perusahaan &
@@ -81,7 +86,7 @@ class Pengaturan extends Page implements HasForms
     {
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
-            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'validate_container_numbers',
+            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'validate_container_numbers', 'fifo_tolerance_days', 'floor_rack_threshold', 'large_lot_min_cages', 'room_storage_rules',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
             'ppn_rate', 'dpp_numerator', 'dpp_denominator',
@@ -251,6 +256,38 @@ class Pengaturan extends Page implements HasForms
                                     ])->columns(2),
                             ]),
                         Tab::make('Operasional')->schema([
+                            Section::make('Prioritas Lokasi')->schema([
+                                TextInput::make('large_lot_min_cages')->label('Batas kiriman besar')->integer()->minValue(1)->maxValue(100000)->nullable()
+                                    ->suffix('cage / SKU / kedatangan')
+                                    ->helperText('Kosongkan sampai batas dari client tersedia. Setelah diisi, perkiraan mulai batas ini diprioritaskan ke kamar Besar; di bawahnya ke Sedang/kecil. Berbeda dari batas lantai/rak.'),
+                                Repeater::make('room_storage_rules')->label('Zona dan ukuran kamar')
+                                    ->defaultItems(0)->maxItems(100)->reorderable(false)->addActionLabel('Tambah aturan kamar')->columns(2)
+                                    ->helperText('Gunakan kode kamar dari master lokasi. Kamar tanpa aturan hanya menerima status halal Belum diklasifikasi dan bukan kategori babi. Lengkapi klasifikasi SKU sebelum mengubah zona kamar yang sudah berisi stok.')
+                                    ->schema([
+                                        Select::make('chamber')->label('Kamar')->required()->searchable()
+                                            ->options(fn () => Location::select('chamber')->distinct()->orderBy('chamber')->pluck('chamber', 'chamber')->all())
+                                            ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+                                        Select::make('size')->label('Ukuran kamar')->options(StorageZoneService::ROOM_SIZES)->default('unclassified')->required(),
+                                        Select::make('halal_policy')->label('Zona halal')->options(StorageZoneService::POLICIES)->default('unclassified')->required()->live()
+                                            ->afterStateUpdated(function (Set $set, $state): void {
+                                                if ($state === 'pork') {
+                                                    $set('categories', ['pork']);
+                                                }
+                                            }),
+                                        Select::make('categories')->label('Kategori yang diterima')->multiple()->options(StorageZoneService::CATEGORIES)->default([])
+                                            ->helperText('Kosong berarti semua kategori yang sesuai zona halal kamar. Kategori babi tetap khusus kamar Khusus babi.'),
+                                    ]),
+                            ]),
+                            Section::make('Saran Lantai atau Rak')->schema([
+                                TextInput::make('floor_rack_threshold')->label('Batas lantai atau rak')->suffix('cage / SKU / kedatangan')
+                                    ->required()->integer()->minValue(1)->maxValue(10000)->default(3)
+                                    ->helperText('Perkiraan di bawah batas disarankan ke rak; mulai dari batas ini ke lantai. Jika belum ada rak aktif dengan batas beban, saran tetap ke lantai.'),
+                            ]),
+                            Section::make('Pengelompokan FIFO')->schema([
+                                TextInput::make('fifo_tolerance_days')->label('Toleransi kedatangan FIFO')->suffix('hari')
+                                    ->required()->integer()->minValue(1)->maxValue(365)->default(7)
+                                    ->helperText('Berlaku untuk mode Kelompok Kedatangan. Dihitung dari tanggal pertama tiap kelompok, termasuk hari pertama. Contoh 7 hari: tanggal 1–7 satu kelompok; tanggal 8 memulai kelompok berikutnya. Perubahan berlaku untuk alokasi baru.'),
+                            ]),
                             Section::make('Identitas Penerimaan')->schema([
                                 Toggle::make('validate_container_numbers')->label('Validasi nomor kontainer (ISO 6346)')->default(true)
                                     ->helperText('Periksa format dan angka kontrol saat nomor kontainer baru diisi. Tidak berlaku untuk plat truk atau surat jalan customer.'),
@@ -297,7 +334,19 @@ class Pengaturan extends Page implements HasForms
     public function save(): void
     {
         abort_unless(auth()->user()?->is_active && static::canAccess(), 403);
-        Setting::current()->update($this->form->getState());
+        $state = $this->form->getState();
+        try {
+            Setting::current()->update($state);
+        } catch (ValidationException $error) {
+            $keys = array_keys($this->data['room_storage_rules'] ?? []);
+            throw ValidationException::withMessages(collect($error->errors())
+                ->mapWithKeys(function ($messages, $field) use ($keys) {
+                    $field = preg_replace_callback('/^room_storage_rules\.(\d+)(\.|$)/',
+                        fn ($match) => 'room_storage_rules.'.($keys[(int) $match[1]] ?? $match[1]).$match[2], $field);
+
+                    return ['data.'.$field => $messages];
+                })->all());
+        }
 
         $this->dispatch('settings-saved', data: $this->data);
 

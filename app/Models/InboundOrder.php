@@ -58,6 +58,7 @@ class InboundOrder extends Model
         'customer_delivery_note_no',
         'asn_no',
         'estimasi_jumlah',
+        'storage_plans',
         'status',
         'plugin_jam',
         'overtime_jam',
@@ -69,6 +70,7 @@ class InboundOrder extends Model
     {
         return [
             'tanggal' => 'date',
+            'storage_plans' => 'array',
             'plugin_jam' => 'decimal:2',
             'overtime_jam' => 'decimal:2',
         ];

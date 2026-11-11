@@ -135,10 +135,11 @@ class FifoService
                 $eligible->push($cage);
             }
         }
+        $groupMetadata = $grouping->metadataFor($eligible, $mode);
         $candidates = $eligible
-            ->sort(function (Cage $a, Cage $b) use ($grouping, $mode): int {
-                $groupA = $grouping->metadata($a, $mode);
-                $groupB = $grouping->metadata($b, $mode);
+            ->sort(function (Cage $a, Cage $b) use ($groupMetadata): int {
+                $groupA = $groupMetadata[$a->id];
+                $groupB = $groupMetadata[$b->id];
 
                 return ($groupA['order'] <=> $groupB['order']) ?: ($a->id <=> $b->id);
             })
@@ -153,12 +154,13 @@ class FifoService
         $blocked = null;
         $removedAtLocation = [];
 
-        $groups = $candidates->groupBy(fn (Cage $cage) => $grouping->metadata($cage, $mode)['key']);
+        $groups = $candidates->groupBy(fn (Cage $cage) => $groupMetadata[$cage->id]['key']);
 
         foreach ($groups as $groupCages) {
             $remaining = $groupCages->keyBy('id');
 
             while ($remaining->isNotEmpty()) {
+                $needsUnstack = false;
                 $accessible = $remaining->filter(fn (Cage $cage) => $sideAccessibleIds->has($cage->id) && $accessibility->isAccessible($cage, $stacks));
 
                 if ($accessible->isEmpty()) {
@@ -166,19 +168,25 @@ class FifoService
                         break;
                     }
                     // Zoned orders may plan vertical unstacking, never bypass a blocked lane entrance.
-                    $accessible = $remaining->filter(fn (Cage $cage) => $sideAccessibleIds->has($cage->id));
+                    $accessible = $remaining->filter(fn (Cage $cage) => $sideAccessibleIds->has($cage->id)
+                        && $cage->location_id && $cage->location?->status !== 'blocked'
+                        && ! $cage->location?->hasOfflinePutaway()
+                        && ! $accessibility->isTop($cage, $stacks));
                     if ($accessible->isEmpty()) {
                         break;
                     }
+                    $needsUnstack = true;
                 }
 
                 /** @var Cage $next */
                 $next = $accessibility->sortAccessible($accessible)->first();
                 $ordered->push($next);
-                $reasons[$next->id] = $accessibility->selectionReason(
-                    $next,
-                    ($removedAtLocation[$next->location_id] ?? 0) > 0,
-                );
+                $reasons[$next->id] = $needsUnstack
+                    ? 'Kelompok tertua; seluruh sisa cage terhalang. Perlu bongkar tumpukan di lokasi '.$next->location->kode.' sebagai pilihan terakhir.'
+                    : $accessibility->selectionReason(
+                        $next,
+                        ($removedAtLocation[$next->location_id] ?? 0) > 0,
+                    );
 
                 // Alokasi hanya stok bebas. Bagian yang dijanjikan ke pick
                 // lain masih berada di cage dan tetap menghalangi bawahnya.
@@ -190,7 +198,7 @@ class FifoService
             }
 
             if ($remaining->isNotEmpty()) {
-                $metadata = $grouping->metadata($remaining->first(), $mode);
+                $metadata = $groupMetadata[$remaining->first()->id];
                 $blocked = [
                     'group_key' => $metadata['key'],
                     'group_label' => $metadata['label'],
@@ -211,6 +219,7 @@ class FifoService
             'reasons' => $reasons,
             'blocked' => $blocked,
             'diagnostics' => $diagnostics,
+            'snapshots' => collect($groupMetadata)->map(fn (array $metadata) => $grouping->snapshotFromMetadata($metadata))->all(),
         ];
     }
 
@@ -372,7 +381,7 @@ class FifoService
                 'cage_id' => $cage->id,
                 'dus_rencana' => $dusFromThisCage,
                 'fifo_selection_reason' => $plan['reasons'][$cage->id],
-                ...app(FifoGroupingService::class)->snapshot($cage),
+                ...$plan['snapshots'][$cage->id],
             ]);
 
             $remaining -= $dusFromThisCage;
@@ -421,7 +430,7 @@ class FifoService
                 'outbound_id' => $line->outbound_id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id,
                 'dus_rencana' => $cartons, 'net_kg_rencana' => $amount,
                 'fifo_selection_reason' => $plan['reasons'][$cage->id],
-                ...app(FifoGroupingService::class)->snapshot($cage),
+                ...$plan['snapshots'][$cage->id],
             ]);
             $remaining = round(max(0, $remaining - $amount), 2);
             $allocated = round($allocated + $amount, 2);

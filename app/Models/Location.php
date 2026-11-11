@@ -5,6 +5,7 @@ namespace App\Models;
 use App\CageStatus;
 use App\Services\ActivityLogger;
 use App\Services\FloorLaneService;
+use App\Services\StorageZoneService;
 use App\UserRole;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -329,6 +330,7 @@ class Location extends Model
 
     public function scopeCompatibleWith($query, Cage $cage): void
     {
+        app(StorageZoneService::class)->compatibleQuery($query, $cage);
         $different = fn ($q) => $q->whereKeyNot($cage->id ?? 0)->where(fn ($q) => $q->where('customer_id', '!=', $cage->customer_id)->orWhere('product_id', '!=', $cage->product_id));
         $query->forCustomer((int) $cage->customer_id)->whereDoesntHave('occupyingCages', $different)->whereDoesntHave('pendingInboundCages', $different);
         app(FloorLaneService::class)->compatibleQuery($query, $cage);

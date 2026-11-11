@@ -13,9 +13,11 @@ use App\Rules\ContainerNumber;
 use App\Services\BarcodeService;
 use App\Services\CageLookupService;
 use App\Services\InboundIntakeService;
+use App\Services\InboundStoragePlanService;
 use App\Services\LocationSuggestionService;
 use App\Services\MasterDataIdentity;
 use App\Services\PdaPutawayService;
+use App\Services\StorageZoneService;
 use App\Services\TemporarySkuService;
 use App\UserRole;
 use Filament\Actions\Action;
@@ -99,7 +101,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             $order = InboundOrder::findOrFail($orderId);
             Gate::authorize('update', $order);
             $this->orderId = $order->id;
-            $this->form->fill(['customer_id' => $order->customer_id, 'stock_status' => 'Normal', 'supplier' => $order->supplier, 'container_no' => $order->container_no, 'truck_plate' => $order->truck_plate, 'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no, 'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam, 'pricing_type_id' => $order->customer?->default_pricing_type_id]);
+            $this->form->fill(['customer_id' => $order->customer_id, 'stock_status' => 'Normal', 'supplier' => $order->supplier, 'container_no' => $order->container_no, 'truck_plate' => $order->truck_plate, 'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no, 'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam, 'pricing_type_id' => $order->customer?->default_pricing_type_id, 'storage_plans' => $order->storage_plans ?? []]);
         } else {
             $this->orderId = $draft['order_id'] ?? null;
             if ($this->orderId && ! InboundOrder::whereKey($this->orderId)->exists()) {
@@ -254,6 +256,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                         }
                         $this->intakeToken = (string) Str::uuid();
                         $set('product_id', null);
+                        $set('storage_plans', []);
                         $set('planned_location_id', null);
                         $this->destinationRoom = $this->destinationRow = null;
                         $this->suggestedLocationId = null;
@@ -300,6 +303,28 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                     ->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 4]),
                 Forms\Components\TextInput::make('plugin_jam')->label('Plug-in (jam)')->numeric()->minValue(0)->step(.25)->default(0)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 6]),
                 Forms\Components\TextInput::make('overtime_jam')->label('Lembur (jam)')->numeric()->minValue(0)->step(.25)->default(0)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 6]),
+                Forms\Components\Repeater::make('storage_plans')->label('Perkiraan cage per SKU — kedatangan ini')
+                    ->columnSpanFull()->defaultItems(0)->maxItems(100)->reorderable(false)->addActionLabel('Tambah perkiraan SKU')
+                    ->helperText('Diisi sekali untuk tiap SKU dalam truk ini dan disimpan bersama cage. Perkiraan tidak membatasi jumlah penerimaan sebenarnya. Tanpa perkiraan, saran ke lantai.')
+                    ->columns(['default' => 1, 'sm' => 2])->live(debounce: 500)
+                    ->afterStateUpdated(fn () => $this->suggestDestination())
+                    ->schema([
+                        Forms\Components\Select::make('product_id')->label('SKU')->required()->searchable()
+                            ->options(fn () => Product::where('customer_id', $this->data['customer_id'] ?? null)->orderBy('kode')->limit(50)->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))
+                            ->getSearchResultsUsing(fn (string $search) => Product::where('customer_id', $this->data['customer_id'] ?? null)
+                                ->where(fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.mb_strtolower($search).'%'])->orWhereRaw('LOWER(deskripsi) LIKE ?', ['%'.mb_strtolower($search).'%']))
+                                ->limit(50)->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))
+                            ->getOptionLabelUsing(fn ($value) => ($p = Product::where('customer_id', $this->data['customer_id'] ?? null)->find($value)) ? $p->kode.' — '.$p->deskripsi : null)
+                            ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                            ->disabled(fn () => blank($this->data['customer_id'] ?? null)),
+                        Forms\Components\TextInput::make('expected_cages')->label('Perkiraan jumlah cage')->required()->integer()->minValue(1)->maxValue(100000)->suffix('cage'),
+                        Forms\Components\ToggleButtons::make('storage_type')->label('Pilihan penyimpanan')->columnSpanFull()
+                            ->options(['auto' => 'Otomatis', 'floor' => 'Lantai', 'rack' => 'Rak'])->default('auto')->required()->inline()
+                            ->disableOptionWhen(fn (string $value) => $value === 'rack' && ! app(InboundStoragePlanService::class)->configuredRacks()->exists())
+                            ->helperText(fn (Get $get) => app(InboundStoragePlanService::class)->label([
+                                'expected_cages' => $get('expected_cages'), 'storage_type' => $get('storage_type'),
+                            ])),
+                    ]),
                 Forms\Components\Section::make('Lainnya — data truk')->collapsible()->collapsed()->columnSpanFull()->schema([
                     Forms\Components\TextInput::make('supplier')->label('Supplier')->maxLength(255)->readOnly(fn () => $this->orderId !== null),
                     Forms\Components\TextInput::make('asn_no')->label('Nomor ASN')->maxLength(255)->readOnly(fn () => $this->orderId !== null),
@@ -350,8 +375,10 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 ->extraAttributes(['class' => 'wms-intake-weight-equation'])
                 ->schema([
                     $fields['gross_kg']->label('Berat kotor')->live(debounce: 500)
+                        ->afterStateUpdated(fn () => $this->refreshRackSuggestion())
                         ->columnSpan(['default' => 1, 'sm' => 5]),
                     $fields['tare_kg']->label('Tare')->live(debounce: 500)
+                        ->afterStateUpdated(fn () => $this->refreshRackSuggestion())
                         ->columnSpan(['default' => 1, 'sm' => 3])
                         ->helperText('Terisi otomatis dari palet.')
                         ->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id')) || blank($get('cage_asset_kode')))
@@ -443,16 +470,39 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
 
     public function suggestDestination(): void
     {
+        unset($this->storageDecision);
         if (empty($this->data['customer_id']) || empty($this->data['product_id'])) {
             return;
         }
-        $cage = new Cage(['customer_id' => $this->data['customer_id'], 'product_id' => $this->data['product_id']]);
-        $suggestion = app(LocationSuggestionService::class)->suggest($cage);
+        $gross = (float) ($this->data['gross_kg'] ?? 0);
+        $tare = (float) ($this->data['tare_kg'] ?? 0);
+        $cage = new Cage(['customer_id' => $this->data['customer_id'], 'product_id' => $this->data['product_id'],
+            'net_kg' => max(0, $gross - $tare), 'tare_kg' => $tare]);
+        $type = $this->storageDecision['effective_type'];
+        $suggestion = $type === 'rack' && $gross <= 0 ? null : app(LocationSuggestionService::class)->suggest($cage, $type, $this->storageDecision['expected_cages']);
         $this->suggestedLocationId = $suggestion?->kolom !== null ? $suggestion?->id : null;
         $this->data['planned_location_id'] = $this->suggestedLocationId;
         $this->resetErrorBag('data.planned_location_id');
         $this->syncDestinationSelectors();
         $this->updatedData();
+    }
+
+    #[Computed]
+    public function storageDecision(): array
+    {
+        $service = app(InboundStoragePlanService::class);
+        $plan = $service->forProduct($this->data['storage_plans'] ?? [], (int) ($this->data['product_id'] ?? 0));
+
+        return $service->decision($plan) + ['label' => $service->label($plan)];
+    }
+
+    private function refreshRackSuggestion(): void
+    {
+        unset($this->storageDecision);
+        if ($this->storageDecision['effective_type'] === 'rack'
+            && (blank($this->data['planned_location_id'] ?? null) || (int) $this->data['planned_location_id'] === $this->suggestedLocationId)) {
+            $this->suggestDestination();
+        }
     }
 
     public function chooseLocation(int $id): void
@@ -465,6 +515,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         if (! $location->allowsCustomer((int) ($this->data['customer_id'] ?? 0))) {
             throw ValidationException::withMessages(['data.planned_location_id' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
         }
+        app(StorageZoneService::class)->assertDestination($location, new Cage([
+            'customer_id' => $this->data['customer_id'] ?? null, 'product_id' => $this->data['product_id'] ?? null,
+        ]), 'data.planned_location_id');
         $this->data['planned_location_id'] = $location->id;
         $this->resetErrorBag('data.planned_location_id');
         $this->syncDestinationSelectors();
@@ -526,6 +579,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'supplier' => $order->supplier, 'container_no' => $order->container_no, 'truck_plate' => $order->truck_plate,
             'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no,
             'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam,
+            'storage_plans' => $order->storage_plans ?? [],
         ]);
         $this->suggestDestination();
         $this->updatedData();
@@ -569,7 +623,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->lastCageId = null;
         $this->correctionCageId = null;
         $this->intakeToken = (string) Str::uuid();
-        unset($this->currentOrder, $this->lastCage);
+        unset($this->currentOrder, $this->lastCage, $this->storageDecision);
         $this->form->fill(['stock_status' => 'Normal']);
         $this->suggestedLocationId = null;
         $this->syncDestinationSelectors();

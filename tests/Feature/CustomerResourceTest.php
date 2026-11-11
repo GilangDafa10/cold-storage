@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Aturan pengambilan default per pelanggan. Produk boleh memiliki
- * override tersendiri; default pelanggan baru adalah minggu kalender.
+ * override tersendiri; default pelanggan baru adalah kelompok kedatangan.
  */
 class CustomerResourceTest extends TestCase
 {
@@ -26,7 +26,7 @@ class CustomerResourceTest extends TestCase
         $this->actingAs(User::factory()->create());
     }
 
-    public function test_new_customer_defaults_to_calendar_week_mode(): void
+    public function test_new_customer_defaults_to_arrival_window_mode(): void
     {
         Livewire::test(CreateCustomer::class)
             ->fillForm(['master_search' => 'PT Uji', 'kode' => 'CUST1', 'nama' => 'PT Uji'])
@@ -34,13 +34,13 @@ class CustomerResourceTest extends TestCase
             ->assertHasNoFormErrors();
 
         $customer = Customer::firstOrFail();
-        $this->assertSame(FifoMode::CALENDAR_WEEK, $customer->fifo_mode);
+        $this->assertSame(FifoMode::ARRIVAL_WINDOW, $customer->fifo_mode);
     }
 
     public function test_fifo_mode_can_be_changed_to_fefo(): void
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
-        $this->assertSame(FifoMode::CALENDAR_WEEK, $customer->fresh()->fifo_mode, 'default kolom DB harus minggu kalender');
+        $this->assertSame(FifoMode::ARRIVAL_WINDOW, $customer->fresh()->fifo_mode, 'default kolom DB harus kelompok kedatangan');
 
         Livewire::test(EditCustomer::class, ['record' => $customer->getRouteKey()])
             ->fillForm(['fifo_mode' => 'fefo'])

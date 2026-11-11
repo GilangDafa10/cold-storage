@@ -6,6 +6,13 @@
                 const values = { ...data };
                 for (const key of Object.keys(values)) {
                     const value = values[key];
+                    if (key === 'room_storage_rules') {
+                        values[key] = Object.values(value || {}).map(rule => [
+                            String(rule.chamber ?? ''), String(rule.size ?? 'unclassified'),
+                            String(rule.halal_policy ?? 'unclassified'), Object.values(rule.categories || {}).map(String).sort(),
+                        ]).sort((a, b) => a[0].localeCompare(b[0]));
+                        continue;
+                    }
                     // File-upload IDs can change while the saved path stays the same.
                     values[key] = key === 'company_logo_path'
                         ? (typeof value === 'object' ? Object.values(value || {}) : value ? [value] : []).map(String).sort()
