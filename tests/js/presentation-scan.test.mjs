@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const captureSource=readFileSync(new URL('../../resources/js/presentation-scan.js',import.meta.url),'utf8').split('class PresentationScan')[0].replace('export function','function');
+function fixture(){
+ let time=0, serial=0;const timers=new Map(),listeners=new Map(),scans=[],updates=[];
+ class InputEvent{constructor(type){this.type=type;}stopImmediatePropagation(){this.stopped=true;}preventDefault(){this.prevented=true;}}
+ const host={addEventListener(type,fn,options){const rows=listeners.get(type)||[];rows.push({fn,signal:options.signal});listeners.set(type,rows);}};
+ const fire=(type,target,extra={})=>{
+  const e=Object.assign(new InputEvent(type),{target},extra);
+  for(const row of listeners.get(type)||[]){if(!row.signal.aborted)row.fn(e);if(e.stopped)break;}
+  if(type==='input'&&!e.stopped)updates.push({target,value:target.value});return e;
+ };
+ const field=()=>({value:'',disabled:false,isConnected:true,getClientRects:()=>[{}],dispatchEvent(event){fire(event.type,this);}});
+ const cage=field(),gross=field();gross.type='number';
+ const context={Event:InputEvent,AbortController,performance:{now:()=>time},setTimeout(fn,ms){timers.set(++serial,{fn,at:time+ms});return serial;},clearTimeout(id){timers.delete(id);}};
+ vm.runInNewContext(captureSource,context);
+ const capture=context.createPresentationCapture(host,()=>cage,code=>scans.push(code));
+ const advance=ms=>{time+=ms;for(const [id,timer]of [...timers])if(timer.at<=time){timers.delete(id);timer.fn();}};
+ const key=(target,key,ms=10)=>{
+  advance(ms);const e=fire('keydown',target,{key});
+  if(!e.prevented&&key.length===1){target.value+=key;if(target.type==='number'&&!/^[0-9.\-]*$/.test(target.value))target.value='';fire('input',target);}
+  return e;
+ };
+ const scan=(target,code,gap=10)=>{for(const char of code)key(target,char,gap);return key(target,'Enter',gap);};
+ return{cage,gross,scans,updates,capture,advance,key,scan,fire,timers};
+}
+
+test('presentation scan submits once and repeats never append to the selected cage',()=>{
+ const f=fixture();f.scan(f.cage,'C00001');assert.deepEqual(f.scans,['C00001']);
+ f.cage.value='C00001';f.scan(f.cage,'C00001');f.scan(f.cage,'C00001');
+ assert.deepEqual(f.scans,['C00001']);assert.equal(f.cage.value,'C00001');assert.equal(f.updates.length,0);
+});
+test('scanner burst in a weight field preserves its value and never delivers scanner digits to the binding',()=>{
+ const f=fixture();f.gross.value='120';const e=f.scan(f.gross,'C00002');
+ assert.equal(e.prevented,true);assert.equal(f.gross.value,'120');assert.deepEqual(f.scans,['C00002']);
+ assert.ok(f.updates.every(row=>row.value==='120'));
+});
+test('a slower prefixed scanner in the weight field is captured without changing weight or submitting the form',()=>{
+ const f=fixture();f.gross.value='120';const e=f.scan(f.gross,'C00002',100);
+ assert.equal(e.prevented,true);assert.equal(f.gross.value,'120');assert.deepEqual(f.scans,['C00002']);
+ assert.equal(f.updates.length,0);
+});
+test('uppercase scanner shift keys do not truncate custom plate identities',()=>{
+ const f=fixture();f.gross.value='120';
+ for(const char of 'PLATE-2'){if(/[A-Z]/.test(char))f.key(f.gross,'Shift',1);f.key(f.gross,char,10);}
+ f.key(f.gross,'Enter');assert.deepEqual(f.scans,['PLATE-2']);assert.equal(f.gross.value,'120');
+});
+test('normal weight typing is delivered after the short input buffer and Enter keeps its normal behavior',()=>{
+ const f=fixture();for(const char of '120')f.key(f.gross,char,100);f.advance(100);
+ const e=f.key(f.gross,'Enter',100);
+ assert.equal(e.prevented,undefined);assert.equal(f.gross.value,'120');assert.deepEqual(f.scans,[]);
+ assert.equal(f.updates.at(-1).value,'120');
+});
+test('a render during the short manual input buffer does not discard the last typed value',()=>{
+ const f=fixture();f.key(f.gross,'2');f.gross.value='';f.advance(100);
+ assert.equal(f.gross.value,'2');assert.equal(f.updates.at(-1).value,'2');
+});
+test('manual cage typing and paste submit the complete value rather than the last buffered character',()=>{
+ const f=fixture();f.scan(f.cage,'C00001',100);assert.deepEqual(f.scans,['C00001']);
+ f.cage.value='PLATE-2';f.fire('input',f.cage);f.fire('blur',f.cage);
+ assert.deepEqual(f.scans,['C00001','PLATE-2']);assert.equal(f.updates.length,0);
+});
+test('reset after validation failure allows the same invalid barcode to be tried again',()=>{
+ const f=fixture();f.scan(f.cage,'UNKNOWN');f.cage.value='';f.capture.reset();f.scan(f.cage,'UNKNOWN');
+ assert.deepEqual(f.scans,['UNKNOWN','UNKNOWN']);
+});
+test('disconnect cancels pending binding changes and stops handling scans from the old form',()=>{
+ const f=fixture();f.key(f.gross,'2');f.capture.destroy();f.advance(100);f.scan(f.cage,'C00001');
+ assert.deepEqual(f.scans,[]);assert.equal(f.timers.size,0);
+ assert.ok(!f.updates.some(row=>row.target===f.gross));
+});
+test('clearing the cage explicitly emits an empty scan so the server can release its guard',()=>{
+ const f=fixture();f.scan(f.cage,'C00001');f.cage.value='';f.fire('blur',f.cage);
+ assert.deepEqual(f.scans,['C00001','']);
+});
+
+const controllerSource=readFileSync(new URL('../../resources/js/inbound-work.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+function controller(){
+ const events=new Map(),handlers=new Map(),calls=[];let cls,resolve,reject;
+ const field={value:'',disabled:false,focus(){this.focused=true;},getClientRects:()=>[{}]};
+ const gross={focus(){this.focused=true;}},notice={textContent:'',hidden:true},scanner={reset(){this.resets=(this.resets||0)+1;}};
+ const wire={scanCage(code){calls.push(code);return new Promise((r,j)=>{resolve=r;reject=j;});},$get(){return 'C00001';}};
+ const context={HTMLElement:class{addEventListener(name,fn){handlers.set(name,fn);}},AbortController,
+  createLabelPrinter:()=>({disconnect(){}}),customElements:{get(){},define(name,value){cls=value;}},
+  window:{Livewire:{find:()=>wire},addEventListener(name,fn){events.set(name,fn);}}};
+ vm.runInNewContext(controllerSource,context);
+ const host=new cls();host.dataset={componentId:'page-1'};host.querySelector=selector=>selector==='[data-scan-status]'?notice:selector==='presentation-scan'?scanner:selector.includes('gross_kg')?gross:field;host.connectedCallback();
+ return{host,field,gross,notice,scanner,calls,events,handlers,done(){resolve();},fail(){reject(new Error('offline'));}};
+}
+test('in-flight repeated scans coalesce and a new cage warns without making another request',async()=>{
+ const f=controller();const pending=f.host.submitScan('C00001');await f.host.submitScan('C00001');await f.host.submitScan('C00002');
+ assert.deepEqual(f.calls,['C00001']);assert.equal(f.field.value,'C00001');assert.match(f.notice.textContent,/Cage sebelumnya belum disimpan/);
+ f.events.get('inbound-scan-result')({detail:{componentId:'page-1',status:'accepted',code:'C00001'}});
+ assert.match(f.notice.textContent,/Cage sebelumnya belum disimpan/);
+ f.done();await pending;
+});
+test('failed scan clears the displayed value, focuses cage, and another component cannot change it',()=>{
+ const f=controller();f.field.value='C00001';
+ f.events.get('inbound-scan-result')({detail:{componentId:'page-2',status:'error',code:null,message:'Wrong page'}});
+ assert.equal(f.field.value,'C00001');
+ f.events.get('inbound-scan-result')({detail:{componentId:'page-1',status:'error',code:null,message:'Kode tidak ditemukan'}});
+ assert.equal(f.field.value,'');assert.equal(f.field.focused,true);assert.match(f.notice.textContent,/tidak ditemukan/);
+});
+test('network failure restores the confirmed server value and retains a visible retry message',async()=>{
+ const f=controller();const pending=f.host.submitScan('C00002');f.fail();await pending;
+ assert.equal(f.field.value,'C00001');assert.match(f.notice.textContent,/scan ulang/);assert.equal(f.host.pendingScan,null);
+});
+test('clicking Save while cage validation is pending submits once after acceptance',async()=>{
+ const f=controller();let submits=0;const pending=f.host.submitScan('C00001');
+ f.handlers.get('submit')({target:{requestSubmit(){submits++;}},preventDefault(){},stopImmediatePropagation(){}});
+ assert.equal(submits,0);
+ f.events.get('inbound-scan-result')({detail:{componentId:'page-1',status:'accepted',code:'C00001'}});
+ f.done();await pending;assert.equal(submits,1);
+});
+test('a validation error cancels queued Save instead of submitting an empty cage',async()=>{
+ const f=controller();let submits=0;const pending=f.host.submitScan('UNKNOWN');
+ f.handlers.get('submit')({target:{requestSubmit(){submits++;}},preventDefault(){},stopImmediatePropagation(){}});
+ f.events.get('inbound-scan-reset')({detail:{componentId:'page-1'}});
+ f.events.get('inbound-scan-result')({detail:{componentId:'page-1',status:'error',code:null,message:'Kode tidak ditemukan'}});
+ f.done();await pending;assert.equal(submits,0);
+});

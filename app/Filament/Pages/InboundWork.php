@@ -35,6 +35,15 @@ use Livewire\Attributes\Locked;
 
 class InboundWork extends Page implements Forms\Contracts\HasForms
 {
+    #[Locked]
+    public ?string $acceptedCageCode = null;
+
+    #[Locked]
+    public array $acceptedScanCodes = [];
+
+    #[Locked]
+    public ?string $scanError = null;
+
     use Forms\Concerns\InteractsWithForms {
         unmountFormComponentAction as protected unmountIntakeFormComponentAction;
     }
@@ -116,6 +125,11 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             }
         }
         $this->data['untagged_owner'] ??= 'kent';
+        if (filled($this->data['cage_asset_kode'] ?? null)) {
+            $this->acceptedCageCode = trim($this->data['cage_asset_kode']);
+            $asset = app(CageLookupService::class)->findAsset($this->acceptedCageCode);
+            $this->acceptedScanCodes = $asset ? array_unique([$asset->kode, $asset->barcode]) : [$this->acceptedCageCode];
+        }
         $this->intakeToken = (string) Str::uuid();
         $this->syncDestinationSelectors();
     }
@@ -269,7 +283,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                     ->createOptionForm(fn () => $this->customerCreateFields())
                     ->createOptionUsing(fn (array $data, Form $form) => $this->createOption($data, $form, 'customer'))
                     ->createOptionAction(fn ($action) => $action->label('Tambah Pelanggan')->modalHeading('Tambah Pelanggan')->authorize(fn () => auth()->user()->canCreateOperationalMaster())),
-                Forms\Components\Select::make('product_id')->label('SKU / Produk')->placeholder('Pilih SKU / produk')->required()->searchable()->live()
+                Forms\Components\Select::make('product_id')->afterStateUpdated(fn () => $this->dispatch('inbound-focus-cage', componentId: $this->getId()))->label('SKU / Produk')->placeholder('Pilih SKU / produk')->required()->searchable()->live()
                     ->columnSpan(['default' => 1, 'sm' => 7])
                     ->extraFieldWrapperAttributes(['class' => 'wms-intake-master-field'])
                     ->prefixIcon('heroicon-o-cube', isInline: true)
@@ -358,6 +372,10 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         foreach (['cage_asset_kode', 'gross_kg', 'jumlah_dus', 'lot_no'] as $name) {
             $fields[$name]->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id')));
         }
+        $fields['cage_asset_kode']->clearAfterStateUpdatedHooks()
+            ->extraInputAttributes(['data-scanner-cage' => ''])
+            ->afterStateUpdated(fn ($state) => $this->scanCage((string) $state));
+        $fields['untagged_pallet']->afterStateUpdated(fn () => $this->resetCageScan());
         $fields['gross_kg']->extraInputAttributes(['wire:loading.attr' => 'readonly', 'wire:target' => 'data.cage_asset_kode']);
 
         if ($details) {
@@ -561,10 +579,26 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     public function save(): void
     {
         abort_unless(static::canAccess(), 403);
+        if (! ($this->data['untagged_pallet'] ?? false)) {
+            if ($this->acceptedCageCode && ! in_array(trim((string) ($this->data['cage_asset_kode'] ?? '')), $this->acceptedScanCodes, true)) {
+                $this->data['cage_asset_kode'] = $this->acceptedCageCode;
+                $this->updatedData();
+                $this->scanFeedback('warning', 'Cage sebelumnya belum disimpan');
+
+                return;
+            }
+            if (blank($this->data['cage_asset_kode'] ?? null) && $this->scanError) {
+                $this->addError('data.cage_asset_kode', $this->scanError);
+                $this->scanFeedback('error', $this->scanError);
+
+                return;
+            }
+        }
         try {
             $state = $this->form->getState();
         } catch (ValidationException $error) {
             if (isset($error->errors()['data.cage_asset_kode'])) {
+                $this->failCageScan($error->errors()['data.cage_asset_kode'][0]);
                 $this->dispatch('inbound-scan-failed');
             }
             throw $error;
@@ -573,11 +607,13 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             $cage = app(InboundIntakeService::class)->store($this->orderId, $state, auth()->user(), $this->intakeToken);
         } catch (ValidationException $error) {
             if (isset($error->errors()['cage_asset_kode'])) {
+                $this->failCageScan($error->errors()['cage_asset_kode'][0]);
                 $this->dispatch('inbound-scan-failed');
             }
             throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(fn ($messages, $key) => ['data.'.$key => $messages])->all());
         }
         $this->orderId = $cage->inbound_id;
+        $this->resetCageScan();
         $this->lastCageId = $cage->id;
         $this->correctionCageId = null;
         $this->intakeToken = (string) Str::uuid();
@@ -633,6 +669,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     public function newReceipt(): void
     {
         abort_unless(static::canAccess(), 403);
+        $this->resetCageScan();
         $this->orderId = null;
         $this->lastCageId = null;
         $this->correctionCageId = null;
@@ -642,6 +679,81 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->suggestedLocationId = null;
         $this->syncDestinationSelectors();
         $this->updatedData();
+    }
+
+    public function scanCage(string $value): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if ($this->data['untagged_pallet'] ?? false) {
+            return;
+        }
+        $value = trim($value);
+        if ($value === '') {
+            $this->resetCageScan();
+            $this->resetValidation('data.cage_asset_kode');
+            $this->updatedData();
+
+            return;
+        }
+        if ($this->acceptedCageCode !== null) {
+            $this->data['cage_asset_kode'] = $this->acceptedCageCode;
+            $this->updatedData();
+            $this->scanFeedback(in_array($value, $this->acceptedScanCodes, true) ? 'duplicate' : 'warning',
+                in_array($value, $this->acceptedScanCodes, true) ? null : 'Cage sebelumnya belum disimpan');
+
+            return;
+        }
+        $this->data['cage_asset_kode'] = $value;
+        try {
+            if (blank($this->data['customer_id'] ?? null) || blank($this->data['product_id'] ?? null)) {
+                throw ValidationException::withMessages(['data.cage_asset_kode' => 'Pilih customer dan SKU terlebih dahulu.']);
+            }
+            $this->validateOnly('data.cage_asset_kode');
+        } catch (ValidationException $error) {
+            $this->failCageScan(collect($error->errors())->flatten()->first());
+
+            return;
+        }
+        $asset = app(CageLookupService::class)->findAsset($value);
+        if (! $asset) {
+            $this->failCageScan('Kode Cage tidak ditemukan di Master Data Cage Asset.');
+
+            return;
+        }
+        $this->acceptedCageCode = $value;
+        $this->acceptedScanCodes = array_values(array_unique([$asset->kode, $asset->barcode]));
+        $this->scanError = null;
+        $this->data['tare_kg'] = $asset->defaultTareKg();
+        $this->data['tare_alasan'] = null;
+        $this->resetValidation('data.cage_asset_kode');
+        $this->updatedData();
+        $this->scanFeedback('accepted');
+    }
+
+    private function resetCageScan(): void
+    {
+        $this->acceptedCageCode = null;
+        $this->acceptedScanCodes = [];
+        $this->scanError = null;
+        $this->data['cage_asset_kode'] = null;
+        $this->data['tare_kg'] = null;
+        $this->data['tare_alasan'] = null;
+        $this->dispatch('inbound-scan-reset', componentId: $this->getId());
+    }
+
+    private function failCageScan(string $message): void
+    {
+        $this->resetCageScan();
+        $this->scanError = $message;
+        $this->addError('data.cage_asset_kode', $message);
+        $this->updatedData();
+        $this->scanFeedback('error', $message);
+    }
+
+    private function scanFeedback(string $status, ?string $message = null): void
+    {
+        $this->dispatch('inbound-scan-result', status: $status, code: $this->data['cage_asset_kode'] ?? null,
+            message: $message, componentId: $this->getId());
     }
 
     private function customerCreateFields(): array

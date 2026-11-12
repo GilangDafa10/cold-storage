@@ -93,6 +93,9 @@ class InboundCageForm
                             try {
                                 $component->getLivewire()->validateOnly($component->getStatePath());
                             } catch (ValidationException $error) {
+                                $set('cage_asset_kode', null);
+                                $set('tare_kg', null);
+                                $set('tare_alasan', null);
                                 $component->getLivewire()->dispatch('inbound-scan-failed');
                                 throw $error;
                             }

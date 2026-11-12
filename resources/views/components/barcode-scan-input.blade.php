@@ -35,8 +35,13 @@
     'captureFirst' => false,
     'mobileCaptureFirst' => false,
     'cameraTile' => false,
+    'presentation' => false,
 ])
 
+@if($presentation)
+    @vite('resources/js/presentation-scan.js')
+    <presentation-scan hidden aria-hidden="true"></presentation-scan>
+@else
 @once
     @push('scripts')
         {{-- Kamera harus bisa baca Code128 (label cage & lokasi) DAN QR.
@@ -918,3 +923,5 @@
     </div>
     @endif
 </div>
+
+@endif

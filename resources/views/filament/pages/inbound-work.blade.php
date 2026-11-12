@@ -1,7 +1,8 @@
 <x-filament-panels::page>
     @vite('resources/js/inbound-work.js')
     <x-inbound-tabs active="work" />
-    <inbound-work class="wms-inbound-work" data-component-id="{{ $this->getId() }}">
+    <inbound-work class="wms-inbound-work" data-component-id="{{ $this->getId() }}" data-scan-form>
+        <x-barcode-scan-input :presentation="true" />
         @if($this->incompleteSkuCages->isNotEmpty())
             <section class="wms-outbound-notice" aria-label="SKU perlu dilengkapi">
                 <strong>{{ $this->incompleteSkuCages->count() }} cage belum diketahui SKU-nya</strong>
@@ -39,6 +40,7 @@
                 </div>
             </section>
         @endif
+        <p data-scan-status role="alert" wire:ignore hidden></p>
         <p data-print-status role="status" wire:ignore></p>
         <form wire:submit="save" class="wms-inbound-work-form" novalidate>
             <div class="wms-intake-fields">{{ $this->form }}</div>
