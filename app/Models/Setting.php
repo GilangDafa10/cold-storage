@@ -17,6 +17,15 @@ class Setting extends Model
     protected static function booted(): void
     {
         static::saving(function (self $setting): void {
+            if ($setting->isDirty(['speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days'])) {
+                validator($setting->getAttributes(), [
+                    'speed_history_days' => 'required|integer|min:1|max:3650',
+                    'speed_fast_monthly' => 'required|numeric|min:0.01|max:100000',
+                    'speed_slow_monthly' => 'required|numeric|min:0|lt:speed_fast_monthly',
+                    'speed_fast_days' => 'required|integer|min:1|max:3650',
+                    'speed_slow_days' => 'required|integer|gte:speed_fast_days|max:3650',
+                ])->validate();
+            }
             if ($setting->isDirty('room_storage_rules')) {
                 $service = app(StorageZoneService::class);
                 $rules = $service->normalizeRules($setting->room_storage_rules ?? []);
@@ -82,6 +91,7 @@ class Setting extends Model
         'inbound_weight_tolerance_percent',
         'validate_container_numbers',
         'fifo_tolerance_days',
+        'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days',
         'floor_rack_threshold',
         'large_lot_min_cages',
         'room_storage_rules',
@@ -119,6 +129,8 @@ class Setting extends Model
             'inbound_weight_tolerance_percent' => 'decimal:2',
             'validate_container_numbers' => 'boolean',
             'fifo_tolerance_days' => 'integer',
+            'speed_history_days' => 'integer', 'speed_fast_monthly' => 'float', 'speed_slow_monthly' => 'float',
+            'speed_fast_days' => 'integer', 'speed_slow_days' => 'integer',
             'floor_rack_threshold' => 'integer',
             'large_lot_min_cages' => 'integer',
             'room_storage_rules' => 'array',

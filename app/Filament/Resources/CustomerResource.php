@@ -6,11 +6,13 @@ use App\FifoMode;
 use App\Filament\Resources\CustomerResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Customer;
+use App\Services\CustomerOutboundSpeedService;
 use App\Services\MasterDataIdentity;
 use App\Services\StorageZoneService;
 use App\UserRole;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -175,6 +177,12 @@ class CustomerResource extends Resource
                 Tables\Columns\TextColumn::make('defaultPricingType.nama')->label('Tarif Default (Storage)')->placeholder('—'),
                 Tables\Columns\TextColumn::make('outbound_speed')->label('Kecepatan keluar')
                     ->formatStateUsing(fn ($state) => StorageZoneService::SPEEDS[$state] ?? $state)->placeholder('Belum ditentukan'),
+                Tables\Columns\TextColumn::make('latestSpeedReview.suggested_speed')->label('Saran kecepatan')
+                    ->formatStateUsing(fn ($state) => StorageZoneService::SPEEDS[$state] ?? $state)->placeholder('Belum ada saran'),
+                Tables\Columns\TextColumn::make('latestSpeedReview.status')->label('Tinjauan saran')
+                    ->formatStateUsing(fn ($state) => ['pending' => 'Menunggu Supervisor', 'approved' => 'Disetujui', 'dismissed' => 'Tidak diterapkan', 'insufficient' => 'Belum ada riwayat keluar'][$state] ?? $state)->placeholder('Belum dihitung'),
+                Tables\Columns\TextColumn::make('latestSpeedReview.period_end')->label('Riwayat pengiriman')
+                    ->formatStateUsing(fn ($record) => $record->latestSpeedReview ? CustomerOutboundSpeedService::summary($record->latestSpeedReview) : 'Belum dihitung')->wrap(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->dateTime('d/m/Y H:i')
                     ->sortable(),
@@ -187,6 +195,26 @@ class CustomerResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),
+                Tables\Actions\Action::make('reviewSpeed')->label('Tinjau saran')->icon('heroicon-o-check-badge')->iconButton()->color('success')->tooltip('Tinjau saran kecepatan keluar')
+                    ->extraAttributes(['class' => 'kent-master-action kent-master-action--map'])
+                    ->visible(fn (Customer $record) => auth()->user()?->role === UserRole::SUPERVISOR && $record->latestSpeedReview?->status === 'pending')
+                    ->modalHeading('Tinjau kecepatan keluar')->modalSubmitActionLabel('Simpan keputusan')->modalWidth('lg')
+                    ->fillForm(fn (Customer $record) => ['review_id' => $record->latestSpeedReview?->id, 'decision' => 'approve'])
+                    ->form([
+                        Forms\Components\Hidden::make('review_id')->required(),
+                        Forms\Components\Placeholder::make('metrics')->label('Riwayat')->content(fn (Customer $record) => $record->latestSpeedReview ? CustomerOutboundSpeedService::summary($record->latestSpeedReview) : 'Belum ada riwayat'),
+                        Forms\Components\Placeholder::make('suggestion')->label('Kelas saat ini → saran')->content(fn (Customer $record) => (StorageZoneService::SPEEDS[$record->outbound_speed] ?? 'Belum ditentukan').' → '.(StorageZoneService::SPEEDS[$record->latestSpeedReview?->suggested_speed] ?? 'Belum ditentukan')),
+                        Forms\Components\Select::make('decision')->label('Keputusan')->options(['approve' => 'Setujui saran', 'dismiss' => 'Pertahankan kelas saat ini'])->required(),
+                    ])->action(function (Customer $record, array $data, Tables\Actions\Action $action): void {
+                        validator($data, ['decision' => 'required|in:approve,dismiss', 'review_id' => 'required|integer'])->validate();
+                        try {
+                            app(CustomerOutboundSpeedService::class)->decide($record, (int) $data['review_id'], $data['decision'] === 'approve', auth()->user());
+                        } catch (ValidationException $error) {
+                            Notification::make()->danger()->title(collect($error->errors())->flatten()->first())->send();
+                            $action->halt();
+                        }
+                        Notification::make()->title('Tinjauan kecepatan keluar disimpan')->success()->send();
+                    }),
                 GuardedDelete::action(),
             ])
             ->bulkActions([

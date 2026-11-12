@@ -9,7 +9,7 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
-## Sundries pada order dan invoice — 12 November 2026
+## Sundries dan saran kecepatan keluar — 12 November 2026
 
 - [x] Jenis Tarif transaksi memiliki pemicu Sundries dan satuan Item/KG/Kejadian.
   Tarif tetap memakai master per pelanggan tanpa produk. Admin/Supervisor dapat
@@ -20,8 +20,24 @@ Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum m
   Generate ulang tidak menduplikasi tagihan; invoice Terbit/Lunas tetap utuh dan
   biaya terlambat masuk bulan berikutnya. Tinjauan bulanan memeriksa biaya baru
   sebelum menerbitkan. Riwayat Sundries mencegah perubahan customer/hapus order.
-- [x] Pengujian SundryBillingTest dan regresi invoice bulanan terkait lulus.
-  Migrasi Sundries sudah diterapkan; tidak ada tarif atau biaya contoh di server.
+- [x] Setiap tanggal 1 pukul 01.00 WIB, saran kecepatan dihitung untuk periode
+  bawaan 90 hari sampai akhir bulan sebelumnya. Pengiriman = order unik dengan
+  konfirmasi keluar; frekuensi dinormalisasi per 30 hari dan lama simpan dibobot
+  kg keluar. Cepat memerlukan >=4 pengiriman/bulan dan <30 hari; Lambat <1 dan
+  >90 hari; selain itu Sedang. Tanpa riwayat keluar tidak ada saran kelas.
+  Supervisor dapat mengatur periode dan batas di Pengaturan → Operasional.
+- [x] Master Pelanggan menampilkan saran, periode/metrik dan status tinjauan.
+  Supervisor dapat Hitung Saran Kecepatan serta menyetujui/menolak per pelanggan.
+  Kelas aktif tidak berubah otomatis; keputusan dan perubahan dicatat. Perubahan
+  manual setelah perhitungan menolak persetujuan basi, dan keputusan yang sudah
+  dibuat tidak ditimpa oleh penghitungan ulang pada periode sama.
+- [x] Pengujian fitur dan regresi terkait lulus (82 tes backend), termasuk
+  render daftar Jenis Tarif, modal Sundries dan tinjauan Supervisor. Build dan Pint lulus.
+  Tiga migrasi diterapkan dengan path eksplisit. Saran awal dihitung untuk lima
+  pelanggan (empat menunggu tinjauan); tidak ada biaya contoh/master baru.
+  Hash pelanggan, invoice, tarif, stok, movement dan kunci tugas lama identik.
+  Tidak mengimpor master data client. Belum commit/push.
+
 
 ## Log, ringkasan tugas Home dan filter transaksi — 2 November 2026
 

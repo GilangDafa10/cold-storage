@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Services\CageCodeGenerator;
 use App\Services\StorageZoneService;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
@@ -86,7 +87,7 @@ class Pengaturan extends Page implements HasForms
     {
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
-            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'validate_container_numbers', 'fifo_tolerance_days', 'floor_rack_threshold', 'large_lot_min_cages', 'room_storage_rules',
+            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'validate_container_numbers', 'fifo_tolerance_days', 'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days', 'floor_rack_threshold', 'large_lot_min_cages', 'room_storage_rules',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
             'ppn_rate', 'dpp_numerator', 'dpp_denominator',
@@ -287,6 +288,14 @@ class Pengaturan extends Page implements HasForms
                                 TextInput::make('fifo_tolerance_days')->label('Toleransi kedatangan FIFO')->suffix('hari')
                                     ->required()->integer()->minValue(1)->maxValue(365)->default(7)
                                     ->helperText('Berlaku untuk mode Kelompok Kedatangan. Dihitung dari tanggal pertama tiap kelompok, termasuk hari pertama. Contoh 7 hari: tanggal 1–7 satu kelompok; tanggal 8 memulai kelompok berikutnya. Perubahan berlaku untuk alokasi baru.'),
+                            ]),
+                            Section::make('Saran Kecepatan Keluar')->columns(2)->schema([
+                                TextInput::make('speed_history_days')->label('Periode riwayat')->suffix('hari')->required()->integer()->minValue(1)->maxValue(3650)->default(90),
+                                TextInput::make('speed_fast_monthly')->label('Cepat: minimal pengiriman / bulan')->required()->numeric()->minValue(0.01)->maxValue(100000)->default(4),
+                                TextInput::make('speed_slow_monthly')->label('Lambat: kurang dari pengiriman / bulan')->required()->numeric()->minValue(0)->lt('speed_fast_monthly')->default(1),
+                                TextInput::make('speed_fast_days')->label('Cepat: lama simpan kurang dari')->suffix('hari')->required()->integer()->minValue(1)->maxValue(3650)->default(30),
+                                TextInput::make('speed_slow_days')->label('Lambat: lama simpan lebih dari')->suffix('hari')->required()->integer()->gte('speed_fast_days')->maxValue(3650)->default(90),
+                                Placeholder::make('speed_explanation')->label('Perhitungan')->content('Dihitung awal bulan dari pengiriman yang sudah dikonfirmasi keluar. Frekuensi dinormalisasi per 30 hari; lama simpan dibobot berat keluar. Kedua syarat Cepat/Lambat harus terpenuhi; selain itu Sedang. Tanpa riwayat keluar, kelas tetap manual. Supervisor menyetujui saran di Master Data → Pelanggan.')->columnSpanFull(),
                             ]),
                             Section::make('Identitas Penerimaan')->schema([
                                 Toggle::make('validate_container_numbers')->label('Validasi nomor kontainer (ISO 6346)')->default(true)

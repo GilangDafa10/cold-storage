@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
@@ -78,6 +79,11 @@ class Customer extends Model
             ->whereIn('id', $this->rateCards()->select('pricing_type_id'))
             ->orderBy('id')
             ->get();
+    }
+
+    public function latestSpeedReview(): HasOne
+    {
+        return $this->hasOne(CustomerSpeedReview::class)->latestOfMany();
     }
 
     public function products(): HasMany

@@ -2,6 +2,7 @@
 
 use App\Console\Commands\PrepareMonthlyInvoices;
 use App\Console\Commands\RemindIncompleteSkus;
+use App\Console\Commands\ReviewCustomerOutboundSpeeds;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -19,3 +20,8 @@ Schedule::command(PrepareMonthlyInvoices::class)
 Schedule::command(RemindIncompleteSkus::class)
     ->dailyAt('08:00')->timezone('Asia/Jakarta')->withoutOverlapping(30)
     ->appendOutputTo(storage_path('logs/incomplete-skus.log'));
+
+// Suggestions only: the customer class changes exclusively after Supervisor approval.
+Schedule::command(ReviewCustomerOutboundSpeeds::class)
+    ->monthlyOn(1, '01:00')->timezone('Asia/Jakarta')->withoutOverlapping(120)
+    ->appendOutputTo(storage_path('logs/customer-outbound-speeds.log'));
