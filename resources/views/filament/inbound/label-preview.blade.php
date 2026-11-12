@@ -7,7 +7,7 @@
     }">
         <div class="wms-intake-label-destination"><small>Lokasi tujuan</small><strong>{{ $preview['location'] ?? 'Belum dipilih' }}</strong></div>
         <p class="wms-intake-label-customer">{{ $preview['customer'] ?? 'Pilih customer' }}</p>
-        @if($preview['barcode'])<img class="wms-intake-barcode" src="{{ $preview['barcode'] }}" alt="Barcode {{ $preview['cage'] }}">@else<div class="wms-intake-barcode-placeholder">{{ $preview['untagged'] ? 'Barcode dibuat setelah palet disimpan' : 'Barcode muncul setelah cage dikenali' }}</div>@endif
+        @if($preview['barcode'])<img class="wms-intake-barcode" src="{{ $preview['barcode'] }}" alt="Barcode {{ $preview['cage'] }}">@else<div class="wms-intake-barcode-placeholder">Barcode nomor penerimaan dibuat saat disimpan</div>@endif
         <h3 class="wms-intake-label-cage">{{ $preview['cage'] ?? 'Scan kode cage' }}</h3>
         <p>{{ $preview['product'] ?? 'Pilih SKU / produk' }}</p>
         <dl>

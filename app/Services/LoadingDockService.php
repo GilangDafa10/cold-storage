@@ -19,7 +19,8 @@ class LoadingDockService
             if (! $pick->outboundOrder->dock_finalization) {
                 throw new \RuntimeException('legacy-task');
             }
-            if (! in_array(trim($barcode), [$pick->cage->barcode, $pick->cage->cage_id], true)) {
+            app(CageLookupService::class)->assertReceiptOpen(trim($barcode));
+            if (! in_array(trim($barcode), $pick->cage->scanCodes(), true)) {
                 throw new \RuntimeException('wrong-cage');
             }
             if ($pick->isWeightOnly() && $grossRemaining !== null) {

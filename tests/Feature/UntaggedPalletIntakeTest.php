@@ -48,7 +48,7 @@ class UntaggedPalletIntakeTest extends TestCase
         $this->actingAs($this->admin = User::factory()->admin()->create());
         $this->customer = Customer::create(['kode' => 'UNTAGGED', 'nama' => 'PT Palet Polos']);
         $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'PAL-SKU', 'deskripsi' => 'Barang palet', 'uom' => 'dus']);
-        $this->pallet = PalletType::create(['nama' => 'Palet tanpa kode huruf', 'tare_kg' => 20]);
+        $this->pallet = PalletType::create(['nama' => 'Palet tanpa kode huruf lama', 'asset_code_prefix' => 'P', 'tare_kg' => 20]);
         $this->location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 20]);
     }
 
@@ -67,8 +67,8 @@ class UntaggedPalletIntakeTest extends TestCase
     public function test_intake_creates_customer_owned_pallet_number_and_one_stock_movement(): void
     {
         $cage = $this->intake();
-        $this->assertSame('P-000001', $cage->cage_id);
-        $this->assertSame('P-000001', $cage->barcode);
+        $this->assertSame('P00001', $cage->cage_id);
+        $this->assertSame('P00001', $cage->barcode);
         $this->assertTrue($cage->cageAsset->is_untagged_pallet);
         $this->assertSame($this->customer->id, $cage->cageAsset->owner_customer_id);
         $this->assertSame($this->pallet->id, $cage->pallet_type_id);
@@ -78,7 +78,7 @@ class UntaggedPalletIntakeTest extends TestCase
         $this->assertDatabaseCount('cage_assets', 1);
         $this->assertDatabaseCount('stock_movements', 1);
         $this->assertDatabaseHas('activity_logs', ['aksi' => 'inbound.palet_tanpa_tag', 'record_id' => $cage->cage_asset_id]);
-        $this->assertSame($cage->id, app(CageLookupService::class)->resolveActiveCage('P-000001')->id);
+        $this->assertSame($cage->id, app(CageLookupService::class)->resolveActiveCage('P00001')->id);
     }
 
     public function test_kent_owner_and_actual_empty_pallet_tare_can_be_selected(): void
@@ -97,19 +97,19 @@ class UntaggedPalletIntakeTest extends TestCase
         $sku = Product::create(['customer_id' => $other->id, 'kode' => 'SECOND-SKU', 'deskripsi' => 'Produk kedua', 'uom' => 'dus']);
         $second = $this->intake(['customer_id' => $other->id, 'product_id' => $sku->id]);
         $third = $this->intake(orderId: $first->inbound_id);
-        $this->assertSame(['P-000001', 'P-000002', 'P-000003'], [$first->cage_id, $second->cage_id, $third->cage_id]);
+        $this->assertSame(['P00001', 'P00002', 'P00003'], [$first->cage_id, $second->cage_id, $third->cage_id]);
         $this->assertSame($other->id, $second->cageAsset->owner_customer_id);
         $this->assertSame($first->inbound_id, $third->inbound_id);
     }
 
     public function test_sequence_skips_existing_fixed_codes_and_barcodes_and_does_not_reuse_deleted_numbers(): void
     {
-        CageAsset::create(['kode' => 'P-000001', 'barcode' => 'EXTERNAL-1', 'pallet_type_id' => $this->pallet->id]);
-        CageAsset::create(['kode' => 'EXTERNAL-2', 'barcode' => 'P-000002', 'pallet_type_id' => $this->pallet->id]);
+        CageAsset::create(['kode' => 'P00001', 'barcode' => 'EXTERNAL-1', 'pallet_type_id' => $this->pallet->id]);
+        CageAsset::create(['kode' => 'EXTERNAL-2', 'barcode' => 'P00002', 'pallet_type_id' => $this->pallet->id]);
         $asset = app(CageAssetIdGenerator::class)->generateUntaggedPallet($this->pallet, $this->customer->id);
-        $this->assertSame('P-000003', $asset->kode);
+        $this->assertSame('P00003', $asset->kode);
         $asset->delete();
-        $this->assertSame('P-000004', $this->intake()->cage_id);
+        $this->assertSame('P00004', $this->intake()->cage_id);
     }
 
     public function test_same_intake_token_retries_without_creating_another_number_or_movement(): void
@@ -120,7 +120,7 @@ class UntaggedPalletIntakeTest extends TestCase
         $this->assertDatabaseCount('cage_assets', 1);
         $this->assertDatabaseCount('cages', 1);
         $this->assertDatabaseCount('stock_movements', 1);
-        $this->assertSame(1, (int) DB::table('pallet_number_sequences')->value('last_number'));
+        $this->assertSame(1, (int) DB::table('asset_number_sequences')->where('prefix', 'P')->value('last_number'));
         try {
             $this->intake(['untagged_owner' => 'kent'], $token);
             $this->fail('Same token accepted with different owner');
@@ -141,10 +141,10 @@ class UntaggedPalletIntakeTest extends TestCase
                 $this->assertDatabaseCount('cage_assets', 0);
                 $this->assertDatabaseCount('cages', 0);
                 $this->assertDatabaseCount('inbound_orders', 0);
-                $this->assertSame(0, (int) DB::table('pallet_number_sequences')->value('last_number'));
+                $this->assertSame(0, (int) DB::table('asset_number_sequences')->where('prefix', 'P')->value('last_number'));
             }
         }
-        $this->assertSame('P-000001', $this->intake()->cage_id);
+        $this->assertSame('P00001', $this->intake()->cage_id);
     }
 
     public function test_failure_after_number_generation_rolls_back_asset_counter_order_and_stock(): void
@@ -161,19 +161,19 @@ class UntaggedPalletIntakeTest extends TestCase
         foreach (['cage_assets', 'cages', 'stock_movements', 'inbound_orders'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }
-        $this->assertSame(0, (int) DB::table('pallet_number_sequences')->value('last_number'));
-        $this->assertSame('P-000001', $this->intake()->cage_id);
+        $this->assertSame(0, (int) DB::table('asset_number_sequences')->where('prefix', 'P')->value('last_number'));
+        $this->assertSame('P00001', $this->intake()->cage_id);
     }
 
     public function test_sequence_exhaustion_fails_without_extra_assets_or_transactions(): void
     {
-        DB::table('pallet_number_sequences')->where('id', 1)->update(['last_number' => 999998]);
-        $this->assertSame('P-999999', $this->intake()->cage_id);
+        DB::table('asset_number_sequences')->where('prefix', 'P')->update(['last_number' => 99998]);
+        $this->assertSame('P99999', $this->intake()->cage_id);
         try {
             $this->intake();
-            $this->fail('Pallet identity exceeded six digits');
+            $this->fail('Pallet identity exceeded five digits');
         } catch (ValidationException $error) {
-            $this->assertArrayHasKey('untagged_pallet', $error->errors());
+            $this->assertArrayHasKey('pallet_type_id', $error->errors());
         }
         $this->assertDatabaseCount('cage_assets', 1);
         $this->assertDatabaseCount('cages', 1);
@@ -186,7 +186,7 @@ class UntaggedPalletIntakeTest extends TestCase
         $before = $cage->fresh()->getRawOriginal();
         $html = $this->get(route('inbound-cages.label', $cage))->assertOk()->getContent();
         $this->assertSame(2, substr_count($html, 'data-label-copy='));
-        $this->assertSame(2, substr_count($html, 'alt="Barcode P-000001"'));
+        $this->assertSame(2, substr_count($html, 'alt="Barcode penerimaan '.$cage->receipt_number.'"'));
         preg_match_all('/<article class="thermal-label"[^>]*>(.*?)<\/article>/s', $html, $labels);
         $this->assertSame($labels[1][0], $labels[1][1]);
         $pdf = $this->get(route('inbound-cages.label', ['cage' => $cage, 'download' => 1]))->assertOk()->getContent();
@@ -201,7 +201,7 @@ class UntaggedPalletIntakeTest extends TestCase
         $pdf = $this->get(route('cage-assets.label', $cage->cageAsset))->assertOk()->getContent();
         $this->assertSame(2, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
         $this->get(route('cage-assets.label', ['cageAsset' => $cage->cageAsset, 'preview' => 1]))->assertOk()
-            ->assertSee('P-000001');
+            ->assertSee('P00001');
         $asset = CageAsset::create(['kode' => 'FIXED', 'barcode' => 'FIXED', 'pallet_type_id' => $this->pallet->id]);
         $pdf = $this->get(route('cage-assets.label', $asset))->assertOk()->getContent();
         $this->assertSame(1, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
@@ -212,13 +212,13 @@ class UntaggedPalletIntakeTest extends TestCase
         $page = Livewire::test(InboundWork::class)->fillForm($this->data())
             ->assertSee('Nomor dibuat saat simpan')->assertSee('2 label per palet');
         $this->assertDatabaseCount('cage_assets', 0);
-        $this->assertSame(0, (int) DB::table('pallet_number_sequences')->value('last_number'));
+        $this->assertSame(0, (int) DB::table('asset_number_sequences')->where('prefix', 'P')->value('last_number'));
         $page->call('save')->assertHasNoFormErrors()->assertDispatched('inbound-label-requested')
             ->assertSet('data.untagged_pallet', true)->assertSet('data.untagged_pallet_type_id', $this->pallet->id);
-        $this->assertSame('P-000001', Cage::sole()->cage_id);
+        $this->assertSame('P00001', Cage::sole()->cage_id);
         $page->fillForm(['gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'PAL-LOT-2', 'planned_location_id' => $this->location->id])
             ->call('save')->assertHasNoFormErrors();
-        $this->assertSame(['P-000001', 'P-000002'], CageAsset::orderBy('id')->pluck('kode')->all());
+        $this->assertSame(['P00001', 'P00002'], CageAsset::orderBy('id')->pluck('kode')->all());
         $this->assertDatabaseCount('inbound_orders', 1);
     }
 
@@ -251,16 +251,16 @@ class UntaggedPalletIntakeTest extends TestCase
         $this->actingAs($driver);
         $device = (string) Str::uuid();
         $claim = app(PdaPutawayService::class)->claim($cage, $driver, $device);
-        $this->assertSame('P-000001', $claim['barcode']);
+        $this->assertSame('P00001', $claim['barcode']);
         $event = ['event_id' => (string) Str::uuid(), 'cage_id' => $cage->id, 'device_id' => $device,
             'claim_token' => $claim['claim_token'], 'location_id' => $claim['location_id'], 'location_code' => $claim['location'],
-            'barcode' => 'P-000001', 'occurred_at' => now()->toISOString()];
+            'barcode' => 'P00001', 'occurred_at' => now()->toISOString()];
         $this->travel(1)->hours();
         $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
         $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
         $fresh = $cage->fresh();
         $this->assertEquals($original, $fresh->only(array_keys($original)));
-        $this->assertSame('P-000001', $fresh->barcode);
+        $this->assertSame('P00001', $fresh->barcode);
         $this->assertSame(8, $fresh->jumlah_dus_sisa);
         $this->assertSame('80.00', $fresh->net_kg);
         $this->assertSame(CageStatus::PARTIAL, $fresh->status);
@@ -274,7 +274,7 @@ class UntaggedPalletIntakeTest extends TestCase
         $first->update(['status' => CageStatus::OUT]);
         $next = $this->intake(['untagged_pallet' => false, 'untagged_pallet_type_id' => null, 'cage_asset_kode' => $first->barcode]);
         $this->assertSame($first->cage_asset_id, $next->cage_asset_id);
-        $this->assertSame('P-000001', $next->cage_id);
+        $this->assertSame('P00001', $next->cage_id);
         $this->assertSame(2, $next->cageAsset->inboundLabelCopies());
         $this->assertDatabaseCount('cage_assets', 1);
     }

@@ -33,22 +33,25 @@ class InboundCageForm
                 ->columns(['default' => 1, 'sm' => 2])
                 ->schema([
                     Toggle::make('untagged_pallet')->label('Palet tanpa tag')->default(false)->live()->columnSpanFull()
-                        ->helperText('Nomor P-xxxxxx dibuat saat disimpan. Cetak 2 label untuk dua sisi palet.')
-                        ->afterStateUpdated(function ($state, callable $set): void {
+                        ->helperText('Nomor P00001 dan seterusnya dibuat saat disimpan. Cetak 2 label untuk dua sisi palet.')
+                        ->afterStateUpdated(function ($state, callable $set, Get $get): void {
                             $set('cage_asset_kode', null);
                             $set('untagged_pallet_type_id', null);
                             $set('tare_kg', null);
                             $set('tare_alasan', null);
+                            if ($state && blank($get('untagged_owner'))) {
+                                $set('untagged_owner', 'kent');
+                            }
                         }),
-                    Select::make('untagged_pallet_type_id')->label('Jenis palet')->options(fn () => PalletType::orderBy('nama')->pluck('nama', 'id'))
+                    Select::make('untagged_pallet_type_id')->label('Jenis palet')->options(fn () => PalletType::where('asset_code_prefix', 'P')->orderBy('nama')->pluck('nama', 'id'))
                         ->visible(fn (Get $get): bool => (bool) $get('untagged_pallet'))->required()->searchable()->live()
-                        ->helperText('Pilih jenis palet untuk tare bawaan; tare dapat diganti sesuai timbang kosong.')
+                        ->helperText('Jenis palet plastik berkode P. Atur di Master Data → Jenis Palet jika belum tersedia.')
                         ->afterStateUpdated(function ($state, callable $set): void {
                             $set('tare_kg', PalletType::find($state)?->tare_kg);
                             $set('tare_alasan', null);
                         }),
-                    ToggleButtons::make('untagged_owner')->label('Pemilik palet')->options(['customer' => 'Customer penerimaan', 'kent' => 'Kent'])
-                        ->default('customer')->required()->inline()->visible(fn (Get $get): bool => (bool) $get('untagged_pallet')),
+                    ToggleButtons::make('untagged_owner')->label('Pemilik palet')->options(['kent' => 'Kent', 'customer' => 'Customer penerimaan'])
+                        ->default('kent')->required()->inline()->visible(fn (Get $get): bool => (bool) $get('untagged_pallet')),
                     ...($includeProduct ? [
                         Select::make('product_id')
                             ->columnSpanFull()
@@ -79,7 +82,7 @@ class InboundCageForm
                     TextInput::make('cage_asset_kode')
                         ->columnSpanFull()
                         ->label('Scan / Ketik Kode Cage')
-                        ->placeholder('Contoh: A-0001')
+                        ->placeholder('Contoh: C00001')
                         ->visible(fn (Get $get): bool => ! $get('untagged_pallet'))
                         ->required()
                         ->live(onBlur: true)
@@ -97,7 +100,7 @@ class InboundCageForm
                         ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get, $order): void {
                             $asset = self::resolveAsset($value);
                             if (! $asset) {
-                                $fail('Kode Cage tidak ditemukan di Master Data Cage Asset.');
+                                $fail(app(CageLookupService::class)->closedReceiptMessage((string) $value) ?? 'Kode Cage tidak ditemukan di Master Data Cage Asset.');
 
                                 return;
                             }
@@ -108,13 +111,13 @@ class InboundCageForm
                         ->helperText(function (Get $get) use ($order): string {
                             $asset = self::resolveAsset($get('cage_asset_kode'));
                             if (! $asset) {
-                                return $get('cage_asset_kode') ? 'Kode tidak ditemukan.' : 'Jenis palet dan tare terisi otomatis dari aset.';
+                                return $get('cage_asset_kode') ? (app(CageLookupService::class)->closedReceiptMessage($get('cage_asset_kode')) ?? 'Kode tidak ditemukan.') : 'Jenis palet dan tare terisi otomatis dari aset.';
                             }
                             if ($message = app(CageLookupService::class)->canBeFilled($asset, (int) ($get('customer_id') ?: $order->customer_id))) {
                                 return "⚠ {$message}";
                             }
 
-                            return "Pemilik: {$asset->ownerLabel()} — Jenis Palet: {$asset->palletType->nama} — Tare: {$asset->palletType->tare_kg} kg";
+                            return "Pemilik: {$asset->ownerLabel()} — Jenis Palet: {$asset->palletType->nama} — Tare: ".number_format($asset->defaultTareKg(), 2).' kg';
                         }),
                 ]),
 
@@ -129,8 +132,8 @@ class InboundCageForm
                             $default = self::selectedDefaultTare($get);
 
                             return $default === null
-                                ? 'Terisi otomatis dari jenis palet cage yang discan.'
-                                : 'Bawaan jenis palet: '.number_format($default, 2).' kg. Ubah hanya bila perlu.';
+                                ? 'Mengikuti tare individual aset; jika kosong, memakai tare jenis palet.'
+                                : 'Tare bawaan aset: '.number_format($default, 2).' kg. Ubah hanya bila perlu.';
                         })
                         ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
                             if (filled($value) && filled($get('gross_kg')) && (float) $value >= (float) $get('gross_kg')) {
@@ -210,7 +213,7 @@ class InboundCageForm
     {
         $asset = self::resolveAsset($code);
 
-        return $asset ? (float) $asset->palletType->tare_kg : null;
+        return $asset?->defaultTareKg();
     }
 
     private static function selectedDefaultTare(Get $get): ?float

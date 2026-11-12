@@ -44,8 +44,8 @@ class ListCageAssets extends MasterDataListRecords
                 ->form([
                     Forms\Components\Select::make('pallet_type_id')
                         ->label('Jenis Palet')
-                        ->options(fn () => PalletType::whereNotNull('letter_prefix')->pluck('nama', 'id'))
-                        ->helperText('Cuma jenis palet yang sudah punya kode huruf yang muncul di sini.')
+                        ->options(fn () => PalletType::whereIn('asset_code_prefix', ['C', 'P'])->pluck('nama', 'id'))
+                        ->helperText('Atur kode C (cage besi) atau P (palet plastik) di Jenis Palet terlebih dahulu.')
                         ->required()
                         ->searchable(),
                     Forms\Components\TextInput::make('jumlah')

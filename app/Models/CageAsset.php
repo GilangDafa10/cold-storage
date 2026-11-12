@@ -5,6 +5,7 @@ namespace App\Models;
 use App\CageAssetKondisi;
 use App\CageStatus;
 use App\Services\ActivityLogger;
+use App\UserRole;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,6 +26,12 @@ class CageAsset extends Model
     protected static function booted(): void
     {
         static::saving(function (CageAsset $asset): void {
+            if ($asset->isDirty('individual_tare_kg')) {
+                validator($asset->getAttributes(), ['individual_tare_kg' => 'nullable|numeric|min:0|max:99999999.99|decimal:0,2'])->validate();
+                if ($asset->exists || $asset->individual_tare_kg !== null) {
+                    abort_unless(auth()->user()?->is_active && auth()->user()?->role === UserRole::SUPERVISOR, 403);
+                }
+            }
             if ($asset->isDirty('owner_customer_id')) {
                 validator($asset->getAttributes(), ['owner_customer_id' => 'nullable|integer|exists:customers,id'])->validate();
             }
@@ -32,13 +39,29 @@ class CageAsset extends Model
                 $rules = ['required', 'string', 'max:255', 'regex:/^[\x20-\x7E]+$/'];
                 validator($asset->getAttributes(), ['kode' => $rules, 'barcode' => $rules])->validate();
                 foreach (['kode', 'barcode'] as $field) {
+                    if (preg_match('/^R\d{8}$/', (string) $asset->$field)) {
+                        throw ValidationException::withMessages([$field => 'Awalan R dengan 8 angka khusus nomor penerimaan stok. Gunakan kode aset lain.']);
+                    }
                     if (static::whereKeyNot($asset->id ?? 0)->where(fn ($q) => $q->where('kode', $asset->$field)->orWhere('barcode', $asset->$field))->exists()) {
                         throw ValidationException::withMessages([$field => 'Kode atau barcode sudah digunakan oleh aset lain.']);
                     }
                 }
             }
         });
+        static::created(function (CageAsset $asset): void {
+            if ($asset->individual_tare_kg !== null) {
+                ActivityLogger::record('cage_asset.tare', 'cage_assets', $asset->id, [
+                    'cage_code' => $asset->kode, 'before_kg' => null, 'after_kg' => $asset->individual_tare_kg,
+                ]);
+            }
+        });
         static::updated(function (CageAsset $asset): void {
+            if ($asset->wasChanged('individual_tare_kg')) {
+                ActivityLogger::record('cage_asset.tare', 'cage_assets', $asset->id, [
+                    'cage_code' => $asset->kode, 'before_kg' => $asset->getRawOriginal('individual_tare_kg') === null ? null : (float) $asset->getRawOriginal('individual_tare_kg'),
+                    'after_kg' => $asset->individual_tare_kg,
+                ]);
+            }
             if ($asset->wasChanged('owner_customer_id')) {
                 ActivityLogger::record('cage_asset.owner', 'cage_assets', $asset->id, [
                     'cage_code' => $asset->kode, 'before_customer_id' => $asset->getRawOriginal('owner_customer_id'),
@@ -51,12 +74,27 @@ class CageAsset extends Model
     /** Use the same asset lock as intake, so an owner cannot change during filling. */
     public function save(array $options = []): bool
     {
-        if (! $this->exists || ! $this->isDirty(['owner_customer_id', 'kode', 'barcode'])) {
+        // Validate raw input before isDirty() asks the decimal cast to compare it.
+        if (array_key_exists('individual_tare_kg', $this->getAttributes())) {
+            validator($this->getAttributes(), ['individual_tare_kg' => 'nullable|numeric|min:0|max:99999999.99|decimal:0,2'])->validate();
+        }
+        if (! $this->exists) {
+            return DB::transaction(fn (): bool => parent::save($options));
+        }
+        if (! $this->isDirty(['owner_customer_id', 'kode', 'barcode', 'individual_tare_kg'])) {
             return parent::save($options);
         }
 
         return DB::transaction(function () use ($options): bool {
             $current = static::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            if ($this->isDirty('individual_tare_kg')) {
+                if ($current->individual_tare_kg !== $this->getOriginal('individual_tare_kg')) {
+                    throw ValidationException::withMessages(['individual_tare_kg' => 'Tare aset sudah berubah. Muat ulang sebelum menyimpan.']);
+                }
+                if ($current->hasActiveContents()) {
+                    throw ValidationException::withMessages(['individual_tare_kg' => 'Tare individual hanya dapat diubah saat aset kosong.']);
+                }
+            }
             if ($this->isDirty('owner_customer_id') && $current->owner_customer_id !== $this->getOriginal('owner_customer_id')) {
                 throw ValidationException::withMessages(['owner_customer_id' => 'Pemilik aset sudah berubah. Muat ulang sebelum menyimpan.']);
             }
@@ -79,6 +117,7 @@ class CageAsset extends Model
         'kondisi',
         'owner_customer_id',
         'is_untagged_pallet',
+        'individual_tare_kg',
     ];
 
     protected $attributes = [
@@ -91,17 +130,17 @@ class CageAsset extends Model
             'kondisi' => CageAssetKondisi::class,
             'owner_customer_id' => 'integer',
             'is_untagged_pallet' => 'boolean',
+            'individual_tare_kg' => 'decimal:2',
         ];
     }
 
-    /**
-     * Format Cage ID permanen: {huruf jenis palet}-{4 digit}, mis. "A-0001".
-     * Huruf sengaja exclude I/O/Q (tertukar dengan angka 1/0) — divalidasi
-     * di sumbernya (PalletTypeResource::letter_prefix), bukan di sini.
-     * Dipakai di titik scan untuk langsung tolak format yang tidak cocok
-     * (mis. salah scan kode lokasi ke kolom cage) sebelum query ke DB.
-     */
-    public const KODE_PATTERN = '/^[A-HJ-NP-Z]-\d{4}$/';
+    /** New C/P identities and the legacy permanent tags remain valid. */
+    public const KODE_PATTERN = '/^(?:[CP]\d{5}|[A-HJ-NP-Z]-\d{4}|P-\d{6})$/';
+
+    public function defaultTareKg(): float
+    {
+        return (float) ($this->individual_tare_kg ?? $this->palletType->tare_kg);
+    }
 
     public function palletType(): BelongsTo
     {

@@ -112,7 +112,9 @@ class InboundWorkTest extends TestCase
         $this->assertStringContainsString($this->product->kode, $preview['product']);
         $this->assertSame(20.0, $preview['tare']);
         $this->assertSame($this->destination->kode, $preview['location']);
-        $this->assertStringStartsWith('data:image/svg+xml;base64,', $preview['barcode']);
+        $this->assertNull($preview['barcode']);
+        $page->assertSee('Barcode nomor penerimaan dibuat saat disimpan');
+        $this->assertDatabaseCount('receipt_number_allocations', 0);
         $this->assertDatabaseCount('cages', 0);
     }
 

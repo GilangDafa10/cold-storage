@@ -46,7 +46,7 @@ class CageAssetImporterTest extends TestCase
 
     public function test_new_nomor_lama_creates_cage_asset_with_generated_kode(): void
     {
-        $pallet = PalletType::create(['nama' => 'Palet Kayu Standar', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Palet Kayu Standar', 'letter_prefix' => 'A', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
 
         $importer = $this->makeImporter();
         $importer(['nomor_lama' => '001', 'jenis_palet' => 'Palet Kayu Standar']);
@@ -55,13 +55,13 @@ class CageAssetImporterTest extends TestCase
         $asset = CageAsset::firstOrFail();
         $this->assertSame('001', $asset->nomor_lama);
         $this->assertSame($pallet->id, $asset->pallet_type_id);
-        $this->assertSame('A-0001', $asset->kode, 'kode HARUS digenerate sistem, bukan dari CSV');
-        $this->assertSame('A-0001', $asset->barcode);
+        $this->assertSame('C00001', $asset->kode, 'kode HARUS digenerate sistem, bukan dari CSV');
+        $this->assertSame('C00001', $asset->barcode);
     }
 
     public function test_multiple_rows_get_sequential_kode(): void
     {
-        PalletType::create(['nama' => 'Palet Kayu Standar', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        PalletType::create(['nama' => 'Palet Kayu Standar', 'letter_prefix' => 'A', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
 
         $importer = $this->makeImporter();
         $importer(['nomor_lama' => '001', 'jenis_palet' => 'Palet Kayu Standar']);
@@ -69,15 +69,15 @@ class CageAssetImporterTest extends TestCase
         $importer(['nomor_lama' => '003', 'jenis_palet' => 'Palet Kayu Standar']);
 
         $this->assertSame(
-            ['A-0001', 'A-0002', 'A-0003'],
+            ['C00001', 'C00002', 'C00003'],
             CageAsset::orderBy('kode')->pluck('kode')->all(),
         );
     }
 
     public function test_reimporting_same_nomor_lama_does_not_duplicate_or_regenerate_kode(): void
     {
-        $pallet = PalletType::create(['nama' => 'Palet Kayu Standar', 'letter_prefix' => 'A', 'tare_kg' => 20]);
-        $otherPallet = PalletType::create(['nama' => 'Palet Plastik', 'letter_prefix' => 'B', 'tare_kg' => 15]);
+        $pallet = PalletType::create(['nama' => 'Palet Kayu Standar', 'letter_prefix' => 'A', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
+        $otherPallet = PalletType::create(['nama' => 'Palet Plastik', 'letter_prefix' => 'B', 'asset_code_prefix' => 'P', 'tare_kg' => 15]);
 
         $importer = $this->makeImporter();
         $importer(['nomor_lama' => '001', 'jenis_palet' => 'Palet Kayu Standar']);
@@ -94,14 +94,14 @@ class CageAssetImporterTest extends TestCase
         $this->assertSame(1, CageAsset::count(), 'tidak boleh duplikat untuk nomor_lama yang sama');
 
         $original->refresh();
-        $this->assertSame('A-0001', $original->kode, 'kode tidak boleh berubah/digenerate ulang');
+        $this->assertSame('C00001', $original->kode, 'kode tidak boleh berubah/digenerate ulang');
         $this->assertSame($pallet->id, $original->pallet_type_id, 'jenis palet aset yang sudah ada tidak boleh ikut berubah dari CSV');
         $this->assertNotSame($otherPallet->id, $original->pallet_type_id);
     }
 
     public function test_unknown_jenis_palet_fails_validation(): void
     {
-        PalletType::create(['nama' => 'Palet Kayu Standar', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        PalletType::create(['nama' => 'Palet Kayu Standar', 'letter_prefix' => 'A', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
 
         $importer = $this->makeImporter();
 
@@ -119,7 +119,7 @@ class CageAssetImporterTest extends TestCase
         try {
             $importer(['nomor_lama' => '005', 'jenis_palet' => 'Palet Belum Dikode']);
             $this->fail('Harusnya melempar InvalidArgumentException karena letter_prefix belum diisi.');
-        } catch (\InvalidArgumentException $e) {
+        } catch (ValidationException $e) {
             // expected
         }
 

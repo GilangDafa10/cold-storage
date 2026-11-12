@@ -87,6 +87,19 @@ class ScanGateOutTest extends TestCase
         $this->assertNull($cage->location_id);
     }
 
+    public function test_receipt_label_can_confirm_exit_and_closed_label_shows_exit_date(): void
+    {
+        $cage = $this->makePickedCage();
+        Livewire::test(ScanGateOut::class)
+            ->call('scan', $cage->receipt_number)->call('confirmExit')
+            ->assertSet('status', 'success');
+
+        $this->assertSame(CageStatus::OUT, $cage->fresh()->status);
+        Livewire::test(ScanGateOut::class)->call('scan', $cage->receipt_number)
+            ->assertSet('status', 'error')->assertSee('Stok ini sudah keluar pada')
+            ->assertSee(now()->timezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB');
+    }
+
     public function test_gate_monitors_legacy_departure_without_scanning_or_approving_it(): void
     {
         $this->actingAs(User::factory()->gateSecurity()->create());

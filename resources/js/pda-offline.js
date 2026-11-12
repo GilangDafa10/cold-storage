@@ -1,5 +1,6 @@
 import { locationCodeNode } from './location-code.js';
 import { createPdaErrorFeedback, operationalErrorMessage } from './pda-feedback.js';
+import { matchesTaskBarcode, explainScanMismatch } from './pda-scan-identity.js';
 // This workspace is independent of Livewire so its UI remains usable without WiFi.
 export class ServerClock {
     constructor(serverTime, monotonic = () => performance.now(), maxElapsedMs = 16 * 3600 * 1000) {
@@ -20,12 +21,12 @@ export function makeEvent(task, quantity, gross, device, clock, uuid = () => cry
     if (!task.own || !task.claim_token) throw new Error('Siapkan tugas pada PDA ini saat masih terhubung.');
     if (!clock) throw new Error('Hubungkan sebentar untuk menyelaraskan jam sebelum mencatat pengambilan.');
     if (task.zoned) {
-        if (barcode !== task.scan_code || quantity !== Number(task.planned) || gross !== null) throw new Error('Pindai identitas tugas yang benar. Timbang sebagian melalui Admin.');
+        if (!matchesTaskBarcode(task,barcode) || quantity !== Number(task.planned) || gross !== null) throw new Error('Pindai identitas tugas yang benar. Timbang sebagian melalui Admin.');
         return {event_id:uuid(),pick_id:task.id,device_id:device,claim_token:task.claim_token,operation:task.finalization,barcode,
             quantity,unit:task.unit||'dus',gross_remaining:null,occurred_at:clock.now().toISOString()};
     }
     const dock = task.finalization === 'dock_exit';
-    if (dock && ![task.code,task.barcode].includes(barcode)) throw new Error('Barcode tidak cocok dengan tugas loading dock.');
+    if (dock && !matchesTaskBarcode(task,barcode)) throw new Error('Barcode tidak cocok dengan tugas loading dock.');
     if (dock && quantity > task.planned) throw new Error('Jumlah aktual melebihi alokasi tugas.');
     const weight = task.unit === 'kg';
     if (weight) {
@@ -240,8 +241,8 @@ async function start(root) {
         logout: () => run(logout),
         scan:()=>run(async()=>{
             const code=$('barcode').value.trim();
-            if(!selected || (selected.zoned ? code!==selected.scan_code : ![selected.code,selected.barcode].includes(code))) {
-                notice('Barcode tidak cocok dengan tugas yang dipilih.',true);$('barcode').focus();$('barcode').select();return;
+            if(!selected || !matchesTaskBarcode(selected,code)) {
+                notice(await explainScanMismatch(code,api,connected&&navigator.onLine,'Barcode tidak cocok dengan tugas yang dipilih.'),true);$('barcode').focus();$('barcode').select();return;
             }
             notice('');
             if(selected.zoned) {
@@ -341,7 +342,7 @@ async function start(root) {
     }
     async function saveSelected() {
         if(!selected)throw new Error('Pilih tugas terlebih dahulu.');
-        if(selected.zoned ? $('barcode').value.trim()!==selected.scan_code : ![selected.code,selected.barcode].includes($('barcode').value.trim()))throw new Error('Barcode tidak cocok dengan tugas yang dipilih.');
+        if(!matchesTaskBarcode(selected,$('barcode').value.trim()))throw new Error(await explainScanMismatch($('barcode').value,api,connected&&navigator.onLine,'Barcode tidak cocok dengan tugas yang dipilih.'));
         const event=makeEvent(selected,Number($('quantity').value),selected.zoned?null:($('gross').value===''?null:Number($('gross').value)),device,clock,()=>crypto.randomUUID(),$('barcode').value.trim());
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
         $('capture').hidden=true;selected=null;ui?.finish('queue');notice(event.operation==='dock_exit'?'Finalisasi muat tersimpan di PDA. Belum tercatat keluar di server sampai sinkronisasi berhasil.':'Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');

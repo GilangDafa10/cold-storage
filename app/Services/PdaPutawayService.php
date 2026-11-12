@@ -46,6 +46,7 @@ class PdaPutawayService
 
         return [
             'id' => $cage->id, 'code' => $cage->cage_id, 'barcode' => $cage->barcode,
+            'receipt_number' => $cage->receipt_number, 'scan_codes' => $cage->scanCodes(),
             'sku' => $cage->product?->kode, 'customer' => $cage->customer?->nama,
             'quantity' => $cage->jumlah_dus_sisa ?? (float) $cage->net_kg,
             'unit' => $cage->jumlah_dus_sisa === null ? 'kg' : 'dus', 'returning' => (bool) $cage->return_pending_at,
@@ -180,7 +181,8 @@ class PdaPutawayService
                 $this->reject('Data cage berubah sejak tugas disiapkan. Antrean disimpan; hubungi Admin.');
             }
             $location = $cage->plannedLocation;
-            if (! $location || (int) $event['location_id'] !== $location->id || $event['location_code'] !== $location->kode || ! in_array($event['barcode'], [$cage->cage_id, $cage->barcode], true)) {
+            app(CageLookupService::class)->assertReceiptOpen($event['barcode']);
+            if (! $location || (int) $event['location_id'] !== $location->id || $event['location_code'] !== $location->kode || ! in_array($event['barcode'], $cage->scanCodes(), true)) {
                 $this->reject('Barcode cage atau tujuan peletakan tidak cocok dengan tugas.');
             }
             $at = Carbon::parse($event['occurred_at'])->setTimezone(config('app.timezone'));

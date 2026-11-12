@@ -30,7 +30,7 @@ Route::prefix('cold-storage/pda')->group(function () {
     Route::get('/menus/{menu}', [PdaController::class, 'menu'])->whereIn('menu', ['putaway', 'move'])->name('pda.menu');
     Route::get('/sw.js', [PdaController::class, 'worker'])->name('pda.worker');
     Route::get('/api', [PdaController::class, 'api'])->middleware('throttle:120,1');
-    Route::post('/api/{action}', [PdaController::class, 'api'])->whereIn('action', ['claim', 'report-claim', 'sync', 'release', 'report', 'handover', 'putaway-claim', 'putaway-sync', 'putaway-cancel'])->middleware('throttle:120,1');
+    Route::post('/api/{action}', [PdaController::class, 'api'])->whereIn('action', ['scan-identity', 'claim', 'report-claim', 'sync', 'release', 'report', 'handover', 'putaway-claim', 'putaway-sync', 'putaway-cancel'])->middleware('throttle:120,1');
 });
 
 Route::get('/', function () {

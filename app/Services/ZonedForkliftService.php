@@ -57,6 +57,8 @@ class ZonedForkliftService
 
         return [
             'id' => $pick->id, 'code' => $cage->cage_id, 'barcode' => $cage->barcode,
+            'receipt_number' => $cage->receipt_number,
+            'scan_codes' => $partial ? [$pick->outboundOrder->no] : $cage->scanCodes(),
             'scan_code' => $partial ? $pick->outboundOrder->no : $cage->barcode,
             'order_no' => $pick->outboundOrder->no, 'destination' => $pick->outboundOrder->tujuan,
             'sku' => $cage->product?->kode, 'location' => $room ? $cage->location?->kode : $pick->source_location_code,
@@ -126,7 +128,8 @@ class ZonedForkliftService
             if ($task['block_reason'] || $pick->pda_snapshot_hash !== $this->fingerprint($pick)) {
                 $this->reject($task['block_reason'] ?? 'Data tugas berubah. Hubungi Supervisor; antrean tetap tersimpan.');
             }
-            if (trim($event['barcode'] ?? '') !== $task['scan_code'] || abs((float) $event['quantity'] - $task['planned']) > .000001
+            app(CageLookupService::class)->assertReceiptOpen(trim($event['barcode'] ?? ''));
+            if (! in_array(trim($event['barcode'] ?? ''), $task['scan_codes'], true) || abs((float) $event['quantity'] - $task['planned']) > .000001
                 || ($event['unit'] ?? 'dus') !== $task['unit'] || filled($event['gross_remaining'] ?? null)) {
                 $this->reject('Barcode, jumlah, atau satuan tidak sesuai tugas. Timbang sebagian hanya melalui Admin.');
             }

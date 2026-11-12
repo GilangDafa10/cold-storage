@@ -21,7 +21,8 @@ class AdminDockService
             if ($pick->picked_at || ! $pick->outboundOrder->dock_finalization || $pick->outboundOrder->status !== 'proses') {
                 $this->reject('Tugas ini tidak dapat ditimbang sebagian. Perbarui daftar tugas.');
             }
-            if (! in_array(trim($barcode), [$pick->cage->barcode, $pick->cage->cage_id], true)) {
+            app(CageLookupService::class)->assertReceiptOpen(trim($barcode));
+            if (! in_array(trim($barcode), $pick->cage->scanCodes(), true)) {
                 $this->reject('Barcode cage tidak sesuai dengan tugas yang dipilih.', 'barcode');
             }
             $weightOnly = $pick->isWeightOnly();

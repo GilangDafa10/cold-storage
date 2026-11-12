@@ -64,6 +64,7 @@ class ActivityLogger
     public static function label(string $aksi): string
     {
         return match ($aksi) {
+            'cage_asset.tare' => 'Ubah Tare Individual Cage / Palet',
             'cage_asset.owner' => 'Ubah Pemilik Cage / Palet',
             'inbound.palet_tanpa_tag' => 'Buat Nomor Palet Tanpa Tag',
             'user.buat' => 'Tambah Pengguna',

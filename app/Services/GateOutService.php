@@ -17,8 +17,10 @@ class GateOutService
     public function preview(string $barcode, User $user): Pick
     {
         abort_unless($user->role->canScanGateOut(), 403);
+        app(CageLookupService::class)->assertReceiptOpen($barcode);
         $asset = app(CageLookupService::class)->findAsset($barcode);
-        $cage = $asset ? Cage::where('cage_asset_id', $asset->id)->latest('id')->first() : null;
+        $cage = Cage::where('receipt_number', $barcode)->first()
+            ?? ($asset ? Cage::where('cage_asset_id', $asset->id)->latest('id')->first() : null);
         if (! $cage) {
             throw new \RuntimeException('not-found');
         }
@@ -44,9 +46,11 @@ class GateOutService
         if ($occurredAt !== null) {
             abort_unless($user->role->canRecordActualGateOut(), 403);
         }
+        app(CageLookupService::class)->assertReceiptOpen($barcode);
         $asset = app(CageLookupService::class)->findAsset($barcode);
-        $context = $pickId ? Pick::with('cage')->findOrFail($pickId)->cage : ($asset ? Cage::where('cage_asset_id', $asset->id)->latest('id')->first() : null);
-        if (! $asset || ! $context || $context->cage_asset_id !== $asset->id) {
+        $context = $pickId ? Pick::with('cage')->findOrFail($pickId)->cage : (Cage::where('receipt_number', $barcode)->first()
+            ?? ($asset ? Cage::where('cage_asset_id', $asset->id)->latest('id')->first() : null));
+        if (! $asset || ! $context || $context->cage_asset_id !== $asset->id || ! in_array($barcode, $context->scanCodes(), true)) {
             throw new \RuntimeException('not-found');
         }
 

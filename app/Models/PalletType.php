@@ -12,6 +12,7 @@ class PalletType extends Model
     protected $fillable = [
         'nama',
         'letter_prefix',
+        'asset_code_prefix',
         'tare_kg',
     ];
 
@@ -32,5 +33,10 @@ class PalletType extends Model
             str_contains($name, 'cage'), str_contains($name, 'besi'), str_contains($name, 'metal') => 'metal',
             default => 'neutral',
         };
+    }
+
+    public function assetCodePrefix(): ?string
+    {
+        return $this->asset_code_prefix;
     }
 }

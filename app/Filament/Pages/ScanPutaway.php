@@ -299,6 +299,11 @@ class ScanPutaway extends Page
 
     protected function handleCageScan(string $value): void
     {
+        if ($message = app(CageLookupService::class)->closedReceiptMessage($value)) {
+            $this->feedback('error', $message);
+
+            return;
+        }
         // Revisi P0 Item 1 (2026-09-22): resolve lewat CageAsset (identitas
         // permanen), bukan langsung ke Cage lagi — lihat CageLookupService.
         $cage = app(CageLookupService::class)->resolveActiveCage($value);

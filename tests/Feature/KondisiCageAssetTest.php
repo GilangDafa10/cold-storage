@@ -45,7 +45,7 @@ class KondisiCageAssetTest extends TestCase
         $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
         $this->product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'x', 'uom' => 'dus']);
         $this->order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
-        $this->pallet = PalletType::create(['nama' => 'Palet', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        $this->pallet = PalletType::create(['nama' => 'Palet', 'letter_prefix' => 'A', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
     }
 
     private function asset(CageAssetKondisi $kondisi = CageAssetKondisi::BAIK): CageAsset

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\CageStatus;
+use App\Services\ReceiptNumberGenerator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -47,12 +48,16 @@ class Cage extends Model
         // jangan menimpa nilai yang sudah ada.
         // Billing C5 (KB3): pricing type cage default dari customer bila tidak diisi.
         static::creating(function (Cage $cage) {
+            $cage->receipt_number = app(ReceiptNumberGenerator::class)->generate();
             if ($cage->pricing_type_id === null && $cage->customer_id) {
                 $cage->pricing_type_id = Customer::whereKey($cage->customer_id)->value('default_pricing_type_id');
             }
         });
 
         static::updating(function (Cage $cage) {
+            if ($cage->isDirty('receipt_number')) {
+                throw ValidationException::withMessages(['receipt_number' => 'Nomor penerimaan tidak dapat diubah selama siklus stok.']);
+            }
             if ($cage->isDirty('status') && $cage->status === CageStatus::OUT && blank($cage->tgl_keluar)) {
                 $cage->tgl_keluar = now()->toDateString();
             }
@@ -133,6 +138,16 @@ class Cage extends Model
     public function cageAsset(): BelongsTo
     {
         return $this->belongsTo(CageAsset::class);
+    }
+
+    public function scanCodes(): array
+    {
+        return array_values(array_unique(array_filter([$this->cage_id, $this->barcode, $this->receipt_number])));
+    }
+
+    public function labelBarcode(): string
+    {
+        return $this->receipt_number ?: $this->barcode;
     }
 
     /**

@@ -31,7 +31,7 @@
         @endif
         @if($this->lastCage)
             <section class="wms-inbound-last" aria-label="Penerimaan terakhir">
-                <div><strong>{{ $this->lastCage->cage_id }} tersimpan</strong><p>Tujuan {{ $this->lastCage->planned_location_code }} · Menunggu peletakan</p></div>
+                <div><strong>{{ $this->lastCage->cage_id }} tersimpan</strong><p>Penerimaan {{ $this->lastCage->receipt_number }} · Tujuan {{ $this->lastCage->planned_location_code }} · Menunggu peletakan</p></div>
                 <div class="wms-inbound-last-actions">
                     <button type="button" class="fi-btn fi-color-primary" data-reprint-url="{{ route('inbound-cages.label', $this->lastCage) }}">Cetak ulang label</button>
                     <a href="{{ route('inbound-cages.label', ['cage' => $this->lastCage, 'download' => 1]) }}" target="_blank">Unduh label</a>

@@ -12,7 +12,6 @@ use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Rules\ContainerNumber;
-use App\Services\BarcodeService;
 use App\Services\CageLookupService;
 use App\Services\InboundIntakeService;
 use App\Services\InboundStoragePlanService;
@@ -116,6 +115,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 }
             }
         }
+        $this->data['untagged_owner'] ??= 'kent';
         $this->intakeToken = (string) Str::uuid();
         $this->syncDestinationSelectors();
     }
@@ -458,7 +458,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $product = Product::find($this->data['product_id'] ?? null);
         $location = Location::find($this->data['planned_location_id'] ?? null);
         $pallet = $untagged ? PalletType::find($this->data['untagged_pallet_type_id'] ?? null) : $asset?->palletType;
-        $tare = filled($this->data['tare_kg'] ?? null) ? (float) $this->data['tare_kg'] : ($pallet ? (float) $pallet->tare_kg : null);
+        $tare = filled($this->data['tare_kg'] ?? null) ? (float) $this->data['tare_kg'] : ($asset?->defaultTareKg() ?? ($pallet ? (float) $pallet->tare_kg : null));
         $expiry = (string) ($this->data['expiry_date'] ?? '');
         $expiryDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiry);
 
@@ -474,7 +474,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'room' => $location?->chamber,
             'row' => $location?->baris,
             'column' => $location?->kolom,
-            'barcode' => $asset ? app(BarcodeService::class)->toSvgDataUri((string) ($asset->barcode ?: $asset->kode)) : null,
+            'barcode' => null, // Receipt identity is allocated atomically on save, never in a preview.
         ];
     }
 
@@ -592,14 +592,14 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'storage_plans' => $order->storage_plans ?? [],
             'untagged_pallet' => $state['untagged_pallet'] ?? false,
             'untagged_pallet_type_id' => $state['untagged_pallet_type_id'] ?? null,
-            'untagged_owner' => $state['untagged_owner'] ?? 'customer',
+            'untagged_owner' => $state['untagged_owner'] ?? 'kent',
             'tare_kg' => ($state['untagged_pallet'] ?? false) ? $cage->palletType?->tare_kg : null,
         ]);
         $this->suggestDestination();
         $this->updatedData();
         $this->dispatch('inbound-label-requested', url: route('inbound-cages.label', $cage));
         $this->dispatch('inbound-focus-cage');
-        Notification::make()->success()->title('Cage '.$cage->cage_id.' tersimpan')->body('Menunggu peletakan. Siap mencatat cage berikutnya.')
+        Notification::make()->success()->title('Cage '.$cage->cage_id.' tersimpan')->body('Penerimaan '.$cage->receipt_number.'. Menunggu peletakan. Siap mencatat cage berikutnya.')
             ->actions([\Filament\Notifications\Actions\Action::make('printInboundLabel')->label('Cetak ulang label')->button()->url(route('inbound-cages.label', $cage), shouldOpenInNewTab: true)])->send();
     }
 
@@ -638,7 +638,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->correctionCageId = null;
         $this->intakeToken = (string) Str::uuid();
         unset($this->currentOrder, $this->lastCage, $this->storageDecision);
-        $this->form->fill(['stock_status' => 'Normal']);
+        $this->form->fill(['stock_status' => 'Normal', 'untagged_owner' => 'kent']);
         $this->suggestedLocationId = null;
         $this->syncDestinationSelectors();
         $this->updatedData();

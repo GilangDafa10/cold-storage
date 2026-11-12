@@ -56,7 +56,7 @@ class CageAssetOwnershipTest extends TestCase
         $this->other = Customer::create(['kode' => 'OTHER', 'nama' => 'PT Customer Lain']);
         $this->product = Product::create(['customer_id' => $this->owner->id, 'kode' => 'MNP-SKU', 'deskripsi' => 'Barang MNP', 'uom' => 'dus']);
         $this->otherProduct = Product::create(['customer_id' => $this->other->id, 'kode' => 'OTHER-SKU', 'deskripsi' => 'Barang lain', 'uom' => 'dus']);
-        $this->pallet = PalletType::create(['nama' => 'Palet Kent', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        $this->pallet = PalletType::create(['nama' => 'Palet Kent', 'letter_prefix' => 'A', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
         $this->location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 10]);
     }
 

@@ -450,7 +450,7 @@ class CageResource extends Resource
                 'identityWarning' => CompanyIdentityWarning::isIncomplete(),
                 'documentHtml' => view('inbound.cage-label', [
                     'cage' => Cage::withInboundWeight()->with(['product', 'customer', 'plannedLocation', 'location', 'cageAsset'])->findOrFail($record->id),
-                    'barcodeDataUri' => app(BarcodeService::class)->toSvgDataUri($record->barcode),
+                    'barcodeDataUri' => app(BarcodeService::class)->toSvgDataUri($record->labelBarcode()),
                 ])->render(),
             ]));
     }

@@ -54,6 +54,7 @@ class PdaPickService
 
         return [
             'id' => $pick->id, 'code' => $pick->cage->cage_id, 'barcode' => $pick->cage->barcode,
+            'receipt_number' => $pick->cage->receipt_number, 'scan_codes' => $pick->cage->scanCodes(),
             'order_no' => $pick->outboundOrder->no, 'destination' => $pick->outboundOrder->tujuan,
             'sku' => $pick->cage->product?->kode, 'location' => $pick->cage->location?->kode,
             'level' => $pick->cage->stack_position, 'finalization' => $pick->outboundOrder->dock_finalization ? 'dock_exit' : 'pick_only', 'planned' => $pick->plannedQuantity(), 'unit' => $pick->quantityUnit(),

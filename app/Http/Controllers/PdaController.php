@@ -7,6 +7,7 @@ use App\Filament\Pages\ScanGateOut;
 use App\Http\Resources\PdaResource;
 use App\Models\Cage;
 use App\Models\Pick;
+use App\Services\CageLookupService;
 use App\Services\PdaPickService;
 use App\Services\PdaPutawayService;
 use App\UserRole;
@@ -125,6 +126,15 @@ class PdaController extends Controller
                 $result = $service->snapshot($request->user(), $data['device_id']);
                 $result['server_time'] = now()->toISOString();
                 $result['csrf_token'] = csrf_token();
+            } elseif ($action === 'scan-identity') {
+                $scan = $request->validate(['barcode' => 'required|string|max:255']);
+                $lookup = app(CageLookupService::class);
+                $lookup->assertReceiptOpen(trim($scan['barcode']));
+                $cage = $lookup->resolveActiveCage(trim($scan['barcode']));
+                if (! $cage) {
+                    throw ValidationException::withMessages(['barcode' => 'Kode tidak ditemukan pada stok aktif.']);
+                }
+                $result = ['cage_id' => $cage->id, 'code' => $cage->cage_id, 'receipt_number' => $cage->receipt_number];
             } elseif (in_array($action, ['putaway-claim', 'putaway-sync', 'putaway-cancel'], true)) {
                 $result = $this->putaway($request, $action);
             } else {

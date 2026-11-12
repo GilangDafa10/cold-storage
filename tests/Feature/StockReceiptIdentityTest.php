@@ -1,0 +1,292 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\CageStatus;
+use App\Filament\Pages\InboundWork;
+use App\Filament\Pages\MoveCage;
+use App\Filament\Pages\ScanPick;
+use App\Filament\Pages\ScanPutaway;
+use App\Filament\Resources\CageAssetResource\Pages\CreateCageAsset;
+use App\Models\Cage;
+use App\Models\CageAsset;
+use App\Models\Customer;
+use App\Models\Location;
+use App\Models\PalletType;
+use App\Models\Product;
+use App\Models\User;
+use App\Services\AdminDockService;
+use App\Services\BarcodeService;
+use App\Services\CageLookupService;
+use App\Services\FloorLocationService;
+use App\Services\InboundIntakeService;
+use App\Services\OutboundDispatchService;
+use App\Services\PdaPutawayService;
+use App\Services\ZonedForkliftService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class StockReceiptIdentityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private Customer $customer;
+
+    private Product $product;
+
+    private PalletType $pallet;
+
+    private Location $location;
+
+    private int $sequence = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->travelTo(now()->startOfSecond());
+        $this->actingAs($this->admin = User::factory()->admin()->create());
+        $this->customer = Customer::create(['kode' => 'RECEIPT', 'nama' => 'PT Penerimaan Unik']);
+        $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'REC-SKU', 'deskripsi' => 'Produk Receipt', 'uom' => 'dus']);
+        $this->pallet = PalletType::create(['nama' => 'Palet receipt', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        $this->location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 20]);
+    }
+
+    private function asset(): CageAsset
+    {
+        $code = 'A-'.str_pad((string) ++$this->sequence, 4, '0', STR_PAD_LEFT);
+
+        return CageAsset::create(['kode' => $code, 'barcode' => 'PLATE-'.$code, 'pallet_type_id' => $this->pallet->id]);
+    }
+
+    private function data(CageAsset $asset): array
+    {
+        return ['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'cage_asset_kode' => $asset->barcode,
+            'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'RECEIPT-LOT', 'planned_location_id' => $this->location->id];
+    }
+
+    private function intake(?CageAsset $asset = null, ?string $token = null): Cage
+    {
+        return app(InboundIntakeService::class)->store(null, $this->data($asset ?? $this->asset()), $this->admin, $token ?? (string) Str::uuid());
+    }
+
+    private function room(): User
+    {
+        return User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => 'room']);
+    }
+
+    public function test_receipt_is_unique_for_each_stock_cycle_even_when_asset_is_reused(): void
+    {
+        $asset = $this->asset();
+        $first = $this->intake($asset);
+        $first->update(['status' => CageStatus::OUT]);
+        $second = $this->intake($asset);
+        $third = $this->intake();
+        $this->assertSame(['R00000001', 'R00000002', 'R00000003'], [$first->receipt_number, $second->receipt_number, $third->receipt_number]);
+        $this->assertSame($first->cage_asset_id, $second->cage_asset_id);
+        $this->assertSame($first->barcode, $second->barcode);
+        $this->assertSame($second->receipt_number, $second->labelBarcode());
+        $this->assertSame($asset->barcode, $asset->fresh()->barcode);
+    }
+
+    public function test_plate_and_label_resolve_the_same_active_stock_but_closed_receipt_never_resolves_new_cycle(): void
+    {
+        $asset = $this->asset();
+        $first = $this->intake($asset);
+        $first->update(['status' => CageStatus::OUT, 'tgl_keluar' => today()->subDay()]);
+        $second = $this->intake($asset);
+        $lookup = app(CageLookupService::class);
+        foreach ([$asset->kode, $asset->barcode, $second->receipt_number] as $code) {
+            $this->assertSame($second->id, $lookup->resolveActiveCage($code)->id);
+        }
+        $this->assertNull($lookup->resolveActiveCage($first->receipt_number));
+        $this->assertNull($lookup->findAsset($first->receipt_number));
+        $this->assertStringContainsString(today()->subDay()->format('d/m/Y'), $lookup->closedReceiptMessage($first->receipt_number));
+    }
+
+    public function test_receipt_cannot_be_changed_by_partial_updates_or_manual_override(): void
+    {
+        $cage = $this->intake();
+        $number = $cage->receipt_number;
+        $cage->update(['net_kg' => 80, 'jumlah_dus_sisa' => 8, 'status' => CageStatus::PARTIAL]);
+        $this->assertSame($number, $cage->fresh()->receipt_number);
+        try {
+            $cage->receipt_number = 'R99999999';
+            $cage->save();
+            $this->fail('Receipt identity changed');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('receipt_number', $error->errors());
+        }
+        $this->assertSame($number, $cage->fresh()->receipt_number);
+    }
+
+    public function test_intake_retry_has_one_receipt_and_invalid_save_leaves_no_stock_or_allocation(): void
+    {
+        $asset = $this->asset();
+        try {
+            app(InboundIntakeService::class)->store(null, array_replace($this->data($asset), ['gross_kg' => 5]), $this->admin, (string) Str::uuid());
+            $this->fail('Invalid weight accepted');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('receipt_number_allocations', 0);
+            $this->assertDatabaseCount('cages', 0);
+        }
+        $token = (string) Str::uuid();
+        $first = $this->intake($asset, $token);
+        $this->assertSame($first->id, $this->intake($asset, $token)->id);
+        $this->assertDatabaseCount('receipt_number_allocations', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+    }
+
+    public function test_deleted_pending_cycle_does_not_reuse_its_receipt_number(): void
+    {
+        $first = $this->intake();
+        $number = $first->receipt_number;
+        $first->stockMovements()->delete();
+        $first->delete();
+        $this->assertNotSame($number, $this->intake()->receipt_number);
+    }
+
+    public function test_label_encodes_receipt_and_keeps_large_asset_text_and_reprint_identity(): void
+    {
+        $cage = $this->intake();
+        $html = $this->get(route('inbound-cages.label', $cage))->assertOk()
+            ->assertSee('PENERIMAAN '.$cage->receipt_number)->assertSee('class="cage-code">'.$cage->cage_id, false)->getContent();
+        $this->assertStringContainsString(app(BarcodeService::class)->toSvgDataUri($cage->receipt_number), $html);
+        $this->assertStringNotContainsString(app(BarcodeService::class)->toSvgDataUri($cage->barcode), $html);
+        $cage->update(['status' => CageStatus::PARTIAL, 'net_kg' => 70, 'jumlah_dus_sisa' => 7]);
+        $this->get(route('inbound-cages.label', $cage))->assertOk()->assertSee($cage->receipt_number)->assertSee('70.00 kg');
+        $this->assertDatabaseCount('receipt_number_allocations', 1);
+    }
+
+    public function test_putaway_pick_and_move_scan_accept_receipt_and_closed_labels_show_exit_date(): void
+    {
+        $cage = $this->intake();
+        Livewire::test(ScanPutaway::class)->call('selectCage', $cage->receipt_number)->assertSet('scannedCageId', $cage->id);
+        app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);
+        Livewire::test(MoveCage::class)->set('barcode', $cage->receipt_number)->call('findCage')->assertSet('cageId', $cage->id);
+        $order = app(OutboundDispatchService::class)->save(null, ['customer_id' => $this->customer->id, 'tujuan' => 'Karawang',
+            'no_kendaraan' => 'B-REC', 'lines' => [['product_id' => $this->product->id, 'qty_diminta' => 10, 'uom' => 'dus']]], $this->admin, (string) Str::uuid());
+        $order->update(['dock_finalization' => false, 'zoned_workflow' => false]);
+        Livewire::test(ScanPick::class)->call('scan', $cage->receipt_number)->assertSet('scannedPickId', $order->picks()->sole()->id);
+        $cage->update(['status' => CageStatus::OUT]);
+        $date = $cage->fresh()->tgl_keluar->format('d/m/Y');
+        Livewire::test(ScanPutaway::class)->call('selectCage', $cage->receipt_number)->assertSet('status', 'error')->assertSee($date);
+        Livewire::test(ScanPick::class)->call('scan', $cage->receipt_number)->assertSet('status', 'error')->assertSee($date);
+        Livewire::test(MoveCage::class)->set('barcode', $cage->receipt_number)->call('findCage')->assertHasErrors(['barcode']);
+    }
+
+    public function test_inbound_cannot_receive_old_closed_label_as_new_contents_of_reused_asset(): void
+    {
+        $asset = $this->asset();
+        $old = $this->intake($asset);
+        $old->update(['status' => CageStatus::OUT]);
+        Livewire::test(InboundWork::class)->fillForm(array_replace($this->data($asset), ['cage_asset_kode' => $old->receipt_number]))
+            ->call('save')->assertHasFormErrors(['cage_asset_kode'])->assertSee('Stok ini sudah keluar pada');
+        $this->assertDatabaseCount('cages', 1);
+    }
+
+    public function test_pda_lookup_is_read_only_and_reports_old_receipt_while_plate_opens_new_stock(): void
+    {
+        $asset = $this->asset();
+        $old = $this->intake($asset);
+        $old->update(['status' => CageStatus::OUT]);
+        $new = $this->intake($asset);
+        $this->actingAs($this->room());
+        $device = (string) Str::uuid();
+        foreach ([$asset->barcode, $new->receipt_number] as $code) {
+            $this->postJson('/cold-storage/pda/api/scan-identity', ['device_id' => $device, 'barcode' => $code])
+                ->assertOk()->assertJsonPath('data.cage_id', $new->id);
+        }
+        $this->postJson('/cold-storage/pda/api/scan-identity', ['device_id' => $device, 'barcode' => $old->receipt_number])
+            ->assertUnprocessable()->assertJsonPath('status', 'error')->assertJsonPath('message', app(CageLookupService::class)->closedReceiptMessage($old->receipt_number));
+        $this->assertDatabaseCount('stock_movements', 2);
+        $this->assertNull($new->fresh()->putaway_claim_token);
+    }
+
+    public function test_prepared_putaway_accepts_receipt_and_retry_has_one_receipt(): void
+    {
+        $cage = $this->intake();
+        $this->actingAs($driver = $this->room());
+        $device = (string) Str::uuid();
+        $claim = app(PdaPutawayService::class)->claim($cage, $driver, $device);
+        $this->assertContains($cage->receipt_number, $claim['scan_codes']);
+        $event = ['event_id' => (string) Str::uuid(), 'cage_id' => $cage->id, 'device_id' => $device, 'claim_token' => $claim['claim_token'],
+            'location_id' => $claim['location_id'], 'location_code' => $claim['location'], 'barcode' => $cage->receipt_number, 'occurred_at' => now()->toISOString()];
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
+        $this->assertDatabaseCount('putaway_events', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+    }
+
+    public function test_zoned_room_and_full_loading_accept_receipt_while_partial_loading_still_requires_order(): void
+    {
+        $cage = $this->intake();
+        app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);
+        $order = app(OutboundDispatchService::class)->save(null, ['customer_id' => $this->customer->id, 'tujuan' => 'Karawang',
+            'no_kendaraan' => 'B-REC', 'lines' => [['product_id' => $this->product->id, 'qty_diminta' => 10, 'uom' => 'dus']]], $this->admin, (string) Str::uuid());
+        $order->update(['zoned_workflow' => true]);
+        $pick = $order->picks()->sole();
+        $service = app(ZonedForkliftService::class);
+        foreach (['room', 'dock'] as $zone) {
+            $driver = User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => $zone]);
+            $this->actingAs($driver);
+            $device = (string) Str::uuid();
+            $claim = $service->claim($pick->fresh(), $driver, $device);
+            $event = ['event_id' => (string) Str::uuid(), 'device_id' => $device, 'claim_token' => $claim['claim_token'],
+                'operation' => $claim['finalization'], 'barcode' => $cage->receipt_number, 'quantity' => 10, 'unit' => 'dus',
+                'gross_remaining' => null, 'occurred_at' => now()->toISOString()];
+            $service->synchronize($pick, $driver, $event);
+        }
+        $this->assertSame(CageStatus::OUT, $cage->fresh()->status);
+        $this->assertNotNull($pick->fresh()->gateout_at);
+        $this->assertDatabaseCount('forklift_events', 2);
+    }
+
+    public function test_admin_partial_weigh_accepts_receipt_without_replacing_it(): void
+    {
+        $cage = $this->intake();
+        app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);
+        $order = app(OutboundDispatchService::class)->save(null, ['customer_id' => $this->customer->id, 'tujuan' => 'Karawang',
+            'no_kendaraan' => 'B-REC', 'lines' => [['product_id' => $this->product->id, 'qty_diminta' => 2, 'uom' => 'dus']]], $this->admin, (string) Str::uuid());
+        $pick = $order->picks()->sole();
+        app(AdminDockService::class)->weigh($pick, 2, 100, $cage->receipt_number, null, $this->admin);
+        $this->assertSame($cage->receipt_number, $cage->fresh()->receipt_number);
+        $order->update(['zoned_workflow' => true]);
+        $task = app(ZonedForkliftService::class)->task($pick->fresh(), $this->room(), (string) Str::uuid());
+        $this->assertSame([$order->no], $task['scan_codes']);
+    }
+
+    public function test_receipt_namespace_cannot_be_registered_as_a_new_asset(): void
+    {
+        Livewire::test(CreateCageAsset::class)->fillForm(['owner_customer_id' => $this->customer->id, 'pallet_type_id' => $this->pallet->id,
+            'kode' => 'R00000001', 'kondisi' => 'baik'])->call('create')->assertHasFormErrors(['kode']);
+    }
+
+    public function test_backfill_preserves_pending_offline_claim_and_accepts_its_old_asset_barcode_event(): void
+    {
+        $cage = $this->intake();
+        $this->actingAs($driver = $this->room());
+        $device = (string) Str::uuid();
+        $claim = app(PdaPutawayService::class)->claim($cage, $driver, $device);
+        $before = $cage->fresh()->getRawOriginal();
+        unset($before['receipt_number']);
+        $migration = require database_path('migrations/2026_11_12_104619_add_stock_receipt_numbers.php');
+        $migration->down();
+        DB::table('cage_assets')->insert(['kode' => 'R00000001', 'barcode' => 'LEGACY-R', 'pallet_type_id' => $this->pallet->id, 'kondisi' => 'baik']);
+        $migration->up();
+        $fresh = $cage->fresh();
+        $after = $fresh->getRawOriginal();
+        unset($after['receipt_number']);
+        $this->assertSame($before, $after);
+        $this->assertSame('R00000002', $fresh->receipt_number);
+        $event = ['event_id' => (string) Str::uuid(), 'cage_id' => $cage->id, 'device_id' => $device, 'claim_token' => $claim['claim_token'],
+            'location_id' => $claim['location_id'], 'location_code' => $claim['location'], 'barcode' => $cage->barcode, 'occurred_at' => now()->toISOString()];
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
+    }
+}

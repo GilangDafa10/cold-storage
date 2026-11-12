@@ -22,7 +22,7 @@ class InboundThermalLabelTest extends StockAuditTestCase
         $cage = $this->cage(['expiry_date' => today()->addYear(), 'jumlah_dus_sisa' => 8, 'net_kg' => 80]);
         $response = $this->get(route('inbound-cages.label', $cage))->assertOk()
             ->assertSee('size: 100mm 150mm', false)->assertSee('height:36mm', false)
-            ->assertSeeInOrder(['LOKASI TUJUAN', $cage->location->kode, $this->customer->nama, 'Barcode '.$cage->cage_id, $cage->cage_id, $this->product->kode, 'LOT', $cage->lot_no, 'TANGGAL MASUK', $cage->tgl_masuk->format('d/m/Y'), 'KEDALUWARSA', $cage->expiry_date->format('d/m/Y'), 'QTY (DUS)', '80.00 kg', 'PARAF PETUGAS'])
+            ->assertSeeInOrder(['LOKASI TUJUAN', $cage->location->kode, $this->customer->nama, 'Barcode penerimaan '.$cage->receipt_number, $cage->cage_id, $this->product->kode, 'LOT', $cage->lot_no, 'TANGGAL MASUK', $cage->tgl_masuk->format('d/m/Y'), 'KEDALUWARSA', $cage->expiry_date->format('d/m/Y'), 'QTY (DUS)', '80.00 kg', 'PARAF PETUGAS'])
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertSame(1, substr_count($response->getContent(), 'data-label-copy='));
         $this->get(route('inbound-cages.label', ['cage' => $cage, 'preview' => 1]))->assertOk()->assertSee('content="378"', false)->assertSee('min-height:150mm', false);
@@ -67,7 +67,7 @@ class InboundThermalLabelTest extends StockAuditTestCase
         $html = $this->get(route('inbound-cages.label', $cage))->assertOk()->getContent();
         $this->assertSame(2, substr_count($html, 'data-label-copy='));
         $this->assertSame(2, substr_count($html, '>60.00 kg<'));
-        $this->assertSame(2, substr_count($html, 'alt="Barcode '.$cage->cage_id.'"'));
+        $this->assertSame(2, substr_count($html, 'alt="Barcode penerimaan '.$cage->receipt_number.'"'));
         $this->assertSame($before, $this->stockSnapshot());
     }
 

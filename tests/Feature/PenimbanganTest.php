@@ -59,8 +59,8 @@ class PenimbanganTest extends TestCase
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
 
-        $palletKayu = PalletType::create(['nama' => 'Palet Kayu', 'letter_prefix' => 'A', 'tare_kg' => 25]);
-        $palletPlastik = PalletType::create(['nama' => 'Palet Plastik', 'letter_prefix' => 'B', 'tare_kg' => 18]);
+        $palletKayu = PalletType::create(['nama' => 'Palet Kayu', 'letter_prefix' => 'A', 'asset_code_prefix' => 'C', 'tare_kg' => 25]);
+        $palletPlastik = PalletType::create(['nama' => 'Palet Plastik', 'letter_prefix' => 'B', 'asset_code_prefix' => 'P', 'tare_kg' => 18]);
 
         // Revisi P0 Item 1: cage asset didaftarkan SEKALI (generate-massal
         // sebelum inbound), baru discan satu-satu ke Penimbangan -- bukan
@@ -127,7 +127,7 @@ class PenimbanganTest extends TestCase
         $customer = Customer::create(['kode' => 'CUST3', 'nama' => 'PT Uji 3']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now(), 'status' => 'proses']);
-        $pallet = PalletType::create(['nama' => 'Palet Uji', 'letter_prefix' => 'Z', 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Palet Uji', 'letter_prefix' => 'Z', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
         $asset = app(CageAssetIdGenerator::class)->generate($pallet);
         $cageAsset = CageAsset::create(['kode' => $asset, 'barcode' => $asset, 'pallet_type_id' => $pallet->id]);
 

@@ -1,4 +1,5 @@
 import { locationCodeNode } from './location-code.js';
+import { matchesTaskBarcode, explainScanMismatch } from './pda-scan-identity.js';
 
 export function makePutawayEvent(task, barcode, locationCode, device, clock, events = [], uuid = () => crypto.randomUUID()) {
     if (!task.own || !task.claim_token || !task.location_id) throw new Error('Siapkan tugas peletakan pada PDA ini saat online.');
@@ -6,7 +7,7 @@ export function makePutawayEvent(task, barcode, locationCode, device, clock, eve
     // SELESAI confirms the prepared task. Scanning is an optional identity check.
     barcode = barcode?.trim() || task.barcode || task.code;
     locationCode = locationCode?.trim() || task.location;
-    if (![task.code, task.barcode].filter(Boolean).includes(barcode)) throw new Error('Barcode cage tidak cocok dengan tugas.');
+    if (!matchesTaskBarcode(task, barcode)) throw new Error('Barcode cage tidak cocok dengan tugas.');
     if (locationCode !== task.location) throw new Error('Kode lokasi tidak cocok dengan tujuan tugas.');
     if (events.some(item => item.event.kind === 'putaway' && item.cage_id === task.id)) throw new Error('Peletakan sudah tersimpan. Jangan letakkan ulang.');
     const queued = new Set(events.filter(item => item.event.kind === 'putaway' && !item.error).map(item => item.cage_id));
@@ -50,9 +51,9 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
         const form=el('form'), scan=el('details'), scanHeading=el('summary','Scan cage (opsional)');
         const field=el('label','Barcode / QR cage','pd-field');field.htmlFor='putaway-barcode';
         const input=el('input');input.id='putaway-barcode';input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;input.placeholder='Pindai atau ketik kode cage';
-        const validateScan=()=>{
-            if(input.value.trim()&&![task.code,task.barcode].includes(input.value.trim())) {
-                notice('Barcode cage tidak cocok dengan tugas.',true);input.focus();input.select();return false;
+        const validateScan=async()=>{
+            if(input.value.trim()&&!matchesTaskBarcode(task,input.value.trim())) {
+                notice(await explainScanMismatch(input.value,api,getState().connected&&navigator.onLine,'Barcode cage tidak cocok dengan tugas.'),true);input.focus();input.select();return false;
             }
             notice('');return true;
         };
@@ -65,7 +66,7 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
         const guard=el('p',undefined,'pd-info');guard.dataset.putawayGuard='';guard.hidden=true;
         form.append(hint,guard,save,scan);
         form.onsubmit=event=>{event.preventDefault();return run(async()=>{
-            if(!validateScan())return;
+            if(!await validateScan())return;
             const state=getState(), events=await allEvents();
             const latest=state.snapshot.putaway_tasks?.find(row=>row.id===selected.id);
             if(!latest||!latest.own||latest.claim_token!==selected.claim_token) throw new Error('Kunci tugas berubah. Kembali ke daftar dan perbarui tugas sebelum melanjutkan.');

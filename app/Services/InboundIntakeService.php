@@ -46,14 +46,21 @@ class InboundIntakeService
         // Preserve the fingerprints of existing tagged-cage retries.
         if ($data['untagged_pallet'] ?? false) {
             foreach (['untagged_pallet', 'untagged_pallet_type_id', 'untagged_owner'] as $key) {
-                $payload[$key] = $data[$key] ?? ($key === 'untagged_owner' ? 'customer' : null);
+                $payload[$key] = $data[$key] ?? ($key === 'untagged_owner' ? 'kent' : null);
             }
         }
         $hash = hash('sha256', json_encode([$orderId, $payload], JSON_THROW_ON_ERROR));
+        // An already-saved intake that omitted owner used the previous customer default.
+        $legacyHash = null;
+        if (($data['untagged_pallet'] ?? false) && ! isset($data['untagged_owner'])) {
+            $legacyPayload = array_replace($payload, ['untagged_owner' => 'customer']);
+            $legacyHash = hash('sha256', json_encode([$orderId, $legacyPayload], JSON_THROW_ON_ERROR));
+        }
 
-        return app(StockReservationService::class)->run($customerId, function () use ($orderId, $data, $user, $token, $hash, $customerId): Cage {
+        return app(StockReservationService::class)->run($customerId, function () use ($orderId, $data, $user, $token, $hash, $legacyHash, $customerId): Cage {
             if ($existing = Cage::where('intake_token', $token)->first()) {
-                if ((int) $existing->intake_user_id !== $user->id || ! hash_equals($existing->intake_payload_hash, $hash)) {
+                if ((int) $existing->intake_user_id !== $user->id || (! hash_equals($existing->intake_payload_hash, $hash)
+                    && ! ($legacyHash && hash_equals($existing->intake_payload_hash, $legacyHash)))) {
                     throw ValidationException::withMessages(['cage_asset_kode' => 'Penerimaan sudah tersimpan dengan data berbeda. Periksa Data sebelum mengulang.']);
                 }
 

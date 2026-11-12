@@ -44,7 +44,7 @@ class TareManualTest extends TestCase
         $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
         $this->product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU1', 'deskripsi' => 'x', 'uom' => 'dus']);
         $this->order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => now()]);
-        $pallet = PalletType::create(['nama' => 'Palet', 'letter_prefix' => 'A', 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Palet', 'letter_prefix' => 'A', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
         $this->asset = app(CageAssetIdGenerator::class)->generateBatch($pallet, 1)->first();
     }
 
@@ -144,7 +144,7 @@ class TareManualTest extends TestCase
 
     public function test_rescanning_a_different_cage_resets_tare_to_that_cage_default(): void
     {
-        $other = PalletType::create(['nama' => 'Palet Berat', 'letter_prefix' => 'B', 'tare_kg' => 35]);
+        $other = PalletType::create(['nama' => 'Palet Berat', 'letter_prefix' => 'B', 'asset_code_prefix' => 'P', 'tare_kg' => 35]);
         $asset2 = app(CageAssetIdGenerator::class)->generateBatch($other, 1)->first();
 
         Livewire::test(Penimbangan::class)

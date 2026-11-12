@@ -319,9 +319,13 @@ class MoveCage extends Page
         abort_unless(static::canAccess(), 403);
         $this->clearCageSelection();
         $this->resetValidation();
-        $asset = app(CageLookupService::class)->findAsset(trim($this->barcode));
-        $cage = $asset ? Cage::where('cage_asset_id', $asset->id)->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])->latest('id')->first() : null;
-        if (! $cage) {
+        if ($message = app(CageLookupService::class)->closedReceiptMessage(trim($this->barcode))) {
+            $this->addError('barcode', $message);
+
+            return;
+        }
+        $cage = app(CageLookupService::class)->resolveActiveCage(trim($this->barcode));
+        if (! $cage || ! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)) {
             $this->addError('barcode', 'Cage tersimpan tidak ditemukan.');
 
             return;

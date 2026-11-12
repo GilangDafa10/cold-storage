@@ -500,7 +500,7 @@ class ScanGateOut extends Page
         }
         try {
             $pick = app(GateOutService::class)->preview($value, auth()->user());
-        } catch (\RuntimeException $e) {
+        } catch (ValidationException|\RuntimeException $e) {
             $this->scanError($e);
 
             return;

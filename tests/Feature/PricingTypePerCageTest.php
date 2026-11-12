@@ -201,7 +201,7 @@ class PricingTypePerCageTest extends TestCase
     private function timbang(array $extra = [])
     {
         $order = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => now()]);
-        $pallet = PalletType::firstOrCreate(['nama' => 'PB'], ['tare_kg' => 20, 'letter_prefix' => 'B']);
+        $pallet = PalletType::firstOrCreate(['nama' => 'PB'], ['tare_kg' => 20, 'letter_prefix' => 'B', 'asset_code_prefix' => 'P']);
         $asset = app(CageAssetIdGenerator::class)->generateBatch($pallet, 1)->first();
 
         return [Livewire::test(Penimbangan::class)

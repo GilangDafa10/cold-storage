@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Exceptions\ExpiredStockException;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
+use App\Services\CageLookupService;
 use App\Services\PartialPickService;
 use App\Services\StockEligibilityService;
 use Filament\Pages\Page;
@@ -212,10 +213,15 @@ class ScanPick extends Page
         }
 
         $this->ambiguousPicks = [];
+        if ($message = app(CageLookupService::class)->closedReceiptMessage($value)) {
+            $this->feedback('error', $message);
+
+            return;
+        }
 
         if ($this->outboundOrderId) {
             $pick = $this->pendingPicks->first(
-                fn (Pick $p) => $p->cage->barcode === $value || $p->cage->cage_id === $value
+                fn (Pick $p) => in_array($value, $p->cage->scanCodes(), true)
             );
 
             if ($pick) {
@@ -230,7 +236,8 @@ class ScanPick extends Page
         // -- query lewat relasi cage.cageAsset, bukan langsung ke cage.
         $matches = Pick::query()
             ->whereNull('picked_at')
-            ->whereHas('cage.cageAsset', fn ($q) => $q->where('kode', $value)->orWhere('barcode', $value))
+            ->whereHas('cage', fn ($q) => $q->where('receipt_number', $value)
+                ->orWhereHas('cageAsset', fn ($q) => $q->where('kode', $value)->orWhere('barcode', $value)))
             ->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
             ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'outboundOrder'])
             ->get();

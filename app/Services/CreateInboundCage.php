@@ -71,40 +71,44 @@ class CreateInboundCage
 
         if (! $untagged && ! $asset) {
             throw ValidationException::withMessages([
-                'cage_asset_kode' => 'Kode Cage tidak ditemukan di Master Data Cage Asset.',
+                'cage_asset_kode' => $this->cageLookup->closedReceiptMessage((string) ($data['cage_asset_kode'] ?? '')) ?? 'Kode Cage tidak ditemukan di Master Data Cage Asset.',
             ]);
         }
 
         $palletType = $untagged ? PalletType::findOrFail($data['untagged_pallet_type_id']) : $asset->palletType;
-        $defaultTare = (float) $palletType->tare_kg;
-        $tare = filled($data['tare_kg'] ?? null) ? (float) $data['tare_kg'] : $defaultTare;
-        $tareOverridden = filled($data['tare_kg'] ?? null)
-            && number_format($tare, 2, '.', '') !== number_format($defaultTare, 2, '.', '');
-        $reason = trim((string) ($data['tare_alasan'] ?? ''));
 
-        if ($tare < 0 || $tare >= (float) $data['gross_kg']) {
-            throw ValidationException::withMessages([
-                'tare_kg' => 'Tare harus ≥ 0 dan lebih kecil dari berat kotor.',
-            ]);
-        }
-
-        $netKg = $this->tareCalculator->netWeight((float) $data['gross_kg'], $tare);
-        if ($netKg <= 0) {
-            throw ValidationException::withMessages(['gross_kg' => 'Berat bersih harus lebih dari 0 kg pada presisi 0,01 kg.']);
-        }
-
-        $weightCheck = app(InboundWeightCheckService::class)->validate($product, $data['jumlah_dus'], $netKg, $data['weight_variance_reason'] ?? null);
-
-        return DB::transaction(function () use ($order, $product, $asset, $untagged, $palletType, $data, $tare, $tareOverridden, $reason, $netKg, $defaultTare, $weightCheck): Cage {
+        return DB::transaction(function () use ($order, $product, $asset, $untagged, $palletType, $data): Cage {
             $lockedAsset = $untagged
-                ? app(CageAssetIdGenerator::class)->generateUntaggedPallet($palletType, ($data['untagged_owner'] ?? 'customer') === 'kent' ? null : (int) $order->customer_id)
+                ? app(CageAssetIdGenerator::class)->generateUntaggedPallet($palletType, ($data['untagged_owner'] ?? 'kent') === 'kent' ? null : (int) $order->customer_id)
                 : CageAsset::query()->whereKey($asset->id)->lockForUpdate()->firstOrFail();
 
+            if (! $untagged) {
+                $this->cageLookup->assertReceiptOpen((string) $data['cage_asset_kode'], 'cage_asset_kode');
+            }
             if ($message = $this->cageLookup->canBeFilled($lockedAsset, (int) $order->customer_id)) {
                 throw ValidationException::withMessages([
                     'cage_asset_kode' => $message.' Scan cage lain yang kosong dan berkondisi Baik.',
                 ]);
             }
+
+            $defaultTare = $lockedAsset->defaultTareKg();
+            $tare = filled($data['tare_kg'] ?? null) ? (float) $data['tare_kg'] : $defaultTare;
+            $tareOverridden = filled($data['tare_kg'] ?? null)
+                && number_format($tare, 2, '.', '') !== number_format($defaultTare, 2, '.', '');
+            $reason = trim((string) ($data['tare_alasan'] ?? ''));
+
+            if ($tare < 0 || $tare >= (float) $data['gross_kg']) {
+                throw ValidationException::withMessages([
+                    'tare_kg' => 'Tare harus ≥ 0 dan lebih kecil dari berat kotor.',
+                ]);
+            }
+
+            $netKg = $this->tareCalculator->netWeight((float) $data['gross_kg'], $tare);
+            if ($netKg <= 0) {
+                throw ValidationException::withMessages(['gross_kg' => 'Berat bersih harus lebih dari 0 kg pada presisi 0,01 kg.']);
+            }
+
+            $weightCheck = app(InboundWeightCheckService::class)->validate($product, $data['jumlah_dus'], $netKg, $data['weight_variance_reason'] ?? null);
 
             $cage = Cage::create([
                 'cage_asset_id' => $lockedAsset->id,

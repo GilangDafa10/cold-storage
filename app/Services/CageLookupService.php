@@ -6,6 +6,8 @@ use App\CageAssetKondisi;
 use App\CageStatus;
 use App\Models\Cage;
 use App\Models\CageAsset;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Revisi P0 Item 1 (2026-09-22): satu tempat resolve "string yang discan
@@ -26,7 +28,36 @@ class CageLookupService
      */
     public function findAsset(string $scanned): ?CageAsset
     {
+        if ($receipt = $this->receipt($scanned)) {
+            return $receipt->status === CageStatus::OUT ? null : $receipt->cageAsset;
+        }
+
         return CageAsset::where('kode', $scanned)->orWhere('barcode', $scanned)->first();
+    }
+
+    private function receipt(string $scanned): ?Cage
+    {
+        return preg_match('/^R\d{8}$/', trim($scanned)) ? Cage::where('receipt_number', trim($scanned))->first() : null;
+    }
+
+    public function closedReceiptMessage(string $scanned): ?string
+    {
+        $cage = $this->receipt($scanned);
+        if (! $cage || $cage->status !== CageStatus::OUT) {
+            return null;
+        }
+        $at = $cage->picks()->whereNotNull('gateout_at')->orderByDesc('gateout_at')->value('gateout_at');
+        $date = $at ? Carbon::parse($at)->timezone('Asia/Jakarta')->format('d/m/Y H:i').' WIB'
+            : ($cage->tgl_keluar?->format('d/m/Y') ?? 'tanggal belum tercatat');
+
+        return 'Stok ini sudah keluar pada '.$date.'.';
+    }
+
+    public function assertReceiptOpen(string $scanned, string $field = 'barcode'): void
+    {
+        if ($message = $this->closedReceiptMessage($scanned)) {
+            throw ValidationException::withMessages([$field => $message]);
+        }
     }
 
     /**
@@ -48,6 +79,9 @@ class CageLookupService
      */
     public function resolveActiveCage(string $scanned): ?Cage
     {
+        if ($receipt = $this->receipt($scanned)) {
+            return $receipt->status === CageStatus::OUT ? null : $receipt;
+        }
         $asset = $this->findAsset($scanned);
 
         if (! $asset) {

@@ -13,7 +13,7 @@ class InboundCageLabelController extends Controller
     {
         abort_unless(auth()->user()?->is_active && (auth()->user()?->role?->canAccessBackOffice() ?? false), 403);
         $cage = Cage::withInboundWeight()->with(['cageAsset', 'product', 'customer', 'plannedLocation', 'location'])->findOrFail($cage->id);
-        $data = ['cage' => $cage, 'barcodeDataUri' => $barcode->toSvgDataUri($cage->barcode),
+        $data = ['cage' => $cage, 'barcodeDataUri' => $barcode->toSvgDataUri($cage->labelBarcode()),
             'copies' => $cage->cageAsset->inboundLabelCopies(), 'paper' => config('print.inbound_label'),
             'destination' => $cage->location?->kode ?? $cage->planned_location_code ?? $cage->plannedLocation?->kode ?? 'Belum ditentukan'];
         if (request()->boolean('download')) {
