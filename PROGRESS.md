@@ -9,6 +9,47 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Acuan master data terbaru — 12 November 2026
+
+- Sesuai instruksi pengguna, file master data sebelumnya digantikan oleh
+  **Master_Data_WMS_Kent (1).xlsx**, versi internal 11 November 2026 sesuai
+  Addendum 2, pada lampiran
+  `/home/gilang/.codex/attachments/7b43fbde-7195-4287-b9e9-a1904d99b24c/Master_Data_WMS_Kent (1).xlsx`.
+- File sudah dibaca tanpa impor/migrasi data: 13 sheet; Lokasi_Lantai berisi
+  966 kode unik (CS-1 186, CS-2 250, CS-4 94, CS-5 250, CS-6 186).
+  Nomor kamar versi gudang belum diisi. Rak dan sebagian besar master
+  operasional masih templat/contoh abu-abu, sehingga belum menjadi data aktual.
+- Jenis_Tarif menyebut bongkar muat per kg sudah disepakati; konfirmasi yang
+  tersisa adalah apakah Inbound/Outbound per palet tetap dipakai atau diganti.
+  Harga storage rak serta nama/harga Sundries tetap menunggu Kent.
+- **Jangan mengimpor file ini atau mengganti data server sebelum ada instruksi
+  pengguna berikutnya.**
+
+## Notifikasi Cage Asset satuan dan urutan daftar — 12 November 2026
+
+- [x] Tambah Cage Asset satuan melalui modal + Cage maupun halaman create
+  menampilkan kode aset yang benar-benar tersimpan dan tombol Cetak Label
+  permanen untuk aset tersebut. Notifikasi bertahan sampai ditutup.
+- [x] Urutan bawaan daftar Cage Asset memakai ID terbaru dahulu, termasuk
+  aset yang dibuat pada detik yang sama. Setelah tambah melalui modal,
+  pagination kembali ke halaman pertama agar aset baru langsung terlihat.
+- [x] AssetCodeFormatTest lulus: 10 tes / 65 assertions, termasuk kedua jalur
+  tambah satuan, tautan label sesuai aset, urutan/pagination, dan tidak membuat
+  siklus stok dari penambahan aset. Pint dan diff check lulus. Tidak mengubah
+  database server, skema, atau aset frontend. Belum commit/push.
+
+## Cakupan offline dikonfirmasi — 12 November 2026
+
+- [x] **Pengguna menyampaikan jawaban client: alur offline hanya berlaku untuk
+  role Forklift.** Klarifikasi ini menentukan cakupan kalimat “Seluruh alur tetap
+  jalan saat internet server diputus” pada brief halaman 14.
+- Offline Admin bukan kebutuhan revisi; hapus dari daftar pekerjaan maupun
+  daftar menunggu klarifikasi. Admin, Supervisor, dan Gate tidak termasuk
+  kewajiban offline. Tidak ada perubahan kode aplikasi untuk klarifikasi ini.
+- Dukungan offline Forklift/PDA yang sudah dikerjakan tetap tersedia, termasuk
+  antrean tugas yang dipersiapkan dan sinkronisasi hasil. Pengujian perangkat
+  fisik tetap dicatat terpisah dari penyelesaian implementasi.
+
 ## Sundries dan saran kecepatan keluar — 12 November 2026
 
 - [x] Jenis Tarif transaksi memiliki pemicu Sundries dan satuan Item/KG/Kejadian.
@@ -37,7 +78,6 @@ Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum m
   pelanggan (empat menunggu tinjauan); tidak ada biaya contoh/master baru.
   Hash pelanggan, invoice, tarif, stok, movement dan kunci tugas lama identik.
   Tidak mengimpor master data client. Belum commit/push.
-
 
 ## Log, ringkasan tugas Home dan filter transaksi — 2 November 2026
 

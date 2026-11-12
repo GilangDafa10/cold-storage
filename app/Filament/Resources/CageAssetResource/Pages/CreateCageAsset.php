@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CageAssetResource\Pages;
 
 use App\Filament\Resources\CageAssetResource;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateCageAsset extends CreateRecord
@@ -14,6 +15,11 @@ class CreateCageAsset extends CreateRecord
     public function getSubheading(): string
     {
         return 'Tambahkan cage asset dan lengkapi informasi yang diperlukan.';
+    }
+
+    protected function getCreatedNotification(): ?Notification
+    {
+        return CageAssetResource::createdNotification($this->getRecord());
     }
 
     /**

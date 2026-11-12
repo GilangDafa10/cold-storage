@@ -96,10 +96,33 @@ class AssetCodeFormatTest extends TestCase
     {
         $p = $this->type();
         Livewire::test(CreateCageAsset::class)->fillForm(['pallet_type_id' => $p->id])->call('create')->assertHasNoFormErrors();
+        $asset = CageAsset::sole();
+        $notification = collect(session('filament.notifications'))->last();
+        $this->assertSame('Cage Asset C00001 berhasil dibuat', $notification['title']);
+        $this->assertSame(route('cage-assets.label', $asset), $notification['actions'][0]['url']);
+        $this->assertTrue($notification['actions'][0]['shouldOpenUrlInNewTab']);
         Livewire::test(ListCageAssets::class)->callAction('generateMassal', data: ['pallet_type_id' => $p->id, 'jumlah' => 2])
             ->assertHasNoActionErrors();
         $this->assertSame(['C00001', 'C00002', 'C00003'], CageAsset::orderBy('id')->pluck('kode')->all());
         $this->assertSame(0, CageAsset::whereNotNull('owner_customer_id')->count());
+    }
+
+    public function test_single_create_modal_returns_to_first_page_and_shows_latest_asset_with_its_print_link(): void
+    {
+        $type = $this->type();
+        $older = app(CageAssetIdGenerator::class)->generateBatch($type, 12);
+        $page = Livewire::test(ListCageAssets::class)->set('tableRecordsPerPage', 10)->call('gotoPage', 2)
+            ->callAction('create', data: ['pallet_type_id' => $type->id])->assertHasNoActionErrors();
+        $asset = CageAsset::latest('id')->firstOrFail();
+        $this->assertSame('C00013', $asset->kode);
+        $page->assertCanSeeTableRecords([$asset, $older->last()], inOrder: true)
+            ->assertCanNotSeeTableRecords([$older->first()]);
+        $notification = collect(session('filament.notifications'))->last();
+        $this->assertSame('Cage Asset C00013 berhasil dibuat', $notification['title']);
+        $this->assertSame(route('cage-assets.label', $asset), $notification['actions'][0]['url']);
+        $this->assertTrue($notification['actions'][0]['shouldOpenUrlInNewTab']);
+        $this->assertDatabaseCount('cage_assets', 13);
+        $this->assertDatabaseCount('cages', 0);
     }
 
     public function test_pallet_type_form_accepts_repeated_c_prefixes_and_rejects_other_letters(): void

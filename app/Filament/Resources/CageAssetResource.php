@@ -13,6 +13,8 @@ use App\UserRole;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
+use Filament\Notifications\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -109,6 +111,7 @@ class CageAssetResource extends Resource
     {
         return $table
             ->withoutRecordDrawer()
+            ->defaultSort('id', 'desc')
             ->actionsColumnLabel('Aksi')->actionsAlignment('center')
             ->modifyQueryUsing(fn ($query) => $query->with('ownerCustomer')->withExists(['cages as has_active_contents' => fn ($cages) => $cages->where('status', '!=', CageStatus::OUT->value)]))
             ->heading(null)
@@ -185,6 +188,17 @@ class CageAssetResource extends Resource
                     GuardedDelete::bulkAction(),
                 ]),
             ]);
+    }
+
+    public static function createdNotification(CageAsset $record): Notification
+    {
+        return Notification::make()->success()
+            ->title('Cage Asset '.$record->kode.' berhasil dibuat')
+            ->body('Cetak label aset sebelum digunakan untuk penerimaan.')
+            ->actions([
+                Action::make('printAssetLabel')->label('Cetak Label')->button()
+                    ->url(route('cage-assets.label', $record), shouldOpenInNewTab: true),
+            ])->persistent();
     }
 
     public static function prepareNewAssetData(array $data): array

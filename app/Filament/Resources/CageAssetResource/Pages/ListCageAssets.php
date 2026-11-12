@@ -6,6 +6,7 @@ use App\Filament\Concerns\OpensRecordDrawers;
 use App\Filament\Imports\CageAssetImporter;
 use App\Filament\Resources\CageAssetResource;
 use App\Filament\Resources\Pages\MasterDataListRecords;
+use App\Models\CageAsset;
 use App\Models\PalletType;
 use App\Services\CageAssetIdGenerator;
 use Filament\Actions;
@@ -84,7 +85,9 @@ class ListCageAssets extends MasterDataListRecords
                 ->stickyModalFooter()
                 ->importer(CageAssetImporter::class),
             Actions\CreateAction::make()->label('+ Cage')->modalHeading('Tambah Cage Asset')
-                ->mutateFormDataUsing(fn (array $data): array => CageAssetResource::prepareNewAssetData($data)),
+                ->mutateFormDataUsing(fn (array $data): array => CageAssetResource::prepareNewAssetData($data))
+                ->successNotification(fn (CageAsset $record): Notification => CageAssetResource::createdNotification($record))
+                ->after(fn () => $this->resetPage()),
         ];
     }
 }
