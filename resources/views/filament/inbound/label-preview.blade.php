@@ -17,7 +17,7 @@
         </dl>
         <div class="wms-intake-label-balances">
             <div class="wms-intake-label-qty"><small x-text="$wire.data.jumlah_dus !== null && $wire.data.jumlah_dus !== '' && $wire.data.jumlah_dus !== undefined ? 'QTY (DUS)' : 'BERAT BERSIH (kg)'"></small><strong x-text="$wire.data.jumlah_dus !== null && $wire.data.jumlah_dus !== '' && $wire.data.jumlah_dus !== undefined ? number($wire.data.jumlah_dus) : net()">—</strong></div>
-            <div><small>Berat bersih</small><strong x-text="net()">—</strong><div class="wms-intake-label-initials">Paraf petugas</div></div>
+            <div><small>Berat bersih</small><strong x-text="net()">—</strong><small x-text="($wire.data.tare_kg ?? @js($preview['tare'])) === null ? 'Tare: —' : 'Tare: ' + number($wire.data.tare_kg ?? @js($preview['tare'])) + ' kg'">Tare: {{ $preview['tare'] === null ? '—' : number_format($preview['tare'], 2).' kg' }}</small><div class="wms-intake-label-initials">Paraf petugas</div></div>
         </div>
         <p class="wms-intake-label-brand">{{ config('print.company.name') }}</p>
         <p class="wms-intake-label-paper">100 × 150 mm · {{ $preview['copies'] }} label per {{ $preview['untagged'] ? 'palet' : 'cage' }}</p>

@@ -37,7 +37,7 @@
         .write-space { height:{{ $dense ? 15 : 21 }}mm; }
         .net { padding:1mm 0 2mm; }
         .net strong { font-size:14px; }
-        .initials { border:1px solid #000; height:{{ $dense ? 17 : 23 }}mm; padding:1.5mm; }
+        .initials { border:1px solid #000; height:{{ $dense ? 14 : 20 }}mm; padding:1.5mm; }
         .brand { border-top:1px solid #000; margin-top:{{ $dense ? 1 : 3 }}mm; padding-top:{{ $dense ? .5 : 1.5 }}mm; text-align:center; font-size:7px; }
         .screen-controls { display:none; }
         @media screen {
@@ -58,11 +58,11 @@
             <article class="thermal-label" data-label-copy="{{ $copy }}">
                 <header class="destination"><div class="caption">LOKASI TUJUAN</div><div class="destination-code">{{ $destination }}</div></header>
                 <div class="customer">{{ $cage->customer->nama }}</div>
-                <div class="barcode"><img src="{{ $barcodeDataUri }}" alt="Barcode penerimaan {{ $cage->labelBarcode() }}"><div class="caption">PENERIMAAN {{ $cage->receipt_number ?? '—' }}</div><div class="cage-code">{{ $cage->cage_id }}</div></div>
+                <div class="barcode"><img src="{{ $barcodeDataUri }}" alt="Barcode penerimaan {{ $cage->labelBarcode() }}"><div class="caption">PENERIMAAN {{ $cage->receipt_number ?? '—' }}@if($cage->label_revision > 1) · <span>Cetak ulang {{ $cage->label_revision }}</span>@endif</div><div class="cage-code">{{ $cage->cage_id }}</div></div>
                 <div class="product">@if($cage->product->is_temporary)<strong>BELUM DIKETAHUI</strong>@else<strong>{{ $cage->product->kode }}</strong><br>{{ $cage->product->deskripsi }}@endif</div>
                 <div class="lot"><span class="caption">LOT</span><br><strong>{{ $cage->lot_no ?: '—' }}</strong></div>
                 <table class="dates"><tr><td><span class="caption">TANGGAL MASUK</span><br><strong>{{ $cage->tgl_masuk?->format('d/m/Y') ?? '—' }}</strong></td><td><span class="caption">KEDALUWARSA</span><br><strong>{{ $cage->expiry_date?->format('d/m/Y') ?? '—' }}</strong></td></tr></table>
-                <table class="balances"><tr><td class="qty-cell"><div class="qty-box"><div class="caption">{{ $cage->jumlah_dus_sisa === null ? 'BERAT BERSIH (kg) · Tanpa dus' : 'QTY (DUS)' }}</div><div class="qty-value">{{ $cage->jumlah_dus_sisa === null ? number_format($cage->net_kg, 2) : $cage->jumlah_dus_sisa }}</div><div class="write-space"></div></div></td><td><div class="net"><span class="caption">BERAT BERSIH</span><br><strong>{{ number_format($cage->net_kg, 2) }} kg</strong></div><div class="initials"><span class="caption">PARAF PETUGAS</span></div></td></tr></table>
+                <table class="balances"><tr><td class="qty-cell"><div class="qty-box"><div class="caption">{{ $cage->jumlah_dus_sisa === null ? 'BERAT BERSIH (kg) · Tanpa dus' : 'QTY (DUS)' }}</div><div class="qty-value">{{ $cage->jumlah_dus_sisa === null ? number_format($cage->net_kg, 2) : $cage->jumlah_dus_sisa }}</div><div class="write-space"></div></div></td><td><div class="net"><span class="caption">BERAT BERSIH</span><br><strong>{{ number_format($cage->net_kg, 2) }} kg</strong><div class="caption">TARE {{ number_format($cage->tare_kg, 2) }} kg</div></div><div class="initials"><span class="caption">PARAF PETUGAS</span></div></td></tr></table>
                 <footer class="brand">{{ config('print.company.name') }}</footer>
             </article>
         @endfor

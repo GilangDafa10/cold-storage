@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../../resources/js/inbound-work.js', import.meta.url), 'utf8').replace(/^import .*;\n/, '');
-function fixture({valid=true, fonts=Promise.resolve(), throws=false}={}) {
+const shared = readFileSync(new URL('../../resources/js/label-print.js', import.meta.url), 'utf8').replace('export function', 'function');
+function fixture({valid=true, fonts=Promise.resolve(), throws=false, entry='inbound-work'}={}) {
+    const source = shared + '\n' + readFileSync(new URL('../../resources/js/'+entry+'.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
     const status={textContent:''}, frames=[], timers=new Map(), events=new Map();let cls, next=0, prints=0;
     const context={HTMLElement:class{addEventListener(){}},AbortController,URL,
         location:{href:'https://wms.test/admin/inbound-work',origin:'https://wms.test'},
@@ -14,7 +15,7 @@ function fixture({valid=true, fonts=Promise.resolve(), throws=false}={}) {
         document:{createElement(){const f={setAttribute(){},remove(){this.removed=true;},contentDocument:{getElementById(){return valid?{}:null;},fonts:{ready:fonts}},contentWindow:{focus(){},addEventListener(n,cb){f[n]=cb;},print(){if(throws)throw Error('unavailable');prints++;}}};frames.push(f);return f;}},
     };
     vm.runInNewContext(source,context);
-    const host=new cls();host.querySelector=s=>s==='[data-print-status]'?status:s==='[data-label-frame]'?{appendChild(){}}:{focus(){}};
+    const host=new cls();host.dataset={componentId:'page-1'};host.querySelector=s=>s==='[data-print-status]'?status:s==='[data-label-frame]'?{appendChild(){}}:{focus(){}};
     host.connectedCallback();
     return {host,status,frames,timers,events,prints:()=>prints,timeout(){const [id,fn]=[...timers][0];timers.delete(id);fn();}};
 }
@@ -53,4 +54,20 @@ test('unknown print outcome prompts checking printer rather than claiming succes
 });
 test('cross-origin and malformed targets are never printed',()=>{
     const f=fixture();f.host.printLabel('https://outside.test/label');f.host.printLabel('http://[');assert.equal(f.frames.length,0);
+});
+
+test('outbound confirmation prints its revision once and ignores events from another component',async()=>{
+    const f=fixture({entry:'outbound-label-print'}), emit=(revision,componentId='page-1')=>f.events.get('outbound-label-requested')({detail:{url:'/label/1?revision='+revision,componentId}});
+    emit(2,'page-2');assert.equal(f.frames.length,0);
+    emit(2);emit(2);emit(3);assert.equal(f.frames.length,1);
+    await f.frames[0].onload();assert.equal(f.prints(),1);f.frames[0].afterprint();
+    assert.equal(f.frames[1].src,'https://wms.test/label/1?revision=3');
+    await f.frames[1].onload();assert.equal(f.prints(),2);
+});
+test('outbound print failure keeps manual retry available without reweighing',async()=>{
+    const f=fixture({entry:'outbound-label-print',valid:false});
+    f.events.get('outbound-label-requested')({detail:{url:'/label/1?revision=2',componentId:'page-1'}});
+    await f.frames[0].onload();assert.equal(f.prints(),0);
+    assert.match(f.status.textContent,/tetap tersimpan.*Cetak ulang label/);
+    f.host.printLabel('/label/1');assert.equal(f.frames.length,2);
 });

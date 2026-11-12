@@ -13,6 +13,10 @@ class InboundCageLabelController extends Controller
     {
         abort_unless(auth()->user()?->is_active && (auth()->user()?->role?->canAccessBackOffice() ?? false), 403);
         $cage = Cage::withInboundWeight()->with(['cageAsset', 'product', 'customer', 'plannedLocation', 'location'])->findOrFail($cage->id);
+        if (request()->has('revision')) {
+            $revision = request()->query('revision');
+            abort_unless(is_string($revision) && $revision === (string) $cage->label_revision, 409, 'Label sudah diperbarui. Cetak ulang label terbaru.');
+        }
         $data = ['cage' => $cage, 'barcodeDataUri' => $barcode->toSvgDataUri($cage->labelBarcode()),
             'copies' => $cage->cageAsset->inboundLabelCopies(), 'paper' => config('print.inbound_label'),
             'destination' => $cage->location?->kode ?? $cage->planned_location_code ?? $cage->plannedLocation?->kode ?? 'Belum ditentukan'];

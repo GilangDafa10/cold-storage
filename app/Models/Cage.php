@@ -105,9 +105,12 @@ class Cage extends Model
         'stack_position',
     ];
 
+    protected $attributes = ['label_revision' => 1];
+
     protected function casts(): array
     {
         return [
+            'label_revision' => 'integer',
             'status' => CageStatus::class,
             'expiry_date' => 'date',
             'tgl_masuk' => 'date',

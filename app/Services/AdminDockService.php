@@ -72,8 +72,10 @@ class AdminDockService
                 }
             }
             $cage->update(['planned_location_id' => $destination?->id, 'planned_location_code' => $destination?->kode]);
+            $cage->increment('label_revision');
             ActivityLogger::record('outbound.timbang_admin', 'picks', $pick->id, ['gross_remaining' => $grossRemaining,
-                'expected_kg' => round($expected, 2), 'actual_kg' => round($actual, 2), 'reason' => $reason]);
+                'expected_kg' => round($expected, 2), 'actual_kg' => round($actual, 2), 'reason' => $reason,
+                'receipt_number' => $cage->receipt_number, 'label_revision' => $cage->label_revision]);
             ActivityLogger::record('outbound.kembali_kamar', 'cages', $cage->id, ['location_code' => $destination?->kode,
                 'source_location_code' => $sourceCode]);
 

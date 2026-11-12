@@ -51,6 +51,9 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
     #[Locked]
     public ?string $saveMessage = null;
 
+    #[Locked]
+    public ?array $lastLabel = null;
+
     private bool $renderSaveResult = false;
 
     private ?\Closure $stopFeedbackRenderingListener = null;
@@ -282,6 +285,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
 
     public function newOrder(): void
     {
+        $this->lastLabel = null;
         $this->renderSaveResult = true;
         $this->orderId = null;
         $this->dispatchToken = (string) Str::uuid();
@@ -384,9 +388,13 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                         ->helperText('Wajib minimal 5 karakter jika hasil menyimpang lebih dari 10% proporsi dus.'),
                 ];
             })->action(function (array $arguments, array $data, Action $action) {
-                $this->performAdminDock($action, fn () => app(AdminDockService::class)->weigh($this->actionPick($arguments), (float) $data['cartons'], (float) $data['gross_remaining'], $data['barcode'], $data['reason'] ?? null, auth()->user()));
+                $pick = $this->performAdminDock($action, fn () => app(AdminDockService::class)->weigh($this->actionPick($arguments), (float) $data['cartons'], (float) $data['gross_remaining'], $data['barcode'], $data['reason'] ?? null, auth()->user()));
+                $cage = $pick->cage;
+                $this->lastLabel = ['code' => $cage->cage_id, 'receipt_number' => $cage->receipt_number,
+                    'url' => route('inbound-cages.label', $cage), 'pdf_url' => route('inbound-cages.label', ['cage' => $cage, 'download' => 1])];
+                $this->dispatch('outbound-label-requested', url: route('inbound-cages.label', ['cage' => $cage, 'revision' => $cage->label_revision]), componentId: $this->getId());
                 Notification::make()->success()->title('Timbang tersimpan; sisa cage masuk antrean peletakan kembali')
-                    ->body('Barang keluar belum dikonfirmasi muat. Gunakan nomor order saat dimuat.')->send();
+                    ->body('Label sisa disiapkan untuk dicetak. Barang keluar belum dikonfirmasi muat; gunakan nomor order saat dimuat.')->send();
             });
     }
 
@@ -405,11 +413,11 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
             });
     }
 
-    private function performAdminDock(Action $action, \Closure $operation): void
+    private function performAdminDock(Action $action, \Closure $operation): Pick
     {
         abort_unless(static::canAccess(), 403);
         try {
-            $operation();
+            $result = $operation();
         } catch (ValidationException $error) {
             $prefix = $this->getMountedActionForm()->getStatePath().'.';
             throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(fn ($messages, $key) => [$prefix.$key => $messages])->all());
@@ -424,6 +432,8 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
             $action->halt();
         }
         unset($this->currentOrder);
+
+        return $result;
     }
 
     public function releasePdaAction(): Action
