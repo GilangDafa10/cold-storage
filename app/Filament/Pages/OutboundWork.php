@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\ManagesOrderSundries;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
@@ -29,6 +30,7 @@ use Livewire\Attributes\Locked;
 class OutboundWork extends Page implements Forms\Contracts\HasForms
 {
     use Forms\Concerns\InteractsWithForms;
+    use ManagesOrderSundries;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -134,7 +136,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
     #[Computed]
     public function currentOrder(): ?OutboundOrder
     {
-        return $this->orderId ? OutboundOrder::with(['customer', 'lines.product', 'picks.cage.cageAsset', 'picks.cage.location', 'picks.outboundLine.product', 'picks.latestIssue', 'picks.gateoutBy'])->find($this->orderId) : null;
+        return $this->orderId ? OutboundOrder::with(['sundryCharges', 'customer', 'lines.product', 'picks.cage.cageAsset', 'picks.cage.location', 'picks.outboundLine.product', 'picks.latestIssue', 'picks.gateoutBy'])->find($this->orderId) : null;
     }
 
     public function getSubheading(): ?string

@@ -24,6 +24,17 @@ class OutboundOrder extends Model
 
     protected static function booted(): void
     {
+        static::updating(function (OutboundOrder $order): void {
+            if ($order->isDirty('customer_id') && $order->sundryCharges()->exists()) {
+                throw ValidationException::withMessages(['customer_id' => 'Pelanggan terkunci karena order memiliki riwayat Sundries.']);
+            }
+        });
+        static::deleting(function (OutboundOrder $order): void {
+            if ($order->sundryCharges()->exists()) {
+                throw ValidationException::withMessages(['sundries' => 'Order memiliki riwayat Sundries dan tidak dapat dihapus. Batalkan biaya yang belum ditagih melalui order.']);
+            }
+        });
+
         static::creating(function (OutboundOrder $order) {
             if (empty($order->no)) {
                 $order->no = static::nextOrderNumber();
@@ -90,6 +101,11 @@ class OutboundOrder extends Model
             'plugin_jam' => 'decimal:2',
             'overtime_jam' => 'decimal:2',
         ];
+    }
+
+    public function sundryCharges(): HasMany
+    {
+        return $this->hasMany(SundryCharge::class, 'outbound_id');
     }
 
     public function customer(): BelongsTo

@@ -42,6 +42,7 @@
         @endif
         <p data-scan-status role="alert" wire:ignore hidden></p>
         <p data-print-status role="status" wire:ignore></p>
+        @include('filament.order-sundries')
         <form wire:submit="save" class="wms-inbound-work-form" novalidate>
             <div class="wms-intake-fields">{{ $this->form }}</div>
             @include('filament.inbound.label-preview')

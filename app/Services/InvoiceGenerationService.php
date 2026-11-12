@@ -13,6 +13,7 @@ use App\Models\PricingType;
 use App\Models\RateCard;
 use App\Models\Setting;
 use App\Models\StockMovement;
+use App\Models\SundryCharge;
 use App\Services\Billing\BillingBlocked;
 use App\Services\Billing\BillingCalculator;
 use App\Services\Billing\BillingInputFactory;
@@ -93,6 +94,7 @@ class InvoiceGenerationService
                 'picks.cage.product', 'picks.cage.cageAsset', 'picks.cage.location',
                 'picks.cage.stockMovements',
             ])->get()->groupBy('customer_id'),
+            'sundries' => SundryCharge::whereIn('customer_id', $customerIds)->whereNull('cancelled_at')->get()->groupBy('customer_id'),
             'invoices' => Invoice::whereIn('customer_id', $customerIds)->get()->groupBy('customer_id'),
         ];
     }
@@ -289,6 +291,7 @@ class InvoiceGenerationService
             $this->customerData('cages', $customer)->min('tgl_masuk'),
             $this->customerData('inbound', $customer)->min('tanggal'),
             $this->customerData('outbound', $customer)->min('tanggal'),
+            $this->customerData('sundries', $customer)->min('occurred_on'),
         ])->filter()->map(fn ($t) => Carbon::parse($t))->min();
 
         return $tanggal ? Invoice::billingMonthFor($tanggal) : null;
@@ -469,6 +472,24 @@ class InvoiceGenerationService
             $this->rateCards->filter(fn (RateCard $rc) => $rc->pricingType->billing_basis === PricingType::BASIS_TRANSACTION),
             Invoice::tanggalTerbitFor($month)
         ));
+
+        foreach ($this->customerData('sundries', $customer) as $charge) {
+            if ($charge->invoice_line_id || $charge->occurred_on->greaterThan(Invoice::tanggalTerbitFor($month))) {
+                continue;
+            }
+            $order = $charge->inbound_id
+                ? $this->customerData('inbound', $customer)->firstWhere('id', $charge->inbound_id)
+                : $this->customerData('outbound', $customer)->firstWhere('id', $charge->outbound_id);
+            $lines->push([
+                'deskripsi' => 'Sundries: '.$charge->description.' — '.$order?->no,
+                'qty' => $charge->quantity, 'satuan' => $charge->unit,
+                'tarif' => $charge->rate, 'jumlah' => $charge->amount,
+                'sundry_charge_id' => $charge->id,
+                'struct' => ['ledger_key' => 'sundries:'.$charge->id, 'jenis_baris' => 'sundries',
+                    'pricing_type_id' => $charge->pricing_type_id, 'basis' => 'transaction',
+                    'tanggal' => $charge->occurred_on, 'referensi' => $order?->no],
+            ]);
+        }
 
         // hanya yang BELUM ada di ledger (baris yang sudah ditagih di invoice mana pun dilewati)
         $keys = $lines->pluck('struct.ledger_key')->filter()->all();
@@ -780,6 +801,9 @@ class InvoiceGenerationService
                 }
 
                 $ditambahkan++;
+                if (isset($lineData['sundry_charge_id'])) {
+                    SundryCharge::whereKey($lineData['sundry_charge_id'])->update(['invoice_line_id' => $line->id]);
+                }
 
                 if (isset($lineData['billing_period'])) {
                     BillingPeriod::create([

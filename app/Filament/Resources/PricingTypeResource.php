@@ -47,7 +47,7 @@ class PricingTypeResource extends Resource
     /** @return array<string, string> */
     public static function unitOptions(): array
     {
-        return ['Pallet' => 'Pallet', 'KG' => 'KG', 'Hour' => 'Hour'];
+        return ['Pallet' => 'Pallet', 'KG' => 'KG', 'Hour' => 'Hour', 'Item' => 'Item', 'Kejadian' => 'Kejadian'];
     }
 
     public static function form(Form $form): Form
@@ -68,6 +68,11 @@ class PricingTypeResource extends Resource
                         // ditampilkan supaya form Ubah tidak kosong.
                         Forms\Components\Select::make('unit')
                             ->label('Unit')
+                            ->rules([fn (Forms\Get $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
+                                if ($get('trigger') === 'sundries' && ! in_array($value, ['Item', 'KG', 'Kejadian'], true)) {
+                                    $fail('Satuan Sundries harus Item, KG, atau Kejadian.');
+                                }
+                            }])
                             ->options(fn (?PricingType $record) => self::unitOptions()
                                 + ($record && $record->unit && ! isset(self::unitOptions()[$record->unit]) ? [$record->unit => $record->unit] : []))
                             ->required(),
@@ -92,8 +97,10 @@ class PricingTypeResource extends Resource
                                 'outbound' => 'Outbound (per cage berbeda pada Outbound Order)',
                                 'plug_in' => 'Plug In (per jam pada order)',
                                 'overtime' => 'Overtime (per jam pada order)',
+                                'sundries' => 'Sundries (dipilih pada order)',
                             ])
                             ->visible(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
+                            ->live()->afterStateUpdated(fn ($state, Forms\Set $set) => $state === 'sundries' ? $set('qty_basis', 'flat') : null)
                             ->required(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
                             ->helperText('Menentukan kejadian yang ditagih. Tarif diisi per customer di Master Tarif; tarif 0 tetap menghasilkan baris.'),
                         Forms\Components\Select::make('qty_basis')
@@ -132,8 +139,7 @@ class PricingTypeResource extends Resource
                     ->label('Nama')
                     ->searchable()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('unit')
-                    ->label('Unit'),
+                Tables\Columns\TextColumn::make('unit')->label('Unit'),
                 Tables\Columns\TextColumn::make('billing_basis')
                     ->label('Basis Hitung')
                     ->formatStateUsing(fn (string $state) => self::billingBasisOptions()[$state] ?? $state)
@@ -143,7 +149,7 @@ class PricingTypeResource extends Resource
                     ->counts('rateCards'),
                 Tables\Columns\TextColumn::make('trigger')->label('Pemicu Transaksi')->placeholder('—')
                     ->formatStateUsing(fn (string $state) => match ($state) {
-                        'inbound' => 'Inbound', 'outbound' => 'Outbound', 'plug_in' => 'Plug In', 'overtime' => 'Overtime', default => $state,
+                        'inbound' => 'Inbound', 'outbound' => 'Outbound', 'plug_in' => 'Plug In', 'overtime' => 'Overtime', 'sundries' => 'Sundries', default => $state,
                     }),
                 Tables\Columns\TextColumn::make('qty_basis')->label('Basis Kuantitas')->placeholder('—')
                     ->formatStateUsing(fn (string $state) => self::qtyBasisOptions()[$state] ?? $state),

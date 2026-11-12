@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class InboundOrder extends Model
 {
@@ -18,6 +19,17 @@ class InboundOrder extends Model
 
     protected static function booted(): void
     {
+        static::updating(function (InboundOrder $order): void {
+            if ($order->isDirty('customer_id') && $order->sundryCharges()->exists()) {
+                throw ValidationException::withMessages(['customer_id' => 'Pelanggan terkunci karena order memiliki riwayat Sundries.']);
+            }
+        });
+        static::deleting(function (InboundOrder $order): void {
+            if ($order->sundryCharges()->exists()) {
+                throw ValidationException::withMessages(['sundries' => 'Order memiliki riwayat Sundries dan tidak dapat dihapus. Batalkan biaya yang belum ditagih melalui order.']);
+            }
+        });
+
         static::creating(function (InboundOrder $order) {
             if (empty($order->no)) {
                 $order->no = static::nextOrderNumber();
@@ -104,6 +116,11 @@ class InboundOrder extends Model
         }
 
         return null;
+    }
+
+    public function sundryCharges(): HasMany
+    {
+        return $this->hasMany(SundryCharge::class, 'inbound_id');
     }
 
     public function customer(): BelongsTo

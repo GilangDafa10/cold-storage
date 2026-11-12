@@ -20,7 +20,7 @@ class PricingType extends Model
     /** Billing C6: basis biaya transaksi + pemicunya. */
     public const BASIS_TRANSACTION = 'transaction';
 
-    public const TRIGGERS = ['inbound', 'outbound', 'plug_in', 'overtime'];
+    public const TRIGGERS = ['inbound', 'outbound', 'plug_in', 'overtime', 'sundries'];
 
     protected $fillable = [
         'nama',

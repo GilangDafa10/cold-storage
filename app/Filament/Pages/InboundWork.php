@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\ManagesOrderSundries;
 use App\Filament\Resources\CageResource;
 use App\Filament\Support\InboundCageForm;
 use App\Models\Cage;
@@ -35,6 +36,8 @@ use Livewire\Attributes\Locked;
 
 class InboundWork extends Page implements Forms\Contracts\HasForms
 {
+    use ManagesOrderSundries;
+
     #[Locked]
     public ?string $acceptedCageCode = null;
 
@@ -118,7 +121,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 $this->orderId = null;
             }
             $this->form->fill($draft['data'] ?? ['stock_status' => 'Normal']);
-            if ($order = $this->orderId ? InboundOrder::find($this->orderId) : null) {
+            if ($order = $this->orderId ? InboundOrder::with('sundryCharges')->find($this->orderId) : null) {
                 foreach (['customer_id', 'supplier', 'container_no', 'truck_plate', 'customer_delivery_note_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $field) {
                     $this->data[$field] = $order->$field;
                 }
@@ -567,7 +570,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     #[Computed]
     public function currentOrder(): ?InboundOrder
     {
-        return $this->orderId ? InboundOrder::find($this->orderId) : null;
+        return $this->orderId ? InboundOrder::with('sundryCharges')->find($this->orderId) : null;
     }
 
     #[Computed]

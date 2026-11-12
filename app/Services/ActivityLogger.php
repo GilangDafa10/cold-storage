@@ -64,6 +64,8 @@ class ActivityLogger
     public static function label(string $aksi): string
     {
         return match ($aksi) {
+            'sundries.add' => 'Tambah Sundries pada Order',
+            'sundries.cancel' => 'Batalkan Sundries pada Order',
             'cage_asset.tare' => 'Ubah Tare Individual Cage / Palet',
             'cage_asset.owner' => 'Ubah Pemilik Cage / Palet',
             'inbound.palet_tanpa_tag' => 'Buat Nomor Palet Tanpa Tag',

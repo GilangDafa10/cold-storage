@@ -17,6 +17,7 @@
             </section>
         @endif
         <p data-print-status role="status" wire:ignore hidden></p>
+        @include('filament.order-sundries')
         <form wire:submit="save" class="wms-dispatch-layout" novalidate>
             <div class="wms-dispatch-fields">
                 {{ $this->form }}

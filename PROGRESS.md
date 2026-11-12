@@ -9,6 +9,20 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Sundries pada order dan invoice — 12 November 2026
+
+- [x] Jenis Tarif transaksi memiliki pemicu Sundries dan satuan Item/KG/Kejadian.
+  Tarif tetap memakai master per pelanggan tanpa produk. Admin/Supervisor dapat
+  menambah Sundries ke Inbound/Outbound yang sudah tersimpan: item, kuantitas dan
+  tanggal layanan; nama/satuan/harga disimpan sebagai snapshot. Retry memakai
+  token yang sama tidak membuat biaya ganda. Pembatalan hanya sebelum ditagih.
+- [x] Sundries masuk pratinjau dan invoice bulanan melalui ledger unik per biaya.
+  Generate ulang tidak menduplikasi tagihan; invoice Terbit/Lunas tetap utuh dan
+  biaya terlambat masuk bulan berikutnya. Tinjauan bulanan memeriksa biaya baru
+  sebelum menerbitkan. Riwayat Sundries mencegah perubahan customer/hapus order.
+- [x] Pengujian SundryBillingTest dan regresi invoice bulanan terkait lulus.
+  Migrasi Sundries sudah diterapkan; tidak ada tarif atau biaya contoh di server.
+
 ## Log, ringkasan tugas Home dan filter transaksi — 2 November 2026
 
 - [x] Nama aksi pengguna/hapus transaksi/contoh lokasi diperjelas. Logger
