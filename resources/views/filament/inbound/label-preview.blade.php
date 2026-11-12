@@ -7,7 +7,7 @@
     }">
         <div class="wms-intake-label-destination"><small>Lokasi tujuan</small><strong>{{ $preview['location'] ?? 'Belum dipilih' }}</strong></div>
         <p class="wms-intake-label-customer">{{ $preview['customer'] ?? 'Pilih customer' }}</p>
-        @if($preview['barcode'])<img class="wms-intake-barcode" src="{{ $preview['barcode'] }}" alt="Barcode {{ $preview['cage'] }}">@else<div class="wms-intake-barcode-placeholder">Barcode muncul setelah cage dikenali</div>@endif
+        @if($preview['barcode'])<img class="wms-intake-barcode" src="{{ $preview['barcode'] }}" alt="Barcode {{ $preview['cage'] }}">@else<div class="wms-intake-barcode-placeholder">{{ $preview['untagged'] ? 'Barcode dibuat setelah palet disimpan' : 'Barcode muncul setelah cage dikenali' }}</div>@endif
         <h3 class="wms-intake-label-cage">{{ $preview['cage'] ?? 'Scan kode cage' }}</h3>
         <p>{{ $preview['product'] ?? 'Pilih SKU / produk' }}</p>
         <dl>
@@ -20,7 +20,7 @@
             <div><small>Berat bersih</small><strong x-text="net()">—</strong><div class="wms-intake-label-initials">Paraf petugas</div></div>
         </div>
         <p class="wms-intake-label-brand">{{ config('print.company.name') }}</p>
-        <p class="wms-intake-label-paper">100 × 150 mm · {{ \App\Models\Setting::inboundLabelCopies() }} label per cage</p>
+        <p class="wms-intake-label-paper">100 × 150 mm · {{ $preview['copies'] }} label per {{ $preview['untagged'] ? 'palet' : 'cage' }}</p>
     </div>
     <div class="wms-intake-submit">
         <x-filament::button type="submit" wire:loading.attr="disabled" icon="heroicon-o-printer" class="wms-intake-save-button">Simpan &amp; Cetak</x-filament::button>

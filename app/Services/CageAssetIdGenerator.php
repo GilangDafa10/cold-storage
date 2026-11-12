@@ -6,6 +6,7 @@ use App\Models\CageAsset;
 use App\Models\PalletType;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Revisi P0 Item 1 (2026-09-22, disetujui user, menggantikan CageIdGenerator
@@ -21,6 +22,25 @@ use Illuminate\Support\Facades\DB;
  */
 class CageAssetIdGenerator
 {
+    /** A durable, locked sequence prevents duplicate identities across customers and deletions. */
+    public function generateUntaggedPallet(PalletType $palletType, ?int $ownerCustomerId): CageAsset
+    {
+        return DB::transaction(function () use ($palletType, $ownerCustomerId): CageAsset {
+            $counter = DB::table('pallet_number_sequences')->where('id', 1)->lockForUpdate()->firstOrFail();
+            $number = (int) $counter->last_number;
+            do {
+                if (++$number > 999999) {
+                    throw ValidationException::withMessages(['untagged_pallet' => 'Nomor palet sudah mencapai P-999999. Hubungi Supervisor.']);
+                }
+                $code = 'P-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
+            } while (CageAsset::where('kode', $code)->orWhere('barcode', $code)->exists());
+            DB::table('pallet_number_sequences')->where('id', 1)->update(['last_number' => $number]);
+
+            return CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $palletType->id,
+                'owner_customer_id' => $ownerCustomerId, 'is_untagged_pallet' => true]);
+        });
+    }
+
     public function generate(PalletType $palletType): string
     {
         if (! $palletType->letter_prefix) {

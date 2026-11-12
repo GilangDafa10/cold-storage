@@ -10,13 +10,36 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class Cage extends Model
 {
     use HasFactory;
 
+    public function save(array $options = []): bool
+    {
+        if ($this->exists && ! $this->isDirty(['cage_asset_id', 'customer_id'])) {
+            return parent::save($options);
+        }
+
+        return DB::transaction(function () use ($options): bool {
+            // Serialize assignment with ownership edits, including callers outside the intake screen.
+            CageAsset::whereKey($this->cage_asset_id)->lockForUpdate()->first();
+
+            return parent::save($options);
+        });
+    }
+
     protected static function booted(): void
     {
+        static::saving(function (Cage $cage): void {
+            if (! $cage->exists || $cage->isDirty(['cage_asset_id', 'customer_id'])) {
+                $asset = CageAsset::find($cage->cage_asset_id);
+                if ($asset && ! $asset->allowsCustomer((int) $cage->customer_id)) {
+                    throw ValidationException::withMessages(['cage_asset_id' => 'Aset milik '.$asset->ownerLabel().' tidak boleh dipakai untuk barang customer lain.']);
+                }
+            }
+        });
         // Billing C2b: `tgl_keluar` = tanggal cage KELUAR dari gudang, dipakai
         // penagihan (sewa berhenti). Keputusan user: saat GATE-OUT. Satu titik
         // untuk semua jalur yang membuat cage OUT (gate-out, dan pick terakhir

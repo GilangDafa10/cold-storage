@@ -35,7 +35,7 @@ class ListCageAssets extends MasterDataListRecords
                 ->label('Generate')->authorize(fn (): bool => CageAssetResource::canCreate())
                 ->color('info')
                 ->modalHeading('Generate cage asset massal')
-                ->modalDescription('Buat cage fisik baru berdasarkan jenis palet. Kode dan barcode dibuat otomatis; label tersedia setelah proses selesai.')
+                ->modalDescription('Buat aset milik Kent berdasarkan jenis palet. Kode dan barcode dibuat otomatis; aset customer didaftarkan melalui + Cage.')
                 ->modalSubmitActionLabel('Generate cage asset')
                 ->modalWidth('2xl')
                 ->stickyModalHeader()
@@ -84,11 +84,7 @@ class ListCageAssets extends MasterDataListRecords
                 ->stickyModalFooter()
                 ->importer(CageAssetImporter::class),
             Actions\CreateAction::make()->label('+ Cage')->modalHeading('Tambah Cage Asset')
-                ->mutateFormDataUsing(function (array $data): array {
-                    $kode = app(CageAssetIdGenerator::class)->generate(PalletType::findOrFail($data['pallet_type_id']));
-
-                    return [...$data, 'kode' => $kode, 'barcode' => $kode];
-                }),
+                ->mutateFormDataUsing(fn (array $data): array => CageAssetResource::prepareNewAssetData($data)),
         ];
     }
 }

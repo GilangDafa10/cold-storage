@@ -100,6 +100,7 @@
 </head>
 <body>
     @foreach ($assets as $asset)
+        @for ($copy = 1; $copy <= ($asset->is_untagged_pallet ? 2 : 1); $copy++)
         <div class="page">
             <div class="brand">{{ \Illuminate\Support\Str::limit(config('print.company.name'), 30) }}</div>
 
@@ -118,6 +119,7 @@
                 Tare: <span class="value">{{ number_format((float) $asset->palletType->tare_kg, 2) }} kg</span>
             </div>
         </div>
+        @endfor
     @endforeach
 </body>
 </html>

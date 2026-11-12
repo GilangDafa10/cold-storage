@@ -8,7 +8,9 @@ use App\Models\Cage;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
+use App\Models\PalletType;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Rules\ContainerNumber;
 use App\Services\BarcodeService;
 use App\Services\CageLookupService;
@@ -370,6 +372,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         }
 
         return [
+            $fields['untagged_pallet']->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id'))),
+            $fields['untagged_pallet_type_id'],
+            $fields['untagged_owner'],
             $fields['cage_asset_kode']->label('Barcode cage'),
             Forms\Components\Grid::make(['default' => 1, 'sm' => 12])
                 ->extraAttributes(['class' => 'wms-intake-weight-equation'])
@@ -381,7 +386,8 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                         ->afterStateUpdated(fn () => $this->refreshRackSuggestion())
                         ->columnSpan(['default' => 1, 'sm' => 3])
                         ->helperText('Terisi otomatis dari palet.')
-                        ->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id')) || blank($get('cage_asset_kode')))
+                        ->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id'))
+                            || ($get('untagged_pallet') ? blank($get('untagged_pallet_type_id')) : blank($get('cage_asset_kode'))))
                         ->extraInputAttributes(['wire:loading.attr' => 'readonly', 'wire:target' => 'data.cage_asset_kode']),
                     $fields['net_kg_preview']->label('Berat bersih')
                         ->columnSpan(['default' => 1, 'sm' => 4])
@@ -445,19 +451,23 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     #[Computed]
     public function labelPreview(): array
     {
-        $asset = filled($this->data['cage_asset_kode'] ?? null)
+        $untagged = (bool) ($this->data['untagged_pallet'] ?? false);
+        $asset = ! $untagged && filled($this->data['cage_asset_kode'] ?? null)
             ? app(CageLookupService::class)->findAsset(trim($this->data['cage_asset_kode'])) : null;
         $customer = Customer::find($this->data['customer_id'] ?? null);
         $product = Product::find($this->data['product_id'] ?? null);
         $location = Location::find($this->data['planned_location_id'] ?? null);
-        $tare = filled($this->data['tare_kg'] ?? null) ? (float) $this->data['tare_kg'] : ($asset ? (float) $asset->palletType?->tare_kg : null);
+        $pallet = $untagged ? PalletType::find($this->data['untagged_pallet_type_id'] ?? null) : $asset?->palletType;
+        $tare = filled($this->data['tare_kg'] ?? null) ? (float) $this->data['tare_kg'] : ($pallet ? (float) $pallet->tare_kg : null);
         $expiry = (string) ($this->data['expiry_date'] ?? '');
         $expiryDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiry);
 
         return [
             'customer' => $customer?->nama,
             'product' => $product && $product->customer_id === $customer?->id ? ($product->is_temporary ? 'BELUM DIKETAHUI' : $product->kode.' · '.$product->deskripsi) : null,
-            'cage' => $asset?->kode,
+            'cage' => $untagged ? 'Nomor dibuat saat simpan' : $asset?->kode,
+            'untagged' => $untagged,
+            'copies' => $untagged ? 2 : ($asset?->inboundLabelCopies() ?? Setting::inboundLabelCopies()),
             'tare' => $tare,
             'expiry' => $expiryDate && $expiryDate->format('Y-m-d') === $expiry ? $expiryDate->format('d/m/Y') : '—',
             'location' => $location?->kode,
@@ -580,6 +590,10 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no,
             'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam,
             'storage_plans' => $order->storage_plans ?? [],
+            'untagged_pallet' => $state['untagged_pallet'] ?? false,
+            'untagged_pallet_type_id' => $state['untagged_pallet_type_id'] ?? null,
+            'untagged_owner' => $state['untagged_owner'] ?? 'customer',
+            'tare_kg' => ($state['untagged_pallet'] ?? false) ? $cage->palletType?->tare_kg : null,
         ]);
         $this->suggestDestination();
         $this->updatedData();

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cage;
-use App\Models\Setting;
 use App\Services\BarcodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
@@ -15,7 +14,7 @@ class InboundCageLabelController extends Controller
         abort_unless(auth()->user()?->is_active && (auth()->user()?->role?->canAccessBackOffice() ?? false), 403);
         $cage = Cage::withInboundWeight()->with(['cageAsset', 'product', 'customer', 'plannedLocation', 'location'])->findOrFail($cage->id);
         $data = ['cage' => $cage, 'barcodeDataUri' => $barcode->toSvgDataUri($cage->barcode),
-            'copies' => Setting::inboundLabelCopies(), 'paper' => config('print.inbound_label'),
+            'copies' => $cage->cageAsset->inboundLabelCopies(), 'paper' => config('print.inbound_label'),
             'destination' => $cage->location?->kode ?? $cage->planned_location_code ?? $cage->plannedLocation?->kode ?? 'Belum ditentukan'];
         if (request()->boolean('download')) {
             return Pdf::loadView('inbound.cage-label', $data)

@@ -6,11 +6,13 @@ use App\CageStatus;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\InboundOrder;
+use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CreateInboundCage
@@ -28,6 +30,10 @@ class CreateInboundCage
         $data['lot_no'] = filled($data['lot_no'] ?? null) ? trim($data['lot_no'])
             : $order->defaultLot();
         Validator::make($data, [
+            'untagged_pallet' => ['sometimes', 'boolean'],
+            'untagged_pallet_type_id' => [Rule::requiredIf((bool) ($data['untagged_pallet'] ?? false)), 'nullable', 'integer', 'exists:pallet_types,id'],
+            'untagged_owner' => ['sometimes', 'nullable', 'in:customer,kent'],
+            'cage_asset_kode' => ($data['untagged_pallet'] ?? false) ? ['prohibited'] : ['required', 'string'],
             'jumlah_dus' => ['nullable', 'integer', 'min:1'],
             'gross_kg' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
             'tare_kg' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
@@ -60,15 +66,17 @@ class CreateInboundCage
             ]);
         }
 
-        $asset = $this->cageLookup->findAsset((string) ($data['cage_asset_kode'] ?? ''));
+        $untagged = (bool) ($data['untagged_pallet'] ?? false);
+        $asset = $untagged ? null : $this->cageLookup->findAsset((string) ($data['cage_asset_kode'] ?? ''));
 
-        if (! $asset) {
+        if (! $untagged && ! $asset) {
             throw ValidationException::withMessages([
                 'cage_asset_kode' => 'Kode Cage tidak ditemukan di Master Data Cage Asset.',
             ]);
         }
 
-        $defaultTare = (float) $asset->palletType->tare_kg;
+        $palletType = $untagged ? PalletType::findOrFail($data['untagged_pallet_type_id']) : $asset->palletType;
+        $defaultTare = (float) $palletType->tare_kg;
         $tare = filled($data['tare_kg'] ?? null) ? (float) $data['tare_kg'] : $defaultTare;
         $tareOverridden = filled($data['tare_kg'] ?? null)
             && number_format($tare, 2, '.', '') !== number_format($defaultTare, 2, '.', '');
@@ -87,10 +95,12 @@ class CreateInboundCage
 
         $weightCheck = app(InboundWeightCheckService::class)->validate($product, $data['jumlah_dus'], $netKg, $data['weight_variance_reason'] ?? null);
 
-        return DB::transaction(function () use ($order, $product, $asset, $data, $tare, $tareOverridden, $reason, $netKg, $defaultTare, $weightCheck): Cage {
-            $lockedAsset = CageAsset::query()->whereKey($asset->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($order, $product, $asset, $untagged, $palletType, $data, $tare, $tareOverridden, $reason, $netKg, $defaultTare, $weightCheck): Cage {
+            $lockedAsset = $untagged
+                ? app(CageAssetIdGenerator::class)->generateUntaggedPallet($palletType, ($data['untagged_owner'] ?? 'customer') === 'kent' ? null : (int) $order->customer_id)
+                : CageAsset::query()->whereKey($asset->id)->lockForUpdate()->firstOrFail();
 
-            if ($message = $this->cageLookup->canBeFilled($lockedAsset)) {
+            if ($message = $this->cageLookup->canBeFilled($lockedAsset, (int) $order->customer_id)) {
                 throw ValidationException::withMessages([
                     'cage_asset_kode' => $message.' Scan cage lain yang kosong dan berkondisi Baik.',
                 ]);
@@ -130,6 +140,11 @@ class CreateInboundCage
 
             $order->syncStatusFromCages();
             ActivityLogger::record('inbound.buat_cage', 'cages', $cage->id);
+            if ($untagged) {
+                ActivityLogger::record('inbound.palet_tanpa_tag', 'cage_assets', $lockedAsset->id, [
+                    'cage_code' => $lockedAsset->kode, 'owner_customer_id' => $lockedAsset->owner_customer_id, 'cage_id' => $cage->id,
+                ]);
+            }
             if ($weightCheck['outside']) {
                 ActivityLogger::record('inbound.selisih_berat', 'cages', $cage->id, [
                     'actual_kg_per_carton' => $weightCheck['actual'], 'reference_kg_per_carton' => $weightCheck['reference'],

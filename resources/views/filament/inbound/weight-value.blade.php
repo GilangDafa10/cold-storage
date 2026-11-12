@@ -5,7 +5,7 @@
         value() {
             const code = $wire.data.cage_asset_kode;
             const rawTare = $wire.data.tare_kg ?? ($el.dataset.defaultTare === '' ? null : $el.dataset.defaultTare);
-            if (!code || rawTare === null || rawTare === '') return '—';
+            if ((!code && !$wire.data.untagged_pallet) || rawTare === null || rawTare === '') return '—';
             const tare = Number(rawTare);
             const gross = Number($wire.data.gross_kg);
             const weight = @js($kind) === 'tare' ? tare : gross - tare;

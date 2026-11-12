@@ -76,8 +76,11 @@ class CageLookupService
      * `isAvailable()` sendiri TIDAK berubah (tetap = tidak punya isi aktif,
      * dipakai status Tersedia/Terisi & GateOut).
      */
-    public function canBeFilled(CageAsset $asset): ?string
+    public function canBeFilled(CageAsset $asset, ?int $customerId = null): ?string
     {
+        if ($customerId && ! $asset->allowsCustomer($customerId)) {
+            return "Cage/palet {$asset->kode} milik {$asset->ownerLabel()}; hanya boleh dipakai untuk barang customer tersebut.";
+        }
         if ($asset->kondisi !== CageAssetKondisi::BAIK) {
             return "Cage {$asset->kode} berkondisi {$asset->kondisi->label()} — tidak bisa dipakai untuk inbound baru. Ubah kondisinya di Master Data → Cage Asset bila sudah baik.";
         }

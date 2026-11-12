@@ -8,8 +8,10 @@ use App\Filament\Resources\CageAssetResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\CageAsset;
 use App\Models\PalletType;
+use App\Services\CageAssetIdGenerator;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -46,22 +48,41 @@ class CageAssetResource extends Resource
                     ->description('Jenis palet, kondisi fisik, dan nomor referensi aset.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
-                        // Kode & barcode SENGAJA tidak ada di form -- selalu
-                        // digenerate otomatis (CageAssetIdGenerator), tidak pernah
-                        // diketik manual (konsisten dengan Cage ID lama yang juga
-                        // tidak pernah diinput manual).
+                        Forms\Components\Select::make('owner_customer_id')
+                            ->label('Pemilik Cage / Palet')
+                            ->relationship('ownerCustomer', 'nama')
+                            ->placeholder('Kent')->selectablePlaceholder()
+                            ->searchable()->preload()->live()
+                            ->disabled(fn (?CageAsset $record): bool => $record?->hasActiveContents() ?? false)
+                            ->helperText('Kosong = Kent. Aset milik customer hanya boleh dipakai untuk barang customer tersebut.'),
+                        Forms\Components\TextInput::make('kode')
+                            ->label('Kode Tetap Cage / Palet')
+                            ->visible(fn (Get $get, ?CageAsset $record): bool => ! $record && filled($get('owner_customer_id')))
+                            ->required()->maxLength(255)->unique(ignoreRecord: true)
+                            ->regex('/^[\x20-\x7E]+$/')
+                            ->rules(self::fixedTagRules())
+                            ->helperText('Gunakan nomor tetap pada aset customer, misalnya MNP-0001.'),
+                        Forms\Components\TextInput::make('barcode')
+                            ->label('Barcode Tetap (opsional)')
+                            ->visible(fn (Get $get, ?CageAsset $record): bool => ! $record && filled($get('owner_customer_id')))
+                            ->maxLength(255)->unique(ignoreRecord: true)->regex('/^[\x20-\x7E]+$/')
+                            ->rules(self::fixedTagRules())
+                            ->helperText('Isi jika hasil scan berbeda dari kode tetap. Kosong = sama dengan kode.'),
+                        // Kent uses generated codes; customer assets retain their existing tags.
                         Forms\Components\Select::make('pallet_type_id')
                             ->label('Jenis Palet')
                             ->relationship('palletType', 'nama')
-                            ->getOptionLabelFromRecordUsing(fn (PalletType $pt) => $pt->letter_prefix
+                            ->getOptionLabelFromRecordUsing(fn (PalletType $pt, Get $get) => filled($get('owner_customer_id'))
+                                ? "{$pt->nama} (tare {$pt->tare_kg} kg)"
+                                : ($pt->letter_prefix
                                 ? "{$pt->nama} (kode: {$pt->letter_prefix}, tare {$pt->tare_kg} kg)"
                                 : "{$pt->nama} — BELUM ada kode huruf, isi dulu di Master Jenis Palet"
-                            )
-                            ->disableOptionWhen(fn ($value): bool => blank(PalletType::find($value)?->letter_prefix))
+                                ))
+                            ->disableOptionWhen(fn ($value, Get $get): bool => blank($get('owner_customer_id')) && blank(PalletType::find($value)?->letter_prefix))
                             ->searchable()
                             ->required()
                             ->disabledOn('edit')
-                            ->helperText('Kode huruf & tare ikut dari jenis palet ini. Tidak bisa diubah setelah aset dibuat.'),
+                            ->helperText('Tare mengikuti jenis palet. Kode Kent dibuat otomatis; aset customer memakai nomor tetapnya.'),
                         Forms\Components\Select::make('kondisi')
                             ->label('Kondisi')
                             ->options(CageAssetKondisi::options())
@@ -81,7 +102,7 @@ class CageAssetResource extends Resource
         return $table
             ->withoutRecordDrawer()
             ->actionsColumnLabel('Aksi')->actionsAlignment('center')
-            ->modifyQueryUsing(fn ($query) => $query->withExists(['cages as has_active_contents' => fn ($cages) => $cages->where('status', '!=', CageStatus::OUT->value)]))
+            ->modifyQueryUsing(fn ($query) => $query->with('ownerCustomer')->withExists(['cages as has_active_contents' => fn ($cages) => $cages->where('status', '!=', CageStatus::OUT->value)]))
             ->heading(null)
             ->emptyStateHeading('Tidak ada cage asset sesuai pilihan')
             ->emptyStateDescription('Coba ubah pencarian atau filter, atau tambahkan data baru melalui tombol + Cage.')
@@ -103,6 +124,8 @@ class CageAssetResource extends Resource
                     ->label('Jenis Palet')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('barcode')->label('Barcode')->fontFamily('mono'),
+                Tables\Columns\TextColumn::make('ownerCustomer.nama')->label('Pemilik Cage / Palet')
+                    ->placeholder('Kent')->searchable(),
                 Tables\Columns\TextColumn::make('nomor_lama')
                     ->label('Nomor Lama')
                     ->placeholder('—'),
@@ -123,6 +146,10 @@ class CageAssetResource extends Resource
                 Tables\Columns\TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
             ])
             ->filters([
+                Tables\Filters\TernaryFilter::make('customer_owned')->label('Kepemilikan')->placeholder('Semua pemilik')
+                    ->trueLabel('Milik customer')->falseLabel('Milik Kent')
+                    ->queries(true: fn ($query) => $query->whereNotNull('owner_customer_id'), false: fn ($query) => $query->whereNull('owner_customer_id')),
+                Tables\Filters\SelectFilter::make('owner_customer_id')->label('Customer Pemilik')->relationship('ownerCustomer', 'nama')->searchable()->preload(),
                 Tables\Filters\SelectFilter::make('kondisi')
                     ->label('Kondisi')
                     ->options(CageAssetKondisi::options()),
@@ -147,6 +174,29 @@ class CageAssetResource extends Resource
                     GuardedDelete::bulkAction(),
                 ]),
             ]);
+    }
+
+    public static function prepareNewAssetData(array $data): array
+    {
+        if (filled($data['owner_customer_id'] ?? null)) {
+            $data['kode'] = trim((string) ($data['kode'] ?? ''));
+            $data['barcode'] = filled($data['barcode'] ?? null) ? trim($data['barcode']) : $data['kode'];
+        } else {
+            $data['kode'] = app(CageAssetIdGenerator::class)->generate(PalletType::findOrFail($data['pallet_type_id']));
+            $data['barcode'] = $data['kode'];
+        }
+
+        return $data;
+    }
+
+    private static function fixedTagRules(): array
+    {
+        return [fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+            $tag = trim((string) $value);
+            if ($tag !== '' && CageAsset::where('kode', $tag)->orWhere('barcode', $tag)->exists()) {
+                $fail('Kode atau barcode sudah digunakan oleh aset lain.');
+            }
+        }];
     }
 
     public static function getPages(): array

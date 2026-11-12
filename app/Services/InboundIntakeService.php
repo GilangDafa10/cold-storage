@@ -30,6 +30,7 @@ class InboundIntakeService
             'plugin_jam' => ['nullable', 'numeric', 'min:0'],
             'overtime_jam' => ['nullable', 'numeric', 'min:0'],
             'storage_plans' => ['sometimes', 'array', 'max:100'],
+            'untagged_pallet' => ['sometimes', 'boolean'],
         ])->validate();
         $customerId = (int) $data['customer_id'];
         if (array_key_exists('storage_plans', $data)) {
@@ -41,6 +42,12 @@ class InboundIntakeService
         }
         if (array_key_exists('storage_plans', $data)) {
             $payload['storage_plans'] = $data['storage_plans'];
+        }
+        // Preserve the fingerprints of existing tagged-cage retries.
+        if ($data['untagged_pallet'] ?? false) {
+            foreach (['untagged_pallet', 'untagged_pallet_type_id', 'untagged_owner'] as $key) {
+                $payload[$key] = $data[$key] ?? ($key === 'untagged_owner' ? 'customer' : null);
+            }
         }
         $hash = hash('sha256', json_encode([$orderId, $payload], JSON_THROW_ON_ERROR));
 

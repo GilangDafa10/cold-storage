@@ -221,7 +221,7 @@ class Penimbangan extends Page implements HasForms
                         $component->getLivewire()->validateOnly($component->getStatePath());
                     })
                     // Revisi A3: aset Rusak/Perbaikan/terisi ditolak di form.
-                    ->rules([fn () => function (string $attribute, mixed $value, \Closure $fail) {
+                    ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get) {
                         $asset = $this->resolveCageAsset($value);
 
                         if (! $asset) {
@@ -230,7 +230,7 @@ class Penimbangan extends Page implements HasForms
                             return;
                         }
 
-                        if ($asset && ($pesan = app(CageLookupService::class)->canBeFilled($asset))) {
+                        if ($pesan = app(CageLookupService::class)->canBeFilled($asset, InboundOrder::find($get('inbound_id'))?->customer_id)) {
                             $fail($pesan);
                         }
                     }])
@@ -241,7 +241,7 @@ class Penimbangan extends Page implements HasForms
                             return $get('cage_asset_kode') ? 'Kode tidak ditemukan.' : 'Jenis palet & tare terisi otomatis dari aset yang discan.';
                         }
 
-                        if ($pesan = app(CageLookupService::class)->canBeFilled($asset)) {
+                        if ($pesan = app(CageLookupService::class)->canBeFilled($asset, InboundOrder::find($get('inbound_id'))?->customer_id)) {
                             return "⚠ {$pesan}";
                         }
 
@@ -441,7 +441,7 @@ class Penimbangan extends Page implements HasForms
 
                 // Cek ULANG di dalam transaksi setelah lock (kondisi/isi bisa
                 // berubah antara validasi form dan simpan).
-                if ($pesan = $lookup->canBeFilled($lockedAsset)) {
+                if ($pesan = $lookup->canBeFilled($lockedAsset, (int) $order->customer_id)) {
                     throw new \RuntimeException('CAGE_ASSET_TIDAK_BISA|'.$pesan);
                 }
 

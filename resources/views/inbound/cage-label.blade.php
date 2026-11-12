@@ -1,7 +1,7 @@
 @php
     $dense = mb_strlen($cage->customer->nama.$cage->product->deskripsi.$cage->lot_no) > 300;
     $paper ??= config('print.inbound_label');
-    $copies ??= \App\Models\Setting::inboundLabelCopies();
+    $copies ??= $cage->cageAsset->inboundLabelCopies();
     $destination ??= $cage->location?->kode ?? $cage->planned_location_code ?? $cage->plannedLocation?->kode ?? 'Belum ditentukan';
 @endphp
 <!DOCTYPE html>
