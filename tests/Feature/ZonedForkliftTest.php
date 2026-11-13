@@ -17,6 +17,7 @@ use App\Services\AdminDockService;
 use App\Services\FifoService;
 use App\Services\FloorLocationService;
 use App\Services\OutboundDispatchService;
+use App\Services\PdaDeviceService;
 use App\Services\PdaPickService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -134,12 +135,16 @@ class ZonedForkliftTest extends TestCase
     {
         $this->cage->update(['status' => CageStatus::PENDING, 'location_id' => null, 'planned_location_id' => $this->location->id, 'planned_location_code' => $this->location->kode]);
         $this->actingAs($this->room);
-        $page = Livewire::test(ScanPutaway::class)->assertSet('step', 'confirm');
+        $device = (string) Str::uuid();
+        app(PdaDeviceService::class)->run($this->room, $device, fn () => null);
+        $page = Livewire::test(ScanPutaway::class)->assertSet('step', 'cage')->call('claimNext')->assertSet('step', 'confirm');
         $this->assertSame($this->room->id, $this->cage->fresh()->putaway_user_id);
         $other = User::factory()->forkliftDriver()->create(['forklift_zone' => 'room']);
         $this->actingAs($other);
+        app(PdaDeviceService::class)->run($other, (string) Str::uuid(), fn () => null);
         Livewire::test(ScanPutaway::class)->call('selectCage', $this->cage->cage_id)->assertSet('status', 'error');
         $this->actingAs($this->room);
+        app(PdaDeviceService::class)->run($this->room, $device, fn () => null);
         $page->call('finishSuggested', $this->cage->cage_id);
         $this->assertSame(CageStatus::STORED, $this->cage->fresh()->status);
         $this->assertNull($this->cage->fresh()->putaway_claim_token);

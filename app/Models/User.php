@@ -65,6 +65,9 @@ class User extends Authenticatable implements FilamentUser
         'password',
         'pda_pin',
         'remember_token',
+        'pda_device_id',
+        'pda_device_bound_at',
+        'pda_binding_version',
     ];
 
     /**
@@ -82,6 +85,8 @@ class User extends Authenticatable implements FilamentUser
             'is_active' => 'boolean',
             'can_create_operational_master' => 'boolean',
             'last_activity_at' => 'datetime',
+            'pda_device_bound_at' => 'datetime',
+            'pda_binding_version' => 'integer',
         ];
     }
 

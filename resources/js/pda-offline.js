@@ -50,6 +50,19 @@ export function assertQueueOwner(events, userId, previousUserId) {
     if(events.some(item=>(item.user_id??previousUserId)!==userId)) throw new Error('Antrean milik akun sebelumnya masih ada. Login kembali dengan akun tersebut.');
 }
 
+export function assertPdaReplacementReady({online, active, events}) {
+    if(!online)throw new Error('Hubungkan PDA sebelum mengganti perangkat.');
+    if(active)throw new Error('Selesaikan atau batalkan tugas aktif sebelum mengganti PDA.');
+    if(events.length)throw new Error('Sinkronkan seluruh antrean sebelum mengganti PDA.');
+}
+
+export async function isLogoutQueueEmpty(readEvents) {
+    try {
+        const events=await readEvents();
+        return Array.isArray(events)&&events.length===0;
+    } catch { return false; }
+}
+
 export async function openStore() {
     return new Promise((resolve,reject) => {
         const request = indexedDB.open('kent-pda-v1',1);
@@ -158,6 +171,9 @@ async function start(root) {
             if(response.status===429) throw new Error('Terlalu banyak permintaan. Tunggu sebentar lalu coba kembali; antrean tetap tersimpan.');
             if(response.status>=500) throw new Error('Server sedang mengalami gangguan. Coba sinkronkan kembali; antrean tetap tersimpan.');
             const payload=await response.json();
+            if(payload.data?.device_conflict) {
+                csrf=payload.data.csrf_token||csrf;clock=null;connected=false;state();
+            }
             if(!response.ok||payload.status!=='success') throw new Error(payload.message||'Server belum menerima kiriman. Antrean tetap tersimpan.');
             connected=true;state();return payload.data;
         } catch(error) {
@@ -368,20 +384,32 @@ async function start(root) {
         if (!navigator.onLine) throw new Error('Hubungkan PDA untuk keluar dari akun.');
         // A different operator may be signed in while this device still has the
         // previous operator's queue. Logout must not require accepting that queue.
-        if (!csrf) csrf = (await api('snapshot')).csrf_token;
-        const result = await api('handover');
+        if (!csrf) {
+            try { csrf = (await api('snapshot')).csrf_token; } catch(error) { if(!csrf)throw error; }
+        }
+        const queueEmpty=await isLogoutQueueEmpty(()=>allEvents(db));
+        const result = await api('handover',{queue_empty:queueEmpty});
         // Keep the snapshot owner for legacy events without an explicit user_id.
         // The next login still validates queue ownership before sending anything.
         window.location.assign(result.login_url);
     }
     $('switch-operator').onclick=()=>run(logout);
+    if($('change-pda')) $('change-pda').onclick=()=>run(async()=>{
+        assertPdaReplacementReady({online:navigator.onLine,
+            active:!!(selected||reportSelected||putaway?.active()||root.querySelector('[data-pda-form-open="true"]')),
+            events:await allEvents(db)});
+        if(!window.confirm('Seluruh tugas dan antrean harus selesai. Lepaskan PDA ini agar akun dapat dipakai pada perangkat pengganti?'))return;
+        await refresh();
+        const result=await api('device-release',{queue_empty:true});
+        window.location.assign(result.login_url);
+    });
     $('room').onchange=renderMap;
     $('refresh').onclick=()=>run(async()=>{await refresh();notice('Peta dan pick list tersimpan di PDA.');});
     if ($('pd-map-refresh')) $('pd-map-refresh').onclick=$('refresh').onclick;
     $('sync').onclick=()=>run(sync);
     window.addEventListener('offline',()=>{connected=false;state();notice('Offline. Gunakan tugas yang sudah disiapkan; kiriman tetap tersimpan.');});
     window.addEventListener('online',()=>run(sync));
-    setInterval(()=>{try{$('clock').textContent=clock?'Jam server: '+clock.now().toLocaleTimeString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}):'Hubungkan untuk menyelaraskan jam';}catch(e){clock=null;state();notice(e.message,true);}},1000);
+    setInterval(()=>{try{$('clock').textContent=clock?'Jam server: '+clock.now().toLocaleTimeString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}):'Hubungkan untuk menyelaraskan jam';}catch(e){clock=null;state();notice(e.message,true);}putaway?.tick();},1000);
     await render();state();
     if('serviceWorker' in navigator) {
         try {

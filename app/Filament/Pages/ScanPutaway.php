@@ -10,6 +10,8 @@ use App\Models\Setting;
 use App\Services\CageLookupService;
 use App\Services\FloorLocationService;
 use App\Services\LocationSuggestionService;
+use App\Services\PdaDeviceService;
+use App\Services\PdaPutawayService;
 use App\Services\StockReservationService;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
@@ -64,12 +66,13 @@ class ScanPutaway extends Page
     public function mount(): void
     {
         if (auth()->user()?->forklift_zone === 'room') {
+            app(PdaDeviceService::class)->sessionDevice();
             $this->putawayToken = session('putaway_device_token');
             if (! $this->putawayToken) {
                 $this->putawayToken = (string) Str::uuid();
                 session(['putaway_device_token' => $this->putawayToken]);
             }
-            $this->claimNext();
+            // Opening the optional online picker must not claim another cage.
         }
     }
 
@@ -275,6 +278,7 @@ class ScanPutaway extends Page
         abort_unless(static::canAccess(), 403);
         if ($this->scannedCageId && $this->putawayToken) {
             Cage::whereKey($this->scannedCageId)->where('putaway_user_id', auth()->id())->where('putaway_claim_token', $this->putawayToken)
+                ->where('putaway_device_id', app(PdaDeviceService::class)->sessionDevice())
                 ->update(['putaway_user_id' => null, 'putaway_claim_token' => null, 'putaway_claimed_at' => null, 'putaway_device_id' => null, 'putaway_snapshot_hash' => null]);
         }
         $this->resetFlow();
@@ -321,17 +325,25 @@ class ScanPutaway extends Page
         }
 
         if (auth()->user()->forklift_zone === 'room') {
+            $device = app(PdaDeviceService::class)->sessionDevice();
             $this->putawayToken ??= session('putaway_device_token') ?: (string) Str::uuid();
             session(['putaway_device_token' => $this->putawayToken]);
-            $claimed = app(StockReservationService::class)->run($cage->customer_id, function () use ($cage) {
+            $claimed = app(StockReservationService::class)->run($cage->customer_id, function () use ($cage, $device) {
                 $locked = Cage::lockForUpdate()->findOrFail($cage->id);
                 if ($locked->status !== CageStatus::PENDING && ! ($locked->status === CageStatus::PARTIAL && $locked->return_pending_at)) {
                     return false;
                 }
-                if ($locked->putaway_claim_token && ($locked->putaway_claim_token !== $this->putawayToken || (int) $locked->putaway_user_id !== auth()->id())) {
+                if ($locked->putaway_claim_token && ($locked->putaway_device_id !== $device || (int) $locked->putaway_user_id !== auth()->id())) {
                     return false;
                 }
-                $locked->update(['putaway_user_id' => auth()->id(), 'putaway_claim_token' => $this->putawayToken, 'putaway_claimed_at' => now()]);
+                if ($locked->putaway_claim_token) {
+                    $this->putawayToken = $locked->putaway_claim_token;
+                } else {
+                    $locked->fill(['putaway_user_id' => auth()->id(), 'putaway_claim_token' => $this->putawayToken,
+                        'putaway_claimed_at' => now(), 'putaway_device_id' => $device]);
+                    $locked->putaway_snapshot_hash = app(PdaPutawayService::class)->fingerprint($locked);
+                    $locked->save();
+                }
 
                 return true;
             });

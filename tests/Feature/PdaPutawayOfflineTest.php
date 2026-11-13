@@ -12,6 +12,7 @@ use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\PutawayEvent;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\FloorLaneService;
 use App\Services\FloorLocationService;
@@ -71,6 +72,7 @@ class PdaPutawayOfflineTest extends TestCase
     {
         $this->followingRedirects()->get(route('pda.workspace'))->assertOk()
             ->assertSeeHtml('id="putaway-tasks"')->assertSeeHtml('id="putaway-form"')
+            ->assertSeeHtml('id="putaway-transit-warning"')
             ->assertSeeHtml('data-pane="putaway"')->assertDontSee('Offline customer')->assertDontSee('wire:snapshot', false);
         $this->get(route('pda.worker'))->assertOk()->assertDontSee('/menus/putaway', false);
     }
@@ -81,12 +83,29 @@ class PdaPutawayOfflineTest extends TestCase
         $this->assertTrue($claim['own']);
         $this->assertSame($claim['claim_token'], $this->claim()['claim_token']);
         $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertOk()->assertJsonPath('data.putaway_tasks.0.claim_token', $claim['claim_token']);
-        $this->getJson('/cold-storage/pda/api?device_id='.Str::uuid())->assertOk()
-            ->assertJsonPath('data.putaway_tasks.0.own', false)->assertJsonPath('data.putaway_tasks.0.claim_token', null)
-            ->assertJsonPath('data.putaway_tasks.0.claimed_by_name', $this->driver->name);
-        $this->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => (string) Str::uuid()])->assertUnprocessable();
+        $this->getJson('/cold-storage/pda/api?device_id='.Str::uuid())->assertConflict()
+            ->assertJsonPath('data.device_conflict', true)->assertJsonMissingPath('data.putaway_tasks');
+        $this->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => (string) Str::uuid()])->assertConflict();
         $this->actingAs(User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => 'room']))
             ->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => $this->device])->assertUnprocessable();
+    }
+
+    public function test_transit_warning_snapshot_uses_supervisor_limit_and_each_transit_start(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        Setting::current()->update(['transit_warning_minutes' => 45]);
+        $this->actingAs($this->driver);
+        $this->cage->update(['created_at' => now()->subHours(2)]);
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertOk()
+            ->assertJsonPath('data.transit_warning_minutes', 45)
+            ->assertJsonPath('data.putaway_tasks.0.transit_started_at', $this->cage->created_at->toISOString());
+
+        $returnedAt = now()->subMinutes(5);
+        $this->cage->update(['status' => CageStatus::PARTIAL, 'return_pending_at' => $returnedAt]);
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertOk()
+            ->assertJsonPath('data.putaway_tasks.0.returning', true)
+            ->assertJsonPath('data.putaway_tasks.0.transit_started_at', $returnedAt->toISOString());
+        $this->assertSame($returnedAt->toISOString(), $this->claim()['transit_started_at']);
     }
 
     public function test_delayed_sync_and_lost_receipt_retry_place_exactly_once(): void
@@ -154,7 +173,8 @@ class PdaPutawayOfflineTest extends TestCase
         $event = $this->event($this->claim());
         foreach ([['barcode' => 'WRONG'], ['location_code' => 'WRONG'], ['location_id' => 9999], ['device_id' => (string) Str::uuid()],
             ['claim_token' => (string) Str::uuid()], ['occurred_at' => now()->subMinute()->toISOString()], ['occurred_at' => now()->addMinute()->toISOString()]] as $change) {
-            $this->postJson('/cold-storage/pda/api/putaway-sync', array_replace($event, $change))->assertUnprocessable();
+            $response = $this->postJson('/cold-storage/pda/api/putaway-sync', array_replace($event, $change));
+            isset($change['device_id']) ? $response->assertConflict() : $response->assertUnprocessable();
         }
         $this->assertDatabaseCount('putaway_events', 0);
     }

@@ -83,6 +83,7 @@ class CageAssetResource extends Resource
                                 ))
                             ->disableOptionWhen(fn ($value, Get $get): bool => blank($get('owner_customer_id')) && blank(PalletType::find($value)?->assetCodePrefix()))
                             ->searchable()
+                            ->preload()
                             ->required()
                             ->disabledOn('edit')
                             ->helperText('Kode baru: C00001 untuk cage besi, P00001 untuk palet plastik. Nomor aset lama tetap berlaku.'),

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Location;
 use App\Models\Pick;
 use App\Models\PickIssue;
+use App\Models\Setting;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Support\Carbon;
@@ -26,6 +27,7 @@ class PdaPickService
             'timezone' => config('app.timezone'),
             'offline_window_minutes' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960)),
             'putaway_tasks' => app(PdaPutawayService::class)->tasks($user, $device),
+            'transit_warning_minutes' => Setting::transitWarningMinutes(),
             'tasks' => Pick::whereNull('gateout_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
                 ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'latestIssue', 'outboundOrder', 'pdaUser'])->orderBy('id')->get()
                 ->filter(fn (Pick $pick) => ! $pick->outboundOrder->zoned_workflow ? ! $pick->picked_at

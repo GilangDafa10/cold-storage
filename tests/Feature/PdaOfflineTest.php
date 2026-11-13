@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\RoomMap;
+use App\Filament\Pages\ScanGateOut;
 use App\Livewire\Pda\Move;
 use App\Livewire\Pda\Putaway;
 use App\Models\Cage;
@@ -19,8 +21,8 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\FifoService;
 use App\Services\PartialPickService;
+use App\Services\PdaDeviceService;
 use App\Services\PdaPickService;
-use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -56,6 +58,7 @@ class PdaOfflineTest extends TestCase
         $order = OutboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today(), 'status' => 'proses']);
         $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $product->id, 'qty_diminta' => 10, 'uom' => 'dus']);
         $this->pick = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 10]);
+        app(PdaDeviceService::class)->run($this->driver, $this->device, fn () => null);
     }
 
     public function test_online_menus_keep_private_livewire_content_out_of_offline_shell(): void
@@ -205,7 +208,7 @@ class PdaOfflineTest extends TestCase
     {
         $task = $this->claim();
         $this->assertSame($task['claim_token'], $this->claim()['claim_token']);
-        $this->postJson('/cold-storage/pda/api/claim', ['device_id' => (string) Str::uuid(), 'pick_id' => $this->pick->id])->assertStatus(422);
+        $this->postJson('/cold-storage/pda/api/claim', ['device_id' => (string) Str::uuid(), 'pick_id' => $this->pick->id])->assertConflict();
         $this->actingAs(User::factory()->create(['role' => 'forklift_driver']));
         $this->postJson('/cold-storage/pda/api/claim', ['device_id' => $this->device, 'pick_id' => $this->pick->id])->assertStatus(422);
         $this->assertSame($this->device, $this->pick->fresh()->pda_device_id);
@@ -218,7 +221,8 @@ class PdaOfflineTest extends TestCase
         $task = $this->claim();
         $this->assertSame($this->driver->name, $task['claimed_by_name']);
         $otherDevice = (string) Str::uuid();
-        foreach ([$this->driver, User::factory()->create(['role' => 'forklift_driver'])] as $operator) {
+        $this->getJson('/cold-storage/pda/api?device_id='.$otherDevice)->assertConflict()->assertJsonMissingPath('data.tasks');
+        foreach ([User::factory()->create(['role' => 'forklift_driver'])] as $operator) {
             $this->actingAs($operator);
             $response = $this->getJson('/cold-storage/pda/api?device_id='.$otherDevice)
                 ->assertOk()->assertJsonPath('data.tasks.0.claimed_by_name', $this->driver->name)
@@ -337,10 +341,10 @@ class PdaOfflineTest extends TestCase
         $this->followRedirects = false;
         foreach ([User::factory()->admin()->create(), User::factory()->supervisor()->create()] as $user) {
             $this->actingAs($user)->get(route('pda.workspace'))
-                ->assertRedirect(\App\Filament\Pages\RoomMap::getUrl(panel: 'admin'));
+                ->assertRedirect(RoomMap::getUrl(panel: 'admin'));
         }
         $this->actingAs(User::factory()->gateSecurity()->create())->get(route('pda.workspace'))
-            ->assertRedirect(\App\Filament\Pages\ScanGateOut::getUrl(panel: 'admin'));
+            ->assertRedirect(ScanGateOut::getUrl(panel: 'admin'));
         $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertForbidden();
     }
 

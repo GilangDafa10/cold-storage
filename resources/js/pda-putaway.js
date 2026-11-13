@@ -27,9 +27,23 @@ export function nextPutawayTask(tasks, events) {
 export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEvents, sync, refresh, notice, ui, setClock}) {
     const list = root.querySelector('#putaway-tasks'), formHost = root.querySelector('#putaway-form');
     let selected = null, autoPaused = false, scheduled = false;
+    let warningEvents = [];
     const attempted = new Set();
     const el = (tag,text,cls) => {const n=document.createElement(tag);n.textContent=text??'';if(cls)n.className=cls;return n;};
     const button = (text,handler,cls='pd-primary') => {const b=el('button',text,cls);b.type='button';b.onclick=()=>run(handler);return b;};
+    function updateTransitWarning() {
+        const warning = root.querySelector('#putaway-transit-warning');
+        if (!warning) return;
+        const {snapshot,clock} = getState(), minutes = Number(snapshot?.transit_warning_minutes);
+        let now;
+        try { now = clock?.now().getTime(); } catch { /* Wait for server clock synchronization. */ }
+        const queued = new Set(warningEvents.filter(item=>item.event.kind==='putaway').map(item=>item.cage_id));
+        const overdue = snapshot?.forklift_zone !== 'dock' && Number.isFinite(now) && minutes > 0
+            && (snapshot?.putaway_tasks||[]).some(task=>!queued.has(task.id)
+                && Date.parse(task.transit_started_at) < now - minutes * 60000);
+        warning.textContent = overdue ? `Ada cage menunggu lebih dari ${minutes} menit. Periksa kondisi fisik dan dahulukan antrean terlama.` : '';
+        warning.hidden = !overdue;
+    }
     function close(pause = true) {
         selected=null;autoPaused=pause;formHost.replaceChildren();formHost.removeAttribute('data-pda-form-open');list.hidden=false;ui.finish('putaway');
     }
@@ -92,12 +106,15 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
     }
     return {
         active:()=>!!selected,
+        tick:updateTransitWarning,
         paneChanged(name,previous) {
             if(name!=='putaway'||previous===name)return;
             autoPaused=false;attempted.clear();
             if(!getState().busy)void run(async()=>{});
         },
         render(snapshot,events) {
+            warningEvents=events;
+            updateTransitWarning();
             const state=getState();
             root.querySelectorAll('.pd-nav [data-putaway-room]').forEach(node=>{node.hidden=snapshot?.forklift_zone==='dock';});
             if(selected) {

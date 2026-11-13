@@ -64,6 +64,8 @@ class ActivityLogger
     public static function label(string $aksi): string
     {
         return match ($aksi) {
+            'pda.device_bound' => 'Hubungkan PDA Aktif Operator',
+            'pda.device_released' => 'Lepaskan PDA Aktif Operator',
             'sundries.add' => 'Tambah Sundries pada Order',
             'sundries.cancel' => 'Batalkan Sundries pada Order',
             'customer.speed_suggested' => 'Hitung Saran Kecepatan Keluar Pelanggan',

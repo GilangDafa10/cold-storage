@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ServerClock, makeEvent} from '../../resources/js/pda-offline.js';
+import {assertPdaReplacementReady} from '../../resources/js/pda-offline.js';
+import {isLogoutQueueEmpty} from '../../resources/js/pda-offline.js';
+
+test('logout releases a PDA only after the local queue is confirmed empty and never alters saved events',async()=>{
+ assert.equal(await isLogoutQueueEmpty(async()=>[]),true);
+ const events=[{event_id:'saved-result',user_id:1,event:{kind:'putaway'},error:'Waiting for receipt'}];
+ const before=JSON.stringify(events);
+ assert.equal(await isLogoutQueueEmpty(async()=>events),false);
+ assert.equal(JSON.stringify(events),before);
+ assert.equal(await isLogoutQueueEmpty(async()=>{throw new Error('Storage unavailable');}),false);
+ assert.equal(await isLogoutQueueEmpty(async()=>undefined),false);
+});
+
+test('device replacement requires connection, no open task and a fully synchronized local queue',()=>{
+ const clear={online:true,active:false,events:[]};
+ assert.doesNotThrow(()=>assertPdaReplacementReady(clear));
+ assert.throws(()=>assertPdaReplacementReady({...clear,online:false}),/Hubungkan PDA/);
+ assert.throws(()=>assertPdaReplacementReady({...clear,active:true}),/tugas aktif/);
+ for(const kind of ['putaway','issue','pick']) {
+  const queued=[{event_id:'saved-result',event:{kind},error:'Receipt not received'}];
+  const before=JSON.stringify(queued);
+  assert.throws(()=>assertPdaReplacementReady({...clear,events:queued}),/Sinkronkan seluruh antrean/);
+  assert.equal(JSON.stringify(queued),before);
+ }
+});
 
 test('weight-only queue retains fractional kg and never invents cartons or requires reweigh',()=>{
  const task={id:41,own:true,claim_token:'claim',unit:'kg',planned:120.25,remaining:300,tare:20,net:300};

@@ -145,8 +145,8 @@ class PdaOperatorAndIssueTest extends TestCase
         $sessionId = session()->getId();
         $token = session()->token();
 
-        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id']])
-            ->assertOk()->assertJsonPath('data.login_url', route('cold-storage.login'));
+        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $event['device_id'], 'queue_empty' => true])
+            ->assertOk()->assertJsonPath('data.login_url', route('cold-storage.login'))->assertJsonPath('data.pda_retained', true);
         $this->assertGuest();
         $this->assertNotSame($sessionId, session()->getId());
         $this->assertNotSame($token, session()->token());

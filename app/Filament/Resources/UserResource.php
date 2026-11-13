@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\User;
+use App\Services\PdaDeviceService;
 use App\UserRole;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -136,6 +137,9 @@ class UserResource extends Resource
                     ->searchable(['name', 'email'])
                     ->width('240px')->extraCellAttributes(['style' => 'min-width: 210px']),
                 Tables\Columns\TextColumn::make('username')->label('Username')->searchable(),
+                Tables\Columns\TextColumn::make('pda_device_id')->label('PDA aktif')
+                    ->formatStateUsing(fn (?string $state): string => $state ? 'PDA '.substr($state, 0, 8) : 'Belum terhubung')
+                    ->placeholder('Belum terhubung'),
                 Tables\Columns\TextColumn::make('role')->label('Role')->badge()
                     ->formatStateUsing(fn (UserRole $state) => $state->label())
                     ->color(fn (UserRole $state): string => match ($state) {
@@ -157,6 +161,20 @@ class UserResource extends Resource
             ])
             ->actions([
                 Tables\Actions\ActionGroup::make([
+                    Tables\Actions\Action::make('releasePda')->label('Lepaskan PDA aktif')->icon('heroicon-o-device-phone-mobile')
+                        ->visible(fn (User $record): bool => $record->role === UserRole::FORKLIFT_DRIVER && filled($record->pda_device_id))
+                        ->authorize(fn (User $record): bool => static::canEdit($record))
+                        ->modalDescription('Pakai setelah operator berhenti dan seluruh hasil tersinkron. Tugas terkunci harus diselesaikan atau dilepas lebih dahulu. Perangkat lama wajib login kembali.')
+                        ->form([
+                            Forms\Components\Hidden::make('expected_device')->default(fn (User $record) => $record->pda_device_id)->required()->rules(['uuid']),
+                            Forms\Components\Textarea::make('reason')->label('Alasan ganti PDA')->required()->minLength(5)->maxLength(1000),
+                            Forms\Components\Checkbox::make('verified')->label('Operator berhenti dan tidak ada hasil offline yang tertunda.')->accepted(),
+                        ])
+                        ->action(function (User $record, array $data): void {
+                            Gate::authorize('update', $record);
+                            app(PdaDeviceService::class)->release($record, auth()->user(), $data['expected_device'], $data['reason']);
+                            Notification::make()->success()->title('PDA dilepas. Operator dapat login pada PDA pengganti.')->send();
+                        }),
                     Tables\Actions\Action::make('changePassword')->label('Ubah Password')->icon('heroicon-o-key')
                         ->authorize(fn (User $record): bool => static::canEdit($record))
                         ->modalHeading('Ubah Password')->modalDescription(fn (User $record): string => $record->name.' · @'.$record->username)

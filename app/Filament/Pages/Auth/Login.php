@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Auth;
 
 use App\Http\Controllers\RolePortalController;
 use App\Models\User;
+use App\Services\PdaDeviceService;
 use App\UserRole;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use Filament\Facades\Filament;
@@ -70,8 +71,15 @@ class Login extends BaseLogin
         if ((! $passwordMatches && ! $pinMatches) || ! $user?->canAccessPanel(Filament::getCurrentPanel())) {
             $this->throwFailureValidationException();
         }
+        try {
+            app(PdaDeviceService::class)->assertLoginAllowed($user, request()->cookie(PdaDeviceService::COOKIE));
+        } catch (ValidationException $error) {
+            throw ValidationException::withMessages(['data.username' => collect($error->errors())->flatten()->first()]);
+        }
         Filament::auth()->login($user, $data['remember'] ?? false);
         session()->regenerate();
+        session()->forget(['pda_device_id', 'putaway_device_token']);
+        session(['pda_binding_version' => (int) $user->pda_binding_version]);
         session()->put('url.intended', RolePortalController::destination($user->role));
         if ($user->role === UserRole::FORKLIFT_DRIVER) {
             config(['session.lifetime' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960))]);

@@ -8,6 +8,7 @@ use App\Http\Resources\PdaResource;
 use App\Models\Cage;
 use App\Models\Pick;
 use App\Services\CageLookupService;
+use App\Services\PdaDeviceService;
 use App\Services\PdaPickService;
 use App\Services\PdaPutawayService;
 use App\UserRole;
@@ -116,61 +117,84 @@ class PdaController extends Controller
             $service = app(PdaPickService::class);
             if ($action === 'handover') {
                 abort_unless($request->user()->role === UserRole::FORKLIFT_DRIVER, 403);
+                $request->validate(['queue_empty' => 'sometimes|boolean']);
+                $deviceState = app(PdaDeviceService::class)->logoutState($request->user(), $data['device_id'], $request->boolean('queue_empty'));
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
+                $message = $deviceState['retained']
+                    ? 'Anda sudah logout. Akun tetap terikat ke PDA asal. Gunakan PDA tersebut untuk melanjutkan, atau logout setelah tugas dan antreannya selesai agar dapat pindah perangkat.'
+                    : 'Anda sudah logout. Akun dapat digunakan pada PDA lain.';
+                $request->session()->flash('pda_logout_notice', $message);
 
-                return (new PdaResource(['login_url' => route('cold-storage.login')]))->response()->header('Cache-Control', 'no-store');
+                return (new PdaResource(['login_url' => route('cold-storage.login'), 'pda_released' => $deviceState['released'], 'pda_retained' => $deviceState['retained']]))->response()->header('Cache-Control', 'no-store');
             }
-            if ($action === 'snapshot') {
-                $result = $service->snapshot($request->user(), $data['device_id']);
-                $result['server_time'] = now()->toISOString();
-                $result['csrf_token'] = csrf_token();
-            } elseif ($action === 'scan-identity') {
-                $scan = $request->validate(['barcode' => 'required|string|max:255']);
-                $lookup = app(CageLookupService::class);
-                $lookup->assertReceiptOpen(trim($scan['barcode']));
-                $cage = $lookup->resolveActiveCage(trim($scan['barcode']));
-                if (! $cage) {
-                    throw ValidationException::withMessages(['barcode' => 'Kode tidak ditemukan pada stok aktif.']);
+
+            return app(PdaDeviceService::class)->run($request->user(), $data['device_id'], function () use ($request, $action, $data, $service) {
+                if ($action === 'device-release') {
+                    abort_unless($request->user()->role === UserRole::FORKLIFT_DRIVER, 403);
+                    $request->validate(['queue_empty' => 'required|accepted']);
+                    app(PdaDeviceService::class)->release($request->user(), $request->user(), $data['device_id'], 'Operator mengganti PDA setelah tugas dan antrean selesai.');
+                    Auth::guard('web')->logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+
+                    return (new PdaResource(['login_url' => route('cold-storage.login')]))->response()->header('Cache-Control', 'no-store');
                 }
-                $result = ['cage_id' => $cage->id, 'code' => $cage->cage_id, 'receipt_number' => $cage->receipt_number];
-            } elseif (in_array($action, ['putaway-claim', 'putaway-sync', 'putaway-cancel'], true)) {
-                $result = $this->putaway($request, $action);
-            } else {
-                $request->validate(['pick_id' => 'required|integer|min:1']);
-                $reportEvent = null;
-                if ($action === 'report') {
-                    $reportEvent = $request->validate([
-                        'pick_id' => 'required|integer|min:1', 'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
-                        'reason' => 'required|string|min:5|max:1000', 'occurred_at' => 'required|date',
-                    ]);
-                    // A lost receipt can be retried after an Admin regenerates the pick list.
-                    if ($receipt = $service->reportedReceipt($request->user(), $reportEvent)) {
-                        return (new PdaResource($receipt))->response()->header('Cache-Control', 'no-store');
+                if ($action === 'snapshot') {
+                    $result = $service->snapshot($request->user(), $data['device_id']);
+                    $result['server_time'] = now()->toISOString();
+                    $result['csrf_token'] = csrf_token();
+                } elseif ($action === 'scan-identity') {
+                    $scan = $request->validate(['barcode' => 'required|string|max:255']);
+                    $lookup = app(CageLookupService::class);
+                    $lookup->assertReceiptOpen(trim($scan['barcode']));
+                    $cage = $lookup->resolveActiveCage(trim($scan['barcode']));
+                    if (! $cage) {
+                        throw ValidationException::withMessages(['barcode' => 'Kode tidak ditemukan pada stok aktif.']);
                     }
+                    $result = ['cage_id' => $cage->id, 'code' => $cage->cage_id, 'receipt_number' => $cage->receipt_number];
+                } elseif (in_array($action, ['putaway-claim', 'putaway-sync', 'putaway-cancel'], true)) {
+                    $result = $this->putaway($request, $action);
+                } else {
+                    $request->validate(['pick_id' => 'required|integer|min:1']);
+                    $reportEvent = null;
+                    if ($action === 'report') {
+                        $reportEvent = $request->validate([
+                            'pick_id' => 'required|integer|min:1', 'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
+                            'reason' => 'required|string|min:5|max:1000', 'occurred_at' => 'required|date',
+                        ]);
+                        // A lost receipt can be retried after an Admin regenerates the pick list.
+                        if ($receipt = $service->reportedReceipt($request->user(), $reportEvent)) {
+                            return (new PdaResource($receipt))->response()->header('Cache-Control', 'no-store');
+                        }
+                    }
+                    $pick = Pick::findOrFail($request->integer('pick_id'));
+                    if ($pick->outboundOrder->dock_finalization && $request->user()->role !== UserRole::FORKLIFT_DRIVER && in_array($action, ['claim', 'report-claim', 'sync', 'report'], true)) {
+                        abort(403);
+                    }
+                    $result = match ($action) {
+                        'claim' => $service->claim($pick, $request->user(), $data['device_id']),
+                        'report-claim' => $service->claim($pick, $request->user(), $data['device_id'], true),
+                        'sync' => $service->synchronize($pick, $request->user(), $request->validate([
+                            'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
+                            'operation' => 'sometimes|in:dock_exit,room_prepare', 'barcode' => 'sometimes|string|max:255',
+                            'quantity' => 'required|numeric|min:0.01|decimal:0,2', 'unit' => 'sometimes|in:dus,kg', 'gross_remaining' => 'nullable|numeric|min:0',
+                            'occurred_at' => 'required|date',
+                        ])),
+                        'release' => $this->release($request, $pick, $service),
+                        'report' => $service->report($pick, $request->user(), $reportEvent),
+                        default => abort(404),
+                    };
                 }
-                $pick = Pick::findOrFail($request->integer('pick_id'));
-                if ($pick->outboundOrder->dock_finalization && $request->user()->role !== UserRole::FORKLIFT_DRIVER && in_array($action, ['claim', 'report-claim', 'sync', 'report'], true)) {
-                    abort(403);
-                }
-                $result = match ($action) {
-                    'claim' => $service->claim($pick, $request->user(), $data['device_id']),
-                    'report-claim' => $service->claim($pick, $request->user(), $data['device_id'], true),
-                    'sync' => $service->synchronize($pick, $request->user(), $request->validate([
-                        'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
-                        'operation' => 'sometimes|in:dock_exit,room_prepare', 'barcode' => 'sometimes|string|max:255',
-                        'quantity' => 'required|numeric|min:0.01|decimal:0,2', 'unit' => 'sometimes|in:dus,kg', 'gross_remaining' => 'nullable|numeric|min:0',
-                        'occurred_at' => 'required|date',
-                    ])),
-                    'release' => $this->release($request, $pick, $service),
-                    'report' => $service->report($pick, $request->user(), $reportEvent),
-                    default => abort(404),
-                };
+
+                return (new PdaResource($result))->response()->header('Cache-Control', 'no-store');
+            });
+        } catch (ValidationException $e) {
+            if (isset($e->errors()['pda_device'])) {
+                return $error(collect($e->errors())->flatten()->first(), 409, ['device_conflict' => true, 'csrf_token' => csrf_token()]);
             }
 
-            return (new PdaResource($result))->response()->header('Cache-Control', 'no-store');
-        } catch (ValidationException $e) {
             return $error(collect($e->errors())->flatten()->first(), 422, ['errors' => $e->errors()]);
         } catch (ModelNotFoundException $e) {
             return $error('Tugas sudah tidak tersedia. Hubungi Supervisor; antrean tetap tersimpan.', 409);

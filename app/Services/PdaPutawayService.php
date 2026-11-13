@@ -50,6 +50,7 @@ class PdaPutawayService
             'sku' => $cage->product?->kode, 'customer' => $cage->customer?->nama,
             'quantity' => $cage->jumlah_dus_sisa ?? (float) $cage->net_kg,
             'unit' => $cage->jumlah_dus_sisa === null ? 'kg' : 'dus', 'returning' => (bool) $cage->return_pending_at,
+            'transit_started_at' => ($cage->return_pending_at ?? $cage->created_at)?->toISOString(),
             'location_id' => $location?->id, 'location' => $location?->kode,
             'claimed' => (bool) $cage->putaway_claim_token, 'own' => (bool) $own,
             'claimed_by_name' => $cage->putaway_claim_token ? ($cage->putawayUser?->name ?? 'Operator tidak tersedia') : null,
@@ -201,7 +202,7 @@ class PdaPutawayService
         });
     }
 
-    private function fingerprint(Cage $cage): string
+    public function fingerprint(Cage $cage): string
     {
         return hash('sha256', json_encode([$cage->only(['cage_asset_id', 'customer_id', 'product_id', 'inbound_id', 'status', 'stock_status', 'jumlah_dus_sisa', 'net_kg', 'tare_kg', 'lot_no', 'expiry_date', 'location_id', 'stack_position', 'planned_location_id', 'planned_location_code', 'return_pending_at', 'in_transit_at']), $cage->barcode], JSON_THROW_ON_ERROR));
     }

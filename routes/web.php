@@ -9,6 +9,7 @@ use App\Http\Controllers\OutboundDeliveryNoteController;
 use App\Http\Controllers\PdaController;
 use App\Http\Controllers\RolePortalController;
 use App\Http\Controllers\SessionStatusController;
+use App\Http\Middleware\EnsurePdaDevice;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
 
@@ -27,10 +28,10 @@ Route::prefix('cold-storage/pda')->group(function () {
     Route::get('/password', [PdaController::class, 'passwordLogin'])->name('pda.password');
     Route::post('/login', [PdaController::class, 'authenticatePin'])->middleware('throttle:60,1')->name('pda.pin');
     Route::get('/workspace', [PdaController::class, 'workspace'])->name('pda.workspace');
-    Route::get('/menus/{menu}', [PdaController::class, 'menu'])->whereIn('menu', ['putaway', 'move'])->name('pda.menu');
+    Route::get('/menus/{menu}', [PdaController::class, 'menu'])->whereIn('menu', ['putaway', 'move'])->middleware(EnsurePdaDevice::class)->name('pda.menu');
     Route::get('/sw.js', [PdaController::class, 'worker'])->name('pda.worker');
     Route::get('/api', [PdaController::class, 'api'])->middleware('throttle:120,1');
-    Route::post('/api/{action}', [PdaController::class, 'api'])->whereIn('action', ['scan-identity', 'claim', 'report-claim', 'sync', 'release', 'report', 'handover', 'putaway-claim', 'putaway-sync', 'putaway-cancel'])->middleware('throttle:120,1');
+    Route::post('/api/{action}', [PdaController::class, 'api'])->whereIn('action', ['scan-identity', 'claim', 'report-claim', 'sync', 'release', 'report', 'handover', 'device-release', 'putaway-claim', 'putaway-sync', 'putaway-cancel'])->middleware('throttle:120,1');
 });
 
 Route::get('/', function () {

@@ -13,7 +13,9 @@ use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\PdaDeviceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -26,6 +28,7 @@ class PutawayPresentationTest extends TestCase
         parent::setUp();
 
         $this->actingAs(User::factory()->forkliftDriver()->create());
+        app(PdaDeviceService::class)->run(auth()->user(), (string) Str::uuid(), fn () => null);
     }
 
     private function fixture(): array

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\EnsurePdaDevice;
 use App\Http\Responses\Auth\LogoutResponse;
 use App\Models\Setting;
 use App\Session\PdaDatabaseSessionHandler;
@@ -69,6 +70,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Livewire::addPersistentMiddleware([EnsurePdaDevice::class]);
         // The app is reverse-proxied under a URL subpath (e.g. /cold-storage)
         // and nginx forwards the full, unstripped path through to this app, so
         // every route (including Filament's panel path) is registered with the

@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
+use App\Http\Middleware\EnsurePdaDevice;
 use App\Http\Middleware\RedirectRecordPagesToDrawers;
 use App\Http\Middleware\RolePortalEntry;
 use App\Http\Middleware\TrackUserActivity;
@@ -229,6 +230,6 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
                 RedirectRecordPagesToDrawers::class,
             ])
-            ->authMiddleware([TrackUserActivity::class], isPersistent: true);
+            ->authMiddleware([TrackUserActivity::class, EnsurePdaDevice::class], isPersistent: true);
     }
 }

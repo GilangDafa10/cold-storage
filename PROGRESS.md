@@ -9,6 +9,121 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Hasil E2E dan checkpoint commit — 13 November 2026
+
+- [x] Pengguna mengonfirmasi peringatan transit muncul, urutan antrean sesuai,
+  satu akun hanya memakai satu PDA aktif, dan logout setelah tugas selesai
+  memungkinkan login Darmo dari perangkat lain tanpa pelepasan Supervisor.
+- [x] B-0010 di laptop tetap tersimpan di Antrean setelah refresh offline.
+  Setelah online, server mencatat satu peletakan oleh Darmo ke 4-01-01
+  level 4, status STORED, berat bersih 34 kg dan kunci dilepas. Pengguna
+  mengonfirmasi Antrean kosong dan tugas tidak muncul lagi setelah refresh.
+- [x] Pengguna mengonfirmasi error modal SKU dibersihkan dengan data formulir
+  Inbound tetap terisi, pilihan Jenis Palet muncul, serta penambahan Cage
+  Asset mengembalikan tabel ke halaman pertama dengan aset baru di atas.
+- Tes timbang sebagian dan pengembalian sisa offline dilewati atas arahan
+  pengguna karena sudah lolos sebelumnya; bukan pengujian ulang pada sesi ini.
+- Checkpoint mencakup perbaikan tujuan SKU, peringatan transit, pengikatan
+  PDA dan logout bersih, dropdown Jenis Palet, migrasi serta tes terkait.
+  Push tidak diminta; direktori dokumentasi lama yang belum dilacak tidak
+  disertakan. Pengujian laporan stok tanpa batas tujuh hari belum dikonfirmasi.
+
+## Pilihan Jenis Palet pada Cage Asset — 13 November 2026
+
+- [x] Dropdown Jenis Palet memuat pilihan saat form dibuka, baik pemilik
+  dikosongkan (Kent) maupun dipilih. Pencarian dan aturan kelayakan jenis
+  tetap tersedia.
+- Validasi: AssetCodeFormatTest dan CageAssetOwnershipTest, 27 tes / 201
+  assertions lulus; pemeriksaan sintaks PHP lulus. Perubahan hanya form,
+  tanpa perubahan data atau migrasi. Pengguna mengonfirmasi dropdown dan
+  pengembalian tabel ke halaman pertama sudah benar.
+
+## Logout bersih otomatis melepas PDA — 13 November 2026
+
+- [x] Penyempurnaan sesuai arahan pemilik: satu akun hanya bekerja pada satu
+  PDA pada satu waktu. Logout dari PDA pemilik otomatis melepas pengikatan
+  jika antrean lokal terkonfirmasi kosong dan server tidak memiliki tugas
+  terkunci; operator dapat langsung login pada perangkat lain.
+- [x] Jika tugas/antrean masih ada, keadaan antrean tidak dapat dibaca,
+  klien lama tidak mengirim konfirmasi, atau logout berasal dari perangkat
+  lain/sesi lama, logout tetap berhasil dengan pengikatan dipertahankan.
+  Halaman login menjelaskan cara melanjutkan dari PDA asal. Tugas dan hasil
+  offline tidak dihapus, dipindahkan, atau dikonfirmasi otomatis.
+- [x] Pelepasan otomatis menggunakan lock user dan menaikkan versi pengikatan
+  agar sesi lama tidak mengambil kembali PDA. Ganti PDA manual tetap tersedia.
+- Validasi: PdaDeviceBinding/PdaOperatorAndIssue/RolePortal 52 tes / 434
+  assertions lulus; 24 kasus JS offline dan seluruh 14 suite frontend lulus.
+  Build, Pint dan diff check lulus. Aset PDA serta cache Blade diperbarui,
+  aset lama dipertahankan; tidak mengubah stok/kunci transaksi live atau
+  menambahkan migrasi. Pemeriksaan UI logout baru menunggu pengguna.
+  Belum commit/push.
+
+## Satu akun Forklift memakai satu PDA aktif — 13 November 2026
+
+- [x] Sesuai instruksi pemilik, satu akun Forklift terikat ke satu ID PDA.
+  Login password/PIN dari browser lain ditolak; API dan halaman online
+  memeriksa PDA serta versi pengikatan pada server. Pengikatan dan operasi
+  PDA diserialkan dengan lock user. Admin/Supervisor/Gate tidak diikat.
+- [x] Peletakan online memakai perangkat dan kunci tugas yang sama dengan
+  PDA. Membuka halaman pilihan lokasi tidak otomatis mengambil cage lain.
+  Kunci offline yang sudah disiapkan tetap dipertahankan saat membuka picker.
+- [x] Logout bersih otomatis melepas pengikatan sesuai penyempurnaan di atas;
+  jika masih ada pekerjaan, kunci/antrean tetap dipertahankan. Ganti PDA tersedia
+  pada Pengaturan operator; ditolak saat offline, form aktif, antrean lokal
+  belum tersinkron, atau masih ada tugas terkunci. Supervisor juga dapat
+  melepas PDA melalui Users setelah pemeriksaan. Pergantian menaikkan versi
+  pengikatan agar sesi lama tidak bisa mengambil kembali secara otomatis.
+- [x] Upgrade mempertahankan PDA pemegang tugas lama; konflik beberapa PDA
+  lama ditolak tanpa memindahkan kunci. Darmo diikat ke HP 1012ab69 pemegang
+  B-0009. Pemilik mengonfirmasi B-0010 belum diletakkan dan tidak ada hasil
+  antrean di laptop/HP; kunci sesi online lamanya dilepas melalui service.
+  Seluruh atribut B-0009/cage lain, ledger dan hasil peletakan diperiksa utuh;
+  B-0010 tetap PENDING 34 kg. Log pemulihan mencatat pelaku sistem.
+- Migrasi tambahan tiga kolom users sudah dijalankan secara terarah.
+  PdaDeviceBindingTest 11 tes lulus; regresi PdaOffline/PutawayPresentation/
+  PdaPutawayOffline/PdaOperatorAndIssue 58 tes lulus; ZonedForklift 10 tes
+  lulus. RolePortal, PdaSession dan FloorLocationWorkflow juga lolos pada
+  pemeriksaan terkait. Semua 14 suite frontend, build, Pint/diff check lulus.
+  Tiga entry manifest PDA serta cache route/Blade diperbarui; aset lama tetap.
+  Aset publik identik dengan build. Verifikasi UI pengguna masih menunggu.
+  Belum commit/push; master data client tidak diimpor.
+
+## Peringatan transit pada layar utama PDA — 13 November 2026
+
+- [x] Layar utama Peletakan Forklift menampilkan peringatan setelah batas
+  transit Supervisor terlewati, termasuk saat form tugas terbuka. Snapshot
+  menyertakan batas dan waktu awal transit; pengembalian sisa memakai waktu
+  return_pending_at, bukan waktu penerimaan awal.
+- [x] Peringatan mengikuti jam server terselaraskan, diperbarui saat offline,
+  dan mengabaikan hasil peletakan yang sudah tersimpan di antrean lokal.
+  Data cache lama tanpa waktu/batas tidak menghasilkan peringatan keliru.
+- Validasi: PdaPutawayOfflineTest 18 tes / 150 assertions, 8 kasus UI peletakan,
+  seluruh 14 suite frontend, build, Pint dan diff check lulus. Snapshot live
+  Darmo memuat batas 30 menit dan tiga cage terlambat. Aset publik identik
+  dengan build baru; tiga entry manifest PDA dan cache Blade diperbarui,
+  aset lama dipertahankan. Tidak ada perubahan transaksi, kunci atau setting.
+  Pemeriksaan visual ulang oleh pengguna masih menunggu. Belum commit/push.
+
+## Pelengkapan SKU memeriksa ulang tujuan — 13 November 2026
+
+- [x] Pelengkapan SKU kini memvalidasi zona dan tujuan memakai klasifikasi
+  produk yang dipilih. Cage PENDING diarahkan ke rekomendasi yang sesuai dalam
+  transaksi yang sama; tanpa tujuan valid, SKU dan reservasi lama tetap utuh.
+  Cage yang dikunci Forklift tidak diubah. Cage tersimpan tidak dipindahkan
+  otomatis; pelengkapan pada lokasi yang tidak sesuai ditolak.
+- [x] Jika tujuan berubah, notifikasi menampilkan tujuan baru dan tautan cetak
+  ulang label. Perubahan SKU/tujuan dicatat pada log aktivitas.
+- Koreksi data E2E: B-0008 (IN-261113-0002, R00000054) setelah dilengkapi
+  menjadi AYM-01 masih mereservasi 4-01-02. Service memeriksa ulang lalu mengubah
+  rencana ke 2-01-01, tanpa penempatan fisik atau perubahan berat/stok/ledger.
+  Seluruh atribut cage lain, termasuk kunci B-0014, diperiksa tetap sama;
+  validasi kamar tujuan B-0014 kini lolos. Pengguna perlu menyinkronkan ulang
+  hasil peletakan yang tertunda, serta mencetak ulang label B-0008 sebelum
+  peletakannya sendiri.
+- Validasi: TemporarySkuDestinationTest 8 tes, AdminRevisionTest dan
+  LocationPriorityTest 29 tes, PdaPutawayOfflineTest 17 tes lulus (54 tes).
+  Pint dan diff check lulus. Tidak ada migrasi/build frontend, commit atau push.
+
 ## Acuan master data terbaru — 12 November 2026
 
 - Sesuai instruksi pengguna, file master data sebelumnya digantikan oleh

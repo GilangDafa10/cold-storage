@@ -659,13 +659,21 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                     ->options(Product::where('customer_id', $cage->customer_id)->where('is_temporary', false)->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))];
             })->action(function (array $arguments, array $data) {
                 try {
-                    app(TemporarySkuService::class)->complete(Cage::findOrFail($arguments['cage'] ?? 0), (int) $data['product_id'], auth()->user());
+                    $context = Cage::findOrFail($arguments['cage'] ?? 0);
+                    $previousDestination = $context->planned_location_id;
+                    $completed = app(TemporarySkuService::class)->complete($context, (int) $data['product_id'], auth()->user());
                 } catch (ValidationException $error) {
                     $prefix = $this->getMountedActionForm()->getStatePath().'.';
                     throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(fn ($messages, $key) => [$prefix.$key => $messages])->all());
                 }
-                unset($this->incompleteSkuCages, $this->correctionCage);
-                Notification::make()->success()->title('SKU cage sudah dilengkapi')->send();
+                unset($this->incompleteSkuCages, $this->correctionCage, $this->lastCage, $this->currentOrder, $this->locationData);
+                $notification = Notification::make()->success()->title('SKU cage sudah dilengkapi');
+                if ($previousDestination !== $completed->planned_location_id) {
+                    $notification->body('Tujuan '.$completed->cage_id.' diperbarui ke '.$completed->planned_location_code.'. Cetak ulang label sebelum peletakan.')
+                        ->actions([\Filament\Notifications\Actions\Action::make('printCompletedSku')->label('Cetak ulang label')->button()
+                            ->url(route('inbound-cages.label', $completed), shouldOpenInNewTab: true)])->persistent();
+                }
+                $notification->send();
             });
     }
 
