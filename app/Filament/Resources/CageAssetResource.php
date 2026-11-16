@@ -95,11 +95,11 @@ class CageAssetResource extends Resource
                                 ? 'Hanya dapat diubah setelah aset kosong.'
                                 : 'Supervisor mengisi hasil timbang kosong. Kosong = mengikuti tare jenis palet.'),
                         Forms\Components\Select::make('kondisi')
-                            ->label('Kondisi')
+                            ->label('Kondisi Aset (Cage / Palet)')
                             ->options(CageAssetKondisi::options())
                             ->default(CageAssetKondisi::BAIK->value)
                             ->required()
-                            ->helperText('Hanya kondisi Baik yang bisa dipakai untuk inbound baru. Cage Rusak/Perbaikan yang sedang berisi tetap aman — isinya tidak terpengaruh.'),
+                            ->helperText('Rusak/Perbaikan memblokir inbound baru. Untuk menahan barang yang sudah ada, ubah Kondisi Stok menjadi Hold di Inbound → Kerja.'),
                         Forms\Components\TextInput::make('nomor_lama')
                             ->label('Nomor Lama (opsional)')
                             ->helperText('Referensi nomor cage dari Excel atau pencatatan manual sebelum memakai sistem ini.')
@@ -151,7 +151,7 @@ class CageAssetResource extends Resource
                     ->badge()
                     ->color(fn (string $state) => $state === 'Tersedia' ? 'success' : 'warning'),
                 Tables\Columns\TextColumn::make('kondisi')
-                    ->label('Kondisi')
+                    ->label('Kondisi Aset')
                     ->badge()
                     ->formatStateUsing(fn (CageAssetKondisi $state) => $state->label())
                     ->color(fn (CageAssetKondisi $state) => $state->color()),
@@ -166,7 +166,7 @@ class CageAssetResource extends Resource
                     ->queries(true: fn ($query) => $query->whereNotNull('owner_customer_id'), false: fn ($query) => $query->whereNull('owner_customer_id')),
                 Tables\Filters\SelectFilter::make('owner_customer_id')->label('Customer Pemilik')->relationship('ownerCustomer', 'nama')->searchable()->preload(),
                 Tables\Filters\SelectFilter::make('kondisi')
-                    ->label('Kondisi')
+                    ->label('Kondisi Aset')
                     ->options(CageAssetKondisi::options()),
                 Tables\Filters\SelectFilter::make('pallet_type_id')
                     ->label('Jenis Palet')

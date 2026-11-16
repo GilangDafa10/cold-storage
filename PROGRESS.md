@@ -9,6 +9,23 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Penjelasan kondisi aset dan stok Hold — 16 November 2026
+
+- [x] Master Cage Asset memakai label `Kondisi Aset (Cage / Palet)` pada
+  form serta `Kondisi Aset` pada kolom/filter. Keterangan menjelaskan
+  Rusak/Perbaikan memblokir inbound baru; menahan isi cage menggunakan
+  Kondisi Stok Hold di Inbound Kerja. Pernyataan lama bahwa isi cage
+  Rusak/Perbaikan "tetap aman" dihapus agar tidak menyesatkan.
+- [x] Form penerimaan serta koreksi memakai `Kondisi Stok (Barang)`,
+  pilihan `Hold — Ditahan` / `Damaged — Barang rusak`, dan keterangan
+  keduanya memblokir alokasi outbound. Nilai data, aturan kelayakan,
+  hak akses serta audit tetap mengikuti implementasi yang sudah ada.
+- Validasi: KondisiCageAssetTest, CageAssetResourceTest,
+  CageManagementTest dan AdminRevisionTest, 36 tes / 247 assertions
+  lulus; Pint/diff check lulus. Cache Blade diperbarui, tanpa migrasi,
+  perubahan data atau build frontend. Pengguna mengonfirmasi E2E sudah
+  selesai dan benar.
+
 ## Alur kerja terbaru: dua label dan batas SKU 24 jam — 16 November 2026
 
 - [x] Pengaturan server dan default instalasi baru menjadi 2 label thermal

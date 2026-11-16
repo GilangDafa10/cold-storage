@@ -386,7 +386,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 Forms\Components\Grid::make(1)->extraAttributes(['class' => 'wms-intake-goods-main'])->schema([
                     $fields['lot_no']->label('Nomor lot')->live(onBlur: true),
                     $fields['expiry_date']->label('Kedaluwarsa')->hint('Opsional'),
-                    $fields['stock_status']->label('Status stok'),
+                    $fields['stock_status']->label('Kondisi Stok (Barang)'),
                 ]),
                 $fields['pricing_type_id']->label('Jenis tarif'),
             ];

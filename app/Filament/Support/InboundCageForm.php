@@ -190,8 +190,9 @@ class InboundCageForm
                     TextInput::make('lot_no')->label('Nomor Lot')->maxLength(255)->helperText('Kosongkan untuk nomor kontainer, surat jalan customer, atau plat truk + tanggal.'),
                     DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa'),
                     Select::make('stock_status')
-                        ->label('Status Stok')
-                        ->options(['Normal' => 'Normal', 'Hold' => 'Hold', 'Damaged' => 'Damaged'])
+                        ->label('Kondisi Stok (Barang)')
+                        ->options(['Normal' => 'Normal', 'Hold' => 'Hold — Ditahan', 'Damaged' => 'Damaged — Barang rusak'])
+                        ->helperText('Hold dan Damaged memblokir alokasi outbound. Kondisi fisik cage/palet diatur di Master Data → Cage Asset.')
                         ->default('Normal')->required(),
                 ]),
         ];

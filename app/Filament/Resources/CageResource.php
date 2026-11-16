@@ -369,7 +369,10 @@ class CageResource extends Resource
             ->form([
                 TextInput::make('lot_no')->label('Nomor Lot')->required()->maxLength(255),
                 DatePicker::make('expiry_date')->label('Tanggal Kedaluwarsa')->native(),
-                Select::make('stock_status')->label('Kondisi Stok')->options(['Normal' => 'Normal', 'Hold' => 'Hold', 'Damaged' => 'Damaged'])->native()->required(),
+                Select::make('stock_status')->label('Kondisi Stok (Barang)')
+                    ->options(['Normal' => 'Normal', 'Hold' => 'Hold — Ditahan', 'Damaged' => 'Damaged — Barang rusak'])
+                    ->helperText('Hold dan Damaged memblokir alokasi outbound. Kondisi fisik cage/palet diatur di Master Data → Cage Asset.')
+                    ->native()->required(),
                 Hidden::make('revision')->required(),
                 ...($withReason ? [Textarea::make('reason')->label('Alasan koreksi')->required()->minLength(5)->maxLength(1000)] : []),
             ])
