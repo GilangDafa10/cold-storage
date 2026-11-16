@@ -174,7 +174,7 @@ class PartialLabelReprintTest extends TestCase
             ->assertSee('Cetak ulang 2')->assertSee('QTY (DUS)')->assertSee('TARE 20.00 kg')->assertSee('height:30mm', false);
         $pdf = $this->get(route('inbound-cages.label', ['cage' => $this->cage, 'download' => 1]))->assertOk()->getContent();
         file_put_contents('/tmp/kent-partial-long-label.pdf', $pdf);
-        $this->assertSame(1, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
+        $this->assertSame(2, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
     }
 
     public function test_migration_preserves_pending_pda_claim_and_its_fingerprint(): void

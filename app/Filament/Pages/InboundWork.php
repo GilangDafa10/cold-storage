@@ -645,8 +645,14 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     #[Computed]
     public function incompleteSkuCages()
     {
-        return Cage::whereHas('product', fn ($q) => $q->where('is_temporary', true))
-            ->whereIn('status', ['PENDING', 'STORED', 'PARTIAL'])->with(['cageAsset', 'customer'])->orderBy('id')->get();
+        return Cage::awaitingSkuCompletion()->with(['cageAsset', 'customer'])
+            ->orderBy('created_at')->orderBy('id')->get();
+    }
+
+    public function refreshIncompleteSkus(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        unset($this->incompleteSkuCages);
     }
 
     public function completeSkuAction(): Action

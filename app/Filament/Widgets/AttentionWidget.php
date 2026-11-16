@@ -58,9 +58,11 @@ class AttentionWidget extends Widget
     public function incompleteSkuSummary(): array
     {
         abort_unless(static::canView(), 403);
-        $query = Cage::whereHas('product', fn ($q) => $q->where('is_temporary', true))->whereIn('status', ['PENDING', 'STORED', 'PARTIAL']);
+        $query = Cage::awaitingSkuCompletion();
 
-        return ['total' => (clone $query)->count(), 'cages' => $query->with(['cageAsset', 'customer'])->orderBy('id')->limit(5)->get()];
+        return ['total' => (clone $query)->count(),
+            'overdue' => (clone $query)->where('created_at', '<=', now()->subHours(24))->count(),
+            'cages' => $query->with(['cageAsset', 'customer'])->orderBy('created_at')->orderBy('id')->limit(5)->get()];
     }
 
     #[Computed]

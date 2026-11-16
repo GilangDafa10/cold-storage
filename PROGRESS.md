@@ -9,6 +9,32 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Alur kerja terbaru: dua label dan batas SKU 24 jam — 16 November 2026
+
+- [x] Pengaturan server dan default instalasi baru menjadi 2 label thermal
+  per cage untuk dua sisi, termasuk cetak ulang. Pilihan Supervisor 1/2
+  tetap tersedia; palet tanpa tag tetap wajib 2 label. Migrasi terarah
+  `2026_11_16_102955_set_two_inbound_labels_as_default` sudah diterapkan.
+  Pemeriksaan database memastikan nilai efektif 2 dan seluruh pengaturan
+  lain identik; tidak mengubah stok, transaksi atau master client.
+- [x] Inbound Kerja dan Home menampilkan umur penerimaan, waktu penerimaan
+  WIB dan penanda merah `Lewat 24 jam` bagi SKU sementara. Umur dihitung
+  dari created_at penerimaan, bukan tanggal stok yang dapat dikoreksi.
+  Cage tertua didahulukan dan ringkasan menghitung seluruh cage terlambat,
+  termasuk yang tidak masuk lima baris Home. Peringatan diperbarui tiap
+  menit; polling Inbound mempertahankan isian form. Setelah SKU dilengkapi
+  atau stok tidak lagi aktif, item tidak masuk daftar. Tidak menambah Hold
+  otomatis atau mengubah jadwal pengingat harian yang sudah ada.
+- Validasi: seluruh 32 tes dalam SkuCompletionDeadlineTest,
+  InboundThermalLabelTest, PartialLabelReprintTest dan
+  YellowRevisionCompletionTest lulus pada pengujian terkait. Mencakup batas
+  tepat 24 jam, tanggal masuk mundur, polling tanpa mutasi stok, pembatasan
+  role, PDF dua halaman dan migrasi yang hanya mengubah jumlah label.
+  Pint, sintaks PHP, diff check dan cache Blade lulus. Tidak ada perubahan
+  JS/CSS sehingga build frontend tidak diperlukan. Database live saat
+  pemeriksaan tidak memiliki SKU sementara; tidak membuat contoh transaksi.
+  Pemeriksaan visual pengguna masih menunggu.
+
 ## Hasil E2E dan checkpoint commit — 13 November 2026
 
 - [x] Pengguna mengonfirmasi peringatan transit muncul, urutan antrean sesuai,

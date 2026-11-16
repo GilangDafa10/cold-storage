@@ -4,11 +4,16 @@
     <inbound-work class="wms-inbound-work" data-component-id="{{ $this->getId() }}" data-scan-form>
         <x-barcode-scan-input :presentation="true" />
         @if($this->incompleteSkuCages->isNotEmpty())
-            <section class="wms-outbound-notice" aria-label="SKU perlu dilengkapi">
+            <section class="wms-outbound-notice" aria-label="SKU perlu dilengkapi" wire:poll.60s="refreshIncompleteSkus">
                 <strong>{{ $this->incompleteSkuCages->count() }} cage belum diketahui SKU-nya</strong>
-                <p>Lengkapi SKU sebelum dialokasikan ke outbound.</p>
+                <p>Lengkapi SKU dalam 24 jam sejak penerimaan dan sebelum dialokasikan ke outbound.</p>
+                @php($overdueSkus = $this->incompleteSkuCages->filter(fn ($cage) => $cage->skuCompletionOverdue())->count())
+                @if($overdueSkus)
+                    <p><strong>{{ $overdueSkus }} cage lewat 24 jam.</strong></p>
+                @endif
                 @foreach($this->incompleteSkuCages->take(10) as $unknownCage)
                     <p>{{ $unknownCage->cage_id }} · {{ $unknownCage->customer?->nama }}
+                        @include('filament.partials.sku-completion-age', ['cage' => $unknownCage])
                         <x-filament::button type="button" size="sm" color="gray" wire:click="mountAction('completeSku', {cage: {{ $unknownCage->id }}})">Lengkapi SKU</x-filament::button>
                     </p>
                 @endforeach

@@ -162,7 +162,7 @@ class Setting extends Model
 
     public static function inboundLabelCopies(): int
     {
-        return max(1, min(2, (int) (static::forPrintConfig()?->copies_inbound_label ?? 1)));
+        return max(1, min(2, (int) (static::forPrintConfig()?->copies_inbound_label ?? 2)));
     }
 
     public static function containerValidationEnabled(): bool

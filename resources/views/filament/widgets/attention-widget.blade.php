@@ -5,9 +5,14 @@
     @if($incompleteSku['total'])
         <section class="wms-forklift-attention" aria-label="SKU perlu dilengkapi">
             <header><h2>{{ $incompleteSku['total'] }} cage belum diketahui SKU-nya</h2></header>
-            <p>Lengkapi SKU agar cage dapat dialokasikan ke outbound.</p>
+            <p>Lengkapi SKU dalam 24 jam sejak penerimaan agar cage dapat dialokasikan ke outbound.</p>
+            @if($incompleteSku['overdue'])
+                <p><strong>{{ $incompleteSku['overdue'] }} cage lewat 24 jam.</strong></p>
+            @endif
             <ul>@foreach($incompleteSku['cages'] as $unknownCage)
-                <li><a href="{{ \App\Filament\Pages\InboundWork::getUrl(['cage' => $unknownCage->id]) }}" wire:navigate>{{ $unknownCage->cage_id }} · {{ $unknownCage->customer?->nama }} → Lengkapi SKU</a></li>
+                <li><a href="{{ \App\Filament\Pages\InboundWork::getUrl(['cage' => $unknownCage->id]) }}" wire:navigate>{{ $unknownCage->cage_id }} · {{ $unknownCage->customer?->nama }}
+                    @include('filament.partials.sku-completion-age', ['cage' => $unknownCage])
+                    → Lengkapi SKU</a></li>
             @endforeach</ul>
         </section>
     @endif

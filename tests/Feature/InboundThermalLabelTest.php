@@ -24,7 +24,7 @@ class InboundThermalLabelTest extends StockAuditTestCase
             ->assertSee('size: 100mm 150mm', false)->assertSee('height:36mm', false)
             ->assertSeeInOrder(['LOKASI TUJUAN', $cage->location->kode, $this->customer->nama, 'Barcode penerimaan '.$cage->receipt_number, $cage->cage_id, $this->product->kode, 'LOT', $cage->lot_no, 'TANGGAL MASUK', $cage->tgl_masuk->format('d/m/Y'), 'KEDALUWARSA', $cage->expiry_date->format('d/m/Y'), 'QTY (DUS)', '80.00 kg', 'PARAF PETUGAS'])
             ->assertHeader('Cache-Control', 'no-store, private');
-        $this->assertSame(1, substr_count($response->getContent(), 'data-label-copy='));
+        $this->assertSame(2, substr_count($response->getContent(), 'data-label-copy='));
         $this->get(route('inbound-cages.label', ['cage' => $cage, 'preview' => 1]))->assertOk()->assertSee('content="378"', false)->assertSee('min-height:150mm', false);
     }
 
@@ -47,6 +47,7 @@ class InboundThermalLabelTest extends StockAuditTestCase
 
     public function test_long_customer_product_and_lot_fit_on_one_label_without_truncation(): void
     {
+        Setting::current()->update(['copies_inbound_label' => 1]);
         $name = str_repeat('Customer panjang ', 14);
         $description = str_repeat('Deskripsi produk ', 14);
         $lot = str_repeat('LOT-PANJANG-', 20);
@@ -57,6 +58,28 @@ class InboundThermalLabelTest extends StockAuditTestCase
         $pdf = $this->get(route('inbound-cages.label', ['cage' => $cage, 'download' => 1]))->assertOk()->getContent();
         file_put_contents('/tmp/kent-inbound-thermal-long-label.pdf', $pdf);
         $this->assertSame(1, $this->pages($pdf));
+    }
+
+    public function test_two_label_default_applies_to_new_settings_and_empty_configuration(): void
+    {
+        $this->assertSame(2, (int) Setting::current()->copies_inbound_label);
+        $this->assertSame(2, Setting::inboundLabelCopies());
+        Setting::current()->delete();
+        $this->assertSame(2, Setting::inboundLabelCopies());
+    }
+
+    public function test_label_default_upgrade_changes_only_the_copy_setting(): void
+    {
+        $setting = Setting::current();
+        $setting->update(['copies_inbound_label' => 1]);
+        $before = $setting->fresh()->getAttributes();
+        $stock = $this->stockSnapshot();
+        $migration = require database_path('migrations/2026_11_16_102955_set_two_inbound_labels_as_default.php');
+        $migration->up();
+        Setting::forgetPrintCache();
+        $this->assertSame(array_replace($before, ['copies_inbound_label' => 2]), $setting->fresh()->getAttributes());
+        $this->assertSame(2, Setting::inboundLabelCopies());
+        $this->assertSame($stock, $this->stockSnapshot());
     }
 
     public function test_two_copies_share_the_same_identity_and_current_balance_without_changing_stock(): void

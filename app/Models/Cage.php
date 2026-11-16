@@ -107,6 +107,23 @@ class Cage extends Model
 
     protected $attributes = ['label_revision' => 1];
 
+    public function scopeAwaitingSkuCompletion(Builder $query): void
+    {
+        $query->whereHas('product', fn (Builder $products) => $products->where('is_temporary', true))
+            ->whereIn('status', [CageStatus::PENDING, CageStatus::STORED, CageStatus::PARTIAL]);
+    }
+
+    /** Use the recorded receipt time, not the editable, date-only stock arrival. */
+    public function skuCompletionAgeMinutes(): ?int
+    {
+        return $this->created_at ? max(0, (int) $this->created_at->diffInMinutes(now(), false)) : null;
+    }
+
+    public function skuCompletionOverdue(): bool
+    {
+        return $this->created_at !== null && $this->created_at->lte(now()->subHours(24));
+    }
+
     protected function casts(): array
     {
         return [

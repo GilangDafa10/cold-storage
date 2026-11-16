@@ -196,7 +196,7 @@ class Pengaturan extends Page implements HasForms
                                     ->schema([
                                         Select::make('copies_inbound_label')->label('Label per cage')
                                             ->options([1 => '1 label', 2 => '2 label — untuk dua sisi cage'])->required()->rules(['integer', 'in:1,2'])
-                                            ->helperText('Berlaku saat Simpan & Cetak maupun cetak ulang. Palet tanpa tag selalu dicetak 2 label untuk dua sisi.'),
+                                            ->helperText('Bawaan 2 label untuk dua sisi cage. Berlaku saat Simpan & Cetak maupun cetak ulang. Palet tanpa tag selalu dicetak 2 label.'),
                                     ]),
 
                                 Section::make('Rangkap Dokumen')
