@@ -4,7 +4,7 @@ import { placeLabel, overlaps } from './room-map-labels';
 import { RoomMap2D } from './room-map-2d';
 import { searchMap } from './room-map-search';
 import { createCageGeometry, CAGE_STYLES } from './room-map-cage';
-import { PLAN, roomNumber, roomLabel, mapped, placeLocations, sameRoom, isBlockLocation, layoutLocations, roomBlueprint, locationGeometryLabel, cellKey } from './room-map-layout';
+import { PLAN, roomNumber, roomLabel, mapped, placeLocations, sameRoom, isBlockLocation, isRackLocation, locationLayout, roomMapLayout, visibleLayoutLocations, layoutLocations, roomBlueprint, locationGeometryLabel, cellKey } from './room-map-layout';
 
 const TONES = { empty: '#dce5ec', occupied: '#438566', full: '#d7a74d', blocked: '#b9565f' };
 const LEVEL_COLORS = ['#1674c8', '#c77510', '#8046c1', '#008a83', '#c43875', '#5465b6'];
@@ -63,8 +63,7 @@ class RoomMap extends HTMLElement {
         this.setMode(this.mode);
         const initial = this.locations.find(location => location.id === Number(this.dataset.initialLocation));
         if (initial) {
-            this.chooseLayout(isBlockLocation(initial) ? 'block' : 'legacy');
-            this.chooseRoom(initial.room);
+            this.chooseRoom(initial.room, { layout: locationLayout(initial) });
             this.selectLocation(initial);
             const cageId = Number(this.dataset.initialCage);
             if (cageId) this.selectCage(initial.cages?.some(cage => cage.id === cageId) ? cageId : null);
@@ -87,7 +86,7 @@ class RoomMap extends HTMLElement {
             const button = node('button'); button.type = 'button';
             const title = node('strong'); title.append(match.cage ? document.createTextNode(match.code) : locationCodeNode(match.code));
             const description = node('span', `${roomLabel(match.location.room)} · `);
-            if (match.cage) description.append(locationCodeNode(match.location.code), document.createTextNode(` · Level ${match.cage.level || '—'}`));
+            if (match.cage) description.append(locationCodeNode(match.location.code), document.createTextNode(isRackLocation(match.location) ? ` · Level rak ${match.location.rack_level}` : ` · Level ${match.cage.level || '—'}`));
             else description.append(document.createTextNode('Lokasi'));
             button.append(title, description);
             button.addEventListener('click', () => this.pickSearchResult(match));
@@ -104,8 +103,7 @@ class RoomMap extends HTMLElement {
         const location = this.locations.find(item => item.id === match.location.id);
         if (!location) { this.updateSearch(); return; }
         this.closeSearch();
-        this.chooseLayout(isBlockLocation(location) ? 'block' : 'legacy');
-        if (!sameRoom(this.selectedRoom, location.room)) this.chooseRoom(location.room);
+        this.chooseRoom(location.room, { layout: locationLayout(location) });
         this.selectLocation(location);
         this.q('[data-search-status]').textContent = `${match.code} dipilih di ${location.code}.`;
         if (match.cage) this.selectCage(match.cage.id);
@@ -164,14 +162,16 @@ class RoomMap extends HTMLElement {
         for (const room of PLAN) if (!values.some(value => roomNumber(value) === room.number)) values.push(`${room.number}K`);
         select.replaceChildren(new Option('Semua Kamar', ''), ...values.map(value => new Option(`${roomLabel(value)}${this.locations.some(l => l.room === value) ? '' : ' · belum ada data'}`, value)));
         if (!values.includes(this.selectedRoom)) this.selectedRoom = '';
-        this.q('[data-layout-picker]').hidden = !this.locations.some(location => !isBlockLocation(location));
+        this.q('[data-layout-picker]').hidden = !this.locations.some(location => locationLayout(location) === 'legacy');
         this.q('[data-layout-select]').value = this.layout;
         select.value = this.selectedRoom;
     }
 
     roomLocations() { return this.locations.filter(l => !this.selectedRoom || sameRoom(l.room, this.selectedRoom)); }
 
-    visibleLocations() { return layoutLocations(this.roomLocations(), this.layout); }
+    visibleLocations() { return visibleLayoutLocations(this.roomLocations(), this.layout); }
+
+    rackView() { return !!this.selectedRoom && roomMapLayout(this.roomLocations(), this.layout) === 'rack'; }
 
     chooseLayout(layout) {
         if (!['block', 'legacy'].includes(layout) || this.layout === layout) return;
@@ -182,8 +182,10 @@ class RoomMap extends HTMLElement {
         if (this.ready) this.buildScene(true, true);
     }
 
-    chooseRoom(value) {
+    chooseRoom(value, { layout } = {}) {
         this.selectedRoom = value;
+        if (layout) this.layout = layout === 'legacy' ? 'legacy' : 'block';
+        this.q('[data-layout-select]').value = this.layout;
         this.q('[data-room-select]').value = value;
         this.selectLocation(null);
         this.updateViews();
@@ -202,12 +204,12 @@ class RoomMap extends HTMLElement {
     updateViews() {
         const items = this.visibleLocations();
         const missing = items.filter(l => !mapped(l)).length;
-        const legacy = this.layout === 'block' ? this.roomLocations().filter(l => !isBlockLocation(l)).length : 0;
+        const legacy = this.layout === 'block' ? layoutLocations(this.roomLocations(), 'legacy').length : 0;
         const unknown = !this.selectedRoom && items.some(l => roomNumber(l.room) === null);
         const notice = this.q('[data-unmapped-note]');
         notice.hidden = !missing && !unknown && !legacy;
         notice.textContent = [legacy ? `${legacy} lokasi memakai format lama. Pilih “Lokasi lama” untuk melihat posisi dan isinya.` : '', missing ? `${missing} lokasi belum sesuai koordinat atau denah kamar yang tersedia.` : '', unknown ? 'Denah kamar ini belum tersedia. Lokasi lama dapat dilihat terpisah.' : ''].filter(Boolean).join(' ');
-        for (const legend of this.querySelectorAll('[data-block-legend]')) legend.hidden = this.layout !== 'block';
+        for (const legend of this.querySelectorAll('[data-block-legend]')) legend.hidden = this.layout !== 'block' || this.rackView();
         this.updateGrid();
         this.updateOverview();
     }
@@ -217,8 +219,9 @@ class RoomMap extends HTMLElement {
         const occupied = items.filter(l => l.count > 0).length;
         const total = this.q('[data-map-totals]');
         if (total) total.textContent = `${items.length} lokasi terdaftar · ${occupied} terisi`;
-        this.q('[data-layout-note]').textContent = this.layout === 'block'
-            ? 'Denah sesuai brief · petak garis putus-putus belum terdaftar. Arah panah menunjukkan nomor membesar.'
+        this.q('[data-layout-note]').textContent = this.rackView()
+            ? 'Posisi rak · kolom dan level mengikuti data lokasi. Jarak serta ukuran rak bersifat skematis.'
+            : this.layout === 'block' ? 'Denah baru · blok dan rak mengikuti data lokasi. Petak garis putus-putus belum terdaftar. Ukuran rak bersifat skematis.'
             : 'Lokasi lama · posisi mengikuti baris dan kolom yang tersimpan.';
 
     }
@@ -230,7 +233,7 @@ class RoomMap extends HTMLElement {
     selectLocation(location, { focus = true } = {}) {
         if (focus) this.focusedRow = null;
         if (location && focus && this.mode === '3d' && !sameRoom(this.selectedRoom, location.room)) {
-            this.chooseRoom(location.room);
+            this.chooseRoom(location.room, { layout: locationLayout(location) });
             this.selectLocation(location);
             return;
         }
@@ -238,7 +241,7 @@ class RoomMap extends HTMLElement {
         if (!location?.cages?.some(cage => cage.id === this.selectedCageId)) this.selectedCageId = null;
         if (!location) this.locationFocused = false;
         this.selected = location || null;
-        this.q('[data-detail-title]').replaceChildren(location ? locationCodeNode(location.code) : document.createTextNode('Pilih titik lantai'));
+        this.q('[data-detail-title]').replaceChildren(location ? locationCodeNode(location.code) : document.createTextNode(this.rackView() ? 'Pilih posisi rak' : 'Pilih lokasi'));
         this.q('[data-detail-help]').textContent = location ? `${roomLabel(location.room)}${mapped(location) ? ` · ${locationGeometryLabel(location)}` : ' · Belum dipetakan'}${location.location_type ? ` · ${location.location_type}` : ''}${location.storage_zone ? ` · ${location.storage_zone}` : ''}${location.assigned_customer ? ` · Khusus ${location.assigned_customer}` : ''}` : 'Klik kode atau petak lokasi pada peta untuk melihat detail cage.';
         this.q('[data-detail-content]').hidden = !location;
         this.q('[data-access-note]').hidden = !location?.access_message;
@@ -246,16 +249,18 @@ class RoomMap extends HTMLElement {
         if (location) {
             this.q('[data-detail-tone]').textContent = LABELS[location.tone]; this.q('[data-detail-tone]').dataset.tone = location.tone;
             this.q('[data-detail-count]').textContent = `${location.count} / ${location.capacity ?? '∞'} cage`;
+            this.q('[data-stack-heading]').replaceChildren(document.createTextNode(isRackLocation(location) ? `Isi posisi · Level rak ${location.rack_level}` : 'Urutan tumpukan cage'), ...(isRackLocation(location) ? [] : [node('span', 'Atas → bawah')]));
             const stack = this.q('[data-stack]'); stack.replaceChildren();
             for (const level of [...location.levels].sort((a,b) => b-a)) {
                 const cage = location.cages?.find(cage => cage.level === level);
-                const tile = node(cage ? 'button' : 'div', `Level ${level}`, 'wms-room-stack-tile'); tile.dataset.tone = location.tone; tile.style.setProperty('--level-color', levelColor(level));
+                const levelLabel = isRackLocation(location) ? `Level rak ${location.rack_level}` : `Level ${level}`;
+                const tile = node(cage ? 'button' : 'div', levelLabel, 'wms-room-stack-tile'); tile.dataset.tone = location.tone; tile.style.setProperty('--level-color', levelColor(isRackLocation(location) ? location.rack_level : level));
                 if (cage) {
-                    tile.replaceChildren(node('strong', `Level ${level} · ${cage.code || '—'}`), node('span', cage.customer || 'Customer belum tercatat'), node('span', `SKU ${cage.sku || '—'}`));
+                    tile.replaceChildren(node('strong', `${levelLabel} · ${cage.code || '—'}`), node('span', cage.customer || 'Customer belum tercatat'), node('span', `SKU ${cage.sku || '—'}`));
                     tile.type = 'button';
                     tile.dataset.cageId = cage.id;
                     tile.setAttribute('aria-pressed', String(cage.id === this.selectedCageId));
-                    tile.setAttribute('aria-label', `Pilih cage ${cage.code || ''} Level ${level}`);
+                    tile.setAttribute('aria-label', `Pilih cage ${cage.code || ''} ${levelLabel}`);
                     tile.addEventListener('click', () => this.selectCage(cage.id));
                 }
                 stack.append(tile);
@@ -287,10 +292,10 @@ class RoomMap extends HTMLElement {
         this.selectedCageId = this.selected?.cages?.some(cage => cage.id === cageId) ? cageId : null;
         for (const button of this.querySelectorAll('[data-cage-id]')) button.setAttribute('aria-pressed', String(Number(button.dataset.cageId) === this.selectedCageId));
         const cage = this.selected?.cages?.find(cage => cage.id === this.selectedCageId);
-        this.q('.wms-room-detail').style.setProperty('--level-color', levelColor(cage?.level));
+        this.q('.wms-room-detail').style.setProperty('--level-color', levelColor(isRackLocation(this.selected || {}) ? this.selected.rack_level : cage?.level));
         this.q('[data-selected-cage]').hidden = !cage;
         this.q('[data-selected-cage-code]').textContent = cage?.code || '';
-        this.q('[data-selected-cage-meta]').textContent = cage ? `Level ${cage.level || '—'}${cage.type ? ` · ${cage.type}` : ''}` : '';
+        this.q('[data-selected-cage-meta]').textContent = cage ? `${isRackLocation(this.selected) ? `Level rak ${this.selected.rack_level}` : `Level ${cage.level || '—'}`}${cage.type ? ` · ${cage.type}` : ''}` : '';
 
         const point = this.points?.find(point => point.location.id === this.selected?.id);
         if (this.ready && point) { this.showHighlight(point); this.render(); }
@@ -329,7 +334,7 @@ class RoomMap extends HTMLElement {
         const floor = this.highlight.getObjectByName('location-brackets'), outline = this.highlight.getObjectByName('selection-outline');
         const height = cage ? size*.7*.96 : Math.max(.4,...point.location.levels.map(level => level*size*.7+.05));
         const centerY = cage ? .3+(cage.level-1)*size*.7+size*.7*.92/2 : height/2+.3;
-        const destination = new T.Vector3(point.x,0,point.z), floorScale = new T.Vector3(size,1,size);
+        const destination = new T.Vector3(point.x,point.y || 0,point.z), floorScale = new T.Vector3(size,1,size);
         const outlinePosition = new T.Vector3(0,centerY,0), outlineScale = new T.Vector3(size*(cage ? .9 : 1.04),height,size*(cage ? .9 : 1.04));
         this.highlight.userData = {cageId:cage?.id || null,level:cage?.level || null,locationId:point.location.id};
         if (fresh) { this.highlight.position.copy(destination); floor.scale.copy(floorScale); outline.position.copy(outlinePosition); outline.scale.copy(outlineScale); }
@@ -358,7 +363,8 @@ class RoomMap extends HTMLElement {
     focusLocation(point) {
         const T = this.THREE, radius = Math.max(point.size,2.5);
         const height = Math.max(3,...point.location.levels.map(level => level*point.size*.7+.6));
-        const bounds = new T.Box3(new T.Vector3(point.x-radius,0,point.z-radius),new T.Vector3(point.x+radius,height,point.z+radius));
+        const baseY = point.y || 0;
+        const bounds = new T.Box3(new T.Vector3(point.x-radius,baseY,point.z-radius),new T.Vector3(point.x+radius,baseY+height,point.z+radius));
         this.locationFocused = true;
         this.fitView(bounds, this.camera.position.clone().sub(this.controls.target).normalize(), true);
     }
@@ -479,8 +485,10 @@ class RoomMap extends HTMLElement {
             }
         }
         for(const room of rooms){
-            const locations=layoutLocations(this.locations.filter(l=>sameRoom(l.room,room.key)),this.layout);
-            const blueprint = this.layout === 'block' ? roomBlueprint(room) : null;
+            const roomLocations=this.locations.filter(l=>sameRoom(l.room,room.key));
+            const format=roomMapLayout(roomLocations,this.layout);
+            const locations=layoutLocations(roomLocations,format);
+            const blueprint = format === 'block' ? roomBlueprint(room) : null;
             const [floorColor,accent]=ROOM_COLORS[room.number||roomNumber(room.key)]||['#dce5ef','#416b8b'];
             const floor=box(room.x,-.05,room.z,room.width,.3,room.depth,floorColor);floor.userData.room=room.key;this.pickables.push(floor);
             const wallHeight = 5.6;
@@ -501,9 +509,10 @@ class RoomMap extends HTMLElement {
             label(roomLabel(room.key),room.x,wallHeight+1.2,room.z-room.depth/2+2.5,Math.min(room.width*.7,18),accent,
                 this.selectedRoom?'':`${locations.length} lokasi · ${locations.filter(location=>location.count>0).length} terisi`);
             if (blueprint) this.drawBlockPlan(blueprint,locations,label,box,accent);
-            this.points.push(...placeLocations(locations,room,this.layout));
-            if(!blueprint&&!locations.some(mapped))label(this.layout === 'block' && roomNumber(room.key) === 3 ? 'Rencana rak · menunggu denah' : locations.length ? 'Koordinat belum diisi' : 'Belum ada lokasi',room.x,.4,room.z,Math.min(room.width*.65,17),'#70869c');
+            this.points.push(...placeLocations(locations,room,format));
+            if(!blueprint&&!locations.some(mapped))label(format === 'block' && roomNumber(room.key) === 3 ? 'Rencana rak · menunggu denah' : locations.length ? 'Koordinat belum diisi' : 'Belum ada lokasi',room.x,.4,room.z,Math.min(room.width*.65,17),'#70869c');
         }
+        this.drawRacks(box, label);
         this.drawSideAccessMarkers();
         const matrix=new T.Matrix4(),position=new T.Vector3(),rotation=new T.Quaternion(),scale=new T.Vector3();
         for(const [tone,color] of Object.entries(TONES)){
@@ -515,7 +524,7 @@ class RoomMap extends HTMLElement {
             const tileTexture=new T.CanvasTexture(tileCanvas);tileTexture.colorSpace=T.SRGBColorSpace;
             tileTexture.anisotropy=Math.min(8,this.renderer.capabilities.getMaxAnisotropy());
             const floors=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({map:tileTexture}),points.length);floors.userData.locations=points.map(p=>p.location);
-            points.forEach((p,i)=>{matrix.compose(position.set(p.x,.2,p.z),rotation,scale.set(p.size*1.15,.18,p.size*1.15));floors.setMatrixAt(i,matrix);});floors.instanceMatrix.needsUpdate=true;floors.receiveShadow=true;this.scene.add(floors);this.pickables.push(floors);
+            points.forEach((p,i)=>{matrix.compose(position.set(p.x,(p.y||0)+.2,p.z),rotation,scale.set(p.size*1.15,.18,p.size*1.15));floors.setMatrixAt(i,matrix);});floors.instanceMatrix.needsUpdate=true;floors.receiveShadow=true;this.scene.add(floors);this.pickables.push(floors);
         }
         // Batch by physical type rather than status: the floor alone communicates status.
         const createPalletLoad = () => {
@@ -539,7 +548,7 @@ class RoomMap extends HTMLElement {
             const texture = new T.CanvasTexture(canvas);
             const contact = new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false}),occupiedPoints.length);
             contact.userData.kind = 'contact-shadow';
-            occupiedPoints.forEach((p,i)=>{matrix.compose(position.set(p.x,.297,p.z),rotation,scale.set(p.size*1.08,1,p.size*1.08));contact.setMatrixAt(i,matrix);});
+            occupiedPoints.forEach((p,i)=>{matrix.compose(position.set(p.x,(p.y||0)+.297,p.z),rotation,scale.set(p.size*1.08,1,p.size*1.08));contact.setMatrixAt(i,matrix);});
             contact.instanceMatrix.needsUpdate=true;this.scene.add(contact);
         }
         for (const [shape, style] of Object.entries(CAGE_STYLES)) {
@@ -554,21 +563,21 @@ class RoomMap extends HTMLElement {
             cages.userData = { kind:'cage-load', locations:stacks.map(stack => stack.point.location), cageIds:stacks.map(stack => stack.cageId) };
             stacks.forEach(({point:p,level},i)=>{
                 const height=p.size*.7;
-                matrix.compose(position.set(p.x,.3+(level-1)*height+height*.92/2,p.z),rotation,scale.set(p.size*.85,height*.92,p.size*.85));
+                matrix.compose(position.set(p.x,(p.y||0)+.3+(level-1)*height+height*.92/2,p.z),rotation,scale.set(p.size*.85,height*.92,p.size*.85));
                 frames.setMatrixAt(i,matrix);frames.setColorAt(i,new T.Color(style.color));cages.setMatrixAt(i,matrix);
             });
             for(const mesh of [frames,cages]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;this.scene.add(mesh);this.pickables.push(mesh);}
             this.cageFrames.push(frames);
         }
         this.bounds=new T.Box3();rooms.forEach(r=>{this.bounds.expandByPoint(new T.Vector3(r.x-r.width/2,0,r.z-r.depth/2));this.bounds.expandByPoint(new T.Vector3(r.x+r.width/2,8,r.z+r.depth/2));});
-        for(const p of this.points)for(const level of p.location.levels)this.bounds.expandByPoint(new T.Vector3(p.x,.4+level*p.size*.7,p.z));
+        for(const p of this.points)for(const level of p.location.levels)this.bounds.expandByPoint(new T.Vector3(p.x,(p.y||0)+.4+level*p.size*.7,p.z));
         this.roomBounds = this.bounds.clone();
-        if(this.selectedRoom && this.points.length && this.layout !== 'block'){
+        if(this.selectedRoom && this.points.length && (this.layout === 'legacy' || this.rackView())){
             const focus = new T.Box3();
             for(const point of this.points){
                 const radius=point.size*.65;
                 focus.expandByPoint(new T.Vector3(point.x-radius,0,point.z-radius));
-                focus.expandByPoint(new T.Vector3(point.x+radius,Math.max(4,...point.location.levels.map(level=>level*point.size*.7+.6)),point.z+radius));
+                focus.expandByPoint(new T.Vector3(point.x+radius,(point.y||0)+Math.max(4,...point.location.levels.map(level=>level*point.size*.7+.6)),point.z+radius));
             }
             focus.min.x-=1.5;focus.max.x+=1.5;focus.min.z-=1.5;focus.max.z+=1.5;
             this.roomBounds=focus;
@@ -576,6 +585,26 @@ class RoomMap extends HTMLElement {
         this.createMapLabels();
         if(resetView)this.reset(animate);else this.render();
         if(this.selected)this.selectLocation(this.selected,{focus:false});
+    }
+
+    drawRacks(box, label) {
+        const racks = new Map();
+        for (const point of this.points.filter(point => isRackLocation(point.location))) {
+            const key = `${point.location.room}:${point.location.rack_code}`;
+            if (!racks.has(key)) racks.set(key, []);
+            racks.get(key).push(point);
+        }
+        for (const points of racks.values()) {
+            const size = points[0].size, z = points[0].z;
+            const left = Math.min(...points.map(point => point.x)) - size * .65;
+            const right = Math.max(...points.map(point => point.x)) + size * .65;
+            const top = Math.max(...points.map(point => point.y)) + size * .9;
+            const posts = [...new Set(points.map(point => point.x - size * .65)), right];
+            for (const x of posts) for (const dz of [-1, 1]) box(x,top/2,z+dz*size*.65,.14,top,.14,'#496a78');
+            for (const y of new Set(points.map(point => point.y))) for (const dz of [-1, 1])
+                box((left+right)/2,y+.13,z+dz*size*.65,right-left,.2,.15,'#c3853e');
+            label(`Rak ${points[0].location.rack_code}`,(left+right)/2,top+.65,z,Math.min(5,right-left),'#496a78');
+        }
     }
 
     drawBlockPlan(plan, locations, label, box, accent) {
@@ -637,8 +666,9 @@ class RoomMap extends HTMLElement {
             this.mapLabels.push({ button, point, leader });
         }
         const rows=this.q('[data-row-labels]');rows.replaceChildren();this.rowLabels=[];
+        if (this.rackView()) return;
         const groups=new Map();
-        for(const point of this.points){const key=`${point.location.room}:${point.location.row}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(point);}
+        for(const point of this.points.filter(point=>!isRackLocation(point.location))){const key=`${point.location.room}:${point.location.row}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(point);}
         for(const points of groups.values()){
             points.sort((a,b)=>a.location.column-b.location.column);
             const first=points[0],last=points[points.length-1],row=this.rowTitle(first.location.row);
@@ -667,7 +697,7 @@ class RoomMap extends HTMLElement {
 
     positionRowLabels(rect,occupied) {
         const container=this.q('[data-row-labels]');
-        container.hidden=this.mode!=='3d'||!this.selectedRoom||!!this.selected;
+        container.hidden=this.mode!=='3d'||!this.selectedRoom||!!this.selected||this.rackView();
         if(container.hidden)return;
         const markers=[];
         for(const overlay of [this.q('[data-map-back]'),this.q('[data-gesture]')]){
@@ -690,9 +720,9 @@ class RoomMap extends HTMLElement {
         const T=this.THREE,boxes=[];
         for(const point of this.points){
             if(!point.location.levels.length)continue;
-            const radius=point.size*.46,height=Math.max(...point.location.levels)*point.size*.7+.35;
+            const baseY=point.y||0,radius=point.size*.46,height=baseY+Math.max(...point.location.levels)*point.size*.7+.35;
             const projected=[];
-            for(const x of [point.x-radius,point.x+radius])for(const y of [.3,height])for(const z of [point.z-radius,point.z+radius]){
+            for(const x of [point.x-radius,point.x+radius])for(const y of [baseY+.3,height])for(const z of [point.z-radius,point.z+radius]){
                 const p=new T.Vector3(x,y,z).project(this.camera);
                 if(p.z>=-1&&p.z<=1)projected.push({x:(p.x+1)*rect.width/2,y:(1-p.y)*rect.height/2});
             }
@@ -729,13 +759,13 @@ class RoomMap extends HTMLElement {
         let hidden=0;
         const labels = [...(this.mapLabels || [])].sort((a,b) => (Number(b.point.location.id === this.selected?.id)*2+Number(b.button===document.activeElement)) - (Number(a.point.location.id === this.selected?.id)*2+Number(a.button===document.activeElement)));
         for (const { button, point, leader } of labels) {
-            const position = new this.THREE.Vector3(point.x, .35, point.z + point.size * .7).project(this.camera);
+            const position = new this.THREE.Vector3(point.x, (point.y||0)+.35, point.z + point.size * .7).project(this.camera);
             const anchorX = (position.x + 1) * rect.width / 2, anchorY = (1 - position.y) * rect.height / 2;
             button.hidden = position.z < -1 || position.z > 1 || anchorX < 0 || anchorX > rect.width || anchorY < 0 || anchorY > rect.height;
             const selected=point.location.id===this.selected?.id, focused=button===document.activeElement;
             leader.hidden=true;button.classList.toggle('is-compact',!selected&&!focused);
             if(button.hidden||container.hidden)continue;
-            const depth=-new this.THREE.Vector3(point.x,.35,point.z).applyMatrix4(this.camera.matrixWorldInverse).z;
+            const depth=-new this.THREE.Vector3(point.x,(point.y||0)+.35,point.z).applyMatrix4(this.camera.matrixWorldInverse).z;
             const tilePixels=point.size*rect.height/(2*Math.tan(this.camera.fov*Math.PI/360)*Math.max(depth,.1));
             if(!selected&&!focused&&tilePixels<(this.focusedRow===point.location.row?38:60)){button.hidden=true;hidden++;continue;}
             let bounds=placeLabel({x:anchorX,y:anchorY},button.offsetWidth,button.offsetHeight,rect,occupied,selected||focused?120:48);
@@ -756,7 +786,7 @@ class RoomMap extends HTMLElement {
         }
         const help=this.q('[data-label-help]');
         if(help){
-            const text=container.hidden?'Pilih kamar melalui dropdown untuk melihat kode lokasi.':hidden?'Klik penanda baris untuk mendekat, atau perbesar peta untuk melihat kode lokasi. Semua petak tetap dapat dipilih.':'Klik penanda baris untuk mendekat. Klik kode atau petak lokasi untuk melihat detail.';
+            const text=this.rackView()?'Klik posisi atau kode rak untuk melihat isi palet. Gunakan zoom untuk memperjelas level.':container.hidden?'Pilih kamar melalui dropdown untuk melihat kode lokasi.':hidden?'Klik penanda baris untuk mendekat, atau perbesar peta untuk melihat kode lokasi. Semua petak tetap dapat dipilih.':'Klik penanda baris untuk mendekat. Klik kode atau petak lokasi untuk melihat detail.';
             if(help.textContent!==text)help.textContent=text;
         }
     }

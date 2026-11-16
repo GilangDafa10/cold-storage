@@ -12,7 +12,13 @@ export const roomNumber = room => ({ A: 1, B: 2, C: 3 }[String(room).toUpperCase
 export const roomLabel = room => roomNumber(room) ? `Kamar ${roomNumber(room)}${/^[ABC]$/i.test(room) ? ` · ${room}` : ''}` : `Kamar ${room}`;
 export const sameRoom = (a, b) => roomNumber(a) && roomNumber(b) ? roomNumber(a) === roomNumber(b) : String(a) === String(b);
 export const isBlockLocation = location => Boolean(location.block);
-const legacyMapped = location => !isBlockLocation(location) && Number.isInteger(location.row) && location.row > 0 && Number.isInteger(location.column) && location.column > 0;
+export const isRackLocation = location => Boolean(location.rack_code);
+export const locationLayout = location => isRackLocation(location) ? 'rack' : isBlockLocation(location) ? 'block' : 'legacy';
+export const preferredRoomLayout = locations => ['block', 'rack', 'legacy'].find(layout => locations.some(location => locationLayout(location) === layout)) || 'block';
+export const roomMapLayout = (locations, format) => format === 'legacy' ? 'legacy' : preferredRoomLayout(locations.filter(location => locationLayout(location) !== 'legacy'));
+export const visibleLayoutLocations = (locations, format) => locations.filter(location => (locationLayout(location) === 'legacy') === (format === 'legacy'));
+const rackMapped = location => isRackLocation(location) && Number.isInteger(location.rack_column) && location.rack_column > 0 && Number.isInteger(location.rack_level) && location.rack_level > 0;
+const legacyMapped = location => locationLayout(location) === 'legacy' && Number.isInteger(location.row) && location.row > 0 && Number.isInteger(location.column) && location.column > 0;
 
 // Schematic cell coordinates follow the three diagrams in the November 9 brief.
 // Letters mark the aisle side. Numbers run away from the door; depth 1 faces the aisle.
@@ -74,9 +80,11 @@ function blockCell(location) {
     const cell = cellIndexes.get(roomNumber(location.room)).get(cellKey(location));
     return cell && (location.position_number == null || cell.position_number === location.position_number) ? cell : null;
 }
-export const mapped = location => isBlockLocation(location) ? Boolean(blockCell(location)) : legacyMapped(location);
-export const layoutLocations = (locations, layout) => locations.filter(location => layout === 'block' ? isBlockLocation(location) : !isBlockLocation(location));
-export const locationGeometryLabel = location => isBlockLocation(location)
+export const mapped = location => isRackLocation(location) ? rackMapped(location) : isBlockLocation(location) ? Boolean(blockCell(location)) : legacyMapped(location);
+export const layoutLocations = (locations, layout) => locations.filter(location => locationLayout(location) === layout);
+export const locationGeometryLabel = location => isRackLocation(location)
+    ? `Rak ${location.rack_code} · Kolom ${String(location.rack_column).padStart(2, '0')} · Level rak ${location.rack_level}`
+    : isBlockLocation(location)
     ? `Blok ${location.block} · Lajur ${location.lane} · Kedalaman ${location.depth} (${location.depth === 1 ? 'depan' : 'belakang'})`
     : `Baris ${String(location.row).padStart(2, '0')} · Kolom ${String(location.column).padStart(2, '0')}`;
 
@@ -95,6 +103,23 @@ export function roomBlueprint(room) {
 }
 
 export function placeLocations(locations, room, layout = 'legacy') {
+    if (layout === 'rack') {
+        const items = locations.filter(rackMapped);
+        const racks = [...new Set(items.map(item => item.rack_code))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+        const columns = Math.max(1, ...items.map(item => item.rack_column));
+        const levels = Math.max(1, ...items.map(item => item.rack_level));
+        const stepX = Math.min(5, (room.width - 5) / columns);
+        const stepZ = (room.depth - 4) / Math.max(1, racks.length);
+        const size = Math.min(3.2, stepX * .7, stepZ * .45);
+        const elevationStep = Math.min(4.5, stepZ / levels);
+        return items.map(location => {
+            const rackZ = room.z + (racks.indexOf(location.rack_code) - (racks.length - 1) / 2) * stepZ;
+            return { location, size, x: room.x + (location.rack_column - (columns + 1) / 2) * stepX,
+                z: rackZ, y: (location.rack_level - 1) * size * 1.05,
+                mapZ: rackZ + ((levels + 1) / 2 - location.rack_level) * elevationStep,
+                width: stepX * .85, height: elevationStep * .78 };
+        });
+    }
     if (layout === 'block') {
         const blueprint = roomBlueprint(room);
         if (!blueprint) return [];

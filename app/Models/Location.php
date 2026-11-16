@@ -179,7 +179,8 @@ class Location extends Model
             'rack_code.regex' => 'Kode rak harus satu huruf A–Z, tanpa I atau O.',
         ])->validate();
         $data['kode'] = sprintf('%s-%s%02d-%d', $data['chamber'], $data['rack_code'], $data['rack_column'], $data['rack_level']);
-        $data['baris'] = $data['rack_code'];
+        // Rack levels share a column; the legacy floor-point unique key must not merge them.
+        $data['baris'] = null;
         $data['kolom'] = (int) $data['rack_column'];
         $data['level'] = (string) $data['rack_level'];
 

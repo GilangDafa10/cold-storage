@@ -9,6 +9,89 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Audit dokumen dan regresi menyeluruh — 16 November 2026
+
+- Audit menggunakan Brief 15 halaman, Addendum 1–2 dan Alur Kerja 14 November,
+  termasuk keputusan offline hanya Forklift dan penundaan impor master client.
+  Tidak memperbaiki kode aplikasi atau mengubah transaksi/database server.
+- Seluruh 1.921 kasus backend dijalankan di SQLite :memory:: 1.849 lulus,
+  27 failure, 27 error, 18 skipped; 12.661 assertions, 2 warnings, 9 risky.
+  Lima failure port loopback lulus pada uji ulang suite LocalDevelopmentServer
+  di luar sandbox (16 tes / 44 assertions). Sisa 49 kasus masih perlu triase
+  dan penyesuaian; jangan menyebut full suite sudah lulus. Semua 18 skipped
+  membutuhkan instance MySQL khusus untuk pengujian konkurensi nyata.
+- Empat belas suite frontend lulus. OperationalAcceptance, ZonedForklift,
+  InboundTransportRevision, InboundStoragePlan, FifoArrivalWindow, LocationPriority,
+  MonthlyInvoice, PdaDeviceBinding, PdaOffline dan PdaPutawayOffline lulus.
+  Probe timbang dengan identitas lot/truk valid membuktikan normal diterima,
+  outlier ditolak atomik, dan alasan menyimpan berat aktual beserta audit petugas.
+- Kegagalan terkonfirmasi meliputi fixture ekspor menggandakan receipt_number,
+  fixture timbang tanpa identitas lot/truk, ekspektasi URL/label lama dan seeder
+  demo/showcase lama yang belum memakai asset_code_prefix C/P. Ada pula kasus
+  filter laporan, peletakan online dan pemeriksaan CSS yang perlu ditinjau.
+- Audit PostgreSQL read-only: 35 siklus, 55 mutasi, 6 invoice/48 baris; kg masuk
+  dikurangi keluar sesuai saldo, tanpa stok negatif, aset aktif ganda, reservasi
+  berlebih, ledger ganda, kelebihan kapasitas atau selisih total invoice menurut
+  aturan pembulatan aplikasi. A-0005 / IN-260926-0009 masih STORED tanpa lokasi,
+  72 kg / 12 dus, sejak 26 September. Tidak dikoreksi pada sesi audit.
+- Server masih memuat 79 lokasi lantai lama dan 4 rak contoh; 966 petak baru
+  belum diimpor sesuai instruksi sebelumnya. Cron schedule:run terpasang.
+  Audit ini bukan pengulangan E2E browser desktop/mobile, printer/scanner/PDA
+  fisik, uji impor Coretax atau bukti SLA operasional 30 detik.
+- Bukti mentah sesi disimpan di /tmp/kent-audit-20261116 (junit.xml,
+  backend.log, frontend.log, results-summary.json dan live-audit.json).
+
+## Sampel kecil rak dari master client — 16 November 2026
+
+- [x] Atas persetujuan pengguna, disiapkan PT Contoh Pangan (CUST-001),
+  RUMP-20 dan Palet plastik (untuk rak) dari baris contoh abu-abu pada
+  Master_Data_WMS_Kent (1).xlsx. Tiga posisi Lokasi_Rak dipakai dan ditambah
+  3-A02-2 mengikuti pola yang sama: empat posisi, kapasitas satu palet.
+  Beban 500 kg adalah asumsi showcase, bukan data vendor. Tare jenis 17 kg
+  mengikuti contoh palet plastik di Cage_Asset; tidak mengimpor tarif/pajak.
+- [x] P00001 lama tetap utuh. Dua aset baru P00002/P00003 diterima melalui
+  service penerimaan dan peletakan: IN-261116-0001, R00000057/R00000058,
+  masing-masing 10 dus / 200 kg net di 3-A01-1 dan 3-A01-2. Dua posisi
+  kolom 02 tetap kosong. Lot/referensi SHOWCASE-RAK-20261116 menandai sampel.
+- [x] Seeder ClientRackShowcaseSeeder bersifat opt-in, atomik dan menolak
+  benturan master; pengulangan tidak mengatur ulang stok yang sudah dipakai
+  pengujian. Tidak dipanggil otomatis oleh DatabaseSeeder. Log mencatat
+  proses sistem, tanpa login sebagai operator/Supervisor.
+- [x] Ditemukan koordinat lantai lama menganggap dua level pada kolom rak
+  sebagai lokasi yang sama. Normalisasi rak kini mengosongkan baris lantai;
+  identitas tetap memakai rack_code/rack_column/rack_level dengan indeks unik
+  yang sudah ada. Tidak perlu migrasi atau mengubah lokasi lama.
+- [x] Warehouse → Peta Kamar menampilkan Skema posisi rak per kamar/rak,
+  kolom dan level, isi customer/SKU/palet serta tombol detail lokasi. Ini
+  skema posisi terpisah. Detail rak memakai level rak, tidak menyebut palet
+  di level atas sebagai berada di lantai.
+- [x] Perbaikan peta utama: memilih Kamar 3 otomatis menampilkan posisi rak.
+  Empat lokasi rak tampil langsung pada 2D/3D; level atas terpisah secara
+  vertikal di 3D dan menjadi baris atas pada 2D. Tiang/ambalan skematis,
+  palet, petak kosong, pencarian, sorotan serta rincian memakai koordinat
+  rack_code/rack_column/rack_level. Denah blok dan lokasi lama tetap tersedia.
+  Ukuran/jarak rak bersifat skematis, bukan klaim gambar vendor.
+- [x] Dropdown disederhanakan menjadi Denah baru (bawaan) dan Lokasi lama.
+  Denah baru menentukan blok/rak per kamar pada peta besar maupun detail,
+  sehingga empat posisi rak CS-3 tampil bersama denah blok kamar lainnya.
+  Pilihan 2D/3D tersedia untuk kedua format. Format terpilih dipertahankan
+  saat berganti kamar; pencarian/deep-link memilih format sesuai lokasi.
+  Tidak memigrasi, menghapus atau mengubah koordinat/stok lokasi lama.
+- Validasi: ClientRackShowcaseTest (5), RackLocationConfigurationTest (9)
+  dan BlockRoomMapTest (4) lulus. Uji preview rollback PostgreSQL dan
+  penerapan memeriksa seluruh baris lama pada 15 tabel bisnis tetap identik.
+  Tambahan tepat 1 customer/SKU/jenis palet/order, 2 aset/siklus/movement IN,
+  dan 4 lokasi; tarif/invoice/pick/pengaturan tidak berubah. Manifest serta
+  checksum disimpan privat di data-backups/client-rack-showcase-20261116.
+  Perbaikan peta utama: 9 tes backend (108 assertions), 14 suite frontend
+  dan smoke test scene Three.js lulus (empat target lokasi, dua palet,
+  ketinggian level dan sorotan). Build Vite berhasil; hanya tujuh aset dalam
+  graph room-map serta entry manifest terkait diperbarui. Entry lain utuh.
+  Uji scene 3D dan SVG 2D memastikan peta besar memuat blok dan empat rak
+  sekaligus, detail rak memuat empat slot, dan format lama hanya memuat
+  koordinat lama; referensi 966 petak lantai tetap sesuai brief.
+  Pint, diff check dan cache Blade lulus.
+
 ## Penjelasan kondisi aset dan stok Hold — 16 November 2026
 
 - [x] Master Cage Asset memakai label `Kondisi Aset (Cage / Palet)` pada

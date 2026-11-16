@@ -49,7 +49,7 @@ class BlockRoomMapTest extends TestCase
 
     public function test_reference_map_loads_without_creating_locations_or_stock(): void
     {
-        Livewire::test(RoomMap::class)->assertSee('Denah blok')->assertSee('Lokasi lama')
+        Livewire::test(RoomMap::class)->assertSee('Denah baru')->assertSee('Lokasi lama')
             ->assertSee('Belum terdaftar')->assertSee('Akses terhalang');
         $this->assertDatabaseCount('locations', 0);
         $this->assertDatabaseCount('cages', 0);

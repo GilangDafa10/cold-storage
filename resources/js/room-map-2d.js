@@ -1,5 +1,5 @@
 import { locationCodeNode } from './location-code.js';
-import { PLAN, mapped, roomNumber, roomLabel, placeLocations, sameRoom, layoutLocations, roomBlueprint, cellKey } from './room-map-layout';
+import { PLAN, mapped, roomNumber, roomLabel, placeLocations, sameRoom, roomMapLayout, layoutLocations, roomBlueprint, cellKey } from './room-map-layout';
 
 const el=(tag,attributes={},text)=>{
     const item=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -63,18 +63,21 @@ export class RoomMap2D {
             fragment.append(el('rect',{x:-24,y:9,width:48,height:12,class:'wms-floorplan-common'}));fragment.append(el('text',{x:0,y:16,'text-anchor':'middle',class:'wms-floorplan-area'},'Loading Dock'));
         }
         for(const item of rooms){
-            const items=layoutLocations(locations.filter(location=>sameRoom(location.room,item.key)),format),valid=items.filter(mapped);
+            const roomLocations=locations.filter(location=>sameRoom(location.room,item.key));
+            const roomFormat=roomMapLayout(roomLocations,format);
+            const items=layoutLocations(roomLocations,roomFormat),valid=items.filter(mapped);
             const group=el('g',{'data-plan-room':item.key});
             group.style.setProperty('--plan-room-floor',this.colors[item.number||roomNumber(item.key)]?.[0]||'#dce5ef');
             group.append(el('rect',{x:item.x-item.width/2,y:item.z-item.depth/2,width:item.width,height:item.depth,rx:.35,class:'wms-floorplan-room-surface'}));
             const title=el('g',{'data-floor-room':item.key,role:'button',tabindex:0,'aria-label':`Lihat ${roomLabel(item.key)}`,class:'wms-floorplan-room-title'});
             title.append(el('text',{x:item.x-item.width/2+1.3,y:item.z-item.depth/2+2.8,'data-room-name':''},roomLabel(item.key)));group.append(title);
-            const blueprint=format==='block'?roomBlueprint(item):null;
+            const blueprint=roomFormat==='block'?roomBlueprint(item):null;
             if(blueprint)this.drawBlueprint(group,blueprint,valid,!!room);
-            const layout=format==='block'?item:{...item,depth:item.depth-3,z:item.z+1.5},rows=Math.max(1,...valid.map(location=>Number(location.row)||1)),columns=Math.max(1,...valid.map(location=>location.column));
+            const layout=roomFormat==='block'?item:{...item,depth:item.depth-3,z:item.z+1.5},rows=Math.max(1,...valid.map(location=>Number(location.row)||1)),columns=Math.max(1,...valid.map(location=>location.column));
             const tileWidth=Math.min((item.width-3)/columns*.88,7.6),tileHeight=Math.min((layout.depth-4)/rows*.7,5.4);
-            for(const point of placeLocations(valid,layout,format)){
-                const width=blueprint?point.size*1.15:tileWidth,height=blueprint?point.size*1.15:tileHeight;
+            for(const point of placeLocations(valid,layout,roomFormat)){
+                if(roomFormat==='rack')point.z=point.mapZ;
+                const width=point.width??(blueprint?point.size*1.15:tileWidth),height=point.height??(blueprint?point.size*1.15:tileHeight);
                 const location=point.location;this.points.push({...point,width,height});
                 const tile=el('g',{role:'button',tabindex:0,'data-grid-location':location.id,'data-tone':location.tone,'data-side-blocked':location.side_accessible===false,'data-location-room':item.key,'aria-label':`Pilih lokasi ${location.code}${location.access_message?' · '+location.access_message:''}`,class:'wms-floorplan-location'});
                 tile.append(el('title',{},`${location.code} · ${location.count} / ${location.capacity??'∞'} cage${location.access_message?' · '+location.access_message:''}`));
@@ -90,7 +93,7 @@ export class RoomMap2D {
                 }
                 group.append(tile);
             }
-            if(!valid.length&&!blueprint)group.append(el('text',{x:item.x,y:item.z+1.5,'text-anchor':'middle',class:'wms-floorplan-empty'},format==='block'&&roomNumber(item.key)===3?'Rencana rak · menunggu denah vendor':items.length?'Koordinat belum diisi':'Belum ada lokasi'));
+            if(!valid.length&&!blueprint)group.append(el('text',{x:item.x,y:item.z+1.5,'text-anchor':'middle',class:'wms-floorplan-empty'},roomFormat==='block'&&roomNumber(item.key)===3?'Rencana rak · menunggu denah vendor':items.length?'Koordinat belum diisi':'Belum ada lokasi'));
             fragment.append(group);
         }
         this.svg.replaceChildren(fragment);this.select(selectedId);this.paintView();
