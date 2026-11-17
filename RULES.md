@@ -21,6 +21,18 @@ AI Agent (Claude Code, Cursor, Copilot Agent, dsb.) yang mengerjakan repo ini **
 
 ---
 
+## 0.1. Styling UI — Arahan Pemilik, 17 November 2026
+
+Aturan ini wajib diterapkan secara konsisten pada perubahan UI berikutnya:
+
+1. **Utamakan komponen Filament dan utility Tailwind yang tersedia** untuk layout sederhana, termasuk flex/grid, jarak, alignment dan responsivitas. Jangan otomatis membuat class CSS custom baru jika kebutuhan sudah tercakup oleh komponen atau utility yang bekerja pada halaman tersebut.
+2. **Gunakan token UI untuk nilai desain bersama**, seperti warna, jarak, tipografi dan radius. Pakai token yang sudah ada di `resources/css/wms/tokens.css`; tambahkan token baru hanya jika memang diperlukan, bukan menduplikasi nilai/konsep yang tersedia.
+3. **Komponen/class custom diperbolehkan untuk pola berulang atau kebutuhan khusus**, misalnya integrasi grafik, animasi khusus dan penyesuaian Filament. Kebutuhan khusus satu komponen juga merupakan alasan yang sah; class custom tidak harus selalu dipakai di beberapa tempat. Batasi selector pada komponen/halaman yang dituju.
+4. **Pastikan utility benar-benar tersedia dalam CSS yang dimuat halaman.** Stylesheet admin `resources/css/wms/admin.css` memakai tema bawaan Filament secara terpisah dan tidak mengimpor Tailwind aplikasi. Jangan menganggap utility yang ditulis otomatis terkompilasi atau tersedia. Untuk utility tambahan, cek jalur build dan hasil CSS yang dimuat; jangan menambahkan seluruh stylesheet/preflight Tailwind ke admin tanpa kebutuhan dan pemeriksaan kompatibilitas.
+5. Terapkan aturan ini dalam cakupan task aktif. Jangan melakukan migrasi massal CSS lama atau refactor halaman lain tanpa permintaan pengguna. Pemeriksaan tetap sebanding dengan perubahan, mengikuti §0.
+
+---
+
 ## 1. Prinsip Utama: Scaffolding-First, Bukan Write-File-First
 
 Laravel dan Filament sudah menyediakan generator (`php artisan make:...`) untuk hampir semua jenis file dalam proyek ini. Generator ini menghasilkan struktur file yang **konsisten dengan konvensi Laravel/Filament** (namespace, boilerplate, registrasi otomatis ke service container/panel).

@@ -113,23 +113,25 @@ class ClientRackShowcaseTest extends TestCase
         }
     }
 
-    public function test_rack_schematic_exposes_all_slots_and_correct_rack_level_without_floor_labels(): void
+    public function test_rack_map_preserves_slot_details_without_separate_schematic(): void
     {
         $this->withoutVite();
         $this->seed(ClientRackShowcaseSeeder::class);
         $this->actingAs(User::firstOrFail());
-        $page = Livewire::test(RoomMap::class)->assertSee('Skema posisi rak')
-            ->assertSee('Kamar 3 · Rak A')->assertSee('PT Contoh Pangan')->assertSee('RUMP-20')
+        $page = Livewire::test(RoomMap::class)->assertDontSee('Skema posisi rak')
+            ->assertSee('data-rack-capacity', false)->assertSee('PT Contoh Pangan')->assertSee('RUMP-20')
             ->assertSee('<option value="block">Denah baru</option>', false)
             ->assertSee('<option value="legacy">Lokasi lama</option>', false)
             ->assertDontSee('<option value="rack">', false);
         $mapLocations = collect($page->instance()->mapData)->keyBy('code');
         foreach (ClientRackShowcaseSeeder::LOCATIONS as $code) {
-            $page->assertSee('data-rack-location="'.$code.'"', false);
             $slot = $mapLocations->get($code);
+            $this->assertNotNull($slot);
             $this->assertSame('A', $slot['rack_code']);
             $this->assertGreaterThan(0, $slot['rack_column']);
             $this->assertGreaterThan(0, $slot['rack_level']);
+            $this->assertSame(1, $slot['capacity']);
+            $this->assertEquals(500, $slot['max_weight_kg']);
         }
         $this->assertSame(1, $mapLocations['3-A01-2']['count']);
         $this->assertSame(2, $mapLocations['3-A01-2']['rack_level']);

@@ -61,6 +61,7 @@
                         <p data-detail-help>Klik kode atau petak lokasi pada peta untuk melihat detail cage.</p></header>
                         <div data-detail-content hidden>
                             <div class="wms-room-summary"><span data-detail-tone></span><strong data-detail-count></strong></div>
+                            <p class="wms-room-note" data-rack-capacity hidden></p>
                             <p class="wms-room-access-note" data-access-note role="status" hidden></p>
                             <h4 class="wms-room-stack-heading" data-stack-heading>Urutan tumpukan cage <span>Atas → bawah</span></h4>
                             <div class="wms-room-stack-preview" data-stack></div>
@@ -81,7 +82,6 @@
         </wms-room-map>
         <noscript><p>Peta interaktif memerlukan JavaScript.</p></noscript>
     </div>
-    @include('filament.partials.rack-position-map', ['rackLocations' => $this->locations->filter->isRackSlot()])
     <x-filament::modal id="room-location-detail" slide-over width="2xl" sticky-header sticky-footer :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class'=>'wms-record-detail-drawer wms-room-compact-drawer'])">
         <x-slot name="heading">
             <span class="wms-room-drawer-title">{{ $this->selectedCage?->cage_id ?? ($this->selectedLocation ? \App\Support\LocationCode::html($this->selectedLocation->kode) : 'Detail lokasi') }}</span>

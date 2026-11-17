@@ -194,7 +194,7 @@ class RoomMap extends HTMLElement {
     }
 
     updateBackButton() {
-        this.q('[data-map-back]').hidden = this.mode !== '3d' || !this.selectedRoom || !this.locationFocused || !(this.selected || this.focusedRow);
+        this.q('[data-map-back]').hidden = this.mode !== '3d' || !this.selectedRoom;
         const label = this.locationFocused && (this.selected || this.focusedRow)
             ? `Kembali ke ${roomLabel(this.selected?.room || this.selectedRoom)}` : 'Lihat Semua Kamar';
         this.q('[data-map-back-label]').textContent = label;
@@ -244,6 +244,9 @@ class RoomMap extends HTMLElement {
         this.q('[data-detail-title]').replaceChildren(location ? locationCodeNode(location.code) : document.createTextNode(this.rackView() ? 'Pilih posisi rak' : 'Pilih lokasi'));
         this.q('[data-detail-help]').textContent = location ? `${roomLabel(location.room)}${mapped(location) ? ` · ${locationGeometryLabel(location)}` : ' · Belum dipetakan'}${location.location_type ? ` · ${location.location_type}` : ''}${location.storage_zone ? ` · ${location.storage_zone}` : ''}${location.assigned_customer ? ` · Khusus ${location.assigned_customer}` : ''}` : 'Klik kode atau petak lokasi pada peta untuk melihat detail cage.';
         this.q('[data-detail-content]').hidden = !location;
+        const rackCapacity = this.q('[data-rack-capacity]');
+        rackCapacity.hidden = !isRackLocation(location || {});
+        rackCapacity.textContent = rackCapacity.hidden ? '' : `1 palet per posisi · ${Number(location.max_weight_kg) > 0 ? `Batas beban ${Number(location.max_weight_kg).toLocaleString('id-ID')} kg` : 'Batas beban belum diatur'}`;
         this.q('[data-access-note]').hidden = !location?.access_message;
         this.q('[data-access-note]').textContent = location?.access_message || '';
         if (location) {

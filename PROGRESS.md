@@ -9,6 +9,57 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Dropdown tujuan Inbound tetap terbuka — 17 November 2026
+
+- [x] Details Ubah lokasi tujuan memakai key tetap dan wire:ignore.self
+  agar status buka browser dipertahankan saat pergantian kamar; isi petak
+  dan pilihan kamar tetap diperbarui Livewire. Hanya satu baris Blade diubah.
+- Validasi: bug direproduksi di browser preview sebelum perbaikan, lalu
+  pemeriksaan ulang memastikan Kamar 1 → 2 tetap terbuka, isi berubah,
+  posisi panel/scroll tetap dan tanpa error JS. Cache Blade/diff check lulus.
+  Tidak mengubah data server atau membangun ulang aset. Belum commit/push.
+
+## Contoh isi Kamar 1 — 17 November 2026
+
+- [x] Setelah persetujuan jumlah/data dari pemilik, enam petak Denah baru
+  1-B01–1-B06 ditambahkan dengan kapasitas contoh tiga cage per petak.
+  Isi berurutan 1/2/3/2/0/0 cage, sehingga terlihat tumpukan, penuh dan kosong.
+  Kapasitas ini untuk showcase, bukan keputusan kapasitas gudang client.
+- [x] IN-261117-0001 menerima delapan cage C00004–C00011, SKU SRN/Sirloin
+  PT GILANG PERKASA, masing-masing 10 dus/200 kg; total 80 dus/1.600 kg.
+  Referensi SHOWCASE-PETA-K1-20261117. Menggunakan master/tarif yang ada,
+  service inbound dan putaway; petak belakang diisi lebih dahulu.
+- Validasi: transaksi atomik memeriksa tambahan tepat delapan cage/movement
+  IN dan 1.600 kg serta status order selesai; lokasi/stok lama dipertahankan.
+  Tidak mengimpor seluruh master client atau mengubah aturan/stylesheet.
+
+## Penyederhanaan tampilan rak — 17 November 2026
+
+- [x] Card Skema posisi rak beserta partial yang tidak terpakai dihapus.
+  Informasi satu palet per posisi dan batas beban ditampilkan pada panel
+  Detail Lokasi untuk posisi rak, termasuk posisi kosong; disembunyikan
+  saat memilih lokasi lantai atau mengosongkan pilihan. Memakai style lama.
+- Validasi: ClientRackShowcaseTest 5 tes/85 assertions, empat kasus tampilan
+  batas beban/reset, syntax JS, build dan diff check lulus. Data operasional
+  tidak berubah. Bundle peta/cache Blade diperbarui; belum commit/push.
+
+## Tombol kembali peta 3D — 17 November 2026
+
+- [x] Tampilan satu kamar kini menampilkan tombol Lihat Semua Kamar.
+  Saat fokus pada lokasi/cage atau baris, tombol tetap kembali ke kamar
+  terlebih dahulu. Perubahan hanya kondisi tampil tombol yang sudah ada.
+- Validasi: syntax JavaScript dan lima kasus visibilitas/label (semua kamar,
+  satu kamar, detail lokasi, detail baris dan mode 2D) lulus. Build lulus;
+  hanya bundle peta dan dependensinya diperbarui. Belum commit/push.
+
+## Aturan styling UI berikutnya — 17 November 2026
+
+- [x] RULES.md §0.1 mencatat prioritas Filament/utility Tailwind, penggunaan
+  token bersama, batas class custom dan kewajiban memastikan utility tersedia
+  pada stylesheet halaman. AGENTS.md/CLAUDE.md merujuk aturan yang sama.
+- Validasi: diff dokumentasi diperiksa; tidak mengubah CSS/kode aplikasi atau
+  melakukan refactor massal. Belum commit/push.
+
 ## Commit revisi UI — 17 November 2026
 
 - Seluruh revisi UI terbaru (Home, login, modal PDA, Inbound/Outbound dan

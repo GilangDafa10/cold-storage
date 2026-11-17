@@ -39,7 +39,7 @@
         </div>
         <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$suggested) data-testid="inbound-use-suggestion">Pakai saran</button>
     </div>
-    <details class="wms-intake-location-options"><summary><span>Ubah lokasi tujuan</span><x-filament::icon icon="heroicon-o-chevron-down" /></summary>
+    <details class="wms-intake-location-options" wire:key="inbound-location-options" wire:ignore.self><summary><span>Ubah lokasi tujuan</span><x-filament::icon icon="heroicon-o-chevron-down" /></summary>
     @if($rooms->isNotEmpty())
         <div class="wms-intake-room-bar">
             <span>Kamar</span>

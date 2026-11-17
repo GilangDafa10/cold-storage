@@ -11,6 +11,10 @@
 Jangan memperluas revisi kecil menjadi audit atau penyiapan lingkungan uji baru
 tanpa kebutuhan nyata; pilih pemeriksaan yang sebanding dengan dampak perubahan.
 
+**Styling UI:** ikuti RULES.md §0.1. Utamakan Filament/utility Tailwind yang
+tersedia, token bersama, serta class custom untuk pola berulang/kebutuhan khusus.
+Pastikan utility tambahan benar-benar terkompilasi dan dimuat pada halaman admin.
+
 Sebelum menulis kode apa pun, baca dulu file-file berikut **sesuai urutan dan konteks siapa yang sedang kerja**:
 
 1. **`RULES.md`** — aturan kerja wajib untuk AI agent (scaffolding-first, standar response JSON, larangan). Berlaku untuk siapa pun, di modul mana pun.
