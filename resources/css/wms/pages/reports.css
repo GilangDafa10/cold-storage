@@ -1,7 +1,46 @@
+/* Overview: six compact metrics, cage status beside stacked capacity/invoices. */
+body .wms-report-overview .wms-overview-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr; align-items:stretch; }
+body .wms-report-overview .wms-overview-summary .wms-stat { height:100%; }
+body .wms-report-overview .wms-overview-status > .fi-wi { grid-template-columns:minmax(0,1fr); align-items:stretch; }
+body .wms-report-overview .wms-overview-status .kent-warehouse-summary { display:block; min-width:0; }
+body .wms-report-overview .wms-overview-status .kent-warehouse-summary-stack { display:grid; width:100%; height:100%; grid-template-columns:minmax(0,1fr); grid-template-rows:auto; gap:24px; align-items:stretch; }
+body .wms-report-overview .wms-overview-status .fi-section { height:100%; display:flex; flex-direction:column; }
+body .wms-report-overview .wms-overview-status .fi-section-header { padding:18px 20px 12px; }
+body .wms-report-overview .wms-overview-status .fi-section-header-heading { font-size:20px; line-height:28px; }
+body .wms-report-overview .wms-overview-status .fi-section-header-description { font-size:13px; line-height:20px; }
+body .wms-report-overview .wms-overview-status .fi-section-content-ctn { flex:1; min-height:0; }
+body .wms-report-overview .wms-overview-status .fi-section-content { padding:8px 20px 20px; justify-content:flex-start; }
+body .wms-report-overview .wms-overview-status .kent-cage-chart { height:auto; gap:12px; }
+body .wms-report-overview .wms-overview-status .kent-cage-canvas { position:relative; width:180px; max-width:100%; height:180px; flex:none; }
+body .wms-report-overview .wms-overview-status .kent-cage-canvas canvas { max-width:100%; max-height:100%; }
+body .wms-report-overview .wms-overview-status .kent-cage-chart > span[x-ref] { display:none; }
+body .wms-report-overview .wms-overview-status .kent-cage-legend { width:100%; grid-template-columns:minmax(0,1fr); margin:0; padding-top:0; gap:6px; }
+body .wms-report-overview .wms-overview-status .kent-cage-legend button { min-width:0; gap:6px; }
+body .wms-report-overview .wms-overview-status .kent-cage-legend button > span:nth-child(2) { min-width:0; overflow-wrap:anywhere; }
+@media(min-width:640px) {
+    body .wms-report-overview .wms-overview-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    body .wms-report-overview .wms-overview-status .fi-wi-chart .fi-section-content { justify-content:center; }
+    body .wms-report-overview .wms-overview-status .fi-wi-chart .fi-section-content .kent-cage-chart { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:24px; }
+    body .wms-report-overview .wms-overview-status .kent-cage-canvas { width:100%; max-width:240px; height:auto; aspect-ratio:1; justify-self:center; }
+}
+@media(min-width:1024px) {
+    body .wms-report-overview .wms-overview-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media(min-width:1280px) {
+    body .wms-report-overview .wms-overview-status > .fi-wi { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    body .wms-report-overview .wms-overview-status .kent-warehouse-summary { grid-column:span 1; }
+    body .wms-report-overview .wms-overview-status .kent-warehouse-summary-stack { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto; }
+    body .wms-report-overview .wms-overview-status .fi-section-header { min-height:86px; }
+}
+@media(min-width:1440px) {
+    body .wms-report-overview .wms-overview-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}
+
 /* Report controls and summaries share the operational table design. */
 .wms-reports-screen .wms-report-navigation { min-width: 0; max-width: 100%; }
 .wms-reports-screen .wms-report-navigation .fi-tabs { overflow-x: auto; justify-content: flex-start; scrollbar-width: thin; scrollbar-color: var(--wms-scrollbar) transparent; }
 .wms-report-header { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; min-width: 0; }
+.fi-layout .wms-report-overview .wms-report-header > .fi-header { display:flex; }
 .wms-report-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .wms-report-periods { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; background: var(--wms-panel); border-radius: 999px; }
 .wms-report-period { padding: .6rem .9rem; border-radius: 999px; color: var(--wms-text-subtle); font-size: var(--wms-text-sm); font-weight: 500; }

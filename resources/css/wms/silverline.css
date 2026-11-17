@@ -446,8 +446,18 @@ body :is(.fi-layout, .fi-modal-window) :is(.fi-ta-header-cell-label, .fi-ta-head
 .wms-gateout-alert a { color:var(--wms-brand); font-weight:600; }
 @media(max-width:639px) { .wms-floor-toolbar { align-items:stretch; } .wms-floor-input,.wms-floor-select { width:100%; } .wms-floor-cell { flex:1 1 125px; min-width:0; } }
 
-/* Approved Home composition: six KPIs, kanban, then two paired chart rows. */
+/* Home: four equal operational cards, then attention and activity side by side. */
 .wms-dashboard .wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.wms-dashboard-grid { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:24px; }
+.wms-dashboard-grid > :is(.wms-dashboard-alerts,.wms-dashboard-summary) { grid-column:1 / -1; }
+.wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-auto-rows:1fr; align-items:stretch; }
+.wms-dashboard-summary .wms-stat { height:100%; }
+@media(min-width:1280px) {
+    .wms-dashboard-grid { grid-template-columns:minmax(0,3fr) minmax(280px,1fr); }
+    .wms-dashboard-grid > .wms-dashboard-attention { grid-column:1; }
+    .wms-dashboard-grid > .wms-dashboard-activity { grid-column:2; }
+    .wms-dashboard-activity .kent-activity-list { display:block; }
+}
 .wms-dashboard .wms-dashboard-operations .fi-wi, .wms-dashboard .wms-dashboard-inventory .fi-wi { align-items: stretch; }
 .wms-dashboard :is(.wms-dashboard-operations,.wms-dashboard-inventory) .fi-wi-chart > .fi-section { height: 100%; }
 .wms-dashboard .kent-warehouse-summary-stack { display: grid; grid-template-rows: repeat(2,1fr); gap: 24px; }
@@ -483,10 +493,10 @@ body :is(.fi-layout, .fi-modal-window) :is(.fi-ta-header-cell-label, .fi-ta-head
 .kent-invoice-share { width: 48px; text-align: right; color: var(--wms-muted); font-variant-numeric: tabular-nums; font-size: 12px; }
 .kent-invoice-empty { padding-block: 8px; color: var(--wms-muted); font-size: 13px; }
 @media(min-width:768px) {
-    .wms-dashboard .wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .wms-dashboard .wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-@media(min-width:1280px) {
-    .wms-dashboard .wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns: repeat(6,minmax(0,1fr)); }
+@media(min-width:1024px) {
+    .wms-dashboard .wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 @media(max-width:359px) {
     .wms-dashboard .wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns: minmax(0,1fr); }

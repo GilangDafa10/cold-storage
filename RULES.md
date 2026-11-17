@@ -7,6 +7,20 @@ AI Agent (Claude Code, Cursor, Copilot Agent, dsb.) yang mengerjakan repo ini **
 
 ---
 
+## 0. Fokus pada Inti Task — Arahan Pemilik, 17 November 2026
+
+**Kerjakan tepat yang diminta pengguna, tanpa memperluas pekerjaan yang membuat revisi sederhana menjadi lama.** Instruksi terbaru pengguna menentukan cakupan task.
+
+1. Baca bagian dokumentasi dan file yang relevan saja. Ubah hanya bagian yang diminta serta dependensi yang benar-benar diperlukan agar hasilnya berfungsi.
+2. Jangan menambahkan fitur, refactor, dependency, perapian atau perbaikan lain di luar task. Temuan lain cukup dilaporkan singkat untuk dikerjakan terpisah.
+3. Sesuaikan pemeriksaan dengan dampak perubahan. Revisi teks/layout sederhana cukup dengan pemeriksaan sumber, lint/kompilasi/build atau pengecekan tampilan yang relevan. Jangan membuat database, akun uji, lingkungan browser baru atau menjalankan seluruh suite hanya untuk revisi kecil, kecuali ada kebutuhan nyata yang dijelaskan singkat.
+4. Untuk perubahan alur bisnis, akses, stok, billing atau offline, tetap jalankan pengujian terkait yang diperlukan. Fokus tidak berarti melewatkan validasi penting. Setelah pemeriksaan terkait lulus, jangan mengulang atau memperluas pengujian tanpa perubahan baru, kegagalan atau risiko yang belum terselesaikan.
+5. Gunakan alat dan lingkungan yang sudah tersedia. Jika pemeriksaan benar-benar membutuhkan penyiapan tambahan yang besar, jelaskan alasannya sebelum melanjutkan penyiapan tersebut.
+6. Sampaikan hasil secara ringkas: apa yang berubah, pemeriksaan yang dilakukan dan kendala nyata bila ada. Jangan membuat dokumen tutorial E2E terpisah kecuali diminta; berikan langkahnya di chat.
+7. Commit dan push hanya jika diminta pengguna. Permintaan revisi bukan otomatis izin commit atau push.
+
+---
+
 ## 1. Prinsip Utama: Scaffolding-First, Bukan Write-File-First
 
 Laravel dan Filament sudah menyediakan generator (`php artisan make:...`) untuk hampir semua jenis file dalam proyek ini. Generator ini menghasilkan struktur file yang **konsisten dengan konvensi Laravel/Filament** (namespace, boilerplate, registrasi otomatis ke service container/panel).

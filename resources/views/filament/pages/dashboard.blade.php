@@ -23,6 +23,7 @@
         ];
     @endphp
 
+    <div class="wms-dashboard-grid">
     @foreach ($this->getWidgetGroups() as $group => $widgets)
         @php($widgets = array_values(array_intersect($widgets, $visibleWidgets)))
 
@@ -36,4 +37,5 @@
             </div>
         @endif
     @endforeach
+    </div>
 </x-filament-panels::page>

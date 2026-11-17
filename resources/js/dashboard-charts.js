@@ -5,9 +5,20 @@ import './document-preview';
 // Native Filament Chart.js plugin; no separate chart runtime.
 const plugin = {
     id: 'kentCageSummary',
+    beforeInit(chart, _args, options) {
+        if (!options?.enabled || !chart.canvas.closest('.wms-report-overview')) return;
+        if (chart.canvas.parentElement.classList.contains('kent-cage-canvas')) return;
+
+        // Chart.js measures its parent, so give the donut its own square render area.
+        const frame = document.createElement('div');
+        frame.className = 'kent-cage-canvas';
+        chart.canvas.before(frame);
+        frame.appendChild(chart.canvas);
+    },
     afterUpdate(chart, _args, options) {
         if (!options?.enabled || !options.htmlLegend || chart.config.type !== 'doughnut') return;
-        const parent = chart.canvas.parentElement;
+        const frame = chart.canvas.parentElement;
+        const parent = frame?.classList.contains('kent-cage-canvas') ? frame.parentElement : frame;
         parent?.classList.add('kent-cage-chart');
         if (!parent) return;
         if (!chart.$kentLegend) {

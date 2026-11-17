@@ -9,6 +9,151 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Commit revisi UI — 17 November 2026
+
+- Seluruh revisi UI terbaru (Home, login, modal PDA, Inbound/Outbound dan
+  Overview) beserta aturan fokus AI disimpan ke commit lokal sesuai permintaan.
+  Validasi mengikuti catatan masing-masing revisi di bawah; diff check lulus.
+  Temuan interaksi tooltip yang berstatus sebagian tetap tercatat dan belum
+  diperbaiki. Tidak push; folder dokumen lokal lama tidak dimasukkan.
+
+## Isi card Status Cage Overview — 17 November 2026
+
+- [x] Penyesuaian terakhir: area donut dan keterangan memakai rasio 1:1 pada
+  layar >=640 px, menggantikan 3:1. Donut dipusatkan, maksimal 240 px dan
+  tetap persegi saat ruang menyempit; mobile sempit tetap vertikal. Browser
+  1280/390 px memastikan rasio, ukuran render sesuai canvas dan tanpa
+  overflow/error JS. Build lulus; aset CSS admin diperbarui.
+- [x] Donut di kiri dan keterangan satu kolom di kanan, rata tengah vertikal;
+  jumlah tetap rata kanan. Pada layar <640 px keterangan berada di bawah.
+  Perubahan hanya CSS Overview; layout dua kolom luar tetap.
+- Validasi: build/diff check serta browser 1366/390 px lulus untuk posisi,
+  satu kolom keterangan, proporsi donut dan tanpa overflow/error JavaScript.
+  Aset CSS admin diperbarui. Belum commit/push.
+
+## Dua kolom status Overview — 17 November 2026
+
+- [x] Desktop >=1280 px memakai Status Cage di kiri, Okupansi dan Status
+  Invoice bertumpuk di kanan. Tinggi card kiri sejajar dengan gabungan kanan;
+  layar kecil tetap vertikal. Perubahan hanya CSS Overview.
+- Validasi: build dan diff check lulus; browser desktop 1366 px/mobile 390 px
+  memastikan susunan, tinggi sejajar, donut tetap bulat, tanpa overflow/error JS.
+  Hanya aset CSS admin diperbarui. Belum commit/push.
+
+## Proporsi donut Overview — 17 November 2026
+
+- [x] Canvas Status Cage memakai wadah render persegi tersendiri agar ukuran
+  internal Chart.js sama dengan tampilannya, bukan dipaksa melalui CSS.
+  Legend tetap terpisah dan susunan tiga card tidak berubah.
+- Validasi: build dan syntax JavaScript lulus. Browser uji yang sudah tersedia
+  memeriksa desktop 1366 px/mobile 390 px dengan angka grafik simulasi:
+  render internal dan canvas sama-sama 180 × 180 px, tanpa overflow/error JS.
+  Aset CSS admin dan grafik diperbarui; data operasional tidak diubah.
+
+## Aturan fokus revisi untuk AI — 17 November 2026
+
+- [x] RULES.md §0 menetapkan cakupan sesuai permintaan, pemeriksaan sebanding
+  dengan dampak, larangan memperluas revisi kecil dan commit/push hanya atas
+  permintaan pengguna. AGENTS.md menjadi pintu masuk AI repository dan
+  CLAUDE.md merujuk aturan yang sama.
+- Validasi: tautan lokal dan diff dokumentasi diperiksa; tidak mengubah kode aplikasi.
+
+## Susunan card Overview Laporan — 17 November 2026
+
+- [x] Enam card ringkasan dalam satu baris pada desktop >=1440 px;
+  tiga kolom >=1024 px, dua >=640 px, dan satu pada mobile lebih sempit.
+  Tinggi ringkasan mengikuti baris yang sama; perubahan hanya di Overview.
+- [x] Status Cage, Okupansi Kapasitas dan Status Invoice sejajar dalam tiga
+  kolom >=1280 px, dengan lebar/tinggi sama. Layar kecil menyusunnya vertikal.
+  Donut 180 px dan legend dua kolom membuat card lebih ringkas; elemen bantu
+  warna Chart.js tidak memakan ruang layout. Data dan sorot legend tetap sama.
+- Validasi: DashboardComposition/HomeReportsRevision 14 tes lulus (86
+  assertions); 14 suite frontend lulus. Chromium pada aplikasi asli dengan
+  SQLite/akun uji terpisah memverifikasi 1920/1366/768/390 px: susunan
+  6/3/2/1 kolom, tiga card sejajar/setara pada desktop, tanpa overflow atau
+  error JavaScript. Screenshot dan ukuran ada di /tmp/kent-overview-cards-tests.
+  Pint, build, cache Blade, diff check serta checksum aset server lulus.
+  Database operasional tidak diubah. Belum commit/push.
+
+## Tab Overview Laporan — 16 November 2026
+
+- [x] Tab Grafik dan judul halamannya berganti menjadi Overview. Pemilihan
+  periode memakai tombol/pill wms-report-periods yang sama dengan tab laporan
+  lain, termasuk status aktif dan aria-pressed. Opsi serta state filters.period
+  tetap dipakai widget; URL dan perhitungan grafik tidak berubah.
+- [x] Penyesuaian dari screenshot: periode dipindahkan ke header laporan yang
+  sama, di kanan judul pada desktop dan di atas tab. Header Overview tetap
+  terlihat meski styling dashboard menyembunyikan header Home. Tab lain tetap
+  memakai state periode dan tombol ekspornya sendiri.
+- Validasi: lima tes tampilan/pergantian periode/akses lulus (36 assertions),
+  Pint, build CSS admin, cache Blade dan diff check lulus. Belum commit/push.
+
+## Revisi UI kelompok D dan A — 16 November 2026
+
+- [x] Home memakai empat kolom ringkasan setara pada desktop (dua di tablet,
+  satu pada layar sangat kecil), dengan tinggi card mengikuti baris yang sama.
+  Aturan lama tiga/enam kolom disesuaikan. Activity berada di samping area
+  perhatian pada layar desktop lebar; tetap di bawahnya pada layar kecil.
+- [~] Komponen ikon informasi bersama menampilkan tooltip saat hover dan
+  fokus keyboard. Pointer dapat berpindah ke panel; Escape menutupnya.
+  Ketukan pada perangkat sentuh tetap didukung dan panel mengikuti viewport.
+  Verifikasi Chromium headless pada Blade/CSS asli dan Alpine 3.15.12:
+  11 dari 12 pemeriksaan lulus, tanpa error JavaScript. Bug terkonfirmasi:
+  sesudah ikon difokuskan/diklik, klik pada teks tooltip memicu focusout
+  dan menutup panel meski pointer masih di dalamnya. Belum diperbaiki.
+  Tooltip bertahan saat tombol masih fokus adalah perilaku keyboard,
+  bukan bukti bug hover. Bukti /tmp/kent-hover-browser/results.json.
+- [x] Form login ditengahkan secara horizontal dalam panel kanan melalui
+  gutter simetris di setiap breakpoint, mempertahankan gambar 60% di kiri.
+  Login gagal dan field wajib kosong menggunakan toast Filament; pesan error
+  inline disembunyikan, validasi serta autentikasi/password/PIN tetap berlaku.
+  Penolakan karena akun terikat PDA juga mengirim toast yang sama.
+- [x] Kembali ke login saat sesi Forklift habis menjadi tombol hijau berukuran
+  sentuh, menuju login umum. Mekanisme simpan/sinkron antrean tetap utuh.
+- Validasi: LoginUsername, ColdStorageLoginRedirect, PdaDeviceBinding dan
+  HomeReportsRevision: 43 tes lulus (334 assertions). Empat belas suite frontend
+  lulus; Pint, build Vite, cache Blade dan diff check lulus. Delapan aset graph
+  admin/login/PDA diterbitkan; aset utama HTTP 200 dan checksum cocok, login
+  umum HTTP 200. Pemeriksaan visual serta hover langsung di desktop/mobile
+  masih perlu dilakukan di browser. Belum commit/push.
+
+## Revisi UI kelompok C — 16 November 2026
+
+- [x] Tombol Simpan Outbound selebar area preview, dengan ikon/teks rata
+  tengah dan sudut mengikuti tombol Surat Jalan di bawahnya. Selector kini
+  sesuai struktur halaman, termasuk ketika kelas screen berada pada body.
+- [x] Card lokasi tujuan Inbound menonjolkan tujuan pada label, kode besar,
+  ikon lokasi dan kapasitas tersisa. Saran otomatis berada di bagian tersendiri;
+  pilihan petak tetap dapat dibuka lewat Ubah lokasi tujuan dengan chevron.
+  Pemilihan lokasi, validasi dan aturan rekomendasi tidak diubah.
+- [x] Section tersembunyi Filament di Inbound/Outbound memakai transisi
+  tinggi/opacity singkat; native details memakai interpolasi ukuran jika
+  didukung browser. Dropdown tetap dapat melampaui section setelah animasi;
+  prefers-reduced-motion menonaktifkan transisi.
+- Validasi: InboundWorkTest dan OutboundDispatchTest 44 tes lulus (345
+  assertions), 14 suite frontend lulus; build Vite, cache Blade dan diff check
+  lulus. Empat aset graph admin/Inbound diterbitkan, entry lain dipertahankan;
+  aset utama HTTP 200 dan checksum cocok. Tampilan/gerakan desktop/mobile
+  masih perlu diperiksa langsung di browser. Belum commit/push.
+
+## Revisi UI kelompok B — 16 November 2026
+
+- [x] Modal konfirmasi standar, termasuk hapus, menggunakan kolom tunggal
+  dan penempatan tengah horizontal/vertikal pada desktop serta mobile.
+  Drawer dan modal layar penuh tetap memakai tata letaknya sendiri.
+- [x] Pembatalan persiapan peletakan Forklift memakai modal aplikasi
+  dengan tombol Kembali/Batalkan peletakan, menggantikan window.confirm.
+  Pembatalan pada form lokasi online juga memakai modal yang sama.
+  Fokus awal pada Kembali; Escape membatalkan dan fokus dikembalikan.
+  Antrean dan koneksi diperiksa kembali sesudah konfirmasi sebelum API
+  pembatalan dipanggil; hasil tersimpan tidak dilepas melalui tombol ini.
+- Validasi: 56 tes backend (451 assertions), 14 suite frontend, termasuk
+  pembatalan/konfirmasi, Escape, pengembalian fokus dan hasil yang masuk
+  antrean ketika modal terbuka. Build Vite, cache Blade dan diff check lulus.
+  Tujuh aset graph admin/PDA diterbitkan dengan entry lain tetap dipertahankan.
+  Posisi visual desktop/mobile masih perlu diperiksa langsung di browser.
+  Belum commit/push; kelompok UI lain belum dikerjakan pada perubahan ini.
+
 ## Audit dokumen dan regresi menyeluruh — 16 November 2026
 
 - Audit menggunakan Brief 15 halaman, Addendum 1–2 dan Alur Kerja 14 November,

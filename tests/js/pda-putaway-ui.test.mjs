@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
 import {ServerClock} from '../../resources/js/pda-offline.js';
 import {initPutaway,makePutawayEvent,nextPutawayTask} from '../../resources/js/pda-putaway.js';
+import {confirmPutawayCancellation} from '../../resources/js/pda-confirm.js';
 
 // Small DOM fixture exercising the real capture handlers without browser/network dependencies.
 class Node {
@@ -22,7 +23,30 @@ class Node {
 }
 const task=(id=1,extra={})=>({id,code:'A-000'+id,barcode:'BC-'+id,sku:'SKU',customer:'Customer',quantity:10,unit:'dus',own:true,claimed:true,claim_token:'claim-'+id,location_id:id,location:'1-A0'+id,dependencies:[],...extra});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-function fixture(tasks=[task()]){
+test('application confirmation treats Escape and Kembali as cancellation and restores focus',async()=>{
+ const previousDocument=globalThis.document;
+ try{
+  for(const choice of ['escape','back','confirm']){
+   let dialog,restored=false;
+   globalThis.document={activeElement:{isConnected:true,focus(){restored=true;}},
+    body:{append(node){dialog=node;}},createElement(tag){
+     const node=new Node(tag),listeners={};
+     node.addEventListener=(name,fn)=>{listeners[name]=fn;};
+     node.showModal=()=>{node.open=true;};
+     node.close=value=>{node.returnValue=value;listeners.close();};
+     node.remove=()=>{node.removed=true;};
+     node.escape=()=>listeners.cancel({preventDefault(){}});
+     return node;
+    }};
+   const result=confirmPutawayCancellation();
+   assert.equal(dialog.open,true);const [back,confirm]=dialog.querySelectorAll('button');
+   assert.equal(back.focused,true);
+   if(choice==='escape')dialog.escape();else(choice==='back'?back:confirm).onclick();
+   assert.equal(await result,choice==='confirm');assert.equal(dialog.removed,true);assert.equal(restored,true);
+  }
+ }finally{if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;}
+});
+function fixture(tasks=[task()],confirmCancellation=async()=>true){
  const previous={document:globalThis.document,navigator:globalThis.navigator,window:globalThis.window};
  globalThis.document={createElement:tag=>new Node(tag)};
  Object.defineProperty(globalThis,'navigator',{value:{onLine:false},configurable:true});
@@ -38,7 +62,7 @@ function fixture(tasks=[task()]){
   enqueue:async row=>{if(failStorage)throw new Error('Penyimpanan penuh');events.push(JSON.parse(JSON.stringify(row)));},
   api:async(action,data)=>{calls.push({action,data});return {...tasks.find(row=>row.id===data.cage_id),own:true,claimed:true,claim_token:'new-claim',server_time:'2026-11-11T01:00:00Z'};},
   saveTask:async row=>{state.snapshot.putaway_tasks=state.snapshot.putaway_tasks.map(item=>item.id===row.id?row:item);},
-  setClock:()=>{},refresh:async()=>{},sync:async()=>{},ui:{finish:()=>{root.dataset.activePane='putaway';},openScanner:()=>{}},
+  setClock:()=>{},refresh:async()=>{},sync:async()=>{},ui:{finish:()=>{root.dataset.activePane='putaway';},openScanner:()=>{},confirmPutawayCancellation:confirmCancellation},
  });
  return {root,state,events,notices,calls,errors,module,fail:()=>{failStorage=true;},recover:()=>{failStorage=false;},
   async start(){module.render(state.snapshot,events);await settle();},
@@ -46,6 +70,29 @@ function fixture(tasks=[task()]){
   dispose(){for(const [key,value] of Object.entries(previous)){if(value===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,{value,configurable:true});}}
  };
 }
+
+test('cancelling the application dialog preserves the prepared task; accepting releases only its claim',async()=>{
+ let accepted=false,confirmations=0;
+ const f=fixture([task()],async()=>{confirmations++;return accepted;});
+ try{
+  navigator.onLine=true;await f.start();
+  const cancel=()=>f.root.querySelectorAll('button').find(node=>node.textContent==='Batalkan persiapan').onclick();
+  await cancel();assert.equal(confirmations,1);assert.equal(f.calls.length,0);assert.equal(f.module.active(),true);
+  accepted=true;await cancel();
+  assert.deepEqual(f.calls,[{action:'putaway-cancel',data:{cage_id:1,claim_token:'claim-1',physical_not_placed:true}}]);
+  assert.equal(f.module.active(),false);assert.equal(f.events.length,0);
+ }finally{f.dispose();}
+});
+
+test('a result queued while the dialog is open prevents cancellation',async()=>{
+ let f;
+ f=fixture([task()],async()=>{f.events.push({cage_id:1,event:{kind:'putaway'}});return true;});
+ try{
+  navigator.onLine=true;await f.start();
+  await f.root.querySelectorAll('button').find(node=>node.textContent==='Batalkan persiapan').onclick();
+  assert.equal(f.calls.length,0);assert.equal(f.events.length,1);assert.match(f.errors.at(-1).message,/Hasil sudah diantrekan/);
+ }finally{f.dispose();}
+});
 
 test('SELESAI stores offline placement without scanning or a confirmation checkbox, then opens next prepared task',async()=>{
  const f=fixture([task(1),task(2,{returning:true})]);

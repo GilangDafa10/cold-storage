@@ -2,6 +2,7 @@ import '../css/pda-workspace.css';
 import { initRoomMap } from './pda-room-map.js';
 import { createPdaErrorFeedback, operationalErrorMessage, watchOnlineFormErrors } from './pda-feedback.js';
 import { BrowserMultiFormatReader } from '@zxing/library';
+import { confirmPutawayCancellation } from './pda-confirm.js';
 
 const el = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -10,6 +11,16 @@ const el = (tag, text, className) => {
     return node;
 };
 export function init(root) {
+    let confirmingPutaway = false;
+    root.addEventListener('pda-confirm-putaway', async event => {
+        if (confirmingPutaway) return;
+        confirmingPutaway = true;
+        try {
+            if (await confirmPutawayCancellation()) await event.detail.confirm();
+        } finally {
+            confirmingPutaway = false;
+        }
+    });
     const $ = id => root.querySelector('#'+id);
     const errorFeedback = createPdaErrorFeedback(root);
     watchOnlineFormErrors(root, errorFeedback);
@@ -229,6 +240,7 @@ export function init(root) {
     const initial = ['map','queue','operator','tasks','putaway'].includes(location.hash.slice(1)) ? location.hash.slice(1) : root.dataset.initialPane || 'home';
     showPane(initial, true);
     return {
+        confirmPutawayCancellation,
         setHandlers(value) { handlers = value; },
         feedback(message, error) {
             if(error && message) errorFeedback.show(message, {repeat:true});

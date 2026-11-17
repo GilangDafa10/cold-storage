@@ -298,8 +298,9 @@ body .wms-outbound-work-screen .wms-outbound-work .fi-btn { border-radius:8px; m
 .wms-dispatch-preview-destination strong { display:block; font-size:24px; margin-top:2px; line-height:1.4; }
 .wms-dispatch-preview-destination p { font-size:11px; margin-top:5px; color:var(--wms-muted); }
 .wms-dispatch-submit { border-top:1px solid var(--wms-line); padding-top:18px; margin-top:18px; }
-body .wms-outbound-work-screen .wms-outbound-work .wms-dispatch-submit>.fi-btn { width:100%; min-height:44px; }
-.wms-dispatch-submit .fi-btn-label { white-space:normal; }
+body .wms-outbound-work .wms-dispatch-submit>.fi-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:44px; border-radius:8px; text-align:center; }
+.wms-dispatch-submit .fi-btn-label { flex:0 1 auto; white-space:normal; text-align:center; }
+.wms-dispatch-submit .fi-btn-icon { flex-shrink:0; }
 .wms-dispatch-submit>p { font-size:11px; margin-top:10px; text-align:center; color:var(--wms-muted); }
 .wms-dispatch-save-errors { color:var(--wms-danger); font-size:12px; line-height:1.6; margin-top:10px; }
 .wms-dispatch-save-errors p { margin-top:4px; }

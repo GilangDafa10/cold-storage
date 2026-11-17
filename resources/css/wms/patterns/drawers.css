@@ -1,3 +1,14 @@
+/* Regular confirmation windows occupy the center of the viewport on every size. */
+body .fi-modal:not(.fi-width-screen) [x-ref="modalContainer"]:has(> .fi-modal-window:not(.fi-modal-slide-over-window)) {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr auto 1fr;
+    justify-items: center;
+}
+body .fi-modal-window:not(.fi-modal-slide-over-window) {
+    justify-self: center;
+    margin-inline: auto;
+}
 /* Every drawer follows the approved floating Inbound geometry and density. */
 body .fi-modal-window.fi-modal-slide-over-window {
     --wms-drawer-gap: 16px;

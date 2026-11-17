@@ -12,6 +12,7 @@ use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Form;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
+use Illuminate\Contracts\View\View;
 
 class LaporanGrafik extends BaseDashboard
 {
@@ -19,9 +20,11 @@ class LaporanGrafik extends BaseDashboard
 
     protected static string $routePath = '/reports/charts';
 
-    protected static ?string $title = 'Grafik Operasional';
+    protected static ?string $title = 'Overview';
 
     protected static string $view = 'filament.pages.laporan-grafik';
+
+    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen'];
 
     public static function shouldRegisterNavigation(): bool
     {
@@ -43,6 +46,16 @@ class LaporanGrafik extends BaseDashboard
         return 'Ringkasan operasional cold storage.';
     }
 
+    public function getHeader(): ?View
+    {
+        return view('filament.partials.report-header', [
+            'periodOptions' => DashboardPeriod::options(),
+            'periodStatePath' => 'filters.period',
+            'selectedPeriod' => $this->filters['period'] ?? DashboardPeriod::default()->value,
+            'showExport' => false,
+        ]);
+    }
+
     public function persistsFiltersInSession(): bool
     {
         return false;
@@ -58,6 +71,15 @@ class LaporanGrafik extends BaseDashboard
 
     public function getWidgets(): array
     {
-        return [OperationalOverviewWidget::class, WarehouseActivityChartWidget::class, GoodsFlowChartWidget::class, CageStatusChartWidget::class, WarehouseSummaryWidget::class];
+        return array_merge(...array_values($this->getWidgetGroups()));
+    }
+
+    public function getWidgetGroups(): array
+    {
+        return [
+            'summary' => [OperationalOverviewWidget::class],
+            'trends' => [WarehouseActivityChartWidget::class, GoodsFlowChartWidget::class],
+            'status' => [CageStatusChartWidget::class, WarehouseSummaryWidget::class],
+        ];
     }
 }

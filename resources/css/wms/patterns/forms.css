@@ -1,3 +1,47 @@
+/* Inbound/Outbound folds keep Filament's state and animate only their presentation. */
+:is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) .fi-section-content-ctn[aria-expanded] {
+    position:static;
+    display:grid;
+    height:auto;
+    grid-template-rows:1fr;
+    visibility:visible;
+    opacity:1;
+    transition:grid-template-rows 220ms ease,opacity 180ms ease,visibility 0s;
+}
+:is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) .fi-section-content-ctn[aria-expanded="false"] {
+    grid-template-rows:0fr;
+    overflow:hidden;
+    visibility:hidden;
+    opacity:0;
+    pointer-events:none;
+    transition-delay:0s,0s,220ms;
+}
+:is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) .fi-section-content-ctn[aria-expanded] > .fi-section-content {
+    min-height:0;
+    transition:padding-block 220ms ease;
+}
+:is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) .fi-section-content-ctn[aria-expanded="false"] > .fi-section-content { padding-block:0; }
+:is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) .fi-section-content-ctn[aria-expanded="true"] { animation:wms-fold-overflow 220ms; }
+@keyframes wms-fold-overflow { from { overflow:hidden; } to { overflow:hidden; } }
+
+/* Native details animate both ways where intrinsic size interpolation is supported. */
+@supports (interpolate-size:allow-keywords) {
+    :is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) details { interpolate-size:allow-keywords; }
+    :is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) details::details-content {
+        height:0;
+        opacity:0;
+        overflow:clip;
+        transition:height 220ms ease,opacity 180ms ease,content-visibility 220ms allow-discrete;
+    }
+    :is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) details[open]::details-content { height:auto; opacity:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+    :is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) .fi-section-content-ctn[aria-expanded],
+    :is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) .fi-section-content-ctn[aria-expanded] > .fi-section-content,
+    :is(.wms-inbound-screen,.wms-outbound-screen,.wms-inbound-work,.wms-outbound-work) details::details-content,
+    .wms-intake-location-options>summary>svg { animation:none; transition:none; }
+}
+
 /* Shared form density, matching the approved compact Inbound modal. */
 body .fi-fo-component-ctn {
     --wms-control-height: var(--wms-form-input-height);

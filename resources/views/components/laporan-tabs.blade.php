@@ -83,6 +83,6 @@
         >
             Piutang
         </x-filament::tabs.item>
-        <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\LaporanGrafik::getUrl()" :active="$active === 'grafik'" :aria-current="$active === 'grafik' ? 'page' : null">Grafik</x-filament::tabs.item>
+        <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\LaporanGrafik::getUrl()" :active="$active === 'grafik'" :aria-current="$active === 'grafik' ? 'page' : null">Overview</x-filament::tabs.item>
     </x-filament::tabs>
 </nav>

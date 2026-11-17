@@ -11,6 +11,7 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\Component;
 use Filament\Forms\Components\TextInput;
 use Filament\Http\Responses\Auth\Contracts\LoginResponse;
+use Filament\Notifications\Notification;
 use Filament\Pages\Auth\Login as BaseLogin;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -74,7 +75,10 @@ class Login extends BaseLogin
         try {
             app(PdaDeviceService::class)->assertLoginAllowed($user, request()->cookie(PdaDeviceService::COOKIE));
         } catch (ValidationException $error) {
-            throw ValidationException::withMessages(['data.username' => collect($error->errors())->flatten()->first()]);
+            $exception = ValidationException::withMessages(['data.username' => collect($error->errors())->flatten()->first()]);
+            $this->onValidationError($exception);
+
+            throw $exception;
         }
         Filament::auth()->login($user, $data['remember'] ?? false);
         session()->regenerate();
@@ -135,8 +139,18 @@ class Login extends BaseLogin
 
     protected function throwFailureValidationException(): never
     {
-        throw ValidationException::withMessages([
+        $exception = ValidationException::withMessages([
             'data.username' => 'Username atau password / PIN tidak sesuai.',
         ]);
+        $this->onValidationError($exception);
+
+        throw $exception;
+    }
+
+    protected function onValidationError(ValidationException $exception): void
+    {
+        Notification::make()->danger()->title('Login gagal')
+            ->body(collect($exception->errors())->flatten()->unique()->implode(' '))
+            ->send();
     }
 }

@@ -96,10 +96,15 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
         });};
         const back=button('Lihat antrean',async()=>close(),'pd-secondary');
         const cancel=button('Batalkan persiapan',async()=>{
-            if((await allEvents()).some(item=>item.event.kind==='putaway'&&item.cage_id===selected.id))throw new Error('Hasil sudah diantrekan. Sinkronkan; jangan batalkan tugas.');
-            if(!navigator.onLine)throw new Error('Hubungkan PDA untuk membatalkan persiapan.');
-            if(!window.confirm('Pastikan cage BELUM diletakkan dan belum ada hasil tersimpan. Batalkan persiapan tugas ini?'))return;
-            await api('putaway-cancel',{cage_id:selected.id,claim_token:selected.claim_token,physical_not_placed:true});
+            const cancelling=selected;
+            const check=async()=>{
+                if((await allEvents()).some(item=>item.event.kind==='putaway'&&item.cage_id===cancelling.id))throw new Error('Hasil sudah diantrekan. Sinkronkan; jangan batalkan tugas.');
+                if(!navigator.onLine)throw new Error('Hubungkan PDA untuk membatalkan persiapan.');
+            };
+            await check();
+            if(!await ui.confirmPutawayCancellation())return;
+            await check();
+            await api('putaway-cancel',{cage_id:cancelling.id,claim_token:cancelling.claim_token,physical_not_placed:true});
             close();await refresh();notice('Persiapan dibatalkan.');
         },'pd-secondary');
         formHost.replaceChildren(summary,form,back,cancel);

@@ -4,7 +4,7 @@
     <p class="pd-muted">Taruh cage sesuai tujuan. Tekan SELESAI setelah cage berada di petak. Scan cage tersedia jika urutan berubah.</p>
     @if($status === 'success' && $message)<p role="status" class="pd-info">{{ $message }}</p>@endif
     @if($step === 'cage' && $this->pendingCages->isNotEmpty())<button type="button" class="pd-primary" wire:click="claimNext" wire:loading.attr="disabled">Ambil antrean berikutnya</button>@endif
-    @if($step !== 'cage')<button type="button" class="pd-secondary" wire:click="restartPutaway" wire:loading.attr="disabled">Batalkan peletakan</button>@endif
+    @if($step !== 'cage')<button type="button" class="pd-secondary" x-on:click="$dispatch('pda-confirm-putaway', { confirm: () => $wire.restartPutaway() })" wire:loading.attr="disabled">Batalkan peletakan</button>@endif
     <section class="pd-putaway-scan">
         @if($step !== 'cage')
         <div class="pd-menu-step"><div><h2>{{ ['cage' => 'Pindai cage', 'location' => 'Tentukan lokasi', 'confirm' => 'Konfirmasi peletakan'][$step] }}</h2><p>{{ $step === 'confirm' ? 'Periksa cage dan tujuan sebelum menyimpan.' : 'Gunakan barcode/QR atau input manual.' }}</p></div></div>
@@ -12,7 +12,7 @@
         @if($this->scannedCage)
             <div class="pd-menu-summary"><strong>{{ $this->scannedCage->cage_id }}</strong><p>{{ $this->scannedCage->product->kode }} · {{ $this->scannedCage->jumlah_dus_awal === null ? $this->scannedCage->net_kg.' kg' : $this->scannedCage->jumlah_dus_sisa.' dus' }}</p><small>{{ $this->scannedCage->planned_location_id ? 'Lokasi tujuan pada label' : 'Lokasi disarankan' }}</small><b>{{ \App\Support\LocationCode::html($this->suggestedLocation?->kode, 'Belum tersedia') }}</b></div>
         @endif
-        @if($step === 'confirm')<details><summary>Scan cage lain (opsional)</summary><button type="button" class="pd-secondary" wire:click="restartPutaway">Batalkan tugas aktif dan pindai ulang</button></details>@endif
+        @if($step === 'confirm')<details><summary>Scan cage lain (opsional)</summary><button type="button" class="pd-secondary" x-on:click="$dispatch('pda-confirm-putaway', { confirm: () => $wire.restartPutaway() })" wire:loading.attr="disabled">Batalkan tugas aktif dan pindai ulang</button></details>@endif
         @if($step !== 'confirm')
             <div wire:key="pda-putaway-scanner-{{ $step }}"><x-barcode-scan-input :label="$step === 'cage' ? 'Barcode / QR cage' : 'Barcode / QR lokasi'" :status="$status" :message="$message" :camera-tile="true" /></div>
             @if($step === 'location')<p class="pd-menu-hint">Pilih lokasi, lalu periksa ringkasan sebelum menekan Simpan.</p>@endif

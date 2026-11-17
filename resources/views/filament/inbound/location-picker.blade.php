@@ -11,6 +11,15 @@
     $selectedAvailable = $selected && !in_array($selected['tone'], ['blocked', 'full']);
 @endphp
 <div class="wms-intake-location" data-testid="inbound-inline-location">
+    <div class="wms-intake-location-summary" role="status" data-selected="{{ $selected ? 'true' : 'false' }}">
+        <div class="wms-intake-location-chosen">
+            <x-filament::icon icon="heroicon-o-map-pin" />
+            <div><span>Tujuan pada label</span><strong data-testid="inbound-location-code">{{ $selected['code'] ?? 'Belum dipilih' }}</strong></div>
+        </div>
+        @if($selectedAvailable)
+            <span class="wms-intake-location-capacity" data-testid="inbound-location-capacity">{{ $selected['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.max(0, $selected['capacity'] - $selected['count']).' slot cage' }}</span>
+        @endif
+    </div>
     <div class="wms-intake-suggestion">
         <div class="wms-intake-suggestion-main">
             <x-filament::icon icon="heroicon-o-sparkles" />
@@ -30,7 +39,7 @@
         </div>
         <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$suggested) data-testid="inbound-use-suggestion">Pakai saran</button>
     </div>
-    <details><summary>Ubah lokasi tujuan</summary>
+    <details class="wms-intake-location-options"><summary><span>Ubah lokasi tujuan</span><x-filament::icon icon="heroicon-o-chevron-down" /></summary>
     @if($rooms->isNotEmpty())
         <div class="wms-intake-room-bar">
             <span>Kamar</span>
@@ -79,12 +88,6 @@
         <p class="wms-intake-help">Belum ada petak gudang yang dipetakan.</p>
     @endif
     </details>
-    <div class="wms-intake-location-summary" role="status">
-        <div class="wms-intake-location-chosen"><x-filament::icon icon="heroicon-o-map-pin" /><span>Tujuan label:</span><strong data-testid="inbound-location-code">{{ $selected['code'] ?? 'Belum dipilih' }}</strong></div>
-        @if($selectedAvailable)
-            <span class="wms-intake-location-capacity" data-testid="inbound-location-capacity">{{ $selected['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.max(0, $selected['capacity'] - $selected['count']).' slot cage' }}</span>
-        @endif
-    </div>
     @if($selected && !$selectedAvailable)
         <p class="wms-intake-error">Lokasi tidak tersedia. Pilih petak lain.</p>
     @elseif(!$selected && $rooms->isNotEmpty())

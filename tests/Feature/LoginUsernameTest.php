@@ -48,7 +48,8 @@ class LoginUsernameTest extends TestCase
         Livewire::test(Login::class)
             ->fillForm(['username' => 'salah', 'password' => 'password'])
             ->call('authenticate')
-            ->assertHasErrors(['data.username']);
+            ->assertHasErrors(['data.username'])
+            ->assertNotified('Login gagal');
 
         $this->assertGuest();
     }
@@ -60,7 +61,8 @@ class LoginUsernameTest extends TestCase
         Livewire::test(Login::class)
             ->fillForm(['username' => 'budi', 'password' => 'bukan-password'])
             ->call('authenticate')
-            ->assertHasErrors(['data.username']);
+            ->assertHasErrors(['data.username'])
+            ->assertNotified('Login gagal');
 
         $this->assertGuest();
     }
@@ -71,6 +73,15 @@ class LoginUsernameTest extends TestCase
         Livewire::test(Login::class)->fillForm(['username' => $user->username, 'password' => '123456'])
             ->call('authenticate')->assertHasNoFormErrors();
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_missing_credentials_show_a_toast_and_do_not_authenticate(): void
+    {
+        Livewire::test(Login::class)->fillForm(['username' => '', 'password' => ''])
+            ->call('authenticate')->assertHasFormErrors(['username' => 'required', 'password' => 'required'])
+            ->assertNotified('Login gagal');
+
+        $this->assertGuest();
     }
 
     public function test_email_can_no_longer_be_used_to_log_in(): void

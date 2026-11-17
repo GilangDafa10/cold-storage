@@ -1,0 +1,12 @@
+# Panduan AI untuk seluruh repository
+
+Baca dan ikuti [RULES.md](RULES.md), terutama **§0: Fokus pada inti task**,
+sebelum mengerjakan perubahan. Instruksi terbaru pengguna menentukan cakupan task.
+
+- Kerjakan hanya permintaan pengguna dan perubahan yang diperlukan agar hasilnya berfungsi.
+- Gunakan pemeriksaan yang sebanding dengan perubahan; jangan memperluas revisi kecil menjadi audit atau penyiapan lingkungan uji baru tanpa kebutuhan nyata.
+- Temuan di luar task cukup dilaporkan singkat, jangan langsung diperbaiki.
+- Baca bagian [PROGRESS.md](PROGRESS.md) serta panduan modul yang relevan:
+  [Developer A](AGENTS-developer-A.md) untuk Inbound/lokasi atau
+  [Developer B](AGENTS-developer-B.md) untuk Outbound/billing.
+- Catat hasil secara singkat di PROGRESS.md. Commit dan push hanya jika diminta pengguna.

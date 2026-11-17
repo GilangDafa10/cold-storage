@@ -2,6 +2,21 @@
 <div {{ $attributes->class(['wms-info-popover']) }}
     x-data="{
         open: false,
+        hideTimer: null,
+        show() {
+            clearTimeout(this.hideTimer);
+            this.$refs.panel.showPopover();
+            this.$nextTick(() => this.place());
+        },
+        hide() {
+            clearTimeout(this.hideTimer);
+            this.$refs.panel.hidePopover();
+        },
+        leave() {
+            clearTimeout(this.hideTimer);
+            if (!this.$el.contains(document.activeElement)) this.hideTimer = setTimeout(() => this.hide(), 120);
+        },
+        destroy() { clearTimeout(this.hideTimer); },
         place() {
             const anchor = this.$refs.trigger.getBoundingClientRect();
             const panel = this.$refs.panel;
@@ -15,15 +30,19 @@
         }
     }"
     x-id="['wms-info']"
+    @pointerenter="if ($event.pointerType !== 'touch') show()"
+    @pointerleave="if ($event.pointerType !== 'touch') leave()"
+    @focusin="show()"
+    @focusout="if (!$el.contains($event.relatedTarget)) hide()"
     @resize.window="if (open) place()"
     @scroll.window.capture="if (open) place()"
-    @keydown.escape.window.capture="if (open) { $event.stopImmediatePropagation(); $event.preventDefault(); $refs.panel.hidePopover(); $refs.trigger.focus(); }">
+    @keydown.escape.window.capture="if (open) { $event.stopImmediatePropagation(); $event.preventDefault(); hide(); }">
     <button type="button" class="wms-info-trigger" x-ref="trigger"
         aria-label="{{ $label }}" :aria-controls="$id('wms-info')" :aria-expanded="open.toString()"
-        :popovertarget="$id('wms-info')">
+        :aria-describedby="open ? $id('wms-info') : null" @click="show()">
         <x-heroicon-o-information-circle />
     </button>
-    <div class="wms-info-popover-panel" role="note" aria-label="{{ $label }}"
+    <div class="wms-info-popover-panel" role="tooltip" aria-label="{{ $label }}"
         popover="auto" x-ref="panel" :id="$id('wms-info')"
         @toggle="open = $event.newState === 'open'; if (open) $nextTick(() => place())">
         @if($description !== null)<p>{{ $description }}</p>@else{{ $slot }}@endif

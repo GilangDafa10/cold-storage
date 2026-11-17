@@ -136,8 +136,8 @@ body .wms-intake-master-field .choices__list--dropdown .choices__input { min-hei
  .wms-inbound-work .wms-intake-goods-main>.fi-fo-component-ctn { grid-template-columns:minmax(0,1fr); }
 }
 /* Inline room/petak picker; no panning or extra confirmation. */
-.wms-intake-location { container:inbound-location / inline-size; min-width:0; }
-.wms-intake-suggestion { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:13px 16px; border-radius:11px; background:var(--wms-selected); }
+.wms-intake-location { container:inbound-location / inline-size; display:grid; gap:14px; min-width:0; }
+.wms-intake-suggestion { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:13px 16px; border:1px solid var(--wms-line); border-radius:12px; background:var(--wms-surface-muted); }
 .wms-intake-suggestion-main { display:flex; align-items:center; gap:10px; min-width:0; }
 .wms-intake-suggestion-main>svg { width:19px; height:19px; flex-shrink:0; color:var(--wms-brand); }
 .wms-intake-suggestion-main small { display:block; color:var(--wms-muted); font-size:11px; }
@@ -169,11 +169,21 @@ body .wms-intake-master-field .choices__list--dropdown .choices__input { min-hei
 .wms-intake-location-legend i[data-state="selected"] { background:var(--wms-brand); border-color:var(--wms-brand); }
 .wms-intake-location-legend i[data-state="full"] { background:var(--wms-surface-muted); }
 .wms-intake-location-legend i[data-state="blocked"] { background:repeating-linear-gradient(135deg,var(--wms-surface-muted),var(--wms-surface-muted) 3px,var(--wms-line) 3px,var(--wms-line) 5px); }
-.wms-intake-location-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; font-size:12px; color:var(--wms-muted); }
-.wms-intake-location-chosen { display:flex; align-items:center; flex-wrap:wrap; gap:6px 9px; min-width:0; }
-.wms-intake-location-chosen>svg { width:16px; height:16px; color:var(--wms-brand); }
-.wms-intake-location-chosen strong { color:var(--wms-brand); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.wms-intake-location-capacity { justify-self:end; padding:6px 11px; border-radius:999px; background:#fff0bf; color:#765500; font-size:11px; font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.wms-intake-location-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:18px; border:1px solid var(--wms-line); border-radius:14px; background:var(--wms-panel); font-size:12px; color:var(--wms-muted); }
+.wms-intake-location-summary[data-selected="true"] { border-color:color-mix(in srgb,var(--wms-brand) 30%,var(--wms-line)); }
+.wms-intake-location-chosen { display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 160px; }
+.wms-intake-location-chosen>svg { width:44px; height:44px; flex:none; padding:11px; box-sizing:border-box; border-radius:12px; background:var(--wms-selected); color:var(--wms-brand); }
+.wms-intake-location-chosen>div { min-width:0; }
+.wms-intake-location-chosen span { display:block; margin-bottom:3px; }
+.wms-intake-location-chosen strong { display:block; color:var(--wms-brand); font-size:24px; line-height:1.25; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.wms-intake-location-summary[data-selected="false"] strong { color:var(--wms-muted); font-size:20px; }
+.wms-intake-location-capacity { padding:6px 11px; border-radius:999px; background:var(--wms-selected); color:var(--wms-brand); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
+.wms-intake-location-options { min-width:0; border:1px solid var(--wms-line); border-radius:12px; padding:0 14px; }
+.wms-intake-location-options>summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:46px; list-style:none; cursor:pointer; color:var(--wms-brand); font-size:13px; font-weight:500; }
+.wms-intake-location-options>summary::-webkit-details-marker { display:none; }
+.wms-intake-location-options>summary>svg { width:17px; height:17px; flex:none; transition:transform 200ms ease; }
+.wms-intake-location-options[open]>summary>svg { transform:rotate(180deg); }
+.wms-intake-location-options>summary:focus-visible { outline:2px solid var(--wms-brand); outline-offset:3px; border-radius:5px; }
 @container inbound-location (max-width:640px) {
  .wms-inbound-work .wms-intake-floor { display:block; border-spacing:0; }
  .wms-intake-floor thead { display:none; }
