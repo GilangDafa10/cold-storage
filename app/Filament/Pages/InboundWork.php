@@ -345,6 +345,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                             ->disabled(fn () => blank($this->data['customer_id'] ?? null)),
                         Forms\Components\TextInput::make('expected_cages')->label('Perkiraan jumlah cage')->required()->integer()->minValue(1)->maxValue(100000)->suffix('cage'),
                         Forms\Components\ToggleButtons::make('storage_type')->label('Pilihan penyimpanan')->columnSpanFull()
+                            ->visible(fn () => config('app.rack_storage_enabled', false))
                             ->options(['auto' => 'Otomatis', 'floor' => 'Lantai', 'rack' => 'Rak'])->default('auto')->required()->inline()
                             ->disableOptionWhen(fn (string $value) => $value === 'rack' && ! app(InboundStoragePlanService::class)->configuredRacks()->exists())
                             ->helperText(fn (Get $get) => app(InboundStoragePlanService::class)->label([
@@ -588,7 +589,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     #[Computed]
     public function locationData(): array
     {
-        return Location::whereNotNull('kolom')->when(filled($this->data['customer_id'] ?? null), fn ($q) => $q->forCustomer((int) $this->data['customer_id']))->withCount(['occupyingCages', 'pendingInboundCages'])->naturalOrder()->get()->map(fn ($location) => [
+        return Location::forReceiving()->whereNotNull('kolom')->when(filled($this->data['customer_id'] ?? null), fn ($q) => $q->forCustomer((int) $this->data['customer_id']))->withCount(['occupyingCages', 'pendingInboundCages'])->naturalOrder()->get()->map(fn ($location) => [
             'id' => $location->id, 'code' => $location->kode, 'room' => $location->chamber,
             'row' => (string) $location->baris, 'column' => (int) $location->kolom,
             'format' => $location->usesBlockLayout() || $location->isRackSlot() ? 'new' : 'legacy',

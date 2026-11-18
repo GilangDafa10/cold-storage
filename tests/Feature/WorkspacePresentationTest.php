@@ -6,6 +6,7 @@ use App\Filament\Pages;
 use App\Filament\Resources;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class WorkspacePresentationTest extends TestCase
@@ -66,6 +67,7 @@ class WorkspacePresentationTest extends TestCase
 
     public function test_scanner_workspaces_keep_role_specific_content_and_the_shared_scan_input(): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         $this->actingAs(User::factory()->forkliftDriver()->create());
         $this->get(Pages\ScanPick::getUrl())->assertOk()
             ->assertSee('wms-scan-workspace', false)

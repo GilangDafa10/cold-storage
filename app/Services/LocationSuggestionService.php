@@ -19,14 +19,19 @@ class LocationSuggestionService
             return $this->suggestReturn($cage);
         }
         if ($cage->planned_location_id && $planned = Location::whereKey($cage->planned_location_id)->compatibleWith($cage)->accessibleFromAisle()->where('status', '!=', 'blocked')->hasRoom($cage->id)->first()) {
-            return $planned;
+            if ($planned->acceptsStorage($cage->id)) {
+                return $planned;
+            }
+        }
+        if (! config('app.rack_storage_enabled', false)) {
+            $storageType = 'floor';
         }
         $storageType ??= app(InboundStoragePlanService::class)->typeForCage($cage);
         if ($expectedCages === null && $cage->inbound_id) {
             $plan = app(InboundStoragePlanService::class)->forProduct($cage->inboundOrder?->storage_plans ?? [], (int) $cage->product_id);
             $expectedCages = $plan['expected_cages'] ?? null;
         }
-        $query = Location::query()->where('status', '!=', 'blocked')
+        $query = Location::forReceiving()->where('status', '!=', 'blocked')
             ->when($storageType, fn ($q) => $q->where('location_type', $storageType))
             ->hasRoom($cage->id)->accessibleFromAisle()->compatibleWith($cage)
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
@@ -113,7 +118,7 @@ class LocationSuggestionService
                     ->whereNotNull('return_claim.putaway_device_id')
                     ->where(fn ($q) => $q->where('return_claim.status', 'PENDING')->orWhereNotNull('return_claim.return_pending_at')->orWhereNotNull('return_claim.in_transit_at'));
             });
-        $candidates = Location::query()->whereNotNull('kolom')->where('status', '!=', 'blocked')
+        $candidates = Location::forReceiving()->whereNotNull('kolom')->where('status', '!=', 'blocked')
             ->hasRoom($cage->id)->accessibleFromAisle()->compatibleWith($cage)
             ->where(fn ($q) => $q->whereNull('locations.block')->orWhere('locations.location_type', '!=', 'floor')->orWhereNotExists($offlineFront))
             ->withCount('occupyingCages')
@@ -164,7 +169,7 @@ class LocationSuggestionService
      */
     public function availableLocations(?string $kamar = null, ?int $exceptCageId = null)
     {
-        return Location::query()
+        return Location::forReceiving()
             ->where('status', '!=', 'blocked')
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->hasRoom($exceptCageId)->accessibleFromAisle()

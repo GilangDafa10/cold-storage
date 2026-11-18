@@ -25,6 +25,7 @@ use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -33,6 +34,13 @@ use Tests\TestCase;
 class BoundedReportPdfTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The export limits must not depend on the day the suite is executed.
+        $this->travelTo(Carbon::parse('2026-10-14 12:00:00'));
+    }
 
     public static function reports(): array
     {
@@ -70,6 +78,7 @@ class BoundedReportPdfTest extends TestCase
             if ($model instanceof Cage) {
                 $newAsset = CageAsset::create(['kode' => "PDF-$i", 'barcode' => "PDF-$i", 'pallet_type_id' => $pallet->id]);
                 $row['cage_asset_id'] = $newAsset->id;
+                $row['receipt_number'] = sprintf('R%08d', $i);
                 if (array_key_exists('nomor_code', $row)) {
                     $row['nomor_code'] = null;
                 }

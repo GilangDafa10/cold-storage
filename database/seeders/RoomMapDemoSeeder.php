@@ -132,7 +132,7 @@ class RoomMapDemoSeeder extends Seeder
         $types = [];
         foreach ([['wood', 'Palet Kayu', 20], ['plastic', 'Palet Plastik', 15], ['metal', 'Cage Besi', 60]] as $index => [$shape, $name, $tare]) {
             $types[$shape] = PalletType::create([
-                'nama' => '[DEMO PETA] '.$name, 'letter_prefix' => $free[$index], 'tare_kg' => $tare,
+                'nama' => '[DEMO PETA] '.$name, 'letter_prefix' => $free[$index], 'asset_code_prefix' => $shape === 'metal' ? 'C' : 'P', 'tare_kg' => $tare,
             ]);
         }
 

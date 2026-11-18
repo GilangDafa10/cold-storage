@@ -99,6 +99,8 @@ class InboundPresentationTest extends TestCase
             'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100, 'lot_no' => 'UI', 'status' => CageStatus::PENDING, 'tgl_masuk' => today()]);
 
         Livewire::withQueryParams(['order' => $order->id])->test(InboundWork::class)
+            ->set('data.customer_id', $customer->id)
+            ->set('data.product_id', $product->id)
             ->set('data.cage_asset_kode', 'UNKNOWN-CAGE')
             ->assertHasErrors(['data.cage_asset_kode'])
             ->assertSee('Kode Cage tidak ditemukan di Master Data Cage Asset.')

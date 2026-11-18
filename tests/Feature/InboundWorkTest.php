@@ -146,6 +146,7 @@ class InboundWorkTest extends TestCase
 
     public function test_new_rack_levels_in_same_column_remain_separate_and_check_weight(): void
     {
+        config(['app.rack_storage_enabled' => true]);
         $lower = Location::create(['chamber' => '3', 'location_type' => 'rack', 'rack_code' => 'A',
             'rack_column' => 1, 'rack_level' => 1, 'kapasitas' => 1, 'max_weight_kg' => 500, 'status' => 'normal']);
         $upper = Location::create(['chamber' => '3', 'location_type' => 'rack', 'rack_code' => 'A',

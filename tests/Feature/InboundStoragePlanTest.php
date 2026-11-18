@@ -44,6 +44,7 @@ class InboundStoragePlanTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['app.rack_storage_enabled' => true]);
         $this->withoutVite();
         $this->supervisor = User::factory()->supervisor()->create();
         $this->actingAs($this->admin = User::factory()->admin()->create());
@@ -83,6 +84,36 @@ class InboundStoragePlanTest extends TestCase
     private function preview(Product $product): Cage
     {
         return new Cage(['customer_id' => $this->customer->id, 'product_id' => $product->id, 'net_kg' => 100, 'tare_kg' => 20]);
+    }
+
+    public function test_deferred_racks_force_floor_and_reject_new_rack_intake_even_with_a_manual_request(): void
+    {
+        $rack = $this->rack();
+        config(['app.rack_storage_enabled' => false]);
+        $service = app(InboundStoragePlanService::class);
+        $this->assertFalse($service->configuredRacks()->exists());
+        foreach (['auto', 'floor', 'rack'] as $choice) {
+            $this->assertSame('floor', $service->decision(['expected_cages' => 1, 'storage_type' => $choice])['effective_type']);
+        }
+        $this->assertSame('floor', $service->normalize($this->customer->id, [['product_id' => $this->products[0]->id,
+            'expected_cages' => 1, 'storage_type' => 'rack']])[0]['storage_type']);
+        $suggestions = app(LocationSuggestionService::class);
+        $this->assertSame($this->floor->id, $suggestions->suggest($this->preview($this->products[0]), 'rack')->id);
+        $this->assertFalse($suggestions->availableLocations()->contains('id', $rack->id));
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data());
+        $page->assertDontSee('Pilihan penyimpanan')->assertSee('Penggunaan rak ditunda sementara.');
+        $this->assertNotContains($rack->id, array_column($page->instance()->locationData, 'id'));
+        $page->call('chooseLocation', $rack->id)->assertHasErrors(['data.planned_location_id']);
+        try {
+            app(InboundIntakeService::class)->store(null, $this->data(['planned_location_id' => $rack->id]), $this->admin, (string) Str::uuid());
+            $this->fail('Deferred rack accepted a new intake');
+        } catch (ValidationException $error) {
+            $this->assertStringContainsString('Penyimpanan rak ditunda', $error->getMessage());
+        }
+        $this->assertDatabaseCount('cages', 0);
+        $this->assertDatabaseCount('inbound_orders', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertSame('normal', $rack->fresh()->status);
     }
 
     public function test_threshold_is_inclusive_and_decisions_are_per_sku_not_total_truck_stock(): void

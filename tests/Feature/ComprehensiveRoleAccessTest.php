@@ -28,6 +28,7 @@ use App\Filament\Resources\UserResource;
 use App\Models\User;
 use Filament\Resources\Resource;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -170,6 +171,7 @@ class ComprehensiveRoleAccessTest extends TestCase
 
     public function test_dashboard_redirects_restricted_roles_to_their_workspaces(): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         foreach ([User::factory()->forkliftDriver()->create(), User::factory()->gateSecurity()->create()] as $user) {
             $this->actingAs($user)->get(Dashboard::getUrl())
                 ->assertRedirect($user->role->landingUrl())

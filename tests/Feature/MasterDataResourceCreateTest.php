@@ -41,7 +41,7 @@ class MasterDataResourceCreateTest extends TestCase
     public function test_create_pallet_type_via_resource_form(): void
     {
         Livewire::test(CreatePalletType::class)
-            ->fillForm(['nama' => 'Palet Uji', 'tare_kg' => 22.5])
+            ->fillForm(['nama' => 'Palet Uji', 'asset_code_prefix' => 'P', 'tare_kg' => 22.5])
             ->call('create')
             ->assertHasNoFormErrors();
 
@@ -51,7 +51,7 @@ class MasterDataResourceCreateTest extends TestCase
     public function test_create_location_via_resource_form_with_defaults(): void
     {
         Livewire::test(CreateLocation::class)
-            ->fillForm(['chamber' => '1', 'baris' => 1, 'kolom' => 1])
+            ->fillForm(['layout_format' => 'legacy', 'chamber' => '1', 'baris' => 1, 'kolom' => 1])
             ->call('create')
             ->assertHasNoFormErrors();
 

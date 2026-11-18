@@ -28,6 +28,7 @@ class ClientRackShowcaseTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['app.rack_storage_enabled' => true]);
         User::factory()->supervisor()->create();
         Location::create(['chamber' => '3', 'baris' => '01', 'kolom' => 1, 'kode' => '3-01-01']);
         Setting::current()->update(['room_storage_rules' => [['chamber' => '3', 'categories' => ['meat'], 'halal_policy' => 'halal']]]);

@@ -14,6 +14,7 @@ use App\Tables\KentTable;
 use App\UserRole;
 use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -56,6 +57,7 @@ class SilverlineNavigationTest extends TestCase
 
     public function test_mobile_only_role_does_not_receive_back_office_dashboard_actions(): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         $this->actingAs(User::factory()->create(['role' => UserRole::FORKLIFT_DRIVER]));
         $this->get(Dashboard::getUrl())->assertRedirect(UserRole::FORKLIFT_DRIVER->landingUrl());
     }

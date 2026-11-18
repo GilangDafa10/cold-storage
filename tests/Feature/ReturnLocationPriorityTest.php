@@ -283,12 +283,24 @@ class ReturnLocationPriorityTest extends TestCase
 
     public function test_online_putaway_uses_the_same_return_suggestion(): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         $source = $this->location(extra: ['status' => 'blocked']);
         $target = $this->location('2');
         $cage = $this->returning($source);
         $this->actingAs($this->driver);
-        Livewire::test(ScanPutaway::class)->call('selectCage', $cage->cage_id)
-            ->assertSet('suggestedLocationId', $target->id);
+        $page = Livewire::test(ScanPutaway::class)->call('selectCage', $cage->cage_id)
+            ->assertSet('suggestedLocationId', $target->id)
+            ->assertSet('scannedLocationId', $target->id)->assertSet('step', 'confirm');
         $this->assertSame($target->id, $this->suggest($cage)->id);
+        $this->assertSame($target->kode, $cage->fresh()->planned_location_code);
+        $this->assertSame(app(PdaPutawayService::class)->fingerprint($cage->fresh()), $cage->fresh()->putaway_snapshot_hash);
+        // Reopening must retain the prepared destination even if the old one becomes available.
+        $source->update(['status' => 'normal']);
+        $page->call('selectCage', $cage->cage_id)->assertSet('suggestedLocationId', $target->id)
+            ->call('savePutaway')->assertSet('status', 'success');
+        $this->assertSame($target->id, $cage->fresh()->location_id);
+        $this->assertSame(CageStatus::PARTIAL, $cage->fresh()->status);
+        $this->assertSame('100.00', $cage->fresh()->net_kg);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 }

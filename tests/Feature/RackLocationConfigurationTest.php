@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\LocationResource\Pages\CreateLocation;
 use App\Filament\Resources\LocationResource\Pages\EditLocation;
 use App\Filament\Resources\LocationResource\Pages\ListLocations;
@@ -19,6 +20,8 @@ use App\Services\FloorLocationService;
 use App\Services\InboundIntakeService;
 use App\Services\LocationBatchGenerator;
 use App\Services\LocationSuggestionService;
+use App\Services\PdaPutawayService;
+use App\Services\StackAccessibilityService;
 use Filament\Tables\Actions\EditAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -37,6 +40,7 @@ class RackLocationConfigurationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config(['app.rack_storage_enabled' => true]);
         $this->withoutVite();
         $this->actingAs($this->supervisor = User::factory()->supervisor()->create());
     }
@@ -45,6 +49,69 @@ class RackLocationConfigurationTest extends TestCase
     {
         return Location::create(array_merge(['chamber' => '3', 'rack_code' => 'A', 'rack_column' => 5,
             'rack_level' => 2, 'location_type' => 'rack', 'kapasitas' => 1, 'status' => 'blocked'], $extra));
+    }
+
+    public function test_deferring_racks_preserves_stored_stock_and_allows_moving_it_to_floor(): void
+    {
+        $rack = $this->rack(['status' => 'normal', 'max_weight_kg' => 200]);
+        $cage = $this->cage();
+        app(FloorLocationService::class)->place($cage->id, $rack->id, $this->supervisor);
+        $before = $cage->fresh()->getRawOriginal();
+        config(['app.rack_storage_enabled' => false]);
+        $this->assertSame($before, $cage->fresh()->getRawOriginal());
+        $this->assertFalse($rack->canReceive());
+        $access = app(StackAccessibilityService::class);
+        $this->assertTrue($access->isAccessible($cage->fresh(), $access->buildStacks(collect([$cage->fresh()]))));
+        $floor = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 3, 'status' => 'normal']);
+        app(FloorLocationService::class)->move($cage->fresh(), $floor, $this->supervisor, 'Pindahkan dari rak ke lantai');
+        $this->assertSame($floor->id, $cage->fresh()->location_id);
+        $this->assertSame('100.00', $cage->fresh()->net_kg);
+        $this->assertDatabaseHas('locations', ['id' => $rack->id, 'status' => 'normal', 'location_type' => 'rack']);
+        $incoming = $this->cage();
+        try {
+            app(FloorLocationService::class)->place($incoming->id, $rack->id, $this->supervisor);
+            $this->fail('Deferred rack accepted a new placement');
+        } catch (ValidationException $error) {
+            $this->assertStringContainsString('Penyimpanan rak ditunda', $error->getMessage());
+        }
+        $this->assertNull($incoming->fresh()->location_id);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_unprepared_online_rack_destination_is_replaced_with_floor_before_claiming(): void
+    {
+        $rack = $this->rack(['status' => 'normal', 'max_weight_kg' => 200]);
+        $floor = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'status' => 'normal']);
+        $cage = $this->cage(['planned_location_id' => $rack->id, 'planned_location_code' => $rack->kode]);
+        config(['app.rack_storage_enabled' => false]);
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
+        $this->actingAs(User::factory()->forkliftDriver()->create(['forklift_zone' => 'room']));
+        Livewire::test(ScanPutaway::class)->call('selectCage', $cage->cage_id)
+            ->assertSet('suggestedLocationId', $floor->id)->assertSet('scannedLocationId', $floor->id)
+            ->call('savePutaway')->assertSet('status', 'success');
+        $this->assertSame($floor->id, $cage->fresh()->location_id);
+        $this->assertSame($floor->id, $cage->fresh()->planned_location_id);
+        $this->assertSame(0, $rack->occupyingCages()->count());
+    }
+
+    public function test_prepared_offline_rack_task_can_sync_after_deferral_without_retargeting(): void
+    {
+        $rack = $this->rack(['status' => 'normal', 'max_weight_kg' => 200]);
+        $cage = $this->cage(['planned_location_id' => $rack->id, 'planned_location_code' => $rack->kode]);
+        $driver = User::factory()->forkliftDriver()->create(['forklift_zone' => 'room']);
+        $service = app(PdaPutawayService::class);
+        $device = (string) Str::uuid();
+        $claim = $service->claim($cage, $driver, $device);
+        config(['app.rack_storage_enabled' => false]);
+        $this->assertSame($claim['claim_token'], $service->claim($cage->fresh(), $driver, $device)['claim_token']);
+        $this->assertSame($rack->id, app(LocationSuggestionService::class)->suggest($cage->fresh())->id);
+        $event = ['event_id' => (string) Str::uuid(), 'device_id' => $device, 'claim_token' => $claim['claim_token'],
+            'location_id' => $rack->id, 'location_code' => $rack->kode, 'barcode' => $cage->barcode, 'occurred_at' => now()->toISOString()];
+        $receipt = $service->synchronize($cage, $driver, $event);
+        $this->assertSame($receipt, $service->synchronize($cage, $driver, $event));
+        $this->assertSame($rack->id, $cage->fresh()->location_id);
+        $this->assertSame(CageStatus::STORED, $cage->fresh()->status);
+        $this->assertDatabaseCount('putaway_events', 1);
     }
 
     public function test_new_location_defaults_to_block_while_existing_legacy_geometry_stays_legacy(): void

@@ -145,13 +145,10 @@ class DemoSeeder extends Seeder
     /** @return array<string, PalletType> */
     protected function seedPalletTypes(): array
     {
-        // Revisi P0 Item 1 (2026-09-22): letter_prefix wajib diisi sebelum
-        // CageAssetIdGenerator bisa generate Cage Asset untuk jenis palet
-        // ini -- A/B dipilih sengaja (huruf pertama yang valid, exclude
-        // I/O/Q).
+        // Keep legacy letters for historical data; new pallet identities use the shared P sequence.
         return [
-            'kayu' => PalletType::firstOrCreate(['nama' => 'Pallet Kayu Standar'], ['letter_prefix' => 'A', 'tare_kg' => 20]),
-            'plastik' => PalletType::firstOrCreate(['nama' => 'Pallet Plastik Food Grade'], ['letter_prefix' => 'B', 'tare_kg' => 15]),
+            'kayu' => PalletType::firstOrCreate(['nama' => 'Pallet Kayu Standar'], ['letter_prefix' => 'A', 'asset_code_prefix' => 'P', 'tare_kg' => 20]),
+            'plastik' => PalletType::firstOrCreate(['nama' => 'Pallet Plastik Food Grade'], ['letter_prefix' => 'B', 'asset_code_prefix' => 'P', 'tare_kg' => 15]),
         ];
     }
 

@@ -226,7 +226,7 @@ class CageResourceTest extends TestCase
             ->assertTableActionMounted('cetakLabel')
             ->assertSee('Pratinjau Label Cage')
             ->assertSeeHtml('srcdoc=')
-            ->assertSee(route('cage-assets.label', $cage->cage_asset_id), false)
+            ->assertSee(route('inbound-cages.label', $cage), false)
             ->assertSee('Unduh PDF')->assertSee('Cetak');
         $this->assertNull($page->instance()->getMountedTableAction()->getUrl());
         $this->assertTrue($page->instance()->getMountedTableAction()->isModalSlideOver());

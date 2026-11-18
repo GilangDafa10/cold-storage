@@ -50,6 +50,9 @@ class NoDeadTailwindClassesTest extends TestCase
             'filament/widgets/pending-gate-out-alert-widget.blade.php' => ['kent-gateout-alert-widget'],
             'filament/pages/laporan-jatuh-tempo-periode.blade.php' => ['kent-invoice-preview-lines'],
             'filament/pages/rincian-tagihan.blade.php' => ['kent-charge-context-details'],
+            'filament/pages/gate-monitor.blade.php' => ['gate-card-progress', 'gate-cargo-list'],
+            // Print wrapper styles live in the included pdf.partials.browser-preview view.
+            'inbound/cage-label.blade.php' => ['thermal-labels'],
             'filament/pages/pick-list.blade.php' => ['kent-pick-queue', 'kent-pick-customer', 'kent-pick-destination', 'kent-pick-progress'],
             'pda/menus/move.blade.php' => ['pd-move-approved', 'pd-menu-destination'],
             'pda/menus/putaway.blade.php' => ['pd-putaway-approved'],

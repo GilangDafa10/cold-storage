@@ -31,7 +31,7 @@
                     <strong>{{ $suggested['code'] }}</strong>
                     <span>Kamar {{ $suggested['room'] }} · @if($suggested['kind'] === 'block')Blok {{ $suggested['block'] }} · Lajur {{ $suggested['lane'] }} · Kedalaman {{ $suggested['depth'] }}@elseif($suggested['kind'] === 'rack')Rak {{ $suggested['rack'] }} · Kolom {{ str_pad((string) $suggested['rack_column'], 2, '0', STR_PAD_LEFT) }} · Level {{ $suggested['rack_level'] }}@else Lokasi lama · Baris {{ str_pad((string) $suggested['row'], 2, '0', STR_PAD_LEFT) }} · Kolom {{ str_pad((string) $suggested['column'], 2, '0', STR_PAD_LEFT) }}@endif</span>
                 @elseif(filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null))
-                    <p>{{ $this->storageDecision['effective_type'] === 'rack' && empty($this->data['gross_kg']) ? 'Isi berat kotor untuk memeriksa batas beban rak.' : 'Belum ada lokasi yang dapat disarankan. Periksa pilihan lantai/rak atau pilih lokasi lain.' }}</p>
+                    <p>{{ $this->storageDecision['effective_type'] === 'rack' && empty($this->data['gross_kg']) ? 'Isi berat kotor untuk memeriksa batas beban rak.' : 'Belum ada lokasi yang dapat disarankan. Periksa ketersediaan atau pilih lokasi lain.' }}</p>
                 @else
                     <p>Pilih customer dan SKU untuk mendapatkan saran lokasi.</p>
                 @endif

@@ -65,7 +65,7 @@ class MasterDataPopupTest extends TestCase
     public function test_location_popup_preserves_canonical_coordinates_and_duplicate_validation(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $data = ['chamber' => '8', 'baris' => 3, 'kolom' => 5, 'kapasitas' => 12, 'status' => 'normal'];
+        $data = ['layout_format' => 'legacy', 'chamber' => '8', 'baris' => 3, 'kolom' => 5, 'kapasitas' => 12, 'status' => 'normal'];
         Livewire::test(ListLocations::class)->callAction('create', data: $data)
             ->assertHasNoActionErrors()->assertNoRedirect();
         $this->assertDatabaseHas('locations', ['kode' => '8-03-05', 'baris' => '03', 'kapasitas' => 12]);
@@ -76,20 +76,20 @@ class MasterDataPopupTest extends TestCase
     public function test_cage_popup_generates_unique_permanent_code_and_barcode(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $pallet = PalletType::create(['nama' => 'Popup Pallet', 'letter_prefix' => 'P', 'tare_kg' => 20]);
+        $pallet = PalletType::create(['nama' => 'Popup Pallet', 'asset_code_prefix' => 'P', 'tare_kg' => 20]);
         foreach (['OLD-1', 'OLD-2'] as $old) {
             Livewire::test(ListCageAssets::class)
                 ->callAction('create', data: ['pallet_type_id' => $pallet->id, 'kondisi' => 'baik', 'nomor_lama' => $old])
                 ->assertHasNoActionErrors()->assertNoRedirect();
         }
-        $this->assertSame(['P-0001', 'P-0002'], CageAsset::orderBy('kode')->pluck('kode')->all());
-        $this->assertDatabaseHas('cage_assets', ['kode' => 'P-0002', 'barcode' => 'P-0002', 'nomor_lama' => 'OLD-2']);
+        $this->assertSame(['P00001', 'P00002'], CageAsset::orderBy('kode')->pluck('kode')->all());
+        $this->assertDatabaseHas('cage_assets', ['kode' => 'P00002', 'barcode' => 'P00002', 'nomor_lama' => 'OLD-2']);
     }
 
     public function test_cage_popup_only_disables_pallet_types_without_a_code_prefix(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
-        $valid = PalletType::create(['nama' => 'Pallet Valid', 'letter_prefix' => 'V', 'tare_kg' => 20]);
+        $valid = PalletType::create(['nama' => 'Pallet Valid', 'asset_code_prefix' => 'C', 'tare_kg' => 20]);
         $legacy = PalletType::create(['nama' => 'Pallet Legacy', 'tare_kg' => 20]);
         $component = Livewire::test(ListCageAssets::class)->mountAction('create');
         $select = collect($component->instance()->getMountedActionForm()->getFlatComponents())

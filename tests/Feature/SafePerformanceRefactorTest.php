@@ -128,7 +128,7 @@ class SafePerformanceRefactorTest extends TestCase
             DB::table('cages')->where('id', $movement->cage_id)->update(['tgl_masuk' => $date]);
         }
         $range = ['dari' => '2026-10-13', 'sampai' => '2026-10-14'];
-        $movementPage = Livewire::test(LaporanMovementLog::class)->filterTable('tanggal', $range);
+        $movementPage = Livewire::test(LaporanMovementLog::class)->set('reportPeriod', 'all')->filterTable('tanggal', $range);
         $stockPage = Livewire::test(LaporanStockByLocation::class)->filterTable('tgl_masuk', $range);
         $this->assertEqualsCanonicalizing([$first->cage_id, $last->cage_id], $movementPage->instance()->getFilteredTableQuery()->pluck('cage_id')->unique()->all());
         $this->assertEqualsCanonicalizing([$first->cage_id, $last->cage_id], $stockPage->instance()->getFilteredTableQuery()->pluck('id')->all());

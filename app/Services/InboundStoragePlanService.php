@@ -26,7 +26,7 @@ class InboundStoragePlanService
         return array_values(array_map(fn (array $plan) => [
             'product_id' => (int) $plan['product_id'],
             'expected_cages' => (int) $plan['expected_cages'],
-            'storage_type' => $plan['storage_type'] ?? 'auto',
+            'storage_type' => config('app.rack_storage_enabled', false) ? ($plan['storage_type'] ?? 'auto') : 'floor',
         ], $plans));
     }
 
@@ -37,7 +37,7 @@ class InboundStoragePlanService
 
     public function configuredRacks(): Builder
     {
-        return Location::where('location_type', 'rack')->whereNotNull('rack_code')->whereNotNull('kolom')
+        return Location::forReceiving()->where('location_type', 'rack')->whereNotNull('rack_code')->whereNotNull('kolom')
             ->where('max_weight_kg', '>', 0)->where('status', '!=', 'blocked');
     }
 
@@ -45,7 +45,7 @@ class InboundStoragePlanService
     {
         $expected = (int) ($plan['expected_cages'] ?? 0);
         $threshold = Setting::floorRackThreshold();
-        $recommended = $expected > 0 && $expected < $threshold ? 'rack' : 'floor';
+        $recommended = config('app.rack_storage_enabled', false) && $expected > 0 && $expected < $threshold ? 'rack' : 'floor';
         $choice = $plan['storage_type'] ?? 'auto';
         $selected = in_array($choice, ['floor', 'rack'], true) ? $choice : $recommended;
         $fallback = $selected === 'rack' && ! $this->configuredRacks()->exists();
@@ -62,6 +62,9 @@ class InboundStoragePlanService
 
     public function typeForCage(Cage $cage): ?string
     {
+        if (! config('app.rack_storage_enabled', false)) {
+            return 'floor';
+        }
         if (! $cage->inbound_id) {
             return null;
         }
@@ -72,6 +75,9 @@ class InboundStoragePlanService
 
     public function label(?array $plan): string
     {
+        if (! config('app.rack_storage_enabled', false)) {
+            return 'Penyimpanan ke lantai. Penggunaan rak ditunda sementara.';
+        }
         $decision = $this->decision($plan);
         if ($decision['fallback']) {
             return 'Rak belum tersedia. Saran dialihkan ke lantai.';

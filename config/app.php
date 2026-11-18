@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Shelving is deferred; enable new rack placements only after client confirmation.
+    'rack_storage_enabled' => (bool) env('WMS_RACK_STORAGE_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

@@ -131,7 +131,7 @@ class ShowcaseSeeder extends Seeder
             throw new RuntimeException('Tidak ada prefix palet kosong untuk memisahkan aset demo.');
         }
 
-        return PalletType::create(['nama' => '[DEMO] Palet Simulasi', 'letter_prefix' => $letter, 'tare_kg' => 20]);
+        return PalletType::create(['nama' => '[DEMO] Palet Simulasi', 'letter_prefix' => $letter, 'asset_code_prefix' => 'P', 'tare_kg' => 20]);
     }
 
     private function createPricingTypes(): array

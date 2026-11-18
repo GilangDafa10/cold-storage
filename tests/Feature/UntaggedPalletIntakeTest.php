@@ -150,6 +150,7 @@ class UntaggedPalletIntakeTest extends TestCase
     public function test_failure_after_number_generation_rolls_back_asset_counter_order_and_stock(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
+        config(['app.rack_storage_enabled' => true]);
         $rack = Location::create(['chamber' => '2', 'rack_code' => 'A', 'rack_column' => 1, 'rack_level' => 1,
             'location_type' => 'rack', 'kapasitas' => 1, 'status' => 'normal', 'max_weight_kg' => 50]);
         try {

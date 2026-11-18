@@ -18,6 +18,7 @@ use DOMNodeList;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -89,6 +90,7 @@ class InboundNavigationTest extends TestCase
 
     public function test_hub_redirects_each_role_to_its_allowed_landing_page(): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         $this->actingAs(User::factory()->admin()->create());
         $this->get(InboundHub::getUrl())->assertRedirect(InboundWork::getUrl());
 
@@ -125,6 +127,7 @@ class InboundNavigationTest extends TestCase
 
     public function test_driver_has_one_active_putaway_tab_and_cannot_open_back_office_routes(): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         $this->actingAs(User::factory()->forkliftDriver()->create());
         $url = ScanPutaway::getUrl();
 
@@ -147,6 +150,7 @@ class InboundNavigationTest extends TestCase
     #[DataProvider('moduleAccessProvider')]
     public function test_independent_modules_follow_existing_access_rules(UserRole $role, bool $cage, bool $warehouse): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         $this->actingAs(User::factory()->create(['role' => $role]));
         $groups = collect(filament()->getNavigation())->keyBy(fn ($group) => $group->getLabel());
         $this->assertFalse($groups->has('Cage'));

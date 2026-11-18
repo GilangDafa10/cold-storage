@@ -134,7 +134,7 @@ class OutboundPresentationTest extends TestCase
         app(PartialPickService::class)->execute($pick, 20, null, auth()->user());
         app(GateOutService::class)->execute('OUT-UI-001', auth()->user());
         $this->actingAs(User::factory()->gateSecurity()->create());
-        Livewire::test(ScanGateOut::class)->call('setMonitorStage', 'out')->assertSee('OUT-UI-001')->assertSee('Sudah keluar')->assertDontSee('Konfirmasi Keluar Sekarang');
+        Livewire::test(ScanGateOut::class)->call('setMonitorStage', 'out')->assertSee('OUT-UI-001')->assertSee('Selesai dimuat')->assertDontSee('Konfirmasi Keluar Sekarang');
         $this->assertNotNull($pick->fresh()->gateout_at);
         $this->assertSame(CageStatus::OUT, $pick->cage->fresh()->status);
     }

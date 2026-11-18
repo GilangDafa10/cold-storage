@@ -18,6 +18,7 @@ use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -65,6 +66,7 @@ class RoleAccessTest extends TestCase
 
     public function test_forklift_driver_can_access_scan_putaway_and_scan_pick_only(): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         $driver = User::factory()->forkliftDriver()->create();
 
         $this->actingAs($driver)->get(ScanPutaway::getUrl())->assertSuccessful();

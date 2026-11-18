@@ -339,6 +339,12 @@ class ScanPutaway extends Page
                 if ($locked->putaway_claim_token) {
                     $this->putawayToken = $locked->putaway_claim_token;
                 } else {
+                    // Resolve a return destination before freezing the PDA snapshot.
+                    // The previous label may point to a location that is now blocked.
+                    if ($locked->return_pending_at || ($locked->plannedLocation?->location_type === 'rack' && ! config('app.rack_storage_enabled', false))) {
+                        $destination = app(LocationSuggestionService::class)->suggest($locked);
+                        $locked->fill(['planned_location_id' => $destination?->id, 'planned_location_code' => $destination?->kode]);
+                    }
                     $locked->fill(['putaway_user_id' => auth()->id(), 'putaway_claim_token' => $this->putawayToken,
                         'putaway_claimed_at' => now(), 'putaway_device_id' => $device]);
                     $locked->putaway_snapshot_hash = app(PdaPutawayService::class)->fingerprint($locked);
@@ -353,6 +359,7 @@ class ScanPutaway extends Page
                 return;
             }
         }
+        $cage->refresh();
         $suggestion = app(LocationSuggestionService::class)->suggest($cage);
 
         $this->scannedCageId = $cage->id;

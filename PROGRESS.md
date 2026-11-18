@@ -9,6 +9,100 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Impor aditif lokasi lantai client — 18 November 2026
+
+- [x] Sheet Lokasi_Lantai dari Master_Data_WMS_Kent (1).xlsx final diimpor
+  melalui LocationImporter: 960 petak ditambahkan, 6 petak 1-B01–1-B06
+  dipertahankan dengan kapasitas existing 3 cage. Total petak blok client 966:
+  Kamar 1=186, 2=250, 4=94, 5=250, 6=186, mengikuti nomor denah pada file.
+  Tidak mengimpor rak atau sheet master lain. Nomor denah belum diklaim
+  sebagai pemetaan nomor kamar fisik gudang yang telah dikonfirmasi client.
+- Total server menjadi 1.049 lokasi: 966 lantai blok, 79 lantai lama dan
+  4 rak existing. Kode client tanpa padding tetap dikenali melalui alias;
+  6 alias ditambahkan pada petak existing tanpa menimpa pengaturan lainnya.
+- Verifikasi transaksi atomik: seluruh lokasi lama tetap sama selain alias
+  tersebut; fingerprint tabel bisnis, stok, order dan transaksi tetap sama.
+  Seluruh 966 kode client dapat diresolusi; pemeriksaan ulang akan menambah
+  0 baris. Backup lokasi awal, fingerprint dan hasil tersimpan privat di
+  `/tmp/kent-floor-import-20261118/`; catatan Filament import ID 1 selesai.
+- Pemeriksaan server: Master Lokasi, Inbound dan Peta HTTP 200. Data tujuan
+  Inbound memuat 966 petak blok dan 0 rak; peta memuat 1.049 lokasi. Satu
+  sampel pemrosesan data Inbound 255,25 ms, peta 392,70 ms, JSON peta 404.779
+  byte; tabel lokasi beserta indeks 466.944 byte. Ini pengukuran server,
+  bukan uji FPS/perangkat browser. Tidak ada commit/push.
+
+## Koreksi prefix palet plastik — 18 November 2026
+
+- [x] Master Pallet Plastik Food Grade (ID 2) diperbaiki dari prefix C ke P
+  untuk aset baru. Nama, tare 15 kg dan letter_prefix lama dipertahankan.
+  Pemeriksaan sebelum/sesudah memastikan 23 aset beserta kode/barcode dan
+  31 siklus stok terkait persis sama. Tidak membuat aset atau transaksi baru.
+- Validasi: AssetCodeFormatTest 10 tes / 65 assertions lulus, termasuk
+  perubahan prefix tanpa penomoran ulang tag existing. Seeder sudah memakai
+  P untuk jenis plastik. Backup sebelum koreksi tersimpan privat di
+  `/tmp/kent-plastic-pallet-prefix-20261118-before.json`. Belum commit/push.
+
+## Konfirmasi ulang client: shelving ditunda — 18 November 2026
+
+- Pemeriksaan kapasitas sebelum rencana tambah lantai: 89 record lokasi,
+  tabel beserta indeks 163.840 byte; query lokasi + hitungan isi/reservasi
+  terukur 31,11 ms pada satu sampel. Ini belum benchmark 966 lokasi.
+  Disk server saat pemeriksaan 98% terpakai, sisa sekitar 922 MB;
+  penambahan master lokasi relatif kecil tetapi ruang operasional server
+  perlu dirapikan. Renderer 3D sudah memakai InstancedMesh untuk petak/cage.
+
+- Pemeriksaan master server sesudah penundaan: 6 customer, 14 produk,
+  3 jenis palet, 85 lokasi lantai (79 lama + 6 blok), 4 rak existing,
+  8 jenis tarif dan 24 rate card. File client masih dominan templat/contoh
+  kecuali 966 petak lantai; belum diimpor lengkap. Pada pemeriksaan awal,
+  Pallet Plastik Food Grade memakai prefix C; koreksi ke P selesai sesuai
+  catatan di atas tanpa mengganti kode aset/transaksi lama.
+
+- [x] Operasional rak untuk transaksi baru dinonaktifkan secara bawaan melalui
+  `WMS_RACK_STORAGE_ENABLED=false`. Inbound menyembunyikan pilihan lantai/rak,
+  menampilkan tujuan lantai dan menormalisasi perkiraan ke lantai. Rekomendasi,
+  daftar tujuan dan validasi server menolak penerimaan/perpindahan baru ke rak.
+  Fitur konfigurasi dan histori rak tetap tersimpan untuk penggunaan mendatang.
+- [x] Stok rak lama tetap dapat dibaca, diambil dan dipindahkan ke lantai.
+  Tugas PDA yang sudah disiapkan sebelum penundaan dapat disinkronkan pada
+  tujuan awal tanpa duplikasi; tugas online yang belum disiapkan diarahkan
+  ke lantai sebelum dikunci. Billing/BM tidak diubah.
+- Validasi implementasi: 163 tes unik / 1.169 assertions terkait Inbound,
+  lokasi, putaway/offline dan BM lulus; Pint/lint/diff check lulus. Cache
+  konfigurasi dan Blade server diperbarui. Pemeriksaan baca-saja: 4 record
+  rak tetap normal, tetapi 0 menerima stok baru; tiga stok tetap P00002
+  (200 kg, 3-A01-1), P00003 (200 kg, 3-A01-2), P00001 (10 kg, 3-A02-1).
+  Tidak mengubah data stok/transaksi; belum commit/push.
+
+- Client menunda operasional lokasi rak dan meminta fokus lantai. Ketentuan
+  storage rak kelak tetap Storage per palet, tanpa ST-RAK; aturan BM-KG,
+  berat net, dua waktu penagihan dan override per penerimaan tidak berubah.
+- Cross-check kode dan 25 tes HandlingBilling/InboundStoragePlan lulus
+  (154 assertions), termasuk fallback lantai ketika rak operasional tidak ada.
+  Pemeriksaan server baca-saja menemukan 4 posisi rak masih aktif dan 3
+  siklus stok aktif di rak. Jadi penundaan rak belum diterapkan pada konfigurasi
+  showcase pada saat cross-check awal; penyesuaian selesai pada catatan di atas.
+
+## Triase regresi audit — 18 November 2026
+
+- [x] Reproduksi 21 kelas tes terdampak: 240 kasus, 51 gagal/error.
+  Sebanyak 36 kasus berasal dari fixture/ekspektasi lama (identitas penerimaan
+  unik, lot, sesi PDA, format lokasi, periode laporan, URL/teks terbaru dan
+  wrapper CSS semantik); validasi aplikasi dan batas ekspor tetap dipertahankan.
+- [x] Empat belas kasus seeder terhalang konfigurasi kode aset kosong.
+  DemoSeeder, RoomMapDemoSeeder dan ShowcaseSeeder kini mengisi prefix C/P
+  untuk aset contoh baru; seeder hanya diuji di SQLite, tidak dijalankan
+  pada database server.
+- [x] Satu bug alur online dikoreksi: pengembalian sisa cage menghitung dan
+  menyimpan tujuan pengganti sebelum membuat kunci/snapshot PDA, sehingga
+  lokasi terblokir tidak membeku sebagai tujuan lama. Kunci yang sudah ada
+  tetap mempertahankan tujuan; tes memeriksa penempatan, saldo dan fingerprint.
+- Validasi: gabungan 321 tes unik / 3.854 assertions pada kelompok terdampak
+  dan putaway/offline/device lulus (51 kasus awal semuanya lulus). Pint dan
+  diff check lulus. Seluruh suite belum dijalankan ulang; 18 tes konkurensi
+  MySQL dari audit sebelumnya tetap memerlukan lingkungan MySQL.
+  Tidak ada mutasi data transaksi server, commit atau push.
+
 ## Dropdown Jenis Tarif langsung menampilkan opsi — 17 November 2026
 
 - [x] Select relationship Jenis Tarif pada form Tarif memakai preload Filament

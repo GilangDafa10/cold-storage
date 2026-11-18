@@ -181,6 +181,7 @@ class SupervisorWarehouseRevisionTest extends TestCase
 
     public function test_map_contains_customer_sku_cage_and_level_for_each_stack(): void
     {
+        config(['app.rack_storage_enabled' => true]);
         $location = $this->location(1, ['location_type' => 'rack', 'storage_zone' => 'Ikan', 'assigned_customer_id' => $this->customer->id]);
         $cage = $this->cage();
         app(FloorLocationService::class)->place($cage->id, $location->id, $this->supervisor);

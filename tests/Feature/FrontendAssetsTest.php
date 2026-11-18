@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class FrontendAssetsTest extends TestCase
@@ -29,6 +30,7 @@ class FrontendAssetsTest extends TestCase
 
     public function test_driver_and_login_keep_the_same_asset_pipeline(): void
     {
+        $this->withSession(['pda_device_id' => (string) Str::uuid()]);
         $this->assertOnePanelStylesheet($this->get('/cold-storage/login')->assertOk()->getContent());
 
         $this->actingAs(User::factory()->forkliftDriver()->create());

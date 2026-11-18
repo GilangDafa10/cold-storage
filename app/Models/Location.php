@@ -7,6 +7,7 @@ use App\Services\ActivityLogger;
 use App\Services\FloorLaneService;
 use App\Services\StorageZoneService;
 use App\UserRole;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -389,9 +390,26 @@ class Location extends Model
             ->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))->exists();
     }
 
+    /** Receiving policy does not change existing occupancy or outbound access. */
+    public function scopeForReceiving(Builder $query): Builder
+    {
+        return $query->when(! config('app.rack_storage_enabled', false), fn ($q) => $q->where('location_type', 'floor'));
+    }
+
+    public function acceptsStorage(?int $cageId = null): bool
+    {
+        if ($this->location_type !== 'rack' || config('app.rack_storage_enabled', false)) {
+            return true;
+        }
+
+        // An already-prepared PDA may have placed this cage while offline.
+        return $cageId !== null && $this->pendingInboundCages()->whereKey($cageId)
+            ->whereNotNull('putaway_claim_token')->whereNotNull('putaway_device_id')->exists();
+    }
+
     public function canReceive(?int $exceptCageId = null): bool
     {
-        return ! $this->hasOfflinePutaway($exceptCageId) && $this->status !== 'blocked' && (! $this->isRackSlot() || (float) $this->max_weight_kg > 0) && ! $this->isFull($this->committedCageCount($exceptCageId))
+        return $this->acceptsStorage($exceptCageId) && ! $this->hasOfflinePutaway($exceptCageId) && $this->status !== 'blocked' && (! $this->isRackSlot() || (float) $this->max_weight_kg > 0) && ! $this->isFull($this->committedCageCount($exceptCageId))
             && (! $this->usesBlockLayout() || static::whereKey($this->id)->accessibleFromAisle()->exists());
     }
 

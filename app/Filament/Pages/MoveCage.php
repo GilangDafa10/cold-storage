@@ -132,7 +132,7 @@ class MoveCage extends Page
     #[Computed]
     public function locationOptions(): Collection
     {
-        return Location::whereNotNull('baris')->whereNotNull('kolom')->when($this->cage, fn ($q) => $q->forCustomer((int) $this->cage->customer_id))
+        return Location::forReceiving()->whereNotNull('baris')->whereNotNull('kolom')->when($this->cage, fn ($q) => $q->forCustomer((int) $this->cage->customer_id))
             ->whereNotNull('chamber')->where('chamber', '!=', '')
             ->withCount(['occupyingCages', 'pendingInboundCages'])
             ->withMax('occupyingCages', 'stack_position')->naturalOrder()->get();

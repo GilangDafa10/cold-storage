@@ -46,7 +46,8 @@ class GenericBrandingTest extends TestCase
 
     public function test_login_page_shows_the_new_brand_name(): void
     {
-        $html = $this->get('/cold-storage/admin')->assertOk()->getContent();
+        $this->get('/cold-storage/admin')->assertRedirect('/cold-storage/login');
+        $html = $this->get('/cold-storage/login')->assertOk()->getContent();
 
         $this->assertStringContainsString('PT Kent Coldstorage Jakarta', $html);
         $this->assertStringNotContainsString('Warehouse Management System', $html);
