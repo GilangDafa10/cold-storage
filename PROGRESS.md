@@ -9,6 +9,115 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Prioritas hasil cross-check: konfigurasi kamar dan A-0005 — 18 November 2026
+
+- [x] Konfigurasi server diselaraskan dengan nomor denah client: Kamar 1/6
+  medium, 2/5 large, 4 medium (kelompok sedang/kecil yang tersedia).
+  Aturan 5/6 ditambahkan; zona/category existing dipertahankan, zona 5/6
+  belum diklasifikasi karena client belum menetapkan. Tidak mengasumsikan
+  nomor kamar fisik, zona halal baru atau batas kiriman besar final; nilai
+  showcase 10 cage dan kebijakan rak ditunda dipertahankan.
+- [x] A-0005 direkonsiliasi sebagai data showcase: lokasi kosong menjadi
+  lantai baru 1-A02, posisi tumpukan 1. Ini penetapan lokasi saat koreksi,
+  bukan rekonstruksi peletakan historis yang tidak tercatat. Validasi zona,
+  customer/SKU, akses lajur, kapasitas, beban dan kunci PDA dipakai sebelum
+  simpan. Status STORED, 72 kg/12 dus dan tanggal masuk 17 September tetap.
+  placed_at mengikuti waktu koreksi, nilai lama disimpan di audit cage.update.
+- Validasi: LocationPriority/FloorLocationWorkflow/ReturnLocationPriority
+  lulus 58 tes / 453 assertions di SQLite memory. Dry-run PostgreSQL rollback,
+  penerapan atomik, backup sebelum perubahan dan audit tersedia privat di
+  /tmp/kent-four-doc-review-20261118. Fingerprint stock_movements, picks,
+  invoice/lines, billing_periods, order, cage_assets dan locations identik;
+  pemeriksaan ulang tidak mengoreksi ulang A-0005. B-0004 tetap transit.
+  Perubahan berupa konfigurasi/data server, tanpa kode fitur baru atau
+  commit/push. Periksa UI Pengaturan → Operasional dan Daftar Cage/Peta.
+
+## Cross-check empat dokumen client — 18 November 2026 sore
+
+- Dibaca ulang PDF asli Brief_Mba_Anisa_WMS_Kent (1) (15 hlm), Addendum 1
+  (7 hlm), Addendum 2 (4 hlm), Alur Kerja (3 hlm), lalu dibandingkan kode,
+  bukti pengujian terdahulu dan konfigurasi/database server secara baca-saja.
+  Klarifikasi terbaru tetap berlaku: offline hanya Forklift; rak ditunda;
+  BM-KG net sekali sesuai perjanjian dan tarif palet nol. Webcam/ambil berat
+  otomatis opsional; Gate QR belum diputuskan. Tidak mengubah kode/data bisnis.
+- Terverifikasi 966 petak lantai client + 79 lantai lama + 4 rak existing,
+  penerimaan rak nonaktif. Konfigurasi prioritas kamar BELUM sepenuhnya
+  selaras denah baru: Kamar 1 berukuran large padahal CS-1 medium pada PDF;
+  Kamar 5/6 belum ada room_storage_rules. Batas lot besar server 10 cage
+  merupakan konfigurasi showcase, belum dibuktikan sebagai keputusan client.
+  Logika prioritas tersedia, tetapi konfigurasi lokasi ini tetap sebagian.
+- Data lama A-0005 masih STORED, net 72 kg, location_id null, tanpa transit,
+  return atau pick aktif: perlu rekonsiliasi terpisah, tidak dikoreksi sendiri.
+  B-0004/net 144 kg tanpa lokasi mempunyai in_transit_at dan room_prepared_at
+  untuk outbound aktif; tidak ditandai sebagai stok tanpa lokasi bermasalah.
+- Silent print/perangkat PDA/scanner/printer, target 30 detik, pemeriksaan
+  fisik gudang dan uji impor Coretax belum dibuktikan di perangkat/lingkungan
+  client. Pemetaan kamar fisik/master production tetap disiapkan client
+  saat deployment karena proyek showcase. Full suite belum dijalankan ulang
+  setelah triase 321 tes; 18 uji konkurensi MySQL masih memerlukan lingkungan
+  khusus. Laporan disampaikan di chat; tidak ada commit/push pada audit ini.
+
+## Activity Home: konektor lintas baris dan panah — 18 November 2026
+
+- [x] Garis Activity kini berlanjut dari ujung baris lewat gutter kanan dan
+  sela antarbaris ke titik pertama baris berikutnya. Panah menandai arah
+  pergerakan, dengan keterangan Terbaru ke terlama. Konektor SVG mengikuti
+  posisi titik saat resize, polling dan perubahan tinggi detail; urutan
+  data tetap sama dan mobile mempertahankan susunan vertikal.
+- Validasi: build/diff lulus; pemeriksaan Node untuk geometri lintas baris,
+  arah panah dan redraw lulus; render Home server HTTP 200. Pemeriksaan
+  browser visual belum tersedia. Belum commit/push.
+
+## Activity Home: garis urutan waktu — 18 November 2026
+
+- [x] Titik aktivitas dihubungkan garis horizontal di atas keterangannya,
+  mengikuti 2/4/8 kolom dan berhenti pada ujung setiap baris. Pada mobile
+  tetap memakai garis vertikal yang sudah ada. Memakai token warna/jarak
+  proyek; data dan urutan aktivitas tidak berubah. Validasi build CSS/diff;
+  belum commit/push.
+
+## Home Admin/SPV: susunan penuh dan Activity horizontal — 18 November 2026
+
+- [x] Area perhatian memenuhi lebar halaman: Tugas Forklift di atas kanban,
+  disusul Activity penuh di bawah. Pembagian 3:1 dan pembatas tinggi Activity
+  lama dihapus. Delapan aktivitas tetap tersedia, tersusun ke samping
+  (8 kolom layar lebar, 4 desktop sedang, 2 tablet, 1 mobile), tanpa scroll
+  internal; polling, detail aktivitas dan tautan Lihat lainnya dipertahankan.
+- Validasi: build/CSS terkompilasi/diff lulus; Home Admin dan Supervisor
+  server HTTP 200, DOM memastikan urutan Forklift → kanban → Activity.
+  Browser visual belum tersedia. Belum commit/push.
+
+## Master Data: scroll isi modal dan info lewat klik — 18 November 2026
+
+- [x] Modal pada halaman Master Data dibatasi tinggi viewport, container luar
+  tidak menggulir; hanya fi-modal-content yang scroll. Header/footer tidak
+  menyusut dan tetap di luar area scroll; body memakai x-trap.noscroll
+  bawaan Filament. Layout tetap memakai wrapper dan token yang sudah ada.
+- [x] Ikon i di dalam modal membuka/menutup informasi lewat klik, tidak
+  lewat hover/fokus otomatis. Escape, klik luar dan akses keyboard tetap
+  tersedia; perilaku hover ikon di luar modal dipertahankan.
+- Validasi: build/CSS terkompilasi/diff lulus; tes tujuh modal tambah
+  MasterDataPopupTest lulus (56 assertions), pemeriksaan event Alpine
+  dengan Node lulus. Cache Blade server diperbarui; browser visual belum
+  tersedia. Tidak mengubah data/form bisnis; belum commit/push.
+
+## Rincian Tagihan: tampilan belum memilih invoice — 18 November 2026
+
+- [x] Pesan awal memakai empty state bawaan Filament: ikon dokumen,
+  judul sesuai kondisi dan petunjuk pilihan. Ditempatkan di tengah area
+  bawah dropdown secara horizontal/vertikal, mengikuti tinggi viewport,
+  dengan warna token proyek. Logika pemilihan/tagihan tetap sama.
+- Validasi: build CSS/diff lulus, utility Filament tersedia; render server
+  HTTP 200 dan DOM memastikan ikon, judul serta petunjuk tersedia.
+  Belum commit/push; tampilan browser belum diverifikasi.
+
+## Rincian Tagihan: selector dua kolom — 18 November 2026
+
+- [x] Perusahaan dan Nomor invoice kini dua kolom sama lebar, memenuhi
+  lebar konten tanpa batas 920 px. Layar mobile tetap satu kolom. Memakai
+  selector komponen yang sudah ada; pemeriksaan build/diff dan render
+  halaman server, tanpa mengubah logika tagihan. Belum commit/push.
+
 ## Hover Tambah perkiraan SKU — 18 November 2026
 
 - [x] Tombol tambah repeater memakai hover hijau muda yang sama dengan

@@ -27,7 +27,13 @@
             </section>
             @livewire(\App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => \App\Filament\Resources\InvoiceResource\Pages\EditInvoice::class, 'fullTable' => true], key('invoice-charge-page-'.$invoice->id))
         @else
-            <p class="kent-charge-page-empty" role="status">{{ $customerId === null ? 'Pilih perusahaan, lalu pilih nomor invoice untuk melihat rincian tagihan.' : ($this->invoiceOptions->isEmpty() ? 'Belum ada invoice untuk perusahaan ini.' : 'Pilih nomor invoice untuk melihat rincian tagihan.') }}</p>
+            <x-filament-tables::empty-state
+                class="kent-charge-page-empty"
+                role="status"
+                icon="heroicon-o-document-text"
+                :heading="$customerId === null ? 'Rincian tagihan belum dipilih' : ($this->invoiceOptions->isEmpty() ? 'Belum ada invoice' : 'Pilih nomor invoice')"
+                :description="$customerId === null ? 'Pilih perusahaan, lalu pilih nomor invoice untuk melihat rincian tagihan.' : ($this->invoiceOptions->isEmpty() ? 'Belum ada invoice untuk perusahaan ini.' : 'Pilih nomor invoice untuk melihat rincian tagihan.')"
+            />
         @endif
     </div>
 </x-filament-panels::page>

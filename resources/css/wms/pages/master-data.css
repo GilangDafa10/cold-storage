@@ -11,6 +11,12 @@ body.wms-master-screen .fi-header .fi-ac .fi-btn.fi-color-info:hover { backgroun
 .wms-master-screen .fi-ta-header-actions { flex-wrap: wrap; gap: var(--wms-space-2); }
 .wms-master-screen .fi-ta-header { gap: var(--wms-space-4); }
 .wms-master-screen .fi-fo-actions .fi-btn { min-width: 7rem; }
+/* Master forms scroll inside the dialog while the heading and actions stay visible. */
+body.wms-master-screen .fi-modal > div:has(> [x-ref="modalContainer"]) { overflow:hidden; }
+body.wms-master-screen .fi-modal [x-ref="modalContainer"] { height:100dvh; min-height:0; padding:var(--wms-space-4); }
+body.wms-master-screen .fi-modal-window:not(.fi-modal-slide-over-window) { max-height:calc(100dvh - 2 * var(--wms-space-4)); min-height:0; overflow:hidden; }
+body.wms-master-screen .fi-modal-window > :is(.fi-modal-header,.fi-modal-footer) { flex-shrink:0; }
+body.wms-master-screen .fi-modal-window > .fi-modal-content { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
 /* Keep Filament labels level whether or not they include an info action. */
 .wms-location-form .fi-fo-field-wrp > .grid > .flex:first-child {
     min-height: calc(var(--wms-space-6) + var(--wms-space-1));

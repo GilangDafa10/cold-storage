@@ -266,7 +266,7 @@ body .fi-modal .kent-invoice-edit-drawer .fi-fo-placeholder { font:400 13px/20px
 /* Open invoice header: company, invoice, then an unframed financial summary. */
 .kent-charge-page { display:grid; grid-template-columns:minmax(0,1fr); gap:22px; min-width:0; }
 .kent-charge-page>* { min-width:0; max-width:100%; }
-.kent-charge-selectors { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:18px; width:100%; max-width:920px; }
+.kent-charge-selectors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; width:100%; }
 .kent-charge-picker { display:block; min-width:0; }
 .kent-charge-picker>span { display:block; margin-bottom:8px; color:var(--wms-muted); font:500 12px/18px var(--wms-font-body); }
 .kent-charge-picker-control { position:relative; }
@@ -287,7 +287,11 @@ body .fi-modal .kent-invoice-edit-drawer .fi-fo-placeholder { font:400 13px/20px
 .kent-charge-page .fi-ta-table td { padding-block:10px; }
 .kent-charge-page .fi-table-cell-deskripsi { text-align:left; }
 .kent-charge-page .fi-table-cell-deskripsi .fi-ta-text { justify-content:flex-start; text-align:left; }
-.kent-charge-page-empty { padding:20px; color:var(--wms-muted); }
+.kent-charge-page-empty { display:grid; place-items:center; min-height:clamp(240px,calc(100dvh - 420px),640px); padding:var(--wms-space-8) var(--wms-space-5); color:var(--wms-muted); }
+.kent-charge-page-empty .fi-ta-empty-state-icon-ctn { background:var(--wms-selected); }
+.kent-charge-page-empty .fi-ta-empty-state-icon { color:var(--wms-brand); }
+.kent-charge-page-empty .fi-ta-empty-state-heading { color:var(--wms-ink); }
+.kent-charge-page-empty .fi-ta-empty-state-description { color:var(--wms-muted); }
 .kent-charge-page .kent-inline-table-filters { background:var(--wms-panel); }
 .kent-charge-page .kent-inline-table-filters { grid-template-columns:minmax(180px,2fr) minmax(150px,1fr) minmax(110px,.75fr) 40px auto; }
 body .kent-charge-page .kent-charge-period-calendar .kent-report-calendar-trigger { justify-content:center; padding:0; }

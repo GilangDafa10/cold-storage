@@ -3,6 +3,7 @@
     x-data="{
         open: false,
         hideTimer: null,
+        clickOnly() { return this.$el.closest('.fi-modal') !== null; },
         show() {
             clearTimeout(this.hideTimer);
             this.$refs.panel.showPopover();
@@ -30,16 +31,16 @@
         }
     }"
     x-id="['wms-info']"
-    @pointerenter="if ($event.pointerType !== 'touch') show()"
-    @pointerleave="if ($event.pointerType !== 'touch') leave()"
-    @focusin="show()"
+    @pointerenter="if (!clickOnly() && $event.pointerType !== 'touch') show()"
+    @pointerleave="if (!clickOnly() && $event.pointerType !== 'touch') leave()"
+    @focusin="if (!clickOnly()) show()"
     @focusout="if (!$el.contains($event.relatedTarget)) hide()"
     @resize.window="if (open) place()"
     @scroll.window.capture="if (open) place()"
     @keydown.escape.window.capture="if (open) { $event.stopImmediatePropagation(); $event.preventDefault(); hide(); }">
     <button type="button" class="wms-info-trigger" x-ref="trigger"
         aria-label="{{ $label }}" :aria-controls="$id('wms-info')" :aria-expanded="open.toString()"
-        :aria-describedby="open ? $id('wms-info') : null" @click="show()">
+        :aria-describedby="open ? $id('wms-info') : null" @click="clickOnly() && open ? hide() : show()">
         <x-heroicon-o-information-circle />
     </button>
     <div class="wms-info-popover-panel" role="tooltip" aria-label="{{ $label }}"

@@ -446,21 +446,12 @@ body :is(.fi-layout, .fi-modal-window) :is(.fi-ta-header-cell-label, .fi-ta-head
 .wms-gateout-alert a { color:var(--wms-brand); font-weight:600; }
 @media(max-width:639px) { .wms-floor-toolbar { align-items:stretch; } .wms-floor-input,.wms-floor-select { width:100%; } .wms-floor-cell { flex:1 1 125px; min-width:0; } }
 
-/* Home: four equal operational cards, then attention and activity side by side. */
+/* Home: full-width forklift/kanban content, followed by horizontal activity. */
 .wms-dashboard .wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .wms-dashboard-grid { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:24px; }
 .wms-dashboard-grid > :is(.wms-dashboard-alerts,.wms-dashboard-summary) { grid-column:1 / -1; }
 .wms-dashboard-summary .fi-wi-stats-overview-stats-ctn { grid-auto-rows:1fr; align-items:stretch; }
 .wms-dashboard-summary .wms-stat { height:100%; }
-@media(min-width:1280px) {
-    .wms-dashboard-grid { grid-template-columns:minmax(0,3fr) minmax(280px,1fr); }
-    .wms-dashboard-grid > .wms-dashboard-attention { grid-column:1; }
-    .wms-dashboard-grid > .wms-dashboard-activity { grid-column:2; position:relative; align-self:stretch; min-height:0; }
-    .wms-dashboard-activity > .fi-wi { position:absolute; inset:0; grid-template-rows:minmax(0,1fr); }
-    .wms-dashboard-activity .kent-activity-timeline { min-height:0; }
-    .wms-dashboard-activity .kent-activity-timeline :is(.fi-section-content-ctn,.fi-section-content,.kent-activity-content) { min-height:0; }
-    .wms-dashboard-activity .kent-activity-list { display:block; flex:1; min-height:0; overflow:hidden; }
-}
 .wms-dashboard .wms-dashboard-operations .fi-wi, .wms-dashboard .wms-dashboard-inventory .fi-wi { align-items: stretch; }
 .wms-dashboard :is(.wms-dashboard-operations,.wms-dashboard-inventory) .fi-wi-chart > .fi-section { height: 100%; }
 .wms-dashboard .kent-warehouse-summary-stack { display: grid; grid-template-rows: repeat(2,1fr); gap: 24px; }
@@ -544,7 +535,7 @@ body :is(.fi-layout, .fi-modal-window) :is(.fi-ta-header-cell-label, .fi-ta-head
  .kent-gateout-table time { white-space: normal; }
 }
 
-/* Inventory row: Status Cage / Goods Flow / Activity = 30 / 50 / 20. */
+/* Activity spans the page below the operational panels. */
 .wms-dashboard .kent-activity-timeline > .fi-section { height: 100%; display: flex; flex-direction: column; }
 .wms-dashboard .kent-activity-timeline .fi-section-header { flex: none; }
 .wms-dashboard .kent-activity-timeline .fi-section-content-ctn { flex: 1; display: flex; }
@@ -565,10 +556,17 @@ body :is(.fi-layout, .fi-modal-window) :is(.fi-ta-header-cell-label, .fi-ta-head
 .kent-activity-empty { padding-block: 8px 20px; color: var(--wms-muted); font-size: 13px; line-height: 20px; }
 .kent-activity-more { display: flex; align-items: center; gap: 7px; min-height: 36px; margin-top: auto; padding-top: 10px; color: var(--wms-brand); font: 500 12px/19px var(--wms-font-body); }
 .kent-activity-more svg { width: 14px; height: 14px; flex: none; }
-@media(min-width:768px) and (max-width:1279px) {
-    .kent-activity-list { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
-    .kent-activity-event::after { display: none; }
+.kent-activity-connections { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; fill:none; stroke:var(--wms-selected); stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round; }
+.kent-activity-connections .kent-activity-directions { stroke:var(--wms-brand); }
+@media(min-width:640px) {
+    .kent-activity-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--wms-space-4); }
+    .kent-activity-event { padding:var(--wms-space-4) 0 0; }
+    .kent-activity-event::before { top:0; width:var(--wms-space-2); height:var(--wms-space-2); }
+    .kent-activity-event::before { z-index:1; }
+    .kent-activity-event:not(:last-child)::after { display:none; }
 }
+@media(min-width:1024px) { .kent-activity-list { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(min-width:1536px) { .kent-activity-list { grid-template-columns:repeat(8,minmax(0,1fr)); } }
 @media(pointer:coarse) { .kent-activity-more { min-height: 44px; } }
 
 @media(min-width:1280px) {
