@@ -116,7 +116,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             $order = InboundOrder::findOrFail($orderId);
             Gate::authorize('update', $order);
             $this->orderId = $order->id;
-            $this->form->fill(['customer_id' => $order->customer_id, 'stock_status' => 'Normal', 'supplier' => $order->supplier, 'container_no' => $order->container_no, 'truck_plate' => $order->truck_plate, 'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no, 'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam, 'pricing_type_id' => $order->customer?->default_pricing_type_id, 'storage_plans' => $order->storage_plans ?? []]);
+            $this->form->fill(['customer_id' => $order->customer_id, 'stock_status' => 'Normal', 'supplier' => $order->supplier, 'container_no' => $order->container_no, 'truck_plate' => $order->truck_plate, 'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no, 'handling_billing_timing' => $order->handling_billing_timing, 'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam, 'pricing_type_id' => $order->customer?->default_pricing_type_id, 'storage_plans' => $order->storage_plans ?? []]);
         } else {
             $this->orderId = $draft['order_id'] ?? null;
             if ($this->orderId && ! InboundOrder::whereKey($this->orderId)->exists()) {
@@ -124,7 +124,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             }
             $this->form->fill($draft['data'] ?? ['stock_status' => 'Normal']);
             if ($order = $this->orderId ? InboundOrder::with('sundryCharges')->find($this->orderId) : null) {
-                foreach (['customer_id', 'supplier', 'container_no', 'truck_plate', 'customer_delivery_note_no', 'asn_no', 'plugin_jam', 'overtime_jam'] as $field) {
+                foreach (['customer_id', 'supplier', 'container_no', 'truck_plate', 'customer_delivery_note_no', 'asn_no', 'handling_billing_timing', 'plugin_jam', 'overtime_jam'] as $field) {
                     $this->data[$field] = $order->$field;
                 }
             }
@@ -282,6 +282,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                         $this->destinationRoom = $this->destinationRow = null;
                         $this->suggestedLocationId = null;
                         $customer = Customer::find($this->data['customer_id'] ?? null);
+                        $set('handling_billing_timing', $customer?->handling_billing_timing ?? 'first_invoice');
                         $types = $customer?->storagePricingTypes();
                         $set('pricing_type_id', $customer?->default_pricing_type_id ?? ($types?->count() === 1 ? $types->first()->id : null));
                     })
@@ -324,6 +325,10 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                     ->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 4]),
                 Forms\Components\TextInput::make('plugin_jam')->label('Plug-in (jam)')->numeric()->minValue(0)->step(.25)->default(0)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 6]),
                 Forms\Components\TextInput::make('overtime_jam')->label('Lembur (jam)')->numeric()->minValue(0)->step(.25)->default(0)->readOnly(fn () => $this->orderId !== null)->columnSpan(['default' => 1, 'sm' => 6]),
+                Forms\Components\Select::make('handling_billing_timing')->label('Penagihan bongkar muat (BM-KG)')
+                    ->options(Customer::HANDLING_TIMINGS)->placeholder('Ikuti pengaturan customer')
+                    ->disabled(fn () => $this->orderId !== null)->columnSpanFull()
+                    ->helperText('Perjanjian untuk penerimaan ini. Perubahan berikutnya melalui Data Inbound → Edit order.'),
                 Forms\Components\Repeater::make('storage_plans')->label('Perkiraan cage per SKU — kedatangan ini')
                     ->columnSpanFull()->defaultItems(0)->maxItems(100)->reorderable(false)->addActionLabel('Tambah perkiraan SKU')
                     ->helperText('Diisi sekali untuk tiap SKU dalam truk ini dan disimpan bersama cage. Perkiraan tidak membatasi jumlah penerimaan sebenarnya. Tanpa perkiraan, saran ke lantai.')
@@ -658,6 +663,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'supplier' => $order->supplier, 'container_no' => $order->container_no, 'truck_plate' => $order->truck_plate,
             'customer_delivery_note_no' => $order->customer_delivery_note_no, 'asn_no' => $order->asn_no,
             'plugin_jam' => $order->plugin_jam, 'overtime_jam' => $order->overtime_jam,
+            'handling_billing_timing' => $order->handling_billing_timing,
             'storage_plans' => $order->storage_plans ?? [],
             'untagged_pallet' => $state['untagged_pallet'] ?? false,
             'untagged_pallet_type_id' => $state['untagged_pallet_type_id'] ?? null,

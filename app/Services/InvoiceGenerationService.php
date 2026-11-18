@@ -96,6 +96,11 @@ class InvoiceGenerationService
             ])->get()->groupBy('customer_id'),
             'sundries' => SundryCharge::whereIn('customer_id', $customerIds)->whereNull('cancelled_at')->get()->groupBy('customer_id'),
             'invoices' => Invoice::whereIn('customer_id', $customerIds)->get()->groupBy('customer_id'),
+            'handling_history' => InvoiceLine::with('invoice')
+                ->whereHas('invoice', fn ($query) => $query->whereIn('customer_id', $customerIds))
+                ->where(fn ($query) => $query->where('jenis_baris', 'handling')
+                    ->orWhereIn('id', StockMovement::whereNotNull('handling_invoice_line_id')->select('handling_invoice_line_id')))
+                ->get()->groupBy(fn (InvoiceLine $line) => $line->invoice->customer_id),
         ];
     }
 
@@ -572,7 +577,7 @@ class InvoiceGenerationService
      */
     protected function planTransactionLines(Customer $customer, Collection $transactionCards, Carbon $asOf): Collection
     {
-        $lines = collect();
+        $lines = $this->planHandlingLines($customer, $transactionCards->filter(fn ($card) => $card->pricingType->trigger === 'handling'), $asOf);
 
         // (tanpa keluar dini bila tidak ada rate card transaksi: order dengan jam > 0
         // tetap harus menghasilkan peringatan "belum punya tarif" di bawah.)
@@ -716,6 +721,79 @@ class InvoiceGenerationService
                         ]);
                     }
                 }
+            }
+        }
+
+        return $lines;
+    }
+
+    /** BM is charged either on initial receipt kg OR on each actual exit kg, never both. */
+    protected function planHandlingLines(Customer $customer, Collection $cards, Carbon $asOf): Collection
+    {
+        $lines = collect();
+        $orders = $this->customerData('inbound', $customer)->keyBy('id');
+        $history = $this->customerData('handling_history', $customer);
+
+        foreach ($this->customerData('cages', $customer) as $cage) {
+            $order = $orders->get($cage->inbound_id);
+            if (! $order || $order->tanggal->greaterThan($asOf) || Carbon::parse($cage->tgl_masuk)->startOfDay()->greaterThan($asOf)) {
+                continue;
+            }
+            $input = $this->inputs->fromCage($cage);
+            $events = $order->handling_billing_timing === 'on_exit'
+                ? collect($input->exits)->filter(fn ($exit) => $exit->tanggal->lessThanOrEqualTo($asOf))->map(fn ($exit) => [
+                    'key' => 'bm|out|movement:'.$exit->movementId, 'kg' => $exit->kg,
+                    'date' => $exit->tanggal, 'reference' => $exit->referensi, 'movement_id' => $exit->movementId,
+                ])
+                : collect([['key' => 'bm|in|cage:'.$cage->id, 'kg' => $input->initialKg,
+                    'date' => $input->tglMasuk, 'reference' => $order->no, 'movement_id' => null]]);
+            $events = $events->filter(fn ($event) => $event['kg'] > 0);
+            if ($events->isEmpty()) {
+                continue;
+            }
+
+            // Old positive handling charges are not silently charged a second time.
+            // Zero-value pallet lines do not count as BM and must not suppress it.
+            $markerIds = $cage->stockMovements->pluck('handling_invoice_line_id')->filter();
+            if ($history->contains(fn ($line) => $markerIds->contains($line->id) && (float) $line->jumlah > 0 && $line->jenis_baris !== 'handling')) {
+                $this->warnings[] = "BM {$cage->cage_id} dilewati: sudah ada tagihan handling lama. Periksa riwayat sebelum penyesuaian.";
+
+                continue;
+            }
+            $previous = $history->where('cage_id', $cage->id)->where('jenis_baris', 'handling');
+            if ($previous->contains(fn ($line) => $order->handling_billing_timing === 'on_exit'
+                ? $line->ledger_key === 'bm|in|cage:'.$cage->id
+                : str_starts_with((string) $line->ledger_key, 'bm|out|'))) {
+                $this->warnings[] = "BM {$cage->cage_id} dilewati: perjanjian berbeda dari riwayat tagihan.";
+
+                continue;
+            }
+            $billedKeys = $previous->pluck('ledger_key')->flip();
+            $events = $events->reject(fn ($event) => isset($billedKeys[$event['key']]));
+            if ($events->isEmpty()) {
+                continue;
+            }
+            $eligible = $cards->filter(fn ($card) => $card->product_id === null || $card->product_id === $cage->product_id);
+            $specific = $eligible->where('product_id', $cage->product_id);
+            $eligible = $specific->isNotEmpty() ? $specific : $eligible;
+            if ($eligible->count() !== 1) {
+                $this->warnings[] = "BM-KG {$customer->kode} / {$cage->product->kode}: ".($eligible->isEmpty()
+                    ? 'belum punya tarif; isi Master Tarif.' : 'ada lebih dari satu tarif bongkar muat; pilih satu agar tidak ditagih ganda.');
+
+                continue;
+            }
+            $card = $eligible->first();
+            foreach ($events as $event) {
+                $lines->push([
+                    'deskripsi' => "Bongkar muat {$cage->cage_id} — {$event['reference']}",
+                    'qty' => $event['kg'], 'satuan' => 'kg', 'tarif' => $card->tarif,
+                    'jumlah' => round($event['kg'] * (float) $card->tarif, 2),
+                    'struct' => $this->cageStruct($cage, $card->pricingType, [
+                        'ledger_key' => $event['key'], 'jenis_baris' => 'handling',
+                        'tanggal' => $event['date'], 'referensi' => $event['reference'],
+                        'stock_movement_id' => $event['movement_id'], 'kg' => $event['kg'], 'uom' => 'KG',
+                    ]),
+                ]);
             }
         }
 

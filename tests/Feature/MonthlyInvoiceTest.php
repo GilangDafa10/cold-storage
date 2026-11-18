@@ -53,6 +53,7 @@ class MonthlyInvoiceTest extends TestCase
         Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-'.$code, 'deskripsi' => 'Barang '.$code, 'uom' => 'dus']);
         if ($rate) {
             RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => $type->id, 'tarif' => 150000, 'minimum' => 0]);
+            RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => PricingType::where('nama', 'BM-KG')->value('id'), 'tarif' => 0, 'minimum' => 0]);
         }
         $this->cage($customer, $date);
 
@@ -287,6 +288,7 @@ class MonthlyInvoiceTest extends TestCase
         $service = app(MonthlyInvoiceService::class);
         $this->assertSame('blocked', $service->prepare($this->month())->sole()->status);
         RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => PricingType::where('nama', 'Storage - Pallet')->value('id'), 'tarif' => 150000, 'minimum' => 0]);
+        RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => PricingType::where('nama', 'BM-KG')->value('id'), 'tarif' => 0, 'minimum' => 0]);
         $this->assertSame('ready', $service->prepare($this->month())->sole()->status);
         $service->prepare($this->month());
         $this->assertDatabaseCount('invoices', 1);

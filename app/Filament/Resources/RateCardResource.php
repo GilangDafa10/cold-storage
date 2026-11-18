@@ -57,6 +57,13 @@ class RateCardResource extends Resource
                         Forms\Components\Select::make('pricing_type_id')
                             ->label('Jenis Tarif')
                             ->relationship('pricingType', 'nama')
+                            ->preload()
+                            ->live()->afterStateUpdated(function ($state, Forms\Set $set): void {
+                                if (in_array(PricingType::find($state)?->trigger, ['inbound', 'outbound'], true)) {
+                                    $set('tarif', 0);
+                                    $set('minimum', 0);
+                                }
+                            })
                             ->searchable()
                             ->required()
                             ->unique(
@@ -85,6 +92,8 @@ class RateCardResource extends Resource
                             ->label('Tarif (Rp)')
                             ->numeric()
                             ->minValue(0)
+                            ->maxValue(fn (Forms\Get $get) => in_array(PricingType::find($get('pricing_type_id'))?->trigger, ['inbound', 'outbound'], true) ? 0 : null)
+                            ->helperText('Bongkar muat memakai BM-KG. Tarif Inbound/Outbound per palet tetap 0.')
                             ->required(),
                         // Billing C6: biaya handling In/Out tidak lagi kolom di sini -- buat tarif
                         // bertipe "Inbound - Pallet" / "Outbound - Pallet" (juga Plug In / Overtime,
@@ -93,6 +102,7 @@ class RateCardResource extends Resource
                             ->label('Minimum Charge (Rp)')
                             ->numeric()
                             ->minValue(0)
+                            ->maxValue(fn (Forms\Get $get) => in_array(PricingType::find($get('pricing_type_id'))?->trigger, ['inbound', 'outbound'], true) ? 0 : null)
                             ->default(0)
                             ->required(),
                     ]),

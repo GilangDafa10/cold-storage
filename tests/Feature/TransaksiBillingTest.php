@@ -23,6 +23,7 @@ use App\Models\RateCard;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\InvoiceGenerationService;
+use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -150,7 +151,7 @@ class TransaksiBillingTest extends TestCase
         $this->assertSame('Tagihan Bulanan', $invoices->first()->metode);
         $lines = $invoices->first()->lines()->orderBy('id')->get();
         $this->assertCount(2, $lines);
-        $this->assertSame([25000.0, 25000.0], $lines->map(fn ($l) => (float) $l->jumlah)->all());
+        $this->assertSame([0.0, 0.0], $lines->map(fn ($l) => (float) $l->jumlah)->all());
         $l = $lines[0];
         $this->assertSame('inbound', $l->jenis_baris);
         $this->assertSame('transaction', $l->basis);
@@ -176,7 +177,7 @@ class TransaksiBillingTest extends TestCase
         $this->assertCount(0, $kedua);
     }
 
-    public function test_product_specific_rate_wins_over_general_rate_and_cage_is_billed_once(): void
+    public function test_general_and_product_pallet_rates_remain_zero_and_cage_is_billed_once(): void
     {
         $this->rate('Inbound - Pallet', 25000);
         $khusus = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU2', 'deskripsi' => 'y', 'uom' => 'dus']);
@@ -187,7 +188,7 @@ class TransaksiBillingTest extends TestCase
 
         [$invoices] = $this->generate();
 
-        $this->assertSame([25000.0, 40000.0], $invoices->first()->lines->map(fn ($l) => (float) $l->jumlah)->sort()->values()->all());
+        $this->assertSame([0.0, 0.0], $invoices->first()->lines->map(fn ($l) => (float) $l->jumlah)->sort()->values()->all());
     }
 
     // ---- Outbound (KB5)
@@ -207,7 +208,7 @@ class TransaksiBillingTest extends TestCase
 
         $lines = $invoices->first()->lines;
         $this->assertCount(2, $lines, '2 cage berbeda = 2 baris, walau ada 3 kejadian pick');
-        $this->assertSame([60000.0], [(float) $lines->sum('jumlah')]);
+        $this->assertSame([0.0], [(float) $lines->sum('jumlah')]);
         $this->assertNotNull($m1->fresh()->handling_invoice_line_id);
         $this->assertSame($m1->fresh()->handling_invoice_line_id, $m2->fresh()->handling_invoice_line_id);
         $this->assertSame('outbound', $lines[0]->jenis_baris);
@@ -370,6 +371,8 @@ class TransaksiBillingTest extends TestCase
     {
         $t = Livewire::test(CreateRateCard::class);
         $t->assertFormFieldDoesNotExist('biaya_handling');
+        $t->assertFormFieldExists('pricing_type_id', fn (Select $field) => in_array('BM-KG', $field->getOptions(), true)
+            && in_array('Storage - Pallet', $field->getOptions(), true));
 
         $t->fillForm(['customer_id' => $this->customer->id, 'pricing_type_id' => PricingType::where('nama', 'Plug In - Hour')->value('id'), 'tarif' => 20000, 'minimum' => 0])
             ->call('create')->assertHasNoFormErrors();

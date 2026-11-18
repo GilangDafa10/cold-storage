@@ -3,11 +3,14 @@
 namespace App\Filament\Support;
 
 use App\Filament\Resources\InboundOrderResource;
+use App\Filament\Resources\InvoiceResource;
 use App\Filament\Resources\OutboundOrderResource;
+use App\Models\InboundOrder;
 use App\Models\Invoice;
 use App\Models\OutboundOrder;
 use App\Services\ActivityLogger;
 use App\Services\OutboundOrderEditService;
+use App\Services\StockReservationService;
 use Filament\Actions\EditAction;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -21,19 +24,19 @@ class DrawerEdit
 {
     public static function configure(EditAction|TableEditAction $action, string $resource): EditAction|TableEditAction
     {
-        if ($resource === \App\Filament\Resources\InvoiceResource::class) {
+        if ($resource === InvoiceResource::class) {
             $action->modalHeading('Ubah Invoice')->modalDescription(fn (Model $record) => $record->no);
         }
 
         return $action->url(null)->label('Ubah')->color('primary')
             ->authorize(fn (Model $record): bool => $resource::canEdit($record))
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
-            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($resource === \App\Filament\Resources\InvoiceResource::class ? ' kent-invoice-detail-drawer kent-invoice-edit-drawer' : '').($resource::getNavigationGroup() === 'Master Data' ? ' kent-master-form' : '')], merge: true)
+            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($resource === InvoiceResource::class ? ' kent-invoice-detail-drawer kent-invoice-edit-drawer' : '').($resource::getNavigationGroup() === 'Master Data' ? ' kent-master-form' : '')], merge: true)
             ->modalSubmitActionLabel('Simpan perubahan')
             ->form(fn (Form $form): Form => match ($resource) {
                 InboundOrderResource::class => $resource::form($form, compact: true, drawer: true),
                 OutboundOrderResource::class => $resource::form($form, drawer: true),
-                \App\Filament\Resources\InvoiceResource::class => $resource::form($form, compact: true),
+                InvoiceResource::class => $resource::form($form, compact: true),
                 default => $resource::getNavigationGroup() === 'Master Data'
                     ? MasterDataForm::configure($resource::form($form))
                     : $resource::form($form),
@@ -54,6 +57,20 @@ class DrawerEdit
                     : $livewire->getMountedActionForm();
                 // The resource policy is checked again at submission, not only at mount.
                 abort_unless($resource::canEdit($record), 403);
+                if ($record instanceof InboundOrder) {
+                    try {
+                        return app(StockReservationService::class)->run($record->customer_id, function () use ($record, $data) {
+                            $record = InboundOrder::lockForUpdate()->findOrFail($record->id);
+                            $record->update($data);
+
+                            return $record;
+                        });
+                    } catch (ValidationException $error) {
+                        throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(
+                            fn ($messages, $key) => [$form->getStatePath().'.'.$key => $messages]
+                        )->all());
+                    }
+                }
                 if ($record instanceof OutboundOrder) {
                     try {
                         $result = app(OutboundOrderEditService::class)->save($record, $arguments['drawerInput'] ?? $data);

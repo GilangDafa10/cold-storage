@@ -19,9 +19,16 @@ class Customer extends Model
 {
     use HasFactory;
 
+    public const HANDLING_TIMINGS = [
+        'first_invoice' => 'Invoice pertama setelah masuk',
+        'on_exit' => 'Saat barang keluar',
+    ];
+
     protected static function booted(): void
     {
         static::saving(function (Customer $customer): void {
+            $customer->handling_billing_timing ??= 'first_invoice';
+            validator($customer->getAttributes(), ['handling_billing_timing' => ['required', Rule::in(array_keys(self::HANDLING_TIMINGS))]])->validate();
             if ($customer->isDirty('outbound_speed')) {
                 if (auth()->user()) {
                     abort_unless(auth()->user()->is_active && auth()->user()->role === UserRole::SUPERVISOR, 403);
@@ -52,6 +59,7 @@ class Customer extends Model
         'fifo_mode',
         'outbound_speed',
         'default_pricing_type_id',
+        'handling_billing_timing',
     ];
 
     protected function casts(): array

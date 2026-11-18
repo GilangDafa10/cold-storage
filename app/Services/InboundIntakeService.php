@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Models\Cage;
+use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Setting;
 use App\Models\User;
 use App\Rules\ContainerNumber;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class InboundIntakeService
@@ -19,6 +21,7 @@ class InboundIntakeService
         Gate::forUser($user)->authorize('create', InboundOrder::class);
         Validator::make($data + ['intake_token' => $token], [
             'customer_id' => ['required', 'integer', 'exists:customers,id'],
+            'handling_billing_timing' => ['nullable', Rule::in(array_keys(Customer::HANDLING_TIMINGS))],
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'planned_location_id' => ['required', 'integer', 'exists:locations,id'],
             'intake_token' => ['required', 'uuid'],
@@ -44,6 +47,9 @@ class InboundIntakeService
             $payload['storage_plans'] = $data['storage_plans'];
         }
         // Preserve the fingerprints of existing tagged-cage retries.
+        if (array_key_exists('handling_billing_timing', $data)) {
+            $payload['handling_billing_timing'] = $data['handling_billing_timing'];
+        }
         if ($data['untagged_pallet'] ?? false) {
             foreach (['untagged_pallet', 'untagged_pallet_type_id', 'untagged_owner'] as $key) {
                 $payload[$key] = $data[$key] ?? ($key === 'untagged_owner' ? 'kent' : null);
@@ -77,6 +83,7 @@ class InboundIntakeService
                 Setting::whereKey(Setting::current()->id)->lockForUpdate()->firstOrFail();
                 $order = InboundOrder::create([
                     'customer_id' => $customerId, 'tanggal' => today(), 'status' => 'draft',
+                    'handling_billing_timing' => $data['handling_billing_timing'] ?? null,
                     'supplier' => $data['supplier'] ?? null, 'container_no' => $data['container_no'] ?? null,
                     'truck_plate' => $data['truck_plate'] ?? null, 'customer_delivery_note_no' => $data['customer_delivery_note_no'] ?? null,
                     'asn_no' => $data['asn_no'] ?? null,

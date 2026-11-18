@@ -7,6 +7,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RateCard extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (RateCard $card): void {
+            $type = PricingType::find($card->pricing_type_id);
+            if ($type?->billing_basis === PricingType::BASIS_TRANSACTION && in_array($type->trigger, ['inbound', 'outbound'], true)) {
+                $card->tarif = 0;
+                $card->minimum = 0;
+            }
+        });
+    }
+
     protected $fillable = [
         'customer_id',
         'product_id',

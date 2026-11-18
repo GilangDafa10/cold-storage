@@ -116,6 +116,10 @@ class CustomerResource extends Resource
                         // Billing C5 (KB3): default pricing type untuk cage BARU customer ini
                         // (dipilih per cage saat Penimbangan). Hanya tipe storage yang sudah
                         // punya rate card customer ini.
+                        Forms\Components\Select::make('handling_billing_timing')
+                            ->label('Penagihan bongkar muat (BM-KG)')
+                            ->options(Customer::HANDLING_TIMINGS)->default('first_invoice')->required()
+                            ->helperText('Berlaku untuk penerimaan baru. Perjanjian penerimaan lama tetap dipertahankan.'),
                         Forms\Components\Select::make('default_pricing_type_id')
                             ->label('Pricing Type Default (Storage)')
                             ->options(fn (?Customer $record) => $record

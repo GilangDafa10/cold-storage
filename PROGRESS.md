@@ -9,6 +9,63 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Dropdown Jenis Tarif langsung menampilkan opsi — 17 November 2026
+
+- [x] Select relationship Jenis Tarif pada form Tarif memakai preload Filament
+  sehingga opsi muncul saat dibuka tanpa mengetik; pencarian tetap tersedia.
+- Validasi: tes form tarif memeriksa opsi awal BM-KG dan Storage - Pallet
+  tanpa pencarian. Tidak commit/push.
+
+## Keputusan client: storage rak dan bongkar muat — 17 November 2026
+
+- E2E rak: setelah pengguna mengatur izin customer slot kosong 3-A02-1,
+  P00001/IN-261117-0004 ditempatkan di rak tersebut, status STORED/net 10 kg.
+  Pemeriksaan server menunjukkan Storage - Pallet Rp250.000 tetap dipakai,
+  prorata 17–30 November (14 hari) Rp116.666,67, BM Rp1.000 terpisah,
+  tanpa tambahan ST-RAK. Pada 18 November 2026 pengguna mengonfirmasi
+  pratinjau UI menampilkan nominal sesuai (dibulatkan Rp116.667);
+  tes peletakan dan pratinjau billing rak lulus. Tidak membuat invoice November.
+
+- E2E manual perjanjian khusus: pengguna mengonfirmasi pratinjau
+  IN-261117-0004/P00001 menampilkan BM Rp1.000 (net 10 kg × Rp100).
+  Inbound menyimpan first_invoice sementara Customer tetap on_exit;
+  pilihan khusus penerimaan tidak mengubah pengaturan Customer.
+
+- E2E manual pengguna: IN-261117-0002/B-0007 (100 kg, invoice pertama)
+  menampilkan BM Rp10.000 pada pratinjau UI. IN-261117-0003/C00001
+  (100 kg, saat keluar) belum memunculkan BM sebelum keluar; melalui
+  OUT-261117-0001 diambil 25 kg, gross sisa 90 kg/tare 15 kg/net 75 kg,
+  muat dikonfirmasi dan sisa kembali ke 1-B06. Return/transit sudah kosong,
+  status PARTIAL dan tanggal masuk tetap 17 November. Pemeriksaan server
+  menunjukkan satu baris BM 25 × Rp100 = Rp2.500, baris palet Rp0.
+  Pengguna mengonfirmasi pratinjau UI pengeluaran sebagian menampilkan
+  Rp2.500. Generate ulang invoice November belum diuji manual karena
+  bulan berjalan; pengujian otomatis anti-duplikasi sudah lulus.
+
+- [x] Rak mengikuti Storage per palet beserta mekanisme periode yang tersedia;
+  ST-RAK/penagihan khusus posisi rak tidak diperlukan saat ini. Jenis storage
+  baru tetap dapat ditambahkan melalui master selama memakai rumus yang tersedia.
+- [x] BM-KG memakai trigger handling, satuan KG dan berat bersih muatan.
+  Customer memilih invoice pertama setelah masuk (default) atau saat keluar.
+  Pilihan disalin ke Inbound Order dan dapat diganti sebelum ada tagihan BM;
+  perubahan customer tidak mengubah penerimaan lama. Edit di Data Inbound,
+  halaman edit, dan penyimpanan invoice memakai lock customer yang sama.
+- [x] Mode pertama memakai berat awal movement IN; mode keluar memakai tiap
+  movement OUT yang sudah dikonfirmasi, dengan tanggal keluar sebenarnya.
+  Pengeluaran sebagian lintas bulan tertagih sesuai kg keluar. Ledger tetap
+  per cage/kejadian dan tidak bergantung jenis/harga tarif sehingga retry atau
+  perubahan tarif tidak menduplikasi. Penanda sewa dan baris per palet terpisah.
+- [x] Tarif Inbound/Outbound per palet tetap tersedia dengan nilai 0, termasuk
+  guard pada model/form dan seeder. BM-KG tanpa tarif memberi peringatan;
+  harga client tidak diasumsikan. Tagihan handling lama bernilai positif
+  dilewati dengan peringatan peninjauan, bukan ditagih ulang otomatis.
+- Validasi: 99 tes billing/Inbound/akses (653 assertions) lulus; setelah
+  integrasi drawer, 18 tes BM/drawer (108 assertions) lulus. Pint/diff check
+  lulus dan Inbound server merender HTTP 200. Migrasi server diterapkan:
+  10 rate card per palet menjadi 0; enam invoice dan 48 baris invoice
+  diverifikasi persis sama dengan salinan sebelum migrasi. Tarif BM per
+  customer perlu diisi di Master Tarif. Tidak commit/push.
+
 ## Alignment form master lokasi — 17 November 2026
 
 - [x] Area label disamakan tingginya pada section Lokasi penyimpanan agar

@@ -194,16 +194,15 @@ class DemoSeeder extends Seeder
             ['tarif' => 4500, 'minimum' => 100000]
         );
 
-        // Billing C6: biaya handling In/Out (dulu rate_cards.biaya_handling) sekarang tarif
-        // bertipe Transaction -- Inbound - Pallet & Outbound - Pallet per customer.
+        // Bongkar muat memakai BM-KG; baris Inbound/Outbound per palet bernilai nol.
         $inbound = PricingType::where('nama', 'Inbound - Pallet')->firstOrFail();
         $outbound = PricingType::where('nama', 'Outbound - Pallet')->firstOrFail();
 
-        foreach ([['srf', 25000], ['bns', 50000], ['cgs', 30000]] as [$kode, $tarif]) {
+        foreach (['srf', 'bns', 'cgs'] as $kode) {
             foreach ([$inbound, $outbound] as $tipe) {
                 RateCard::firstOrCreate(
                     ['customer_id' => $c[$kode]->id, 'product_id' => null, 'pricing_type_id' => $tipe->id],
-                    ['tarif' => $tarif, 'minimum' => 0]
+                    ['tarif' => 0, 'minimum' => 0]
                 );
             }
         }

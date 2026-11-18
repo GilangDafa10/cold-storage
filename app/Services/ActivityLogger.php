@@ -91,6 +91,7 @@ class ActivityLogger
             'inbound.buat_cage' => 'Buat Cage',
             'inbound.tujuan' => 'Tetapkan Lokasi Tujuan Inbound',
             'inbound.storage_plan' => 'Ubah Perkiraan Cage dan Pilihan Lantai/Rak',
+            'inbound.perjanjian_bm' => 'Ubah Perjanjian Bongkar Muat',
             'customer.outbound_speed' => 'Ubah Kelas Kecepatan Keluar Pelanggan',
             'cage.update' => 'Ubah Cage',
             'cage.delete' => 'Hapus Cage',

@@ -20,7 +20,18 @@ class PricingType extends Model
     /** Billing C6: basis biaya transaksi + pemicunya. */
     public const BASIS_TRANSACTION = 'transaction';
 
-    public const TRIGGERS = ['inbound', 'outbound', 'plug_in', 'overtime', 'sundries'];
+    public const TRIGGERS = ['inbound', 'outbound', 'handling', 'plug_in', 'overtime', 'sundries'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (PricingType $type): void {
+            if ($type->trigger === 'handling') {
+                $type->billing_basis = self::BASIS_TRANSACTION;
+                $type->unit = 'KG';
+                $type->qty_basis = 'net_kg';
+            }
+        });
+    }
 
     protected $fillable = [
         'nama',

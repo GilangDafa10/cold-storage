@@ -5,11 +5,13 @@ namespace App\Models;
 use App\CageStatus;
 use App\Models\Concerns\GuardsOrderDateCorrections;
 use App\Rules\ContainerNumber;
+use App\Services\ActivityLogger;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class InboundOrder extends Model
@@ -19,6 +21,22 @@ class InboundOrder extends Model
 
     protected static function booted(): void
     {
+        static::saving(function (InboundOrder $order): void {
+            if (! $order->exists && blank($order->handling_billing_timing)) {
+                $order->handling_billing_timing = Customer::find($order->customer_id)?->handling_billing_timing ?? 'first_invoice';
+            }
+            validator($order->getAttributes(), ['handling_billing_timing' => ['required', Rule::in(array_keys(Customer::HANDLING_TIMINGS))]])->validate();
+            if ($order->exists && $order->isDirty('handling_billing_timing') && $order->handlingBillingLocked()) {
+                throw ValidationException::withMessages(['handling_billing_timing' => 'Perjanjian BM terkunci karena sudah ada tagihan.']);
+            }
+        });
+        static::updated(function (InboundOrder $order): void {
+            if ($order->wasChanged('handling_billing_timing')) {
+                ActivityLogger::record('inbound.perjanjian_bm', 'inbound_orders', $order->id, [
+                    'before' => $order->getRawOriginal('handling_billing_timing'), 'after' => $order->handling_billing_timing,
+                ]);
+            }
+        });
         static::updating(function (InboundOrder $order): void {
             if ($order->isDirty('customer_id') && $order->sundryCharges()->exists()) {
                 throw ValidationException::withMessages(['customer_id' => 'Pelanggan terkunci karena order memiliki riwayat Sundries.']);
@@ -62,6 +80,7 @@ class InboundOrder extends Model
     protected $fillable = [
         'no',
         'customer_id',
+        'handling_billing_timing',
         'supplier',
         'tanggal',
         'date_correction_reason',
@@ -121,6 +140,14 @@ class InboundOrder extends Model
     public function sundryCharges(): HasMany
     {
         return $this->hasMany(SundryCharge::class, 'inbound_id');
+    }
+
+    public function handlingBillingLocked(): bool
+    {
+        return InvoiceLine::whereIn('cage_id', $this->cages()->select('id'))
+            ->where(fn ($query) => $query->where('jenis_baris', 'handling')
+                ->orWhere(fn ($query) => $query->whereIn('jenis_baris', ['inbound', 'outbound'])->where('jumlah', '>', 0)))
+            ->exists();
     }
 
     public function customer(): BelongsTo

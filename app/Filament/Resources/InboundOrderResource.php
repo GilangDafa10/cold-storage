@@ -12,6 +12,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Setting;
 use App\Rules\ContainerNumber;
+use App\Services\StockReservationService;
 use Filament\Actions\StaticAction;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -76,6 +77,12 @@ class InboundOrderResource extends Resource
                         ->preload()
                         ->columnSpan($compact ? 'full' : 1)
                         ->required(),
+                    Forms\Components\Select::make('handling_billing_timing')
+                        ->label('Penagihan bongkar muat (BM-KG)')->options(Customer::HANDLING_TIMINGS)
+                        ->placeholder('Ikuti pengaturan customer')
+                        ->required(fn (?InboundOrder $record) => $record !== null)
+                        ->disabled(fn (?InboundOrder $record) => $record?->handlingBillingLocked() ?? false)
+                        ->helperText('Perjanjian khusus untuk penerimaan ini. Terkunci setelah ada tagihan BM.'),
                     Forms\Components\TextInput::make('supplier')
                         ->label('Supplier')
                         ->maxLength(255),
@@ -149,7 +156,7 @@ class InboundOrderResource extends Resource
                 Forms\Components\Section::make('Ringkasan order')
                     ->extraAttributes(['class' => 'wms-inbound-drawer-summary'])
                     ->columns(['default' => 1, 'sm' => 2])
-                    ->schema([$fields['customer_id']->columnSpanFull(), $fields['tanggal'], $fields['status'], $fields['estimasi_jumlah'], $fields['date_correction_reason']]),
+                    ->schema([$fields['customer_id']->columnSpanFull(), $fields['tanggal'], $fields['status'], $fields['handling_billing_timing']->columnSpanFull(), $fields['estimasi_jumlah'], $fields['date_correction_reason']]),
                 Forms\Components\Section::make('Pengiriman dan dokumen')
                     ->icon('heroicon-o-truck')->collapsible()->collapsed()
                     ->extraAttributes(['class' => 'wms-inbound-drawer-card'])
@@ -179,6 +186,12 @@ class InboundOrderResource extends Resource
             ->modalSubmitActionLabel('Simpan perubahan')
             ->modalCancelActionLabel('Batal')
             ->successNotificationTitle('Inbound order berhasil diperbarui')
+            ->using(fn (InboundOrder $record, array $data) => app(StockReservationService::class)->run($record->customer_id, function () use ($record, $data) {
+                $record = InboundOrder::lockForUpdate()->findOrFail($record->id);
+                $record->update($data);
+
+                return $record;
+            }))
             ->databaseTransaction();
         $addCage = Tables\Actions\Action::make('tambahCage')
             ->label('Lanjutkan di Kerja')->icon('heroicon-o-arrow-right')

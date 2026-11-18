@@ -83,8 +83,13 @@ class InvoiceLine extends Model
 
     public function serviceFilterKey(): string
     {
-        if ($this->pricing_type_id !== null) return 'pricing:'.$this->pricing_type_id;
-        if ($this->manual) return 'manual';
+        if ($this->pricing_type_id !== null) {
+            return 'pricing:'.$this->pricing_type_id;
+        }
+        if ($this->manual) {
+            return 'manual';
+        }
+
         return filled($this->jenis_baris) ? 'kind:'.$this->jenis_baris : 'other';
     }
 
@@ -92,6 +97,7 @@ class InvoiceLine extends Model
     {
         return $this->pricingType?->nama ?? match ($this->jenis_baris) {
             'inbound' => 'Inbound',
+            'handling' => 'Bongkar muat',
             'outbound' => 'Outbound',
             'plug_in' => 'Plug In',
             'overtime' => 'Overtime',

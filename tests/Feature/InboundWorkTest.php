@@ -209,6 +209,23 @@ class InboundWorkTest extends TestCase
         $this->assertSame('300.00', $cage->net_kg);
     }
 
+    public function test_handling_agreement_defaults_from_customer_and_override_survives_next_cage_and_reload(): void
+    {
+        $this->customer->update(['handling_billing_timing' => 'on_exit']);
+        $page = Livewire::test(InboundWork::class)->set('data.customer_id', $this->customer->id)
+            ->assertSet('data.handling_billing_timing', 'on_exit');
+        $data = $this->data('BM-WORK', ['handling_billing_timing' => 'first_invoice']);
+        $page->fillForm($data)->call('save')->assertHasNoFormErrors();
+        $order = InboundOrder::sole();
+        $this->assertSame('first_invoice', $order->handling_billing_timing);
+        $page->assertSet('data.handling_billing_timing', 'first_invoice');
+        $page->fillForm($this->data('BM-WORK2'))->call('save')->assertHasNoFormErrors();
+        $this->assertSame(2, $order->cages()->count());
+        $this->assertSame('first_invoice', $order->fresh()->handling_billing_timing);
+        Livewire::withQueryParams(['order' => $order->id])->test(InboundWork::class)
+            ->assertSet('data.handling_billing_timing', 'first_invoice');
+    }
+
     public function test_reused_token_with_changed_payload_is_rejected(): void
     {
         $data = $this->data();

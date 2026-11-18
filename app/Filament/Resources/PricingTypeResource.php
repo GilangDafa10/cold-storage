@@ -98,15 +98,23 @@ class PricingTypeResource extends Resource
                                 'plug_in' => 'Plug In (per jam pada order)',
                                 'overtime' => 'Overtime (per jam pada order)',
                                 'sundries' => 'Sundries (dipilih pada order)',
+                                'handling' => 'Bongkar muat (kg bersih, sesuai perjanjian penerimaan)',
                             ])
                             ->visible(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
-                            ->live()->afterStateUpdated(fn ($state, Forms\Set $set) => $state === 'sundries' ? $set('qty_basis', 'flat') : null)
+                            ->live()->afterStateUpdated(function ($state, Forms\Set $set): void {
+                                if ($state === 'handling') {
+                                    $set('qty_basis', 'net_kg');
+                                    $set('unit', 'KG');
+                                } elseif ($state === 'sundries') {
+                                    $set('qty_basis', 'flat');
+                                }
+                            })
                             ->required(fn (Forms\Get $get) => $get('billing_basis') === 'transaction')
                             ->helperText('Menentukan kejadian yang ditagih. Tarif diisi per customer di Master Tarif; tarif 0 tetap menghasilkan baris.'),
                         Forms\Components\Select::make('qty_basis')
                             ->label('Dasar Kuantitas')
                             ->helperText('Flat = 1 per cage (mis. per palet). Kg = dikalikan berat bersih cage.')
-                            ->options(self::qtyBasisOptions())
+                            ->options(fn (Forms\Get $get) => $get('trigger') === 'handling' ? ['net_kg' => 'Berat Bersih (kg)'] : self::qtyBasisOptions())
                             ->required(),
                         Forms\Components\TextInput::make('minimum_hari')
                             ->label('Minimum Hari')
@@ -149,7 +157,7 @@ class PricingTypeResource extends Resource
                     ->counts('rateCards'),
                 Tables\Columns\TextColumn::make('trigger')->label('Pemicu Transaksi')->placeholder('—')
                     ->formatStateUsing(fn (string $state) => match ($state) {
-                        'inbound' => 'Inbound', 'outbound' => 'Outbound', 'plug_in' => 'Plug In', 'overtime' => 'Overtime', 'sundries' => 'Sundries', default => $state,
+                        'inbound' => 'Inbound', 'outbound' => 'Outbound', 'handling' => 'Bongkar muat (kg)', 'plug_in' => 'Plug In', 'overtime' => 'Overtime', 'sundries' => 'Sundries', default => $state,
                     }),
                 Tables\Columns\TextColumn::make('qty_basis')->label('Basis Kuantitas')->placeholder('—')
                     ->formatStateUsing(fn (string $state) => self::qtyBasisOptions()[$state] ?? $state),
