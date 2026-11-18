@@ -9,6 +9,73 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Alignment form master lokasi — 17 November 2026
+
+- [x] Area label disamakan tingginya pada section Lokasi penyimpanan agar
+  input dengan/tanpa ikon info sejajar. Placeholder nomor petak mendapat
+  tinggi area kontrol yang sama; ikon dan susunan field dipertahankan.
+- Validasi: lint PHP, build Vite dan diff check lulus. CSS admin diperbarui;
+  perubahan dibatasi pada form lokasi. Tidak commit/push.
+
+## Kesiapan master lokasi dan simulasi impor client — 17 November 2026
+
+- [x] Tambah lokasi memakai format blok secara bawaan; edit lokasi lama
+  tetap mempertahankan format/koordinatnya. Generate Massal menyediakan
+  petak per blok/rentang nomor, rak per kolom/level (Supervisor), dan opsi
+  lama secara eksplisit. Pengulangan melewati koordinat sama tanpa menimpa
+  kapasitas/isi; benturan koordinat dibatalkan atomik. Rak tanpa batas beban
+  vendor dibuat blocked dengan kapasitas satu palet per posisi.
+- [x] Importer CSV mendukung metadata rak, hak Supervisor, batas beban,
+  kapasitas satu palet, istilah Lantai/Rak dan Dapat/Tidak Dapat Digunakan,
+  serta tebakan nama kolom sesuai Excel client. Koordinat existing terkunci.
+  Kode lantai client tanpa nol (1-A1) dinormalisasi menjadi 1-A01 dan
+  disimpan sebagai alias barcode bila belum ada alias; benturan ditolak.
+- [x] Master_Data_WMS_Kent (1).xlsx terakhir diperiksa: 966 petak lantai,
+  kamar 1/2/4/5/6 berjumlah 186/250/94/250/186. Tiga baris contoh rak
+  tanpa batas beban tidak dimasukkan. Header/catatan sheet perlu dikeluarkan
+  saat ekspor CSV; tidak menambahkan dependency pembaca XLSX ke aplikasi.
+- Validasi: LocationImporter/RackLocationConfiguration/BlockLaneWorkflow
+  41 tes dan 229 assertions lulus. Simulasi importer dengan seluruh 966
+  baris asli serta retry dijalankan pada SQLite preview lalu di-rollback:
+  jumlah sesuai, retry menambah nol, seluruh kode client dapat di-resolve.
+  Pint/diff check dan render server diperiksa. Tidak mengimpor data ke server.
+- Pemeriksaan server baca-saja: enam petak contoh 1-B01–1-B06 bertemu kode
+  client, kapasitas contoh 3 vs file client 10. Masih ada 79 lokasi lama,
+  15 cage STORED/PARTIAL di lokasi lama dan satu PENDING dengan tujuan lama.
+  Transisi data belum dilaksanakan; pemetaan tujuan tidak diasumsikan dari
+  kemiripan nomor. Nomor kamar versi gudang dan denah rak vendor masih
+  belum terisi pada sumber client. Tidak commit/push.
+
+## Pemulihan error 500 Inbound — 17 November 2026
+
+- [x] Log server menunjukkan errno 28 (disk penuh) saat Laravel menulis
+  cache Blade. Binary Chromium sementara milik pemeriksaan AI dibersihkan,
+  lalu cache view dihapus dan dibangun ulang; ruang tersedia kembali ±456 MB.
+- Validasi: request HTTP kernel aplikasi dengan data server dan konteks
+  Supervisor baca-saja/sesi array menghasilkan 200, form Inbound, kedua
+  pilihan format dan petak 1-B01 ter-render. Tidak mengubah transaksi/akun.
+  Pengujian SQLite sebelumnya tidak membuktikan ketersediaan disk server.
+
+## Lokasi baru pada alur Inbound — 17 November 2026
+
+- [x] Pemilih tujuan memisahkan Denah baru dan Lokasi lama. Lantai ditampilkan
+  per blok/lajur dengan petak depan-belakang dan kode lengkap; rak per kode
+  rak, kolom serta level menurun. Level berbeda pada kolom rak yang sama
+  tidak saling menimpa. Keterangan saran mengikuti struktur lokasi aktual.
+- [x] Rekomendasi Inbound mendahulukan kandidat blok/rak yang memenuhi aturan;
+  lokasi lama menjadi fallback ketika kandidat baru tidak tersedia. Pemanggil
+  service lain tetap memakai perilaku sebelumnya. Draft/pilihan lokasi lama
+  dipertahankan sampai pengguna menggantinya. Format mengikuti tujuan terpilih.
+- [x] Pilihan manual memeriksa akses lajur/customer/SKU dan batas beban rak
+  melalui service yang tersedia. Simpan tetap memakai reservation/validasi
+  atomik yang ada; kode lokasi yang sama diteruskan ke label dan Forklift.
+- Validasi: InboundWork/InboundStoragePlan 38 tes, 340 assertions lulus,
+  termasuk rekomendasi/fallback, draft lama, petak belakang tertutup, berat rak,
+  label dan peletakan Forklift. Browser 1366/390 px lulus untuk petak blok,
+  level rak, pemisahan format, panel tetap terbuka dan tanpa overflow/error JS.
+  Pint/diff check/cache Blade lulus. Memakai style/komponen yang tersedia,
+  tanpa rebuild CSS, impor master atau perubahan data server. Belum commit/push.
+
 ## Dropdown tujuan Inbound tetap terbuka — 17 November 2026
 
 - [x] Details Ubah lokasi tujuan memakai key tetap dan wire:ignore.self

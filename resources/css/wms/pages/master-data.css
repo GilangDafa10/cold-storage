@@ -11,6 +11,15 @@ body.wms-master-screen .fi-header .fi-ac .fi-btn.fi-color-info:hover { backgroun
 .wms-master-screen .fi-ta-header-actions { flex-wrap: wrap; gap: var(--wms-space-2); }
 .wms-master-screen .fi-ta-header { gap: var(--wms-space-4); }
 .wms-master-screen .fi-fo-actions .fi-btn { min-width: 7rem; }
+/* Keep Filament labels level whether or not they include an info action. */
+.wms-location-form .fi-fo-field-wrp > .grid > .flex:first-child {
+    min-height: calc(var(--wms-space-6) + var(--wms-space-1));
+}
+.wms-location-form .fi-fo-placeholder {
+    display: flex;
+    align-items: center;
+    min-height: var(--wms-form-control-height);
+}
 body.wms-master-screen .fi-ta-table { width: max-content; min-width: 100%; }
 body.wms-master-screen .fi-ta-text { min-width: 140px; max-width: 360px; }
 body.wms-master-screen .fi-ta-actions { flex-wrap: nowrap; gap: 8px; }

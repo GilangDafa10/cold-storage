@@ -45,9 +45,77 @@ class LocationImporterTest extends TestCase
             'user_id' => auth()->id(),
         ]);
 
-        $columnMap = ['kode' => 'kode', 'chamber' => 'chamber', 'baris' => 'baris', 'kolom' => 'kolom', 'kapasitas' => 'kapasitas', 'status' => 'status'];
+        $columnMap = collect(LocationImporter::getColumns())->mapWithKeys(fn ($column) => [$column->getName() => $column->getName()])->all();
 
         return new LocationImporter($import, $columnMap, []);
+    }
+
+    public function test_client_floor_codes_and_labels_are_normalized_with_original_barcode_alias(): void
+    {
+        $row = ['kode' => '1-B1', 'chamber' => '1', 'location_type' => 'Lantai', 'block' => 'B',
+            'position_number' => 1, 'lane' => 1, 'depth' => 1, 'kapasitas' => 10, 'status' => 'Dapat Digunakan'];
+        $this->makeImporter()($row);
+        $location = Location::sole();
+        $this->assertSame('1-B01', $location->kode);
+        $this->assertSame('1-B1', $location->legacy_kode);
+        $this->assertSame($location->id, Location::findByBarcode('1-B1')->id);
+        $this->assertSame('normal', $location->status);
+        $this->makeImporter()($row);
+        $this->assertDatabaseCount('locations', 1);
+    }
+
+    public function test_rack_import_preserves_existing_settings_and_checks_load_and_permissions(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $row = ['kode' => '3-A01-2', 'chamber' => '3', 'location_type' => 'Rak', 'rack_code' => 'A',
+            'rack_column' => 1, 'rack_level' => 2, 'kapasitas' => 1, 'max_weight_kg' => 500, 'status' => 'Dapat Digunakan'];
+        $this->makeImporter()($row);
+        $location = Location::sole();
+        $this->assertTrue($location->isRackSlot());
+        $this->assertSame('500.00', $location->max_weight_kg);
+        $this->makeImporter()(array_replace($row, ['max_weight_kg' => '', 'kapasitas' => '']));
+        $this->assertSame('500.00', $location->fresh()->max_weight_kg);
+        $this->assertDatabaseCount('locations', 1);
+        foreach ([['rack_level' => 3], ['rack_column' => 2], ['kapasitas' => 2], ['block' => 'B'], ['max_weight_kg' => 0]] as $change) {
+            try {
+                $this->makeImporter()(array_replace($row, $change));
+                $this->fail('Invalid rack import accepted');
+            } catch (ValidationException $error) {
+                $this->assertNotEmpty($error->errors());
+            }
+        }
+        $this->actingAs(User::factory()->admin()->create());
+        $this->expectException(ValidationException::class);
+        $this->makeImporter()($row);
+    }
+
+    public function test_new_active_rack_without_vendor_load_is_rejected_but_blocked_configuration_is_allowed(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $row = ['chamber' => '3', 'rack_code' => 'A', 'rack_column' => 1, 'rack_level' => 1,
+            'kapasitas' => 1, 'status' => 'normal'];
+        try {
+            $this->makeImporter()($row);
+            $this->fail('Rack activated without vendor load');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('max_weight_kg', $error->errors());
+        }
+        $this->makeImporter()(array_replace($row, ['status' => 'Tidak Dapat Digunakan']));
+        $this->assertSame('blocked', Location::sole()->status);
+        $this->assertFalse(Location::sole()->canReceive());
+    }
+
+    public function test_conflicting_client_alias_is_rejected_without_overwriting_existing_coordinates(): void
+    {
+        $old = Location::create(['kode' => '1-01-01', 'legacy_kode' => '1-B1', 'chamber' => '1', 'baris' => '01', 'kolom' => 1]);
+        try {
+            $this->makeImporter()(['kode' => '1-B1', 'chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 1]);
+            $this->fail('Conflicting alias accepted');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('kode', $error->errors());
+        }
+        $this->assertDatabaseCount('locations', 1);
+        $this->assertSame('1-01-01', $old->fresh()->kode);
     }
 
     public function test_imports_and_failed_import_rows_tables_exist(): void

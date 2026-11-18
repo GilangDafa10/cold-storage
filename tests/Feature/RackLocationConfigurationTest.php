@@ -17,6 +17,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\FloorLocationService;
 use App\Services\InboundIntakeService;
+use App\Services\LocationBatchGenerator;
 use App\Services\LocationSuggestionService;
 use Filament\Tables\Actions\EditAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,6 +45,44 @@ class RackLocationConfigurationTest extends TestCase
     {
         return Location::create(array_merge(['chamber' => '3', 'rack_code' => 'A', 'rack_column' => 5,
             'rack_level' => 2, 'location_type' => 'rack', 'kapasitas' => 1, 'status' => 'blocked'], $extra));
+    }
+
+    public function test_new_location_defaults_to_block_while_existing_legacy_geometry_stays_legacy(): void
+    {
+        Livewire::test(CreateLocation::class)->assertSet('data.layout_format', 'block');
+        $legacy = Location::create(['chamber' => '1', 'kode' => '1-01-01', 'baris' => '01', 'kolom' => 1]);
+        Livewire::test(EditLocation::class, ['record' => $legacy->id])->assertSet('data.layout_format', 'legacy');
+    }
+
+    public function test_batch_generation_supports_block_and_rack_without_overwriting_existing_slots(): void
+    {
+        $generator = app(LocationBatchGenerator::class);
+        $this->assertSame(6, $generator->generateBlock('1', 'B', 1, 6, 3)['created']);
+        $this->assertDatabaseHas('locations', ['kode' => '1-B04', 'lane' => 2, 'depth' => 2, 'kapasitas' => 3]);
+        $this->assertSame(6, $generator->generateBlock('1', 'B', 1, 6, 10)['skipped']);
+        $this->assertSame(3, Location::where('kode', '1-B04')->value('kapasitas'));
+        $this->assertSame(4, $generator->generateRack('3', 'A', 2, 2)['created']);
+        $rack = Location::where('kode', '3-A02-2')->firstOrFail();
+        $this->assertSame('blocked', $rack->status);
+        $this->assertNull($rack->max_weight_kg);
+        $this->assertSame(1, $rack->kapasitas);
+        $this->assertSame(4, $generator->generateRack('3', 'A', 2, 2, 500)['skipped']);
+        $this->assertNull($rack->fresh()->max_weight_kg);
+        $this->assertSame(2, $generator->generateRack('3', 'B', 1, 2, 500)['created']);
+        $this->assertTrue(Location::where('kode', '3-B01-2')->firstOrFail()->canReceive());
+        $this->assertDatabaseCount('cages', 0);
+    }
+
+    public function test_generate_dialog_creates_new_block_and_rack_coordinates(): void
+    {
+        Livewire::test(ListLocations::class)->callAction(['create', 'generateMassal'], data: [
+            'format' => 'block', 'kamar' => '1', 'blok' => 'B', 'nomor_awal' => 1, 'nomor_akhir' => 4, 'kapasitas' => 3,
+        ])->assertHasNoActionErrors();
+        $this->assertSame(4, Location::where('block', 'B')->count());
+        Livewire::test(ListLocations::class)->callAction(['create', 'generateMassal'], data: [
+            'format' => 'rack', 'kamar' => '3', 'rak' => 'A', 'jumlah_kolom' => 2, 'jumlah_level' => 2, 'batas_beban' => null,
+        ])->assertHasNoActionErrors();
+        $this->assertSame(4, Location::where('location_type', 'rack')->where('status', 'blocked')->count());
     }
 
     private function cage(array $extra = []): Cage

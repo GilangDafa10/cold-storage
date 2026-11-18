@@ -39,13 +39,14 @@ class LocationResource extends Resource
             ->schema([
                 Forms\Components\Section::make('Lokasi penyimpanan')
                     ->columnSpanFull()
+                    ->extraAttributes(['class' => 'wms-location-form'])
                     ->description('Kode lokasi, kapasitas, dan status ketersediaan.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         // Koordinat fisik terkunci setelah dibuat; lokasi lama dipetakan melalui tindakan khusus.
                         Forms\Components\Select::make('layout_format')->label('Format lokasi')
-                            ->options(fn (?Location $record): array => ['legacy' => 'Baris–kolom (lama)', 'block' => 'Blok–lajur–kedalaman'] + (($record?->isRackSlot() || auth()->user()?->role === UserRole::SUPERVISOR) ? ['rack' => 'Posisi rak'] : []))
-                            ->default(fn (?Location $record): string => $record?->isRackSlot() ? 'rack' : ($record?->usesBlockLayout() ? 'block' : 'legacy'))
+                            ->options(fn (?Location $record): array => ['block' => 'Blok–lajur–kedalaman'] + (($record?->isRackSlot() || auth()->user()?->role === UserRole::SUPERVISOR) ? ['rack' => 'Posisi rak'] : []) + ['legacy' => 'Baris–kolom (lama)'])
+                            ->default(fn (?Location $record): string => $record?->isRackSlot() ? 'rack' : ($record?->exists && ! $record->usesBlockLayout() ? 'legacy' : 'block'))
                             ->live()->dehydrated(false)->disabledOn('edit')
                             ->afterStateHydrated(function (?Location $record, Forms\Components\Select $component): void {
                                 if ($record?->exists) {

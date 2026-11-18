@@ -118,6 +118,77 @@ class InboundWorkTest extends TestCase
         $this->assertDatabaseCount('cages', 0);
     }
 
+    public function test_new_floor_destination_is_preferred_and_reaches_label_and_forklift(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'kapasitas' => 2]);
+        $rear = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 2, 'kapasitas' => 2]);
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data())
+            ->call('suggestDestination')->assertSet('destinationFormat', 'new')
+            ->assertSet('data.planned_location_id', $rear->id)
+            ->assertSee('Blok B')->assertSee('Lajur')->assertSee('Depan')->assertSee('Belakang')
+            ->assertSee('1-B01')->assertSee('1-B02');
+        $this->assertSame('1-B02', $page->instance()->labelPreview['location']);
+        $page->call('browseDestinationFormat', 'legacy')->assertSet('data.planned_location_id', null)
+            ->call('chooseLocation', $this->destination->id)->assertSet('destinationFormat', 'legacy');
+        $page->call('browseDestinationFormat', 'new')->assertSet('data.planned_location_id', null)
+            ->call('chooseLocation', $rear->id)->call('save')->assertHasNoFormErrors();
+        $cage = Cage::sole();
+        $this->assertSame($rear->id, $cage->planned_location_id);
+        $this->assertSame('1-B02', $cage->planned_location_code);
+        $this->assertNull($cage->location_id);
+        $this->get(route('inbound-cages.label', $cage))->assertOk()->assertSee('1-B02');
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        Livewire::test(Putaway::class)->call('scan', $cage->barcode)
+            ->assertSet('scannedLocationId', $rear->id)->call('savePutaway')->assertSet('status', 'success');
+        $this->assertSame($rear->id, $cage->fresh()->location_id);
+        $this->assertSame(0, $front->occupyingCages()->count());
+    }
+
+    public function test_new_rack_levels_in_same_column_remain_separate_and_check_weight(): void
+    {
+        $lower = Location::create(['chamber' => '3', 'location_type' => 'rack', 'rack_code' => 'A',
+            'rack_column' => 1, 'rack_level' => 1, 'kapasitas' => 1, 'max_weight_kg' => 500, 'status' => 'normal']);
+        $upper = Location::create(['chamber' => '3', 'location_type' => 'rack', 'rack_code' => 'A',
+            'rack_column' => 1, 'rack_level' => 2, 'kapasitas' => 1, 'max_weight_kg' => 200, 'status' => 'normal']);
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data())
+            ->call('browseDestinationFormat', 'new')->call('browseDestinationRoom', '3')
+            ->assertSee('Rak A')->assertSee('Level')->assertSee('3-A01-1')->assertSee('3-A01-2')
+            ->call('chooseLocation', $upper->id)->assertHasErrors(['data.planned_location_id'])
+            ->assertSet('data.planned_location_id', null)
+            ->call('chooseLocation', $lower->id)->assertHasNoErrors(['data.planned_location_id']);
+        $this->assertSame('3-A01-1', $page->instance()->labelPreview['location']);
+        $page->set('data.gross_kg', 120)->call('chooseLocation', $upper->id)
+            ->assertHasNoErrors(['data.planned_location_id'])->assertSet('data.planned_location_id', $upper->id);
+        $this->assertSame('3-A01-2', $page->instance()->labelPreview['location']);
+        $this->assertDatabaseCount('cages', 0);
+    }
+
+    public function test_new_back_position_is_rejected_when_front_is_occupied(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'kapasitas' => 2]);
+        $rear = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 2, 'kapasitas' => 2]);
+        $cage = app(InboundIntakeService::class)->store(null, $this->data(extra: ['planned_location_id' => $front->id]), $this->supervisor, (string) Str::uuid());
+        app(FloorLocationService::class)->place($cage->id, $front->id, $this->supervisor);
+        Livewire::test(InboundWork::class)->fillForm($this->data('W-0002', ['planned_location_id' => null]))
+            ->call('chooseLocation', $rear->id)->assertHasErrors(['data.planned_location_id'])
+            ->assertSet('data.planned_location_id', null);
+        $this->assertSame(1, Cage::count());
+    }
+
+    public function test_legacy_draft_is_preserved_and_legacy_suggestion_remains_a_fallback(): void
+    {
+        Livewire::test(InboundWork::class)->fillForm($this->data())->call('suggestDestination')
+            ->assertSet('data.planned_location_id', $this->destination->id)->assertSet('destinationFormat', 'legacy');
+        $new = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'kapasitas' => 2, 'status' => 'blocked']);
+        Livewire::test(InboundWork::class)->assertSet('data.planned_location_id', $this->destination->id)
+            ->assertSet('destinationFormat', 'legacy')->call('suggestDestination')
+            ->assertSet('data.planned_location_id', $this->destination->id);
+        $new->update(['status' => 'normal']);
+        Livewire::test(InboundWork::class)->assertSet('data.planned_location_id', $this->destination->id)
+            ->assertSet('destinationFormat', 'legacy')->call('suggestDestination')
+            ->assertSet('data.planned_location_id', $new->id)->assertSet('destinationFormat', 'new');
+    }
+
     public function test_save_creates_order_cage_and_destination_without_claiming_physical_placement(): void
     {
         $data = $this->data();

@@ -14,12 +14,12 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Rules\ContainerNumber;
 use App\Services\CageLookupService;
+use App\Services\FloorLaneService;
 use App\Services\InboundIntakeService;
 use App\Services\InboundStoragePlanService;
 use App\Services\LocationSuggestionService;
 use App\Services\MasterDataIdentity;
 use App\Services\PdaPutawayService;
-use App\Services\StorageZoneService;
 use App\Services\TemporarySkuService;
 use App\UserRole;
 use Filament\Actions\Action;
@@ -64,6 +64,8 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     public ?array $data = [];
 
     public ?string $destinationRoom = null;
+
+    public string $destinationFormat = 'new';
 
     public ?string $destinationRow = null;
 
@@ -427,12 +429,30 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             ? Location::find($this->data['planned_location_id']) : null;
         $this->destinationRoom = $location?->chamber;
         $this->destinationRow = $location?->baris;
+        $this->destinationFormat = $location
+            ? ($location->usesBlockLayout() || $location->isRackSlot() ? 'new' : 'legacy')
+            : (collect($this->locationData)->contains('format', 'new') ? 'new' : 'legacy');
+    }
+
+    public function browseDestinationFormat(string $format): void
+    {
+        abort_unless(static::canAccess(), 403);
+        abort_unless(in_array($format, ['new', 'legacy'], true), 422);
+        if ($this->destinationFormat === $format) {
+            return;
+        }
+        $this->destinationFormat = $format;
+        $this->destinationRoom = collect($this->locationData)->firstWhere('format', $format)['room'] ?? null;
+        $this->destinationRow = null;
+        $this->data['planned_location_id'] = null;
+        $this->resetErrorBag('data.planned_location_id');
+        $this->updatedData();
     }
 
     public function browseDestinationRoom(string $room): void
     {
         abort_unless(static::canAccess(), 403);
-        if (! collect($this->locationData)->contains(fn ($location) => (string) $location['room'] === $room)) {
+        if (! collect($this->locationData)->contains(fn ($location) => $location['format'] === $this->destinationFormat && (string) $location['room'] === $room)) {
             throw ValidationException::withMessages(['data.planned_location_id' => 'Kamar tidak ditemukan.']);
         }
         if ($this->destinationRoom === $room) {
@@ -510,7 +530,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $cage = new Cage(['customer_id' => $this->data['customer_id'], 'product_id' => $this->data['product_id'],
             'net_kg' => max(0, $gross - $tare), 'tare_kg' => $tare]);
         $type = $this->storageDecision['effective_type'];
-        $suggestion = $type === 'rack' && $gross <= 0 ? null : app(LocationSuggestionService::class)->suggest($cage, $type, $this->storageDecision['expected_cages']);
+        $suggestion = $type === 'rack' && $gross <= 0 ? null : app(LocationSuggestionService::class)->suggest($cage, $type, $this->storageDecision['expected_cages'], preferNewLocations: true);
         $this->suggestedLocationId = $suggestion?->kolom !== null ? $suggestion?->id : null;
         $this->data['planned_location_id'] = $this->suggestedLocationId;
         $this->resetErrorBag('data.planned_location_id');
@@ -546,9 +566,14 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         if (! $location->allowsCustomer((int) ($this->data['customer_id'] ?? 0))) {
             throw ValidationException::withMessages(['data.planned_location_id' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
         }
-        app(StorageZoneService::class)->assertDestination($location, new Cage([
+        $gross = (float) ($this->data['gross_kg'] ?? 0);
+        $tare = (float) ($this->data['tare_kg'] ?? 0);
+        $preview = new Cage([
             'customer_id' => $this->data['customer_id'] ?? null, 'product_id' => $this->data['product_id'] ?? null,
-        ]), 'data.planned_location_id');
+            'net_kg' => max(0, $gross - $tare), 'tare_kg' => $tare,
+        ]);
+        app(FloorLaneService::class)->assertDestination($location, $preview, 'data.planned_location_id');
+        $location->assertCageWeight($preview, 'data.planned_location_id');
         $this->data['planned_location_id'] = $location->id;
         $this->resetErrorBag('data.planned_location_id');
         $this->syncDestinationSelectors();
@@ -561,6 +586,11 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         return Location::whereNotNull('kolom')->when(filled($this->data['customer_id'] ?? null), fn ($q) => $q->forCustomer((int) $this->data['customer_id']))->withCount(['occupyingCages', 'pendingInboundCages'])->naturalOrder()->get()->map(fn ($location) => [
             'id' => $location->id, 'code' => $location->kode, 'room' => $location->chamber,
             'row' => (string) $location->baris, 'column' => (int) $location->kolom,
+            'format' => $location->usesBlockLayout() || $location->isRackSlot() ? 'new' : 'legacy',
+            'kind' => $location->isRackSlot() ? 'rack' : ($location->usesBlockLayout() ? 'block' : 'legacy'),
+            'block' => $location->block, 'lane' => $location->lane, 'depth' => $location->depth,
+            'rack' => $location->rack_code, 'rack_column' => $location->rack_column, 'rack_level' => $location->rack_level,
+            'max_weight_kg' => $location->max_weight_kg,
             'count' => $location->occupying_cages_count + $location->pending_inbound_cages_count,
             'capacity' => $location->kapasitas,
             'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->occupying_cages_count + $location->pending_inbound_cages_count) ? 'full' : (($location->occupying_cages_count + $location->pending_inbound_cages_count) > 0 ? 'occupied' : 'empty')),

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /** Rekomendasi: zona wajib, ukuran kamar, kecepatan keluar, lalu blok customer. */
 class LocationSuggestionService
 {
-    public function suggest(Cage $cage, ?string $storageType = null, ?int $expectedCages = null): ?Location
+    public function suggest(Cage $cage, ?string $storageType = null, ?int $expectedCages = null, bool $preferNewLocations = false): ?Location
     {
         if ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at) {
             return $this->suggestReturn($cage);
@@ -36,6 +36,12 @@ class LocationSuggestionService
             $query->doesntHave('occupyingCages')->doesntHave('pendingInboundCages');
         }
         $candidates = $query->get()->filter(fn (Location $location) => ! $location->hasOfflinePutaway($cage->id));
+        if ($preferNewLocations) {
+            $newLocations = $candidates->filter(fn (Location $location) => $location->usesBlockLayout() || $location->isRackSlot());
+            if ($newLocations->isNotEmpty()) {
+                $candidates = $newLocations;
+            }
+        }
         $rules = app(StorageZoneService::class)->rules();
         $threshold = Setting::forPrintConfig()?->large_lot_min_cages;
         $preferredSize = $storageType !== 'rack' && $threshold && $expectedCages
