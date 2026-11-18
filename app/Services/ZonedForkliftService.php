@@ -61,7 +61,7 @@ class ZonedForkliftService
             'scan_codes' => $partial ? [$pick->outboundOrder->no] : $cage->scanCodes(),
             'scan_code' => $partial ? $pick->outboundOrder->no : $cage->barcode,
             'order_no' => $pick->outboundOrder->no, 'destination' => $pick->outboundOrder->tujuan,
-            'sku' => $cage->product?->kode, 'location' => $room ? $cage->location?->kode : $pick->source_location_code,
+            'sku' => $cage->product?->kode, 'customer' => $cage->customer?->nama, 'location' => $room ? $cage->location?->kode : $pick->source_location_code,
             'level' => $room ? $cage->stack_position : $pick->source_level,
             'finalization' => $room ? 'room_prepare' : 'dock_exit', 'zoned' => true, 'weighed' => $partial,
             'planned' => $quantity, 'unit' => $pick->quantityUnit(), 'estimated_kg' => $pick->net_kg_rencana,

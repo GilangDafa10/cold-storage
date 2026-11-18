@@ -9,6 +9,101 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Forklift: klasifikasi notifikasi — 18 November 2026
+
+- [x] Toast sementara: sukses 4 detik/error 6 detik, dapat ditutup;
+  validasi formulir dan antrean tetap dipertahankan. Feedback scan online
+  memakai pesan operasional dari server, getar hanya untuk error.
+- [x] Informasi tugas pengambilan/pemuatan/peletakan/pengembalian sisa
+  masuk lonceng. Klik informasi membuka daftar dan menandai dibaca;
+  membuka/menutup lonceng saja tidak menghapusnya. Status baca tersimpan
+  per operator pada browser/PDA, tetap sesudah refresh dan terpisah akun.
+- [x] Peringatan transit, tugas terkendala/dependensi peletakan dan hasil
+  belum dikonfirmasi/gagal sinkron tetap tampil sampai kondisi selesai.
+  Perubahan kunci tugas aktif tersimpan sampai Perbarui & konfirmasi
+  berhasil mengambil snapshot terbaru; tidak melepas kunci/menghapus hasil.
+- [x] Banner offline/sesi habis/konflik PDA bertahan selama kondisi aktif,
+  termasuk pada Home. Transit memakai batas Supervisor dan jam server;
+  pekerjaan fisik yang sudah diantrekan tidak diminta diletakkan ulang.
+- Validasi: 53 tes Node feedback/notifikasi/putaway/offline/identitas scan
+  dan 25 tes PdaOffline (217 assertions) lulus. Sintaks/diff/build lulus;
+  lima entry/tujuh file aset PDA diterbitkan, entry lain/aset lama dijaga.
+  Tidak mengubah data transaksi. Belum uji visual HP; belum commit/push.
+
+## Forklift: kembalikan tampilan scanner — 18 November 2026
+
+- [x] Sesuai permintaan terbaru, tampilan scan Pengambilan/Pemuatan dan
+  form online Peletakan/Pindah Lokasi kembali mengutamakan tile kamera,
+  dengan galeri dan input manual seperti sebelumnya. Menggantikan catatan
+  HID-first di bawah; revisi kartu tugas, peta, antrean sinkronisasi,
+  area tombol konfirmasi dan modal Ganti PDA tetap dipertahankan.
+- Validasi: 25 tes PdaOffline lulus (217 assertions), sintaks JS, build
+  dan diff lulus. Aset PDA diterbitkan dan cache Blade dibersihkan;
+  aset lama dipertahankan. Belum uji visual HP; belum commit/push.
+
+## Forklift: antrean sinkronisasi, scanner dan tindakan — 18 November 2026
+
+- [x] Antrean pengiriman dinamai Antrean sinkronisasi; kartu membedakan
+  Tersimpan di perangkat/Sedang dikirim/Perlu perhatian. Ringkasan, tombol
+  retry dan pesan kosong menjelaskan hasil yang belum diterima server.
+  Urutan, penyimpanan antrean dan pemeriksaan konfirmasi tidak diubah.
+- [x] Input HID/ketik tampil pertama dan mendapat fokus pada Pengambilan;
+  kamera/galeri tetap tersedia di Cara scan lainnya. Label scan sebagian
+  Dock menyebut order. Form online Peletakan/Pindah Lokasi menggunakan
+  mode HID bawaan komponen shared, dengan kamera/galeri sebagai cadangan.
+- [x] Tombol konfirmasi memakai area tindakan bersama di bagian bawah
+  formulir, sticky di atas navigasi pada viewport tinggi dan mengalir biasa
+  pada viewport pendek/keyboard. Ukuran besar SELESAI dipertahankan.
+  Konfirmasi Ganti PDA menggunakan modal aplikasi bersama pembatalan
+  peletakan: Escape/Kembali membatalkan, fokus kembali, pelepasan perangkat
+  tetap melewati pemeriksaan tugas/antrean dan validasi server yang sama.
+- Validasi: 40 tes Node putaway/offline/identitas scan lulus; 41 tes backend
+  PdaOffline/BarcodeScanInputComponent lulus (300 assertions). Build,
+  sintaks JS/diff lulus; empat entry/enam file aset PDA diterbitkan dan
+  cache Blade diperbarui, entry lain/aset lama dipertahankan. Tidak mengubah
+  data transaksi. Belum uji visual HP/scanner fisik; belum commit/push.
+
+## Forklift: denah blok dan akses peta dari tugas — 18 November 2026
+
+- [x] Snapshot peta menyertakan koordinat blok/lajur/kedalaman, posisi rak
+  existing dan alias kode lama. Peta membedakan Denah blok, Lokasi lama
+  serta Posisi rak existing; pilihan blok/lajur dan label kedalaman mengikuti
+  metadata tersimpan, tidak menebak dari kode. Snapshot lama tetap terbaca.
+- [x] Kartu tugas dan ringkasan aktif memiliki Lihat di peta; lokasi langsung
+  dipilih pada kamar/tampilan/halaman yang benar. Kembali ke tugas menjaga
+  formulir, posisi scroll dan kunci yang ada; peta tetap baca-saja/offline.
+- [x] Form Pindah Lokasi PDA memakai Kamar → Blok → Lajur → Kedalaman pada
+  denah baru, pilihan Baris/Kolom tetap untuk lokasi lama. Pilihan antar
+  lajur tidak dapat disisipkan; validasi FloorLocationService tetap dipakai.
+  Pemilihan tujuan Peletakan mendapat filter blok/lajur dan arti kedalaman;
+  filter dibersihkan saat ganti kamar atau tugas. Tidak memindahkan stok server.
+- Validasi: 46 tes Node terkait peta/kartu/putaway/offline lulus; PdaOffline
+  25 tes / 208 assertions lulus termasuk perpindahan petak belakang tanpa
+  mengubah saldo, penolakan lajur lain dan reset filter. Build, Pint,
+  sintaks/diff lulus. Empat entry/enam file aset PDA diterbitkan dan cache
+  Blade diperbarui; entry lain/aset lama dipertahankan. Belum verifikasi
+  browser/HP langsung; belum commit/push.
+
+## Forklift: kartu tugas, keterbacaan dan status — 18 November 2026
+
+- [x] Kartu Pengambilan/Peletakan dan ringkasan tugas aktif memakai pola
+  bersama: kode cage, lokasi (level jika tersedia), customer/SKU, jumlah,
+  lalu aksi. Nama customer ditambahkan pada snapshot pick biasa dan zona;
+  alamat, NPWP dan kontak tetap tidak dikirim. Snapshot lama tetap terbaca.
+- [x] Kode/lokasi ditonjolkan, isi utama 16 px, keterangan 14 px, badge
+  12 px; padding kartu dirapikan. Komponen kartu JS berulang memakai token
+  bersama dari tokens.css, tanpa memasukkan Tailwind/preflight admin.
+- [x] Status konsisten Tersedia/Tugas saya/Dipegang nama/Terkendala.
+  Tombol nonaktif memiliki alasan terlihat dan aria-describedby; status
+  mengikuti proses/koneksi tanpa hover. Alur claim, scan dan sinkronisasi
+  dipertahankan; header/navigasi/peta tidak dirombak pada kelompok ini.
+- Validasi: 37 tes Node terkait kartu/putaway/offline lulus; 33 tes backend
+  PdaOffline/ZonedForklift lulus (225 assertions), termasuk kontrak nama
+  customer tanpa detail kontak. Build, sintaks JS/PHP dan diff lulus.
+  Empat entry/enam file aset PDA diterbitkan tanpa menghapus aset lama
+  atau mengubah entry lain; cache Blade diperbarui. Tampilan HP belum
+  diperiksa langsung karena browser tidak tersedia. Belum commit/push.
+
 ## Prioritas hasil cross-check: konfigurasi kamar dan A-0005 — 18 November 2026
 
 - [x] Konfigurasi server diselaraskan dengan nomor denah client: Kamar 1/6

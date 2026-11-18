@@ -1,5 +1,5 @@
 // The application's confirmation dialog keeps focus inside until a choice is made.
-export function confirmPutawayCancellation() {
+export function confirmPdaAction({title: heading, description: message, confirmLabel, danger = false}) {
     const previousFocus = document.activeElement;
     const dialog = document.createElement('dialog');
     dialog.className = 'pd-confirm-dialog';
@@ -7,10 +7,10 @@ export function confirmPutawayCancellation() {
     dialog.setAttribute('aria-describedby', 'pd-cancel-description');
     const title = document.createElement('h2');
     title.id = 'pd-cancel-title';
-    title.textContent = 'Batalkan peletakan?';
+    title.textContent = heading;
     const description = document.createElement('p');
     description.id = 'pd-cancel-description';
-    description.textContent = 'Pastikan cage belum diletakkan dan hasilnya belum tersimpan di Antrean. Tugas akan dilepas agar dapat disiapkan kembali.';
+    description.textContent = message;
     const actions = document.createElement('div');
     actions.className = 'pd-confirm-actions';
     const back = document.createElement('button');
@@ -20,8 +20,8 @@ export function confirmPutawayCancellation() {
     back.autofocus = true;
     const confirm = document.createElement('button');
     confirm.type = 'button';
-    confirm.className = 'pd-primary pd-confirm-danger';
-    confirm.textContent = 'Batalkan peletakan';
+    confirm.className = 'pd-primary'+(danger ? ' pd-confirm-danger' : '');
+    confirm.textContent = confirmLabel;
     actions.append(back, confirm);
     dialog.append(title, description, actions);
 
@@ -41,5 +41,14 @@ export function confirmPutawayCancellation() {
         document.body.append(dialog);
         dialog.showModal();
         back.focus({preventScroll: true});
+    });
+}
+
+export function confirmPutawayCancellation() {
+    return confirmPdaAction({
+        title: 'Batalkan peletakan?',
+        description: 'Pastikan cage belum diletakkan dan hasilnya belum tersimpan di Antrean sinkronisasi. Tugas akan dilepas agar dapat disiapkan kembali.',
+        confirmLabel: 'Batalkan peletakan',
+        danger: true,
     });
 }

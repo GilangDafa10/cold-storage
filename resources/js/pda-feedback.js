@@ -17,20 +17,27 @@ export function operationalErrorMessage(error) {
     return message;
 }
 
-export function createPdaErrorFeedback(root, device = globalThis.navigator) {
+export function createPdaErrorFeedback(root, device = globalThis.navigator, timers = globalThis) {
     const box = root.querySelector('#pda-error-toast');
     const text = root.querySelector('#pda-error-text');
     const close = root.querySelector('#pda-error-dismiss');
-    const clear = () => { box.hidden = true; text.textContent = ''; };
+    let timer = null;
+    const clear = () => { timers.clearTimeout(timer); timer = null; box.hidden = true; text.textContent = ''; };
     close.addEventListener('click', clear);
     return {
-        show(message, {repeat = false} = {}) {
-            message = operationalErrorMessage(message);
-            if (repeat || box.hidden || text.textContent !== message) vibrateError(device);
+        show(message, {repeat = false, error = true} = {}) {
+            message = error ? operationalErrorMessage(message) : message;
+            timers.clearTimeout(timer);
+            if (error && (repeat || box.hidden || text.textContent !== message)) vibrateError(device);
+            box.setAttribute?.('data-status', error ? 'error' : 'success');
+            box.setAttribute?.('role', error ? 'alert' : 'status');
+            box.setAttribute?.('aria-live', error ? 'assertive' : 'polite');
             text.textContent = message; box.hidden = false;
+            timer = timers.setTimeout(clear, error ? 6000 : 4000);
+            timer?.unref?.();
         },
         clear,
-        destroy() { close.removeEventListener('click', clear); },
+        destroy() { clear(); close.removeEventListener('click', clear); },
     };
 }
 

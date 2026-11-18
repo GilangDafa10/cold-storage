@@ -67,8 +67,11 @@ class PdaOfflineTest extends TestCase
             $response = $this->get(route('pda.menu', $menu))->assertOk();
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
             $response->assertSee('pd-header')->assertSee('pd-online-menu');
+            $response->assertSee('data-camera-tile="true"', false)->assertSee('Ketuk untuk langsung mulai scan');
         }
-        $this->followingRedirects()->get(route('pda.workspace'))->assertOk()->assertDontSee('wire:snapshot', false);
+        $this->followingRedirects()->get(route('pda.workspace'))->assertOk()->assertDontSee('wire:snapshot', false)
+            ->assertSee('Antrean sinkronisasi')->assertSee('id="pda-camera" class="pd-scan-tile"', false)
+            ->assertSee('Ketik kode manual')->assertDontSee('Cara scan lainnya')->assertDontSee('id="pda-scan-alternatives"', false);
         $this->get(route('pda.worker'))->assertOk()->assertDontSee('/menus/putaway', false)->assertDontSee('/menus/move', false);
     }
 
@@ -142,6 +145,38 @@ class PdaOfflineTest extends TestCase
         $this->assertDatabaseHas('cage_location_movements', ['cage_id' => $cage->id, 'to_location_id' => $to->id]);
     }
 
+    public function test_pda_move_selects_block_lane_and_depth_without_accepting_another_lane(): void
+    {
+        $cage = $this->pick->cage;
+        $this->pick->delete();
+        $front = Location::create(['chamber' => '5', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'kapasitas' => 3]);
+        $rear = Location::create(['chamber' => '5', 'block' => 'B', 'lane' => 1, 'depth' => 2, 'kapasitas' => 3]);
+        $otherLane = Location::create(['chamber' => '5', 'block' => 'B', 'lane' => 2, 'depth' => 1, 'kapasitas' => 3]);
+        Location::create(['kode' => '5-02-01', 'chamber' => '5', 'baris' => '02', 'kolom' => 1, 'kapasitas' => 3]);
+        $page = Livewire::test(Move::class)->call('scan', $cage->cage_id)
+            ->set('destinationRoom', '5')->assertSet('destinationLayout', 'block')->assertSee('Denah blok')->assertSee('Lokasi lama')
+            ->set('destinationRow', 'B')->set('destinationLane', '1')->assertSee('Kedalaman 2 (belakang)')
+            ->set('destinationId', $otherLane->id)->set('reason', 'Penataan lokasi blok PDA')
+            ->call('move')->assertHasErrors(['destinationId']);
+        $this->assertNotSame($otherLane->id, $cage->fresh()->location_id);
+        $page->set('destinationId', $front->id)->set('destinationLane', '2')->assertSet('destinationId', null)
+            ->set('destinationLane', '1')->set('destinationId', $rear->id)->call('move')->assertHasNoErrors()->assertSet('saved', true);
+        $this->assertSame($rear->id, $cage->fresh()->location_id);
+        $this->assertSame('100.00', $cage->fresh()->net_kg);
+        $this->assertSame(10, $cage->fresh()->jumlah_dus_sisa);
+    }
+
+    public function test_pda_putaway_filters_block_and_lane_and_resets_them_when_room_changes(): void
+    {
+        Location::create(['chamber' => '5', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'kapasitas' => 3]);
+        $target = Location::create(['chamber' => '5', 'block' => 'B', 'lane' => 2, 'depth' => 1, 'kapasitas' => 3]);
+        $page = Livewire::test(Putaway::class)->call('setKamarFilter', '5')->set('blockFilter', 'B')->set('laneFilter', '2');
+        $this->assertSame([$target->id], $page->instance()->filteredLocations->modelKeys());
+        $page->call('setKamarFilter', '4K')->assertSet('blockFilter', '')->assertSet('laneFilter', '');
+        $this->assertSame([$this->pick->cage->location_id], $page->instance()->filteredLocations->modelKeys());
+        $page->set('blockFilter', 'B')->set('laneFilter', '2')->call('restartPutaway')->assertSet('blockFilter', '')->assertSet('laneFilter', '');
+    }
+
     public function test_cancelling_putaway_discards_only_the_form_and_allows_a_new_scan(): void
     {
         $cage = $this->pick->cage;
@@ -188,20 +223,25 @@ class PdaOfflineTest extends TestCase
             'quantity' => $quantity, 'gross_remaining' => $quantity === 10 ? null : 70, 'occurred_at' => now()->toIso8601String()];
     }
 
-    public function test_snapshot_includes_server_clock_and_map_without_customer_identity(): void
+    public function test_snapshot_includes_customer_name_for_cards_without_customer_contact_details(): void
     {
+        $this->pick->cage->customer->update(['alamat' => 'Alamat khusus pengujian privasi', 'npwp' => '99.888.777.6-555.444', 'telp' => '021-555-0099']);
         $order = $this->pick->outboundOrder;
         $order->update(['tujuan' => 'Loading dock Jakarta']);
         $r = $this->getJson('/cold-storage/pda/api?device_id='.$this->device)->assertOk()->assertJsonPath('status', 'success');
         $r->assertJsonPath('data.tasks.0.code', 'PDA-0001')->assertJsonPath('data.locations.0.code', '4K-03-05')
             ->assertJsonPath('data.tasks.0.order_no', $order->no)
-            ->assertJsonPath('data.tasks.0.destination', 'Loading dock Jakarta');
+            ->assertJsonPath('data.tasks.0.destination', 'Loading dock Jakarta')
+            ->assertJsonPath('data.tasks.0.customer', 'Customer rahasia');
         $this->assertNotEmpty($r->json('data.server_time'));
         $this->assertNotEmpty($r->json('data.csrf_token'));
-        $this->assertStringNotContainsString('Customer rahasia', $r->getContent());
+        foreach (['Alamat khusus pengujian privasi', '99.888.777.6-555.444', '021-555-0099'] as $privateValue) {
+            $this->assertStringNotContainsString($privateValue, $r->getContent());
+        }
         $task = $this->claim();
         $this->assertSame($order->no, $task['order_no']);
         $this->assertSame('Loading dock Jakarta', $task['destination']);
+        $this->assertSame('Customer rahasia', $task['customer']);
     }
 
     public function test_claim_is_durable_and_cannot_be_stolen_by_another_device_or_user(): void

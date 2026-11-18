@@ -1,5 +1,6 @@
-import { locationCodeNode } from './location-code.js';
 import { matchesTaskBarcode, explainScanMismatch } from './pda-scan-identity.js';
+import { taskHeader, taskDetails, updateTaskAction } from './pda-task-card.js';
+import { overduePutawayTasks } from './pda-notifications.js';
 
 export function makePutawayEvent(task, barcode, locationCode, device, clock, events = [], uuid = () => crypto.randomUUID()) {
     if (!task.own || !task.claim_token || !task.location_id) throw new Error('Siapkan tugas peletakan pada PDA ini saat online.');
@@ -37,10 +38,7 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
         const {snapshot,clock} = getState(), minutes = Number(snapshot?.transit_warning_minutes);
         let now;
         try { now = clock?.now().getTime(); } catch { /* Wait for server clock synchronization. */ }
-        const queued = new Set(warningEvents.filter(item=>item.event.kind==='putaway').map(item=>item.cage_id));
-        const overdue = snapshot?.forklift_zone !== 'dock' && Number.isFinite(now) && minutes > 0
-            && (snapshot?.putaway_tasks||[]).some(task=>!queued.has(task.id)
-                && Date.parse(task.transit_started_at) < now - minutes * 60000);
+        const overdue = overduePutawayTasks(snapshot, warningEvents, now).length > 0;
         warning.textContent = overdue ? `Ada cage menunggu lebih dari ${minutes} menit. Periksa kondisi fisik dan dahulukan antrean terlama.` : '';
         warning.hidden = !overdue;
     }
@@ -58,10 +56,8 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
             await saveTask(task);
         }
         selected=task;list.hidden=true;formHost.dataset.pdaFormOpen='true';
-        const summary=el('div',undefined,'pd-menu-summary');
-        const target=el('b');target.append(locationCodeNode(task.location));
-        summary.append(el('strong',task.code),el('p',task.customer+' · '+task.sku+' · '+task.quantity+' '+task.unit),
-            el('small',task.returning?'Tujuan pengembalian sisa':'Lokasi tujuan'),target);
+        const summary=el('div',undefined,'pd-menu-summary pd-active-task');
+        summary.append(taskHeader(task),taskDetails(task,{putaway:true}));
         const form=el('form'), scan=el('details'), scanHeading=el('summary','Scan cage (opsional)');
         const field=el('label','Barcode / QR cage','pd-field');field.htmlFor='putaway-barcode';
         const input=el('input');input.id='putaway-barcode';input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;input.placeholder='Pindai atau ketik kode cage';
@@ -78,7 +74,8 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
         const save=el('button','SELESAI','pd-primary pd-putaway-finish');save.type='submit';save.dataset.putawaySave='';
         const hint=el('p','Tekan SELESAI setelah cage berada di lokasi tujuan.','pd-info');
         const guard=el('p',undefined,'pd-info');guard.dataset.putawayGuard='';guard.hidden=true;
-        form.append(hint,guard,save,scan);
+        const actions=el('div',undefined,'pd-action-bar');actions.append(save);
+        form.append(hint,guard,scan,actions);
         form.onsubmit=event=>{event.preventDefault();return run(async()=>{
             if(!await validateScan())return;
             const state=getState(), events=await allEvents();
@@ -111,6 +108,10 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
     }
     return {
         active:()=>!!selected,
+        closeInvalidTask() {
+            const latest = selected && getState().snapshot?.putaway_tasks?.find(task => task.id === selected.id);
+            if (selected && (!latest?.own || latest.claim_token !== selected.claim_token)) close();
+        },
         tick:updateTransitWarning,
         paneChanged(name,previous) {
             if(name!=='putaway'||previous===name)return;
@@ -126,8 +127,9 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
                 const latest=snapshot?.putaway_tasks?.find(task=>task.id===selected.id);
                 const queued=new Set(events.filter(item=>item.event.kind==='putaway'&&!item.error).map(item=>item.cage_id));
                 const lost=!latest?.own||latest.claim_token!==selected.claim_token;
+                if (lost && !events.some(item => item.event.kind === 'putaway' && item.cage_id === selected.id)) ui.lockChanged?.('putaway', selected);
                 const waiting=(latest?.dependencies||[]).some(id=>!queued.has(id));
-                const message=lost?'Kunci tugas berubah. Kembali ke daftar dan perbarui tugas.':waiting?'Selesaikan peletakan petak belakang terlebih dahulu.':'';
+                const message=lost?'Kunci tugas berubah. Kembali ke daftar dan perbarui tugas.':waiting?'Selesaikan peletakan petak belakang terlebih dahulu.':state.busy?'Tunggu proses yang sedang berjalan selesai.':!state.ready||!state.clock?'Hubungkan untuk menyiapkan PDA dan menyelaraskan jam.':'';
                 const guard=formHost.querySelector('[data-putaway-guard]');guard.textContent=message;guard.hidden=!message;
                 const save=formHost.querySelector('[data-putaway-save]');
                 save.dataset.blocked=String(lost||waiting);
@@ -138,15 +140,13 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
             const tasks=(snapshot?.putaway_tasks||[]).filter(task=>!queued.has(task.id));
             list.replaceChildren();
             for(const task of tasks) {
-                const card=el('article',undefined,'pd-task'), top=el('div',undefined,'pd-task-top');
-                top.append(el('h3',task.code),el('span',task.returning?'Pengembalian sisa':'Peletakan baru','pd-label'));
-                const target=el('p','Tujuan: ');target.append(locationCodeNode(task.location||'Ditentukan saat persiapan'));
-                card.append(top,el('p',task.customer+' · '+task.sku),el('p',task.quantity+' '+task.unit),target);
-                if(task.claimed)card.append(el('p',task.own?'Disiapkan pada PDA ini':'Dipegang '+(task.claimed_by_name||'operator tidak tersedia'),'pd-muted'));
+                const card=el('article',undefined,'pd-task');
+                card.append(taskHeader(task),taskDetails(task,{putaway:true}));
                 if(task.dependencies?.length)card.append(el('p','Dahulukan peletakan di petak belakang.','pd-info'));
                 const start=button(task.own?'Lanjutkan':task.claimed?'Sedang dikerjakan':'Siapkan tugas',()=>open(task));
-                start.disabled=state.busy||!state.ready||!state.clock||(task.claimed&&!task.own)||(!task.own&&!state.connected);
-                card.append(start);list.append(card);
+                const hint=el('p',undefined,'pd-task-reason');hint.id='putaway-task-reason-'+task.id;
+                updateTaskAction(start,hint,task,state);
+                card.append(start,hint);list.append(card);
             }
             if(!tasks.length)list.append(el('p',events.some(item=>item.event.kind==='putaway')?'Hasil peletakan menunggu sinkronisasi. Periksa Antrean.':'Tidak ada cage yang menunggu peletakan.','pd-muted'));
             const next=nextPutawayTask(tasks,events);

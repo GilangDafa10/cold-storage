@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
 import {ServerClock} from '../../resources/js/pda-offline.js';
 import {initPutaway,makePutawayEvent,nextPutawayTask} from '../../resources/js/pda-putaway.js';
-import {confirmPutawayCancellation} from '../../resources/js/pda-confirm.js';
+import {confirmPutawayCancellation,confirmPdaAction} from '../../resources/js/pda-confirm.js';
+import {taskStatus,taskActionReason,taskHeader,taskDetails,updateTaskAction} from '../../resources/js/pda-task-card.js';
 
 // Small DOM fixture exercising the real capture handlers without browser/network dependencies.
 class Node {
@@ -23,10 +24,48 @@ class Node {
 }
 const task=(id=1,extra={})=>({id,code:'A-000'+id,barcode:'BC-'+id,sku:'SKU',customer:'Customer',quantity:10,unit:'dus',own:true,claimed:true,claim_token:'claim-'+id,location_id:id,location:'1-A0'+id,dependencies:[],...extra});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+test('task cards keep operator ownership and explain disabled actions through offline transitions',()=>{
+ const state={ready:true,clock:true,busy:false,connected:true};
+ const available=task(1,{own:false,claimed:false});
+ const held=task(2,{own:false,claimed_by_name:'Darmo'});
+ assert.deepEqual(taskStatus(available),{label:'Tersedia',state:'available'});
+ assert.equal(taskStatus(task()).label,'Tugas saya');
+ assert.equal(taskStatus(held).label,'Dipegang Darmo');
+ assert.equal(taskStatus({...held,block_reason:'Cage terhalang'}).label,'Terkendala');
+ assert.equal(taskActionReason(available,state),'');
+ assert.match(taskActionReason(held,state),/Darmo/);
+ assert.match(taskActionReason(available,{...state,connected:false}),/Hubungkan/);
+ assert.equal(taskActionReason(task(),{...state,connected:false}),'');
+ assert.match(taskActionReason(task(),{...state,clock:null}),/menyelaraskan jam/);
+ const start=new Node('button'),hint=new Node('p');hint.id='reason';
+ updateTaskAction(start,hint,available,{...state,connected:false});
+ assert.equal(start.disabled,true);assert.equal(hint.hidden,false);assert.equal(start.attributes['aria-describedby'],'reason');
+ updateTaskAction(start,hint,available,state);
+ assert.equal(start.disabled,false);assert.equal(hint.hidden,true);assert.equal(start.attributes['aria-describedby'],undefined);
+});
+
+test('picking and placement share information order and handle old cached data without inventing a level',()=>{
+ const previousDocument=globalThis.document;
+ globalThis.document={createElement:tag=>new Node(tag)};
+ try{
+  const pickup={...task(),planned:3,remaining:10,level:2};
+  assert.equal(taskHeader(pickup).children[0].textContent,pickup.code);
+  const details=taskDetails(pickup);
+  assert.match(details.children[0].textContent,/Lokasi asal.*1-A01.*Level 2/);
+  assert.equal(details.children[1].textContent,'Customer');
+  assert.equal(details.children[2].textContent,'SKU SKU');
+  assert.equal(details.children[3].textContent,'Rencana 3 dus');
+  const placement=taskDetails(task(),{putaway:true});
+  assert.match(placement.children[0].textContent,/Lokasi tujuan.*1-A01/);
+  assert.doesNotMatch(placement.textContent,/Level/);
+  const cached=taskDetails({...pickup,customer:undefined,sku:undefined,location:null,level:null});
+  assert.match(cached.textContent,/Customer belum tersedia/);assert.doesNotMatch(cached.textContent,/undefined|Level null/);
+ }finally{if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;}
+});
 test('application confirmation treats Escape and Kembali as cancellation and restores focus',async()=>{
  const previousDocument=globalThis.document;
  try{
-  for(const choice of ['escape','back','confirm']){
+  for(const operation of ['putaway','device'])for(const choice of ['escape','back','confirm']){
    let dialog,restored=false;
    globalThis.document={activeElement:{isConnected:true,focus(){restored=true;}},
     body:{append(node){dialog=node;}},createElement(tag){
@@ -38,8 +77,10 @@ test('application confirmation treats Escape and Kembali as cancellation and res
      node.escape=()=>listeners.cancel({preventDefault(){}});
      return node;
     }};
-   const result=confirmPutawayCancellation();
+   const result=operation==='putaway'?confirmPutawayCancellation():confirmPdaAction({title:'Ganti PDA?',description:'Seluruh tugas dan antrean harus selesai.',confirmLabel:'Lepaskan PDA'});
    assert.equal(dialog.open,true);const [back,confirm]=dialog.querySelectorAll('button');
+   assert.equal(dialog.querySelector('h2').textContent,operation==='putaway'?'Batalkan peletakan?':'Ganti PDA?');
+   assert.equal(confirm.className.includes('pd-confirm-danger'),operation==='putaway');
    assert.equal(back.focused,true);
    if(choice==='escape')dialog.escape();else(choice==='back'?back:confirm).onclick();
    assert.equal(await result,choice==='confirm');assert.equal(dialog.removed,true);assert.equal(restored,true);
@@ -62,7 +103,7 @@ function fixture(tasks=[task()],confirmCancellation=async()=>true){
   enqueue:async row=>{if(failStorage)throw new Error('Penyimpanan penuh');events.push(JSON.parse(JSON.stringify(row)));},
   api:async(action,data)=>{calls.push({action,data});return {...tasks.find(row=>row.id===data.cage_id),own:true,claimed:true,claim_token:'new-claim',server_time:'2026-11-11T01:00:00Z'};},
   saveTask:async row=>{state.snapshot.putaway_tasks=state.snapshot.putaway_tasks.map(item=>item.id===row.id?row:item);},
-  setClock:()=>{},refresh:async()=>{},sync:async()=>{},ui:{finish:()=>{root.dataset.activePane='putaway';},openScanner:()=>{},confirmPutawayCancellation:confirmCancellation},
+  setClock:()=>{},refresh:async()=>{},sync:async()=>{},ui:{finish:()=>{root.dataset.activePane='putaway';},openScanner:()=>{},confirmPutawayCancellation:confirmCancellation,lockChanged:(kind,row)=>notices.push('lock:'+kind+':'+row.code)},
  });
  return {root,state,events,notices,calls,errors,module,fail:()=>{failStorage=true;},recover:()=>{failStorage=false;},
   async start(){module.render(state.snapshot,events);await settle();},
@@ -81,6 +122,19 @@ test('cancelling the application dialog preserves the prepared task; accepting r
   accepted=true;await cancel();
   assert.deepEqual(f.calls,[{action:'putaway-cancel',data:{cage_id:1,claim_token:'claim-1',physical_not_placed:true}}]);
   assert.equal(f.module.active(),false);assert.equal(f.events.length,0);
+ }finally{f.dispose();}
+});
+
+test('a changed active lock requires attention; refreshing its view never releases claims or removes queued work',async()=>{
+ const f=fixture();try{
+  await f.start();
+  f.state.snapshot.putaway_tasks=[task(1,{own:false,claim_token:null,claimed_by_name:'Dedi'})];
+  f.module.render(f.state.snapshot,f.events);
+  assert.equal(f.notices.includes('lock:putaway:A-0001'),true);
+  assert.equal(f.root.querySelector('[data-putaway-save]').disabled,true);
+  assert.equal(f.events.length,0);assert.equal(f.calls.length,0);
+  f.module.closeInvalidTask();
+  assert.equal(f.module.active(),false);assert.equal(f.calls.length,0);assert.equal(f.events.length,0);
  }finally{f.dispose();}
 });
 

@@ -82,6 +82,7 @@ class ZonedForkliftTest extends TestCase
         $service = app(PdaPickService::class);
         $this->assertTrue($order->zoned_workflow);
         $this->assertCount(1, $service->snapshot($this->room, (string) Str::uuid())['tasks']);
+        $this->assertSame('PT Zona', $service->task($pick, $this->room, (string) Str::uuid())['customer']);
         $this->assertCount(0, $service->snapshot($this->dock, (string) Str::uuid())['tasks']);
         [$roomReceipt,$roomEvent] = $this->scan($pick, $this->room, (string) Str::uuid());
         $this->assertNull($pick->fresh()->picked_at);

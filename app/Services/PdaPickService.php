@@ -29,7 +29,7 @@ class PdaPickService
             'putaway_tasks' => app(PdaPutawayService::class)->tasks($user, $device),
             'transit_warning_minutes' => Setting::transitWarningMinutes(),
             'tasks' => Pick::whereNull('gateout_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
-                ->with(['cage.product', 'cage.location', 'cage.cageAsset', 'latestIssue', 'outboundOrder', 'pdaUser'])->orderBy('id')->get()
+                ->with(['cage.product', 'cage.customer', 'cage.location', 'cage.cageAsset', 'latestIssue', 'outboundOrder', 'pdaUser'])->orderBy('id')->get()
                 ->filter(fn (Pick $pick) => ! $pick->outboundOrder->zoned_workflow ? ! $pick->picked_at
                     : $user->role->canAccessBackOffice() || $user->forklift_zone === ($pick->room_prepared_at ? 'dock' : 'room'))
                 ->values()->map(fn (Pick $pick) => $this->task($pick, $user, $device))->all(),
@@ -37,6 +37,9 @@ class PdaPickService
                 ->map(fn (Location $location) => [
                     'code' => $location->kode, 'room' => $location->chamber, 'row' => $location->baris,
                     'column' => $location->kolom, 'capacity' => $location->kapasitas, 'blocked' => $location->status === 'blocked',
+                    'block' => $location->block, 'lane' => $location->lane, 'depth' => $location->depth,
+                    'rack_code' => $location->rack_code, 'rack_column' => $location->rack_column, 'rack_level' => $location->rack_level,
+                    'legacy_code' => $location->legacy_kode,
                     'cages' => $location->occupyingCages->sortByDesc('stack_position')->map(fn ($cage) => [
                         'code' => $cage->cage_id, 'level' => $cage->stack_position, 'sku' => $cage->product?->kode,
                     ])->values()->all(),
@@ -58,7 +61,7 @@ class PdaPickService
             'id' => $pick->id, 'code' => $pick->cage->cage_id, 'barcode' => $pick->cage->barcode,
             'receipt_number' => $pick->cage->receipt_number, 'scan_codes' => $pick->cage->scanCodes(),
             'order_no' => $pick->outboundOrder->no, 'destination' => $pick->outboundOrder->tujuan,
-            'sku' => $pick->cage->product?->kode, 'location' => $pick->cage->location?->kode,
+            'sku' => $pick->cage->product?->kode, 'customer' => $pick->cage->customer?->nama, 'location' => $pick->cage->location?->kode,
             'level' => $pick->cage->stack_position, 'finalization' => $pick->outboundOrder->dock_finalization ? 'dock_exit' : 'pick_only', 'planned' => $pick->plannedQuantity(), 'unit' => $pick->quantityUnit(),
             'estimated_kg' => ! $pick->isWeightOnly() && $pick->net_kg_rencana !== null ? (float) $pick->net_kg_rencana : null,
             'remaining' => $pick->isWeightOnly() ? (float) $pick->cage->net_kg : (int) $pick->cage->jumlah_dus_sisa, 'net' => (float) $pick->cage->net_kg,
