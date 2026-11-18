@@ -332,6 +332,8 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 Forms\Components\Repeater::make('storage_plans')->label('Perkiraan cage per SKU — kedatangan ini')
                     ->columnSpanFull()->defaultItems(0)->maxItems(100)->reorderable(false)->addActionLabel('Tambah perkiraan SKU')
                     ->helperText('Diisi sekali untuk tiap SKU dalam truk ini dan disimpan bersama cage. Perkiraan tidak membatasi jumlah penerimaan sebenarnya. Tanpa perkiraan, saran ke lantai.')
+                    ->extraFieldWrapperAttributes(['class' => 'wms-intake-storage-plan-field'])
+                    ->extraAttributes(['class' => 'wms-intake-storage-plans'])
                     ->columns(['default' => 1, 'sm' => 2])->live(debounce: 500)
                     ->afterStateUpdated(fn () => $this->suggestDestination())
                     ->schema([
@@ -352,7 +354,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                                 'expected_cages' => $get('expected_cages'), 'storage_type' => $get('storage_type'),
                             ])),
                     ]),
-                Forms\Components\Section::make('Lainnya — data truk')->collapsible()->collapsed()->columnSpanFull()->schema([
+                Forms\Components\Section::make('Lainnya — data truk')->collapsible()->collapsed()->columnSpanFull()->columns(['default' => 1, 'sm' => 2])->schema([
                     Forms\Components\TextInput::make('supplier')->label('Supplier')->maxLength(255)->readOnly(fn () => $this->orderId !== null),
                     Forms\Components\TextInput::make('asn_no')->label('Nomor ASN')->maxLength(255)->readOnly(fn () => $this->orderId !== null),
                 ]),
@@ -391,12 +393,12 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
 
         if ($details) {
             return [
-                Forms\Components\Grid::make(1)->extraAttributes(['class' => 'wms-intake-goods-main'])->schema([
+                Forms\Components\Grid::make(['default' => 1, 'md' => 2])->extraAttributes(['class' => 'wms-intake-goods-main'])->schema([
                     $fields['lot_no']->label('Nomor lot')->live(onBlur: true),
                     $fields['expiry_date']->label('Kedaluwarsa')->hint('Opsional'),
                     $fields['stock_status']->label('Kondisi Stok (Barang)'),
+                    $fields['pricing_type_id']->label('Jenis tarif'),
                 ]),
-                $fields['pricing_type_id']->label('Jenis tarif'),
             ];
         }
 

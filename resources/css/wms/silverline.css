@@ -455,8 +455,11 @@ body :is(.fi-layout, .fi-modal-window) :is(.fi-ta-header-cell-label, .fi-ta-head
 @media(min-width:1280px) {
     .wms-dashboard-grid { grid-template-columns:minmax(0,3fr) minmax(280px,1fr); }
     .wms-dashboard-grid > .wms-dashboard-attention { grid-column:1; }
-    .wms-dashboard-grid > .wms-dashboard-activity { grid-column:2; }
-    .wms-dashboard-activity .kent-activity-list { display:block; }
+    .wms-dashboard-grid > .wms-dashboard-activity { grid-column:2; position:relative; align-self:stretch; min-height:0; }
+    .wms-dashboard-activity > .fi-wi { position:absolute; inset:0; grid-template-rows:minmax(0,1fr); }
+    .wms-dashboard-activity .kent-activity-timeline { min-height:0; }
+    .wms-dashboard-activity .kent-activity-timeline :is(.fi-section-content-ctn,.fi-section-content,.kent-activity-content) { min-height:0; }
+    .wms-dashboard-activity .kent-activity-list { display:block; flex:1; min-height:0; overflow:hidden; }
 }
 .wms-dashboard .wms-dashboard-operations .fi-wi, .wms-dashboard .wms-dashboard-inventory .fi-wi { align-items: stretch; }
 .wms-dashboard :is(.wms-dashboard-operations,.wms-dashboard-inventory) .fi-wi-chart > .fi-section { height: 100%; }

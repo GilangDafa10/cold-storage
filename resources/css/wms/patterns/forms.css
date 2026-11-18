@@ -42,6 +42,18 @@
     .wms-intake-location-options>summary>svg { animation:none; transition:none; }
 }
 
+/* Keep both document previews in view below the desktop topbar. */
+@media (min-width:1024px) {
+    :is(.wms-intake-preview,.wms-dispatch-preview) {
+        --wms-preview-top:calc(74px + var(--wms-space-6));
+        position:sticky;
+        top:var(--wms-preview-top);
+        max-height:calc(100dvh - var(--wms-preview-top) - var(--wms-space-6));
+        overflow-y:auto;
+        overscroll-behavior:contain;
+    }
+}
+
 /* Shared form density, matching the approved compact Inbound modal. */
 body .fi-fo-component-ctn {
     --wms-control-height: var(--wms-form-input-height);

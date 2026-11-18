@@ -15,6 +15,15 @@ inbound-work { display:block; min-width:0; }
 .wms-inbound-work .fi-section-content-ctn { border:0; }
 .wms-inbound-work .fi-fo-component-ctn { row-gap:16px; column-gap:16px; }
 .wms-inbound-work .fi-fo-field-wrp-helper-text { font-size:11px; line-height:1.5; }
+.wms-intake-storage-plan-field { container:inbound-storage-plan / inline-size; }
+.wms-intake-storage-plan-field .fi-fo-field-wrp-helper-text { white-space:nowrap; }
+@container inbound-storage-plan (max-width:820px) {
+ .wms-intake-storage-plan-field .fi-fo-field-wrp-helper-text { white-space:normal; }
+}
+/* Filament's repeater actions share the first field row instead of a separate header. */
+.wms-intake-storage-plans .fi-fo-repeater-item { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; }
+body .wms-intake-storage-plans .fi-fo-repeater-item-content { grid-column:1; grid-row:1; min-width:0; padding:var(--wms-space-4); }
+body .wms-intake-storage-plans .fi-fo-repeater-item-header { grid-column:2; grid-row:1; margin-top:calc(var(--wms-space-4) + 26px); min-height:var(--wms-form-input-height); padding:0 var(--wms-space-4) 0 0; }
 .wms-inbound-work .fi-input-wrp { border-radius:8px; }
 .wms-inbound-work .wms-intake-section .fi-section .fi-section-header { padding:10px 12px; }
 .wms-inbound-work .wms-intake-section .fi-section .fi-section-content { padding:12px; }
@@ -104,7 +113,7 @@ body .wms-intake-master-field .choices__list--dropdown .choices__input { min-hei
 }
 /* All goods details stay visible; rows adapt to the form's available width. */
 .wms-intake-goods-section { container:inbound-goods / inline-size; }
-.wms-inbound-work .wms-intake-goods-main>.fi-fo-component-ctn { grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1fr); gap:12px; }
+.wms-inbound-work .wms-intake-goods-main>.fi-fo-component-ctn { gap:12px; }
 .wms-inbound-work .wms-intake-goods-support>.fi-fo-component-ctn { grid-template-columns:minmax(0,1fr); gap:16px; }
 .wms-inbound-work .wms-intake-goods-main>.fi-fo-component-ctn>div,
 .wms-inbound-work .wms-intake-goods-support>.fi-fo-component-ctn>div { min-width:0; }
@@ -129,7 +138,7 @@ body .wms-intake-master-field .choices__list--dropdown .choices__input { min-hei
 @container inbound-goods (max-width:500px) {
  .wms-inbound-work .wms-intake-goods-sides>.fi-fo-component-ctn { grid-template-columns:minmax(0,1fr); row-gap:20px; }
 }
-@container inbound-goods (max-width:640px) {
+@container inbound-goods (max-width:480px) {
  .wms-inbound-work .wms-intake-goods-main>.fi-fo-component-ctn { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @container inbound-goods (max-width:400px) {
@@ -137,13 +146,6 @@ body .wms-intake-master-field .choices__list--dropdown .choices__input { min-hei
 }
 /* Inline room/petak picker; no panning or extra confirmation. */
 .wms-intake-location { container:inbound-location / inline-size; display:grid; gap:14px; min-width:0; }
-.wms-intake-suggestion { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:13px 16px; border:1px solid var(--wms-line); border-radius:12px; background:var(--wms-surface-muted); }
-.wms-intake-suggestion-main { display:flex; align-items:center; gap:10px; min-width:0; }
-.wms-intake-suggestion-main>svg { width:19px; height:19px; flex-shrink:0; color:var(--wms-brand); }
-.wms-intake-suggestion-main small { display:block; color:var(--wms-muted); font-size:11px; }
-.wms-intake-suggestion-main strong { color:var(--wms-brand); font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; }
-.wms-intake-suggestion-main span { margin-inline-start:7px; font-size:12px; color:var(--wms-ink); }
-.wms-intake-suggestion-main p { color:var(--wms-muted); font-size:12px; }
 .wms-inbound-work .wms-intake-use-suggestion { display:inline-flex; align-items:center; justify-content:center; min-height:39px; padding:9px 16px; border:0; border-radius:999px; background:var(--wms-brand); color:var(--wms-panel); font-size:12px; font-weight:500; white-space:nowrap; }
 .wms-intake-use-suggestion:disabled { opacity:.5; }
 .wms-intake-room-bar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:20px 0 15px; }
@@ -177,6 +179,8 @@ body .wms-intake-master-field .choices__list--dropdown .choices__input { min-hei
 .wms-intake-location-chosen span { display:block; margin-bottom:3px; }
 .wms-intake-location-chosen strong { display:block; color:var(--wms-brand); font-size:24px; line-height:1.25; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .wms-intake-location-summary[data-selected="false"] strong { color:var(--wms-muted); font-size:20px; }
+.wms-intake-location-actions { display:flex; align-items:center; flex-wrap:wrap; gap:var(--wms-space-3); }
+.wms-intake-location-description { margin-top:var(--wms-space-1); font-size:12px; color:var(--wms-muted); }
 .wms-intake-location-capacity { padding:6px 11px; border-radius:999px; background:var(--wms-selected); color:var(--wms-brand); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; }
 .wms-intake-location-options { min-width:0; border:1px solid var(--wms-line); border-radius:12px; padding:0 14px; }
 .wms-intake-location-options>summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:46px; list-style:none; cursor:pointer; color:var(--wms-brand); font-size:13px; font-weight:500; }
@@ -195,8 +199,6 @@ body .wms-intake-master-field .choices__list--dropdown .choices__input { min-hei
  .wms-inbound-work .wms-intake-floor td.wms-intake-unmapped { display:none; }
 }
 @container inbound-location (max-width:460px) {
- .wms-intake-suggestion-main span { display:block; margin-inline-start:0; }
- .wms-intake-suggestion { padding:12px; }
  .wms-inbound-work .wms-intake-room-options button { padding-inline:12px; }
 }
 @media(pointer:coarse) {

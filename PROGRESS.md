@@ -9,6 +9,54 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Hover Tambah perkiraan SKU — 18 November 2026
+
+- [x] Tombol tambah repeater memakai hover hijau muda yang sama dengan
+  tombol cetak tabel melalui token `--wms-selected` dan aturan CSS bersama.
+  Tetap komponen Filament, tanpa utility/class custom tambahan. Validasi
+  build CSS dan diff; belum commit/push.
+
+## Penyesuaian kolom form Inbound — 18 November 2026
+
+- [x] Lainnya — data truk: Supplier dan Nomor ASN berdampingan dalam satu
+  baris. Card 3: lot/kedaluwarsa pada baris pertama, kondisi stok/jenis tarif
+  pada baris kedua, masing-masing dua kolom. Memakai grid Filament yang
+  tersedia; tetap satu kolom pada layar sempit. Validasi sintaks dan render
+  halaman Inbound server; belum commit/push.
+
+## Koreksi UI Activity dan ringkasan lokasi — 18 November 2026
+
+- [x] Activity desktop tidak lagi memakai scrollbar: entri utuh ditampilkan
+  sesuai tinggi tersedia dan dihitung ulang saat resize/pembaruan aktivitas.
+  Link Lihat lainnya tetap tersedia. Pada layout bertumpuk daftar tetap natural.
+- [x] Deskripsi perkiraan SKU dikembalikan lengkap, satu baris bila ruang
+  mencukupi; layar/form sempit tetap membungkus teks agar tidak terpotong.
+  Card lokasi kini satu baris utama: kode dan arti lokasi terpilih di kiri,
+  kapasitas serta Pakai saran berdampingan di kanan. Bagian saran duplikat
+  di bawah dihapus; dropdown Ubah lokasi tujuan dan validasi tetap tersedia.
+- Validasi: build Vite, sintaks PHP/diff, perhitungan Activity melalui Node
+  serta 3 tes Inbound terkait (40 assertions) lulus. Pemeriksaan browser visual
+  masih belum tersedia. Belum commit/push.
+
+## Revisi UI Home dan proses Inbound/Outbound — 18 November 2026
+
+- [x] Activity Home Admin/SPV memuat 8 aktivitas terbaru dan mengikuti tinggi
+  panel sebelahnya pada desktop; daftar dapat digulir bila melebihi ruangnya.
+  Preview Inbound/Outbound sticky pada desktop, dibatasi tinggi viewport;
+  pada layar satu kolom tetap mengikuti alur halaman.
+- [x] Deskripsi perkiraan SKU diringkas satu baris, tombol hapus item sejajar
+  input, dan baris pertama detail barang memakai tiga kolom Filament
+  (lot, kedaluwarsa, kondisi stok), tetap responsif pada ruang sempit.
+  Tujuan pada label dan saran otomatis kini satu card; dropdown Ubah lokasi
+  tujuan beserta state dan aksi pemilihan tetap dipertahankan.
+- Validasi: build Vite dan pemeriksaan CSS terkompilasi/tema Filament lulus;
+  29 tes unik ActivityTimelineWidget/InboundWork lulus. Satu tes yang sempat
+  terkena cache Blade saat view:clear diulang di direktori view uji dan lulus.
+  Home Admin/SPV, Inbound dan Outbound server HTTP 200; struktur DOM
+  memastikan saran berada di card tujuan dan dropdown masih tersedia.
+  Browser visual belum diverifikasi karena browser tidak tersedia di server.
+  Tidak mengubah transaksi/database, belum commit/push.
+
 ## Impor aditif lokasi lantai client — 18 November 2026
 
 - [x] Sheet Lokasi_Lantai dari Master_Data_WMS_Kent (1).xlsx final diimpor

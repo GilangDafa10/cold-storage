@@ -31,7 +31,7 @@ class ActivityTimelineWidget extends Widget
 
     protected function getViewData(): array
     {
-        $logs = ActivityLog::query()->where('aksi', 'not like', 'demo.showcase.%')->with('user')->orderByDesc('waktu')->orderByDesc('id')->limit(4)->get();
+        $logs = ActivityLog::query()->where('aksi', 'not like', 'demo.showcase.%')->with('user')->orderByDesc('waktu')->orderByDesc('id')->limit(8)->get();
         $sources = [];
         // Resolve only known source types, in batches, without querying arbitrary table names.
         $models = [

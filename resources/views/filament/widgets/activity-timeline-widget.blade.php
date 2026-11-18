@@ -1,7 +1,37 @@
 <x-filament-widgets::widget class="kent-activity-timeline">
     <x-filament::section heading="Activity" description="Terbaru">
-        <div wire:poll.60s class="kent-activity-content">
-            <ol class="kent-activity-list">
+        <div wire:poll.60s class="kent-activity-content" x-data="{
+            resizeObserver: null,
+            mutationObserver: null,
+            init() {
+                this.$nextTick(() => {
+                    this.resizeObserver = new ResizeObserver(() => this.fit());
+                    this.resizeObserver.observe(this.$refs.list);
+                    this.mutationObserver = new MutationObserver(() => this.fit());
+                    this.mutationObserver.observe(this.$refs.list, { childList: true, subtree: true });
+                    this.fit();
+                });
+            },
+            fit() {
+                const list = this.$refs.list;
+                const items = [...list.children];
+                items.forEach(item => item.hidden = false);
+                if (!window.matchMedia('(min-width: 1280px)').matches) return;
+                const available = list.clientHeight;
+                let used = 0;
+                let full = false;
+                items.forEach(item => {
+                    used += item.getBoundingClientRect().height;
+                    full = full || used > available;
+                    item.hidden = full;
+                });
+            },
+            destroy() {
+                this.resizeObserver?.disconnect();
+                this.mutationObserver?.disconnect();
+            }
+        }" x-on:toggle.capture="fit()">
+            <ol class="kent-activity-list" x-ref="list">
                 @forelse ($activities as $activity)
                     <li class="kent-activity-event" wire:key="activity-{{ $activity['id'] }}">
                         <details wire:ignore.self>

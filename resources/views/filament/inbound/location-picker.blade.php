@@ -14,30 +14,20 @@
     <div class="wms-intake-location-summary" role="status" data-selected="{{ $selected ? 'true' : 'false' }}">
         <div class="wms-intake-location-chosen">
             <x-filament::icon icon="heroicon-o-map-pin" />
-            <div><span>Tujuan pada label</span><strong data-testid="inbound-location-code">{{ $selected['code'] ?? 'Belum dipilih' }}</strong></div>
-        </div>
-        @if($selectedAvailable)
-            <span class="wms-intake-location-capacity" data-testid="inbound-location-capacity">{{ $selected['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.max(0, $selected['capacity'] - $selected['count']).' slot cage' }}</span>
-        @endif
-    </div>
-    <div class="wms-intake-suggestion">
-        <div class="wms-intake-suggestion-main">
-            <x-filament::icon icon="heroicon-o-sparkles" />
-            <div><small>Saran otomatis</small>
-                @if(filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null))
-                    <p>{{ $this->storageDecision['label'] }}</p>
-                @endif
-                @if($suggested)
-                    <strong>{{ $suggested['code'] }}</strong>
-                    <span>Kamar {{ $suggested['room'] }} · @if($suggested['kind'] === 'block')Blok {{ $suggested['block'] }} · Lajur {{ $suggested['lane'] }} · Kedalaman {{ $suggested['depth'] }}@elseif($suggested['kind'] === 'rack')Rak {{ $suggested['rack'] }} · Kolom {{ str_pad((string) $suggested['rack_column'], 2, '0', STR_PAD_LEFT) }} · Level {{ $suggested['rack_level'] }}@else Lokasi lama · Baris {{ str_pad((string) $suggested['row'], 2, '0', STR_PAD_LEFT) }} · Kolom {{ str_pad((string) $suggested['column'], 2, '0', STR_PAD_LEFT) }}@endif</span>
-                @elseif(filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null))
-                    <p>{{ $this->storageDecision['effective_type'] === 'rack' && empty($this->data['gross_kg']) ? 'Isi berat kotor untuk memeriksa batas beban rak.' : 'Belum ada lokasi yang dapat disarankan. Periksa ketersediaan atau pilih lokasi lain.' }}</p>
-                @else
-                    <p>Pilih customer dan SKU untuk mendapatkan saran lokasi.</p>
+            <div>
+                <span>Tujuan pada label</span>
+                <strong data-testid="inbound-location-code">{{ $selected['code'] ?? 'Belum dipilih' }}</strong>
+                @if($selected)
+                    <p class="wms-intake-location-description">Kamar {{ $selected['room'] }} · @if($selected['kind'] === 'block')Blok {{ $selected['block'] }} · Lajur {{ $selected['lane'] }} · Kedalaman {{ $selected['depth'] }}@elseif($selected['kind'] === 'rack')Rak {{ $selected['rack'] }} · Kolom {{ str_pad((string) $selected['rack_column'], 2, '0', STR_PAD_LEFT) }} · Level {{ $selected['rack_level'] }}@else Baris {{ str_pad((string) $selected['row'], 2, '0', STR_PAD_LEFT) }} · Kolom {{ str_pad((string) $selected['column'], 2, '0', STR_PAD_LEFT) }}@endif</p>
                 @endif
             </div>
         </div>
-        <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$suggested) data-testid="inbound-use-suggestion">Pakai saran</button>
+        <div class="wms-intake-location-actions">
+            @if($selectedAvailable)
+                <span class="wms-intake-location-capacity" data-testid="inbound-location-capacity">{{ $selected['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.max(0, $selected['capacity'] - $selected['count']).' slot cage' }}</span>
+            @endif
+            <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$suggested) data-testid="inbound-use-suggestion">Pakai saran</button>
+        </div>
     </div>
     <details class="wms-intake-location-options" wire:key="inbound-location-options" wire:ignore.self><summary><span>Ubah lokasi tujuan</span><x-filament::icon icon="heroicon-o-chevron-down" /></summary>
     <div class="wms-intake-room-bar">

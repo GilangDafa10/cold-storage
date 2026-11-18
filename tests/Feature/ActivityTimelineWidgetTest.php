@@ -16,7 +16,7 @@ class ActivityTimelineWidgetTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_shows_four_latest_database_activities_with_real_reference_and_actor(): void
+    public function test_shows_eight_latest_database_activities_with_real_reference_and_actor(): void
     {
         $this->travelTo('2026-10-20 14:00:00');
         $user = User::factory()->admin()->create();
@@ -24,16 +24,16 @@ class ActivityTimelineWidgetTest extends TestCase
         $customer = Customer::create(['kode' => 'TEST', 'nama' => 'PT Uji']);
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
         $logs = collect();
-        foreach (range(1, 6) as $index) {
+        foreach (range(1, 10) as $index) {
             $logs->push(ActivityLog::create([
                 'user_id' => $user->id, 'aksi' => 'inbound.buat_order', 'tabel' => 'inbound_orders',
-                'record_id' => $order->id, 'waktu' => now()->subMinutes(6 - $index),
+                'record_id' => $order->id, 'waktu' => now()->subMinutes(10 - $index),
             ]));
         }
         Livewire::test(ActivityTimelineWidget::class)
             ->assertViewHas('activities', function ($activities) use ($logs, $order, $user) {
-                $this->assertCount(4, $activities);
-                $this->assertSame($logs->reverse()->take(4)->pluck('id')->values()->all(), $activities->pluck('id')->all());
+                $this->assertCount(8, $activities);
+                $this->assertSame($logs->reverse()->take(8)->pluck('id')->values()->all(), $activities->pluck('id')->all());
                 $this->assertSame($order->no, $activities->first()['subject']);
                 $this->assertSame($user->name, $activities->first()['user']);
 
@@ -41,7 +41,7 @@ class ActivityTimelineWidgetTest extends TestCase
             })
             ->assertSee('Buat Inbound Order')->assertSee($order->no)
             ->assertSee(LogAktivitas::getUrl(), false);
-        $this->assertDatabaseCount('activity_logs', 6);
+        $this->assertDatabaseCount('activity_logs', 10);
     }
 
     public function test_missing_and_unknown_sources_have_a_safe_fallback_and_refresh_reads_new_logs(): void
