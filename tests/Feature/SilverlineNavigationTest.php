@@ -49,7 +49,7 @@ class SilverlineNavigationTest extends TestCase
         $xpath = new \DOMXPath($dom);
         $this->assertSame(1, $xpath->query('//*[contains(@class,"kent-sidebar-footer")]//a[@aria-label="Pengaturan"]')->length);
         $this->assertSame(0, $xpath->query("//*[contains(concat(' ', normalize-space(@class), ' '), ' fi-sidebar-nav ')]//a[@aria-label='Pengaturan']")->length);
-        $this->assertStringContainsString('Gudang Jakarta', $html);
+        $this->assertStringNotContainsString('kent-page-breadcrumbs', $html);
         $this->assertStringNotContainsString('Analisis stok', $html);
         $this->assertStringContainsString(InboundWork::getUrl(), $html);
         $this->assertSame(['command+k', 'ctrl+k'], filament()->getGlobalSearchKeyBindings());

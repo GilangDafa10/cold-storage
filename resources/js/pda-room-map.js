@@ -187,12 +187,12 @@ export function initRoomMap(root) {
     $('pd-map-lane').onchange=()=>{lane=$('pd-map-lane').value; page=0; selected=null; setDialogOpen(false); render();};
     $('pd-map-prev-page').onclick = () => { page = Math.max(0, page-1); render(); };
     $('pd-map-next-page').onclick = () => { page++; render(); };
-    $('pd-map-close').onclick = $('pd-map-done').onclick = close;
+    $('pd-map-close').onclick = close;
     dialog.onclick = event => { if (event.target === dialog) close(); };
     dialog.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.preventDefault(); close(); }
         if (event.key === 'Tab') {
-            const first = $('pd-map-close'), last = $('pd-map-done');
+            const first = $('pd-map-close'), last = first;
             if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         }

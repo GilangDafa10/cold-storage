@@ -3,14 +3,24 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\HasOperationalDataTable;
+use App\Filament\Concerns\InteractsWithOutboundTasks;
+use App\Filament\Resources\OutboundOrderResource;
+use App\Filament\Support\DrawerEdit;
 use App\Filament\Support\OperationalDataTable;
 use App\Models\OutboundOrder;
+use App\Services\OperationalDataQuery;
 use Filament\Actions\Action;
+use Filament\Actions\EditAction;
+use Filament\Actions\StaticAction;
+use Filament\Forms\Components\Group;
+use Filament\Forms\Form;
 use Filament\Pages\Page;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 
 class OutboundData extends Page implements HasTable
 {
@@ -19,6 +29,7 @@ class OutboundData extends Page implements HasTable
         HasOperationalDataTable::table as protected operationalDataTable;
         InteractsWithTable::getTableColumnToggleFormStateSessionKey as protected baseColumnToggleSessionKey;
     }
+    use InteractsWithOutboundTasks;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -31,6 +42,77 @@ class OutboundData extends Page implements HasTable
     protected static string $view = 'filament.pages.outbound-data';
 
     protected array $extraBodyAttributes = ['class' => 'wms-inbound-screen wms-operational-data'];
+
+    #[Locked]
+    public ?int $orderId = null;
+
+    #[Locked]
+    public bool $showOrderTasks = false;
+
+    #[Locked]
+    public ?array $lastLabel = null;
+
+    public function editDataOrderAction(): EditAction
+    {
+        // Filament resolves the action record repeatedly while rendering one
+        // request. Keep this lookup local to the action; the next request reloads it.
+        $records = [];
+
+        return DrawerEdit::configure(EditAction::make('editDataOrder')
+            ->record(function (array $arguments) use (&$records): OutboundOrder {
+                $rowId = (string) ($arguments['row'] ?? '');
+                if (! isset($records[$rowId])) {
+                    $row = OperationalDataQuery::outbound()->where('id', $rowId)->firstOrFail();
+                    $records[$rowId] = OutboundOrder::findOrFail($row->order_id);
+                }
+
+                return $records[$rowId];
+            }), OutboundOrderResource::class)
+            ->beforeFormFilled(function (OutboundOrder $record): void {
+                $this->orderId = $record->id;
+                $this->showOrderTasks = false;
+                $this->lastLabel = null;
+                unset($this->currentOrder);
+            })
+            ->form(function (Form $form): Form {
+                $form = OutboundOrderResource::form($form, drawer: true);
+
+                return $form->schema([
+                    Group::make($form->getComponents(withHidden: true))
+                        ->columnSpanFull()
+                        ->visible(fn (): bool => ! $this->showOrderTasks),
+                ]);
+            })
+            ->modalHeading(fn (): string => $this->showOrderTasks ? 'Proses outbound' : 'Ubah outbound order')
+            ->modalDescription(fn (OutboundOrder $record): string => $record->no)
+            ->modalContent(fn () => $this->showOrderTasks ? view('filament.outbound.order-process', [
+                'orderId' => $this->orderId, 'lastLabel' => $this->lastLabel,
+            ]) : null)
+            ->modalSubmitAction(fn (StaticAction $action) => $this->showOrderTasks ? false : $action
+                ->extraAttributes(['wire:key' => 'outbound-edit-submit']))
+            ->before(fn () => abort_if($this->showOrderTasks, 403))
+            ->registerModalActions([
+                $this->handleIssueAction(), $this->weighPartialAction(),
+                $this->confirmLoadingAction(), $this->releasePdaAction(),
+            ])
+            ->extraModalFooterActions([
+                StaticAction::make('processOrder')->button()
+                    ->extraAttributes(['wire:key' => 'outbound-edit-process-toggle'])
+                    ->label(fn (): string => $this->showOrderTasks ? 'Edit order' : 'Proses tugas')
+                    ->icon(fn (): string => $this->showOrderTasks ? 'heroicon-o-pencil-square' : 'heroicon-o-arrow-right')
+                    ->action('toggleOutboundTasks'),
+            ])
+            ->after(fn () => $this->flushCachedTableRecords());
+    }
+
+    public function toggleOutboundTasks(): void
+    {
+        $action = $this->getMountedAction();
+        abort_unless($action?->getName() === 'editDataOrder', 404);
+        Gate::authorize('update', $action->getRecord());
+        $this->showOrderTasks = ! $this->showOrderTasks;
+        unset($this->currentOrder);
+    }
 
     protected function getDefaultTableColumnToggleState(): array
     {

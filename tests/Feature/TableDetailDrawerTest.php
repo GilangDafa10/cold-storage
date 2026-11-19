@@ -24,8 +24,27 @@ class TableDetailDrawerTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
         $first = Customer::create(['kode' => 'DRAWER-A', 'nama' => 'Pelanggan A', 'alamat' => 'Alamat lengkap pelanggan A']);
         $second = Customer::create(['kode' => 'DRAWER-B', 'nama' => 'Pelanggan B']);
-        $page = Livewire::test(ListCustomers::class)->assertTableActionDoesNotExist('recordDetails')
-            ->mountTableAction('edit', $first)->assertTableActionMounted('edit')
+        $page = Livewire::test(ListCustomers::class)->assertTableActionDoesNotExist('recordDetails');
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$page->html());
+        $targets = [];
+        foreach ($document->getElementsByTagName('button') as $button) {
+            if (! str_contains($button->getAttribute('class'), 'wms-table-action')) {
+                continue;
+            }
+            $click = $button->getAttribute('wire:click');
+            $this->assertNotSame('', $click);
+            $this->assertSame($click, $button->getAttribute('wire:target'));
+            $this->assertSame('wms-table-action-loading', $button->getAttribute('wire:loading.class'));
+            foreach ($button->getElementsByTagName('svg') as $svg) {
+                if (str_contains($svg->getAttribute('class'), 'animate-spin')) {
+                    $this->assertSame($click, $svg->getAttribute('wire:target'));
+                }
+            }
+            $targets[] = $click;
+        }
+        $this->assertCount(4, array_unique($targets), 'Edit/delete for two customers must each have a distinct loading target.');
+        $page->mountTableAction('edit', $first)->assertTableActionMounted('edit')
             ->assertTableActionDataSet(['alamat' => 'Alamat lengkap pelanggan A']);
         $this->assertFalse($page->instance()->getMountedTableAction()->isModalSlideOver());
         $page->call('unmountTableAction')->mountTableAction('edit', $second);

@@ -126,13 +126,13 @@ class AttentionWidgetTest extends TestCase
         $this->assertSame($older->id, $invoices->first()->id);
     }
 
-    public function test_home_shows_only_two_latest_unpaid_invoices(): void
+    public function test_home_shows_at_most_five_latest_unpaid_invoices(): void
     {
         $this->actingAs(User::factory()->create());
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji '.Str::uuid()]);
         $created = collect();
 
-        foreach ([1, 4, 2, 3] as $daysAgo) {
+        foreach ([1, 4, 2, 6, 3, 5] as $daysAgo) {
             $created->push(Invoice::create([
                 'customer_id' => $customer->id, 'metode' => 'Storage - Pallet',
                 'periode_awal' => now()->subMonth(), 'periode_akhir' => now(),
@@ -144,7 +144,7 @@ class AttentionWidgetTest extends TestCase
 
         $invoices = Livewire::test(AttentionWidget::class)->get('oldestUnpaidInvoices');
 
-        $this->assertSame($created->sortByDesc('created_at')->take(2)->pluck('id')->values()->all(), $invoices->pluck('id')->all());
+        $this->assertSame($created->sortByDesc('created_at')->take(5)->pluck('id')->values()->all(), $invoices->pluck('id')->all());
     }
 
     public function test_hidden_from_roles_without_back_office_access(): void
@@ -154,22 +154,22 @@ class AttentionWidgetTest extends TestCase
         $this->assertFalse(AttentionWidget::canView());
     }
 
-    public function test_expiry_totals_are_preserved_when_lists_only_show_two_records(): void
+    public function test_expiry_totals_are_preserved_when_lists_only_show_five_records(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
-        foreach (range(1, 5) as $index) {
+        foreach (range(1, 7) as $index) {
             $this->makeCage(['expiry_date' => today()->addDay()]);
         }
-        foreach (range(1, 4) as $index) {
+        foreach (range(1, 6) as $index) {
             $this->makeCage(['expiry_date' => today()->subDay()]);
         }
 
         $widget = Livewire::test(AttentionWidget::class);
-        $this->assertSame(5, $widget->get('totals')['near']);
-        $this->assertSame(4, $widget->get('totals')['expired']);
-        $this->assertCount(2, $widget->get('nearExpiryCages'));
-        $this->assertCount(2, $widget->get('expiredCages'));
-        $widget->assertSee('2/5 View More')->assertSee('2/4 View More')->assertDontSee('ditampilkan')->assertDontSee('Tampilkan 1 lainnya');
+        $this->assertSame(7, $widget->get('totals')['near']);
+        $this->assertSame(6, $widget->get('totals')['expired']);
+        $this->assertCount(5, $widget->get('nearExpiryCages'));
+        $this->assertCount(5, $widget->get('expiredCages'));
+        $widget->assertSee('5/7 View More')->assertSee('5/6 View More')->assertDontSee('ditampilkan')->assertDontSee('Tampilkan 1 lainnya');
     }
 
     public function test_view_more_links_open_the_matching_category_without_an_expand_control(): void

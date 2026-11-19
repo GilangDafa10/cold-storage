@@ -302,8 +302,6 @@ body .kent-charge-page .kent-charge-period-calendar .kent-report-calendar-trigge
 .kent-charge-service { min-width:220px; max-width:380px; white-space:normal; overflow-wrap:anywhere; text-align:left; }
 .kent-charge-service strong { display:block; font:600 13px/20px var(--wms-font-body); color:var(--wms-ink); }
 .kent-charge-service p,.kent-charge-service>span { display:block; margin-top:3px; font:400 12px/18px var(--wms-font-body); color:var(--wms-muted); }
-.kent-charge-page .kent-charge-line-action svg:not(.animate-spin) { display:block!important; }
-.kent-charge-page .kent-charge-line-action .animate-spin { display:none!important; }
 body .fi-modal-window.kent-charge-delete-confirmation { transition-duration:80ms!important; }
 @media(prefers-reduced-motion:reduce) { body .fi-modal-window.kent-charge-delete-confirmation { transition-duration:0ms!important; } }
 @media(max-width:639px) {
@@ -325,6 +323,7 @@ body.wms-invoice-screen .kent-invoice-cell > div > div,
 body.wms-invoice-screen .kent-invoice-cell .fi-ta-text-item { min-width:0; max-width:100%; }
 body.wms-invoice-screen .kent-invoice-table .fi-ta-text-item-label { font-size:13px; line-height:18px; }
 body.wms-invoice-screen .kent-invoice-cell .fi-ta-text-item-label { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.wms-invoice-screen .kent-invoice-table .fi-ta-text.kent-invoice-cell-number { width:max-content; min-width:var(--kent-invoice-cell-width); max-width:none; }
 body.wms-invoice-screen .kent-invoice-cell-prose .fi-ta-text-item-label { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; }
 body.wms-invoice-screen .kent-invoice-cell-prose:focus-visible { outline:2px solid var(--wms-brand); outline-offset:-2px; border-radius:4px; }
 body.wms-invoice-screen .kent-invoice-table .fi-ta-actions { flex-wrap:nowrap; gap:6px; }
@@ -338,7 +337,8 @@ body.wms-invoice-screen .kent-invoice-table tbody tr.fi-ta-row > td:first-child:
 body.wms-invoice-screen .kent-invoice-table tbody tr.fi-ta-row:hover > td:first-child:not(.fi-ta-actions-cell) { background:var(--wms-surface-muted); }
 body.wms-invoice-screen .kent-invoice-table-action { display:inline-flex; align-items:center; justify-content:center; width:36px; min-width:36px; height:36px; min-height:36px; margin:0; padding:0; border:1px solid #c7ded6; border-radius:10px; background:#e0eee8; color:#075340; }
 body.wms-invoice-screen .kent-invoice-table-action:hover { background:#cde3d9; }
-body.wms-invoice-screen .kent-invoice-table-action:is(:disabled,[disabled],[aria-disabled="true"]) { background:#f0f2f2; border-color:#e0e5e4; color:#a0aaa7; opacity:1; cursor:not-allowed; }
+body.wms-invoice-screen .kent-invoice-table-action:is(:disabled,[disabled],[aria-disabled="true"]):not(.wms-table-action-loading) { background:#f0f2f2; border-color:#e0e5e4; color:#a0aaa7; opacity:1; cursor:not-allowed; }
+body.wms-invoice-screen .kent-invoice-table-action.wms-table-action-loading { opacity:1; cursor:wait; }
 body.wms-invoice-screen .kent-invoice-table-action svg { width:18px; height:18px; color:inherit; }
 body.wms-invoice-screen .kent-invoice-table .fi-ta-header-toolbar { justify-content:flex-end; }
 @media(min-width:1200px) {

@@ -13,13 +13,16 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\PalletType;
+use App\Models\PricingType;
 use App\Models\Product;
+use App\Models\RateCard;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\FloorLocationService;
 use App\Services\InboundIntakeService;
 use App\Services\LocationSuggestionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -278,6 +281,37 @@ class InboundWorkTest extends TestCase
         $created = Customer::where('nama', 'PT Boga Baru')->firstOrFail();
         $page->assertSet('data.customer_id', $created->id);
         $this->assertStringStartsWith('CUS-', $created->kode);
+    }
+
+    public function test_customer_popup_reuses_storage_options_per_request_and_refreshes_them_between_requests(): void
+    {
+        $first = PricingType::create(['nama' => 'Storage Modal A', 'unit' => 'Month', 'billing_basis' => 'period_based', 'qty_basis' => 'cage']);
+        $second = PricingType::create(['nama' => 'Storage Modal B', 'unit' => 'Month', 'billing_basis' => 'period_based', 'qty_basis' => 'cage']);
+        $other = Customer::create(['kode' => 'OTHER-MODAL', 'nama' => 'PT Pelanggan Modal Lain']);
+        foreach ([[$this->customer, $first], [$other, $second]] as [$customer, $type]) {
+            RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => $type->id, 'tarif' => 1000]);
+        }
+        $page = Livewire::test(InboundWork::class)->set('data.customer_id', $this->customer->id);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $page->mountFormComponentAction('customer_id', 'createOption')->assertSee('Tambah Pelanggan');
+            $storageQueries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'pricing_types') && str_contains($query['query'], 'billing_basis'));
+            $this->assertLessThanOrEqual(2, $storageQueries->count(), 'Opening a small modal must not rebuild storage queries dozens of times.');
+        } finally {
+            DB::disableQueryLog();
+        }
+        $page->unmountFormComponentAction();
+        $options = fn () => collect($page->instance()->form->getFlatComponents())
+            ->first(fn ($field) => $field instanceof \Filament\Forms\Components\Select && $field->getName() === 'pricing_type_id')->getOptions();
+        $this->assertSame([$first->id => 'Storage Modal A'], $options());
+        $first->update(['nama' => 'Storage Modal A Terbaru']);
+        $page->call('$refresh');
+        $this->assertSame([$first->id => 'Storage Modal A Terbaru'], $options());
+        $page->set('data.customer_id', $other->id);
+        $this->assertSame([$second->id => 'Storage Modal B'], $options());
+        $this->assertDatabaseCount('inbound_orders', 0);
+        $this->assertDatabaseCount('cages', 0);
     }
 
     public function test_quick_add_sku_uses_selected_owner_and_preserves_draft(): void

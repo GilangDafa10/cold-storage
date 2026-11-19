@@ -2,18 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\InteractsWithOutboundTasks;
 use App\Filament\Concerns\ManagesOrderSundries;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
-use App\Models\Pick;
 use App\Models\Product;
-use App\Services\AdminDockService;
 use App\Services\FifoService;
 use App\Services\OutboundDispatchService;
-use App\Services\PdaPickService;
-use App\Services\PickOverrideService;
-use App\Services\StockEligibilityService;
-use App\UserRole;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -30,6 +25,7 @@ use Livewire\Attributes\Locked;
 class OutboundWork extends Page implements Forms\Contracts\HasForms
 {
     use Forms\Concerns\InteractsWithForms;
+    use InteractsWithOutboundTasks;
     use ManagesOrderSundries;
 
     protected static bool $shouldRegisterNavigation = false;
@@ -131,12 +127,6 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
             'lines' => $order->lines()->get()->mapWithKeys(fn ($line) => ['record-'.$line->id => $line->only(['id', 'product_id', 'qty_diminta', 'uom'])])->all(),
         ]);
         unset($this->currentOrder);
-    }
-
-    #[Computed]
-    public function currentOrder(): ?OutboundOrder
-    {
-        return $this->orderId ? OutboundOrder::with(['sundryCharges', 'customer', 'lines.product', 'picks.cage.cageAsset', 'picks.cage.location', 'picks.outboundLine.product', 'picks.latestIssue', 'picks.gateoutBy'])->find($this->orderId) : null;
     }
 
     public function getSubheading(): ?string
@@ -283,10 +273,20 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
             ? 'Detail transaksi lama diperbarui.'
             : ($order->status === 'selesai' ? 'Pengeluaran selesai.' : $order->picks()->whereNull('picked_at')->count().' tugas tersedia di Forklift → Pengambilan.'));
         Notification::make()->success()->title('Outbound '.$order->no.' tersimpan')->body(! $order->dock_finalization ? 'Detail transaksi lama tersimpan; alur dan riwayat sebelumnya dipertahankan.' : ($order->status === 'selesai' ? 'Pengeluaran selesai. Detail pengiriman tersimpan.' : 'Alokasi otomatis tersedia pada daftar tugas Forklift.'))->send();
+        $this->mountAction('savedOrder');
+    }
+
+    public function savedOrderAction(): Action
+    {
+        return Action::make('savedOrder')->modalHeading('Outbound tersimpan')
+            ->modalWidth('2xl')->stickyModalHeader()
+            ->modalSubmitAction(false)->modalCancelAction(false)
+            ->modalContent(fn () => view('filament.outbound.save-summary', ['order' => $this->currentOrder]));
     }
 
     public function newOrder(): void
     {
+        $this->resetMountedActionProperties();
         $this->lastLabel = null;
         $this->renderSaveResult = true;
         $this->orderId = null;
@@ -295,38 +295,6 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
         $this->form->fill([]);
         $this->resetValidation();
         $this->updatedData();
-    }
-
-    private function actionPick(array $arguments): Pick
-    {
-        return Pick::with(['outboundOrder', 'outboundLine', 'cage.cageAsset', 'latestIssue'])->where('outbound_id', $this->orderId)->findOrFail($arguments['pick'] ?? 0);
-    }
-
-    public function handleIssueAction(): Action
-    {
-        return Action::make('handleIssue')->label('Tangani tugas')->modalHeading('Penanganan tugas Forklift')->modalWidth('lg')
-            ->authorize(fn (array $arguments) => ! $this->actionPick($arguments)->gateout_at)
-            ->form(function (array $arguments): array {
-                $pick = $this->actionPick($arguments);
-                $hasIssue = $pick->issues()->whereNull('resolved_at')->exists();
-
-                return [
-                    Forms\Components\Select::make('mode')->label('Tindakan')->options($pick->room_prepared_at ? ['resolve' => 'Kendala selesai, lanjut pengiriman'] : ($hasIssue ? ['resolve' => 'Kendala selesai, lanjut cage yang sama', 'replace' => 'Ganti cage dengan alasan'] : ['replace' => 'Ganti cage dengan alasan']))->default($hasIssue ? 'resolve' : 'replace')->live()->required(),
-                    Forms\Components\Select::make('cage_id')->label('Cage pengganti')->searchable()
-                        ->options(app(PickOverrideService::class)->candidates($pick)->get()->filter(fn ($c) => ! app(StockEligibilityService::class)->pickBlockReason($c))->mapWithKeys(fn ($c) => [$c->id => $c->cage_id.' · '.$c->location?->kode.' · Masuk '.$c->tgl_masuk?->format('d/m/Y')])->all())
-                        ->helperText('Kelompok FIFO lebih baru hanya dapat dipilih Supervisor. Alasan perubahan wajib dicatat.')->visible(fn (Get $get) => $get('mode') === 'replace')->required(fn (Get $get) => $get('mode') === 'replace'),
-                    Forms\Components\Textarea::make('reason')->label('Catatan penanganan')->required()->minLength(5)->maxLength(1000),
-                ];
-            })->action(function (array $arguments, array $data) {
-                $pick = $this->actionPick($arguments);
-                if ($data['mode'] === 'replace') {
-                    app(PickOverrideService::class)->replace($pick, (int) $data['cage_id'], $data['reason']);
-                } else {
-                    app(PdaPickService::class)->resolveIssue($pick, auth()->user(), $data['reason']);
-                }
-                unset($this->currentOrder);
-                Notification::make()->success()->title('Penanganan tugas dicatat')->send();
-            });
     }
 
     public function stockPreview($productId, $customerId, $unit): string
@@ -365,88 +333,5 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
         $this->dispatchToken = (string) Str::uuid();
         $this->updatedData();
         Notification::make()->success()->title('Order terakhir disalin. Periksa jumlah, kendaraan, dan stok sebelum menyimpan.')->send();
-    }
-
-    public function weighPartialAction(): Action
-    {
-        return Action::make('weighPartial')->label('Timbang sebagian')->modalHeading('Timbang sisa cage di bawah')
-            ->form(function (array $arguments) {
-                $pick = $this->actionPick($arguments);
-
-                return [
-                    Forms\Components\TextInput::make('barcode')->label('Scan cage')->required()->autofocus(),
-                    Forms\Components\TextInput::make('cartons')->label('Jumlah diambil ('.$pick->quantityUnit().')')->numeric()->required()->minValue($pick->isWeightOnly() ? .01 : 1)
-                        ->maxValue(min($pick->plannedQuantity(), ($pick->isWeightOnly() ? (float) $pick->cage->net_kg - .01 : $pick->cage->jumlah_dus_sisa - 1)))->default($pick->plannedQuantity())->live(),
-                    Forms\Components\TextInput::make('gross_remaining')->label('Berat kotor sisa (kg)')->numeric()->required()->step(.01)
-                        ->helperText('Rentang: lebih dari '.number_format((float) $pick->cage->tare_kg, 2).' kg dan kurang dari '.number_format((float) $pick->cage->gross_kg, 2).' kg. Sudah termasuk tare.')
-                        ->live(),
-                    Forms\Components\Placeholder::make('estimate')->label('Pemeriksaan berat')->content(function (Get $get) use ($pick) {
-                        $expected = $pick->isWeightOnly() ? (float) $get('cartons') : (float) $pick->cage->net_kg * (float) $get('cartons') / max(1, $pick->cage->jumlah_dus_sisa);
-                        $actual = filled($get('gross_remaining')) ? (float) $pick->cage->net_kg - ((float) $get('gross_remaining') - (float) $pick->cage->tare_kg) : null;
-
-                        return 'Perkiraan keluar '.number_format($expected, 2).' kg (toleransi 10%).'.($actual === null ? '' : ' Hasil timbang: '.number_format($actual, 2).' kg keluar.');
-                    }),
-                    Forms\Components\Textarea::make('reason')->label('Alasan selisih berat')->maxLength(1000)
-                        ->helperText('Wajib minimal 5 karakter jika hasil menyimpang lebih dari 10% proporsi dus.'),
-                ];
-            })->action(function (array $arguments, array $data, Action $action) {
-                $pick = $this->performAdminDock($action, fn () => app(AdminDockService::class)->weigh($this->actionPick($arguments), (float) $data['cartons'], (float) $data['gross_remaining'], $data['barcode'], $data['reason'] ?? null, auth()->user()));
-                $cage = $pick->cage;
-                $this->lastLabel = ['code' => $cage->cage_id, 'receipt_number' => $cage->receipt_number,
-                    'url' => route('inbound-cages.label', $cage), 'pdf_url' => route('inbound-cages.label', ['cage' => $cage, 'download' => 1])];
-                $this->dispatch('outbound-label-requested', url: route('inbound-cages.label', ['cage' => $cage, 'revision' => $cage->label_revision]), componentId: $this->getId());
-                Notification::make()->success()->title('Timbang tersimpan; sisa cage masuk antrean peletakan kembali')
-                    ->body('Label sisa disiapkan untuk dicetak. Barang keluar belum dikonfirmasi muat; gunakan nomor order saat dimuat.')->send();
-            });
-    }
-
-    public function confirmLoadingAction(): Action
-    {
-        return Action::make('confirmLoading')->label('Konfirmasi muat')->modalHeading('Konfirmasi barang sudah dimuat ke truk')
-            ->form(function (array $arguments) {
-                $pick = $this->actionPick($arguments);
-
-                return [Forms\Components\TextInput::make('identifier')->label($pick->admin_weighed_at ? 'Scan / ketik nomor order' : 'Scan cage')
-                    ->helperText($pick->admin_weighed_at ? $pick->outboundOrder->no.' · barang keluar tanpa cage.' : 'Pindai saat cage utuh dimuat ke truk.')
-                    ->required()->autofocus()];
-            })->action(function (array $arguments, array $data, Action $action) {
-                $this->performAdminDock($action, fn () => app(AdminDockService::class)->load($this->actionPick($arguments), $data['identifier'], auth()->user()));
-                Notification::make()->success()->title('Pemuatan tercatat')->send();
-            });
-    }
-
-    private function performAdminDock(Action $action, \Closure $operation): Pick
-    {
-        abort_unless(static::canAccess(), 403);
-        try {
-            $result = $operation();
-        } catch (ValidationException $error) {
-            $prefix = $this->getMountedActionForm()->getStatePath().'.';
-            throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(fn ($messages, $key) => [$prefix.$key => $messages])->all());
-        } catch (\RuntimeException $error) {
-            Notification::make()->danger()->title(match ($error->getMessage()) {
-                'stock-inaccessible' => 'Cage terhalang tumpukan atau petak depan. Pindahkan cage penghalang dahulu.',
-                'stock-not-pickable' => 'Kondisi atau status stok berubah. Periksa cage.',
-                'already-picked' => 'Pengambilan sudah dicatat. Perbarui daftar.',
-                'stock-reserved' => 'Saldo cage masih direservasi tugas lain.',
-                default => 'Tugas belum dapat diproses. Perbarui data dan periksa stok serta kunci PDA.',
-            })->send();
-            $action->halt();
-        }
-        unset($this->currentOrder);
-
-        return $result;
-    }
-
-    public function releasePdaAction(): Action
-    {
-        return Action::make('releasePda')->label('Lepaskan kunci PDA')->modalHeading('Lepaskan kunci tugas')->modalDescription('Pastikan operator tidak memiliki kiriman offline untuk tugas ini.')->modalWidth('lg')
-            ->authorize(fn () => auth()->user()->role === UserRole::SUPERVISOR)
-            ->form([Forms\Components\Textarea::make('reason')->label('Alasan')->required()->minLength(5)->maxLength(1000)])
-            ->action(function (array $arguments, array $data) {
-                app(PdaPickService::class)->release($this->actionPick($arguments), auth()->user(), $data['reason']);
-                unset($this->currentOrder);
-                Notification::make()->success()->title('Kunci tugas dilepas')->send();
-            });
     }
 }

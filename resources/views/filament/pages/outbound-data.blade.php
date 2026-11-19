@@ -1,4 +1,5 @@
 <x-filament-panels::page>
+    @vite('resources/js/outbound-label-print.js')
     <x-outbound-tabs active="data" />
     <div class="min-w-0" style="--kent-status-gap: 0px;">
         @php
@@ -12,6 +13,9 @@
                     {{ $label }}
                 </x-filament::tabs.item>
             @endforeach
+            <span wire:loading.flex wire:target="selectOrderStatus" class="items-center sticky end-0 z-10 shrink-0 px-2" style="background:var(--wms-canvas)" role="status" aria-label="Memuat status transaksi">
+                <x-filament::loading-indicator class="h-4 w-4" />
+            </span>
         </x-filament::tabs>
         {{ $this->table }}
     </div>

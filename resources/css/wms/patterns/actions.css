@@ -1,0 +1,30 @@
+/* Reused action vocabulary for native Filament and operational table icons. */
+.wms-table-action--edit { --wms-action-bg:var(--wms-action-edit-bg); --wms-action-hover:var(--wms-action-edit-hover); --wms-action-ink:var(--wms-action-edit-ink); }
+.wms-table-action--delete { --wms-action-bg:var(--wms-action-delete-bg); --wms-action-hover:var(--wms-action-delete-hover); }
+.wms-table-action--print { --wms-action-bg:var(--wms-action-print-bg); --wms-action-hover:var(--wms-action-print-hover); }
+.wms-table-action--confirm,.wms-table-action--view { --wms-action-bg:var(--wms-action-confirm-bg); --wms-action-hover:var(--wms-action-confirm-hover); }
+body .fi-layout :is(.fi-ta,.wms-correction-actions) .wms-table-action {
+    display:inline-flex; align-items:center; justify-content:center; flex:none;
+    width:36px; min-width:36px; height:36px; min-height:36px; margin:0; padding:0;
+    border:0; border-radius:var(--wms-radius-sm); box-shadow:none;
+    background:var(--wms-action-bg,var(--wms-brand)); color:var(--wms-action-ink,var(--wms-action-light-ink));
+}
+body .fi-layout :is(.fi-ta,.wms-correction-actions) .wms-table-action:hover { background:var(--wms-action-hover,var(--wms-brand-ink)); }
+body .fi-layout :is(.fi-ta,.wms-correction-actions) .wms-table-action svg { width:18px; height:18px; color:inherit; }
+body .fi-layout :is(.fi-ta,.wms-correction-actions) .wms-table-action:is(:disabled,[disabled],[aria-disabled="true"]):not(.wms-table-action-loading) { background:var(--wms-surface-muted); color:var(--wms-muted); cursor:not-allowed; opacity:.6; }
+body .fi-layout :is(.fi-ta,.wms-correction-actions) .wms-table-action.wms-table-action-loading { background:var(--wms-action-bg,var(--wms-brand)); color:var(--wms-action-ink,var(--wms-action-light-ink)); cursor:wait; opacity:1; }
+body .fi-layout .fi-ta .wms-inbound-row-actions { min-width:0; gap:var(--wms-space-2); }
+body .fi-layout .fi-ta .wms-operational-links { flex-direction:row; min-width:0; align-items:center; }
+
+/* Page-heading actions use green, yellow or brown, including neutral actions. */
+body .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn {
+    --wms-header-action-bg:var(--wms-brand); --wms-header-action-hover:var(--wms-brand-ink); --wms-header-action-ink:var(--wms-action-light-ink);
+    background:var(--wms-header-action-bg); color:var(--wms-header-action-ink); border-color:transparent;
+}
+body .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn.fi-color-warning { --wms-header-action-bg:var(--wms-header-yellow-bg); --wms-header-action-hover:var(--wms-header-yellow-hover); --wms-header-action-ink:var(--wms-header-yellow-ink); }
+body .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn:is(.fi-color-info,.fi-color-danger) { --wms-header-action-bg:var(--wms-action-print-bg); --wms-header-action-hover:var(--wms-action-print-hover); }
+body .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn:hover { background:var(--wms-header-action-hover); }
+body .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn .fi-btn-icon { color:inherit; }
+@media(pointer:coarse) {
+    body .fi-layout :is(.fi-ta,.wms-correction-actions) .wms-table-action { width:44px; min-width:44px; height:44px; min-height:44px; }
+}

@@ -18,14 +18,16 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Get;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 class InboundCageForm
 {
     /** @return array<int, mixed> */
-    public static function schema(InboundOrder $order, bool $includeProduct = true): array
+    public static function schema(InboundOrder $order, bool $includeProduct = true, ?Collection $storageTypes = null): array
     {
         $order->loadMissing('customer');
+        $storageTypes ??= $order->customer?->storagePricingTypes() ?? collect();
 
         return [
             Section::make('Produk & cage')
@@ -67,10 +69,10 @@ class InboundCageForm
 
                     Select::make('pricing_type_id')
                         ->label('Jenis Tarif Penyimpanan')
-                        ->options(fn () => $order->customer->storagePricingTypes()->pluck('nama', 'id')->all())
-                        ->required(fn () => $order->customer->storagePricingTypes()->isNotEmpty())
+                        ->options($storageTypes->pluck('nama', 'id')->all())
+                        ->required($storageTypes->isNotEmpty())
                         ->placeholder('Pilih tipe tagihan')
-                        ->helperText($order->customer->storagePricingTypes()->isNotEmpty()
+                        ->helperText($storageTypes->isNotEmpty()
                             ? 'Default dari customer; ganti bila cage ini memakai tipe lain.'
                             : '⚠ Customer ini belum punya tarif storage — cage belum dapat ditagih.'),
 

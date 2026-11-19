@@ -10,6 +10,7 @@ use App\Http\Middleware\RedirectRecordPagesToDrawers;
 use App\Http\Middleware\RolePortalEntry;
 use App\Http\Middleware\TrackUserActivity;
 use App\UserRole;
+use Filament\Actions\MountableAction;
 use Filament\Enums\ThemeMode;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
@@ -52,6 +53,10 @@ class AdminPanelProvider extends PanelProvider
      */
     public function boot(): void
     {
+        // One dismiss control: keep X, or retain Cancel if an action hides X.
+        MountableAction::configureUsing(function ($modal): void {
+            $modal->modalCancelAction(fn ($action) => $modal->hasModalCloseButton() ? false : $action);
+        });
         ExportAction::configureUsing(fn (ExportAction $action) => $action->stickyModalFooter());
         ImportAction::configureUsing(fn (ImportAction $action) => $action->stickyModalFooter());
     }
@@ -61,6 +66,7 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
+            ->breadcrumbs(false)
             ->spa()
             ->spaUrlExceptions(fn (): array => [url('cold-storage/cage-assets/*/label*'), url('cold-storage/outbound-orders/*/delivery-note')])
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])

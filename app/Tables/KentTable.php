@@ -26,6 +26,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 
 class KentTable extends Table
 {
@@ -38,6 +39,8 @@ class KentTable extends Table
     private bool $hasInlineFilters = false;
 
     private bool $columnPickerEnabled = false;
+
+    private array $styledRowActions = [];
 
     public function withColumnPicker(bool $enabled = true): static
     {
@@ -197,7 +200,7 @@ class KentTable extends Table
             ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer'.($isCompactDetailDrawer ? ' kent-master-detail-drawer' : '').($this->getModel() === Invoice::class ? ' kent-invoice-detail-drawer' : '')], merge: true)
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
-            ->modalCancelAction(fn ($action) => ($isMasterDataDrawer || $this->getModel() === Invoice::class) ? false : $action->label('Tutup')->color('primary'))
+            ->modalCancelAction(false)
             ->extraModalFooterActions(function (?Model $record) use ($originalActions, $resource): array {
                 if (! $record) {
                     return [];
@@ -254,7 +257,42 @@ class KentTable extends Table
     {
         $this->configureRecordDrawer();
 
-        return ($this->hasCustomRecordActions || ! $this->usesRecordDrawer) ? parent::getActions() : [];
+        $actions = ($this->hasCustomRecordActions || ! $this->usesRecordDrawer) ? parent::getActions() : [];
+        foreach ($actions as $item) {
+            foreach ($item instanceof ActionGroup ? $item->getFlatActions() : [$item] as $action) {
+                $key = spl_object_id($action);
+                if (isset($this->styledRowActions[$key])) {
+                    continue;
+                }
+                $this->styledRowActions[$key] = true;
+                [$style, $icon] = match (true) {
+                    $action instanceof DeleteAction, str_contains(strtolower($action->getName()), 'delete') => ['delete', 'heroicon-o-trash'],
+                    $action instanceof EditAction, preg_match('/edit|ubah|koreksi/i', $action->getName()) === 1 => ['edit', 'heroicon-o-pencil-square'],
+                    $action->getName() === 'changePassword' => ['edit', 'heroicon-o-key'],
+                    $action->getName() === 'releasePda' => ['confirm', 'heroicon-o-device-phone-mobile'],
+                    $action->getName() === 'mapCoordinates' => ['view', 'heroicon-o-map-pin'],
+                    $action->getName() === 'rincianTagihan' => ['view', 'heroicon-o-list-bullet'],
+                    preg_match('/print|cetak|label/i', $action->getName()) === 1 => ['print', 'heroicon-o-printer'],
+                    preg_match('/review|approve|issue|resolve|confirm/i', $action->getName()) === 1 => ['confirm', 'heroicon-o-check-badge'],
+                    preg_match('/export|download|unduh/i', $action->getName()) === 1 => ['view', 'heroicon-o-arrow-down-tray'],
+                    default => ['view', 'heroicon-o-eye'],
+                };
+                $action->iconButton()->icon($icon)->tooltip(fn (Action $action) => $action->getLabel())
+                    ->extraAttributes(function (Action $action) use ($style): array {
+                        // Include the action and row parameters so another row's
+                        // request cannot disable or recolor this button.
+                        $target = $action->getLivewireTarget() ?: $action->getLivewireClickHandler();
+
+                        return [
+                            'class' => 'wms-table-action wms-table-action--'.$style,
+                            'wire:target' => new HtmlString(e($target ?: 'tableBrowserAction')),
+                            'wire:loading.class' => 'wms-table-action-loading',
+                        ];
+                    }, merge: true);
+            }
+        }
+
+        return $actions;
     }
 
     public function getAction(string|array $name): ?Action

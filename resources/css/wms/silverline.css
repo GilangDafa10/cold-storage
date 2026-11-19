@@ -283,9 +283,11 @@ body :is(.fi-layout, .fi-modal-window) .fi-ta-cell { height: 44px; padding-block
     .wms-dashboard .wms-kanban-board { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media(max-width:639px) {
-    .wms-dashboard .wms-kanban-board { gap: 12px; }
-    .wms-kanban-column { padding: 10px; }
-    .fi-layout .wms-kanban-heading h3 { font-size: 12px; line-height: 19px; }
+    .wms-dashboard .wms-kanban-board { grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; align-items: start; gap: var(--wms-space-3); }
+    .wms-kanban-column { grid-template-rows: auto auto auto; padding: var(--wms-space-3); }
+    .wms-kanban-heading { min-height: 0; align-items: center; }
+    .wms-kanban-cards { grid-template-rows: none; grid-auto-rows: auto; }
+    .fi-layout .wms-kanban-heading h3 { font-size: 14px; line-height: 21px; }
     .wms-kanban-count { font-size: 24px; line-height: 28px; }
     .wms-dashboard .wms-kanban-card { padding: 11px 9px; }
 }

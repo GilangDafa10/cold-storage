@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -17,6 +18,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\AdminDockService;
 use App\Services\FloorLocationService;
+use App\Services\OperationalDataQuery;
 use App\Services\OutboundDispatchService;
 use App\Services\PdaPickService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -84,6 +86,29 @@ class PartialLabelReprintTest extends TestCase
         $this->get($url)->assertOk()->assertSee('Cetak ulang 2')->assertSee('TARE 20.00 kg')->assertSee('320.00 kg')->assertSee($receipt);
         $this->assertNull($pick->fresh()->gateout_at);
         $page->call('newOrder')->assertSet('lastLabel', null);
+    }
+
+    public function test_data_drawer_weighing_returns_to_tasks_and_preserves_unsaved_order_details(): void
+    {
+        $pick = $this->task();
+        $receipt = $this->cage->receipt_number;
+        $row = OperationalDataQuery::outbound()->where('order_id', $pick->outbound_id)->firstOrFail();
+        $page = Livewire::test(OutboundData::class)->mountAction('editDataOrder', ['row' => $row->id])
+            ->set('mountedActionsData.0.tujuan', 'Tujuan belum disimpan')->call('toggleOutboundTasks')
+            ->call('mountAction', 'weighPartial', ['pick' => $pick->id])
+            ->set('mountedActionsData.1.barcode', $receipt)->set('mountedActionsData.1.cartons', 8)
+            ->set('mountedActionsData.1.gross_remaining', 340)->call('callMountedAction')
+            ->assertSet('mountedActions', ['editDataOrder'])->assertSet('showOrderTasks', true)
+            ->assertSet('mountedActionsData.0.tujuan', 'Tujuan belum disimpan')
+            ->assertDispatched('outbound-label-requested', url: route('inbound-cages.label', ['cage' => $this->cage, 'revision' => 2]))
+            ->assertSee('Cetak ulang label')->assertSee('Unduh label')->assertNoRedirect();
+        $this->assertSame('320.00', $this->cage->fresh()->net_kg);
+        $this->assertSame(32, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame(2, $this->cage->fresh()->label_revision);
+        $this->assertSame($receipt, $this->cage->fresh()->receipt_number);
+        $this->assertNull($pick->fresh()->gateout_at);
+        $this->assertSame('Karawang', $pick->outboundOrder->fresh()->tujuan);
+        $page->call('toggleOutboundTasks')->assertActionDataSet(['tujuan' => 'Tujuan belum disimpan']);
     }
 
     public function test_repeat_weigh_request_does_not_increment_revision_or_deduct_stock_again(): void

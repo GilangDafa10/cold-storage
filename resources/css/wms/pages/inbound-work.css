@@ -35,6 +35,10 @@ body .wms-intake-master-field .fi-input-wrp { position:static; border-radius:12p
 body .wms-intake-master-field .fi-input-wrp-suffix { position:absolute; inset-inline-end:0; top:0; display:flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:0; background:transparent; }
 body .wms-inbound-work .wms-intake-master-field .fi-input-wrp-suffix .fi-icon-btn { width:26px; min-width:26px; height:26px; min-height:26px; padding:4px; border:1px solid var(--wms-line); border-radius:50%; background:var(--wms-panel); color:var(--wms-muted); }
 body .wms-intake-master-field .fi-input-wrp-suffix .fi-icon-btn:hover { border-color:var(--wms-brand); color:var(--wms-brand); background:var(--wms-selected); }
+body .wms-inbound-work .wms-intake-master-field .fi-input-wrp-suffix .wms-intake-create-master { background:var(--wms-brand); border-color:var(--wms-brand); color:var(--wms-panel); }
+body .wms-inbound-work .wms-intake-master-field .fi-input-wrp-suffix .wms-intake-create-master:hover { background:var(--wms-positive-ink); border-color:var(--wms-positive-ink); color:var(--wms-panel); }
+body .wms-inbound-work .wms-intake-temporary-sku { min-height:28px; padding:3px 10px; border:1px solid var(--wms-line); border-radius:999px; background:var(--wms-panel); color:var(--wms-brand); box-shadow:none; text-decoration:none; }
+body .wms-inbound-work .wms-intake-temporary-sku:hover { background:var(--wms-selected); border-color:var(--wms-brand); color:var(--wms-brand); text-decoration:none; }
 body .wms-intake-master-field .fi-input-wrp-suffix .fi-icon-btn svg { width:16px; height:16px; }
 body .wms-intake-master-field .fi-input-wrp-prefix { padding-inline-start:12px; padding-inline-end:0; }
 body .wms-intake-master-field .fi-input-wrp-prefix svg { width:16px; height:16px; }

@@ -28,6 +28,7 @@ use Livewire\Attributes\On;
 class LinesRelationManager extends RelationManager
 {
     use InteractsWithInvoicingTable;
+
     protected static string $view = 'filament.invoices.lines-relation-manager';
 
     protected static bool $isLazy = false;
@@ -152,7 +153,11 @@ class LinesRelationManager extends RelationManager
             ->actions([
                 ...($this->fullTable ? [Tables\Actions\Action::make('lihatCage')->label('Detail cage')->icon('heroicon-o-cube')->color('primary')
                     ->disabled(fn (InvoiceLine $record) => $record->sourceCage() === null)
-                    ->url(fn (InvoiceLine $record) => ($cage = $record->sourceCage()) ? CageResource::getUrl('view', ['record' => $cage, 'fullPage' => 1]) : null)] : []),
+                    ->action(function (InvoiceLine $record): void {
+                        $cage = $record->sourceCage();
+                        abort_unless($cage && CageResource::canView($cage), 403);
+                        $this->dispatch('open-record-drawer', kind: 'cage', id: $cage->id);
+                    })] : []),
                 Tables\Actions\EditAction::make()
                     ->label($this->fullTable ? 'Ubah baris' : __('filament-actions::edit.single.label'))->icon('heroicon-o-pencil-square')->iconButton($this->fullTable)
                     ->extraAttributes(['class' => $this->fullTable ? 'kent-charge-line-action' : ''])
@@ -210,11 +215,15 @@ class LinesRelationManager extends RelationManager
                     ->extraInputAttributes(['aria-label' => 'Layanan']))
                 ->query(function (Builder $query, array $data): Builder {
                     $value = $data['value'] ?? null;
-                    if (! is_string($value) || $value === '') return $query;
+                    if (! is_string($value) || $value === '') {
+                        return $query;
+                    }
                     if (str_starts_with($value, 'pricing:') && ctype_digit(substr($value, 8))) {
                         return $query->where('pricing_type_id', (int) substr($value, 8));
                     }
-                    if ($value === 'manual') return $query->whereNull('pricing_type_id')->where('manual', true);
+                    if ($value === 'manual') {
+                        return $query->whereNull('pricing_type_id')->where('manual', true);
+                    }
                     if (str_starts_with($value, 'kind:')) {
                         return $query->whereNull('pricing_type_id')->where('manual', false)->where('jenis_baris', substr($value, 5));
                     }
@@ -222,6 +231,7 @@ class LinesRelationManager extends RelationManager
                         return $query->whereNull('pricing_type_id')->where('manual', false)
                             ->where(fn (Builder $query) => $query->whereNull('jenis_baris')->orWhere('jenis_baris', ''));
                     }
+
                     return $query->whereRaw('1 = 0');
                 }),
         ];
@@ -231,7 +241,10 @@ class LinesRelationManager extends RelationManager
                 ->numeric()->minValue(0)->step(1)->live(debounce: 350)->extraInputAttributes(['aria-label' => 'Hari tagihan'])])
             ->query(function (Builder $query, array $data): Builder {
                 $value = $data['value'] ?? null;
-                if (! filled($value)) return $query;
+                if (! filled($value)) {
+                    return $query;
+                }
+
                 return filter_var($value, FILTER_VALIDATE_INT) !== false && (int) $value >= 0
                     ? $query->where('hari', (int) $value)
                     : $query->whereRaw('1 = 0');

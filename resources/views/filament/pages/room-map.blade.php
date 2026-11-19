@@ -115,6 +115,5 @@
             @endif
             <ol class="wms-floor-stack">@forelse($this->selectedLocation->occupyingCages as $cage)<li><strong>{{ $cage->cage_id }}</strong><span>{{ $this->selectedLocation->isRackSlot() ? 'Level rak '.$this->selectedLocation->rack_level : 'Tumpukan '.($cage->stack_position ?? '—').($cage->stack_position === 1 ? ' (di lantai)' : '') }} · {{ $cage->status->value }}</span><span>{{ $cage->cageAsset?->palletType?->nama ?? 'Jenis belum tercatat' }}</span><span>{{ $cage->product?->kode }} · {{ $cage->jumlah_dus_sisa }} dus</span><span>{{ $cage->customer?->nama }}</span></li>@empty<li>Titik ini kosong.</li>@endforelse</ol>
         @endif
-        <x-slot name="footer"><div class="fi-modal-footer-actions"><x-filament::button x-on:click="$dispatch('close-modal', { id: 'room-location-detail' })">Tutup</x-filament::button></div></x-slot>
     </x-filament::modal>
 </x-filament-panels::page>

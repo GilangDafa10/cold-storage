@@ -16,19 +16,22 @@
             <x-filament::icon icon="heroicon-o-map-pin" />
             <div>
                 <span>Tujuan pada label</span>
-                <strong data-testid="inbound-location-code">{{ $selected['code'] ?? 'Belum dipilih' }}</strong>
+                <strong data-testid="inbound-location-code">{{ $selected['code'] ?? ($this->labelPreview['location'] ?? 'Belum dipilih') }}</strong>
                 @if($selected)
                     <p class="wms-intake-location-description">Kamar {{ $selected['room'] }} · @if($selected['kind'] === 'block')Blok {{ $selected['block'] }} · Lajur {{ $selected['lane'] }} · Kedalaman {{ $selected['depth'] }}@elseif($selected['kind'] === 'rack')Rak {{ $selected['rack'] }} · Kolom {{ str_pad((string) $selected['rack_column'], 2, '0', STR_PAD_LEFT) }} · Level {{ $selected['rack_level'] }}@else Baris {{ str_pad((string) $selected['row'], 2, '0', STR_PAD_LEFT) }} · Kolom {{ str_pad((string) $selected['column'], 2, '0', STR_PAD_LEFT) }}@endif</p>
                 @endif
             </div>
         </div>
+        @if(!$this->correctionCageId)
         <div class="wms-intake-location-actions">
             @if($selectedAvailable)
                 <span class="wms-intake-location-capacity" data-testid="inbound-location-capacity">{{ $selected['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.max(0, $selected['capacity'] - $selected['count']).' slot cage' }}</span>
             @endif
             <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$suggested) data-testid="inbound-use-suggestion">Pakai saran</button>
         </div>
+        @endif
     </div>
+    @if(!$this->correctionCageId)
     <details class="wms-intake-location-options" wire:key="inbound-location-options" wire:ignore.self><summary><span>Ubah lokasi tujuan</span><x-filament::icon icon="heroicon-o-chevron-down" /></summary>
     <div class="wms-intake-room-bar">
         <span>Format</span>
@@ -47,7 +50,8 @@
                 @endforeach
             </div>
         </div>
-        <div class="wms-intake-floor-heading"><strong>Petak Kamar {{ $displayRoom }}</strong><span>{{ $this->destinationFormat === 'new' ? 'Blok dan posisi rak' : 'Baris–kolom' }}</span></div>
+        <div class="wms-intake-floor-heading"><strong>Petak Kamar {{ $displayRoom }}</strong><span>Buka daftar untuk memilih petak.</span></div>
+        <div class="grid gap-3">
         @foreach($groups as $groupKey => $group)
             @php
                 $kind = $group->first()['kind'];
@@ -57,10 +61,21 @@
                 $rows = $group->groupBy($rowKey);
                 $rows = $kind === 'rack' ? $rows->sortKeysDesc(SORT_NUMERIC) : $rows->sortKeys(SORT_NATURAL);
                 $columns = $kind === 'block' ? collect([1, 2]) : $group->pluck($columnKey)->unique()->sort()->values();
+                $groupLabel = match ($kind) {
+                    'block' => 'Blok '.$group->first()['block'],
+                    'rack' => 'Rak '.$group->first()['rack'],
+                    default => 'Baris–kolom',
+                };
             @endphp
-            @if($kind !== 'legacy')
-                <p class="wms-intake-help">{{ $kind === 'block' ? 'Blok '.$group->first()['block'] : 'Rak '.$group->first()['rack'].' · satu palet per posisi' }}</p>
-            @endif
+            <x-filament::section collapsible collapsed compact :heading="$groupLabel"
+                wire:key="inbound-location-group-{{ md5($this->destinationFormat.'-'.(string) $displayRoom.'-'.$groupKey) }}"
+                data-testid="inbound-location-group">
+                <x-slot name="headerEnd">
+                    <x-filament::badge color="gray">{{ $group->count() }} petak</x-filament::badge>
+                    @if($selected && $group->contains('id', $selected['id']))
+                        <x-filament::badge color="primary">Dipilih: {{ $selected['code'] }}</x-filament::badge>
+                    @endif
+                </x-slot>
         <table class="wms-intake-floor" wire:key="inbound-grid-{{ $this->destinationFormat }}-{{ $displayRoom }}-{{ $groupKey }}" aria-label="Petak lokasi Kamar {{ $displayRoom }} {{ $groupKey }}" data-testid="inbound-location-grid">
             <thead><tr><th scope="col">{{ $rowLabel }}</th>@foreach($columns as $column)<th scope="col">{{ $kind === 'block' ? ($column === 1 ? 'Depan' : 'Belakang') : 'Kol. '.str_pad((string) $column, 2, '0', STR_PAD_LEFT) }}</th>@endforeach</tr></thead>
             <tbody>
@@ -93,12 +108,14 @@
                 @endforeach
             </tbody>
         </table>
+            </x-filament::section>
         @endforeach
+        </div>
         <div class="wms-intake-location-legend" aria-label="Keterangan status petak">
             <span><i aria-hidden="true"></i>Tersedia</span><span><i data-state="selected" aria-hidden="true"></i>Dipilih</span><span><i data-state="full" aria-hidden="true"></i>Penuh</span><span><i data-state="blocked" aria-hidden="true"></i>Diblokir</span>
         </div>
     @else
-        <p class="wms-intake-help">{{ $this->destinationFormat === 'new' ? 'Belum ada petak blok atau posisi rak yang terdaftar untuk customer ini. Pilih Lokasi lama untuk lokasi yang masih tersedia.' : 'Belum ada lokasi lama yang tersedia untuk customer ini.' }}</p>
+        <p class="wms-intake-help">{{ $this->destinationFormat === 'new' ? 'Denah baru belum tersedia untuk customer ini. Coba Lokasi lama.' : 'Lokasi lama belum tersedia untuk customer ini.' }}</p>
     @endif
     </details>
     @if($selected && !$selectedAvailable)
@@ -107,4 +124,5 @@
         <p class="wms-intake-help">{{ $roomAvailable ? 'Pilih satu petak yang tersedia di Kamar '.$displayRoom.'.' : 'Kamar '.$displayRoom.' belum memiliki petak tersedia. Pilih kamar lain atau pakai saran.' }}</p>
     @endif
     @error('data.planned_location_id')<p class="wms-intake-error" role="alert">{{ $message }}</p>@enderror
+    @endif
 </div>

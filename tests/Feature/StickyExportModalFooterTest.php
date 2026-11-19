@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Filament\Actions\Action;
 use Filament\Tables\Actions\ExportAction;
 use Filament\Tables\Actions\ImportAction;
 use Tests\TestCase;
@@ -21,6 +22,17 @@ use Tests\TestCase;
  */
 class StickyExportModalFooterTest extends TestCase
 {
+    public function test_actions_have_one_close_control_and_keep_cancel_when_x_is_disabled(): void
+    {
+        foreach ([Action::class, \Filament\Forms\Components\Actions\Action::class, \Filament\Tables\Actions\Action::class] as $class) {
+            $action = $class::make('singleClose');
+            $this->assertTrue($action->hasModalCloseButton());
+            $this->assertNull($action->getModalCancelAction());
+            $action->modalCloseButton(false);
+            $this->assertNotNull($action->getModalCancelAction());
+        }
+    }
+
     public function test_export_action_modal_footer_is_sticky_globally(): void
     {
         $action = ExportAction::make('export');

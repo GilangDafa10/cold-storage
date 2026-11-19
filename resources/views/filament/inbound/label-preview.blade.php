@@ -8,11 +8,14 @@
         <div class="wms-intake-label-destination"><small>Lokasi tujuan</small><strong>{{ $preview['location'] ?? 'Belum dipilih' }}</strong></div>
         <p class="wms-intake-label-customer">{{ $preview['customer'] ?? 'Pilih customer' }}</p>
         @if($preview['barcode'])<img class="wms-intake-barcode" src="{{ $preview['barcode'] }}" alt="Barcode {{ $preview['cage'] }}">@else<div class="wms-intake-barcode-placeholder">Barcode nomor penerimaan dibuat saat disimpan</div>@endif
+        @if($this->correctionCage?->receipt_number)
+            <p>Penerimaan {{ $this->correctionCage->receipt_number }}</p>
+        @endif
         <h3 class="wms-intake-label-cage">{{ $preview['cage'] ?? 'Scan kode cage' }}</h3>
         <p>{{ $preview['product'] ?? 'Pilih SKU / produk' }}</p>
         <dl>
             <div><dt>Nomor lot</dt><dd x-text="$wire.data.lot_no || 'Otomatis dari kontainer/order + tanggal'">{{ $this->data['lot_no'] ?? 'Belum diisi' }}</dd></div>
-            <div><dt>Tanggal masuk</dt><dd>{{ $this->currentOrder?->tanggal?->format('d/m/Y') ?? today()->format('d/m/Y') }}</dd></div>
+            <div><dt>Tanggal masuk</dt><dd>{{ $this->correctionCage?->tgl_masuk?->format('d/m/Y') ?? $this->currentOrder?->tanggal?->format('d/m/Y') ?? today()->format('d/m/Y') }}</dd></div>
             <div><dt>Kedaluwarsa</dt><dd>{{ $preview['expiry'] }}</dd></div>
         </dl>
         <div class="wms-intake-label-balances">
@@ -22,11 +25,13 @@
         <p class="wms-intake-label-brand">{{ config('print.company.name') }}</p>
         <p class="wms-intake-label-paper">100 × 150 mm · {{ $preview['copies'] }} label per {{ $preview['untagged'] ? 'palet' : 'cage' }}</p>
     </div>
+    @if(!$this->correctionCageId)
     <div class="wms-intake-submit">
-        <x-filament::button type="submit" wire:loading.attr="disabled" icon="heroicon-o-printer" class="wms-intake-save-button">Simpan &amp; Cetak</x-filament::button>
+        <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="save" icon="heroicon-o-printer" class="wms-intake-save-button">Simpan &amp; Cetak</x-filament::button>
         <p>Customer &amp; SKU tetap. Langsung lanjut cage berikutnya.</p>
         @if($errors->any())
             <div class="wms-intake-error" role="alert" data-testid="inbound-save-errors"><strong>Belum tersimpan</strong>@foreach(array_unique($errors->all()) as $error)<p>{{ $error }}</p>@endforeach</div>
         @endif
     </div>
+    @endif
 </aside>

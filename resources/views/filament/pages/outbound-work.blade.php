@@ -8,7 +8,6 @@
         @if($this->currentOrder && !$this->currentOrder->dock_finalization && $this->currentOrder->hasConfirmedPicks())
             <p class="wms-outbound-notice">Transaksi ini menggunakan alur lama. Pengambilan yang sudah tercatat tetap dipertahankan. <a href="{{ \App\Filament\Pages\ScanGateOut::getUrl() }}" wire:navigate>Rekonsiliasi keluar melalui Admin →</a></p>
         @endif
-        @if($saveMessage)<p class="wms-dispatch-success" role="status" data-testid="outbound-save-success">{{ $saveMessage }}</p>@endif
         @if($lastLabel)
             <section class="wms-dispatch-success" aria-label="Label sisa cage">
                 <span>Label sisa {{ $lastLabel['code'] }} · {{ $lastLabel['receipt_number'] }}</span>

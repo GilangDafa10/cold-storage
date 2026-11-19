@@ -2,12 +2,16 @@
 
 namespace App\Livewire;
 
+use App\Filament\Pages\RincianTagihan;
 use App\Filament\Resources\CageResource;
+use App\Filament\Support\CompanyIdentityWarning;
 use App\Filament\Support\DrawerEdit;
 use App\Filament\Support\RecordDrawerContent;
+use App\Models\Invoice;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -15,6 +19,7 @@ use Filament\Infolists\Concerns\InteractsWithInfolists;
 use Filament\Infolists\Contracts\HasInfolists;
 use Filament\Infolists\Infolist;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -60,7 +65,7 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
             ->extraModalWindowAttributes(fn () => ['class' => 'wms-record-detail-drawer'.($this->kind === 'invoice' ? ' kent-invoice-detail-drawer' : '')])
             ->modalHeading(fn (?Model $record): string => (string) ($record?->no ?? $record?->cage_id ?? 'Detail'))
-            ->modalSubmitAction(false)->modalCancelAction(fn ($action) => in_array($this->kind, ['cage', 'invoice']) ? false : $action->label('Tutup')->color('primary'))
+            ->modalSubmitAction(false)->modalCancelAction(false)
             ->infolist(fn (Infolist $infolist, Model $record): Infolist => RecordDrawerContent::infolist($infolist, $record))
             ->extraModalFooterActions(function (): array {
                 $resource = RecordDrawerContent::resource($this->kind);
@@ -68,26 +73,27 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
                 if ($record && $this->kind === 'cage') {
                     return $resource::canView($record) ? CageResource::drawerActions($record) : [];
                 }
-                if ($record instanceof \App\Models\Invoice) {
+                if ($record instanceof Invoice) {
                     $actions = [
                         Action::make('invoiceDocument')->label('Lihat Invoice')->color('warning')->icon('heroicon-o-document-text')
                             ->url(route('invoices.print', $record))->openUrlInNewTab()
-                            ->requiresConfirmation(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete())
-                            ->modalHeading(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete() ? \App\Filament\Support\CompanyIdentityWarning::modalHeading() : null)
-                            ->modalDescription(fn () => \App\Filament\Support\CompanyIdentityWarning::isIncomplete() ? \App\Filament\Support\CompanyIdentityWarning::modalDescription() : null)
+                            ->requiresConfirmation(fn () => CompanyIdentityWarning::isIncomplete())
+                            ->modalHeading(fn () => CompanyIdentityWarning::isIncomplete() ? CompanyIdentityWarning::modalHeading() : null)
+                            ->modalDescription(fn () => CompanyIdentityWarning::isIncomplete() ? CompanyIdentityWarning::modalDescription() : null)
                             ->modalSubmitActionLabel('Tetap Cetak'),
                         Action::make('invoiceCharges')->label('Tagihan')->color('info')->icon('heroicon-o-list-bullet')
-                            ->url(\App\Filament\Pages\RincianTagihan::getUrl(['invoice' => $record->id])),
+                            ->url(RincianTagihan::getUrl(['invoice' => $record->id])),
                     ];
                     if ($resource::canEdit($record)) {
                         $actions[] = DrawerEdit::configure(EditAction::make('edit')->record($record), $resource);
                     }
-                    $actions[] = \Filament\Actions\DeleteAction::make('deleteInvoice')->record($record)
+                    $actions[] = DeleteAction::make('deleteInvoice')->record($record)
                         ->label('Hapus invoice')->icon('heroicon-o-trash')->hiddenLabel()->button()->color('danger')
                         ->extraAttributes(['class' => 'kent-invoice-delete', 'aria-label' => 'Hapus invoice', 'title' => ''])
                         ->authorize(fn () => $resource::canDelete($record))
-                        ->before(fn () => \Illuminate\Support\Facades\Gate::authorize('delete', $record))
+                        ->before(fn () => Gate::authorize('delete', $record))
                         ->modalHeading('Hapus invoice?')->cancelParentActions();
+
                     return $actions;
                 }
                 if (! $record || ! $resource::canEdit($record)) {

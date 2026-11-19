@@ -52,6 +52,11 @@ body .fi-layout .wms-data-id-cell { z-index:1; background:var(--wms-panel); }
 body .fi-layout .fi-ta-row:hover .wms-data-id-cell { background:var(--wms-surface-muted); }
 .wms-inbound-correction { display:grid; gap:16px; padding:24px; background:var(--wms-panel); border:1px solid var(--wms-line); border-radius:var(--wms-radius-panel); }
 .wms-inbound-correction .wms-correction-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+body .wms-correction-actions .fi-btn { --wms-correction-button-bg:var(--wms-brand); --wms-correction-button-hover:color-mix(in srgb,var(--wms-brand) 86%,white); background:var(--wms-correction-button-bg); cursor:pointer; }
+body .wms-correction-actions .fi-btn.fi-color-gray { --wms-correction-button-bg:var(--wms-panel); --wms-correction-button-hover:var(--wms-selected); }
+body .wms-correction-actions .fi-btn.fi-color-danger { --wms-correction-button-bg:var(--wms-action-delete-bg); --wms-correction-button-hover:var(--wms-action-delete-hover); }
+body .wms-correction-actions .fi-btn:not(:disabled):not([aria-disabled="true"]):hover { background:var(--wms-correction-button-hover); }
+body .wms-correction-actions .fi-btn:is(:disabled,[aria-disabled="true"]) { pointer-events:auto; cursor:not-allowed; background:var(--wms-correction-button-bg); opacity:.6; }
 @media(max-width:640px) { .wms-inbound-correction { padding:16px; } }
 .wms-operational-moves { display:grid; gap:16px; }
 .wms-operational-moves article { padding:16px; border:1px solid var(--wms-line); border-radius:var(--wms-radius-md); }

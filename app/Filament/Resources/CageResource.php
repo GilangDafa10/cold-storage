@@ -434,22 +434,26 @@ class CageResource extends Resource
             ->authorize(fn (Cage $record): bool => static::canView($record))
             ->visible(fn (Cage $record): bool => $record->cage_asset_id !== null)
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
-            ->extraModalWindowAttributes(['class' => 'wms-record-detail-drawer wms-inbound-document-drawer wms-cage-label-drawer'])
+            ->extraModalWindowAttributes([
+                'class' => 'wms-record-detail-drawer wms-inbound-document-drawer wms-cage-label-drawer',
+                'style' => '--wms-label-paper-width: '.config('print.inbound_label.width_mm').'mm',
+            ])
             ->modalHeading('Pratinjau Label Cage')
             ->modalDescription(fn (Cage $record): string => $record->cage_id)
             ->modalSubmitAction(false)->modalCancelActionLabel('Kembali')
             ->modalFooterActions(fn ($action, Cage $record): array => [
                 StaticAction::make('unduhLabel')->label('Unduh PDF')->button()->color('gray')
                     ->icon('heroicon-o-arrow-down-tray')->url(route('inbound-cages.label', ['cage' => $record, 'download' => 1]))
-                    ->extraAttributes(['download' => '']),
+                    ->extraAttributes(['download' => '', 'spa-mode' => false, 'class' => 'wms-label-download'])
+                    ->alpineClickHandler('$event.preventDefault(); Alpine.$data($el.closest(".fi-modal-window").querySelector(".wms-inbound-document-preview")).downloadLabel($el)'),
                 StaticAction::make('printLabel')->label('Cetak')->button()->icon('heroicon-o-printer')
                     ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()'),
-                $action->getModalCancelAction(),
             ])
             ->modalContent(fn (Cage $record) => view('filament.inbound.document-preview', [
                 'documentUrl' => route('inbound-cages.label', $record),
                 'documentTitle' => 'Label Cage '.$record->cage_id,
                 'footerControls' => true,
+                'fitToWidth' => true,
                 'identityWarning' => CompanyIdentityWarning::isIncomplete(),
                 'documentHtml' => view('inbound.cage-label', [
                     'cage' => Cage::withInboundWeight()->with(['product', 'customer', 'plannedLocation', 'location', 'cageAsset'])->findOrFail($record->id),

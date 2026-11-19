@@ -51,7 +51,7 @@
                         <td x-show="columns.invoiceTotal" class="kent-billing-review-amount">{{ $row['invoice'] ? 'Rp '.number_format($row['invoice']->total, 0, ',', '.') : '—' }}</td>
                         <td x-show="columns.notes"><div class="kent-invoice-preview-prose" tabindex="0" title="{{ implode(' · ', $notices) }}">{{ $notices ? implode(' · ', $notices) : (count($row['preview']['lines']) ? 'Tidak ada kendala' : 'Tidak ada baris tagihan baru') }}</div></td>
                         <td><div class="kent-invoicing-row-actions">
-                            <x-filament::icon-button class="kent-invoice-table-action" icon="heroicon-o-list-bullet" label="Rincian pratinjau" wire:click="openCustomerPreview({{ $row['customer']->id }})" :aria-pressed="$previewCustomerId === $row['customer']->id ? 'true' : 'false'" />
+                            <x-filament::icon-button class="kent-invoice-table-action" icon="heroicon-o-list-bullet" label="Rincian pratinjau" wire:click="openCustomerPreview({{ $row['customer']->id }})" wire:loading.class="wms-table-action-loading" :aria-pressed="$previewCustomerId === $row['customer']->id ? 'true' : 'false'" />
                             <x-filament::icon-button class="kent-invoice-table-action" tag="a" icon="heroicon-o-document-text" label="Buka invoice" :disabled="$row['invoice'] === null" :href="$row['invoice'] ? \App\Filament\Pages\RincianTagihan::getUrl(['invoice' => $row['invoice']->id]) : null" />
                         </div></td>
                     </tr>

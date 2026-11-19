@@ -2,7 +2,9 @@
     @vite('resources/js/inbound-work.js')
     <x-inbound-tabs active="work" />
     <inbound-work class="wms-inbound-work" data-component-id="{{ $this->getId() }}" data-scan-form>
-        <x-barcode-scan-input :presentation="true" />
+        @if(!$correctionCageId)
+            <x-barcode-scan-input :presentation="true" />
+        @endif
         @if($this->incompleteSkuCages->isNotEmpty())
             <section class="wms-outbound-notice" aria-label="SKU perlu dilengkapi" wire:poll.60s="refreshIncompleteSkus">
                 <strong>{{ $this->incompleteSkuCages->count() }} cage belum diketahui SKU-nya</strong>
@@ -26,12 +28,12 @@
             @php($selectedCage = $this->correctionCage)
             <section class="wms-inbound-correction" aria-label="Koreksi siklus cage">
                 <div><strong>{{ $selectedCage->cage_id }} · Siklus #{{ $selectedCage->id }}</strong><p>{{ $selectedCage->product?->kode }} · Lot {{ $selectedCage->lot_no }} · {{ $selectedCage->status->label() }} · {{ $selectedCage->stock_status }}</p></div>
-                <p>Koreksi hanya lot, expiry, dan kondisi stok. Data stok serta identitas cage mengikuti transaksi asal.</p>
-                <div class="wms-correction-actions">
+                <p>Form dan label menampilkan data penerimaan awal secara baca-saja. Gunakan Ubah untuk koreksi lot, kedaluwarsa, dan kondisi stok.</p>
+                <div class="wms-correction-actions" role="group" aria-label="Aksi koreksi cage">
                     {{ $this->correctCageAction }}
                     {{ $this->releasePutawayAction }}
                     {{ $this->deletePendingCageAction }}
-                    <a href="{{ \App\Filament\Pages\InboundData::getUrl(['cage' => $selectedCage->id]) }}" wire:navigate>Data siklus ini →</a>
+                    <x-filament::button tag="a" :href="\App\Filament\Pages\InboundData::getUrl()" color="gray" outlined wire:navigate>Kembali ke Daftar</x-filament::button>
                 </div>
             </section>
         @endif

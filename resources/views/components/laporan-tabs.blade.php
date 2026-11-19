@@ -27,6 +27,7 @@
     })"
 >
     <x-filament::tabs contained class="kent-module-tabs">
+        <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\LaporanGrafik::getUrl()" :active="$active === 'grafik'" :aria-current="$active === 'grafik' ? 'page' : null">Overview</x-filament::tabs.item>
         <x-filament::tabs.item
             tag="a"
             :href="\App\Filament\Pages\LaporanStockByLocation::getUrl()"
@@ -83,6 +84,5 @@
         >
             Piutang
         </x-filament::tabs.item>
-        <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\LaporanGrafik::getUrl()" :active="$active === 'grafik'" :aria-current="$active === 'grafik' ? 'page' : null">Overview</x-filament::tabs.item>
     </x-filament::tabs>
 </nav>

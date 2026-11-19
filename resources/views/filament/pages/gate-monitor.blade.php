@@ -99,7 +99,6 @@
                 <h3>Rincian cage & barang</h3><div class="gate-cargo-list">@foreach($order->picks as $pick)<article class="gate-cargo-row" wire:key="gate-detail-pick-{{ $pick->id }}"><div><strong>{{ $pick->cage?->cage_id ?: '—' }}</strong><small>{{ $pick->cage?->product?->kode }} · {{ $pick->cage?->product?->deskripsi }}</small></div><div><span>{{ $pick->gateout_at ? ($pick->actualQuantity() ?? '—') : $pick->plannedQuantity() }} {{ $pick->quantityUnit() }}</span><small>{{ $pick->gateout_at ? 'Aktual dimuat' : 'Jumlah rencana' }}</small></div><div><small>Petugas</small><span>{{ $pick->gateout_at ? ($pick->gateoutBy?->name ?: $pick->pickedBy?->name ?: '—') : '—' }}</span></div><span class="gate-cargo-status {{ $pick->gateout_at ? 'is-complete' : '' }}">{{ $pick->gateout_at ? 'Sudah dimuat' : ($pick->picked_at ? 'Perlu rekonsiliasi' : 'Menunggu') }}</span></article>@endforeach</div>
                 <p class="gate-detail-notice">Pemuatan dicatat Forklift di loading dock. Gate hanya memantau.</p></div>
             @else<p>Pengiriman tidak lagi tersedia. Perbarui daftar pengiriman.</p>@endif
-            <x-slot name="footer"><x-filament::button @click="$dispatch('close-modal', {id:'gate-monitor-detail'})">Tutup detail</x-filament::button></x-slot>
         </x-filament::modal>
     </div>
 </x-filament-panels::page>

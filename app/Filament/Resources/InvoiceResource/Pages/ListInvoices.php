@@ -77,16 +77,16 @@ class ListInvoices extends ListRecords
     {
         return [
             Actions\Action::make('prepareMonthly')
-                ->label('Siapkan Draft Bulanan')->icon('heroicon-o-calendar-days')->color('gray')
+                ->label('Draft Bulanan')->icon('heroicon-o-calendar-days')->color('warning')
                 ->authorize(fn (): bool => InvoiceResource::canCreate())
                 ->modalHeading('Draft Invoice Bulanan')->modalWidth('5xl')
                 ->modalDescription('Otomatis setiap tanggal 1 pukul 00.10 WIB untuk bulan sebelumnya. Proses ulang menambahkan tagihan baru ke Draft; invoice Terbit/Lunas tetap.')
-                ->modalSubmitActionLabel('Siapkan Draft Bulanan')->stickyModalHeader()->stickyModalFooter()
+                ->modalSubmitActionLabel('Siapkan Draft')->stickyModalHeader()->stickyModalFooter()
                 ->fillForm(fn (): array => $this->monthlyDefaults())
                 ->form(fn (): array => $this->monthlyForm())
                 ->action(fn (array $data) => $this->prepareMonthly($data['bulan'])),
             Actions\Action::make('issueMonthly')
-                ->label('Terbitkan Semua yang Bersih')->icon('heroicon-o-check-circle')
+                ->label('Terbitkan Draft')->icon('heroicon-o-check-circle')
                 ->authorize(fn (): bool => auth()->user()?->role?->canIssueInvoice() ?? false)
                 ->modalHeading('Tinjau Invoice Bulanan')->modalWidth('5xl')
                 ->modalDescription('Periksa rincian dan nominal draft sebelum menerbitkan. Hanya draft berstatus Siap yang diterbitkan; pelanggan yang tertahan dilewati.')
@@ -96,7 +96,7 @@ class ListInvoices extends ListRecords
                 ->modalSubmitAction(fn (Actions\StaticAction $action) => $action->disabled(fn (): bool => ! collect($this->monthlyReview['rows'] ?? [])->contains('status', 'ready')))
                 ->action(fn (array $data) => $this->issueMonthly($data['bulan'])),
             Actions\ExportAction::make('exportEFaktur')
-                ->label('Export e-Faktur')->color('primary')->icon('heroicon-o-document-arrow-down')
+                ->label('Ekspor e-Faktur')->color('primary')->icon('heroicon-o-document-arrow-down')
                 ->authorize(fn (): bool => InvoiceResource::canViewAny())
                 ->modalHeading('Export e-Faktur')
                 ->modalDescription('Export mencakup invoice Terbit dan Lunas. Invoice Draft dikecualikan.')

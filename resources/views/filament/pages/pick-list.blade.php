@@ -63,7 +63,7 @@
                 @if($this->getTableRecords() instanceof \Illuminate\Contracts\Pagination\Paginator && $this->getTableRecords()->hasPages())<x-filament::pagination :paginator="$this->getTableRecords()" />@endif
             @endif
             <div @class(['kent-pick-actions-table', 'wms-pick-table-single-page' => !($this->getTableRecords() instanceof \Illuminate\Contracts\Pagination\Paginator && $this->getTableRecords()->hasPages())])><x-filament-actions::modals /></div>
-            <x-slot name="footer"><div class="fi-modal-footer-actions"><x-filament::button color="gray" outlined x-on:click="$dispatch('close-modal', { id: 'pick-order-detail' })">Kembali</x-filament::button>@if($this->selectedQueueOrder && $this->selectedQueueOrder->queue_stage !== 'done')<x-filament::button wire:click="generate" wire:loading.attr="disabled" wire:target="generate" icon="heroicon-o-bolt">{{ $this->selectedQueueOrder->queue_stage === 'allocate' ? 'Generate Pick List' : 'Perbarui Alokasi' }}</x-filament::button>@endif</div></x-slot>
+            <x-slot name="footer"><div class="fi-modal-footer-actions">@if($this->selectedQueueOrder && $this->selectedQueueOrder->queue_stage !== 'done')<x-filament::button wire:click="generate" wire:loading.attr="disabled" wire:target="generate" icon="heroicon-o-bolt">{{ $this->selectedQueueOrder->queue_stage === 'allocate' ? 'Generate Pick List' : 'Perbarui Alokasi' }}</x-filament::button>@endif</div></x-slot>
         </x-filament::modal>
     </div>
 </x-filament-panels::page>

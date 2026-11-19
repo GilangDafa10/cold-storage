@@ -215,7 +215,6 @@ class InboundOrderResource extends Resource
                     ->icon('heroicon-o-printer')
                     ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()')
                     ->extraAttributes(['class' => 'kent-receipt-print']),
-                $action->getModalCancelAction()->color('success')->extraAttributes(['class' => 'kent-receipt-back']),
             ])
             ->modalContent(fn (InboundOrder $record) => view('filament.inbound.document-preview', [
                 'documentUrl' => route('inbound-orders.receipt', $record),

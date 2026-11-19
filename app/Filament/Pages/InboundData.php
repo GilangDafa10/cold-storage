@@ -3,9 +3,12 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\HasOperationalDataTable;
+use App\Filament\Resources\CageResource;
 use App\Filament\Support\OperationalDataTable;
+use App\Models\Cage;
 use App\Models\InboundOrder;
 use Filament\Actions\Action;
+use Filament\Actions\StaticAction;
 use Filament\Pages\Page;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -61,6 +64,42 @@ class InboundData extends Page implements HasTable
 
         $this->tableFilters['order_status'] = ['value' => $status === 'all' ? null : $status];
         $this->updatedTableFilters();
+    }
+
+    public function previewLabelAction(): Action
+    {
+        return Action::make('previewLabel')
+            ->record(fn (array $arguments) => Cage::with('cageAsset')->findOrFail($arguments['cage'] ?? 0))
+            ->authorize(fn (Cage $record): bool => $record->cage_asset_id !== null && CageResource::canView($record))
+            ->modalHeading('Preview label')->modalDescription(fn (Cage $record): string => $record->cage_id)
+            ->slideOver()->modalWidth('3xl')->stickyModalHeader()->stickyModalFooter()
+            ->extraModalWindowAttributes(fn (Cage $record): array => [
+                'class' => 'wms-cage-label-drawer',
+                'style' => '--wms-label-paper-width: '.($record->intake_token ? config('print.inbound_label.width_mm') : config('print.label.width_mm')).'mm',
+            ])
+            ->modalSubmitAction(false)->modalCancelAction(false)
+            ->modalContent(fn (Cage $record) => view('filament.inbound.document-preview', [
+                'documentSrc' => $this->labelUrl($record, ['preview' => 1]),
+                'documentUrl' => $this->labelUrl($record, ['download' => 1]),
+                'documentTitle' => 'Label '.$record->cage_id,
+                'footerControls' => true,
+                'fitToWidth' => true,
+            ]))
+            ->modalFooterActions(fn (Cage $record): array => [
+                StaticAction::make('downloadLabel')->label('Download')->button()->color('gray')
+                    ->icon('heroicon-o-arrow-down-tray')->url($this->labelUrl($record, ['download' => 1]))
+                    ->extraAttributes(['download' => '', 'spa-mode' => false, 'class' => 'wms-label-download'])
+                    ->alpineClickHandler('$event.preventDefault(); Alpine.$data($el.closest(".fi-modal-window").querySelector(".wms-inbound-document-preview")).downloadLabel($el)'),
+                StaticAction::make('printLabel')->label('Print')->button()->icon('heroicon-o-printer')
+                    ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()'),
+            ]);
+    }
+
+    private function labelUrl(Cage $cage, array $parameters): string
+    {
+        return $cage->intake_token
+            ? route('inbound-cages.label', ['cage' => $cage->id, ...$parameters])
+            : route('cage-assets.label', ['cageAsset' => $cage->cage_asset_id, ...$parameters]);
     }
 
     protected function getHeaderActions(): array

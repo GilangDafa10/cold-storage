@@ -87,6 +87,18 @@ class OutboundOrderResource extends Resource
 
     public static function form(Form $form, bool $drawer = false): Form
     {
+        // Several field callbacks ask the same UI lock question. Reuse the
+        // answer only within this form schema, rebuilt on each Livewire request.
+        // Submission guards still query the current picks inside the service.
+        $confirmedPicks = [];
+        $hasConfirmedPicks = static function (?OutboundOrder $record) use (&$confirmedPicks): bool {
+            if (! $record?->exists) {
+                return false;
+            }
+
+            return $confirmedPicks[$record->getKey()] ??= $record->hasConfirmedPicks();
+        };
+
         $schema = [
             Forms\Components\Section::make('Informasi order')
                 ->columnSpanFull()
@@ -101,8 +113,8 @@ class OutboundOrderResource extends Resource
                         ->searchable()
                         ->preload()
                         ->required()
-                        ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
-                        ->helperText(fn (?OutboundOrder $record): ?string => $record?->hasConfirmedPicks()
+                        ->disabled($hasConfirmedPicks)
+                        ->helperText(fn (?OutboundOrder $record): ?string => $hasConfirmedPicks($record)
                             ? 'Customer dan baris SKU terkunci karena pengambilan sudah dikonfirmasi. Tujuan dan nomor kendaraan masih dapat diperbaiki.' : null)
                         ->live(),
                     Forms\Components\DatePicker::make('tanggal')
@@ -164,7 +176,7 @@ class OutboundOrderResource extends Resource
                         ->relationship()
                         // Drawer saves run through the locked order service, never repeater autosave.
                         ->when($drawer, fn ($field) => $field->saveRelationshipsUsing(fn () => null))
-                        ->disabled(fn (?OutboundOrder $record): bool => $record?->hasConfirmedPicks() ?? false)
+                        ->disabled($hasConfirmedPicks)
                         ->schema([
                             // Review 2 Y7 (2026-09-07): dulu cuma tampil kode
                             // ("AYM-01"), sementara Penimbangan (layar A) sudah
@@ -371,7 +383,6 @@ class OutboundOrderResource extends Resource
                 StaticAction::make('printSuratJalan')->label('Cetak')->button()->icon('heroicon-o-printer')
                     ->alpineClickHandler('(() => { const frame = $el.closest(".fi-modal-window").querySelector(".wms-inbound-document-frame"); if (frame) { frame.contentWindow.focus(); frame.contentWindow.print(); } })()')
                     ->extraAttributes(['class' => 'kent-receipt-print']),
-                $action->getModalCancelAction()->color('success')->extraAttributes(['class' => 'kent-receipt-back']),
             ])
             ->modalContent(fn (OutboundOrder $record) => view('filament.inbound.document-preview', [
                 'documentUrl' => route('outbound-orders.delivery-note', $record),

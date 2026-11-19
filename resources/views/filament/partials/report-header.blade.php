@@ -6,9 +6,13 @@
             <div class="wms-report-periods" role="group" aria-label="Periode laporan">
                 @foreach (($periodOptions ?? $this->reportPeriodOptions()) as $value => $label)
                     <button type="button" wire:click="$set('{{ $periodStatePath ?? 'reportPeriod' }}', '{{ $value }}')"
+                        wire:loading.attr="disabled" wire:target="{{ $periodStatePath ?? 'reportPeriod' }}"
                         @class(['wms-report-period', 'is-active' => $currentPeriod === $value])
                         aria-pressed="{{ $currentPeriod === $value ? 'true' : 'false' }}">{{ $label }}</button>
                 @endforeach
+                <span wire:loading.flex wire:target="{{ $periodStatePath ?? 'reportPeriod' }}" class="items-center" role="status" aria-label="Memuat periode laporan">
+                    <x-filament::loading-indicator class="h-4 w-4" />
+                </span>
             </div>
         @endif
         @if ($showExport ?? true)

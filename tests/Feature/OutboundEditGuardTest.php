@@ -155,6 +155,7 @@ class OutboundEditGuardTest extends TestCase
         $page = Livewire::test(EditOutboundOrder::class, ['record' => $this->order->id]);
         $this->confirm();
         $before = $this->snapshot();
+        $page->call('$refresh')->assertFormFieldIsDisabled('customer_id')->assertFormFieldIsDisabled('lines');
         $page->set('data.lines.record-'.$this->pick->outbound_line_id.'.qty_diminta', 6)
             ->call('save')->assertHasFormErrors(['lines']);
         $this->assertEquals($before, $this->snapshot());

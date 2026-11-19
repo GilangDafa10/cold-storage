@@ -18,8 +18,6 @@
                 <x-slot name="description">Apakah Anda yakin ingin melakukan ini?</x-slot>
                 <x-slot name="footer">
                     <div class="fi-modal-footer-actions flex w-full gap-2">
-                        <x-filament::button color="gray" outlined class="flex-1" x-bind:disabled="busy"
-                            x-on:click="$dispatch('close-modal', { id: modalId })">Batal</x-filament::button>
                         <x-filament::button color="danger" class="flex-1" x-bind:disabled="busy"
                             x-on:click="
                                 if (busy || recordId === null) return;
@@ -30,7 +28,7 @@
                                 } finally {
                                     busy = false;
                                 }
-                            ">Hapus</x-filament::button>
+                            "><x-filament::loading-indicator x-show="busy" x-cloak class="h-4 w-4" />Hapus</x-filament::button>
                     </div>
                 </x-slot>
             </x-filament::modal>

@@ -30,10 +30,5 @@
                 <div><dt x-text="entry.label"></dt><dd x-text="entry.value"></dd></div>
             </template>
         </dl>
-        <x-slot name="footer">
-            <div class="fi-modal-footer-actions">
-                <x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: modalId })">Tutup</x-filament::button>
-            </div>
-        </x-slot>
     </x-filament::modal>
 </div>

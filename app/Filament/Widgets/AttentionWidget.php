@@ -3,6 +3,8 @@
 namespace App\Filament\Widgets;
 
 use App\CageStatus;
+use App\Filament\Pages\OutboundWork;
+use App\Filament\Pages\ScanPutaway;
 use App\Models\Cage;
 use App\Models\Invoice;
 use App\Models\Pick;
@@ -69,17 +71,48 @@ class AttentionWidget extends Widget
     public function forkliftAttention(): array
     {
         abort_unless(static::canView(), 403);
-        $pending = Pick::whereNull('gateout_at')->whereHas('outboundOrder', fn ($query) => $query->where('status', 'proses'));
+        $pending = Pick::whereNull('gateout_at')
+            ->whereHas('outboundOrder', fn ($query) => $query->where('status', 'proses'));
+        $putaway = Cage::where(fn ($query) => $query->where('status', CageStatus::PENDING)
+            ->orWhere(fn ($query) => $query->where('status', CageStatus::PARTIAL)->whereNotNull('return_pending_at')));
         $openIssue = fn ($query) => $query->whereNull('resolved_at');
-        $attention = (clone $pending)->where(fn ($query) => $query->whereNotNull('pda_device_id')->orWhereHas('issues', $openIssue));
+
+        $picks = (clone $pending)->with(['outboundOrder', 'cage.cageAsset', 'cage.customer', 'cage.product', 'pdaUser', 'issues' => fn ($query) => $query->whereNull('resolved_at')->latest('id')])
+            ->withExists(['issues as has_open_issue' => $openIssue])
+            ->orderByDesc('has_open_issue')->orderByRaw('CASE WHEN pda_device_id IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('created_at')->orderBy('id')->limit(5)->get()
+            ->map(fn (Pick $pick) => [
+                'id' => $pick->id, 'key' => 'pick-'.$pick->id,
+                'type' => ! $pick->outboundOrder->zoned_workflow && $pick->picked_at ? 'Menunggu rekonsiliasi'
+                    : ($pick->outboundOrder->zoned_workflow && $pick->room_prepared_at ? 'Pemuatan' : 'Pengambilan'),
+                'order_no' => $pick->outboundOrder->no, 'code' => $pick->cage?->cage_id ?? 'Cage tidak tersedia',
+                'customer' => $pick->cage?->customer?->nama, 'sku' => $pick->cage?->product?->kode,
+                'url' => OutboundWork::getUrl(['order' => $pick->outbound_id]), 'link_label' => 'Buka outbound',
+                'has_open_issue' => (bool) $pick->has_open_issue, 'issue' => $pick->issues->first()?->reason,
+                'claimed' => $pick->pda_device_id !== null, 'operator' => $pick->pdaUser?->name,
+                'claimed_at' => $pick->pda_claimed_at, 'waiting_since' => $pick->created_at,
+            ]);
+        $placements = (clone $putaway)->with(['inboundOrder', 'cageAsset', 'customer', 'product', 'putawayUser'])
+            ->orderByRaw('CASE WHEN putaway_claim_token IS NULL THEN 1 ELSE 0 END')
+            ->orderByRaw('COALESCE(return_pending_at, created_at)')->orderBy('id')->limit(5)->get()
+            ->map(fn (Cage $cage) => [
+                'id' => $cage->id, 'key' => 'putaway-'.$cage->id,
+                'type' => $cage->return_pending_at ? 'Pengembalian sisa' : 'Peletakan',
+                'order_no' => $cage->inboundOrder?->no ?? 'Inbound', 'code' => $cage->cage_id,
+                'customer' => $cage->customer?->nama, 'sku' => $cage->product?->kode,
+                'url' => ScanPutaway::getUrl(), 'link_label' => 'Buka peletakan',
+                'has_open_issue' => false, 'issue' => null,
+                'claimed' => $cage->putaway_claim_token !== null, 'operator' => $cage->putawayUser?->name,
+                'claimed_at' => $cage->putaway_claimed_at, 'waiting_since' => $cage->return_pending_at ?? $cage->created_at,
+            ]);
 
         return [
             'issues' => (clone $pending)->whereHas('issues', $openIssue)->count(),
-            'claimed' => (clone $pending)->whereNotNull('pda_device_id')->count(),
-            'total' => (clone $attention)->count(),
-            'tasks' => $attention->with(['outboundOrder', 'cage.cageAsset', 'pdaUser', 'issues' => fn ($query) => $query->whereNull('resolved_at')->latest('id')])
-                ->withExists(['issues as has_open_issue' => $openIssue])
-                ->orderByDesc('has_open_issue')->orderBy('pda_claimed_at')->orderBy('id')->limit(5)->get(),
+            'claimed' => (clone $pending)->whereNotNull('pda_device_id')->count() + (clone $putaway)->whereNotNull('putaway_claim_token')->count(),
+            'total' => (clone $pending)->count() + (clone $putaway)->count(),
+            'tasks' => $picks->concat($placements)->sortBy([
+                ['has_open_issue', 'desc'], ['claimed', 'desc'], ['waiting_since', 'asc'], ['key', 'asc'],
+            ])->take(5)->values(),
         ];
     }
 
@@ -119,7 +152,7 @@ class AttentionWidget extends Widget
             ->with(['customer', 'product', 'cageAsset'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(2)
+            ->limit(5)
             ->get();
 
         // Status "aktif" (masih di gudang) -- sama definisi dengan
@@ -133,7 +166,7 @@ class AttentionWidget extends Widget
             ->with(['customer', 'product', 'cageAsset'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(2)
+            ->limit(5)
             ->get();
 
         $this->nearExpiryCages = Cage::query()
@@ -143,21 +176,21 @@ class AttentionWidget extends Widget
             ->with(['customer', 'product', 'cageAsset'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(2)
+            ->limit(5)
             ->get();
 
         // Review #1 D-5: cuma status Terbit yang "piutang sungguhan"
         // (Draft belum ditagihkan, Lunas sudah dibayar) -- definisi sama
         // persis dengan InvoicingOverview/InvoicingOverviewStatsWidget.
         //
-        // Home menampilkan maksimal dua record terbaru berdasarkan waktu dibuat.
+        // Home menampilkan maksimal lima record terbaru berdasarkan waktu dibuat.
         // Nama properti dipertahankan agar binding widget tetap kompatibel.
         $this->oldestUnpaidInvoices = Invoice::query()
             ->where('status', 'terbit')
             ->with('customer')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(2)
+            ->limit(5)
             ->get();
 
         $this->totals = [

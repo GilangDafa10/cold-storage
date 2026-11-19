@@ -9,6 +9,522 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Paket commit revisi UI 19 November 2026
+
+- Atas permintaan pengguna, seluruh revisi UI sejak pagi dipaketkan bersama
+  dependensi drawer/proses Outbound, pengujian terkait, serta konfigurasi
+  runtime modal yang sudah diterapkan pengguna. Dokumen lama yang belum
+  terlacak tidak termasuk paket. Catatan “belum commit/push” pada rincian
+  historis di bawah menunjukkan kondisi saat masing-masing task selesai.
+- Pemeriksaan akhir: origin/main sama dengan HEAD sebelum commit; lint
+  28 file PHP, sintaks konfigurasi Node dan diff check lulus. Build, tes
+  terkait dan verifikasi browser per perubahan tercatat pada bagian berikut.
+
+## Preview label tanpa scrollbar dan loading unduhan — 19 November 2026
+
+- [x] Scrollbar iframe label disembunyikan tanpa mematikan scroll; ukuran
+  drawer disesuaikan tanpa ruang scrollbar cadangan. Perubahan hanya pada
+  preview browser, tidak pada hasil PDF cetak.
+- [x] Download memiliki hover dengan token selected. Saat PDF diambil,
+  ikon diganti loading-indicator Filament dan klik ganda dicegah; ikon
+  dipulihkan setelah selesai/gagal. Kesalahan unduhan ditampilkan di preview.
+  Berlaku juga pada footer Cetak Label Cage yang memakai preview bersama.
+- Validasi: tes legacy/thermal lulus (42 assertions), lint, cache Blade,
+  build dan diff check lulus. Browser 1366/390px memastikan scrollbar none
+  tetapi scrollTop dapat berubah, hover berubah warna, spinner saat request
+  ditahan, hanya satu request saat klik ganda, PDF valid dengan nama asli,
+  serta pemulihan setelah HTTP 500 simulasi. Tidak ada error JS atau perubahan
+  data. Bukti /tmp/kent-label-download-loading.json. Belum commit/push.
+
+## Drawer label, unduhan PDF dan pusat login — 19 November 2026
+
+- [x] Drawer Label mengikuti lebar kertas dari konfigurasi cetak, dengan
+  padding dan ruang scrollbar. Header/footer tetap; hanya preview bergulir.
+  Preview diperkecil mengikuti lebar layar kecil tanpa mengubah hasil PDF.
+- [x] Download label memakai tautan native tanpa wire:navigate melalui prop
+  spa-mode=false. Berlaku pada preview Data Inbound dan Cetak Label Cage.
+- [x] Kelompok judul/form login desktop berada di tengah panel kanan dengan
+  grid seimbang; padding simetris termasuk breakpoint pendek/tablet. Kartu
+  login mobile berada di tengah layar; komposisi gambar/form tetap 60:40.
+- Validasi: tes label legacy/thermal lulus (1 test, 42 assertions), lint,
+  Pint, cache Blade, build dan diff check lulus. Browser desktop 1366/1920px
+  dan mobile 390px berhasil mengunduh PDF valid tanpa meninggalkan tabel;
+  drawer tidak memiliki scroll form tambahan dan footer tetap terlihat.
+  Tidak ada error JS. Bukti /tmp/kent-label-login-fixed.json; pengecekan
+  pusat login lanjutan di /tmp/kent-login-center-check.mjs. Tidak mengubah
+  data bisnis; belum commit/push.
+
+## Tiga perapian UI Home dan Invoice — 19 November 2026
+
+- [x] Kanban Home pada layar <640px memakai satu kolom dan tinggi sesuai
+  isi, tanpa baris kosong cadangan; desktop tetap empat kolom. Kode cage/
+  invoice tidak lagi terdesak oleh kartu mobile yang sempit.
+- [x] Kolom nomor invoice diperlebar dan mengikuti lebar isi agar nomor
+  terbaca utuh; horizontal scroll tabel tetap tersedia. Tombol Home
+  “Lihat grafik” memakai warna primary Filament yang sudah tersedia.
+- Validasi: build aset, PHP lint, cache Blade dan diff check lulus. Browser
+  Home/Invoice pada 1366px, 390px dan 360px menunjukkan nomor utuh, tombol
+  hijau, kanban mobile satu kolom, tanpa overflow halaman/error JS. Bukti
+  /tmp/kent-ui-polish-20261119/three-fixes.json. Tidak mengubah transaksi
+  atau alur bisnis; belum commit/push.
+
+## Inspeksi lanjutan UI — 19 November 2026
+
+- Pemeriksaan baca-saja enam halaman back-office desktop (1366px) dan lima
+  halaman mobile (390px): tidak ditemukan overflow horizontal halaman atau
+  error JavaScript pada sampel ini. Grafik Overview tampil setelah komponen
+  lazy masuk viewport; donut tetap persegi pada kedua ukuran.
+- Kandidat revisi: nomor invoice terpotong di tabel; kanban Home mobile
+  menyisakan ruang kosong tinggi dan memecah kode referensi; tombol header
+  Home “Lihat grafik” masih putih, berbeda dari palet aksi Review 18 Nov.
+  Form Inbound/Outbound pada sampel kosong sudah tersusun sesuai breakpoint.
+  Belum mengubah kode aplikasi atau data. Bukti inspeksi di
+  /tmp/kent-ui-polish-20261119; bukan verifikasi seluruh role/interaksi.
+
+## Poin 15: indikator loading submit, status dan periode — 19 November 2026
+
+- [x] Seluruh celah yang ditemukan pada verifikasi poin 15 ditutup: Simpan
+  & Cetak Inbound memakai target save sehingga ikon menjadi spinner native.
+  Tab status Inbound/Outbound dan tab resource (termasuk Invoice) memiliki
+  satu spinner kelompok serta penguncian seluruh pilihan selama request.
+  Periode Laporan/Overview memakai target properti reportPeriod/filters.period
+  dengan indikator dan penguncian serupa. Tidak menambah teks loading.
+- [x] Spinner tab tetap terlihat pada mobile melalui sticky/end-0 dengan
+  utility Filament yang tersedia dan token canvas. Indikator tidak dipicu
+  oleh request aksi lain. Setelah respons, spinner hilang dan pilihan aktif
+  kembali. Hanya template berubah; tidak mengubah logika simpan/filter.
+- Validasi: enam tes simpan/status/laporan (126 assertions), delapan skenario
+  desktop dan tiga mobile lulus. Browser memastikan spinner, disabled semua
+  pilihan terkait, pemulihan enabled dan indikator berada dalam viewport
+  390px, tanpa error JS. Penundaan/respons simulasi hanya untuk mengamati
+  loading; transaksi server tidak diubah. Utilitas CSS terverifikasi tersedia;
+  tidak perlu build aset. Cache Blade dan diff check lulus. Bukti:
+  /tmp/kent-ui-browser-results/point15-loading-fixed.json dan loading-mobile.
+  Belum commit/push. Cakupan mengikuti celah verifikasi sebelumnya; bukan
+  klaim pengujian seluruh perangkat/jaringan maupun Forklift fisik.
+
+## Verifikasi poin 15 Review WMS — 19 November 2026
+
+- [x] Pemeriksaan browser pada 28 rute UI Master/Home/transaksi/Invoice/
+  delapan Laporan/Pengaturan/peta. Sampel pembukaan form Master 461–1542ms,
+  Edit Outbound 1587ms, preview Label 2080ms pada loopback; bukan SLA atau
+  pengukuran jaringan pengguna. Lima tes submit/validasi SQLite lulus
+  (53 assertions); browser memblokir SQL tulis dan tidak mengubah transaksi.
+- Temuan awal, sudah diperbaiki pada catatan implementasi di atas:
+  Simpan & Cetak Inbound terkunci tanpa spinner;
+  tab status Inbound/Outbound terkunci tanpa indikator; tab status Invoice
+  dan periode Laporan/Overview tetap dapat diklik tanpa indikator tunggu baru.
+  Dibuktikan melalui request ditahan/respons simulasi, terpisah dari timing
+  klik normal. Simpan Outbound dan submit form User menampilkan spinner serta
+  disabled dengan benar. Perbaikan aplikasi belum dilakukan pada task verifikasi.
+- Harness awal untuk ekspor CSV langsung, metadata upload Pengaturan dan
+  selector tab Invoice diperbaiki/diulang; bukan kegagalan aplikasi.
+  Bukti /tmp/kent-ui-browser-results/point15-summary.json dan loading-final.
+  Browser Forklift/perangkat fisik tidak termasuk cakupan runtime ini.
+  Diff check lulus; belum commit/push.
+
+## Koreksi Inbound: warna disabled dipertahankan — 19 November 2026
+
+- [x] Disabled mempertahankan warna latar/teks asli tombol, dengan opacity
+  60% dan cursor not-allowed. Hover aktif tetap; disabled tidak berubah
+  warna saat hover. Build, pemeriksaan CSS terkompilasi dan diff lulus;
+  hanya aset CSS admin diperbarui. Belum commit/push.
+
+## Koreksi Inbound: hover dan cursor disabled — 19 November 2026
+
+- [x] Tombol aktif pada baris Koreksi memiliki hover sesuai warna fungsi;
+  hijau menjadi lebih muda, tombol Kembali memakai token selected.
+  Tombol disabled memakai cursor not-allowed, pointer-events auto agar
+  cursor terlihat, dan tampilan muted yang tetap saat hover. Atribut
+  disabled native tetap mencegah klik. CSS dibatasi pada baris Koreksi.
+- Build dan diff check lulus; CSS admin saja diterbitkan. Browser hanya-baca
+  memverifikasi hover Ubah/Kembali, cursor dan warna tetap pada Lepaskan
+  kunci/Hapus yang disabled, serta tanpa error JS. Bukti:
+  /tmp/kent-ui-browser-results/correction-hover.json. Belum commit/push.
+
+## Koreksi Inbound: semua aksi memakai teks — 19 November 2026
+
+- [x] Ubah dan Hapus Cage kini tombol teks native Filament tanpa ikon dan
+  tooltip, mengikuti Lepaskan kunci peletakan. Class ikon berlebar tetap
+  dilepas. Tombol navigasi menjadi Kembali ke Daftar tanpa ikon; tujuan
+  seluruh transaksi tetap. Hak akses dan konfirmasi tidak berubah.
+- Validasi: tes render/alur Koreksi terkait, sintaks PHP dan kompilasi Blade
+  lulus. Tidak mengubah CSS atau memerlukan build aset. Belum commit/push.
+
+## Koreksi Inbound: teks untuk pelepasan kunci — 19 November 2026
+
+- [x] Sesuai koreksi pengguna, Lepaskan kunci peletakan memakai tombol teks
+  native Filament tanpa ikon kunci dan tanpa tooltip. Class ikon berlebar
+  tetap dilepas agar tombol mengikuti panjang teks. Guard/service tetap.
+- Validasi sintaks PHP dan satu tes render/alur Koreksi lulus; tidak perlu
+  perubahan CSS/build. Belum commit/push.
+
+## Koreksi Inbound: tombol dan navigasi kembali — 19 November 2026
+
+- [x] Diselesaikan setelah penundaan pengguna: Ubah, Lepaskan kunci peletakan
+  dan Hapus memakai ikon native Filament dengan tooltip/label aksesibel.
+  Pola aksi bersama diperluas ke baris Koreksi; warna fungsi, hover, loading
+  dan disabled memakai token yang sama dengan tabel. Guard/service tetap.
+- [x] Data siklus ini diganti Kembali ke Daftar Transaksi dengan ikon panah
+  kiri dan tujuan InboundData tanpa parameter cage/order. Tautan data siklus
+  dari konteks lain tetap tersedia untuk penelusuran satu siklus.
+- Validasi: lima tes koreksi/hapus (156 assertions), Pint, build CSS admin
+  dan kompilasi Blade lulus. Enam pemeriksaan Chromium desktop/mobile lulus:
+  ikon edit membuka drawer, kembali menampilkan banyak transaksi, tanpa
+  overflow horizontal dan tanpa error JS/HTTP. Browser menggunakan wrapper
+  hanya-baca; tidak mengubah transaksi. Bukti /tmp/kent-ui-browser-results/
+  correction-actions.json serta PNG. Belum commit/push.
+
+## Proses Outbound dalam drawer Daftar Transaksi — 19 November 2026
+
+- [x] Poin 11 Review WMS: ikon pensil tetap membuka Edit drawer; tombol
+  Proses tugas beralih dalam drawer yang sama ke ringkasan, Tugas Forklift
+  dan Surat Jalan. Edit order kembali ke form tanpa kehilangan isian yang
+  belum disimpan. Menutup drawer mempertahankan pencarian/filter tabel.
+  Pembuatan order baru dan panel tugas pada tab Proses tetap tersedia.
+- [x] Aksi tugas memakai trait bersama dengan OutboundWork: timbang sebagian,
+  label sisa, konfirmasi muat, penanganan kendala dan pelepasan kunci PDA
+  tetap melalui service/validasi existing. Aksi bertingkat kembali ke drawer
+  tugas; pick dibatasi pada order aktif. Mode proses tidak menerima submit
+  form edit tersembunyi. Tombol footer memiliki key DOM berbeda agar state
+  loading Alpine tidak terbawa saat berganti mode.
+- Validasi: 78 tes dispatch/label/admin/edit guard (470 assertions) dan satu
+  tes tabel/query (59 assertions) lulus pada SQLite terisolasi. Lima tes
+  alih-mode/simpan/timbang/pembatasan diulang setelah perubahan key dan lulus.
+  Sembilan pemeriksaan Chromium desktop 1440×1000 dan mobile 390×844 lulus,
+  tanpa error JS/HTTP; drawer mobile gap 8px dan tanpa overflow horizontal.
+  Browser memakai wrapper hanya-baca; transaksi server tidak diubah.
+  Bukti: /tmp/kent-ui-browser-results/outbound-process.json serta PNG desktop
+  dan mobile. Pint, diff check dan kompilasi Blade lulus. Belum commit/push.
+
+## Verifikasi UI dengan Chromium terpisah — 19 November 2026
+
+- [x] Atas permintaan pengguna, Chromium 159 headless disiapkan di /tmp
+  memakai playwright-core dan library sementara yang sudah tersedia.
+  Server uji hanya bind loopback, memakai identitas Supervisor existing
+  tanpa mengubah password; SQL tulis/action simpan-hapus diblokir, sesi di
+  /tmp, middleware pencatatan kehadiran dilewati hanya pada wrapper uji.
+  Alur login asli tidak termasuk pengujian ini. Kode aplikasi tidak diubah.
+- [x] 25 pemeriksaan browser selesai/lulus: warna/spinner per tombol dan
+  baris untuk Edit Pelanggan, Tinjau Saran, Edit Outbound, Label Inbound dan
+  Detail Cage Invoice. Tombol lain mempertahankan warna/opacity/status.
+  Drawer Outbound pada viewport 1440×1000 dan 390×844 serta Label desktop
+  memiliki gap 16/8px, rounded dan header/footer tetap saat isi discroll.
+- Klik normal masing-masing tiga sampel: tambah pelanggan 1211–1580ms,
+  tinjauan pelanggan 1029–1169ms, Edit Outbound 2027–2271ms. Termasuk proses
+  browser di server lokal, tidak mewakili jaringan/perangkat pengguna.
+  Pengamatan spinner memakai penundaan request khusus, terpisah dari
+  pengukuran waktu normal tersebut. Edit Outbound tetap paling lambat.
+- Percobaan harness awal diperbaiki untuk pemuatan aset, action lazy-load,
+  selector dan waktu capture Label; skenario yang tersisa dijalankan ulang.
+  Hasil/screenshot: /tmp/kent-ui-browser-results/summary.json dan PNG dalam
+  direktori yang sama. Server uji sudah dihentikan; runtime browser tetap
+  di /tmp/kent-ui-browser-runtime, dengan LD_LIBRARY_PATH ke
+  /tmp/kent-hover-browser/libs/usr/lib/x86_64-linux-gnu. Belum commit/push.
+
+## Tombol tabel mempertahankan warna saat loading — 19 November 2026
+
+- [x] Aksi native KentTable memakai target lengkap action + parameter baris;
+  request baris lain tidak lagi memakai target handler umum. Class loading
+  bersama mempertahankan warna fungsi dan opacity sambil menonaktifkan klik
+  ganda. Disabled permanen tetap memakai gaya nonaktif.
+- [x] Pola yang sama diterapkan pada aksi Invoice, ikon Label/Edit pada tabel
+  Inbound/Outbound, dan rincian pratinjau tagihan. Spinner tetap native dan
+  memiliki target yang sama dengan tombol/baris yang diklik.
+- Validasi: 10 tes terkait lulus (179 assertions), termasuk target unik dua
+  customer, target spinner Outbound/Invoice dan keadaan tabel setelah detail
+  ditutup. Render centang pelanggan server diverifikasi baca-saja. Pint,
+  build, cache Blade dan diff lulus; CSS publik HTTP 200 identik hasil build.
+  Aset lama dipertahankan; belum verifikasi visual browser langsung. Tidak
+  mengubah transaksi; belum commit/push.
+
+## Optimasi pembukaan drawer Edit Outbound — 19 November 2026
+
+- [x] Resolver order pada OutboundData memakai ulang record per ID baris
+  selama satu action/request. Kondisi disabled/helper form Outbound berbagi
+  satu pemeriksaan confirmed picks dalam schema request tersebut. Tidak
+  memakai cache lintas-request; service simpan dan guard model tetap segar.
+- Profil baca-saja: 14 lookup proyeksi + 14 lookup order + 22 pemeriksaan
+  confirmed picks berkurang menjadi masing-masing satu; total 58 → 11 query
+  (turun 81%). Tiga sampel pembukaan CLI Livewire setelah perubahan:
+  1241/963/1393ms, dibanding 1085/1678/1610ms sebelumnya. Waktu SQL sesudah
+  22–55ms. Angka ini tidak mencakup jaringan/render browser pengguna.
+- Validasi: 28 tes guard/edit/navigasi lulus (175 assertions), termasuk
+  anggaran lookup, pergantian order, refresh field terkunci setelah konfirmasi
+  operator dan penolakan perubahan dari form usang. Sintaks PHP, Pint dan
+  diff check lulus. PHP saja, tanpa build/restart; tidak mengubah transaksi
+  server. Belum commit/push.
+
+## Verifikasi poin UI yang masih sebagian — 19 November 2026
+
+- Lima tes terarah modal tambah pelanggan/cache opsi, tinjauan kecepatan
+  termasuk saran usang, edit Outbound dan Detail Cage Invoice lulus
+  (92 assertions), memakai SQLite in-memory.
+- Pengukuran baca-saja pembukaan modal Livewire pada data server, masing-
+  masing tiga kali: tambah pelanggan 550–622ms/18 query; centang tinjauan
+  pelanggan 296–356ms/10 query; Edit Outbound 1085–1678ms/58 query.
+  Edit Outbound paling berat pada sampel ini. Ini pengukuran CLI request
+  Livewire, bukan waktu klik/browser atau bukti seluruh tombol sudah cepat.
+- Spinner pelanggan/centang mempunyai target action pada SVG; tidak ada
+  wire:target kosong pada tombol tersebut (Livewire menginferensi handler).
+  Edit Outbound mempunyai target klik lengkap; tes Invoice memastikan ikon
+  tidak berubah bersama setelah Detail Cage dibuka.
+- Poin 11: edit terisi melalui drawer tanpa redirect/filter hilang sudah
+  lolos; tombol Proses tugas tetap berupa tautan menuju tab Proses.
+  Poin 6/15/19 tetap sebagian sampai latensi browser dikonfirmasi; tidak
+  tersedia browser otomatis pada lingkungan ini. Tidak mengubah kode
+  aplikasi/data transaksi; belum commit/push.
+
+## Semua drawer mengambang mengikuti viewport — 19 November 2026
+
+- [x] Sesuai klarifikasi pengguna, seluruh drawer memakai container rata
+  kanan, gap atas/bawah/kanan 16px desktop atau 8px mobile dan sudut rounded
+  dari token bersama. Tinggi viewport dikurangi gap; header/footer tetap,
+  hanya isi yang discroll. Lebar khusus tiap drawer tetap dipertahankan.
+  Override layar penuh pada Detail Cage/peta dihapus; ketentuan ini
+  menggantikan geometri tanpa margin pada catatan poin 9/16 sebelumnya.
+- Validasi: build Vite dan diff check lulus. CSS admin/peta publik HTTP 200
+  dan identik hasil build; aset lama dipertahankan. Belum verifikasi visual
+  browser langsung. Tidak mengubah transaksi; belum commit/push.
+
+## Koreksi UI drawer kanan dan klik ikon — 19 November 2026
+
+- [x] Poin 9/16: container drawer detail memakai flex rata kanan,
+  menggantikan grid modal yang memusatkan window saat margin dihapus.
+  Tinggi tetap 100dvh, isi flex/min-height 0 dan scroll internal; header/
+  footer tidak ikut menyusut. Berlaku pada Detail Cage peta dan drawer
+  bersama yang dibuka dari Invoice.
+- [x] Poin 11: memperbaiki atribut klik ikon pensil Outbound. Direktif
+  @js di atribut komponen sebelumnya tersisa literal pada HTML browser;
+  ID baris kini dirender lengkap dan dapat menjalankan mountAction.
+- [x] Ikon Invoice memiliki target loading spesifik action/baris,
+  termasuk hapus kustom. Target kosong sebelumnya menonaktifkan semua
+  ikon pada setiap request sehingga warnanya ikut memucat. Target
+  di-escape satu kali; class/status ikon tetap sesudah klik Detail Cage.
+- Validasi: dua tes navigasi dengan inspeksi atribut DOM hasil render
+  lulus (63 assertions), 15 tes Rincian Tagihan (121 assertions) lulus.
+  Build, Pint dan diff lulus; CSS admin publik 200 dan identik hasil
+  build, aset lama dipertahankan. Browser visual belum tersedia untuk
+  verifikasi langsung; tidak mengubah transaksi. Belum commit/push.
+
+## Review client 18 Nov: sisa revisi UI — 19 November 2026
+
+- [x] Poin 9/16: drawer detail record dan Detail Cage di peta setinggi
+  viewport, tanpa margin mengambang; header tetap dan isi dapat discroll.
+  Detail cage dari Rincian Tagihan (termasuk kartu baris) membuka drawer
+  bersama di Invoice, tanpa navigasi Warehouse atau reset tabel/pilihan invoice.
+- [x] Poin 10/11: Simpan Outbound membuka ringkasan order/customer/SKU,
+  tujuan/kendaraan dan langkah berikutnya. Edit pada tabel Data Outbound
+  membuka drawer terisi dengan form/service dan guard transaksi existing;
+  filter tetap setelah tutup. Tautan Proses tugas di drawer mempertahankan
+  akses menuju penanganan order pada halaman Proses yang sama seperti semula.
+- [x] Poin 13/17/20: header Invoice memakai Draft Bulanan (kuning),
+  Terbitkan Draft dan Ekspor e-Faktur. Ekspor rincian hijau di kiri Print.
+  Gaya header memakai tiga warna hijau/kuning/cokelat melalui token bersama,
+  termasuk aksi header master yang sebelumnya putih/biru.
+- [x] Poin 14: action native memakai X sebagai penutup tunggal, dengan
+  Cancel dipertahankan jika X sengaja dinonaktifkan. Footer dokumen tidak
+  lagi menggandakan Kembali; penutup manual Gate, peta, pick list, tabel,
+  konfirmasi hapus baris dan peta Forklift disesuaikan. Form yang ditutup
+  tetap dibatalkan oleh mekanisme native, bukan disimpan.
+- [x] Poin 18: aksi native tabel serta aksi manual Inbound/Outbound/stok/
+  dokumen memakai ikon, label aksesibel dan tooltip; ukuran/warna fungsi
+  disatukan melalui pola CSS/token bersama, dengan target sentuh 44px.
+- [~] Poin 15/19: spinner native dipertahankan, CSS yang menyembunyikan
+  spinner baris tagihan dihapus; hapus baris kustom menampilkan spinner
+  saat menunggu. Perbaikan runtime/cache sebelumnya tetap berlaku. Waktu
+  modal pada browser pengguna masih perlu konfirmasi; tidak diklaim selesai
+  hanya berdasarkan render server atau pengujian otomatis.
+- Awalnya ditunda sesuai pengguna: penataan baris tombol Koreksi dan
+  penggantian tujuan/label Data siklus ini. Sudah diselesaikan pada catatan
+  Koreksi Inbound 19 November di bagian atas setelah pengguna melanjutkan.
+- Validasi: 44 tes Outbound/Rincian/RecordDrawer (307 assertions), 54 tes
+  kompatibilitas modal/master/dokumen/guard edit (344 assertions), lima tes
+  navigasi/ringkasan terkait (116 assertions), serta sembilan tes Node peta
+  lulus. Render server dicek baca-saja dengan pelindung SQL; CSS publik 200
+  dan identik hasil build. Pint, sintaks JS, cache Blade, build/diff lulus.
+  Graph admin/peta/PDA diterbitkan atomik; aset lama dipertahankan untuk
+  cache offline. Belum uji visual browser; belum commit/push.
+
+## Inbound: data lengkap pada halaman Koreksi — 19 November 2026
+
+- [x] Form Koreksi memuat customer, SKU, cage/palet, berat kotor/tare/netto,
+  jumlah dus awal, tarif, lot, kedaluwarsa, kondisi dan lokasi sebagai referensi
+  baca-saja. Barcode memakai identitas penerimaan yang sudah ada; berat/dus
+  awal tetap tampil sesudah pengambilan sebagian. Palet tanpa tag tetap
+  menampilkan kode yang sudah terbit. Lokasi historis tetap terlihat meski
+  kini diblokir, tanpa kontrol pemilihan tujuan baru.
+- [x] Koreksi tetap melalui drawer Ubah dan memperbarui form/preview setelah
+  disimpan. Submit penerimaan baru ditolak pada mode Koreksi, draft penerimaan
+  lain dipertahankan, dan tombol Penerimaan baru mengosongkan data cage.
+- Validasi: tujuh tes terkait lulus (181 assertions), termasuk guard submit,
+  stok tetap, refresh koreksi, identitas palet dan alur penerimaan baru/peletakan.
+  Render satu cage server diverifikasi baca-saja dengan pelindung SQL; form
+  terisi/terkunci dan barcode tersedia. Pint, cache Blade dan diff lulus.
+  Belum uji visual browser; belum commit/push. Tanpa perubahan CSS/aset.
+
+## Inbound: Koreksi dan preview Label memakai drawer — 19 November 2026
+
+- [x] Sesuai preferensi terbaru pengguna, hanya Koreksi di Proses dan preview
+  Label di Data Inbound memakai drawer kanan, menggantikan popup pada catatan
+  sebelumnya. Header/footer sticky dan area isi mengikuti gaya drawer bersama.
+  Form terisi otomatis, alasan/guard koreksi, Print/Download dan filter tabel
+  dipertahankan; modal/form/detail lain tidak diubah. Tanpa CSS/aset baru.
+- Validasi: dua tes terkait lulus (51 assertions), lint PHP dan diff lulus.
+  Belum uji visual browser dan belum commit/push.
+
+## Review client 18 Nov: Koreksi dan preview Label Inbound — 19 November 2026
+
+- [x] Poin 7: Koreksi pada baris Inbound selesai mengarah ke tab Proses
+  dengan action Filament yang otomatis membuka form koreksi terisi, tanpa
+  klik Ubah kedua kali. Form popup memakai action/service yang sama untuk
+  lot, expiry, kondisi stok dan alasan wajib; guard/revision/audit dipertahankan.
+  Lanjut untuk penerimaan belum selesai tetap mengikuti alur sebelumnya.
+- [x] Poin 8: Label di Data Inbound membuka modal berisi iframe preview,
+  tombol Print dan Download, dengan satu penutup X. Endpoint label thermal
+  maupun label aset lama dipakai sesuai jenis transaksi sebelumnya. Filter
+  tabel tetap setelah modal ditutup. View preview bersama menerima URL iframe
+  sebagai alternatif srcdoc; pemanggil lama tetap kompatibel. Tanpa CSS baru.
+- Validasi: tiga tes navigasi/koreksi/preview-download (61 assertions) dan
+  satu tes preview CageResource lama (12 assertions) lulus. Mencakup data awal,
+  alasan wajib, stok tetap, dua format label/PDF dan filter setelah tutup.
+  Modal dari database server diverifikasi baca-saja memuat cage yang tepat.
+  Pint, lint, diff dan cache Blade lulus. Belum uji cetak fisik/browser dan
+  belum commit/push.
+
+## Inbound: konsistensi tombol tambah dan SKU sementara — 19 November 2026
+
+- [x] + Customer dan + SKU memakai class bersama `wms-intake-create-master`:
+  bentuk bulat, background hijau, ikon terang dan hover yang sama, melalui
+  token existing. SKU belum diketahui menggunakan tombol Filament, background
+  panel dan border seperti tombol + SKU sebelumnya; teks tetap hijau tanpa
+  underline atau perubahan warna saat hover. Fungsi/otorisasi tetap.
+- Validasi: lint PHP, diff, build dan render baca-saja dengan field customer/
+  produk terisi lulus; dua tombol + mempunyai class sama dan SKU sementara
+  berupa button aktif. Graph aset terkait diterbitkan, CSS publik HTTP 200
+  sesuai hasil build, aset lama dipertahankan. Belum uji visual browser dan
+  belum commit/push.
+
+## Review client 18 Nov: keterangan dan pemilihan lokasi Inbound — 19 November 2026
+
+- [x] Poin 4: helper BM-KG, perkiraan cage, palet tanpa tag, tare dan jumlah
+  dus dipersingkat hanya pada form Inbound. Informasi penting tentang waktu
+  pembuatan kode, dua label, satu perkiraan per SKU/kedatangan, lantai bawaan
+  serta stok berbasis kg tetap ada; aturan validasi tidak diubah.
+- [x] Poin 5: petak dikelompokkan menjadi section Filament yang dapat dibuka
+  dan ditutup per blok/rak (juga kelompok baris-kolom lama), tertutup awal.
+  Heading memuat jumlah petak dan kode terpilih; grid/status kapasitas tetap.
+  Dropdown Ubah lokasi tujuan, Format dan Kamar dipertahankan; key accordion
+  dibedakan per format/kamar/kelompok. Menggunakan komponen Filament dan grid/
+  gap-3 yang sudah tersedia pada tema, tanpa CSS/JS atau build aset baru.
+- Validasi: lima tes InboundWork terkait selector, draft, petak dan level rak
+  lulus (77 assertions). Render baca-saja Kamar 2 memastikan sembilan blok
+  tertutup awal serta dropdown utama tetap ada. Lint, diff dan cache Blade
+  lulus. Belum uji visual browser dan belum commit/push.
+
+## Koreksi cakupan card Tugas Forklift — 19 November 2026
+
+- [x] Card kini mencakup tugas belum selesai meskipun belum diambil:
+  peletakan PENDING, pengembalian sisa PARTIAL, serta pengambilan/pemuatan
+  outbound Proses yang belum keluar. Tugas terkendala diprioritaskan, lalu
+  dikunci operator, kemudian yang paling lama menunggu; maksimal lima baris
+  gabungan. Ringkasan total/kunci mencakup inbound dan outbound, identitas
+  baris dibedakan agar ID cage dan pick yang sama tidak berbenturan.
+- [x] Jenis pekerjaan, status Belum diambil/Dikunci/Kendala, customer/SKU
+  dan operator ditampilkan. Panah kanan atas menyediakan tujuan Peletakan &
+  pengembalian serta Pengambilan & pemuatan menggunakan dropdown Filament.
+  Tugas selesai hilang dari daftar; kasus kendala dock yang sudah ditimbang
+  tetap tercakup. Tidak mengubah kunci, scan, stok atau transaksi.
+- Validasi: empat tes ringkasan (30 assertions) dan 12 AttentionWidget
+  (56 assertions) lulus; batas gabungan, prioritas, kunci peletakan, tugas
+  selesai/draft dan pembacaan tanpa perubahan stok tercakup. Render baca-saja
+  database server menampilkan empat tugas nyata: satu Peletakan, satu
+  Pengambilan dan dua Pemuatan. Tidak perlu data contoh baru. Pint, diff dan
+  kompilasi/cache Blade lulus; belum commit/push.
+
+## Review client 18 Nov: batas daftar Home — 19 November 2026
+
+- [x] Poin 2: Tugas Forklift tetap maksimal lima baris; panah native
+  Filament di kanan atas membuka daftar Outbound pada tab Proses. Setiap
+  baris tetap membuka order terkait. Data server saat diperiksa: nol tugas
+  terkendala/dikunci; pengguna memilih mengisi contoh sendiri melalui UI.
+- [x] Poin 3: Stok Expired, Hold/Damaged, Mendekati Expiry dan Invoice
+  Belum Lunas menampilkan maksimal lima card terbaru (sebelumnya dua).
+  Total kategori dan tautan View More tetap mengikuti seluruh data.
+- Validasi: 12 tes AttentionWidget lulus (56 assertions), termasuk enam/tujuh
+  data untuk batas lima dan total sebenarnya. Lint PHP, diff dan kompilasi
+  Blade lulus. Tanpa CSS baru atau penambahan data server; belum commit/push.
+
+## Review client 18 Nov: judul halaman dan urutan Laporan — 19 November 2026
+
+- [x] Poin 1: breadcrumb dinonaktifkan melalui konfigurasi panel Filament.
+  Breadcrumb manual pada header bersama dan Home dihapus, sehingga judul
+  halaman tidak lagi didahului Home/menu/nama halaman. Subjudul dan aksi
+  halaman dipertahankan.
+- [x] Poin 12: Overview menjadi tab pertama sebelum Stock by Location pada
+  komponen tab Laporan bersama. URL dan status tab aktif tetap sama.
+- Validasi: satu tes layout yang relevan lulus (7 assertions), hasil render
+  delapan tab dan status aktif Overview diperiksa; breadcrumb panel nonaktif
+  dan tidak ada pemanggilan breadcrumb tersisa pada view aplikasi. Lint PHP,
+  diff dan kompilasi/cache Blade lulus. Tanpa perubahan CSS/data transaksi;
+  belum commit/push.
+
+## Koreksi loading dan pemeriksaan runtime modal — 19 November 2026
+
+- [x] Sesuai koreksi pengguna, teks/indikator terpisah Memproses formulir
+  dan Memproses tindakan pelanggan dihapus; spinner bawaan tombol tetap.
+  Pola CSS tambahannya dihapus dan aset terkait diterbitkan. Menggantikan
+  catatan indikator teks pada bagian sebelumnya. Blade dikompilasi ulang.
+- [~] Pengguna mengonfirmasi spinner langsung tampil, tetapi modal lambat.
+  Runtime aktif intern masih satu proses `php artisan serve` pada 8020;
+  konfigurasi PHP CLI default mematikan OPcache. Empat GET login paralel
+  pada runtime aktif terukur 179/322/449/577 ms (total 583 ms), menunjukkan
+  permintaan berurutan; ini belum membuktikan seluruh jeda browser client.
+  Browser lokal tidak tersedia, tidak memasang dependensi baru.
+- [x] Konfigurasi `deploy/pm2/coldstorage-intern.config.cjs` siap untuk
+  proses web yang sama: empat worker PHP dengan OPcache dan validasi
+  timestamp, prefix/document root tetap, tanpa mengganti nginx/queue.
+  Diuji pada port loopback terpisah: seluruh GET HTTP 200, empat permintaan
+  total 458 ms; proses uji dihentikan. Sintaks Node, build/diff lulus.
+- [x] Runtime diterapkan oleh pengguna melalui daftar ulang hanya proses
+  PM2 cold-storage milik faisal (ID baru 9). Restart sebelumnya mempertahankan
+  direktori/router lama dan menimbulkan HTTP 500. Wrapper
+  `deploy/php/intern-router.php` menetapkan public/ pada setiap request dan
+  mengembalikan hasil router Laravel, termasuk false untuk aset. Terverifikasi
+  proses aktif memakai wrapper baru, empat worker dan argumen OPcache.
+  Login lokal/publik HTTP 200 dengan form login; CSS admin dan JS Inbound
+  publik HTTP 200 serta isinya identik file hasil build. Lint/diff lulus;
+  proses uji sementara dihentikan. Sesi gilang tidak memiliki akses sudo
+  faisal tanpa password; pengguna telah mengonfirmasi menjalankan pm2 save.
+- [~] Waktu pembukaan modal pada browser pengguna masih perlu diuji ulang;
+  pemulihan HTTP tidak membuktikan perbaikan latensi modal end-to-end.
+  Belum commit/push.
+
+## Review client 18 Nov: respons tombol pelanggan — 19 November 2026
+
+- [x] Tambah pelanggan Inbound: pengambilan customer dan tarif storage
+  dipakai ulang selama satu request pembuatan schema Filament. ID kosong
+  tidak di-query; cache dibedakan per customer dan diperbarui pada request
+  berikutnya. Field tarif helper bersama memakai koleksi yang sama.
+  Tombol + pelanggan hijau dengan token bersama; pembukaan/penyimpanan
+  form memberi indikator proses tanpa delay.
+- [x] Tombol centang pada screenshot dipastikan Tinjau saran kecepatan
+  keluar di Master Pelanggan. Modal menggunakan saran tersimpan, bukan
+  menghitung seluruh riwayat ulang. Pembukaan/penyimpanan aksi pelanggan
+  kini memberi indikator proses langsung. Keputusan Supervisor, penolakan
+  saran usang dan hak akses tetap melalui validasi server yang sama.
+- Pengukuran baca-saja pada server: skenario membuka modal tambah pelanggan
+  turun 81 → 15 query, sekitar 818 → 350 ms; angka ini pengukuran CLI
+  Livewire, bukan waktu browser/jaringan. Modal centang sekitar 426–609 ms;
+  kelambatan end-to-end pada browser client belum direproduksi.
+- Validasi: 42 tes InboundWork/CustomerOutboundSpeedReview/MasterCreationPermission
+  lulus (382 assertions), ditambah satu tes regresi cache (12 assertions)
+  untuk anggaran query, pergantian customer serta perubahan tarif antar request.
+  Pint, lint PHP, diff dan build lulus; pola loading berbasis token dipakai
+  ulang karena utility tambahan tidak tersedia di CSS panel. Aset terkait
+  diterbitkan dan cache Blade diperbarui. Tidak menambah data server;
+  belum uji visual browser dan belum commit/push.
+
 ## Forklift: klasifikasi notifikasi — 18 November 2026
 
 - [x] Toast sementara: sukses 4 detik/error 6 detik, dapat ditutup;

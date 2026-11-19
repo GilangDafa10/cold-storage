@@ -22,11 +22,17 @@
                 :icon="$tab->getIcon()"
                 :icon-position="$tab->getIconPosition()"
                 :wire:click="'$set(\'activeTab\', ' . (filled($tabKey) ? ('\'' . $tabKey . '\'') : 'null') . ')'"
+                wire:loading.attr="disabled"
+                wire:target="activeTab"
                 :attributes="$tab->getExtraAttributeBag()"
             >
                 {{ $tab->getLabel() ?? $this->generateTabLabel($tabKey) }}
             </x-filament::tabs.item>
         @endforeach
+
+        <span wire:loading.flex wire:target="activeTab" class="items-center sticky end-0 z-10 shrink-0 px-2" style="background:var(--wms-canvas)" role="status" aria-label="Memuat status data">
+            <x-filament::loading-indicator class="h-4 w-4" />
+        </span>
 
         {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::RESOURCE_TABS_END, scopes: $renderHookScopes) }}
         {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABS_END, scopes: $renderHookScopes) }}

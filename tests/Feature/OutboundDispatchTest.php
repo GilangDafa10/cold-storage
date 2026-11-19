@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -14,10 +15,12 @@ use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\OperationalDataQuery;
 use App\Services\OutboundDispatchService;
 use App\Services\PdaPickService;
 use App\Services\PickOverrideService;
 use App\Services\StockReservationService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -101,8 +104,70 @@ class OutboundDispatchTest extends TestCase
         Livewire::test(OutboundWork::class)->fillForm($this->data(5))->call('save')->assertHasNoFormErrors()
             ->assertSet('orderId', OutboundOrder::sole()->id)->assertSee('Tugas Forklift')->assertSee('D-0001')
             ->assertSee('1 tugas tersedia di Forklift')->assertSeeHtml('data-testid="outbound-save-success"')
+            ->assertActionMounted('savedOrder')->assertSee('PT Dispatch')->assertSee('Jakarta')->assertSee('B 1234 QA')
             ->call('newOrder')->assertSet('saveMessage', null)->assertDontSeeHtml('data-testid="outbound-save-success"');
         $this->assertSame(5, Pick::sole()->dus_rencana);
+    }
+
+    public function test_data_drawer_switches_between_edit_and_tasks_without_losing_unsaved_input_or_filters(): void
+    {
+        $order = app(OutboundDispatchService::class)->save(null, $this->data(5), $this->admin, (string) Str::uuid());
+        $row = OperationalDataQuery::outbound()->where('order_id', $order->id)->firstOrFail();
+        $page = Livewire::test(OutboundData::class)->filterTable('customer_id', $this->customer->id)
+            ->set('tableSearch', $order->no)
+            ->mountAction('editDataOrder', ['row' => $row->id])
+            ->set('mountedActionsData.0.tujuan', 'Bandung belum disimpan')
+            ->call('toggleOutboundTasks')->assertSet('showOrderTasks', true)
+            ->assertSee('Proses outbound')->assertSee('Tugas Forklift')->assertSee('D-0001')
+            ->assertSee('Edit order')->assertSeeHtml('data-testid="outbound-process-drawer"')->assertNoRedirect()
+            ->call('$refresh')->assertSet('mountedActionsData.0.tujuan', 'Bandung belum disimpan');
+        $this->assertNull($page->instance()->getMountedAction()->getModalSubmitAction());
+        $page->call('toggleOutboundTasks')->assertSet('showOrderTasks', false)
+            ->assertActionDataSet(['tujuan' => 'Bandung belum disimpan'])->assertNoRedirect()
+            ->unmountAction()->assertSet('tableSearch', $order->no)
+            ->assertSet('tableFilters.customer_id.value', $this->customer->id);
+        $this->assertSame('Jakarta', $order->fresh()->tujuan);
+        $this->assertSame(10, $this->cage->fresh()->jumlah_dus_sisa);
+    }
+
+    public function test_data_drawer_saves_order_details_after_switching_back_from_tasks(): void
+    {
+        $order = app(OutboundDispatchService::class)->save(null, $this->data(5), $this->admin, (string) Str::uuid());
+        $row = OperationalDataQuery::outbound()->where('order_id', $order->id)->firstOrFail();
+        Livewire::test(OutboundData::class)->mountAction('editDataOrder', ['row' => $row->id])
+            ->set('mountedActionsData.0.tujuan', 'Bandung')
+            ->call('toggleOutboundTasks')->call('toggleOutboundTasks')
+            ->call('callMountedAction')->assertHasNoFormErrors()->assertNoRedirect();
+        $this->assertSame('Bandung', $order->fresh()->tujuan);
+        $this->assertSame(5, $order->picks()->sole()->dus_rencana);
+        $this->assertSame(10, $this->cage->fresh()->jumlah_dus_sisa);
+    }
+
+    public function test_process_mode_cannot_submit_the_hidden_edit_form(): void
+    {
+        $order = app(OutboundDispatchService::class)->save(null, $this->data(5), $this->admin, (string) Str::uuid());
+        $row = OperationalDataQuery::outbound()->where('order_id', $order->id)->firstOrFail();
+        Livewire::test(OutboundData::class)->mountAction('editDataOrder', ['row' => $row->id])
+            ->call('toggleOutboundTasks')->call('callMountedAction')->assertForbidden();
+        $this->assertSame('Jakarta', $order->fresh()->tujuan);
+        $this->assertSame(1, $order->picks()->count());
+    }
+
+    public function test_process_drawer_cannot_open_a_task_from_another_order(): void
+    {
+        $service = app(OutboundDispatchService::class);
+        $order = $service->save(null, $this->data(5), $this->admin, (string) Str::uuid());
+        $other = $service->save(null, $this->data(3), $this->admin, (string) Str::uuid());
+        $row = OperationalDataQuery::outbound()->where('order_id', $order->id)->firstOrFail();
+        $page = Livewire::test(OutboundData::class)->mountAction('editDataOrder', ['row' => $row->id])
+            ->call('toggleOutboundTasks');
+        try {
+            $page->call('mountAction', 'weighPartial', ['pick' => $other->picks()->sole()->id]);
+            $this->fail('Task from another order was accepted');
+        } catch (ModelNotFoundException $exception) {
+            $this->assertSame(Pick::class, $exception->getModel());
+        }
+        $this->assertSame(10, $this->cage->fresh()->jumlah_dus_sisa);
     }
 
     public function test_primary_sku_selector_updates_the_real_request_line_and_saves_without_duplicate_fields(): void

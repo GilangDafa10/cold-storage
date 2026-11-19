@@ -143,4 +143,55 @@ class HomeReportsRevisionTest extends StockAuditTestCase
         $this->assertSame(1, $attention['issues']);
         $this->assertTrue($attention['tasks']->contains('id', $pick->id));
     }
+
+    public function test_forklift_summary_shows_unclaimed_putaway_return_pick_and_loading_until_finished(): void
+    {
+        $putaway = $this->cage(['status' => 'PENDING', 'location_id' => null, 'placed_at' => null]);
+        $return = $this->cage(['status' => 'PARTIAL', 'return_pending_at' => now()]);
+        $pick = $this->reserve($this->cage());
+        $loading = $this->reserve($this->cage(), 5, ['room_prepared_at' => now()]);
+        $pick->outboundOrder->update(['zoned_workflow' => true]);
+        $loading->outboundOrder->update(['zoned_workflow' => true]);
+        $before = $this->stockSnapshot();
+
+        $widget = Livewire::test(AttentionWidget::class)->assertSee('Belum diambil')
+            ->assertSee('Peletakan')->assertSee('Pengembalian sisa')->assertSee('Pengambilan')->assertSee('Pemuatan');
+        $summary = $widget->instance()->forkliftAttention;
+        $this->assertSame(4, $summary['total']);
+        $this->assertSame(0, $summary['claimed']);
+        $this->assertSame(0, $summary['issues']);
+        $this->assertEqualsCanonicalizing(['putaway-'.$putaway->id, 'putaway-'.$return->id, 'pick-'.$pick->id, 'pick-'.$loading->id], $summary['tasks']->pluck('key')->all());
+        $this->assertEqualsCanonicalizing(['Peletakan', 'Pengembalian sisa', 'Pengambilan', 'Pemuatan'], $summary['tasks']->pluck('type')->all());
+        $this->assertSame($before, $this->stockSnapshot());
+
+        $putaway->update(['status' => 'STORED', 'placed_at' => now()]);
+        $return->update(['return_pending_at' => null]);
+        $pick->update(['picked_at' => now(), 'gateout_at' => now()]);
+        $loading->update(['picked_at' => now(), 'gateout_at' => now()]);
+        $widget->call('refreshSnapshot')->assertSee('Tidak ada tugas Forklift yang belum selesai.');
+        $this->assertSame(0, $widget->instance()->forkliftAttention['total']);
+    }
+
+    public function test_forklift_summary_limits_combined_tasks_to_five_and_counts_putaway_claims(): void
+    {
+        $operator = User::factory()->forkliftDriver()->create(['name' => 'Operator Peletakan']);
+        foreach (range(1, 6) as $index) {
+            $putaway = $this->cage(['status' => 'PENDING', 'location_id' => null, 'placed_at' => null]);
+            $pick = $this->reserve($this->cage());
+            if ($index === 1) {
+                $putaway->update(['putaway_claim_token' => (string) Str::uuid(), 'putaway_device_id' => (string) Str::uuid(), 'putaway_user_id' => $operator->id, 'putaway_claimed_at' => now()]);
+                $claimedKey = 'putaway-'.$putaway->id;
+                $pick->forceFill(['created_at' => now()->subHours(2)])->save();
+                $oldestKey = 'pick-'.$pick->id;
+            }
+        }
+
+        $widget = Livewire::test(AttentionWidget::class)->assertSee('Operator Peletakan')->assertSee('Menampilkan 5 dari 12 tugas belum selesai.');
+        $summary = $widget->instance()->forkliftAttention;
+        $this->assertSame(12, $summary['total']);
+        $this->assertSame(1, $summary['claimed']);
+        $this->assertCount(5, $summary['tasks']);
+        $this->assertSame($claimedKey, $summary['tasks']->first()['key']);
+        $this->assertSame($oldestKey, $summary['tasks']->get(1)['key']);
+    }
 }

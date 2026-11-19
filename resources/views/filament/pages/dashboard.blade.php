@@ -1,12 +1,11 @@
 <x-filament-panels::page class="wms-dashboard">
     <div class="wms-dashboard-heading kent-page-heading">
         <div class="kent-page-heading-copy">
-            <x-filament::breadcrumbs :breadcrumbs="[filament()->getUrl() => 'Home', 'Gudang Jakarta']" class="kent-page-breadcrumbs" />
             <h1 class="wms-dashboard-title">{{ $this->getHeading() }}</h1>
             <p class="wms-dashboard-subtitle">{{ $this->getSubheading() }}</p>
         </div>
         <div class="kent-dashboard-actions">
-            <x-filament::button tag="a" :href="\App\Filament\Pages\LaporanGrafik::getUrl()" color="gray" icon="heroicon-o-chart-bar" wire:navigate>Lihat grafik</x-filament::button>
+            <x-filament::button tag="a" :href="\App\Filament\Pages\LaporanGrafik::getUrl()" icon="heroicon-o-chart-bar" wire:navigate>Lihat grafik</x-filament::button>
             <div class="kent-dashboard-links">
                 @if (\App\Filament\Resources\InboundOrderResource::canCreate())
                     <x-filament::button tag="a" :href="\App\Filament\Pages\InboundWork::getUrl()" icon="heroicon-o-plus" wire:navigate>Buat inbound</x-filament::button>

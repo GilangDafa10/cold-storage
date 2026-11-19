@@ -13,6 +13,7 @@ use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Rules\ContainerNumber;
+use App\Services\BarcodeService;
 use App\Services\CageLookupService;
 use App\Services\FloorLaneService;
 use App\Services\InboundIntakeService;
@@ -28,6 +29,7 @@ use Filament\Forms\Form;
 use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -87,6 +89,11 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     #[Locked]
     public string $productSearch = '';
 
+    // Reused while Filament builds dynamic sections; refreshed on every request.
+    private array $intakeCustomers = [];
+
+    private array $intakePricingTypes = [];
+
     #[Locked]
     public ?int $correctionCageId = null;
 
@@ -129,6 +136,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 }
             }
         }
+        $this->fillCorrectionData();
         $this->data['untagged_owner'] ??= 'kent';
         if (filled($this->data['cage_asset_kode'] ?? null)) {
             $this->acceptedCageCode = trim($this->data['cage_asset_kode']);
@@ -141,7 +149,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
 
     public function getSubheading(): ?string
     {
-        return 'Isi data penerimaan, cek label, lalu simpan dan cetak.';
+        return $this->correctionCageId
+            ? 'Data penerimaan awal ditampilkan sebagai referensi. Gunakan Ubah untuk melakukan koreksi.'
+            : 'Isi data penerimaan, cek label, lalu simpan dan cetak.';
     }
 
     public function hydrate(): void
@@ -176,7 +186,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         if (! $this->correctionCageId) {
             return null;
         }
-        $cage = Cage::with(['cageAsset', 'product'])->where('inbound_id', $this->orderId)->find($this->correctionCageId);
+        $cage = Cage::withInboundWeight()->with(['cageAsset.palletType', 'product', 'location', 'plannedLocation'])->where('inbound_id', $this->orderId)->find($this->correctionCageId);
         if ($cage) {
             Gate::authorize('view', $cage);
         }
@@ -189,12 +199,14 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         abort_unless($this->correctionCage, 404);
 
         return CageResource::editCageAction(Action::make('correctCage')->record(fn () => $this->correctionCage), withReason: true)
+            ->button()->icon(null)->tooltip(null)->extraAttributes([])
             ->after(fn () => $this->refreshCorrection());
     }
 
     public function releasePutawayAction(): Action
     {
         return Action::make('releasePutaway')->label('Lepaskan kunci peletakan')
+            ->button()
             ->visible(fn () => auth()->user()->role === UserRole::SUPERVISOR && $this->correctionCage?->putaway_claim_token)
             ->authorize(fn () => auth()->user()->role === UserRole::SUPERVISOR)
             ->modalDescription('Pastikan operator berhenti menangani cage, tidak ada hasil offline yang belum disinkronkan, dan kondisi fisik sudah diperiksa. Kiriman dengan kunci lama akan ditolak setelah pelepasan.')
@@ -217,22 +229,56 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         abort_unless($this->correctionCage, 404);
 
         return CageResource::deleteCageAction(Action::make('deletePendingCage')->record(fn () => $this->correctionCage), withReason: true)
+            ->button()->icon(null)->tooltip(null)->extraAttributes([])
             ->after(function () {
                 if ($this->lastCageId === $this->correctionCageId) {
                     $this->lastCageId = null;
                 }
                 $this->correctionCageId = null;
                 $this->refreshCorrection();
+                $this->form->fill(array_replace($this->data, array_fill_keys([
+                    'cage_asset_kode', 'untagged_pallet_type_id', 'gross_kg', 'tare_kg',
+                    'jumlah_dus', 'lot_no', 'expiry_date', 'planned_location_id',
+                ], null), ['stock_status' => 'Normal', 'untagged_pallet' => false]));
+                $this->syncDestinationSelectors();
             });
     }
 
     private function refreshCorrection(): void
     {
-        unset($this->correctionCage, $this->currentOrder, $this->lastCage);
+        unset($this->correctionCage, $this->currentOrder, $this->lastCage, $this->labelPreview, $this->locationData);
+        $this->fillCorrectionData();
+    }
+
+    private function fillCorrectionData(): void
+    {
+        if (! ($cage = $this->correctionCage)) {
+            return;
+        }
+
+        $this->form->fill(array_replace($this->data ?? [], [
+            'customer_id' => $cage->customer_id,
+            'product_id' => $cage->product_id,
+            'cage_asset_kode' => $cage->cage_id,
+            'untagged_pallet' => (bool) $cage->cageAsset?->is_untagged_pallet,
+            'untagged_pallet_type_id' => $cage->pallet_type_id,
+            'untagged_owner' => $cage->cageAsset?->owner_customer_id ? 'customer' : 'kent',
+            'gross_kg' => $cage->inbound_gross_kg,
+            'tare_kg' => $cage->tare_kg,
+            'jumlah_dus' => $cage->jumlah_dus_awal,
+            'lot_no' => $cage->lot_no,
+            'expiry_date' => $cage->expiry_date?->toDateString(),
+            'stock_status' => $cage->stock_status,
+            'pricing_type_id' => $cage->pricing_type_id,
+            'planned_location_id' => $cage->location_id ?? $cage->planned_location_id,
+        ]));
     }
 
     public function updatedData(): void
     {
+        if ($this->correctionCageId) {
+            return;
+        }
         session()->put($this->draftKey(), ['order_id' => $this->orderId, 'data' => $this->data]);
     }
 
@@ -253,7 +299,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
 
     public function form(Form $form): Form
     {
-        return $form->statePath('data')->schema([
+        return $form->statePath('data')->disabled(fn () => $this->correctionCageId !== null)->schema([
             Forms\Components\Section::make('1. Data truk — isi sekali')->extraAttributes(['class' => 'wms-intake-section wms-intake-customer-section'])->columns(['default' => 1, 'sm' => 12])->schema([
                 Forms\Components\Select::make('customer_id')->label('Customer / PT')->placeholder('Pilih customer / PT')->required()->searchable()->live()
                     ->columnSpan(['default' => 1, 'sm' => 5])->disabled(fn () => $this->orderId !== null)->dehydrated(true)
@@ -261,7 +307,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                     ->prefixIcon('heroicon-o-building-office-2', isInline: true)
                     ->selectablePlaceholder(false)->searchPrompt('Cari nama customer…')
                     ->options(fn () => Customer::orderBy('nama')->limit(30)->pluck('nama', 'id'))
-                    ->getOptionLabelUsing(fn ($value) => Customer::find($value)?->nama)
+                    ->getOptionLabelUsing(fn ($value) => $this->intakeCustomer($value)?->nama)
                     ->getSearchResultsUsing(function (string $search) {
                         $this->customerSearch = $search;
 
@@ -281,14 +327,16 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                         $set('planned_location_id', null);
                         $this->destinationRoom = $this->destinationRow = null;
                         $this->suggestedLocationId = null;
-                        $customer = Customer::find($this->data['customer_id'] ?? null);
+                        $customer = $this->intakeCustomer($this->data['customer_id'] ?? null);
                         $set('handling_billing_timing', $customer?->handling_billing_timing ?? 'first_invoice');
-                        $types = $customer?->storagePricingTypes();
+                        $types = $this->intakeStorageTypes($customer);
                         $set('pricing_type_id', $customer?->default_pricing_type_id ?? ($types?->count() === 1 ? $types->first()->id : null));
                     })
                     ->createOptionForm(fn () => $this->customerCreateFields())
                     ->createOptionUsing(fn (array $data, Form $form) => $this->createOption($data, $form, 'customer'))
-                    ->createOptionAction(fn ($action) => $action->label('Tambah Pelanggan')->modalHeading('Tambah Pelanggan')->authorize(fn () => auth()->user()->canCreateOperationalMaster())),
+                    ->createOptionAction(fn ($action) => $action->label('Tambah Pelanggan')->modalHeading('Tambah Pelanggan')->color('primary')
+                        ->extraAttributes(['class' => 'wms-intake-create-master'])
+                        ->authorize(fn () => auth()->user()->canCreateOperationalMaster())),
                 Forms\Components\Select::make('product_id')->afterStateUpdated(fn () => $this->dispatch('inbound-focus-cage', componentId: $this->getId()))->label('SKU / Produk')->placeholder('Pilih SKU / produk')->required()->searchable()->live()
                     ->columnSpan(['default' => 1, 'sm' => 7])
                     ->extraFieldWrapperAttributes(['class' => 'wms-intake-master-field'])
@@ -303,8 +351,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                         return Product::where('customer_id', $get('customer_id'))->where(fn ($q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.mb_strtolower($search).'%'])->orWhereRaw('LOWER(deskripsi) LIKE ?', ['%'.mb_strtolower($search).'%']))
                             ->limit(30)->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]);
                     })
-                    ->hintAction(Forms\Components\Actions\Action::make('temporarySku')->label('SKU belum diketahui')
-                        ->disabled(fn (Get $get) => blank($get('customer_id')))
+                    ->hintAction(Forms\Components\Actions\Action::make('temporarySku')->label('SKU belum diketahui')->button()->color('gray')->size('xs')
+                        ->extraAttributes(['class' => 'wms-intake-temporary-sku'])
+                        ->disabled(fn (Get $get) => $this->correctionCageId !== null || blank($get('customer_id')))
                         ->action(function (Forms\Set $set, Get $get) {
                             $product = app(TemporarySkuService::class)->forCustomer((int) $get('customer_id'), auth()->user());
                             $set('product_id', $product->id);
@@ -313,7 +362,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                     ->afterStateUpdated(fn () => $this->suggestDestination())
                     ->createOptionForm(fn () => $this->productCreateFields())
                     ->createOptionUsing(fn (array $data, Form $form) => $this->createOption($data, $form, 'product'))
-                    ->createOptionAction(fn ($action) => $action->label('Tambah SKU')->modalHeading('Tambah SKU / Produk')->authorize(fn () => auth()->user()->canCreateOperationalMaster())),
+                    ->createOptionAction(fn ($action) => $action->label('Tambah SKU')->modalHeading('Tambah SKU / Produk')->color('primary')
+                        ->extraAttributes(['class' => 'wms-intake-create-master'])
+                        ->authorize(fn () => auth()->user()->canCreateOperationalMaster())),
                 Forms\Components\TextInput::make('container_no')->label('Nomor kontainer')->maxLength(255)->live(onBlur: true)
                     ->rules(fn () => $this->orderId === null ? [new ContainerNumber] : [])
                     ->afterStateUpdated(fn () => $this->validateContainerInput())
@@ -328,10 +379,10 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 Forms\Components\Select::make('handling_billing_timing')->label('Penagihan bongkar muat (BM-KG)')
                     ->options(Customer::HANDLING_TIMINGS)->placeholder('Ikuti pengaturan customer')
                     ->disabled(fn () => $this->orderId !== null)->columnSpanFull()
-                    ->helperText('Perjanjian untuk penerimaan ini. Perubahan berikutnya melalui Data Inbound → Edit order.'),
+                    ->helperText('Berlaku untuk penerimaan ini. Ubah lewat Data Inbound → Edit order.'),
                 Forms\Components\Repeater::make('storage_plans')->label('Perkiraan cage per SKU — kedatangan ini')
                     ->columnSpanFull()->defaultItems(0)->maxItems(100)->reorderable(false)->addActionLabel('Tambah perkiraan SKU')
-                    ->helperText('Diisi sekali untuk tiap SKU dalam truk ini dan disimpan bersama cage. Perkiraan tidak membatasi jumlah penerimaan sebenarnya. Tanpa perkiraan, saran ke lantai.')
+                    ->helperText('Isi sekali per SKU per kedatangan. Jumlah aktual bebas; tanpa perkiraan, saran ke lantai.')
                     ->extraFieldWrapperAttributes(['class' => 'wms-intake-storage-plan-field'])
                     ->extraAttributes(['class' => 'wms-intake-storage-plans'])
                     ->columns(['default' => 1, 'sm' => 2])->live(debounce: 500)
@@ -360,9 +411,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 ]),
             ]),
             Forms\Components\Section::make('2. Cage & timbangan')->extraAttributes(['class' => 'wms-intake-section wms-intake-cage-section'])
-                ->schema(fn (Get $get) => $this->cageWorkFields(Customer::find($get('customer_id')))),
+                ->schema(fn (Get $get) => $this->cageWorkFields($this->intakeCustomer($get('customer_id')))),
             Forms\Components\Section::make('3. Lainnya — detail barang')->collapsible()->collapsed()->extraAttributes(['class' => 'wms-intake-section wms-intake-goods-section'])->columns(1)
-                ->schema(fn (Get $get) => $this->cageWorkFields(Customer::find($get('customer_id')), details: true)),
+                ->schema(fn (Get $get) => $this->cageWorkFields($this->intakeCustomer($get('customer_id')), details: true)),
             Forms\Components\Section::make('4. Lokasi tujuan')->extraAttributes(['class' => 'wms-intake-section'])->schema([
                 Forms\Components\Hidden::make('planned_location_id')->required()->rules(['integer'])->exists('locations', 'id'),
                 Forms\Components\View::make('filament.inbound.location-picker'),
@@ -376,7 +427,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $order = new InboundOrder(['customer_id' => $customer->id]);
         $order->setRelation('customer', $customer);
         $fields = [];
-        foreach (InboundCageForm::schema($order, includeProduct: false) as $section) {
+        foreach (InboundCageForm::schema($order, includeProduct: false, storageTypes: $this->intakeStorageTypes($customer)) as $section) {
             foreach ($section->getChildComponents() as $field) {
                 $fields[$field->getName()] = $field;
             }
@@ -388,6 +439,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $fields['cage_asset_kode']->clearAfterStateUpdatedHooks()
             ->extraInputAttributes(['data-scanner-cage' => ''])
             ->afterStateUpdated(fn ($state) => $this->scanCage((string) $state));
+        if ($this->correctionCageId) {
+            $fields['cage_asset_kode']->visible()->helperText(fn () => 'Jenis palet: '.$this->correctionCage?->cageAsset?->palletType?->nama.' · Tare sesuai penerimaan.');
+        }
         $fields['untagged_pallet']->afterStateUpdated(fn () => $this->resetCageScan());
         $fields['gross_kg']->extraInputAttributes(['wire:loading.attr' => 'readonly', 'wire:target' => 'data.cage_asset_kode']);
 
@@ -403,7 +457,8 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         }
 
         return [
-            $fields['untagged_pallet']->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id'))),
+            $fields['untagged_pallet']->helperText('Kode P00001 dst. dibuat saat disimpan. Cetak 2 label untuk dua sisi palet.')
+                ->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id'))),
             $fields['untagged_pallet_type_id'],
             $fields['untagged_owner'],
             $fields['cage_asset_kode']->label('Barcode cage'),
@@ -416,7 +471,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                     $fields['tare_kg']->label('Tare')->live(debounce: 500)
                         ->afterStateUpdated(fn () => $this->refreshRackSuggestion())
                         ->columnSpan(['default' => 1, 'sm' => 3])
-                        ->helperText('Terisi otomatis dari palet.')
+                        ->helperText('Otomatis dari jenis palet.')
                         ->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id'))
                             || ($get('untagged_pallet') ? blank($get('untagged_pallet_type_id')) : blank($get('cage_asset_kode'))))
                         ->extraInputAttributes(['wire:loading.attr' => 'readonly', 'wire:target' => 'data.cage_asset_kode']),
@@ -425,7 +480,8 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                         ->extraAttributes(['class' => 'wms-intake-weight-value wms-intake-net-value'])
                         ->content(fn () => view('filament.inbound.weight-value', ['kind' => 'net'])),
                 ]),
-            $fields['jumlah_dus']->label('Jumlah dus')->hint('Opsional')->live(debounce: 500)->placeholder('Tanpa dus'),
+            $fields['jumlah_dus']->label('Jumlah dus')->hint('Opsional')->live(debounce: 500)->placeholder('Tanpa dus')
+                ->helperText('Tanpa dus, kosongkan. Stok dan pengambilan dihitung dalam kg.'),
             $fields['weight_check'],
             $fields['weight_variance_reason'],
         ];
@@ -503,8 +559,8 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $untagged = (bool) ($this->data['untagged_pallet'] ?? false);
         $asset = ! $untagged && filled($this->data['cage_asset_kode'] ?? null)
             ? app(CageLookupService::class)->findAsset(trim($this->data['cage_asset_kode'])) : null;
-        $customer = Customer::find($this->data['customer_id'] ?? null);
-        $product = Product::find($this->data['product_id'] ?? null);
+        $customer = $this->intakeCustomer($this->data['customer_id'] ?? null);
+        $product = filled($this->data['product_id'] ?? null) ? Product::find($this->data['product_id']) : null;
         $location = Location::find($this->data['planned_location_id'] ?? null);
         $pallet = $untagged ? PalletType::find($this->data['untagged_pallet_type_id'] ?? null) : $asset?->palletType;
         $tare = filled($this->data['tare_kg'] ?? null) ? (float) $this->data['tare_kg'] : ($asset?->defaultTareKg() ?? ($pallet ? (float) $pallet->tare_kg : null));
@@ -514,16 +570,17 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         return [
             'customer' => $customer?->nama,
             'product' => $product && $product->customer_id === $customer?->id ? ($product->is_temporary ? 'BELUM DIKETAHUI' : $product->kode.' · '.$product->deskripsi) : null,
-            'cage' => $untagged ? 'Nomor dibuat saat simpan' : $asset?->kode,
+            'cage' => $this->correctionCage?->cage_id ?? ($untagged ? 'Nomor dibuat saat simpan' : $asset?->kode),
             'untagged' => $untagged,
             'copies' => $untagged ? 2 : ($asset?->inboundLabelCopies() ?? Setting::inboundLabelCopies()),
             'tare' => $tare,
             'expiry' => $expiryDate && $expiryDate->format('Y-m-d') === $expiry ? $expiryDate->format('d/m/Y') : '—',
-            'location' => $location?->kode,
+            'location' => $location?->kode ?? $this->correctionCage?->planned_location_code,
             'room' => $location?->chamber,
             'row' => $location?->baris,
             'column' => $location?->kolom,
-            'barcode' => null, // Receipt identity is allocated atomically on save, never in a preview.
+            // Existing receipts keep their identity; new receipts allocate it only on save.
+            'barcode' => $this->correctionCage ? app(BarcodeService::class)->toSvgDataUri($this->correctionCage->labelBarcode()) : null,
         ];
     }
 
@@ -591,7 +648,11 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     #[Computed]
     public function locationData(): array
     {
-        return Location::forReceiving()->whereNotNull('kolom')->when(filled($this->data['customer_id'] ?? null), fn ($q) => $q->forCustomer((int) $this->data['customer_id']))->withCount(['occupyingCages', 'pendingInboundCages'])->naturalOrder()->get()->map(fn ($location) => [
+        $query = $this->correctionCageId
+            ? Location::whereKey($this->correctionCage?->location_id ?? $this->correctionCage?->planned_location_id)
+            : Location::forReceiving()->whereNotNull('kolom')->when(filled($this->data['customer_id'] ?? null), fn ($q) => $q->forCustomer((int) $this->data['customer_id']));
+
+        return $query->withCount(['occupyingCages', 'pendingInboundCages'])->naturalOrder()->get()->map(fn ($location) => [
             'id' => $location->id, 'code' => $location->kode, 'room' => $location->chamber,
             'row' => (string) $location->baris, 'column' => (int) $location->kolom,
             'format' => $location->usesBlockLayout() || $location->isRackSlot() ? 'new' : 'legacy',
@@ -620,6 +681,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     public function save(): void
     {
         abort_unless(static::canAccess(), 403);
+        abort_if($this->correctionCageId !== null, 403, 'Gunakan drawer Ubah untuk melakukan koreksi penerimaan.');
         if (! ($this->data['untagged_pallet'] ?? false)) {
             if ($this->acceptedCageCode && ! in_array(trim((string) ($this->data['cage_asset_kode'] ?? '')), $this->acceptedScanCodes, true)) {
                 $this->data['cage_asset_kode'] = $this->acceptedCageCode;
@@ -730,7 +792,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->lastCageId = null;
         $this->correctionCageId = null;
         $this->intakeToken = (string) Str::uuid();
-        unset($this->currentOrder, $this->lastCage, $this->storageDecision);
+        unset($this->currentOrder, $this->lastCage, $this->storageDecision, $this->correctionCage, $this->labelPreview, $this->locationData);
         $this->form->fill(['stock_status' => 'Normal', 'untagged_owner' => 'kent']);
         $this->suggestedLocationId = null;
         $this->syncDestinationSelectors();
@@ -810,6 +872,27 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     {
         $this->dispatch('inbound-scan-result', status: $status, code: $this->data['cage_asset_kode'] ?? null,
             message: $message, componentId: $this->getId());
+    }
+
+    private function intakeCustomer(mixed $id): ?Customer
+    {
+        if (blank($id)) {
+            return null;
+        }
+        if (! array_key_exists($id, $this->intakeCustomers)) {
+            $this->intakeCustomers[$id] = Customer::find($id);
+        }
+
+        return $this->intakeCustomers[$id];
+    }
+
+    private function intakeStorageTypes(?Customer $customer): Collection
+    {
+        if (! $customer?->exists) {
+            return collect();
+        }
+
+        return $this->intakePricingTypes[$customer->id] ??= $customer->storagePricingTypes();
     }
 
     private function customerCreateFields(): array

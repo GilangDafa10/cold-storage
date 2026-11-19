@@ -10,14 +10,19 @@ use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\WarehouseStock;
 use App\Filament\Resources\CageResource;
+use App\Filament\Resources\InvoiceResource\Pages\EditInvoice;
+use App\Filament\Resources\InvoiceResource\RelationManagers\LinesRelationManager;
 use App\Filament\Support\OperationalDataTable;
 use App\Filament\Widgets\AttentionWidget;
+use App\Livewire\RecordDrawer;
 use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\CageLocationMovement;
 use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Invoice;
+use App\Models\InvoiceLine;
 use App\Models\Location;
 use App\Models\OutboundOrder;
 use App\Models\PalletType;
@@ -25,10 +30,12 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\BarcodeService;
 use App\Services\OperationalDataQuery;
 use App\UserRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -62,6 +69,30 @@ class OperationalDataStructureTest extends TestCase
         $location = Location::create(['kode' => '1-01-'.$number, 'chamber' => '1', 'baris' => '01', 'kolom' => $number, 'kapasitas' => 12]);
 
         return Cage::create(array_replace(['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'inbound_id' => $order->id, 'cage_asset_id' => $asset->id, 'pallet_type_id' => $this->pallet->id, 'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100, 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10, 'lot_no' => 'LOT-DATA', 'tgl_masuk' => today(), 'status' => CageStatus::STORED, 'stock_status' => 'Normal', 'location_id' => $location->id, 'stack_position' => 1, 'placed_at' => now()], $values));
+    }
+
+    private function renderedTableActions(string $html): array
+    {
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $actions = [];
+        foreach ($document->getElementsByTagName('button') as $button) {
+            if (! str_contains($button->getAttribute('class'), 'wms-table-action')) {
+                continue;
+            }
+            $spinnerTargets = [];
+            foreach ($button->getElementsByTagName('svg') as $svg) {
+                if (str_contains($svg->getAttribute('class'), 'animate-spin')) {
+                    $spinnerTargets[] = $svg->getAttribute('wire:target');
+                }
+            }
+            $actions[] = ['label' => trim($button->textContent), 'click' => $button->getAttribute('wire:click'),
+                'target' => $button->getAttribute('wire:target'), 'class' => $button->getAttribute('class'),
+                'loading_class' => $button->getAttribute('wire:loading.class'), 'spinner_targets' => $spinnerTargets,
+                'disabled' => $button->hasAttribute('disabled')];
+        }
+
+        return $actions;
     }
 
     public function test_inbound_retains_empty_orders_reused_assets_and_original_inbound_weight(): void
@@ -273,21 +304,87 @@ class OperationalDataStructureTest extends TestCase
         Livewire::test(InboundData::class)->assertSet('toggledTableColumns.lot_no', true);
     }
 
-    public function test_outbound_row_buttons_keep_work_and_delivery_note_destinations_for_admin_and_supervisor(): void
+    public function test_outbound_row_buttons_edit_in_place_and_keep_delivery_note_for_admin_and_supervisor(): void
     {
         $draft = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
-        $completed = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today(), 'status' => 'selesai']);
+        $completed = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today(), 'status' => 'selesai', 'tujuan' => 'Tujuan order selesai']);
         foreach ([UserRole::ADMIN, UserRole::SUPERVISOR] as $role) {
             $this->actingAs(User::factory()->create(['role' => $role]));
-            Livewire::test(OutboundData::class)->assertSee('Status tugas')->assertSee('Status order outbound')
-                ->assertSee('Lanjut')->assertSee('Koreksi')->assertSee('Surat Jalan')
-                ->assertSee(OutboundWork::getUrl(['order' => $draft->id]), false)
-                ->assertSee(OutboundWork::getUrl(['order' => $completed->id]), false)
+            $page = Livewire::test(OutboundData::class)->assertSee('Status tugas')->assertSee('Status order outbound')
+                ->assertSee('Edit outbound')->assertSee('Surat Jalan')
                 ->assertSee(route('outbound-orders.delivery-note', $completed->id), false)
                 ->assertDontSee('Lanjut / Koreksi')
                 ->assertDontSee('Satu baris per SKU/pengambilan.');
+            $row = OperationalDataQuery::outbound()->where('order_id', $draft->id)->firstOrFail();
+            $click = "mountAction('editDataOrder', { row: '".$row->id."' })";
+            $button = collect($this->renderedTableActions($page->html()))->firstWhere('click', $click);
+            $this->assertNotNull($button, 'The rendered edit click must contain the row ID, not a literal @js directive.');
+            $this->assertFalse($button['disabled']);
+            $this->assertSame($click, $button['target']);
+            $this->assertSame('wms-table-action-loading', $button['loading_class']);
+            $this->assertSame([$click], $button['spinner_targets']);
+            $page->filterTable('customer_id', $this->customer->id);
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            try {
+                $page->mountAction('editDataOrder', ['row' => $row->id])->assertActionMounted('editDataOrder')
+                    ->assertActionDataSet(['customer_id' => $this->customer->id])->assertNoRedirect();
+                $queries = collect(DB::getQueryLog());
+                $rowReads = $queries->filter(fn ($query) => str_contains($query['query'], 'operational_data_rows')
+                    && in_array($row->id, $query['bindings'], true));
+                $lockReads = $queries->filter(fn ($query) => str_contains($query['query'], 'picks')
+                    && str_contains($query['query'], 'picked_at') && str_contains($query['query'], 'room_prepared_at')
+                    && str_contains($query['query'], 'exists'));
+                $this->assertCount(1, $rowReads, 'One drawer request must resolve the selected order only once.');
+                $this->assertCount(1, $lockReads, 'Repeated field rendering must share one UI lock check per request.');
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+            $this->assertTrue($page->instance()->getMountedAction()->isModalSlideOver());
+            $this->assertNull($page->instance()->getMountedAction()->getModalCancelAction());
+            $page->unmountAction()->assertSet('tableFilters.customer_id.value', $this->customer->id);
+            $otherRow = OperationalDataQuery::outbound()->where('order_id', $completed->id)->firstOrFail();
+            $page->mountAction('editDataOrder', ['row' => $otherRow->id])
+                ->assertActionDataSet(['tujuan' => 'Tujuan order selesai', 'status' => 'selesai'])->assertNoRedirect();
         }
         Livewire::test(OutboundData::class)->call('selectOrderStatus', 'invalid')->assertStatus(422);
+    }
+
+    public function test_invoice_cage_detail_opens_drawer_without_leaving_or_resetting_the_charge_table(): void
+    {
+        $cage = $this->cage();
+        $invoice = Invoice::create(['customer_id' => $this->customer->id, 'metode' => 'Month',
+            'periode_awal' => today()->startOfMonth(), 'periode_akhir' => today()->endOfMonth(), 'status' => 'draft']);
+        $line = InvoiceLine::create(['invoice_id' => $invoice->id, 'cage_id' => $cage->id,
+            'deskripsi' => 'Storage '.$cage->cage_id, 'qty' => 1, 'satuan' => 'palet', 'tarif' => 1000, 'jumlah' => 1000]);
+        $before = $cage->fresh()->getAttributes();
+        $page = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice,
+            'pageClass' => EditInvoice::class, 'fullTable' => true])->searchTable($cage->cage_id);
+        $buttons = $this->renderedTableActions($page->html());
+        $this->assertCount(3, $buttons);
+        foreach ($buttons as $button) {
+            $this->assertNotSame('', $button['target'], 'Empty loading targets disable unrelated buttons.');
+            $this->assertSame('wms-table-action-loading', $button['loading_class']);
+            if ($button['click']) {
+                $this->assertSame($button['click'], $button['target']);
+                $this->assertSame([$button['target']], $button['spinner_targets']);
+            }
+        }
+        $this->assertCount(3, array_unique(array_column($buttons, 'target')));
+        $page
+            ->callTableAction('lihatCage', $line)->assertNoRedirect()
+            ->assertDispatched('open-record-drawer', kind: 'cage', id: $cage->id)
+            ->assertSet('tableSearch', $cage->cage_id);
+        $this->assertSame($buttons, $this->renderedTableActions($page->html()));
+        $this->assertSame($invoice->id, $page->instance()->getOwnerRecord()->id);
+        $drawer = Livewire::test(RecordDrawer::class)->call('open', 'cage', $cage->id)
+            ->assertActionMounted('details')->assertSee($cage->cage_id);
+        $this->assertTrue($drawer->instance()->getMountedAction()->isModalSlideOver());
+        $this->assertNull($drawer->instance()->getMountedAction()->getModalCancelAction());
+        $drawer->unmountAction();
+        $this->assertSame($before, $cage->fresh()->getAttributes());
+        $this->assertDatabaseCount('invoice_lines', 1);
     }
 
     public function test_historical_pick_location_does_not_follow_later_moves_of_remaining_stock(): void
@@ -326,13 +423,134 @@ class OperationalDataStructureTest extends TestCase
     {
         $cage = $this->cage();
         $before = $cage->only(['net_kg', 'jumlah_dus_sisa', 'location_id', 'tgl_masuk', 'cage_asset_id']);
-        Livewire::withQueryParams(['order' => $cage->inbound_id, 'cage' => $cage->id])->test(InboundWork::class)
-            ->callAction('correctCage', data: ['lot_no' => 'LOT-FIXED', 'stock_status' => 'Hold', 'expiry_date' => null, 'reason' => 'Koreksi sesuai pemeriksaan barang'])
-            ->assertHasNoActionErrors();
+        $page = Livewire::withQueryParams(['order' => $cage->inbound_id, 'cage' => $cage->id])->test(InboundWork::class)
+            ->assertSee('Kembali ke Daftar')->assertDontSee('Kembali ke Daftar Transaksi')->assertDontSee('Data siklus ini');
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$page->html());
+        $xpath = new \DOMXPath($document);
+        $back = $xpath->query('//div[@aria-label="Aksi koreksi cage"]/a')->item(0);
+        $this->assertSame(InboundData::getUrl(), $back->getAttribute('href'));
+        $this->assertSame('Kembali ke Daftar', trim($back->textContent));
+        $this->assertSame(0, $back->getElementsByTagName('svg')->length);
+        foreach (['correctCage', 'deletePendingCage', 'releasePutaway'] as $name) {
+            $action = $page->instance()->getAction($name);
+            $this->assertFalse($action->isIconButton());
+            $this->assertNull($action->getIcon());
+            $this->assertNull($action->getTooltip());
+        }
+        $page->callAction('correctCage', data: ['lot_no' => 'LOT-FIXED', 'stock_status' => 'Hold', 'expiry_date' => null, 'reason' => 'Koreksi sesuai pemeriksaan barang'])
+            ->assertHasNoActionErrors()->assertSet('data.lot_no', 'LOT-FIXED')->assertSet('data.stock_status', 'Hold')
+            ->assertSee('LOT-FIXED');
         $this->assertSame('LOT-FIXED', $cage->fresh()->lot_no);
         $this->assertEquals($before, $cage->fresh()->only(array_keys($before)));
         $this->assertDatabaseHas('activity_logs', ['aksi' => 'cage.update', 'record_id' => $cage->id]);
         $this->assertSame('Koreksi sesuai pemeriksaan barang', ActivityLog::where('aksi', 'cage.update')->sole()->metadata['reason']);
+    }
+
+    public function test_correction_displays_original_receipt_read_only_without_creating_another_receipt(): void
+    {
+        $cage = $this->cage([
+            'receipt_number' => 'R00000992', 'status' => CageStatus::PARTIAL,
+            'tare_kg' => 18, 'gross_kg' => 58, 'net_kg' => 40, 'jumlah_dus_sisa' => 4,
+            'expiry_date' => today()->addMonth(), 'tgl_masuk' => today()->subDays(2),
+        ]);
+        StockMovement::create(['cage_id' => $cage->id, 'tipe' => 'IN', 'net_kg' => 100, 'dus' => 10,
+            'tanggal' => $cage->tgl_masuk, 'ref_type' => InboundOrder::class, 'ref_id' => $cage->inbound_id]);
+        $cage->location->update(['status' => 'blocked']);
+        $draftKey = 'inbound.work.'.auth()->id();
+        $draft = ['data' => ['lot_no' => 'DRAFT-BARU']];
+        session()->put($draftKey, $draft);
+        $before = $cage->fresh()->getAttributes();
+        $receiptAllocations = DB::table('receipt_number_allocations')->count();
+
+        $page = Livewire::withQueryParams(['order' => $cage->inbound_id, 'cage' => $cage->id])->test(InboundWork::class)
+            ->assertSet('data.customer_id', $this->customer->id)->assertSet('data.product_id', $this->product->id)
+            ->assertSet('data.cage_asset_kode', $cage->cage_id)->assertSet('data.gross_kg', 118.0)
+            ->assertSet('data.tare_kg', '18.00')->assertSet('data.jumlah_dus', 10)
+            ->assertSet('data.planned_location_id', $cage->location_id)
+            ->assertSet('data.expiry_date', $cage->expiry_date->toDateString())
+            ->assertSee($this->customer->nama)->assertSee($this->product->deskripsi)
+            ->assertSee($cage->receipt_number)->assertSee($cage->tgl_masuk->format('d/m/Y'))
+            ->assertDontSee('Simpan &amp; Cetak', false)->assertDontSee('Ubah lokasi tujuan')
+            ->assertDontSee('Lokasi tidak tersedia. Pilih petak lain.');
+        foreach (['customer_id', 'product_id', 'cage_asset_kode', 'gross_kg', 'tare_kg', 'jumlah_dus', 'lot_no', 'expiry_date', 'stock_status', 'pricing_type_id'] as $field) {
+            $page->assertFormFieldIsDisabled($field);
+        }
+        $preview = $page->instance()->labelPreview;
+        $this->assertSame($cage->cage_id, $preview['cage']);
+        $this->assertSame($cage->location->kode, $preview['location']);
+        $this->assertSame(18.0, $preview['tare']);
+        $this->assertSame(app(BarcodeService::class)->toSvgDataUri($cage->labelBarcode()), $preview['barcode']);
+        $page->set('data.gross_kg', 999);
+        $this->assertSame($draft, session($draftKey));
+        $page->call('save')->assertForbidden();
+        $this->assertSame($before, $cage->fresh()->getAttributes());
+        $this->assertDatabaseCount('cages', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertDatabaseCount('receipt_number_allocations', $receiptAllocations);
+    }
+
+    public function test_correction_keeps_untagged_pallet_identity_and_can_return_to_a_new_receipt(): void
+    {
+        $cage = $this->cage();
+        $cage->cageAsset->update(['is_untagged_pallet' => true]);
+        $page = Livewire::withQueryParams(['cage' => $cage->id])->test(InboundWork::class)
+            ->assertSet('data.untagged_pallet', true)->assertFormFieldIsVisible('cage_asset_kode')
+            ->assertFormFieldIsDisabled('cage_asset_kode')->assertSee($cage->cage_id)
+            ->assertDontSee('Nomor dibuat saat simpan');
+        $this->assertSame(2, $page->instance()->labelPreview['copies']);
+        $page->call('newReceipt')->assertSet('correctionCageId', null)
+            ->assertSet('data.cage_asset_kode', null)->assertSet('data.gross_kg', null)
+            ->assertFormFieldIsEnabled('customer_id')->assertSee('Simpan &amp; Cetak', false);
+        $this->assertNull($page->instance()->labelPreview['barcode']);
+        $this->assertDatabaseCount('cages', 1);
+    }
+
+    public function test_inbound_correction_link_opens_prefilled_correction_in_process(): void
+    {
+        $cage = $this->cage(['lot_no' => 'LOT-KOREKSI', 'expiry_date' => today()->addMonth(), 'stock_status' => 'Hold']);
+        $cage->inboundOrder->update(['status' => 'selesai']);
+        $parameters = ['order' => $cage->inbound_id, 'cage' => $cage->id, 'action' => 'correctCage'];
+        Livewire::test(InboundData::class)->assertSee(e(InboundWork::getUrl($parameters)), false);
+
+        $page = Livewire::withQueryParams($parameters)->test(InboundWork::class)
+            ->assertSet('defaultAction', 'correctCage')->assertSee('wire:init="mountAction(', false)
+            ->mountAction('correctCage')->assertActionMounted('correctCage')
+            ->assertActionDataSet(['lot_no' => 'LOT-KOREKSI', 'stock_status' => 'Hold', 'expiry_date' => $cage->expiry_date->toDateString()]);
+        $this->assertTrue($page->instance()->getMountedAction()->isModalSlideOver());
+        $page->callMountedAction(['reason' => ''])->assertHasActionErrors(['reason' => 'required']);
+        $this->assertSame('LOT-KOREKSI', $cage->fresh()->lot_no);
+    }
+
+    public function test_inbound_label_drawer_keeps_table_filters_and_uses_existing_label_formats(): void
+    {
+        $legacy = $this->cage();
+        $thermal = $this->cage(['intake_token' => (string) Str::uuid(), 'receipt_number' => 'R00000991']);
+        $before = [$legacy->fresh()->getAttributes(), $thermal->fresh()->getAttributes()];
+        $page = Livewire::test(InboundData::class)->filterTable('customer_id', $this->customer->id);
+
+        foreach ([$legacy, $thermal] as $cage) {
+            $route = $cage->intake_token ? 'inbound-cages.label' : 'cage-assets.label';
+            $id = $cage->intake_token ? ['cage' => $cage->id] : ['cageAsset' => $cage->cage_asset_id];
+            $previewUrl = route($route, [...$id, 'preview' => 1]);
+            $downloadUrl = route($route, [...$id, 'download' => 1]);
+            $page->mountAction('previewLabel', ['cage' => $cage->id])->assertActionMounted('previewLabel')
+                ->assertSee('Preview label')->assertSee('Print')->assertSee('Download')
+                ->assertSee($previewUrl, false)->assertSee($downloadUrl, false);
+            $action = $page->instance()->getMountedAction();
+            $this->assertTrue($action->isModalSlideOver());
+            $this->assertNull($action->getModalCancelAction());
+            $this->assertCount(2, $action->getModalFooterActions());
+            $downloadAction = collect($action->getModalFooterActions())->first();
+            $this->assertStringNotContainsString('wire:navigate', $downloadAction->toHtml());
+            $this->assertStringContainsString('download=', $downloadAction->toHtml());
+            $this->get($previewUrl)->assertOk();
+            $filename = $cage->intake_token ? 'label-inbound-'.$cage->cage_id.'.pdf' : 'label-'.$cage->cageAsset->kode.'.pdf';
+            $this->get($downloadUrl)->assertOk()->assertHeader('content-type', 'application/pdf')->assertDownload($filename);
+            $page->unmountAction()->assertSet('tableFilters.customer_id.value', $this->customer->id);
+        }
+
+        $this->assertSame($before, [$legacy->fresh()->getAttributes(), $thermal->fresh()->getAttributes()]);
     }
 
     public function test_supervisor_can_delete_only_unused_pending_cycle_from_work(): void
@@ -394,7 +612,7 @@ class OperationalDataStructureTest extends TestCase
         }
     }
 
-    public function test_home_forklift_summary_excludes_completed_resolved_and_draft_work(): void
+    public function test_home_forklift_summary_includes_unclaimed_work_and_excludes_completed_and_draft_work(): void
     {
         $operator = User::factory()->forkliftDriver()->create(['name' => 'Operator Ringkasan']);
         $create = function (string $status = 'proses', bool $done = false, bool $claim = false) use ($operator) {
@@ -422,8 +640,8 @@ class OperationalDataStructureTest extends TestCase
         $summary = $widget->instance()->forkliftAttention;
         $this->assertSame(1, $summary['issues']);
         $this->assertSame(1, $summary['claimed']);
-        $this->assertSame(2, $summary['total']);
-        $this->assertSame([$blocked->id, $claimed->id], $summary['tasks']->pluck('id')->all());
+        $this->assertSame(3, $summary['total']);
+        $this->assertSame([$blocked->id, $claimed->id, $resolved->id], $summary['tasks']->pluck('id')->all());
         $claimed->update(['picked_at' => now(), 'gateout_at' => now()]);
         $widget->call('$refresh');
         $this->assertSame(0, $widget->instance()->forkliftAttention['claimed']);

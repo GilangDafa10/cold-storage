@@ -9,45 +9,45 @@
     @endphp
     <div class="wms-inbound-row-actions" role="group" aria-label="Aksi inbound {{ $record->order_no }}" x-on:click.stop>
         @if($hasOrder)
-            <x-filament::button tag="a" :href="\App\Filament\Pages\InboundWork::getUrl(['order' => $record->order_id, 'cage' => $record->cage_id])"
-                icon="heroicon-o-pencil-square" size="sm" class="wms-inbound-row-primary" wire:navigate>{{ $continueLabel }}</x-filament::button>
+            <x-filament::icon-button tag="a" :href="\App\Filament\Pages\InboundWork::getUrl(['order' => $record->order_id, 'cage' => $record->cage_id, 'action' => $continueLabel === 'Koreksi' && $record->cage_id ? 'correctCage' : null])"
+                icon="heroicon-o-pencil-square" :label="$continueLabel" :tooltip="$continueLabel" class="wms-table-action wms-table-action--edit" wire:navigate />
         @else
-            <x-filament::button disabled color="gray" icon="heroicon-o-pencil-square" size="sm" aria-disabled="true" title="Order belum tersedia.">{{ $continueLabel }}</x-filament::button>
+            <x-filament::icon-button disabled icon="heroicon-o-pencil-square" :label="$continueLabel" tooltip="Order belum tersedia" class="wms-table-action wms-table-action--edit" />
         @endif
 
         @if($hasLabel)
-            <x-filament::button tag="a" :href="$record->intake_token ? route('inbound-cages.label', $record->cage_id) : route('cage-assets.label', $record->cage_asset_id)"
-                target="_blank" rel="noopener noreferrer" color="gray" icon="heroicon-o-tag" size="sm">Label</x-filament::button>
+            <x-filament::icon-button wire:click="mountAction('previewLabel', { cage: {{ $record->cage_id }} })" wire:loading.attr="disabled" wire:loading.class="wms-table-action-loading"
+                icon="heroicon-o-tag" label="Label" tooltip="Preview label" class="wms-table-action wms-table-action--print" />
         @else
-            <x-filament::button disabled color="gray" icon="heroicon-o-tag" size="sm" aria-disabled="true" title="Label belum tersedia karena belum ada cage.">Label</x-filament::button>
+            <x-filament::icon-button disabled icon="heroicon-o-tag" label="Label" tooltip="Label belum tersedia karena belum ada cage" class="wms-table-action wms-table-action--print" />
         @endif
 
         @if($hasOrder)
-            <x-filament::button tag="a" :href="route('inbound-orders.receipt', $record->order_id)"
-                target="_blank" rel="noopener noreferrer" color="gray" icon="heroicon-o-document-text" size="sm">Tanda Terima</x-filament::button>
+            <x-filament::icon-button tag="a" :href="route('inbound-orders.receipt', $record->order_id)"
+                target="_blank" rel="noopener noreferrer" icon="heroicon-o-document-text" label="Tanda Terima" tooltip="Tanda Terima" class="wms-table-action wms-table-action--print" />
         @else
-            <x-filament::button disabled color="gray" icon="heroicon-o-document-text" size="sm" aria-disabled="true" title="Tanda terima belum tersedia karena belum ada order.">Tanda Terima</x-filament::button>
+            <x-filament::icon-button disabled icon="heroicon-o-document-text" label="Tanda Terima" tooltip="Tanda terima belum tersedia karena belum ada order" class="wms-table-action wms-table-action--print" />
         @endif
     </div>
 @elseif($kind === 'outbound')
     @php
         $hasOrder = filled($record->order_id);
-        $continueLabel = $record->order_status === 'selesai' ? 'Koreksi' : 'Lanjut';
+        $continueLabel = 'Edit outbound';
     @endphp
     <div class="wms-inbound-row-actions wms-outbound-row-actions" role="group" aria-label="Aksi outbound {{ $record->order_no }}" x-on:click.stop>
         @if($hasOrder)
-            <x-filament::button tag="a" :href="\App\Filament\Pages\OutboundWork::getUrl(['order' => $record->order_id])"
-                icon="heroicon-o-pencil-square" size="sm" class="wms-inbound-row-primary" wire:navigate>{{ $continueLabel }}</x-filament::button>
-            <x-filament::button tag="a" :href="route('outbound-orders.delivery-note', $record->order_id)"
-                target="_blank" rel="noopener noreferrer" color="gray" icon="heroicon-o-document-text" size="sm">Surat Jalan</x-filament::button>
+            <x-filament::icon-button wire:click="mountAction('editDataOrder', { row: '{{ $record->id }}' })" wire:loading.attr="disabled" wire:loading.class="wms-table-action-loading"
+                icon="heroicon-o-pencil-square" :label="$continueLabel" :tooltip="$continueLabel" class="wms-table-action wms-table-action--edit" />
+            <x-filament::icon-button tag="a" :href="route('outbound-orders.delivery-note', $record->order_id)"
+                target="_blank" rel="noopener noreferrer" icon="heroicon-o-document-text" label="Surat Jalan" tooltip="Surat Jalan" class="wms-table-action wms-table-action--print" />
         @else
-            <x-filament::button disabled color="gray" icon="heroicon-o-pencil-square" size="sm" aria-disabled="true" title="Order belum tersedia.">{{ $continueLabel }}</x-filament::button>
-            <x-filament::button disabled color="gray" icon="heroicon-o-document-text" size="sm" aria-disabled="true" title="Surat jalan belum tersedia karena belum ada order.">Surat Jalan</x-filament::button>
+            <x-filament::icon-button disabled icon="heroicon-o-pencil-square" :label="$continueLabel" tooltip="Order belum tersedia" class="wms-table-action wms-table-action--edit" />
+            <x-filament::icon-button disabled icon="heroicon-o-document-text" label="Surat Jalan" tooltip="Surat jalan belum tersedia karena belum ada order" class="wms-table-action wms-table-action--print" />
         @endif
     </div>
 @else
     <div class="wms-operational-links">
-        <a href="{{ \App\Filament\Pages\InboundData::getUrl(['cage' => $record->cage_id]) }}" wire:navigate x-on:click.stop>Data Penerimaan</a>
-        <a href="{{ \App\Filament\Pages\LaporanMovementLog::getUrl(['cage' => $record->cage_id]) }}" wire:navigate x-on:click.stop>Riwayat</a>
+        <x-filament::icon-button tag="a" :href="\App\Filament\Pages\InboundData::getUrl(['cage' => $record->cage_id])" icon="heroicon-o-arrow-down-tray" label="Data Penerimaan" tooltip="Data Penerimaan" class="wms-table-action wms-table-action--view" wire:navigate x-on:click.stop />
+        <x-filament::icon-button tag="a" :href="\App\Filament\Pages\LaporanMovementLog::getUrl(['cage' => $record->cage_id])" icon="heroicon-o-clock" label="Riwayat" tooltip="Riwayat" class="wms-table-action wms-table-action--view" wire:navigate x-on:click.stop />
     </div>
 @endif

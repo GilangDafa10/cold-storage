@@ -1,10 +1,10 @@
 <section class="wms-dispatch-tasks-panel" aria-label="Tugas Forklift" @if($orderId) wire:poll.15s @endif>
-    <div class="wms-dispatch-tasks-heading"><h2>4. Tugas Forklift</h2>@if($this->currentOrder)<x-filament::badge>{{ $this->currentOrder->picks->count() }} tugas</x-filament::badge>@endif</div>
+    <div class="wms-dispatch-tasks-heading"><h2>{{ ($inDrawer ?? false) ? 'Tugas Forklift' : '4. Tugas Forklift' }}</h2>@if($this->currentOrder)<x-filament::badge>{{ $this->currentOrder->picks->count() }} tugas</x-filament::badge>@endif</div>
     @if($this->currentOrder)
         @php($order = $this->currentOrder)
         <p class="wms-dispatch-tasks-note">{{ $order->picks->whereNotNull('gateout_at')->count() }} dari {{ $order->picks->count() }} tugas sudah keluar · {{ ucfirst($order->status) }}</p>
         @if($order->picks->isNotEmpty() && $order->picks->whereNull('gateout_at')->isEmpty() && $order->hasRemainingDemand())<p class="wms-outbound-notice">Aktual keluar belum memenuhi permintaan. Periksa jumlah, lalu simpan untuk menyiapkan sisanya.</p>@endif
-        <div class="wms-dispatch-tasks">
+        <div @class(['wms-dispatch-tasks' => !($inDrawer ?? false), 'grid gap-4' => ($inDrawer ?? false)])>
             @forelse($order->picks as $pick)
                 <article class="wms-dispatch-task" wire:key="dispatch-task-{{ $pick->id }}">
                     <div class="wms-outbound-heading"><strong>{{ $pick->cage?->cage_id }}</strong><x-filament::badge :color="$pick->gateout_at ? 'success' : ($pick->latestIssue && !$pick->latestIssue->resolved_at ? 'danger' : 'warning')">{{ $pick->workflowLabel() }}</x-filament::badge></div>

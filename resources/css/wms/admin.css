@@ -25,6 +25,7 @@
 @import './patterns/forms.css';
 @import './patterns/inline-table-filters.css';
 @import './patterns/drawers.css';
+@import './patterns/actions.css';
 
 @import './pages/putaway-hybrid.css';
 
