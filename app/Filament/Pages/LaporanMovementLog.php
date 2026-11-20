@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
+use App\Filament\Concerns\InteractsWithReportTable as InteractsWithTable;
 use App\Filament\Exports\StockMovementExporter;
 use App\Models\Cage;
 use App\Models\CageLocationMovement;
@@ -16,7 +17,6 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Pagination\CursorPaginator;
@@ -58,6 +58,7 @@ class LaporanMovementLog extends Page implements HasTable
     {
         if ($cage = request()->integer('cage')) {
             $this->tableFilters['cage_id'] = ['value' => $cage];
+            $this->reportPeriod = 'all';
         }
     }
 
@@ -69,7 +70,40 @@ class LaporanMovementLog extends Page implements HasTable
             return null;
         }
 
-        return CageLocationMovement::where('cage_id', $cageId)->with(['fromLocation', 'toLocation', 'user'])->latest('id')->paginate(10, ['*'], 'movesPage');
+        $query = CageLocationMovement::where('cage_id', $cageId)->with(['fromLocation', 'toLocation', 'user'])->latest('id');
+        $total = (clone $query)->count();
+        $page = min(max(1, $this->getPage('movesPage')), max(1, (int) ceil($total / 10)));
+        if ($page !== $this->getPage('movesPage')) {
+            $this->setPage($page, 'movesPage');
+        }
+
+        return $query->paginate(10, ['*'], 'movesPage', $page, $total);
+    }
+
+    public function updatedTableFilters(): void
+    {
+        $this->resetPage('movesPage');
+        unset($this->locationMoves);
+        $this->handleTableFilterUpdates();
+    }
+
+    /** Search on demand, with stable cycle IDs and a bounded result set. */
+    protected function cageCycleOptions(string $search): array
+    {
+        return Cage::query()->with(['cageAsset', 'inboundOrder'])
+            ->where(function (Builder $query) use ($search): void {
+                $query->whereHas('cageAsset', fn (Builder $q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.mb_strtolower($search).'%']))
+                    ->orWhereHas('inboundOrder', fn (Builder $q) => $q->whereRaw('LOWER(no) LIKE ?', ['%'.mb_strtolower($search).'%']));
+                if (ctype_digit($search)) {
+                    $query->orWhereKey((int) $search);
+                }
+            })->latest('id')->limit(50)->get()
+            ->mapWithKeys(fn (Cage $cage) => [$cage->id => $this->cageCycleLabel($cage)])->all();
+    }
+
+    protected function cageCycleLabel(?Cage $cage): ?string
+    {
+        return $cage ? $cage->cage_id.' · Siklus #'.$cage->id.' · '.($cage->inboundOrder?->no ?? 'Tanpa inbound').' · '.($cage->tgl_masuk?->translatedFormat('d M Y') ?? 'Tanpa tanggal') : null;
     }
 
     public static function canAccess(): bool
@@ -238,12 +272,14 @@ class LaporanMovementLog extends Page implements HasTable
                     )),
                 Tables\Filters\SelectFilter::make('cage_id')
                     ->placeholder('Semua cage')
-                    ->modifyFormFieldUsing(fn (Select $field) => $field
-                        ->hiddenLabel()
-                        ->extraInputAttributes(['aria-label' => $field->getLabel()]))
                     ->searchable()
                     ->label('Cage')
-                    ->options(fn () => Cage::with('cageAsset')->get()->mapWithKeys(fn (Cage $cage) => [$cage->id => $cage->cage_id])),
+                    ->modifyFormFieldUsing(fn (Select $field) => $field
+                        ->hiddenLabel()
+                        ->extraInputAttributes(['aria-label' => $field->getLabel()])
+                        ->searchPrompt('Cari kode cage, nomor inbound, atau ID siklus')
+                        ->getSearchResultsUsing(fn (string $search): array => $this->cageCycleOptions($search))
+                        ->getOptionLabelUsing(fn ($value): ?string => $this->cageCycleLabel(Cage::with(['cageAsset', 'inboundOrder'])->find($value)))),
                 Tables\Filters\SelectFilter::make('tipe')
                     ->placeholder('Semua tipe')
                     ->modifyFormFieldUsing(fn (Select $field) => $field

@@ -8,7 +8,6 @@ use App\Filament\Pages\ScanPutaway;
 use App\Models\Cage;
 use App\Models\Invoice;
 use App\Models\Pick;
-use App\Services\PendingGateOutService;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -57,24 +56,12 @@ class AttentionWidget extends Widget
     }
 
     #[Computed]
-    public function incompleteSkuSummary(): array
-    {
-        abort_unless(static::canView(), 403);
-        $query = Cage::awaitingSkuCompletion();
-
-        return ['total' => (clone $query)->count(),
-            'overdue' => (clone $query)->where('created_at', '<=', now()->subHours(24))->count(),
-            'cages' => $query->with(['cageAsset', 'customer'])->orderBy('created_at')->orderBy('id')->limit(5)->get()];
-    }
-
-    #[Computed]
     public function forkliftAttention(): array
     {
         abort_unless(static::canView(), 403);
         $pending = Pick::whereNull('gateout_at')
             ->whereHas('outboundOrder', fn ($query) => $query->where('status', 'proses'));
-        $putaway = Cage::where(fn ($query) => $query->where('status', CageStatus::PENDING)
-            ->orWhere(fn ($query) => $query->where('status', CageStatus::PARTIAL)->whereNotNull('return_pending_at')));
+        $putaway = Cage::awaitingPlacement();
         $openIssue = fn ($query) => $query->whereNull('resolved_at');
 
         $picks = (clone $pending)->with(['outboundOrder', 'cage.cageAsset', 'cage.customer', 'cage.product', 'pdaUser', 'issues' => fn ($query) => $query->whereNull('resolved_at')->latest('id')])
@@ -135,8 +122,6 @@ class AttentionWidget extends Widget
     /** @var Collection<int, Invoice> */
     public Collection $oldestUnpaidInvoices;
 
-    public Collection $invoiceExitReviews;
-
     public array $totals = [];
 
     public function mount(): void
@@ -147,11 +132,10 @@ class AttentionWidget extends Widget
     public function refreshSnapshot(): void
     {
         abort_unless(static::canView(), 403);
-        $this->invoiceExitReviews = app(PendingGateOutService::class)->outstandingReviews()->with(['cage.cageAsset', 'outboundOrder'])->orderBy('gateout_recorded_at')->limit(3)->get();
         $this->expiredCages = Cage::expiredStock()
             ->with(['customer', 'product', 'cageAsset'])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->orderBy('expiry_date')
+            ->orderBy('id')
             ->limit(5)
             ->get();
 
@@ -174,8 +158,8 @@ class AttentionWidget extends Widget
             ->whereNotNull('expiry_date')
             ->whereBetween('expiry_date', [today(), today()->addDays(static::EXPIRY_WARNING_DAYS)])
             ->with(['customer', 'product', 'cageAsset'])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->orderBy('expiry_date')
+            ->orderBy('id')
             ->limit(5)
             ->get();
 

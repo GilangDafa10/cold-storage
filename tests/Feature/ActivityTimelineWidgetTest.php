@@ -16,7 +16,7 @@ class ActivityTimelineWidgetTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_shows_eight_latest_database_activities_with_real_reference_and_actor(): void
+    public function test_shows_five_latest_database_activities_with_real_reference_and_actor(): void
     {
         $this->travelTo('2026-10-20 14:00:00');
         $user = User::factory()->admin()->create();
@@ -32,8 +32,8 @@ class ActivityTimelineWidgetTest extends TestCase
         }
         Livewire::test(ActivityTimelineWidget::class)
             ->assertViewHas('activities', function ($activities) use ($logs, $order, $user) {
-                $this->assertCount(8, $activities);
-                $this->assertSame($logs->reverse()->take(8)->pluck('id')->values()->all(), $activities->pluck('id')->all());
+                $this->assertCount(5, $activities);
+                $this->assertSame($logs->reverse()->take(5)->pluck('id')->values()->all(), $activities->pluck('id')->all());
                 $this->assertSame($order->no, $activities->first()['subject']);
                 $this->assertSame($user->name, $activities->first()['user']);
 

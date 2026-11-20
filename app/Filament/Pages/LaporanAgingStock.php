@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
+use App\Filament\Concerns\InteractsWithReportTable as InteractsWithTable;
 use App\Filament\Exports\CageExporter;
 use App\Models\Cage;
 use App\Models\Customer;
@@ -15,7 +16,6 @@ use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +37,11 @@ class LaporanAgingStock extends Page implements HasTable
      * Layar back office (prd.md §4) — Forklift Driver/Gate Security
      * dibatasi "HANYA" ke layar scan mereka, jadi tidak termasuk ini.
      */
+    public function mount(): void
+    {
+        $this->reportPeriod = 'all';
+    }
+
     public static function canAccess(): bool
     {
         return auth()->user()?->role?->canAccessBackOffice() ?? false;

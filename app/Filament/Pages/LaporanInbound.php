@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
+use App\Filament\Concerns\InteractsWithReportTable as InteractsWithTable;
 use App\Filament\Exports\InboundOrderExporter;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Cage;
@@ -15,7 +16,6 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;

@@ -7,25 +7,226 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\LaporanGrafik;
 use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanStockByLocation;
+use App\Filament\Pages\ScanGateOut;
+use App\Filament\Widgets\ActivityTimelineWidget;
 use App\Filament\Widgets\AttentionWidget;
 use App\Filament\Widgets\GoodsFlowChartWidget;
 use App\Filament\Widgets\HomeOperationalWidget;
 use App\Filament\Widgets\OperationalOverviewWidget;
 use App\Filament\Widgets\WarehouseActivityChartWidget;
+use App\Models\Cage;
+use App\Models\Customer;
+use App\Models\Invoice;
+use App\Models\InvoiceLine;
 use App\Models\Location;
+use App\Models\OutboundOrder;
+use App\Models\Pick;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\HomeSummaryService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Support\StockAuditTestCase;
 
 class HomeReportsRevisionTest extends StockAuditTestCase
 {
-    public function test_home_has_four_operational_cards_and_no_charts_or_period_filter(): void
+    public function test_placement_summary_and_forklift_ignore_stale_return_flags_on_departed_cages(): void
     {
-        $widget = Livewire::test(HomeOperationalWidget::class)->assertSee('Menunggu peletakan')->assertSee('Menunggu pemuatan')->assertSee('Peringatan operasional')->assertSee('Okupansi gudang');
-        $this->assertSame(4, substr_count($widget->html(), 'wms-stat-icon-badge'));
+        $pending = $this->cage(['status' => 'PENDING', 'location_id' => null]);
+        $returning = $this->cage(['status' => 'PARTIAL', 'return_pending_at' => now(), 'location_id' => null]);
+        $this->cage(['status' => 'OUT', 'return_pending_at' => now(), 'jumlah_dus_sisa' => 0, 'net_kg' => 0]);
+        $this->cage(['status' => 'STORED', 'return_pending_at' => now()]);
+        $this->cage(['status' => 'PARTIAL', 'return_pending_at' => null]);
+        $before = $this->stockSnapshot();
+        $this->assertSame(2, app(HomeSummaryService::class)->snapshot()['waiting_putaway']);
+        $summary = Livewire::test(AttentionWidget::class)->instance()->forkliftAttention;
+        $this->assertSame(2, $summary['total']);
+        $this->assertEqualsCanonicalizing([$pending->id, $returning->id], $summary['tasks']->pluck('id')->all());
+        $this->assertSame($before, $this->stockSnapshot());
+    }
+
+    public function test_invoice_reviews_are_paginated_and_home_link_selects_the_exact_case_without_writes(): void
+    {
+        $reviews = collect(range(1, 7))->map(fn ($day) => $this->reserve($this->cage(), 1, [
+            'picked_at' => now()->subDays(10), 'gateout_at' => now()->subDays(9),
+            'gateout_recorded_at' => now()->subDays(8 - $day), 'gateout_invoice_review' => true,
+        ]));
+        $before = $this->stockSnapshot();
+        $page = Livewire::test(ScanGateOut::class);
+        $this->assertSame(7, $page->instance()->invoiceReviews->total());
+        $this->assertSame($reviews->take(5)->pluck('id')->all(), $page->instance()->invoiceReviews->pluck('id')->all());
+        $page->call('setPage', 2, 'invoiceReviewsPage');
+        $this->assertSame($reviews->slice(5)->pluck('id')->values()->all(), $page->instance()->invoiceReviews->pluck('id')->all());
+        $page->call('setPage', 999, 'invoiceReviewsPage');
+        $this->assertSame(2, $page->instance()->invoiceReviews->currentPage());
+        $selected = $reviews->last();
+        $linked = Livewire::withQueryParams(['review' => $selected->id])->test(ScanGateOut::class)
+            ->assertSet('reviewPickId', $selected->id)->assertSee('Kasus dipilih')
+            ->assertSeeHtml('id="invoice-review-case-'.$selected->id.'"');
+        $this->assertSame($selected->id, $linked->instance()->invoiceReviews->first()->id);
+        $linked->call('setPage', 2, 'invoiceReviewsPage');
+        $this->assertSame($reviews->slice(4, 2)->pluck('id')->values()->all(), $linked->instance()->invoiceReviews->pluck('id')->all());
+        $this->assertSame($before, $this->stockSnapshot());
+        $linked->set('invoiceReviewNotes.'.$selected->id, 'Sudah diperiksa')->call('acknowledgeReview', $selected->id)->assertForbidden();
+        $this->assertNull($selected->fresh()->gateout_invoice_reviewed_at);
+    }
+
+    public function test_review_handles_completed_links_and_keeps_last_page_valid_after_acknowledgement(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $reviews = collect(range(1, 6))->map(fn ($i) => $this->reserve($this->cage(), 1, [
+            'picked_at' => now()->subDays(4), 'gateout_at' => now()->subDays(3),
+            'gateout_recorded_at' => now()->subDays(2)->addMinutes($i), 'gateout_invoice_review' => true,
+        ]));
+        $selected = $reviews->last();
+        $page = Livewire::test(ScanGateOut::class)->call('setPage', 2, 'invoiceReviewsPage')
+            ->set('invoiceReviewNotes.'.$selected->id, 'Invoice sudah ditinjau')
+            ->call('acknowledgeReview', $selected->id)->assertHasNoErrors();
+        $this->assertNotNull($selected->fresh()->gateout_invoice_reviewed_at);
+        $this->assertSame(1, $page->instance()->invoiceReviews->currentPage());
+        $this->assertSame(5, $page->instance()->invoiceReviews->total());
+        Livewire::withQueryParams(['review' => $selected->id])->test(ScanGateOut::class)
+            ->assertSet('reviewPickId', null)->assertDontSee('Kasus dipilih')
+            ->assertNotified('Kasus sudah ditinjau atau tidak tersedia');
+        Livewire::withQueryParams(['review' => 'invalid'])->test(ScanGateOut::class)
+            ->assertSet('reviewPickId', null)->assertNotified('Kasus sudah ditinjau atau tidak tersedia');
+        $this->actingAs(User::factory()->gateSecurity()->create());
+        $gate = Livewire::test(ScanGateOut::class);
+        $this->expectException(HttpException::class);
+        $gate->instance()->invoiceReviews();
+    }
+
+    public function test_daily_sql_summary_preserves_receipt_fallbacks_zero_weights_and_distinct_cages_across_orders(): void
+    {
+        $fallback = $this->cage(['tgl_masuk' => today(), 'net_kg' => 60.25]);
+        $fallback->stockMovements()->create(['tipe' => 'OUT', 'dus' => 1, 'net_kg' => 39.75, 'tanggal' => today()]);
+        $receipt = $this->cage(['tgl_masuk' => today(), 'net_kg' => 2]);
+        foreach ([10.15, 20.25] as $kg) {
+            $receipt->stockMovements()->create(['tipe' => 'IN', 'dus' => 1, 'net_kg' => $kg, 'tanggal' => today()]);
+        }
+        $zero = $this->cage(['tgl_masuk' => today(), 'net_kg' => 50]);
+        $zero->stockMovements()->create(['tipe' => 'IN', 'dus' => 0, 'net_kg' => 0, 'tanggal' => today()]);
+        $this->reserve($fallback, 1, ['gateout_at' => today(), 'net_kg_keluar' => 10.10]);
+        $second = $this->reserve($fallback, 1, ['gateout_at' => today()->addHours(23)->addMinutes(59), 'net_kg_keluar' => 20.20]);
+        $other = Customer::create(['kode' => 'SECOND', 'nama' => 'Pelanggan Lain']);
+        $second->outboundOrder->update(['customer_id' => $other->id]);
+        $before = $this->stockSnapshot();
+
+        $summary = (new \ReflectionMethod(ActivityTimelineWidget::class, 'dailyMovements'))->invoke(new ActivityTimelineWidget, today());
+        $this->assertSame(['cages' => 3, 'orders' => 1, 'kg' => 130.4, 'customers' => [
+            ['name' => $this->customer->nama, 'cages' => 3, 'kg' => 130.4],
+        ]], $summary['in']);
+        $this->assertSame(['cages' => 1, 'orders' => 2, 'kg' => 30.3, 'customers' => [
+            ['name' => $other->nama, 'cages' => 1, 'kg' => 20.2],
+            ['name' => $this->customer->nama, 'cages' => 1, 'kg' => 10.1],
+        ]], $summary['out']);
+        $this->assertSame($before, $this->stockSnapshot());
+    }
+
+    public function test_home_aggregates_do_not_hydrate_transaction_or_location_models_as_volume_grows(): void
+    {
+        $cage = $this->cage(['tgl_masuk' => today()]);
+        $pick = $this->reserve($cage, 1, ['gateout_at' => now(), 'net_kg_keluar' => 10]);
+        $template = $pick->getAttributes();
+        unset($template['id']);
+        DB::table('picks')->insert(array_fill(0, 200, $template));
+        $hydrated = 0;
+        foreach ([Cage::class, Pick::class, OutboundOrder::class, Customer::class, Location::class] as $model) {
+            Event::listen('eloquent.retrieved: '.$model, function () use (&$hydrated) {
+                $hydrated++;
+            });
+        }
+        $queries = 0;
+        DB::listen(function () use (&$queries) {
+            $queries++;
+        });
+        $summary = (new \ReflectionMethod(ActivityTimelineWidget::class, 'dailyMovements'))->invoke(new ActivityTimelineWidget, today());
+        $occupancy = Location::occupancySummary();
+        $this->assertSame(0, $hydrated, 'Ringkasan tidak memuat model transaksi/lokasi satu per satu.');
+        $this->assertSame(3, $queries, 'Jumlah query tetap untuk dua arah pergerakan dan okupansi.');
+        $this->assertSame(1, $summary['out']['cages']);
+        $this->assertSame(1, $summary['out']['orders']);
+        $this->assertSame(2010.0, $summary['out']['kg']);
+        $this->assertCount(1, $summary['out']['customers']);
+        $this->assertSame(1, $occupancy['total']);
+        $this->assertSame(1, $occupancy['sebagian']);
+    }
+
+    public function test_occupancy_aggregate_preserves_empty_blocked_unlimited_and_over_capacity_cases(): void
+    {
+        $this->assertSame(['total' => 0, 'kosong' => 0, 'penuh' => 0, 'sebagian' => 0, 'persen' => 0.0, 'unlimited' => 0, 'capacity' => 0], Location::occupancySummary());
+        $limited = Location::create(['kode' => 'CAP', 'chamber' => '1', 'kapasitas' => 1]);
+        $unlimited = Location::create(['kode' => 'FREE', 'chamber' => '1', 'kapasitas' => null]);
+        $empty = Location::create(['kode' => 'EMPTY', 'chamber' => '1', 'kapasitas' => 3]);
+        $blocked = Location::create(['kode' => 'BLOCK', 'chamber' => '1', 'kapasitas' => 100, 'status' => 'blocked']);
+        $this->cage(['location_id' => $limited->id, 'status' => 'STORED']);
+        $this->cage(['location_id' => $limited->id, 'status' => 'PARTIAL']);
+        $this->cage(['location_id' => $limited->id, 'status' => 'PICKED']);
+        $this->cage(['location_id' => $limited->id, 'status' => 'OUT']);
+        $this->cage(['location_id' => $unlimited->id]);
+        $this->cage(['location_id' => $blocked->id]);
+        // Exclude unused locations created by the cage fixture helper.
+        Location::whereNotIn('id', [$limited->id, $unlimited->id, $empty->id, $blocked->id])->update(['status' => 'blocked']);
+        $this->assertSame(['total' => 3, 'kosong' => 1, 'penuh' => 1, 'sebagian' => 1, 'persen' => 50.0, 'unlimited' => 1, 'capacity' => 4], Location::occupancySummary());
+        Location::whereKey($empty->id)->update(['status' => 'blocked']);
+        $this->assertSame(200.0, Location::occupancySummary()['persen']);
+    }
+
+    public function test_daily_movement_uses_receipt_weight_and_actual_departure_without_double_counting_cages(): void
+    {
+        $received = $this->cage(['tgl_masuk' => today(), 'net_kg' => 20]);
+        $received->stockMovements()->create(['tipe' => 'IN', 'dus' => 10, 'net_kg' => 100, 'tanggal' => today()]);
+        $this->cage(['tgl_masuk' => today(), 'net_kg' => 50]);
+        $this->cage(['tgl_masuk' => today()->subDay(), 'net_kg' => 500]);
+        $first = $this->reserve($received, 3, ['picked_at' => now()->subDays(2), 'gateout_at' => today(), 'dus_aktual' => 3, 'net_kg_keluar' => 30]);
+        $this->reserve($received, 2, ['outbound_id' => $first->outbound_id, 'outbound_line_id' => $first->outbound_line_id, 'picked_at' => now(), 'gateout_at' => now(), 'dus_aktual' => 2, 'net_kg_keluar' => 20]);
+        $pending = $this->reserve($this->cage(), 4, ['picked_at' => now(), 'dus_aktual' => 4, 'net_kg_keluar' => 40]);
+        $this->reserve($this->cage(), 1, ['gateout_at' => today()->subSecond(), 'net_kg_keluar' => 10]);
+        $this->reserve($this->cage(), 1, ['gateout_at' => today()->addDay(), 'net_kg_keluar' => 10]);
+        $before = $this->stockSnapshot();
+
+        $widget = Livewire::test(ActivityTimelineWidget::class)
+            ->assertViewHas('movements', function ($movements) {
+                $this->assertSame(2, $movements['in']['cages']);
+                $this->assertSame(1, $movements['in']['orders']);
+                $this->assertSame(150.0, $movements['in']['kg']);
+                $this->assertSame(1, $movements['out']['cages']);
+                $this->assertSame(1, $movements['out']['orders']);
+                $this->assertSame(50.0, $movements['out']['kg']);
+                $this->assertSame([['name' => $this->customer->nama, 'cages' => 1, 'kg' => 50.0]], $movements['out']['customers']);
+
+                return true;
+            })->assertDontSee('Terbaru ke terlama')->assertDontSee('Penerimaan selesai hari ini')->assertDontSee('WIB');
+        $this->assertSame($before, $this->stockSnapshot());
+        $pending->update(['gateout_at' => now()]);
+        $widget->call('$refresh')->assertViewHas('movements', fn ($movements) => $movements['out']['kg'] === 90.0 && $movements['out']['cages'] === 2);
+    }
+
+    public function test_daily_movement_has_empty_states_and_separate_customer_totals(): void
+    {
+        Livewire::test(ActivityTimelineWidget::class)->assertSee('Belum ada barang masuk hari ini.')
+            ->assertSee('Belum ada barang keluar hari ini.')
+            ->assertViewHas('movements', fn ($movements) => $movements['in']['cages'] === 0 && $movements['out']['orders'] === 0);
+        $other = Customer::create(['kode' => 'F02', 'nama' => 'Pelanggan Kedua']);
+        $this->cage(['tgl_masuk' => today(), 'net_kg' => 100]);
+        $this->cage(['tgl_masuk' => today(), 'customer_id' => $other->id, 'net_kg' => 200]);
+        Livewire::test(ActivityTimelineWidget::class)->assertViewHas('movements', function ($movements) {
+            $this->assertSame(300.0, $movements['in']['kg']);
+            $this->assertCount(2, $movements['in']['customers']);
+            $this->assertSame('Pelanggan Kedua', $movements['in']['customers'][0]['name']);
+            $this->assertSame(200.0, $movements['in']['customers'][0]['kg']);
+
+            return true;
+        });
+    }
+
+    public function test_home_has_three_operational_cards_separate_occupancy_and_no_charts_or_period_filter(): void
+    {
+        $widget = Livewire::test(HomeOperationalWidget::class)->assertSee('Menunggu peletakan')->assertSee('Menunggu pemuatan')->assertSee('Peringatan operasional')->assertSee('Okupansi gudang')->assertSee('Perlu perhatian')->assertSee('Tidak ada kasus yang perlu ditindaklanjuti')->assertDontSee('Kapasitas terpakai saat ini');
+        $this->assertSame(3, substr_count($widget->html(), 'wms-stat-icon-badge'));
         $widgets = (new Dashboard)->getWidgets();
         $this->assertContains(HomeOperationalWidget::class, $widgets);
         $this->assertNotContains(GoodsFlowChartWidget::class, $widgets);
@@ -56,8 +257,48 @@ class HomeReportsRevisionTest extends StockAuditTestCase
         $this->assertSame(2, $stats['warning_cages']);
         $this->assertSame(1, $stats['late_exits']);
         $this->assertSame(3, $stats['warnings']);
+        $this->get(Dashboard::getUrl())->assertOk()->assertSeeInOrder([
+            'Pengambilan belum dikonfirmasi keluar gudang',
+            'wms-home-overview',
+            'home-attention-heading',
+            'Tugas Forklift',
+        ]);
         $late->update(['gateout_at' => now()]);
         $this->assertSame(2, app(HomeSummaryService::class)->snapshot()['warnings']);
+    }
+
+    public function test_home_occupancy_switches_between_location_fill_mixed_and_capacity_modes_on_refresh(): void
+    {
+        $cage = $this->cage();
+        $this->cage(['location_id' => $cage->location_id]); // Two cages in one location, one empty fixture location.
+        Location::create(['kode' => 'BLOCKED', 'chamber' => '1', 'kapasitas' => 100, 'status' => 'blocked']);
+        $widget = Livewire::test(HomeOperationalWidget::class)
+            ->assertSee('lokasi terisi')->assertSee('1 terisi · 1 kosong')
+            ->assertSeeHtml('aria-label="Lokasi gudang terisi"')
+            ->assertSeeHtml('aria-valuetext="1 dari 2 lokasi terisi"')
+            ->assertSeeHtml('aria-valuenow="50"')->assertDontSee('Di luar hitungan:');
+        $this->assertSame('locations', $widget->instance()->operationalSummary['occupancy_mode']);
+
+        Location::whereKey($cage->location_id)->update(['kapasitas' => 4]);
+        $widget->call('$refresh')->assertSee('50%')->assertSee('Di luar hitungan: 1 lokasi tanpa batas')
+            ->assertSeeHtml('aria-label="Kapasitas gudang terpakai"');
+        $this->assertSame('capacity', $widget->instance()->operationalSummary['occupancy_mode']);
+
+        Location::whereNull('kapasitas')->update(['kapasitas' => 6]);
+        $widget->call('$refresh')->assertSee('20%')->assertDontSee('Di luar hitungan:')->assertDontSee('lokasi terisi');
+        $this->assertSame(0, $widget->instance()->operationalSummary['occupancy_unlimited_locations']);
+    }
+
+    public function test_home_occupancy_has_no_misleading_percentage_when_no_locations_or_capacity_exist(): void
+    {
+        $widget = Livewire::test(HomeOperationalWidget::class)->assertSee('Belum ada lokasi aktif')
+            ->assertDontSeeHtml('role="progressbar"');
+        $location = Location::create(['kode' => 'EMPTY', 'chamber' => '1', 'kapasitas' => null]);
+        $widget->call('$refresh')->assertSee('0 terisi · 1 kosong')->assertSeeHtml('aria-valuetext="0 dari 1 lokasi terisi"');
+        Location::whereKey($location->id)->update(['kapasitas' => 0]);
+        $widget->call('$refresh')->assertSee('Kapasitas belum tersedia')->assertDontSeeHtml('role="progressbar"');
+        Location::whereKey($location->id)->update(['status' => 'blocked']);
+        $widget->call('$refresh')->assertSee('Belum ada lokasi aktif')->assertDontSeeHtml('role="progressbar"');
     }
 
     public function test_occupancy_uses_the_same_physical_capacity_as_reports(): void
@@ -66,6 +307,77 @@ class HomeReportsRevisionTest extends StockAuditTestCase
         $this->cage(['location_id' => $location->id]);
         $this->cage(['location_id' => $location->id]);
         $this->assertSame(50.0, app(HomeSummaryService::class)->snapshot()['occupancy']);
+        Livewire::test(HomeOperationalWidget::class)->assertSeeHtml('aria-valuenow="50"');
+    }
+
+    public function test_attention_combines_cases_in_pages_of_five_without_expiry_or_duplicate_banners(): void
+    {
+        $this->withoutVite();
+        $temporary = Product::create(['customer_id' => $this->customer->id, 'kode' => 'UNKNOWN', 'deskripsi' => 'Belum diketahui', 'uom' => 'dus', 'is_temporary' => true]);
+        $departures = collect([4, 3])->map(fn ($hours) => $this->reserve($this->cage(), 1, ['picked_at' => now()->subHours($hours)]));
+        $skus = collect([30, 24, 23, 3, 2])->map(function ($hours) use ($temporary) {
+            $cage = $this->cage(['product_id' => $temporary->id]);
+            $cage->forceFill(['created_at' => now()->subHours($hours)])->save();
+
+            return $cage;
+        });
+        $reviews = collect([2, 1])->map(fn ($days) => $this->reserve($this->cage(), 1, [
+            'picked_at' => now()->subDays(4), 'gateout_at' => now()->subDays(3),
+            'gateout_recorded_at' => now()->subDays($days), 'gateout_invoice_review' => true,
+        ]));
+        $invoice = Invoice::create(['customer_id' => $this->customer->id, 'metode' => 'QA', 'periode_awal' => today()->startOfMonth(), 'periode_akhir' => today()->endOfMonth(), 'status' => 'terbit', 'subtotal' => 100, 'total' => 100, 'ppn' => 0]);
+        InvoiceLine::create(['invoice_id' => $invoice->id, 'cage_id' => $reviews->first()->cage_id, 'jenis_baris' => 'sewa_harian', 'periode_akhir' => today()->endOfMonth(), 'deskripsi' => 'Sewa tercatat', 'qty' => 1, 'satuan' => 'kg', 'tarif' => 100, 'jumlah' => 100]);
+        $this->cage(['expiry_date' => today()->addDay()]);
+        $this->cage(['expiry_date' => today()->subDay()]);
+        $this->reserve($this->cage(), 1, ['picked_at' => now()->subMinutes(15)]);
+        $this->reserve($this->cage(), 1, ['picked_at' => now()->subDays(3), 'gateout_at' => now(), 'gateout_invoice_review' => true, 'gateout_invoice_reviewed_at' => now()]);
+        $before = $this->stockSnapshot();
+        $widget = Livewire::test(HomeOperationalWidget::class)->assertSee('Menampilkan 5 dari 7 kasus')
+            ->assertDontSee('Mendekati kedaluwarsa')->assertDontSee('Mendekati Expiry')->assertDontSeeHtml('<details')
+            ->assertDontSee('Pengambilan belum dikonfirmasi')->assertDontSee('Konfirmasi keluar');
+        $this->assertSame(['sku-'.$skus[0]->id, 'sku-'.$skus[1]->id, 'review-'.$reviews[0]->id, 'review-'.$reviews[1]->id, 'sku-'.$skus[2]->id], $widget->instance()->attentionSummary['items']->pluck('key')->all());
+        $this->assertSame(['Lewat 24 jam', 'Lewat 24 jam', 'Supervisor', 'Supervisor', 'Dalam 24 jam'], $widget->instance()->attentionSummary['items']->pluck('status')->all());
+        $widget->assertSee($invoice->no)->assertDontSee('Invoice lama tidak diubah otomatis');
+        $widget->assertSeeHtml('href="'.ScanGateOut::getUrl(['review' => $reviews->first()->id]).'#invoice-review-case-'.$reviews->first()->id.'"');
+        $widget->call('showAttentionPage', 2)->assertSee('Menampilkan 2 dari 7 kasus');
+        $this->assertSame(['sku-'.$skus[3]->id, 'sku-'.$skus[4]->id], $widget->instance()->attentionSummary['items']->pluck('key')->all());
+        $widget->call('showAttentionPage', 999);
+        $this->assertSame(2, $widget->instance()->attentionSummary['page']);
+        $this->assertSame($before, $this->stockSnapshot());
+        $this->assertSame(100.0, (float) $invoice->fresh()->total);
+        $this->get(Dashboard::getUrl())->assertOk()->assertSeeInOrder(['kent-gateout-reminder', 'wms-home-overview'], false)
+            ->assertSee('Pengambilan belum dikonfirmasi keluar gudang (2)')->assertDontSee('wms-gateout-alert', false)->assertSee('Mendekati Expiry');
+
+        foreach ($departures as $pick) {
+            $pick->update(['gateout_at' => now()]);
+        }
+        foreach ($skus as $cage) {
+            $cage->update(['product_id' => $this->product->id]);
+        }
+        $widget->call('$refresh')->assertSee('Menampilkan 2 dari 2 kasus');
+        $this->assertSame(1, $widget->instance()->attentionSummary['page']);
+        foreach ($reviews as $pick) {
+            $pick->update(['gateout_invoice_reviewed_at' => now()]);
+        }
+        $widget->call('$refresh')->assertSee('Tidak ada kasus yang perlu ditindaklanjuti');
+        $this->assertSame(0, $widget->instance()->attentionSummary['total']);
+    }
+
+    public function test_attention_priority_refreshes_when_sku_reaches_deadline_and_keeps_unknown_dates(): void
+    {
+        $temporary = Product::create(['customer_id' => $this->customer->id, 'kode' => 'UNKNOWN', 'deskripsi' => 'Belum diketahui', 'uom' => 'dus', 'is_temporary' => true]);
+        $sku = $this->cage(['product_id' => $temporary->id]);
+        $sku->forceFill(['created_at' => now()->subHours(24)->addSecond()])->save();
+        $unknownDate = $this->cage(['product_id' => $temporary->id]);
+        $unknownDate->forceFill(['created_at' => null])->save();
+        $review = $this->reserve($this->cage(), 1, ['gateout_at' => now()->subDay(), 'gateout_recorded_at' => now(), 'gateout_invoice_review' => true]);
+        $widget = Livewire::test(HomeOperationalWidget::class);
+        $this->assertSame('review-'.$review->id, $widget->instance()->attentionSummary['items']->first()['key']);
+        $this->assertContains('sku-'.$unknownDate->id, $widget->instance()->attentionSummary['items']->pluck('key')->all());
+        $this->travel(1)->seconds();
+        $widget->call('$refresh');
+        $this->assertSame(['sku-'.$sku->id, 'review-'.$review->id, 'sku-'.$unknownDate->id], $widget->instance()->attentionSummary['items']->pluck('key')->all());
+        $this->assertSame('Lewat 24 jam', $widget->instance()->attentionSummary['items']->first()['status']);
     }
 
     public function test_stock_report_defaults_to_all_active_stock_and_can_still_filter_dates(): void
@@ -186,7 +498,7 @@ class HomeReportsRevisionTest extends StockAuditTestCase
             }
         }
 
-        $widget = Livewire::test(AttentionWidget::class)->assertSee('Operator Peletakan')->assertSee('Menampilkan 5 dari 12 tugas belum selesai.');
+        $widget = Livewire::test(AttentionWidget::class)->assertSee('Operator Peletakan')->assertSee('5 dari 12 tugas belum selesai');
         $summary = $widget->instance()->forkliftAttention;
         $this->assertSame(12, $summary['total']);
         $this->assertSame(1, $summary['claimed']);

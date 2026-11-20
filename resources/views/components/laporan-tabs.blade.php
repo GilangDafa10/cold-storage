@@ -85,4 +85,5 @@
             Piutang
         </x-filament::tabs.item>
     </x-filament::tabs>
+    <span wire:ignore class="wms-report-updated" data-report-updated>Diperbarui {{ now()->format('H:i:s') }} WIB</span>
 </nav>

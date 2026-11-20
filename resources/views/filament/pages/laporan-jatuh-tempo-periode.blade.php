@@ -1,4 +1,6 @@
 <x-filament-panels::page>
+    <invoice-read-feedback>
+    @include('filament.partials.invoice-feedback')
     <x-invoicing-tabs active="jatuh-tempo-periode" />
     <div class="kent-billing-review">
         <section class="kent-billing-review-metrics" aria-label="Ringkasan pratinjau">
@@ -91,9 +93,10 @@
                 </table></div>
                 <footer>
                     @if($row['invoice']){{ $this->editInvoiceAction }}
-                    @elseif(blank($p['blocked']) && count($p['lines']) && \App\Filament\Resources\InvoiceResource::canCreate())<x-filament::button tag="a" :href="\App\Filament\Resources\InvoiceResource::getUrl('index', ['action' => 'generate'])">Buat invoice</x-filament::button>@endif
+                    @elseif(blank($p['blocked']) && count($p['lines']) && \App\Filament\Resources\InvoiceResource::canCreate())<x-filament::button tag="a" :href="\App\Filament\Resources\InvoiceResource::getUrl('index', ['action' => 'generate', 'customer' => $row['customer']->id, 'month' => $bulan])">Buat invoice</x-filament::button>@endif
                 </footer>
             </section>
         @endif
     </div>
+    </invoice-read-feedback>
 </x-filament-panels::page>

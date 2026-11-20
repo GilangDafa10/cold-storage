@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Models\Invoice;
 use App\Models\Location;
+use App\Services\ReportAnalyticsService;
 use Filament\Widgets\Widget;
 
 class WarehouseSummaryWidget extends Widget
@@ -19,11 +20,9 @@ class WarehouseSummaryWidget extends Widget
 
     public function computeSummary(): array
     {
-        $occupancy = Location::occupancySummary();
-        $locations = Location::query()->where('status', '!=', 'blocked')->withCount('occupyingCages')->get()
-            ->reject(fn (Location $location) => $location->isUnlimited());
-        $capacity = (int) $locations->sum('kapasitas');
-        $used = (int) $locations->sum('occupying_cages_count');
+        $occupancy = app(ReportAnalyticsService::class)->occupancySummary(Location::query()->withCount('occupyingCages'));
+        $capacity = $occupancy['capacity'];
+        $used = $occupancy['used'];
         $counts = Invoice::query()->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
         $invoices = collect(['draft', 'terbit', 'lunas'])->mapWithKeys(fn (string $status) => [$status => (int) ($counts[$status] ?? 0)])->all();
 

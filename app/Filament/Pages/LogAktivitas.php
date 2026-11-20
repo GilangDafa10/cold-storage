@@ -97,6 +97,26 @@ class LogAktivitas extends Page implements HasTable
         $this->updatedTableFilters();
     }
 
+    private function filterActorRole(Builder $query, string $role): Builder
+    {
+        $roles = array_column(UserRole::cases(), 'value');
+
+        return $query->where(fn (Builder $q) => $q->where('metadata->actor->role', $role)
+            ->orWhere(fn (Builder $legacy) => $legacy->where(fn (Builder $missing) => $missing
+                ->whereNull('metadata->actor->role')->orWhereNotIn('metadata->actor->role', $roles))
+                ->whereHas('user', fn (Builder $user) => $user->where('role', $role))));
+    }
+
+    private function searchActor(Builder $query, string $search): Builder
+    {
+        $like = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+
+        return $query->where(fn (Builder $q) => $q->where('metadata->actor->name', $like, '%'.$search.'%')
+            ->orWhere(fn (Builder $legacy) => $legacy->where(fn (Builder $missing) => $missing
+                ->whereNull('metadata->actor->name')->orWhere('metadata->actor->name', ''))
+                ->whereHas('user', fn (Builder $user) => $user->where('name', $like, '%'.$search.'%'))));
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -116,9 +136,9 @@ class LogAktivitas extends Page implements HasTable
             ->columns([
                 Tables\Columns\TextColumn::make('waktu')->label('Waktu')->date('d/m/Y')
                     ->timezone(config('app.timezone'))->width('150px')
-                    ->description(fn (ActivityLog $record): string => $record->waktu->copy()->timezone(config('app.timezone'))->format('H:i:s').' WIB')
+                    ->description(fn (ActivityLog $record): string => $record->waktu->copy()->timezone(config('app.timezone'))->format('H:i:s T'))
                     ->sortable(),
-                Tables\Columns\TextColumn::make('user.name')->label('Pelaku')->searchable()->wrap()->weight('bold')
+                Tables\Columns\TextColumn::make('user.name')->label('Pelaku')->searchable(query: fn (Builder $query, string $search): Builder => $this->searchActor($query, $search))->wrap()->weight('bold')
                     ->state(fn (ActivityLog $record): string => $record->actorLabel())->width('210px'),
                 Tables\Columns\TextColumn::make('user.role')->label('Role')->badge()->placeholder('—')->width('160px')
                     ->state(fn (ActivityLog $record): ?UserRole => $record->actorRole())
@@ -132,6 +152,8 @@ class LogAktivitas extends Page implements HasTable
                     ->formatStateUsing(fn (string $state) => ActivityLogger::label($state))->searchable(['aksi', 'tabel'])
                     ->description(fn (ActivityLog $record): ?string => $record->aksi === 'outbound.override_cage' && isset($record->metadata['reason'])
                         ? ($record->metadata['previous_cage_code'] ?? '—').' → '.($record->metadata['replacement_cage_code'] ?? '—').' · '.$record->metadata['reason'] : null),
+                Tables\Columns\TextColumn::make('audit_details')->label('Rincian Perubahan')->wrap()->listWithLineBreaks()->placeholder('—')
+                    ->state(fn (ActivityLog $record): array => ActivityLogDisplay::details($record)),
                 Tables\Columns\TextColumn::make('related_data')->label('Data Terkait')->wrap()
                     ->state(fn (ActivityLog $record): string => $this->relatedLabels[$record->id] ?? 'Catatan #'.$record->record_id),
                 Tables\Columns\TextColumn::make('tabel')->label('Tabel Sumber')->fontFamily('mono'),
@@ -151,7 +173,7 @@ class LogAktivitas extends Page implements HasTable
             ->filters([
                 Tables\Filters\SelectFilter::make('role')->label('Role')
                     ->options(collect(UserRole::cases())->mapWithKeys(fn ($role) => [$role->value => $role->label()]))
-                    ->query(fn (Builder $query, array $data): Builder => $query->when($data['value'] ?? null, fn (Builder $q, $role) => $q->whereHas('user', fn (Builder $u) => $u->where('role', $role)))),
+                    ->query(fn (Builder $query, array $data): Builder => $query->when($data['value'] ?? null, fn (Builder $q, string $role): Builder => $this->filterActorRole($q, $role))),
                 Tables\Filters\SelectFilter::make('user_id')
                     ->searchable()
                     ->label('Pengguna')

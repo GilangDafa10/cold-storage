@@ -6,8 +6,8 @@ use App\DashboardPeriod;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Dipakai widget Dashboard/Home yang ikut filter periode (2026-09-04,
@@ -19,15 +19,7 @@ use Illuminate\Support\Collection;
  * men-dispatch `updateChartData` ke Chart.js -- chart ikut berubah tanpa
  * reload halaman).
  *
- * Agregasi per bucket sengaja dilakukan di PHP (ambil baris mentah lalu
- * `groupBy`), BUKAN `GROUP BY` SQL dengan fungsi tanggal -- alasan sama
- * persis dengan yang sudah didokumentasikan di HasDailyTrend: portable
- * apa pun tipe kolomnya (date vs datetime) dan apa pun driver DB-nya
- * (SQLite di test, Postgres di production, fungsi DATE()-nya beda).
- * Bedanya dengan HasDailyTrend: di sana window-nya selalu 7 hari tetap,
- * di sini ikut periode pilihan user (maksimal 12 bulan) -- lebih banyak
- * baris, tapi kolom yang di-select dibatasi seperlunya (tanggal + kolom
- * yang dijumlah saja) sehingga tetap ringan untuk skala data app ini.
+ * Agregasi dilakukan di SQL; hanya bucket grafik yang dibaca ke PHP.
  */
 trait HasDashboardPeriod
 {
@@ -46,55 +38,31 @@ trait HasDashboardPeriod
      */
     protected function bucketCounts(Builder $query, string $dateColumn): array
     {
-        return $this->fillBuckets(
-            $this->rowsInPeriod($query, $dateColumn, [$dateColumn])
-                ->groupBy(fn ($row) => $this->period()->bucketKeyFor(Carbon::parse($row->{$dateColumn})))
-                ->map(fn (Collection $group) => $group->count()),
-            0,
-        );
+        return $this->aggregateBuckets($query, $dateColumn, null);
     }
 
-    /**
-     * Total satu kolom numerik per bucket chart, urut kronologis.
-     *
-     * @param  Builder<*>  $query
-     * @return array<int, float>
-     */
     protected function bucketSums(Builder $query, string $dateColumn, string $sumColumn): array
     {
-        return $this->fillBuckets(
-            $this->rowsInPeriod($query, $dateColumn, [$dateColumn, $sumColumn])
-                ->groupBy(fn ($row) => $this->period()->bucketKeyFor(Carbon::parse($row->{$dateColumn})))
-                ->map(fn (Collection $group) => (float) $group->sum($sumColumn)),
-            0.0,
-        );
+        return $this->aggregateBuckets($query, $dateColumn, $sumColumn);
     }
 
-    /**
-     * @param  Builder<*>  $query
-     * @return Collection<int, object>
-     */
-    protected function rowsInPeriod(Builder $query, string $dateColumn, array $columns): Collection
+    /** SQL date grouping works for ISO date/datetime columns in SQLite and PostgreSQL. */
+    protected function aggregateBuckets(Builder $query, string $dateColumn, ?string $sumColumn): array
     {
         $period = $this->period();
-
-        $query = (clone $query)->whereBetween($dateColumn, [$period->start(), $period->end()]);
-
-        // Share identical chart inputs only during a read-only Home render.
-        // POST updates and other pages always read fresh data.
-        if (request()->isMethod('GET') && request()->routeIs('filament.admin.pages.dashboard')) {
-            $key = 'wms.chart.'.hash('sha256', serialize([
-                $query->getModel()->getConnectionName(), $query->toSql(), $query->getBindings(), $columns,
-            ]));
-
-            if (! request()->attributes->has($key)) {
-                request()->attributes->set($key, $query->get($columns));
-            }
-
-            return request()->attributes->get($key);
+        $source = (clone $query)->whereBetween($dateColumn, [$period->start(), $period->end()])->reorder();
+        if ($source->getQuery()->columns === null) {
+            $source->select(array_filter([$dateColumn, $sumColumn]));
         }
+        $grammar = $source->getQuery()->getGrammar();
+        $column = $grammar->wrap('period_rows.'.last(explode('.', $dateColumn)));
+        $bucket = $period->bucketUnit() === 'month' ? "SUBSTR(CAST({$column} AS TEXT), 1, 7)" : "DATE({$column})";
+        $value = $sumColumn === null ? 'COUNT(*)' : 'COALESCE(SUM('.$grammar->wrap('period_rows.'.$sumColumn).'), 0)';
+        $totals = DB::query()->fromSub($source->toBase(), 'period_rows')
+            ->selectRaw("{$bucket} AS bucket, {$value} AS value")->groupByRaw($bucket)->pluck('value', 'bucket')
+            ->map(fn ($value) => $sumColumn === null ? (int) $value : (float) $value);
 
-        return $query->get($columns);
+        return $this->fillBuckets($totals, $sumColumn === null ? 0 : 0.0);
     }
 
     /**

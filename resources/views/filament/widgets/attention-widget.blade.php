@@ -1,32 +1,20 @@
-<x-filament-widgets::widget class="wms-animate-in wms-attention-kanban" wire:poll.60s="refreshSnapshot">
-    @php
-        $incompleteSku = $this->incompleteSkuSummary;
-    @endphp
-    @if($incompleteSku['total'])
-        <section class="wms-forklift-attention" aria-label="SKU perlu dilengkapi">
-            <header><h2>{{ $incompleteSku['total'] }} cage belum diketahui SKU-nya</h2></header>
-            <p>Lengkapi SKU dalam 24 jam sejak penerimaan agar cage dapat dialokasikan ke outbound.</p>
-            @if($incompleteSku['overdue'])
-                <p><strong>{{ $incompleteSku['overdue'] }} cage lewat 24 jam.</strong></p>
-            @endif
-            <ul>@foreach($incompleteSku['cages'] as $unknownCage)
-                <li><a href="{{ \App\Filament\Pages\InboundWork::getUrl(['cage' => $unknownCage->id]) }}" wire:navigate>{{ $unknownCage->cage_id }} · {{ $unknownCage->customer?->nama }}
-                    @include('filament.partials.sku-completion-age', ['cage' => $unknownCage])
-                    → Lengkapi SKU</a></li>
-            @endforeach</ul>
-        </section>
-    @endif
-    @include('filament.partials.pending-gate-outs', ['pending'=>collect(), 'invoiceReviews'=>$invoiceExitReviews])
+<x-filament-widgets::widget class="wms-animate-in wms-attention-kanban" wire:poll.60s="refreshSnapshot" data-home-refresh="refreshSnapshot" data-home-updated-at="{{ now()->toIso8601String() }}">
     @php
         $forklift = $this->forkliftAttention;
+        $visibleIssues = $forklift['tasks']->where('has_open_issue', true)->count();
+        $visibleClaimed = $forklift['tasks']->where('has_open_issue', false)->where('claimed', true)->count();
+        $visibleWaiting = $forklift['tasks']->where('has_open_issue', false)->where('claimed', false)->count();
     @endphp
-    <section class="wms-forklift-attention" aria-label="Ringkasan tugas Forklift">
+    <section class="wms-forklift-attention wms-forklift-compact" aria-label="Ringkasan tugas Forklift">
         <header>
-            <div><h2>Tugas Forklift</h2><p>Belum selesai · seluruh tanggal</p></div>
-            <div class="wms-forklift-counts">
-                <span><strong>{{ $forklift['total'] }}</strong> Belum selesai</span>
-                <span class="is-issue"><strong>{{ $forklift['issues'] }}</strong> Terkendala</span>
-                <span><strong>{{ $forklift['claimed'] }}</strong> Dikunci operator</span>
+            <div class="grid gap-y-1">
+                <h2>Tugas Forklift <span class="wms-forklift-total">{{ $forklift['total'] }}</span></h2>
+                <div class="fi-section-header-description">Tugas yang belum selesai</div>
+            </div>
+            <div class="wms-forklift-summary" aria-label="Status tugas yang ditampilkan">
+                <span data-tone="danger">{{ $visibleIssues }} kendala</span>
+                <span data-tone="warning">{{ $visibleClaimed }} dikunci</span>
+                <span data-tone="info">{{ $visibleWaiting }} belum diambil</span>
                 <x-filament::dropdown placement="bottom-end">
                     <x-slot name="trigger">
                         <x-filament::icon-button icon="heroicon-o-arrow-up-right" color="primary"
@@ -44,24 +32,44 @@
             </div>
         </header>
         @if($forklift['total'])
-            <ul>
-                @foreach($forklift['tasks'] as $task)
-                    <li wire:key="forklift-attention-{{ $task['key'] }}"><a href="{{ $task['url'] }}" wire:navigate>
-                        <div class="wms-forklift-task-title"><strong>{{ $task['order_no'] }} · {{ $task['code'] }}</strong><span class="{{ $task['has_open_issue'] ? 'is-issue' : '' }}">{{ $task['has_open_issue'] ? 'Kendala' : ($task['claimed'] ? 'Dikunci' : 'Belum diambil') }}</span></div>
-                        <p>{{ $task['type'] }} · {{ $task['customer'] ?? 'Customer tidak tersedia' }} · {{ $task['sku'] ?? '—' }}</p>
-                        @if($task['has_open_issue'])<p>{{ $task['issue'] }}</p>@endif
-                        @if($task['claimed'])
-                            <p>{{ $task['operator'] ?? 'Akun operator tidak tersedia' }}
-                                @if($task['claimed_at'])
-                                    · Sejak {{ $task['claimed_at']->timezone('Asia/Jakarta')->format('d/m H:i') }} WIB
-                                @endif
-                            </p>
-                        @endif
-                        <span class="wms-forklift-task-link">{{ $task['link_label'] }} <x-filament::icon icon="heroicon-o-arrow-right" /></span>
-                    </a></li>
-                @endforeach
-            </ul>
-            @if($forklift['total'] > 5)<p class="wms-forklift-task-limit">Menampilkan 5 dari {{ $forklift['total'] }} tugas belum selesai.</p>@endif
+            <div class="wms-forklift-table-wrap" role="region" aria-label="Daftar tugas Forklift">
+                <table class="wms-forklift-table">
+                    <colgroup><col class="wms-forklift-col-order"><col class="wms-forklift-col-cage"><col class="wms-forklift-col-customer"><col class="wms-forklift-col-note"><col class="wms-forklift-col-operator"><col class="wms-forklift-col-status"></colgroup>
+                    <thead><tr>
+                        <th scope="col">Order</th><th scope="col">Cage</th><th scope="col">Pelanggan</th>
+                        <th scope="col">Keterangan</th><th scope="col">Operator</th><th scope="col">Status</th>
+                    </tr></thead>
+                    <tbody x-data>
+                        @foreach($forklift['tasks'] as $task)
+                            <tr wire:key="forklift-attention-{{ $task['key'] }}"
+                                x-on:click="if (!$event.target.closest('a, button') && !window.getSelection()?.toString()) $el.querySelector('.wms-forklift-order').click()">
+                                <td><a class="wms-forklift-order" href="{{ $task['url'] }}" wire:navigate aria-label="{{ $task['link_label'] }} {{ $task['order_no'] }}, cage {{ $task['code'] }}">{{ $task['order_no'] }}</a></td>
+                                <td class="wms-forklift-cell-center">{{ $task['code'] }}</td>
+                                <td>{{ $task['customer'] ?? 'Customer tidak tersedia' }}</td>
+                                <td>
+                                    @if($task['has_open_issue'] && filled($task['issue']))
+                                        <span class="wms-forklift-issue" x-tooltip="@js($task['issue'])">{{ $task['issue'] }}</span>
+                                    @else
+                                        {{ $task['type'] }}
+                                    @endif
+                                </td>
+                                <td class="wms-forklift-cell-center">
+                                    @if($task['claimed'])
+                                        <span>{{ $task['operator'] ?? 'Akun operator tidak tersedia' }}</span>
+                                        @if($task['claimed_at'])
+                                            <span class="wms-forklift-since">Sejak {{ $task['claimed_at']->timezone('Asia/Jakarta')->format('d/m H:i') }} WIB</span>
+                                        @endif
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+                                <td class="wms-forklift-cell-center"><span class="wms-forklift-status" data-tone="{{ $task['has_open_issue'] ? 'danger' : ($task['claimed'] ? 'warning' : 'info') }}">{{ $task['has_open_issue'] ? 'Kendala' : ($task['claimed'] ? 'Dikunci' : 'Belum diambil') }}</span></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <footer>{{ $forklift['tasks']->count() }} dari {{ $forklift['total'] }} tugas belum selesai</footer>
         @else
             <p class="wms-forklift-task-empty">Tidak ada tugas Forklift yang belum selesai.</p>
         @endif
@@ -79,7 +87,7 @@
             <section class="wms-kanban-column" data-category="{{ $column['key'] }}" aria-labelledby="attention-{{ $column['key'] }}-heading">
                 <header class="wms-kanban-heading">
                     <h3 id="attention-{{ $column['key'] }}-heading">{{ $column['title'] }}</h3>
-                    <span class="wms-kanban-count" aria-label="{{ $totals[$column['key']] }} total catatan">{{ $totals[$column['key']] }}</span>
+                    <span class="wms-kanban-count" aria-label="{{ $totals[$column['key']] }} catatan dalam kategori {{ $column['title'] }}" title="Jumlah dalam kategori ini; satu cage dapat masuk beberapa kategori">{{ $totals[$column['key']] }}</span>
                 </header>
                 <div class="wms-kanban-cards" id="attention-{{ $column['key'] }}-cards">
                     @forelse ($column['items'] as $item)
@@ -96,6 +104,24 @@
                                 'Belum lunas' => 'info',
                                 default => 'warning',
                             };
+                            $relatedStatus = null;
+                            if (! $isInvoice) {
+                                if ($column['key'] !== 'hold' && in_array($item->stock_status, ['Hold', 'Damaged'], true)) {
+                                    $relatedStatus = $item->stock_status;
+                                } elseif ($column['key'] === 'hold' && $item->expiry_date) {
+                                    $hasStock = $item->jumlah_dus_sisa > 0 || ($item->jumlah_dus_sisa === null && $item->net_kg > 0);
+                                    if ($hasStock && $item->expiry_date->lt(today())) {
+                                        $relatedStatus = 'Expired';
+                                    } elseif ($item->expiry_date->betweenIncluded(today(), today()->addDays(7))) {
+                                        $relatedStatus = 'Segera expiry';
+                                    }
+                                }
+                            }
+                            $relatedTone = match ($relatedStatus) {
+                                'Expired', 'Damaged' => 'danger',
+                                'Segera expiry' => 'expiry',
+                                default => 'warning',
+                            };
                             $date = $isInvoice ? ($item->jatuh_tempo ?? $item->periode_akhir) : ($column['key'] === 'hold' ? $item->tgl_masuk : $item->expiry_date);
                             $dateTone = match (true) {
                                 $date === null => null,
@@ -108,6 +134,9 @@
                             <div class="wms-kanban-card-top">
                                 <span class="wms-kanban-code">{{ $isInvoice ? $item->no : $item->cage_id }}</span>
                                 <span class="wms-kanban-badge" data-tone="{{ $tone }}">{{ $status }}</span>
+                                @if ($relatedStatus)
+                                    <span class="wms-kanban-badge" data-tone="{{ $relatedTone }}">{{ $relatedStatus }}</span>
+                                @endif
                             </div>
                             <p class="wms-kanban-customer">{{ $item->customer?->nama ?? '—' }}</p>
                             @unless ($isInvoice)

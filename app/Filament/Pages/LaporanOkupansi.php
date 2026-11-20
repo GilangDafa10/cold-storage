@@ -4,15 +4,16 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
+use App\Filament\Concerns\InteractsWithReportTable as InteractsWithTable;
 use App\Filament\Exports\LocationOccupancyExporter;
 use App\Models\Location;
+use App\Services\ReportAnalyticsService;
 use App\Support\LocationCode;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -96,17 +97,7 @@ class LaporanOkupansi extends Page implements HasTable
     /** Summary follows the full filtered table; blocked and unlimited rules match the dashboard. */
     public function getOccupancySummary(): array
     {
-        $locations = (clone $this->getFilteredTableQuery())->where('status', '!=', 'blocked')->get();
-        $bounded = $locations->filter(fn (Location $location) => ! $location->isUnlimited());
-        $capacity = $bounded->sum('kapasitas');
-
-        return [
-            'total' => $locations->count(),
-            'kosong' => $locations->where('occupying_cages_count', 0)->count(),
-            'penuh' => $locations->filter(fn (Location $location) => $location->isFull($location->occupying_cages_count))->count(),
-            'sebagian' => $locations->filter(fn (Location $location) => $location->occupying_cages_count > 0 && ! $location->isFull($location->occupying_cages_count))->count(),
-            'persen' => $capacity > 0 ? round($bounded->sum('occupying_cages_count') / $capacity * 100, 1) : 0.0,
-        ];
+        return app(ReportAnalyticsService::class)->occupancySummary($this->getFilteredTableQuery());
     }
 
     public function table(Table $table): Table

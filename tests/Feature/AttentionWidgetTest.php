@@ -6,6 +6,7 @@ use App\CageStatus;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\AttentionWidget;
 use App\Models\Cage;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
@@ -169,13 +170,61 @@ class AttentionWidgetTest extends TestCase
         $this->assertSame(6, $widget->get('totals')['expired']);
         $this->assertCount(5, $widget->get('nearExpiryCages'));
         $this->assertCount(5, $widget->get('expiredCages'));
-        $widget->assertSee('5/7 View More')->assertSee('5/6 View More')->assertDontSee('ditampilkan')->assertDontSee('Tampilkan 1 lainnya');
+        $widget->assertSee('5/7 View More')->assertSee('5/6 View More')->assertDontSee('Tampilkan 1 lainnya');
+    }
+
+    public function test_expiry_categories_show_earliest_dates_first_with_stable_ties(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $expired = collect();
+        $near = collect();
+        foreach ([1, 3, 7, 2, 7, 5] as $index => $days) {
+            $expired->push($this->makeCage(['expiry_date' => today()->subDays($days)]));
+            $near->push($this->makeCage(['expiry_date' => today()->addDays($days)]));
+            foreach ([$expired->last(), $near->last()] as $cage) {
+                $cage->forceFill(['created_at' => now()->subDays($index)])->save();
+            }
+        }
+        $widget = Livewire::test(AttentionWidget::class);
+        foreach (['expiredCages' => $expired, 'nearExpiryCages' => $near] as $property => $records) {
+            $this->assertSame($records->sortBy([['expiry_date', 'asc'], ['id', 'asc']])->take(5)->pluck('id')->values()->all(), $widget->get($property)->pluck('id')->all());
+        }
+        $this->assertSame(6, $widget->get('totals')['expired']);
+        $this->assertSame(6, $widget->get('totals')['near']);
+    }
+
+    public function test_overlapping_cages_keep_category_counts_and_show_both_conditions(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $expired = $this->makeCage(['stock_status' => 'Hold', 'expiry_date' => today()->subDay()]);
+        $near = $this->makeCage(['stock_status' => 'Damaged', 'expiry_date' => today()->addDays(7)]);
+        $empty = $this->makeCage(['stock_status' => 'Hold', 'expiry_date' => today()->subDay(), 'jumlah_dus_sisa' => 0]);
+        $weightOnly = $this->makeCage(['stock_status' => 'Damaged', 'expiry_date' => today()->subDay(), 'jumlah_dus_sisa' => null, 'net_kg' => 100]);
+        foreach ([$expired, $near, $empty, $weightOnly] as $index => $cage) {
+            $code = 'P'.str_pad((string) ($index + 219), 5, '0', STR_PAD_LEFT);
+            $asset = CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $cage->pallet_type_id]);
+            $cage->update(['cage_asset_id' => $asset->id]);
+        }
+        $widget = Livewire::test(AttentionWidget::class);
+        $this->assertSame(['expired' => 2, 'hold' => 4, 'near' => 1, 'invoice' => 0], $widget->get('totals'));
+        $this->assertSame([$weightOnly->id, $empty->id, $near->id, $expired->id], $widget->get('holdDamagedCages')->pluck('id')->all());
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$widget->html());
+        $xpath = new \DOMXPath($dom);
+        foreach ([
+            ['expired', $expired, ['Expired', 'Hold']], ['hold', $expired, ['Hold', 'Expired']],
+            ['near', $near, ['Segera expiry', 'Damaged']], ['hold', $near, ['Damaged', 'Segera expiry']],
+            ['hold', $empty, ['Hold']], ['hold', $weightOnly, ['Damaged', 'Expired']],
+        ] as [$category, $cage, $expected]) {
+            $badges = $xpath->query("//section[@data-category='{$category}']//button[@aria-label='Lihat detail {$cage->cage_id}']//span[@class='wms-kanban-badge']");
+            $this->assertSame($expected, array_map(fn ($badge) => trim($badge->textContent), iterator_to_array($badges)));
+        }
     }
 
     public function test_view_more_links_open_the_matching_category_without_an_expand_control(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $widget = Livewire::test(AttentionWidget::class)->assertDontSee('ditampilkan')->assertDontSee('Tampilkan 1 lainnya');
+        $widget = Livewire::test(AttentionWidget::class)->assertDontSee('Tampilkan 1 lainnya');
         $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="utf-8" ?>'.$widget->html());
         $xpath = new \DOMXPath($dom);

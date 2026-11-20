@@ -1,5 +1,7 @@
 <x-filament-panels::page class="wms-dashboard wms-report-overview">
     <x-laporan-tabs active="grafik" />
+    <report-read-feedback>
+    @include('filament.partials.report-feedback')
     @php($visibleWidgets = $this->getVisibleWidgets())
     @foreach ($this->getWidgetGroups() as $group => $widgets)
         @php($widgets = array_values(array_intersect($widgets, $visibleWidgets)))
@@ -13,4 +15,5 @@
             </div>
         @endif
     @endforeach
+    </report-read-feedback>
 </x-filament-panels::page>

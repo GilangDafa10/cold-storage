@@ -121,3 +121,120 @@ body .fi-layout .fi-global-search-field .fi-input:is(:focus, :focus-visible) { b
     body .wms-dashboard .fi-wi-chart .fi-section-content .kent-cage-chart { height: auto; }
     .kent-dashboard-tooltip { padding: 12px; font-size: 11px; }
 }
+
+/* Home forklift summary: compact columns with visible issue/claim context. */
+.wms-forklift-attention.wms-forklift-compact { padding:0; border-radius:var(--wms-radius-md); overflow:hidden; }
+.wms-forklift-compact > header { padding:var(--wms-space-2) var(--wms-space-3); gap:var(--wms-space-2) var(--wms-space-3); border-bottom:1px solid var(--wms-line); }
+body .wms-forklift-compact h2 { display:flex; align-items:center; gap:var(--wms-space-2); }
+.wms-forklift-total { padding:1px 5px; border-radius:var(--wms-space-1); background:var(--wms-selected); color:var(--wms-brand); font-size:var(--wms-text-xs); font-variant-numeric:tabular-nums; }
+.wms-forklift-summary { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:var(--wms-space-1) var(--wms-space-3); margin-left:auto; font-size:var(--wms-table-text-size); line-height:20px; }
+.wms-forklift-summary > span { white-space:nowrap; }
+.wms-forklift-compact [data-tone="danger"] { color:var(--wms-status-danger-ink); }
+.wms-forklift-compact [data-tone="warning"] { color:var(--wms-status-warning-ink); }
+.wms-forklift-compact [data-tone="info"] { color:var(--wms-status-info-ink); }
+.wms-forklift-table-wrap { max-width:100%; overflow-x:auto; }
+.wms-forklift-table { width:100%; min-width:820px; table-layout:fixed; border-collapse:collapse; font-family:var(--wms-font-body); font-size:var(--wms-table-text-size); line-height:20px; }
+.wms-forklift-col-order { width:19%; }
+.wms-forklift-col-cage { width:8%; }
+.wms-forklift-col-customer,.wms-forklift-col-note { width:19%; }
+.wms-forklift-col-operator { width:20%; }
+.wms-forklift-col-status { width:15%; }
+.wms-forklift-table th { height:30px; padding:0 var(--wms-space-2); text-align:center; font-weight:600; color:var(--wms-muted); background:var(--wms-surface-muted); border-bottom:1px solid var(--wms-line); }
+.wms-forklift-table td { height:var(--wms-control-height); padding:var(--wms-space-1) var(--wms-space-2); vertical-align:middle; border-bottom:1px solid var(--wms-line); overflow-wrap:anywhere; }
+.wms-forklift-table tr:last-child td { border-bottom:0; }
+.wms-forklift-table tbody tr { cursor:pointer; }
+.wms-forklift-table tbody tr:hover,.wms-forklift-table tbody tr:focus-within { background:var(--wms-row-hover); }
+.wms-forklift-table .wms-forklift-cell-center { text-align:center; }
+.wms-forklift-order { display:inline-flex; align-items:center; min-height:32px; font-weight:600; color:var(--wms-ink); }
+.wms-forklift-order:hover { color:var(--wms-brand); text-decoration:underline; }
+.wms-forklift-issue { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--wms-status-danger-ink); }
+.wms-forklift-since { display:block; margin-top:2px; color:var(--wms-muted); font-size:var(--wms-text-xs); line-height:18px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.wms-forklift-status { display:inline-block; padding:3px var(--wms-space-2); border-radius:999px; font-size:var(--wms-text-xs); line-height:18px; font-weight:500; white-space:nowrap; }
+.wms-forklift-status[data-tone="danger"] { background:var(--wms-status-danger-surface); }
+.wms-forklift-status[data-tone="warning"] { background:var(--wms-status-warning-surface); }
+.wms-forklift-status[data-tone="info"] { background:var(--wms-status-info-surface); }
+.wms-forklift-compact > footer { padding:6px var(--wms-space-3); border-top:1px solid var(--wms-line); font-size:var(--wms-text-xs); line-height:18px; color:var(--wms-muted); }
+.wms-forklift-compact > .wms-forklift-task-empty { margin:0; padding:var(--wms-space-3); }
+@media (pointer:coarse) { .wms-forklift-order { min-height:var(--wms-control-height); } }
+
+/* Home: three summary cards (30%), occupancy and five actionable cases (70%). */
+body .wms-dashboard .wms-home-overview { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,7fr); gap:var(--wms-space-4); align-items:stretch; }
+body .wms-dashboard .wms-home-overview .wms-home-stats { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:repeat(3,1fr); gap:var(--wms-space-4); border:0; border-radius:0; background:transparent; overflow:visible; min-width:0; }
+body .wms-dashboard .wms-home-overview .wms-home-stats > .wms-stat { min-height:136px; height:100%; padding:var(--wms-space-4); border:1px solid var(--wms-line); border-radius:var(--wms-radius-control); background:var(--wms-panel); box-shadow:none; }
+body .wms-dashboard .wms-home-overview .wms-stat-content { height:100%; display:grid; grid-template-rows:auto minmax(44px,1fr) auto; gap:6px; }
+body .wms-dashboard .wms-home-overview .wms-stat-heading { align-items:flex-start; }
+body .wms-dashboard .wms-home-overview .fi-wi-stats-overview-stat-label { font:500 var(--wms-text-sm)/21px var(--wms-font-body); color:var(--wms-ink); }
+body .wms-dashboard .wms-home-overview .fi-wi-stats-overview-stat-value { align-self:center; font:500 40px/44px var(--wms-font-heading); letter-spacing:-.03em; overflow-wrap:anywhere; }
+body .wms-dashboard .wms-home-overview .wms-stat-description { margin:0; align-items:flex-end; }
+body .wms-dashboard .wms-home-overview .wms-stat-icon-badge { width:18px; height:21px; min-height:0; }
+.wms-home-right { display:grid; grid-template-rows:auto 1fr; gap:var(--wms-space-4); min-width:0; }
+.wms-home-occupancy,.wms-home-attention { min-width:0; border:1px solid var(--wms-line); border-radius:var(--wms-radius-control); background:var(--wms-panel); }
+.wms-home-occupancy { padding:var(--wms-space-3) var(--wms-space-4); }
+.wms-home-occupancy-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--wms-space-3); }
+body .wms-home-occupancy-heading h2,body .wms-home-attention-heading h2 { margin:0; font:500 var(--wms-heading-md)/28px var(--wms-font-heading); letter-spacing:-.02em; color:var(--wms-ink); }
+.wms-home-occupancy-value { display:inline-flex; align-items:baseline; flex-wrap:wrap; gap:6px; max-width:100%; font:500 var(--wms-title-md)/32px var(--wms-font-heading); color:var(--wms-brand); }
+.wms-home-occupancy-track { height:7px; margin:var(--wms-space-2) 0; border-radius:999px; background:var(--wms-header-yellow-bg); overflow:hidden; }
+.wms-home-occupancy-track > span { display:block; height:100%; border-radius:inherit; background:var(--wms-brand); }
+.wms-home-occupancy-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--wms-space-2); color:var(--wms-muted); font-size:var(--wms-text-xs); line-height:18px; }
+.wms-home-occupancy-footer a { display:inline-flex; align-items:center; gap:var(--wms-space-1); color:var(--wms-brand); }
+.wms-home-occupancy-footer svg { width:14px; height:14px; }
+.wms-home-attention { display:flex; flex-direction:column; scroll-margin-top:var(--wms-space-5); }
+.wms-home-attention-heading { padding:var(--wms-space-3) var(--wms-space-4); }
+.wms-home-attention-count { padding:2px 7px; border-radius:7px; font:500 var(--wms-table-text-size)/20px var(--wms-font-body); background:var(--wms-selected); color:var(--wms-brand); }
+.wms-home-attention-heading p { margin:3px 0 0; color:var(--wms-muted); font-size:var(--wms-table-text-size); line-height:20px; }
+.wms-home-attention-list { list-style:none; margin:0; padding:0 var(--wms-space-2); }
+.wms-home-attention-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--wms-space-3); align-items:center; padding:var(--wms-space-2); border-top:1px solid var(--wms-line); }
+.wms-home-attention-row:hover,.wms-home-attention-row:focus-within { background:var(--wms-row-hover); }
+.wms-home-attention-copy { min-width:0; overflow-wrap:anywhere; }
+body .wms-home-attention-copy h3 { margin:0; font:500 var(--wms-text-sm)/21px var(--wms-font-body); color:var(--wms-ink); }
+.wms-home-attention-reference { margin:3px 0 0; font-size:var(--wms-text-xs); line-height:18px; color:var(--wms-muted); }
+body .wms-home-attention .wms-home-attention-actions { display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; justify-content:flex-end; gap:var(--wms-space-2); }
+.wms-home-attention-status { display:inline-flex; padding:3px var(--wms-space-2); border-radius:7px; font-size:var(--wms-text-xs); line-height:18px; font-weight:500; white-space:nowrap; }
+.wms-home-attention-status[data-tone="danger"] { background:var(--wms-status-danger-surface); color:var(--wms-status-danger-ink); }
+.wms-home-attention-status[data-tone="warning"] { background:var(--wms-warning-surface); color:var(--wms-warning-ink); }
+body .wms-home-attention .fi-icon-btn.wms-home-attention-action { flex-shrink:0; width:28px; height:28px; min-width:28px; min-height:28px; margin:0; padding:0; background:var(--wms-selected); color:var(--wms-brand); border:0; border-radius:var(--wms-radius-sm); box-shadow:none; }
+body .wms-home-attention .wms-home-attention-action .fi-icon-btn-icon { width:16px; height:16px; color:currentColor; }
+body .wms-home-attention .fi-icon-btn.wms-home-attention-action:hover { background:var(--wms-highlight-hover); }
+.wms-home-attention-footer { display:flex; align-items:center; justify-content:space-between; gap:var(--wms-space-2); flex-wrap:wrap; margin-top:auto; padding:var(--wms-space-2) var(--wms-space-4); border-top:1px solid var(--wms-line); color:var(--wms-muted); font-size:var(--wms-text-xs); }
+.wms-home-attention-empty { flex:1; display:flex; align-items:center; justify-content:center; gap:var(--wms-space-3); padding:var(--wms-space-5); color:var(--wms-brand); }
+.wms-home-attention-empty > svg { width:24px; height:24px; flex-shrink:0; }
+.wms-home-attention-empty p { margin:0; font-size:var(--wms-text-sm); line-height:21px; font-weight:500; }
+.wms-home-attention-empty span { display:block; margin-top:3px; font-size:var(--wms-table-text-size); line-height:20px; color:var(--wms-muted); }
+@media(max-width:900px) {
+    body .wms-dashboard .wms-home-overview { grid-template-columns:minmax(0,1fr); }
+    body .wms-dashboard .wms-home-overview .wms-home-stats > .wms-stat { min-height:120px; }
+}
+@media(max-width:600px) {
+    .wms-home-attention-row { grid-template-columns:minmax(0,1fr); }
+}
+@media(pointer:coarse) {
+    body .wms-home-attention .fi-icon-btn.wms-home-attention-action { width:44px; height:44px; }
+    .wms-home-occupancy-footer a { min-height:44px; }
+}
+
+/* Shared Home card geometry; nested kanban items keep their smaller radius. */
+body .wms-dashboard :is(.wms-forklift-compact,.kent-activity-pair > .fi-section,.kent-gateout-reminder,.wms-kanban-column) { border-radius:var(--wms-radius-control); border:1px solid var(--wms-line); }
+body .wms-dashboard .kent-gateout-reminder { border-color:var(--wms-warning-border); }
+body .wms-dashboard :is(.wms-forklift-compact > header,.kent-activity-pair .fi-section-header) { padding:var(--wms-space-3) var(--wms-space-4); }
+body .wms-dashboard :is(.wms-home-attention-heading p,.wms-forklift-compact .fi-section-header-description,.kent-activity-pair .fi-section-header-description) { font-size:var(--wms-text-sm); line-height:20px; }
+body .wms-dashboard :is(.wms-home-attention-heading h2,.wms-home-occupancy-heading h2) { line-height:30px; }
+body .wms-dashboard .wms-forklift-total { padding:2px 7px; border-radius:7px; font:500 var(--wms-table-text-size)/20px var(--wms-font-body); }
+body .wms-dashboard .wms-forklift-status { border-radius:7px; }
+body .wms-dashboard .wms-home-attention-status[data-tone="warning"] { background:var(--wms-status-warning-surface); color:var(--wms-status-warning-ink); }
+body .wms-dashboard .wms-kanban-column { background:var(--wms-selected); }
+body .wms-dashboard .wms-kanban-cards { grid-template-rows:none; grid-auto-rows:auto; align-content:start; }
+body .wms-dashboard .wms-kanban-code { min-width:8ch; }
+body .wms-dashboard .wms-kanban-badge { border:0; border-radius:7px; font-size:var(--wms-text-xs); line-height:18px; background:var(--wms-status-warning-surface); color:var(--wms-status-warning-ink); }
+body .wms-dashboard .wms-kanban-badge[data-tone="danger"] { background:var(--wms-status-danger-surface); color:var(--wms-status-danger-ink); }
+body .wms-dashboard .wms-kanban-badge[data-tone="expiry"] { background:var(--wms-status-warning-surface); color:var(--wms-status-warning-ink); }
+body .wms-dashboard .wms-kanban-badge[data-tone="info"] { background:var(--wms-status-info-surface); color:var(--wms-status-info-ink); }
+body .wms-dashboard .wms-kanban-date[data-tone="danger"] { color:var(--wms-status-danger-ink); }
+body .wms-dashboard .wms-kanban-date[data-tone="expiry"] { color:var(--wms-status-warning-ink); }
+.wms-home-refresh-notice { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--wms-space-2); padding:var(--wms-space-3) var(--wms-space-4); border:1px solid var(--wms-warning-border); border-radius:var(--wms-radius-control); background:var(--wms-warning-surface); color:var(--wms-warning-ink); font-size:var(--wms-text-sm); }
+.wms-home-refresh-notice[hidden] { display:none; }
+.wms-home-refresh-notice [data-home-refresh-time] { display:block; font-size:var(--wms-text-xs); }
+
+.wms-home-occupancy-value small { font:400 var(--wms-text-sm)/20px var(--wms-font-body); color:var(--wms-muted); }
+.wms-home-occupancy-note { margin:0 0 var(--wms-space-1); color:var(--wms-muted); font-size:var(--wms-text-xs); line-height:18px; }
+
+body .wms-dashboard .kent-movement-customers thead th { text-align:center; padding-inline:0; }

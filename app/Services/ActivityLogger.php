@@ -102,6 +102,7 @@ class ActivityLogger
             'outbound.alokasi_otomatis' => 'Alokasi Outbound Otomatis',
             'outbound.loading_dock' => 'Finalisasi Keluar Loading Dock',
             'outbound.buat_order' => 'Buat Outbound Order',
+            'outbound.koreksi_status' => 'Koreksi Status Outbound',
             'outbound.siap_dock' => 'Siapkan Cage dari Kamar ke Dock',
             'putaway.release' => 'Lepaskan Kunci Peletakan',
             'outbound.pick' => 'Konfirmasi Pengambilan',

@@ -98,16 +98,22 @@ class ReportAnalyticsService
                 $note .= ' Grafik waktu mengikuti tanggal terbit, bukan riwayat saldo piutang.';
                 break;
             case LaporanOkupansi::class:
-                $metrics = [$metric('Okupansi saat ini', $summary['Okupansi (%)'], 'Kapasitas berbatas · lokasi aktif', 1), $metric('Lokasi kosong', $summary['Kosong'], $summary['Lokasi Aktif'].' lokasi aktif')];
-                $rooms = $base()->where('r.status', '!=', 'blocked')->whereNotNull('r.kapasitas')->selectRaw('r.chamber AS label, SUM(r.kapasitas) AS capacity, SUM(r.occupying_cages_count) AS occupied')->groupBy('r.chamber')->orderBy('r.chamber')->get();
-                $bars = $rooms->map(fn ($r) => ['label' => 'Kamar '.$r->label, 'value' => $r->capacity > 0 ? round($r->occupied / $r->capacity * 100, 1) : 0])->all();
+                $occupancy = $page->getOccupancySummary();
+                $bounded = $occupancy['capacity'] > 0;
+                $metrics = [$bounded
+                    ? $metric('Okupansi saat ini', $occupancy['persen'], 'Kapasitas berbatas · '.$occupancy['unlimited'].' lokasi tanpa batas', 1)
+                    : $metric('Lokasi terisi', $occupancy['total'] - $occupancy['kosong'], ($occupancy['total'] ? 'Kapasitas tidak dibatasi · '.$occupancy['occupied'].' cage tersimpan' : 'Belum ada lokasi aktif')),
+                    $metric('Lokasi kosong', $summary['Kosong'], $summary['Lokasi Aktif'].' lokasi aktif')];
+                $rooms = $base()->where('r.status', '!=', 'blocked')->when($bounded, fn (Builder $query) => $query->whereNotNull('r.kapasitas'))
+                    ->selectRaw('r.chamber AS label, SUM(r.kapasitas) AS capacity, SUM(r.occupying_cages_count) AS occupied')->groupBy('r.chamber')->orderBy('r.chamber')->get();
+                $bars = $rooms->map(fn ($r) => ['label' => 'Kamar '.$r->label, 'value' => $bounded ? ($r->capacity > 0 ? round($r->occupied / $r->capacity * 100, 1) : 0) : (float) $r->occupied])->all();
                 $line = $rooms->map(fn ($r) => ['label' => 'Kamar '.$r->label, 'value' => (float) $r->occupied])->all();
-                $secondary = $rooms->map(fn ($r) => ['label' => 'Kamar '.$r->label, 'value' => (float) $r->capacity])->all();
-                $barTitle = 'Okupansi per kamar';
-                $barUnit = '%';
-                $lineTitle = 'Terisi & kapasitas per kamar';
+                $secondary = $bounded ? $rooms->map(fn ($r) => ['label' => 'Kamar '.$r->label, 'value' => (float) $r->capacity])->all() : [];
+                $barTitle = $bounded ? 'Okupansi per kamar' : 'Cage tersimpan per kamar';
+                $barUnit = $bounded ? '%' : 'cage';
+                $lineTitle = $bounded ? 'Terisi & kapasitas per kamar' : 'Cage tersimpan per kamar';
                 $lineUnit = 'cage';
-                $note .= ' Grafik membandingkan kamar saat ini; riwayat okupansi tidak direka.';
+                $note .= $bounded ? ' Grafik memakai lokasi berkapasitas berbatas; '.$occupancy['unlimited'].' lokasi tanpa batas tidak masuk persentase.' : ' Kapasitas lokasi tidak dibatasi; jumlah lokasi terisi dan cage ditampilkan tanpa persentase kapasitas.';
                 break;
             default:
                 return [];
@@ -119,7 +125,7 @@ class ReportAnalyticsService
         if (count($bars) > 4) {
             $remainder = array_slice($bars, 3);
             $otherValue = array_sum(array_column($remainder, 'value'));
-            if ($page instanceof LaporanOkupansi) {
+            if ($page instanceof LaporanOkupansi && $barUnit === '%') {
                 $otherRooms = $rooms->slice(3);
                 $capacity = (float) $otherRooms->sum('capacity');
                 $otherValue = $capacity > 0 ? round($otherRooms->sum('occupied') / $capacity * 100, 1) : 0;
@@ -128,6 +134,26 @@ class ReportAnalyticsService
         }
 
         return compact('metrics', 'bars', 'barTitle', 'barUnit', 'line', 'lineTitle', 'lineUnit', 'secondary', 'note');
+    }
+
+    /** Aggregate the full filtered result without hydrating every location. */
+    public function occupancySummary(\Illuminate\Database\Eloquent\Builder $query): array
+    {
+        $source = (clone $query)->where('status', '!=', 'blocked')->reorder()->toBase();
+        $row = DB::query()->fromSub($source, 'locations_summary')->selectRaw('
+            COUNT(*) AS total,
+            COALESCE(SUM(CASE WHEN kapasitas IS NULL THEN 1 ELSE 0 END), 0) AS unlimited,
+            COALESCE(SUM(CASE WHEN occupying_cages_count = 0 THEN 1 ELSE 0 END), 0) AS kosong,
+            COALESCE(SUM(CASE WHEN kapasitas IS NOT NULL AND occupying_cages_count >= kapasitas THEN 1 ELSE 0 END), 0) AS penuh,
+            COALESCE(SUM(CASE WHEN occupying_cages_count > 0 AND (kapasitas IS NULL OR occupying_cages_count < kapasitas) THEN 1 ELSE 0 END), 0) AS sebagian,
+            COALESCE(SUM(kapasitas), 0) AS capacity,
+            COALESCE(SUM(CASE WHEN kapasitas IS NOT NULL THEN occupying_cages_count ELSE 0 END), 0) AS used,
+            COALESCE(SUM(occupying_cages_count), 0) AS occupied
+        ')->first();
+        $result = array_map('intval', (array) $row);
+        $result['persen'] = $result['capacity'] > 0 ? round($result['used'] / $result['capacity'] * 100, 1) : 0.0;
+
+        return $result;
     }
 
     private function daily(Builder $query, string $date, string $value): array

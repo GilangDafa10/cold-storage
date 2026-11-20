@@ -38,32 +38,15 @@
                     @foreach ($notifications as $notification)
                         @php
                             $message = \App\Filament\Support\NotificationSummary::message($notification->data);
-                            $destination = \App\Filament\Support\NotificationSummary::destination($notification->data);
-                            $downloads = \App\Filament\Support\NotificationSummary::downloads($notification->data);
                         @endphp
                         <article wire:key="kent-notification-{{ $notification->id }}" class="wms-notification-item" @if ($notification->unread()) data-unread @endif>
-                            @if ($destination)
-                                <a class="wms-notification-row" href="{{ $destination }}">
-                            @else
-                                <div class="wms-notification-row">
-                            @endif
+                            <div class="wms-notification-row">
                                 @if ($notification->unread())
                                     <span class="wms-notification-dot" aria-label="Belum dibaca"></span>
                                 @endif
                                 <p class="wms-notification-message">{{ $message }}</p>
-                                <time datetime="{{ $notification->created_at->toIso8601String() }}" class="wms-notification-time">{{ $notification->created_at->diffForHumans() }}</time>
-                            @if ($destination)
-                                </a>
-                            @else
-                                </div>
-                            @endif
-                            @if ($downloads)
-                                <div class="wms-notification-downloads">
-                                    @foreach ($downloads as $download)
-                                        <a href="{{ $download['url'] }}">{{ $download['label'] }}</a>
-                                    @endforeach
-                                </div>
-                            @endif
+                                <time datetime="{{ $notification->created_at->toIso8601String() }}" class="wms-notification-time">{{ $notification->created_at->timezone('Asia/Jakarta')->translatedFormat('d M, H:i') }}</time>
+                            </div>
                         </article>
                     @endforeach
                 </div>

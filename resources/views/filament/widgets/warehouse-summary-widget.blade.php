@@ -1,11 +1,19 @@
 <x-filament-widgets::widget class="kent-warehouse-summary">
     <div wire:poll.60s class="kent-warehouse-summary-stack">
         <x-filament::section heading="Okupansi Kapasitas" description="Posisi saat ini · kapasitas slot lokasi">
+            @if ($capacity > 0)
             <div class="kent-capacity-caption"><strong>{{ number_format($occupancy['persen'], 1, ',', '.') }}%</strong><span>{{ $used }} dari {{ $capacity }} slot terpakai</span></div>
             <div class="kent-capacity-track" role="progressbar" aria-label="Kapasitas slot terpakai" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(100, max(0, $occupancy['persen'])) }}" aria-valuetext="{{ $used }} dari {{ $capacity }} slot terpakai">
                 <span style="width: {{ min(100, max(0, $occupancy['persen'])) }}%"></span>
             </div>
             <p class="kent-capacity-available">{{ $available }} slot tersedia</p>
+                @if ($occupancy['unlimited'] > 0)
+                    <p class="kent-capacity-available">{{ $occupancy['unlimited'] }} lokasi tanpa batas tidak masuk persentase kapasitas.</p>
+                @endif
+            @else
+                <div class="kent-capacity-caption"><strong>{{ $occupancy['total'] - $occupancy['kosong'] }} lokasi terisi</strong><span>{{ $occupancy['occupied'] }} cage tersimpan</span></div>
+                <p class="kent-capacity-available">{{ $occupancy['total'] ? 'Kapasitas lokasi tidak dibatasi.' : 'Belum ada lokasi aktif.' }}</p>
+            @endif
         </x-filament::section>
 
         <x-filament::section heading="Status Invoice" :description="$invoiceTotal.' invoice · seluruh periode'">

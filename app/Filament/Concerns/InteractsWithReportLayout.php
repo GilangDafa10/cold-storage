@@ -16,6 +16,7 @@ use App\Models\Cage;
 use App\Services\ReportAnalyticsService;
 use App\Support\LocationCode;
 use Filament\Tables\Actions\Action;
+use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
@@ -54,8 +55,34 @@ trait InteractsWithReportLayout
             $column->toggleable(isToggledHiddenByDefault: false);
             $name = $column->getName();
             $width = $this->reportColumnWidth($name);
-            $column->width($width);
+            $column->width($width)->extraHeaderAttributes(['style' => 'min-width: '.$width.'px'], merge: true);
             if ($column instanceof TextColumn) {
+                if ($column->isDate() || $column->isDateTime()) {
+                    $column->date('d M Y');
+                }
+                if (in_array($name, ['status', 'cage.status'], true) && in_array(static::class, [LaporanStockByLocation::class, LaporanAgingStock::class, LaporanOutbound::class], true)) {
+                    $column->color(fn (CageStatus $state) => match ($state) {
+                        CageStatus::PENDING => 'gray',
+                        CageStatus::STORED => 'success',
+                        CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
+                        CageStatus::OUT => 'danger',
+                    });
+                }
+                if (in_array($name, ['stock_status', 'cage.stock_status'], true)) {
+                    $column->color(fn (?string $state) => match ($state) {
+                        'Normal' => 'success', 'Hold' => 'warning', 'Damaged' => 'danger', default => 'gray',
+                    });
+                }
+                if ($name === 'outboundOrder.status' && $this instanceof LaporanOutbound) {
+                    $column->color(fn (string $state) => match ($state) {
+                        'proses' => 'warning', 'selesai' => 'success', default => 'gray',
+                    });
+                }
+                if ($name === 'status' && $this instanceof LaporanPiutang) {
+                    $column->color(fn (string $state) => match ($state) {
+                        'terbit' => 'warning', 'lunas' => 'success', default => 'gray',
+                    });
+                }
                 $prose = str_starts_with($name, 'cages.')
                     || str_ends_with($name, '.deskripsi')
                     || str_ends_with($name, '.nama')
@@ -126,6 +153,26 @@ trait InteractsWithReportLayout
         return array_values($ordered);
     }
 
+    /** Alignment requested for compact identifiers, quantities and dates in reports. */
+    public function reportColumnAlignment(Column $column): string
+    {
+        $name = $column->getName();
+        $leaf = last(explode('.', $name));
+        if ($this instanceof LaporanOkupansi || $leaf === 'no_kendaraan'
+            || ! ($column instanceof TextColumn) || $column->isBadge()) {
+            return 'center';
+        }
+        if ($column->isDate() || $column->isDateTime()
+            || in_array($leaf, ['cage_id', 'kode', 'id', 'uom', 'lot_no', 'asn_no', 'stack_position', 'tanggal', 'periode_awal', 'periode_akhir'], true)
+            || str_ends_with($name, 'inboundOrder.no')
+            || preg_match('/\b(dus|kg)\b/i', (string) $column->getLabel())) {
+            return 'center';
+        }
+
+        return $column->isNumeric() || $column->isMoney()
+            || in_array($name, ['total', 'aging_hari', 'umur_hari', 'okupansi_persen'], true) ? 'end' : 'start';
+    }
+
     /** Widths include cell padding; long text keeps its full value in the tooltip. */
     protected function reportColumnWidth(string $name): int
     {
@@ -133,14 +180,15 @@ trait InteractsWithReportLayout
             str_ends_with($name, '.deskripsi') => 240,
             str_contains($name, 'alasan'), $name === 'gateout_reason' => 224,
             str_ends_with($name, '.nama'), str_ends_with($name, '.name'), $name === 'supplier', $name === 'outboundOrder.tujuan' => 184,
-            $name === 'periode_awal' => 208,
+            $name === 'periode_awal' => 256,
             str_contains($name, 'status'), $name === 'billing_reference' => 176,
             in_array($name, ['picked_at', 'gateout_time', 'created_at', 'updated_at', 'tgl_masuk', 'tgl_keluar', 'cage.tgl_masuk', 'cage.tgl_keluar'], true) => 152,
-            str_contains($name, 'tanggal'), str_contains($name, 'expiry'), $name === 'jatuh_tempo' => 120,
-            str_ends_with($name, 'location.kode') => 112,
-            in_array($name, ['id', 'cage.id', 'chamber', 'baris', 'kolom'], true) => 80,
+            str_contains($name, 'tanggal'), str_contains($name, 'expiry'), $name === 'jatuh_tempo' => 176,
+            str_ends_with($name, 'location.kode') => 176,
+            $name === 'chamber' => 112,
+            in_array($name, ['id', 'cage.id', 'baris', 'kolom'], true) => 80,
             in_array($name, ['total', 'subtotal', 'diskon', 'ppn'], true) => 144,
-            preg_match('/dus|kg|jumlah|count|kapasitas|kosong|okupansi|aging|umur|jam|stack_position/', $name) === 1 => 112,
+            preg_match('/dus|kg|jumlah|count|kapasitas|kosong|okupansi|aging|umur|jam|stack_position/', $name) === 1 => 160,
             str_ends_with($name, 'cage_id') => 120,
             default => 144,
         };
@@ -246,7 +294,12 @@ trait InteractsWithReportLayout
 
     public function reportPeriodOptions(): array
     {
-        return ($this instanceof LaporanStockByLocation ? ['all' => 'Semua stok aktif'] : [])
+        return (match (static::class) {
+            LaporanStockByLocation::class, LaporanAgingStock::class => ['all' => 'Semua stok aktif'],
+            LaporanPiutang::class => ['all' => 'Semua piutang'],
+            LaporanMovementLog::class => ['all' => 'Seluruh riwayat'],
+            default => [],
+        })
             + ['week' => '7 Hari', 'month' => $this instanceof LaporanOutbound ? '30 Hari' : '1 Bulan', 'quarter' => '90 Hari', 'year' => '1 Tahun'];
     }
 
@@ -303,7 +356,7 @@ trait InteractsWithReportLayout
             LaporanInbound::class => 'Periode mengikuti tanggal dokumen inbound.',
             LaporanOutbound::class => 'Periode mengikuti waktu keluar yang sudah dikonfirmasi; pengambilan yang belum dimuat tidak dihitung keluar.',
             LaporanMovementLog::class => 'Periode mengikuti tanggal pergerakan stok.',
-            LaporanPiutang::class => 'Periode mengikuti tanggal invoice yang sudah terbit dan belum lunas.',
+            LaporanPiutang::class => $this->reportPeriod === 'all' ? 'Seluruh invoice terbit yang belum lunas ditampilkan tanpa batas tanggal terbit.' : 'Periode mengikuti tanggal invoice yang sudah terbit dan belum lunas.',
             default => 'Okupansi menunjukkan posisi saat ini, mengikuti pencarian dan filter lokasi. Lokasi diblokir tidak dihitung dalam kapasitas aktif.',
         };
     }

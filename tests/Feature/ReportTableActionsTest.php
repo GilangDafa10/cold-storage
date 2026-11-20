@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\CageStatus;
 use App\Filament\Pages\InboundData;
 use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\LaporanAgingStock;
@@ -27,6 +28,7 @@ use App\Models\Pick;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
+use Filament\Tables\Columns\TextColumn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -64,6 +66,17 @@ class ReportTableActionsTest extends TestCase
         foreach ($table->getActions() as $action) {
             $this->assertTrue($action->isIconButton());
             $this->assertNotEmpty($action->getTooltip());
+            $expectedIcon = match ($action->getName()) {
+                'tandaTerima', 'suratJalan', 'lihatInvoice' => 'heroicon-o-printer',
+                'riwayatCage' => 'heroicon-o-clock',
+                'lihatLokasi' => 'heroicon-o-map-pin',
+                'lihatPeta' => 'heroicon-o-map',
+                'bukaInvoice' => 'heroicon-o-document-text',
+                default => 'heroicon-o-arrow-top-right-on-square',
+            };
+            $this->assertSame($expectedIcon, $action->getIcon());
+            $this->assertStringContainsString('kent-report-action', $action->getExtraAttributes()['class']);
+            $this->assertStringNotContainsString('wms-table-action--view', $action->getExtraAttributes()['class']);
         }
         foreach ($table->getColumns() as $column) {
             $this->assertTrue($column->isToggleable());
@@ -71,6 +84,54 @@ class ReportTableActionsTest extends TestCase
             $this->assertFalse($column->isToggledHidden());
             $this->assertNull($column->getAction());
         }
+        [$amounts, $description] = match ($pageClass) {
+            LaporanStockByLocation::class => [['jumlah_dus_sisa', 'net_kg', 'reserved_kg'], 'product.deskripsi'],
+            LaporanAgingStock::class => [['jumlah_dus_sisa', 'net_kg', 'aging_hari'], 'product.deskripsi'],
+            LaporanInbound::class => [['total_berat', 'total_dus', 'plugin_jam'], 'cages.product.deskripsi'],
+            LaporanOutbound::class => [['dus_aktual', 'net_kg_keluar', 'cage.net_kg'], 'outboundLine.product.deskripsi'],
+            LaporanOkupansi::class => [['kapasitas', 'occupying_cages_count', 'okupansi_persen'], 'kode'],
+            LaporanMovementLog::class => [['dus', 'net_kg'], 'cage.product.deskripsi'],
+            LaporanPiutang::class => [['total', 'subtotal', 'diskon', 'ppn', 'umur_hari'], 'customer.nama'],
+        };
+        foreach ($amounts as $name) {
+            $expectedAlignment = $pageClass !== LaporanOkupansi::class && ! $table->getColumn($name)->isBadge() && in_array($name, ['plugin_jam', 'kapasitas', 'occupying_cages_count', 'total', 'subtotal', 'diskon', 'ppn'], true) ? 'end' : 'center';
+            $this->assertSame($expectedAlignment, $table->getColumn($name)->getAlignment(), $name);
+        }
+        $this->assertSame($pageClass === LaporanOkupansi::class ? 'center' : 'start', $table->getColumn($description)->getAlignment());
+        foreach ($table->getColumns() as $column) {
+            $name = $column->getName();
+            if ($pageClass === LaporanOkupansi::class || $name === 'outboundOrder.no_kendaraan') {
+                $this->assertSame('center', $column->getAlignment(), $name);
+            }
+            if ($column instanceof TextColumn && $column->isDate()) {
+                $this->assertSame('center', $column->getAlignment(), $name);
+                $this->assertSame('20 Nov 2026', $column->formatState('2026-11-20 09:30:00'), $name);
+            }
+            if (in_array($name, ['cage_id', 'cage.cage_id', 'product.kode', 'outboundLine.product.kode', 'cages.product.kode', 'cages.cageAsset.kode', 'product.uom', 'lot_no', 'inboundOrder.no', 'inboundOrder.asn_no', 'stack_position', 'cage.id'], true)) {
+                $this->assertSame('center', $column->getAlignment(), $name);
+            }
+            if ($name === 'outboundOrder.status') {
+                $this->assertSame('gray', $column->getColor('draft'));
+                $this->assertSame('warning', $column->getColor('proses'));
+                $this->assertSame('success', $column->getColor('selesai'));
+            }
+            if ($pageClass === LaporanPiutang::class && $name === 'status') {
+                $this->assertSame('warning', $column->getColor('terbit'));
+            }
+            if (in_array($name, ['stock_status', 'cage.stock_status'], true)) {
+                foreach (['Normal' => 'success', 'Hold' => 'warning', 'Damaged' => 'danger'] as $state => $color) {
+                    $this->assertSame($color, $column->getColor($state));
+                }
+            }
+            if (in_array($name, ['status', 'cage.status'], true) && in_array($pageClass, [LaporanStockByLocation::class, LaporanAgingStock::class, LaporanOutbound::class], true)) {
+                foreach ([CageStatus::STORED, CageStatus::PARTIAL, CageStatus::OUT] as $state) {
+                    $this->assertSame(match ($state) {
+                        CageStatus::STORED => 'success', CageStatus::PARTIAL => 'warning', default => 'danger'
+                    }, $column->getColor($state));
+                }
+            }
+        }
+
         // Existing filtered exports remain header actions, not row actions.
         $page->assertTableActionExists('export')->assertTableActionExists('exportPdf');
     }

@@ -14,10 +14,10 @@
         <?php $barMax = max([1, ...array_column($analytics['bars'], 'value')]); ?>
         <div class="wms-report-bars" data-report-chart="bar">
             @forelse($analytics['bars'] as $bar)
-                <div class="wms-report-bar-row" tabindex="0" data-report-tooltip-title="{{ $bar['label'] }}" data-report-tooltip-value="{{ number_format($bar['value'], $analytics['barUnit'] === '%' ? 1 : 0, ',', '.') }} {{ $analytics['barUnit'] }}" aria-label="{{ $bar['label'] }}: {{ number_format($bar['value'], 1, ',', '.') }} {{ $analytics['barUnit'] }}">
+                <div class="wms-report-bar-row" tabindex="0" data-report-tooltip-title="{{ $bar['label'] }}" data-report-tooltip-value="{{ number_format($bar['value'], match ($analytics['barUnit']) { 'kg' => 2, '%' => 1, default => 0 }, ',', '.') }} {{ $analytics['barUnit'] }}" aria-label="{{ $bar['label'] }}: {{ number_format($bar['value'], match ($analytics['barUnit']) { 'kg' => 2, '%' => 1, default => 0 }, ',', '.') }} {{ $analytics['barUnit'] }}">
                     <span>{{ $bar['label'] }}</span>
                     <div class="wms-report-bar-track"><i style="width:{{ max(0, min(100, $bar['value'] / $barMax * 100)) }}%"></i></div>
-                    <strong>{{ number_format($bar['value'], $analytics['barUnit'] === '%' ? 1 : 0, ',', '.') }}</strong>
+                    <strong>{{ number_format($bar['value'], match ($analytics['barUnit']) { 'kg' => 2, '%' => 1, default => 0 }, ',', '.') }}</strong>
                 </div>
             @empty<p class="wms-report-chart-empty">Tidak ada data sesuai filter.</p>@endforelse
         </div>
@@ -53,8 +53,8 @@
                 @foreach($points as $point)
                     <rect x="{{ max(55, $x($loop->index) - 165 / max(1, $pointCount - 1)) }}" y="10" width="{{ min(385, $x($loop->index) + 165 / max(1, $pointCount - 1)) - max(55, $x($loop->index) - 165 / max(1, $pointCount - 1)) }}" height="102" fill="transparent" tabindex="0" class="wms-report-chart-hit"
                         data-report-tooltip-title="{{ $point['label'] }}"
-                        data-report-tooltip-value="{{ $analytics['secondary'] ? 'Terisi: ' : '' }}{{ number_format($point['value'], 1, ',', '.') }} {{ $analytics['lineUnit'] }}{{ isset($analytics['secondary'][$loop->index]) ? ' · Kapasitas: '.number_format($analytics['secondary'][$loop->index]['value'], 0, ',', '.').' '.$analytics['lineUnit'] : '' }}"
-                        aria-label="{{ $point['label'] }}: {{ number_format($point['value'], 1, ',', '.') }} {{ $analytics['lineUnit'] }}" />
+                        data-report-tooltip-value="{{ $analytics['secondary'] ? 'Terisi: ' : '' }}{{ number_format($point['value'], $analytics['lineUnit'] === 'kg' ? 2 : 0, ',', '.') }} {{ $analytics['lineUnit'] }}{{ isset($analytics['secondary'][$loop->index]) ? ' · Kapasitas: '.number_format($analytics['secondary'][$loop->index]['value'], 0, ',', '.').' '.$analytics['lineUnit'] : '' }}"
+                        aria-label="{{ $point['label'] }}: {{ number_format($point['value'], $analytics['lineUnit'] === 'kg' ? 2 : 0, ',', '.') }} {{ $analytics['lineUnit'] }}" />
                 @endforeach
             </svg>
             @if($analytics['secondary'])<div class="wms-report-chart-legend"><span>● Terisi</span><span>┄ Kapasitas</span></div>@endif

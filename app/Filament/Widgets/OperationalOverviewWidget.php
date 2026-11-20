@@ -87,9 +87,12 @@ class OperationalOverviewWidget extends StatsOverviewWidget
      */
     public function computeStats(): array
     {
+        $occupancy = Location::occupancySummary();
+
         return [
+            'occupancy' => $occupancy,
             'cage_tersimpan' => LaporanStockByLocation::reportQuery()->count(),
-            'okupansi_persen' => Location::occupancySummary()['persen'],
+            'okupansi_persen' => $occupancy['persen'],
             'mendekati_expiry' => Cage::whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL, CageStatus::PICKED])
                 ->whereNotNull('expiry_date')
                 ->whereBetween('expiry_date', [today(), today()->addDays(static::EXPIRY_WARNING_DAYS)])
@@ -128,10 +131,10 @@ class OperationalOverviewWidget extends StatsOverviewWidget
                 ->description('Posisi saat ini')
                 ->color('primary'),
 
-            Stat::make('Okupansi', $stats['okupansi_persen'].'%')
-                ->extraAttributes(['data-occupancy' => $stats['okupansi_persen']])
+            Stat::make($stats['occupancy']['capacity'] > 0 ? 'Okupansi' : 'Lokasi terisi', $stats['occupancy']['capacity'] > 0 ? $stats['okupansi_persen'].'%' : $stats['occupancy']['total'] - $stats['occupancy']['kosong'])
+                ->extraAttributes(['data-occupancy' => $stats['occupancy']['capacity'] > 0 ? $stats['okupansi_persen'] : null])
                 ->icon('heroicon-o-chart-pie')
-                ->description('Kapasitas terpakai')
+                ->description($stats['occupancy']['capacity'] > 0 ? 'Kapasitas terpakai' : ($stats['occupancy']['total'] ? 'Kapasitas tidak dibatasi' : 'Belum ada lokasi aktif'))
                 ->color('primary'),
 
             Stat::make("Inbound {$suffix}", $stats['inbound']['current'])

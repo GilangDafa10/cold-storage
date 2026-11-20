@@ -15,6 +15,7 @@
 .wms-inspection-notice > div { min-width: 0; }
 .wms-inspection-notice h2 { font-size: var(--wms-heading-sm); font-weight: 600; color: var(--wms-ink); overflow-wrap: anywhere; }
 .wms-inspection-notice p { font-size: var(--wms-text-base); color: var(--wms-text-subtle); line-height: 1.7; margin-top: var(--wms-space-2); }
+.fi-layout .wms-warehouse-cage-detail :is(.wms-inspection-notice,.fi-section) { border:1px solid var(--wms-line); border-radius:var(--wms-radius-control); background:var(--wms-panel); box-shadow:none; }
 .wms-activity-overview { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr); gap: var(--wms-space-5); }
 .wms-activity-overview > div { min-width: 0; padding: var(--wms-space-5); border: 1px solid var(--wms-line); border-radius: var(--wms-radius-panel); background: var(--wms-panel); }
 .wms-activity-overview .wms-activity-count { background: var(--wms-surface-highlight); border-color: var(--wms-highlight-border); }
@@ -48,7 +49,7 @@ body .fi-layout .kent-cage-list :is(.kent-cage-id-heading,.kent-cage-id-cell) {
 }
 body .fi-layout .kent-cage-list .kent-cage-id-heading { z-index: 2; background: var(--wms-selected); }
 body .fi-layout .kent-cage-list .kent-cage-id-cell { z-index: 1; background: var(--wms-panel); }
-body .fi-layout .kent-cage-list .fi-ta-row:hover .kent-cage-id-cell { background: var(--wms-surface-muted); }
+body .fi-layout .kent-cage-list .fi-ta-row:hover .kent-cage-id-cell { background: var(--wms-row-hover); }
 body .fi-layout .kent-cage-list .kent-cage-id-cell .fi-ta-text-item-label {
     color: var(--wms-brand);
     font-weight: 700;
@@ -124,3 +125,66 @@ body .fi-modal-footer-actions:has(> .kent-cage-edit) { flex-wrap:nowrap; align-i
 body .fi-modal-footer-actions > .kent-cage-delete { flex:0 0 44px; width:44px; height:44px; min-width:44px; }
 body .fi-modal-footer-actions > .kent-cage-delete svg:not(.animate-spin) { display:block!important; width:20px; height:20px; }
 body .fi-modal-footer-actions > .kent-cage-delete .animate-spin { display:none!important; }
+
+/* Log Aktivitas follows Style Format.md without changing other tables. */
+body.kent-activity-screen .fi-page > section {
+    gap: var(--wms-space-6);
+    padding-block: var(--wms-space-6);
+}
+body.kent-activity-screen .fi-header.kent-page-heading .fi-header-heading {
+    letter-spacing: -.02em;
+}
+body.kent-activity-screen .fi-header.kent-page-heading .fi-header-subheading {
+    margin-top: var(--wms-space-1);
+    font: 400 var(--wms-text-sm)/20px var(--wms-font-body);
+}
+body.kent-activity-screen .fi-layout .fi-ta-ctn {
+    border: 1px solid var(--wms-line);
+    border-radius: var(--wms-radius-control);
+    background: var(--wms-panel);
+    box-shadow: none;
+}
+body.kent-activity-screen .fi-layout .kent-activity-filters {
+    padding: var(--wms-space-3) var(--wms-space-4);
+    gap: var(--wms-space-3);
+}
+body.kent-activity-screen :is([class~="fi-table-cell-user.name"], .fi-table-cell-aksi, .fi-table-cell-related-data, .fi-table-cell-tabel, .fi-table-cell-kode-aksi, .fi-table-cell-date-correction-detail) .fi-ta-text {
+    text-align: start;
+}
+body.kent-activity-screen :is([class~="fi-table-cell-user.name"], .fi-table-cell-aksi, .fi-table-cell-related-data, .fi-table-cell-tabel, .fi-table-cell-kode-aksi, .fi-table-cell-date-correction-detail) .fi-ta-text > .flex {
+    justify-content: flex-start;
+    text-align: start;
+}
+body.kent-activity-screen .fi-table-cell-related-data .fi-ta-text-item-label {
+    font: 600 var(--wms-table-text-size)/20px var(--wms-font-mono);
+}
+body.kent-activity-screen .fi-layout .kent-activity-filters :is(.fi-input-wrp, .kent-activity-period-trigger) {
+    border-radius: var(--wms-form-radius);
+}
+body.kent-activity-screen .fi-layout .kent-activity-filters .kent-inbound-reset {
+    min-height: var(--wms-control-height);
+    border-radius: var(--wms-radius-control);
+    font: 500 var(--wms-text-sm)/20px var(--wms-font-body);
+}
+body.kent-activity-screen :is(.kent-activity-period-presets button, .kent-activity-period-custom) {
+    border-radius: var(--wms-radius-control);
+}
+body.kent-activity-screen .kent-activity-period-dates label {
+    font-weight: 500;
+}
+body.kent-activity-screen :is(.kent-activity-period-presets button, .kent-activity-period-custom):not(:disabled):hover {
+    background: var(--wms-row-hover);
+    color: var(--wms-brand);
+}
+body.kent-activity-screen :is(.kent-activity-period-presets button, .kent-activity-period-custom):disabled {
+    background: transparent;
+    color: var(--wms-muted);
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+body.kent-activity-screen activity-read-feedback { display: block; min-width: 0; }
+body.kent-activity-screen .kent-activity-feedback [data-activity-read-error]:not([hidden]) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--wms-space-3); padding: var(--wms-space-3) var(--wms-space-4); margin-bottom: var(--wms-space-4); border: 1px solid var(--wms-line); border-radius: var(--wms-radius-control); background: var(--wms-selected); color: var(--wms-brand); font: 400 var(--wms-text-sm)/20px var(--wms-font-body); }
+body.kent-activity-screen activity-read-feedback[data-read-state=failed] .fi-ta-content { opacity: .65; }
+body.kent-activity-screen .fi-table-cell-audit-details .fi-ta-text,
+body.kent-activity-screen .fi-table-cell-audit-details .fi-ta-text > .flex { text-align: start; justify-content: flex-start; }

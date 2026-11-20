@@ -45,20 +45,19 @@ class ActivityLog extends Model
 
     public function actorLabel(): string
     {
-        if ($this->user) {
-            return $this->user->name;
-        }
         $actor = $this->metadata['actor'] ?? [];
+        if (($actor['type'] ?? null) === 'system') {
+            return 'Sistem';
+        }
+        if (($actor['type'] ?? null) === 'user' && filled($actor['name'] ?? null)) {
+            return $actor['name'].($this->user === null ? ' (akun dihapus)' : '');
+        }
 
-        return match ($actor['type'] ?? null) {
-            'system' => 'Sistem',
-            'user' => ($actor['name'] ?? 'Pengguna').' (akun dihapus)',
-            default => 'Pelaku tidak tercatat',
-        };
+        return $this->user?->name ?? 'Pelaku tidak tercatat';
     }
 
     public function actorRole(): ?UserRole
     {
-        return $this->user?->role ?? UserRole::tryFrom($this->metadata['actor']['role'] ?? '');
+        return UserRole::tryFrom($this->metadata['actor']['role'] ?? '') ?? $this->user?->role;
     }
 }

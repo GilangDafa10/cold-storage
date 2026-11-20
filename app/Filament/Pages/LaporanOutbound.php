@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\InteractsWithBoundedPdfExport;
 use App\Filament\Concerns\InteractsWithReportLayout;
+use App\Filament\Concerns\InteractsWithReportTable as InteractsWithTable;
 use App\Filament\Exports\PickExporter;
 use App\Filament\Support\CompanyIdentityWarning;
 use App\Models\Customer;
@@ -16,7 +17,6 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Tables;
-use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -105,7 +105,7 @@ class LaporanOutbound extends Page implements HasTable
                     ->color('primary')
                     ->extraAttributes(['class' => 'kent-report-cage-code'])
                     ->fontFamily('mono')
-                    ->searchable(),
+                    ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cage.cageAsset', fn (Builder $q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.mb_strtolower($search).'%']))),
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('Produk'),
                 Tables\Columns\TextColumn::make('outboundLine.product.deskripsi')->label('Deskripsi')->wrap(),

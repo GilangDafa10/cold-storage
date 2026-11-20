@@ -2,14 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Exports\CageExporter;
 use App\Filament\Support\NotificationSummary;
 use App\Models\User;
+use Filament\Actions\Exports\Enums\ExportFormat;
+use Filament\Actions\Exports\Models\Export;
 use Filament\Facades\Filament;
 use Filament\Livewire\DatabaseNotifications;
 use Filament\Notifications\Actions\Action;
 use Filament\Notifications\DatabaseNotification;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -75,7 +80,7 @@ class AdminPanelNotificationsTest extends TestCase
         $this->assertSame(1, $other->notifications()->count());
     }
 
-    public function test_export_notifications_keep_short_text_and_native_download_links(): void
+    public function test_export_notifications_keep_short_text_without_download_actions(): void
     {
         $user = User::factory()->admin()->create();
         $user->notifications()->create([
@@ -91,14 +96,14 @@ class AdminPanelNotificationsTest extends TestCase
         $component = Livewire::test(DatabaseNotifications::class)
             ->assertSee('Ekspor e-Faktur selesai · 22 baris · 2 gagal')
             ->assertDontSee('Unduh .csv')
-            ->assertSee('Unduh CSV')
-            ->assertSeeHtml('href="/filament/exports/1/download?format=csv"');
+            ->assertDontSee('Unduh CSV')
+            ->assertDontSeeHtml('href="/filament/exports/1/download?format=csv"');
         $html = $component->html();
         $document = new \DOMDocument;
         $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
         $this->assertSame(0, $xpath->query('//*[@id="kent-database-notifications"]//button')->length);
-        $this->assertSame(0, $xpath->query('//*[@id="kent-database-notifications"]//a[contains(@class,"wms-notification-row")]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="kent-database-notifications"]//a')->length);
     }
 
     public function test_downloads_preserve_signed_native_urls_and_reject_external_or_unrelated_links(): void
@@ -119,36 +124,37 @@ class AdminPanelNotificationsTest extends TestCase
         ]));
     }
 
-    public function test_rendered_native_export_link_downloads_the_file_only_for_its_owner(): void
+    public function test_hidden_export_action_preserves_download_authorization(): void
     {
         $user = User::factory()->admin()->create();
         $this->actingAs($user);
-        \Illuminate\Support\Facades\Storage::fake('local');
-        $export = \Filament\Actions\Exports\Models\Export::create([
+        Storage::fake('local');
+        $export = Export::create([
             'file_disk' => 'local', 'file_name' => 'download-regression',
-            'exporter' => \App\Filament\Exports\CageExporter::class,
+            'exporter' => CageExporter::class,
             'user_id' => $user->id, 'total_rows' => 1, 'successful_rows' => 1, 'completed_at' => now(),
         ]);
         $disk = $export->getFileDisk();
         $disk->put($export->getFileDirectory().'/headers.csv', "Kode\n");
         $disk->put($export->getFileDirectory().'/0001.csv', "A-0001\n");
-        $action = \Filament\Actions\Exports\Enums\ExportFormat::Csv->getDownloadNotificationAction($export);
+        $action = ExportFormat::Csv->getDownloadNotificationAction($export);
         $user->notifications()->create([
             'id' => (string) Str::uuid(), 'type' => DatabaseNotification::class,
             'data' => Notification::make()->title('Export selesai')->actions([$action])->getDatabaseMessage(),
         ]);
-        Livewire::test(DatabaseNotifications::class)->assertSee('Unduh CSV')->assertSeeHtml('href="'.e($action->getUrl()).'"');
+        Livewire::test(DatabaseNotifications::class)->assertDontSee('Unduh CSV')->assertDontSeeHtml('href="'.e($action->getUrl()).'"');
         $this->get($action->getUrl())->assertOk()->assertDownload('download-regression.csv')->assertStreamedContent("Kode\nA-0001\n");
         $this->actingAs(User::factory()->admin()->create())->get($action->getUrl())->assertForbidden();
     }
 
-    public function test_notification_row_links_to_its_page_instead_of_rendering_action_buttons(): void
+    public function test_non_export_notifications_are_also_information_only(): void
     {
         $user = User::factory()->admin()->create();
         $url = '/cold-storage/admin/invoices?invoice=42';
         $user->notifications()->create([
             'id' => (string) Str::uuid(),
             'type' => DatabaseNotification::class,
+            'created_at' => Carbon::parse('2026-11-20 03:15:00+00:00')->timezone(config('app.timezone')),
             'data' => Notification::make()->title('Invoice telah terbit')
                 ->actions([Action::make('view')->label('Lihat invoice')->url($url)])
                 ->getDatabaseMessage(),
@@ -156,7 +162,9 @@ class AdminPanelNotificationsTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test(DatabaseNotifications::class)
-            ->assertSeeHtml('href="'.$url.'"')
+            ->assertDontSeeHtml('href="'.$url.'"')
+            ->assertSee('Invoice telah terbit')
+            ->assertSee('20 Nov, 10:15')
             ->assertSeeHtml('class="wms-notification-row"')
             ->assertDontSee('Lihat invoice');
     }
