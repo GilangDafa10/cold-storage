@@ -9,7 +9,8 @@
 --}}
 @props(['active'])
 
-<x-filament::tabs contained class="mb-4 kent-module-tabs">
+<nav class="wms-invoice-navigation" aria-label="Menu invoice">
+<x-filament::tabs contained class="kent-module-tabs">
     <x-filament::tabs.item
         tag="a"
         :href="\App\Filament\Resources\InvoiceResource::getUrl('index')"
@@ -26,3 +27,5 @@
     </x-filament::tabs.item>
     <x-filament::tabs.item tag="a" :href="\App\Filament\Pages\RincianTagihan::getUrl()" :active="$active === 'rincian-tagihan'">Rincian Tagihan</x-filament::tabs.item>
 </x-filament::tabs>
+    <span wire:ignore class="wms-invoice-updated" data-invoice-updated>Diperbarui {{ now('Asia/Jakarta')->format('H:i:s') }} WIB</span>
+</nav>

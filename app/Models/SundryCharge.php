@@ -15,6 +15,16 @@ class SundryCharge extends Model
             'occurred_on' => 'date', 'cancelled_at' => 'datetime'];
     }
 
+    public function inboundOrder(): BelongsTo
+    {
+        return $this->belongsTo(InboundOrder::class, 'inbound_id');
+    }
+
+    public function outboundOrder(): BelongsTo
+    {
+        return $this->belongsTo(OutboundOrder::class, 'outbound_id');
+    }
+
     public function invoiceLine(): BelongsTo
     {
         return $this->belongsTo(InvoiceLine::class);

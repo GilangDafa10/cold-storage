@@ -178,6 +178,7 @@ class PricingTypePerCageTest extends TestCase
 
     public function test_new_cage_inherits_customer_default_and_explicit_type_wins(): void
     {
+        $this->rate('Storage - Pallet');
         $this->customer->update(['default_pricing_type_id' => $this->type('Storage - Pallet')]);
 
         $this->assertSame($this->type('Storage - Pallet'), $this->cage()->fresh()->pricing_type_id);

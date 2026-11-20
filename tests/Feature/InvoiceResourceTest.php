@@ -106,7 +106,8 @@ class InvoiceResourceTest extends TestCase
         ])->assertTableColumnStateSet('cage', 'CG-TEST-1', $line);
         $this->assertNull($component->instance()->getTable()->getColumn('cage')->getAction());
         $action = $component->instance()->getTable()->getAction('lihatCage')->record($line);
-        $this->assertSame(\App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage, 'fullPage' => 1]), $action->getUrl());
+        $this->assertNull($action->getUrl());
+        $component->callTableAction('lihatCage', $line)->assertDispatched('open-record-drawer', kind: 'cage', id: $cage->id);
 
     }
 

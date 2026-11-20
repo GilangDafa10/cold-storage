@@ -7,14 +7,19 @@ use App\Filament\Exports\InvoiceLineExporter;
 use App\Filament\Resources\CageResource;
 use App\Models\Invoice;
 use App\Models\InvoiceLine;
+use App\Services\StockReservationService;
+use Closure;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 
 /**
@@ -86,7 +91,7 @@ class LinesRelationManager extends RelationManager
                 'searching' => filled($this->tableSearch) || collect($this->tableFilters)->flatten()->contains(fn ($value) => filled($value)),
             ]) : null)
             ->heading(null)
-            ->description(fn () => $this->isInvoiceDraft() ? null : 'Invoice Terbit/Lunas — baris terkunci.')
+            ->description(fn () => $this->isInvoiceDraft() ? 'Baris otomatis menyimpan riwayat tagihan. Koreksi nominal atau tambahkan penyesuaian; baris otomatis tidak dapat dihapus.' : 'Invoice Terbit/Lunas — baris terkunci.')
             ->withoutRecordDrawer()
             ->contentGrid($this->fullTable ? null : ['default' => 1])
             ->paginated($this->fullTable ? [25, 50, 100] : false)
@@ -115,6 +120,8 @@ class LinesRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('code')->label('Code')->placeholder('—'),
                 Tables\Columns\TextColumn::make('basis')->label('Basis')->formatStateUsing(fn ($state) => match ($state) {
                     'period_based' => 'Month', 'per_event_per_day' => 'Day', 'transaction' => 'Transaction', default => $state,
+                })->badge()->color(fn ($state) => match ($state) {
+                    'period_based' => 'success', 'per_event_per_day' => 'info', 'transaction' => 'warning', default => 'gray',
                 })->placeholder('—'),
                 Tables\Columns\TextColumn::make('manual')->label('Sumber Baris')->formatStateUsing(fn ($state) => $state ? 'Manual' : 'Otomatis'),
                 Tables\Columns\TextColumn::make('tarif')->label('Tarif')->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.')),
@@ -135,6 +142,7 @@ class LinesRelationManager extends RelationManager
                     ->icon('heroicon-o-table-cells')
                     ->exporter(InvoiceLineExporter::class),
                 Tables\Actions\CreateAction::make()
+                    ->databaseTransaction()
                     ->label('Baris Manual')->icon('heroicon-o-plus')
                     ->modalHeading('Tambah Baris Manual')
                     ->extraModalWindowAttributes(['class' => 'kent-compact-form'], merge: true)
@@ -143,6 +151,7 @@ class LinesRelationManager extends RelationManager
                     ->stickyModalFooter()
                     // Billing C2: baris manual ditandai (kolom terstruktur lain kosong).
                     ->mutateFormDataUsing(fn (array $data) => [...$data, 'manual' => true, 'jenis_baris' => 'manual'])
+                    ->using(fn (array $data) => $this->withLockedDraft(fn () => $this->getOwnerRecord()->lines()->create($data)))
                     ->visible(fn () => $this->canAdjustCharges())
                     ->before(function () {
                         Gate::authorize('create', InvoiceLine::class);
@@ -159,6 +168,7 @@ class LinesRelationManager extends RelationManager
                         $this->dispatch('open-record-drawer', kind: 'cage', id: $cage->id);
                     })] : []),
                 Tables\Actions\EditAction::make()
+                    ->databaseTransaction()
                     ->label($this->fullTable ? 'Ubah baris' : __('filament-actions::edit.single.label'))->icon('heroicon-o-pencil-square')->iconButton($this->fullTable)
                     ->extraAttributes(['class' => $this->fullTable ? 'kent-charge-line-action' : ''])
                     ->modalHeading('Edit baris tagihan')
@@ -168,8 +178,16 @@ class LinesRelationManager extends RelationManager
                     ->stickyModalFooter()
                     ->visible(fn () => $this->canAdjustCharges())
                     ->before(fn (InvoiceLine $record) => Gate::authorize('update', $record))
+                    ->using(fn (InvoiceLine $record, array $data) => $this->withLockedDraft(function () use ($record, $data) {
+                        $line = $this->getOwnerRecord()->lines()->lockForUpdate()->findOrFail($record->id);
+                        Gate::authorize('update', $line);
+                        $line->update($data);
+
+                        return $line;
+                    }))
                     ->after(fn () => $this->recalculate()),
                 Tables\Actions\DeleteAction::make()
+                    ->databaseTransaction()
                     ->label($this->fullTable ? 'Hapus baris' : __('filament-actions::delete.single.label'))->icon('heroicon-o-trash')->iconButton($this->fullTable)
                     ->extraAttributes(['class' => $this->fullTable ? 'kent-charge-line-action' : ''])
                     ->alpineClickHandler($this->fullTable ? fn (InvoiceLine $record) => '$dispatch("confirm-invoice-line-delete", '.json_encode([
@@ -178,13 +196,30 @@ class LinesRelationManager extends RelationManager
                         'title' => $record->deskripsi,
                     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT).')' : null)
                     ->modalHidden(fn () => $this->deletingConfirmedCharge)
-                    ->visible(fn () => $this->canAdjustCharges())
+                    ->visible(fn (InvoiceLine $record) => $this->canAdjustCharges() && ! $record->hasBillingSource())
                     ->before(fn (InvoiceLine $record) => Gate::authorize('delete', $record))
+                    ->using(fn (InvoiceLine $record) => $this->withLockedDraft(function () use ($record) {
+                        $line = $this->getOwnerRecord()->lines()->lockForUpdate()->findOrFail($record->id);
+                        Gate::authorize('delete', $line);
+
+                        return $line->delete();
+                    }))
                     ->after(fn () => $this->recalculate()),
             ])
             ->bulkActions($this->fullTable ? [] : [
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()
+                        ->databaseTransaction()
+                        ->action(function (Collection $records, $action): void {
+                            $this->withLockedDraft(function () use ($records): void {
+                                foreach ($records as $record) {
+                                    $line = $this->getOwnerRecord()->lines()->lockForUpdate()->findOrFail($record->id);
+                                    Gate::authorize('delete', $line);
+                                    $line->delete();
+                                }
+                            });
+                            $action->success();
+                        })
                         ->visible(fn () => $this->canAdjustCharges())
                         ->before(function (Collection $records) {
                             foreach ($records as $record) {
@@ -295,6 +330,17 @@ class LinesRelationManager extends RelationManager
         $this->mountTableAction($actionName);
     }
 
+    protected function withLockedDraft(Closure $operation): mixed
+    {
+        return app(StockReservationService::class)->run($this->getOwnerRecord()->customer_id, function () use ($operation) {
+            $invoice = Invoice::query()->lockForUpdate()->findOrFail($this->getOwnerRecord()->id);
+            abort_unless($invoice->isDraft() && (auth()->user()?->role?->canAdjustInvoiceCharges() ?? false), 403);
+            $this->ownerRecord = $invoice;
+
+            return $operation();
+        });
+    }
+
     protected function isInvoiceDraft(): bool
     {
         /** @var Invoice $invoice */
@@ -312,7 +358,14 @@ class LinesRelationManager extends RelationManager
     {
         /** @var Invoice $invoice */
         $invoice = $this->getOwnerRecord();
-        $invoice->recalculateTotals();
+        try {
+            $invoice->recalculateTotals();
+        } catch (ValidationException $error) {
+            $message = implode(' ', Arr::flatten($error->errors()));
+            Notification::make()->title('Nominal invoice tidak valid')->body($message)->warning()->send();
+            $form = $this->getMountedTableActionForm();
+            throw ValidationException::withMessages([($form?->getStatePath() ?? 'data').'.jumlah' => $message]);
+        }
         $this->dispatch('invoice-lines-updated', invoiceId: $invoice->getKey());
     }
 

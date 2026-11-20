@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Billing\BillingBlocked;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /** Monthly orchestration; prices, ledger keys and billing cursors stay in the existing engine. */
@@ -120,8 +121,7 @@ class MonthlyInvoiceService
                     if (! $invoice->billing_month?->isSameDay($month)) {
                         return 'Bulan invoice berubah. Buka ulang tinjauan.';
                     }
-                    $preview = app(InvoiceGenerationService::class)->previewForCustomer($invoice->customer, $month);
-                    $reasons = $this->reasons($invoice, $preview);
+                    $reasons = $this->issuanceReasons($invoice);
                     if ($reasons !== []) {
                         $this->remember($invoice->customer, $month, $invoice, 'blocked', $reasons);
 
@@ -152,6 +152,34 @@ class MonthlyInvoiceService
         return compact('issued', 'skipped');
     }
 
+    /** Call while holding the customer and invoice locks, after staging the draft totals. */
+    public function assertReadyToIssue(Invoice $invoice): void
+    {
+        $reasons = $this->issuanceReasons($invoice);
+        if ($reasons !== []) {
+            throw ValidationException::withMessages(['status' => implode(' ', $reasons)]);
+        }
+    }
+
+    public function issuanceReasons(Invoice $invoice): array
+    {
+        $month = $invoice->billing_month ?? Invoice::billingMonthFor($invoice->periode_akhir);
+        // Legacy/manual headers have no calendar billing month; their existing period remains valid.
+        if ($invoice->billing_month !== null) {
+            try {
+                $this->assertClosedMonth($month);
+            } catch (BillingBlocked $error) {
+                return [$error->getMessage()];
+            }
+        }
+        $preview = app(InvoiceGenerationService::class)->previewForCustomer($invoice->customer, $month);
+        if ($invoice->billing_month === null && str_contains((string) $preview['blocked'], 'belum berakhir')) {
+            $preview['blocked'] = null;
+        }
+
+        return $this->reasons($invoice, $preview);
+    }
+
     private function invoiceFor(Customer $customer, Carbon $month): ?Invoice
     {
         return Invoice::query()->where('customer_id', $customer->id)->whereDate('billing_month', $month)->first();
@@ -163,7 +191,7 @@ class MonthlyInvoiceService
         if ($preview['lines'] !== []) {
             $reasons[] = 'Ada tagihan yang belum masuk draft. Jalankan Siapkan Draft Bulanan.';
         }
-        $invoice?->loadMissing('lines');
+        $invoice?->load('lines');
         if ($invoice && $invoice->lines->isEmpty()) {
             $reasons[] = 'Draft belum memiliki baris tagihan.';
         }
@@ -185,9 +213,7 @@ class MonthlyInvoiceService
 
     private function fingerprint(Invoice $invoice): string
     {
-        return hash('sha256', json_encode([
-            $invoice->getAttributes(), $invoice->lines()->orderBy('id')->get()->map->getAttributes()->all(),
-        ], JSON_THROW_ON_ERROR));
+        return $invoice->editRevision();
     }
 
     private function rememberFailure(Customer $customer, Carbon $month, string $status, string $message): InvoicePreparation

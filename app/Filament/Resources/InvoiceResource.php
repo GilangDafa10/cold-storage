@@ -310,7 +310,7 @@ class InvoiceResource extends Resource
                     // (lihat InvoiceGenerationService::generateForCustomer) --
                     // sudah berupa label siap tampil, bukan lagi kode enum
                     // ("per_palet_periode") yang butuh di-parse ulang di sini.
-                    ->badge(),
+                    ->badge()->color('success'),
                 // Header transaction bounds differ from the billed periods on each line.
                 Tables\Columns\TextColumn::make('periode_awal')
                     ->label('Awal Transaksi')->date('d/m/Y')->toggleable(),

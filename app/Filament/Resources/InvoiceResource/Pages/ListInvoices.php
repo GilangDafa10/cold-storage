@@ -14,12 +14,16 @@ use App\Services\MonthlyInvoiceService;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
+use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 
 /** Invoice drafts are generated from a customer/month preview, never entered manually. */
 class ListInvoices extends ListRecords
@@ -31,6 +35,47 @@ class ListInvoices extends ListRecords
     protected array $extraBodyAttributes = ['class' => 'wms-invoice-screen'];
 
     protected static string $resource = InvoiceResource::class;
+
+    #[Url(as: 'customer')]
+    public ?int $generateCustomerId = null;
+
+    #[Url(as: 'month')]
+    public ?string $generateMonth = null;
+
+    #[Computed]
+    public function filteredStatusCounts(): array
+    {
+        $query = InvoiceResource::getEloquentQuery();
+        $this->applyFiltersToTableQuery($query);
+        $this->applySearchToTableQuery($query);
+
+        return $query->reorder()->selectRaw('status, COUNT(*) AS aggregate')->groupBy('status')->pluck('aggregate', 'status')->map(fn ($count) => (int) $count)->all();
+    }
+
+    public function getTabs(): array
+    {
+        $tabs = ['all' => Tab::make('Semua')->badge(fn () => array_sum($this->filteredStatusCounts))];
+        foreach ($this->statusTabOptions() as $status => $label) {
+            $tabs[$status] = Tab::make($label)->badge(fn () => $this->filteredStatusCounts[$status] ?? 0)
+                ->modifyQueryUsing(fn (Builder $query) => $query->where('status', $status));
+        }
+
+        return $tabs;
+    }
+
+    protected function initialInvoiceContext(): array
+    {
+        $month = $this->generateMonth ?? now()->subMonthNoOverflow()->startOfMonth()->toDateString();
+        validator(['customer_id' => $this->generateCustomerId, 'bulan' => $month], [
+            'customer_id' => 'nullable|integer|exists:customers,id',
+            'bulan' => ['required', Rule::in(array_keys(InvoiceResource::bulanOptions()))],
+        ])->validate();
+        if ($this->generateCustomerId !== null) {
+            $this->prepareInvoicePreview($this->generateCustomerId, $month);
+        }
+
+        return ['customer_id' => $this->generateCustomerId, 'bulan' => $month];
+    }
 
     public function table(Table $table): Table
     {
@@ -111,6 +156,7 @@ class ListInvoices extends ListRecords
                 ->modalDescription(null)
                 ->modalSubmitActionLabel('Buat Draft')->stickyModalHeader()->stickyModalFooter()
                 ->beforeFormFilled(fn () => $this->preview = null)
+                ->fillForm(fn () => $this->initialInvoiceContext())
                 ->form([
                     Forms\Components\Grid::make(['default' => 1, 'md' => 2])->schema([
                         Forms\Components\Group::make()->extraAttributes(['class' => 'kent-invoice-create-fields'])->schema([
@@ -216,7 +262,7 @@ class ListInvoices extends ListRecords
     protected function refreshMonthlyTable(): void
     {
         $this->flushCachedTableRecords();
-        unset($this->statusSummary);
+        unset($this->statusSummary, $this->filteredStatusCounts);
     }
 
     public function refreshInvoicePreview(?string $customerId, ?string $month): void
@@ -269,7 +315,7 @@ class ListInvoices extends ListRecords
         }
         $this->preview = null;
         $this->flushCachedTableRecords();
-        unset($this->statusSummary);
+        unset($this->statusSummary, $this->filteredStatusCounts);
         Notification::make()->title($service->appendedToExisting
             ? 'Invoice Draft bulan ini diperbarui (baris baru ditambahkan)'
             : $invoices->count().' invoice berhasil dibuat')->success()->send();

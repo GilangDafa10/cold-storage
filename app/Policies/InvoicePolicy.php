@@ -10,6 +10,11 @@ class InvoicePolicy
 {
     use AuthorizesByRole;
 
+    public function delete(User $user, Invoice $invoice): bool
+    {
+        return ($user->role?->canDelete() ?? false) && ! $invoice->hasBillingSources();
+    }
+
     public function restore(User $user, Invoice $invoice): bool
     {
         return false;

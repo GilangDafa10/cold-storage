@@ -41,8 +41,19 @@ class InvoicingTableLayoutTest extends TestCase
         $this->assertNull($table->getRecordAction($invoice));
         $this->assertNull($table->getRecordUrl($invoice));
         $this->assertSame('Aksi', $table->getActionsColumnLabel());
+        foreach (['subtotal', 'diskon', 'ppn', 'total'] as $name) $this->assertSame('end', $table->getColumn($name)->getAlignment());
+        $this->assertSame('start', $table->getColumn('customer.nama')->getAlignment());
+        $this->assertSame('center', $table->getColumn('status')->getAlignment());
+        $this->assertTrue($table->getColumn('metode')->isBadge());
+        $this->assertSame('success', $table->getColumn('metode')->record($invoice)->getColor($invoice->metode));
         $this->assertTrue($table->hasToggleableColumns());
-        foreach ($table->getActions() as $action) $this->assertTrue($action->isIconButton());
+        foreach (['rincianTagihan' => 'heroicon-o-list-bullet', 'cetak' => 'heroicon-o-printer', 'edit' => 'heroicon-o-pencil-square'] as $name => $icon) {
+            $action = $table->getAction($name)->record($invoice);
+            $this->assertTrue($action->isIconButton());
+            $this->assertSame($icon, $action->getIcon());
+            $this->assertStringContainsString('kent-invoice-table-action', $action->getExtraAttributes()['class']);
+            $this->assertStringNotContainsString('wms-table-action--', $action->getExtraAttributes()['class']);
+        }
         $this->assertSame(RincianTagihan::getUrl(['invoice' => $invoice->id]), $table->getAction('rincianTagihan')->record($invoice)->getUrl());
         $this->assertNull($table->getAction('edit')->record($invoice)->getUrl());
         $this->assertFalse($table->getAction('edit')->isModalSlideOver());
@@ -79,12 +90,23 @@ class InvoicingTableLayoutTest extends TestCase
         $page = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice, 'pageClass' => EditInvoice::class, 'fullTable' => true]);
         foreach (['deskripsi', 'referensi', 'tanggal', 'kg', 'lokasi', 'basis', 'satuan', 'manual'] as $name) $page->assertTableColumnVisible($name);
         $table = $page->instance()->getTable();
+        foreach (['qty', 'tarif', 'jumlah'] as $name) $this->assertSame('end', $table->getColumn($name)->getAlignment());
+        foreach (['hari', 'satuan', 'kg', 'lokasi', 'basis'] as $name) $this->assertSame('center', $table->getColumn($name)->getAlignment());
+        foreach (['layanan', 'deskripsi', 'referensi'] as $name) $this->assertSame('start', $table->getColumn($name)->getAlignment());
+        $this->assertTrue($table->getColumn('basis')->isBadge());
+        $this->assertSame('info', $table->getColumn('basis')->record($line)->getColor($line->basis));
         $this->assertNull($table->getRecordAction($line));
         $this->assertNull($table->getColumn('cage')->getAction());
         $page->assertTableColumnStateSet('cage', 'HIST-22', $line)
             ->assertTableColumnStateSet('deskripsi', $description, $line)
             ->assertTableColumnStateSet('lokasi', '2-01-02', $line)
             ->assertTableActionDisabled('lihatCage', $line);
+        foreach (['lihatCage' => 'heroicon-o-cube', 'edit' => 'heroicon-o-pencil-square', 'delete' => 'heroicon-o-trash'] as $name => $icon) {
+            $action = $table->getAction($name)->record($line);
+            $this->assertSame($icon, $action->getIcon());
+            $this->assertStringContainsString('kent-invoice-table-action', $action->getExtraAttributes()['class']);
+            $this->assertStringNotContainsString('wms-table-action--', $action->getExtraAttributes()['class']);
+        }
         $this->assertNull($table->getAction('lihatCage')->record($line)->getUrl());
         $this->assertFalse($table->getColumn('deskripsi')->record($line)->getExtraAttributeBag()->has('x-html'));
         $page->searchTable('IN-UI-22')->assertCountTableRecords(1);

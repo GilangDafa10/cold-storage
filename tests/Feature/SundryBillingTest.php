@@ -207,6 +207,69 @@ class SundryBillingTest extends TestCase
         $this->assertNotNull($charge->fresh()->cancelled_at);
     }
 
+    public function test_outbound_inline_sundries_save_cancel_and_header_new_order(): void
+    {
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => '2026-10-01']);
+        $page = Livewire::withQueryParams(['order' => $order->id])->test(OutboundWork::class)
+            ->assertSee('Belum ada biaya tambahan')->assertDontSee('wms-dispatch-order-heading', false)
+            ->assertActionVisible('newOutbound')->call('beginSundry')->assertSet('showSundryForm', true)
+            ->assertSet('sundryDetailsOpen', true)
+            ->set('sundryData.rate_card_id', $this->rate->id)->set('sundryData.quantity', 2)
+            ->call('saveSundry')->assertHasNoErrors()->assertSet('showSundryForm', false)
+            ->assertSee('Rp 5.000,00')->assertSee('1 biaya aktif')->assertSee('Belum ditagih');
+        $charge = SundryCharge::sole();
+        $this->assertSame($order->id, $charge->outbound_id);
+        $page->call('saveSundry');
+        $this->assertDatabaseCount('sundry_charges', 1);
+        $page->callAction('cancelSundry', arguments: ['charge' => $charge->id])
+            ->assertHasNoActionErrors()->assertSee('Tidak ada biaya aktif')->assertSee('0 biaya aktif')->assertSee('Dibatalkan');
+        $page->call('beginSundry')->callAction('newOutbound')->assertSet('orderId', null)
+            ->assertSet('showSundryForm', false)->assertSet('sundryRequestToken', null)
+            ->assertSet('sundryData', [])->assertActionHidden('newOutbound');
+    }
+
+    public function test_outbound_inline_sundries_reject_wrong_customer_and_invalid_quantity_and_date(): void
+    {
+        $order = OutboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => '2026-10-01']);
+        $other = Customer::create(['kode' => 'SUN-X', 'nama' => 'Pelanggan lain']);
+        $rate = RateCard::create(['customer_id' => $other->id, 'pricing_type_id' => $this->rate->pricing_type_id, 'tarif' => 100]);
+        $page = Livewire::withQueryParams(['order' => $order->id])->test(OutboundWork::class)
+            ->call('beginSundry')->set('sundryData.rate_card_id', $rate->id)
+            ->call('saveSundry')->assertHasErrors('sundryData.rate_card_id')
+            ->set('sundryData.rate_card_id', $this->rate->id)->set('sundryData.quantity', 0)
+            ->call('saveSundry')->assertHasErrors('sundryData.quantity')
+            ->set('sundryData.quantity', 1)->set('sundryData.occurred_on', '2026-09-30')
+            ->call('saveSundry')->assertHasErrors('sundryData.occurred_on')
+            ->call('dismissSundry')->call('beginSundry')->assertHasNoErrors();
+        $this->assertDatabaseCount('sundry_charges', 0);
+    }
+
+    public function test_inbound_inline_sundries_validate_save_once_cancel_and_reset(): void
+    {
+        $other = Customer::create(['kode' => 'SUN-IN-X', 'nama' => 'Pelanggan lain']);
+        $rate = RateCard::create(['customer_id' => $other->id, 'pricing_type_id' => $this->rate->pricing_type_id, 'tarif' => 100]);
+        $page = Livewire::withQueryParams(['order' => $this->inbound->id])->test(InboundWork::class)
+            ->assertSee('Belum ada biaya tambahan')->assertDontSee('wms-inbound-work-heading', false)
+            ->call('beginSundry')->assertSet('showSundryForm', true)->assertSet('sundryDetailsOpen', true)
+            ->set('sundryData.rate_card_id', $rate->id)->call('saveSundry')->assertHasErrors('sundryData.rate_card_id')
+            ->set('sundryData.rate_card_id', $this->rate->id)->set('sundryData.quantity', 0)
+            ->call('saveSundry')->assertHasErrors('sundryData.quantity')
+            ->set('sundryData.quantity', 2)->set('sundryData.occurred_on', '2026-09-30')
+            ->call('saveSundry')->assertHasErrors('sundryData.occurred_on')
+            ->set('sundryData.occurred_on', today()->toDateString())->call('saveSundry')
+            ->assertSet('showSundryForm', false)->assertSee('Rp 5.000,00')->assertSee('1 biaya aktif');
+        $charge = SundryCharge::sole();
+        $this->assertSame($this->inbound->id, $charge->inbound_id);
+        $this->assertNull($charge->outbound_id);
+        $page->call('saveSundry');
+        $this->assertDatabaseCount('sundry_charges', 1);
+        $page->callAction('cancelSundry', arguments: ['charge' => $charge->id])
+            ->assertHasNoActionErrors()->assertSee('Tidak ada biaya aktif')->assertSee('0 biaya aktif');
+        $page->call('beginSundry')->call('newReceipt')->assertSet('orderId', null)
+            ->assertSet('showSundryForm', false)->assertSet('sundryDetailsOpen', false)
+            ->assertSet('sundryRequestToken', null)->assertSet('sundryData', []);
+    }
+
     public function test_order_with_charge_history_cannot_change_customer_or_be_deleted(): void
     {
         $this->add();

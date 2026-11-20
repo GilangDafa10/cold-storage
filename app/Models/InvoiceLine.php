@@ -5,9 +5,28 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Validation\ValidationException;
 
 class InvoiceLine extends Model
 {
+    protected static function booted(): void
+    {
+        static::deleting(function (InvoiceLine $line): void {
+            if ($line->hasBillingSource()) {
+                throw ValidationException::withMessages(['invoice' => 'Baris otomatis tidak dapat dihapus karena terhubung ke riwayat penagihan. Koreksi nominal pada Draft atau tambahkan baris penyesuaian.']);
+            }
+        });
+    }
+
+    public function hasBillingSource(): bool
+    {
+        return filled($this->ledger_key) || $this->cage_id !== null || $this->stock_movement_id !== null
+            || $this->billingPeriod()->exists() || $this->stockMovement()->exists() || $this->handlingStockMovement()->exists()
+            || SundryCharge::where('invoice_line_id', $this->id)->exists()
+            || InboundOrder::where('plugin_invoice_line_id', $this->id)->orWhere('overtime_invoice_line_id', $this->id)->exists()
+            || OutboundOrder::where('plugin_invoice_line_id', $this->id)->orWhere('overtime_invoice_line_id', $this->id)->exists();
+    }
+
     protected $fillable = [
         'invoice_id',
         'deskripsi',

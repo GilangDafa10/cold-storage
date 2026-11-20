@@ -29,7 +29,7 @@ class InvoiceLinePolicy
 
     public function delete(User $user, InvoiceLine $invoiceLine): bool
     {
-        return $this->update($user, $invoiceLine);
+        return $this->update($user, $invoiceLine) && ! $invoiceLine->hasBillingSource();
     }
 
     public function deleteAny(User $user): bool

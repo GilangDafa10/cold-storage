@@ -4,8 +4,11 @@ namespace App\Filament\Resources\InvoiceResource\Pages;
 
 use App\Filament\Resources\InvoiceResource;
 use App\Services\ActivityLogger;
+use App\Services\MonthlyInvoiceService;
+use App\Services\StockReservationService;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 
@@ -45,6 +48,31 @@ class EditInvoice extends EditRecord
         }
 
         return $data;
+    }
+
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        return app(StockReservationService::class)->run($record->customer_id, function () use ($record, $data): Model {
+            $invoice = $record->newQuery()->lockForUpdate()->findOrFail($record->getKey());
+            if (! $invoice->canTransitionTo($data['status'] ?? $invoice->status, auth()->user())) {
+                throw ValidationException::withMessages(['data.status' => 'Perubahan status ini tidak diizinkan.']);
+            }
+            if (! $invoice->isDraft()) {
+                unset($data['diskon'], $data['ppn'], $data['ppn_auto']);
+            }
+            $invoice->fill($data);
+            if ($invoice->getOriginal('status') === 'draft' && $invoice->status === 'terbit') {
+                try {
+                    app(MonthlyInvoiceService::class)->assertReadyToIssue($invoice);
+                } catch (ValidationException $error) {
+                    throw ValidationException::withMessages(['data.status' => $error->errors()['status']]);
+                }
+            }
+            $invoice->save();
+            $this->record = $invoice;
+
+            return $invoice;
+        });
     }
 
     protected function afterSave(): void

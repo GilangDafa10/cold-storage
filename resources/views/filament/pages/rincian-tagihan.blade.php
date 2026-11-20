@@ -1,4 +1,6 @@
 <x-filament-panels::page>
+    <invoice-read-feedback>
+    @include('filament.partials.invoice-feedback')
     <x-invoicing-tabs active="rincian-tagihan" />
     <div class="kent-charge-page">
         <div class="kent-charge-selectors" role="group" aria-label="Pilih perusahaan lalu nomor invoice">
@@ -36,4 +38,5 @@
             />
         @endif
     </div>
+    </invoice-read-feedback>
 </x-filament-panels::page>

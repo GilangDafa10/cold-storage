@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class Invoice extends Model
 {
@@ -14,6 +16,16 @@ class Invoice extends Model
 
     protected static function booted(): void
     {
+        static::deleting(function (Invoice $invoice): void {
+            if ($invoice->hasBillingSources()) {
+                throw ValidationException::withMessages(['invoice' => 'Invoice memiliki sumber tagihan otomatis dan tidak dapat dihapus. Koreksi nominal pada Draft atau tambahkan baris penyesuaian agar riwayat penagihan tetap utuh.']);
+            }
+        });
+        static::updating(function (Invoice $invoice): void {
+            if ($invoice->isDirty(['diskon', 'ppn', 'subtotal'])) {
+                static::validateAmounts((float) $invoice->lines()->sum('jumlah'), (float) $invoice->diskon, (float) $invoice->ppn);
+            }
+        });
         static::creating(function (Invoice $invoice) {
             if (empty($invoice->no)) {
                 $invoice->no = static::nextInvoiceNumber();
@@ -73,12 +85,58 @@ class Invoice extends Model
      */
     public static function nextInvoiceNumber(): string
     {
-        $prefix = Setting::current()->doc_prefix_invoice ?: 'INV';
-        $datePart = now()->format('ymd');
-        $count = static::where('no', 'like', "{$prefix}-{$datePart}-%")->count();
-        $sequence = str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+        $series = (Setting::current()->doc_prefix_invoice ?: 'INV').'-'.now()->format('ymd').'-';
 
-        return "{$prefix}-{$datePart}-{$sequence}";
+        return DB::transaction(function () use ($series): string {
+            $created = DB::table('invoice_number_sequences')->insertOrIgnore(['series' => $series, 'last_number' => 0]);
+            $counter = DB::table('invoice_number_sequences')->where('series', $series)->lockForUpdate()->firstOrFail();
+            $number = (int) $counter->last_number;
+            if ($created) {
+                // Bootstrap a newly seen series from existing/imported exact numeric suffixes.
+                foreach (static::whereRaw('substr(no, 1, ?) = ?', [mb_strlen($series), $series])->pluck('no') as $existing) {
+                    $suffix = substr($existing, strlen($series));
+                    if (strlen($suffix) >= 4 && ctype_digit($suffix)) {
+                        $number = max($number, (int) $suffix);
+                    }
+                }
+            }
+            do {
+                $code = $series.str_pad((string) ++$number, 4, '0', STR_PAD_LEFT);
+            } while (static::where('no', $code)->exists());
+            DB::table('invoice_number_sequences')->where('series', $series)->update(['last_number' => $number]);
+
+            return $code;
+        });
+    }
+
+    public function editRevision(): string
+    {
+        return hash('sha256', json_encode([
+            $this->getAttributes(), $this->lines()->orderBy('id')->get()->map->getAttributes()->all(),
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    public function hasBillingSources(): bool
+    {
+        return $this->billingPeriods()->exists()
+            || $this->lines()->get()->contains(fn (InvoiceLine $line) => $line->hasBillingSource());
+    }
+
+    public static function validateAmounts(float $subtotal, float $discount, float $tax): void
+    {
+        $errors = [];
+        if (! is_finite($discount) || $discount < 0 || $discount > $subtotal) {
+            $errors['diskon'] = 'Diskon harus antara 0 dan subtotal. Jumlah tagihan setelah diskon tidak boleh negatif.';
+        }
+        if (! is_finite($tax) || $tax < 0) {
+            $errors['ppn'] = 'PPN tidak boleh negatif.';
+        }
+        if (! is_finite($subtotal) || $subtotal < 0) {
+            $errors['diskon'] = 'Jumlah baris tagihan tidak boleh menghasilkan subtotal negatif.';
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     protected $fillable = [
@@ -206,6 +264,7 @@ class Invoice extends Model
     public function recalculateTotals(): void
     {
         $subtotal = (float) $this->lines()->sum('jumlah');
+        static::validateAmounts($subtotal, (float) $this->diskon, (float) $this->ppn);
         $basis = $subtotal - (float) $this->diskon;
 
         if (! $this->ppn_auto) {
