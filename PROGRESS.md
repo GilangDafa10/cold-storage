@@ -9,6 +9,149 @@
 
 Legenda: `[x]` selesai & teruji · `[~]` sedang jalan / partial · `[ ]` belum mulai
 
+## Paket commit revisi Forklift — 20 November 2026
+
+- Atas permintaan pengguna, paket ini hanya mencakup revisi Forklift aktif:
+  banner tunggal, jarak filter/aksi, hover, lonceng bernomor dengan daftar
+  scroll dan header tetap, serta dialog petunjuk peletakan beranimasi.
+- origin/main sama dengan HEAD setelah fetch sebelum commit. Build,
+  pengujian terkait dan pemeriksaan browser sudah lulus pada tiap revisi;
+  diff check akhir lulus. Catatan belum commit/push di bawah bersifat
+  historis saat masing-masing task selesai.
+- Stash ef0900233cf08e5e28ec46bfc69f45b2dfed22b9 tidak diterapkan atau
+  dimasukkan ke commit; dokumen lama yang belum terlacak juga dikecualikan.
+
+## Pop-up petunjuk Peletakan — 20 November 2026
+
+- [x] Tanda X teks diganti SVG Heroicons agar tepat di tengah latar tombol.
+  Build/diff check lulus; browser mobile mengonfirmasi pusat ikon sama
+  dengan pusat tombol (selisih X/Y 0px) dan fungsi tutup tetap berjalan.
+- Pemeriksaan keluhan loading/layar hilang: login publik HTTP 200 (~0,33s
+  first byte); browser login tanpa error JS/aset gagal. Shell Forklift
+  Kamar hasil render aktual dengan aset server tampil ~0,84s; setelah
+  animasi/penutupan dialog, header, navigasi dan Peletakan tetap terlihat.
+  API pada uji shell diintersep tanpa perubahan akun/perangkat/transaksi;
+  pengguna kemudian mengonfirmasi halaman sudah bisa dibuka normal.
+  Tidak ada perubahan kode untuk keluhan loading tersebut.
+- [x] Animasi masuk fade, zoom ringan dan geser naik selama 240ms,
+  dengan backdrop memudar masuk. Preferensi reduced motion dihormati.
+  Build/diff check dan browser komponen mobile lulus untuk mode animasi
+  biasa/reduced motion; dialog tetap terlihat dan bisa ditutup.
+- [x] Teks petunjuk statis di Peletakan dipindahkan ke dialog Petunjuk
+  peletakan saat menu dibuka, termasuk tujuan #putaway. Dialog ditutup
+  otomatis setelah 6 detik atau melalui X/Escape, lalu fokus dikembalikan.
+  Pembukaan yang ditolak karena form aktif tidak menampilkan dialog;
+  kembali ke daftar setelah menyimpan tidak memunculkan petunjuk ulang.
+- Validasi: build/diff check dan 14 tes JavaScript peletakan lulus.
+  Browser komponen 320/390px memakai modul dialog dan fungsi navigasi asli
+  memeriksa klik menu, satu dialog, X/Escape, penutupan otomatis, pemulihan
+  fokus, penjagaan form aktif serta ukuran dialog. Belum commit/push.
+
+## Lonceng dan banner Forklift — 20 November 2026
+
+- [x] Judul dan X panel lonceng tetap diam; hanya daftar notifikasi yang
+  digulir, dengan scrollbar tersembunyi. Build/diff check lulus; browser
+  komponen 320/390px mengonfirmasi daftar bergulir 180px sementara posisi
+  header/panel tetap, dan scrollbar none.
+- [x] Titik lonceng diganti angka sesuai jumlah entri notifikasi yang masih
+  tampil (informasi belum dibaca dan tindakan tertunda); angka hilang saat
+  kosong dan diperbarui setelah dibaca/diselesaikan.
+- [x] Banner bawah memakai padding 12px/16px setelah permintaan penambahan
+  ruang; teks dan X tetap rata atas. Build dan diff check lulus.
+  Banner koneksi tetap ringkas dan rata atas. Badge Tugas saya berbentuk
+  pill, termasuk pada ringkasan peletakan yang sedang aktif.
+- [x] Card peringatan transit di Peletakan online/offline dihapus beserta
+  pembaru tampilannya. Perhitungan peringatan dan waktu pada lonceng tetap
+  berjalan; antrean serta alur peletakan dipertahankan.
+- Validasi: 27 tes JavaScript feedback/peletakan, satu tes render workspace
+  (9 assertions), build dan diff check lulus. Browser komponen 320/390px
+  memakai fungsi pembaru notifikasi serta modul notifikasi/feedback asli:
+  jumlah 2 → 1 setelah dibaca, tersembunyi saat nol, padding/rata atas,
+  badge pill dan penutupan banner sesuai. Belum commit/push.
+
+## Perapian aksi Forklift — 20 November 2026
+
+- [x] Pencarian peta menyembunyikan tombol hapus bawaan browser agar
+  hanya tombol X aplikasi yang tampil. Underline pilihan lokasi online
+  dihapus; tombol antrean berikutnya dan pembatalan dalam bagian scan
+  opsional diberi jarak 12px. Border bawaan tombol merah dialog dihapus.
+- [x] Hover seluruh tombol Forklift dan tombol dialog menyesuaikan warna
+  asal dengan brightness, hanya pada pointer yang mendukung hover dan
+  tombol aktif; tombol disabled tidak mendapat efek hover. Fokus keyboard
+  tetap terlihat.
+- Validasi: build dan diff check lulus. Browser komponen memakai CSS dan
+  modul dialog asli pada 390/1280px memeriksa jarak, underline, hover aktif
+  dan disabled, border merah serta penutupan dialog. Screenshot search
+  saat fokus menunjukkan satu X. Belum commit/push.
+
+## Jarak tombol pilihan lokasi online — 20 November 2026
+
+- [x] Tombol Pilih lokasi lain (online) pada Peletakan diberi margin atas
+  dan bawah 12px (token space-3), agar terpisah dari card tugas maupun
+  tombol terakhir pada form peletakan. Validasi sumber, build dan diff
+  check lulus. Belum commit/push.
+
+## Jarak ikon dropdown Forklift — 20 November 2026
+
+- [x] Semua dropdown satu pilihan pada workspace Forklift memakai ikon
+  panah berjarak 16px dari tepi kanan, seimbang dengan padding teks kiri.
+  Ruang teks kanan disediakan agar nilai panjang tidak menimpa ikon.
+- Validasi: build dan diff check lulus; browser komponen dengan CSS asli
+  pada 320/390px memeriksa dropdown peta, form online dan kondisi disabled:
+  posisi ikon/padding sesuai, pilihan berfungsi dan tanpa overflow.
+  Belum commit/push.
+
+## Jarak label filter peta Forklift — 20 November 2026
+
+- [x] Kelompok filter diberi jarak atas 16px (token space-4) dari field
+  Kamar sesuai permintaan lanjutan. Validasi: build dan diff check lulus.
+- [x] Label Tampilan lokasi, Blok dan Lajur pada peta Forklift memakai
+  jarak 4px (token space-1) dari field. Margin atas select yang sebelumnya
+  menambah jarak dihapus; ukuran field dan susunan filter dipertahankan.
+- Validasi: build dan diff check lulus; browser komponen dengan template
+  dan CSS asli pada 390/320px mengonfirmasi gap 4px, margin select 0 dan
+  tanpa overflow. Belum commit/push.
+
+## Perbaikan pesan scanner bawaan pada Pindah lokasi — 20 November 2026
+
+- [x] Temuan pengguna benar: paragraf pesan bawaan barcode-scan-input
+  tidak memakai role alert, sehingga tidak tercakup penyembunyian pesan
+  form sebelumnya. Pemanggilan scanner pada Pindah lokasi dan Peletakan
+  online kini tidak merender pesan inline; event scan-fed-back tetap
+  meneruskan pesan ke banner. Status/validasi scanner dipertahankan.
+- Validasi: dua tes Livewire dengan kode NO-SUCH-CAGE-UI pada template
+  aktual Move/Putaway lulus (10 assertions): scan berstatus error, cage
+  tidak terpilih, event banner membawa pesan, dan pesan tidak tercetak
+  pada isi halaman. Pint, diff check dan cache Blade lulus. Tidak mengubah
+  data transaksi. Belum commit/push.
+
+## Banner tunggal untuk error menu Forklift online — 20 November 2026
+
+- [x] Peletakan online dan Pindah lokasi memakai banner bersama untuk
+  error scan, peringatan lokasi dan validasi form. Pesan sumber dalam
+  form disembunyikan secara visual; pembaca error tetap mengambilnya
+  untuk banner tanpa mengubah aturan validasi/penyimpanan. Seluruh pesan
+  berbeda digabung dalam satu banner dan duplikat teks dibuang.
+- Error awal saat halaman dimuat langsung diteruskan ke banner; setelah
+  isian diperbaiki, banner dibersihkan. Pesan pada panel tersembunyi tetap
+  diabaikan. Perubahan tidak memulihkan stash sebelumnya.
+- Validasi: 13 tes feedback/notifikasi PDA, sintaks JavaScript, build dan
+  diff check lulus. Browser komponen terisolasi memakai CSS/modul asli
+  menguji Peletakan/Pindah lokasi pada 390/1366px: hanya satu alert terlihat,
+  beberapa error tetap terbaca dalam banner dan hilang setelah koreksi,
+  tanpa error JS. Bukti /tmp/kent-online-banner-check.json. Tidak mengubah
+  transaksi database. Belum commit/push.
+
+## Satu pesan error pada scanner Forklift — 20 November 2026
+
+- [x] Pesan error di bawah input barcode dihapus. Feedback pada layar
+  pengambilan/pemuatan hanya memakai banner/toast yang sudah tersedia,
+  termasuk ketika barcode berbeda dari tugas. Pemeriksaan barcode tetap
+  memblokir proses yang tidak cocok.
+- Validasi: 12 tes feedback/notifikasi PDA lulus, sintaks JavaScript,
+  build frontend, kompilasi Blade dan diff check lulus. Stash revisi
+  sebelumnya tidak dipulihkan. Belum commit/push.
+
 ## Paket commit revisi UI 19 November 2026
 
 - Atas permintaan pengguna, seluruh revisi UI sejak pagi dipaketkan bersama

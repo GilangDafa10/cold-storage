@@ -160,3 +160,14 @@ test('hidden online errors do not produce stale notifications',()=>{
     const root={querySelectorAll:()=>[{hidden:false,textContent:'Old error',closest:()=>({hidden:true})}]};
     watchOnlineFormErrors(root,{show(){assert.fail('Hidden errors must not be shown');},clear(){}},Observer);callback();
 });
+
+test('initial online form errors are aggregated once and preserve every distinct message',()=>{
+    let callback;
+    class Observer {constructor(fn){callback=fn;}observe(){}disconnect(){}}
+    const error=textContent=>({hidden:false,textContent,closest:()=>null});
+    const calls=[];
+    const root={querySelectorAll:()=>[error('Tujuan wajib dipilih.'),error('Alasan wajib diisi.'),error('Tujuan wajib dipilih.')]};
+    watchOnlineFormErrors(root,{show:message=>calls.push(message),clear(){}},Observer);
+    assert.deepEqual(calls,['Tujuan wajib dipilih. Alasan wajib diisi.']);
+    callback();assert.equal(calls.length,1);
+});

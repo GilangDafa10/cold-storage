@@ -72,7 +72,7 @@ class PdaPutawayOfflineTest extends TestCase
     {
         $this->followingRedirects()->get(route('pda.workspace'))->assertOk()
             ->assertSeeHtml('id="putaway-tasks"')->assertSeeHtml('id="putaway-form"')
-            ->assertSeeHtml('id="putaway-transit-warning"')
+            ->assertDontSeeHtml('id="putaway-transit-warning"')
             ->assertSeeHtml('data-pane="putaway"')->assertDontSee('Offline customer')->assertDontSee('wire:snapshot', false);
         $this->get(route('pda.worker'))->assertOk()->assertDontSee('/menus/putaway', false);
     }

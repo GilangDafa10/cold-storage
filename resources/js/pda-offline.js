@@ -432,7 +432,7 @@ async function start(root) {
     $('sync').onclick=()=>run(sync);
     window.addEventListener('offline',()=>{connected=false;state();if(!ui)notice('Offline. Gunakan tugas yang sudah disiapkan; kiriman tetap tersimpan.');});
     window.addEventListener('online',()=>run(async()=>{const hadEvents=(await allEvents(db)).length;await sync();if(!hadEvents)notice('Koneksi kembali online.');}));
-    setInterval(()=>{try{const now=clock?.now();$('clock').textContent=now?'Jam server: '+now.toLocaleTimeString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}):'Hubungkan untuk menyelaraskan jam';ui?.notificationTime(now?.getTime() ?? Date.parse(snapshot?.server_time));}catch(e){clock=null;state();notice(e.message,true);}putaway?.tick();},1000);
+    setInterval(()=>{try{const now=clock?.now();$('clock').textContent=now?'Jam server: '+now.toLocaleTimeString('id-ID',{timeZone:snapshot?.timezone||'Asia/Jakarta'}):'Hubungkan untuk menyelaraskan jam';ui?.notificationTime(now?.getTime() ?? Date.parse(snapshot?.server_time));}catch(e){clock=null;state();notice(e.message,true);}},1000);
     await render();state();
     if('serviceWorker' in navigator) {
         try {

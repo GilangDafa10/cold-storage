@@ -44,17 +44,20 @@ export function createPdaErrorFeedback(root, device = globalThis.navigator, time
 export function watchOnlineFormErrors(root, feedback, Observer = globalThis.MutationObserver) {
     if (!Observer) return () => {};
     let previous = '';
-    const observer = new Observer(() => {
+    // Inline nodes remain error sources; the Forklift shell presents them once in its banner.
+    const publish = () => {
         const messages = [...root.querySelectorAll('.pd-online-menu [role="alert"], .pd-online-menu .fi-fo-field-wrp-error-message')]
             .filter(node => !node.hidden && !node.closest('[hidden]'))
             .map(node => node.textContent.trim()).filter(Boolean);
         const unique = [...new Set(messages)];
-        const message = unique.length ? unique[0] + (unique.length > 1 ? ' Periksa juga '+(unique.length - 1)+' isian lain yang ditandai.' : '') : '';
+        const message = unique.join(' ');
         if (message === previous) return;
         if (message) feedback.show(message);
         else if (previous) feedback.clear();
         previous = message;
-    });
+    };
+    const observer = new Observer(publish);
     observer.observe(root, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['hidden']});
+    publish();
     return () => observer.disconnect();
 }

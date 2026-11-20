@@ -61,6 +61,26 @@ class PdaOfflineTest extends TestCase
         app(PdaDeviceService::class)->run($this->driver, $this->device, fn () => null);
     }
 
+    public function test_unknown_cage_uses_banner_without_inline_message_on_move(): void
+    {
+        $page = Livewire::test(Move::class)->call('scan', 'NO-SUCH-CAGE-UI')
+            ->assertSet('status', 'error')->assertSet('cageId', null);
+        $message = $page->get('message');
+        $this->assertNotEmpty($message);
+        $page->assertDispatched('scan-fed-back', status: 'error', message: $message);
+        $this->assertStringNotContainsString($message, strip_tags($page->html()));
+    }
+
+    public function test_unknown_cage_uses_banner_without_inline_message_on_putaway(): void
+    {
+        $page = Livewire::test(Putaway::class)->call('scan', 'NO-SUCH-CAGE-UI')
+            ->assertSet('status', 'error')->assertSet('scannedCageId', null);
+        $message = $page->get('message');
+        $this->assertNotEmpty($message);
+        $page->assertDispatched('scan-fed-back', status: 'error', message: $message);
+        $this->assertStringNotContainsString($message, strip_tags($page->html()));
+    }
+
     public function test_online_menus_keep_private_livewire_content_out_of_offline_shell(): void
     {
         foreach (['putaway', 'move'] as $menu) {

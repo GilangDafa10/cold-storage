@@ -1,6 +1,5 @@
 import { matchesTaskBarcode, explainScanMismatch } from './pda-scan-identity.js';
 import { taskHeader, taskDetails, updateTaskAction } from './pda-task-card.js';
-import { overduePutawayTasks } from './pda-notifications.js';
 
 export function makePutawayEvent(task, barcode, locationCode, device, clock, events = [], uuid = () => crypto.randomUUID()) {
     if (!task.own || !task.claim_token || !task.location_id) throw new Error('Siapkan tugas peletakan pada PDA ini saat online.');
@@ -28,20 +27,9 @@ export function nextPutawayTask(tasks, events) {
 export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEvents, sync, refresh, notice, ui, setClock}) {
     const list = root.querySelector('#putaway-tasks'), formHost = root.querySelector('#putaway-form');
     let selected = null, autoPaused = false, scheduled = false;
-    let warningEvents = [];
     const attempted = new Set();
     const el = (tag,text,cls) => {const n=document.createElement(tag);n.textContent=text??'';if(cls)n.className=cls;return n;};
     const button = (text,handler,cls='pd-primary') => {const b=el('button',text,cls);b.type='button';b.onclick=()=>run(handler);return b;};
-    function updateTransitWarning() {
-        const warning = root.querySelector('#putaway-transit-warning');
-        if (!warning) return;
-        const {snapshot,clock} = getState(), minutes = Number(snapshot?.transit_warning_minutes);
-        let now;
-        try { now = clock?.now().getTime(); } catch { /* Wait for server clock synchronization. */ }
-        const overdue = overduePutawayTasks(snapshot, warningEvents, now).length > 0;
-        warning.textContent = overdue ? `Ada cage menunggu lebih dari ${minutes} menit. Periksa kondisi fisik dan dahulukan antrean terlama.` : '';
-        warning.hidden = !overdue;
-    }
     function close(pause = true) {
         selected=null;autoPaused=pause;formHost.replaceChildren();formHost.removeAttribute('data-pda-form-open');list.hidden=false;ui.finish('putaway');
     }
@@ -112,15 +100,12 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
             const latest = selected && getState().snapshot?.putaway_tasks?.find(task => task.id === selected.id);
             if (selected && (!latest?.own || latest.claim_token !== selected.claim_token)) close();
         },
-        tick:updateTransitWarning,
         paneChanged(name,previous) {
             if(name!=='putaway'||previous===name)return;
             autoPaused=false;attempted.clear();
             if(!getState().busy)void run(async()=>{});
         },
         render(snapshot,events) {
-            warningEvents=events;
-            updateTransitWarning();
             const state=getState();
             root.querySelectorAll('.pd-nav [data-putaway-room]').forEach(node=>{node.hidden=snapshot?.forklift_zone==='dock';});
             if(selected) {

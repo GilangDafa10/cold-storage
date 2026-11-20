@@ -2,7 +2,7 @@
     <div class="pd-putaway-title"><h1>Pindah lokasi</h1></div><p class="pd-muted">Pindahkan cage paling atas ke lokasi baru.</p>
     @if($cageId)<button type="button" class="pd-secondary" wire:click="cancelMove" wire:loading.attr="disabled">Batalkan pindah lokasi</button>@endif
     @if($saved && !$cageId && !$errors->any())<p class="pd-menu-success" role="status">Cage berhasil dipindahkan.</p>@endif
-    <section class="pd-putaway-scan"><x-barcode-scan-input label="Pindai barcode / QR cage" :status="$status" :message="$message" :camera-tile="true" /></section>
+    <section class="pd-putaway-scan"><x-barcode-scan-input label="Pindai barcode / QR cage" :status="$status" :message="null" :camera-tile="true" /></section>
     <div class="pd-putaway-switch" role="tablist" aria-label="Perpindahan dan riwayat"><button type="button" role="tab" @click="list = 'move'" :aria-selected="list === 'move'">Perpindahan</button><button type="button" role="tab" @click="list = 'history'" :aria-selected="list === 'history'">Riwayat <b>{{ $this->history->count() }}</b></button></div>
     <section x-show="list === 'move'">
     @if($this->cage)<section class="pd-menu-card"><div class="pd-menu-step"><div><h2>Tentukan tujuan</h2><p>Pastikan titik lantai sesuai kondisi di kamar.</p></div></div><div class="pd-menu-summary"><strong>{{ $this->cage->cage_id }}</strong><p>{{ $this->cage->product?->kode }} · {{ \App\Support\LocationCode::html($this->cage->location?->kode) }} · Level {{ $this->cage->stack_position ?? '—' }}</p></div><form wire:submit="move"><div class="pd-menu-destination">

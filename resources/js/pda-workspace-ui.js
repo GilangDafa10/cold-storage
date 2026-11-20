@@ -2,7 +2,7 @@ import '../css/pda-workspace.css';
 import { initRoomMap } from './pda-room-map.js';
 import { createPdaErrorFeedback, operationalErrorMessage, watchOnlineFormErrors } from './pda-feedback.js';
 import { BrowserMultiFormatReader } from '@zxing/library';
-import { confirmPutawayCancellation } from './pda-confirm.js';
+import { confirmPutawayCancellation, showPutawayGuide } from './pda-confirm.js';
 import { taskHeader, taskDetails, taskStatus, taskActionReason, updateTaskAction } from './pda-task-card.js';
 import { createPdaNotifications, pdaConnectionStatus } from './pda-notifications.js';
 
@@ -44,7 +44,8 @@ export function init(root) {
         const fingerprint = JSON.stringify([notificationSnapshot?.user_id, messages, activity.busy, activity.online, activity.sessionExpired, activity.deviceConflict]);
         if (fingerprint === notificationFingerprint) return;
         notificationFingerprint = fingerprint;
-        $('pd-notification-dot').hidden = !messages.length;
+        $('pd-notification-count').textContent = String(messages.length);
+        $('pd-notification-count').hidden = !messages.length;
         const unread = messages.filter(item => item.type === 'info').length, actions = messages.length - unread;
         root.querySelector('.pd-notifications-button').setAttribute('aria-label', `Notifikasi, ${unread} informasi belum dibaca, ${actions} perlu tindakan`);
         $('pd-notification-items').replaceChildren();
@@ -172,10 +173,10 @@ export function init(root) {
         updateOperator();
         window.scrollTo({top: 0, behavior: 'instant'});
         handlers.paneChanged?.(name, previousPane);
+        if (name === 'putaway' && !force) showPutawayGuide();
         return true;
     }
     function showStep(step) {
-        $('pda-capture-feedback').hidden=true;
         for (const part of root.querySelectorAll('[data-capture-step]')) part.hidden = Number(part.dataset.captureStep) !== step;
         const input = step === 0 ? ($('pda-manual-controls').hidden ? $('pda-camera') : $('barcode')) : step === 1 ? $('quantity') : $('save-pick');
         input.focus({preventScroll:true});
@@ -301,15 +302,13 @@ export function init(root) {
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
     const initial = ['map','queue','operator','tasks','putaway'].includes(location.hash.slice(1)) ? location.hash.slice(1) : root.dataset.initialPane || 'home';
     showPane(initial, true);
+    if (initial === 'putaway') showPutawayGuide();
     return {
         confirmPutawayCancellation,
         setHandlers(value) { handlers = value; },
         feedback(message, error) {
             if(message) errorFeedback.show(message, {repeat:!!error, error:!!error});
             else errorFeedback.clear();
-            const inline=error&&!$('capture').hidden;
-            $('pda-capture-feedback').hidden=!inline;
-            $('pda-capture-feedback').textContent=inline?message:'';
             return true;
         },
         notificationTime(value) { notificationTime = value; updateNotifications(); },

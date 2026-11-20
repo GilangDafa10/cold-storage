@@ -52,3 +52,48 @@ export function confirmPutawayCancellation() {
         danger: true,
     });
 }
+
+export function showPutawayGuide() {
+    if (document.getElementById('pd-putaway-guide')) return;
+    const previousFocus = document.activeElement;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'pd-putaway-guide';
+    dialog.className = 'pd-confirm-dialog pd-putaway-guide';
+    dialog.setAttribute('aria-labelledby', 'pd-putaway-guide-title');
+    dialog.setAttribute('aria-describedby', 'pd-putaway-guide-description');
+    const header = document.createElement('header');
+    const title = document.createElement('h2');
+    title.id = 'pd-putaway-guide-title';
+    title.textContent = 'Petunjuk peletakan';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Tutup petunjuk peletakan');
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '1.5');
+    icon.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M6 18 18 6M6 6l12 12');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    icon.append(path);
+    close.append(icon);
+    close.onclick = () => dialog.close();
+    header.append(title, close);
+    const description = document.createElement('p');
+    description.id = 'pd-putaway-guide-description';
+    description.textContent = 'Siapkan tugas saat online. Taruh sesuai tujuan, lalu tekan SELESAI. Scan cage bersifat opsional; hasil tetap tersimpan saat offline.';
+    dialog.append(header, description);
+    let timer;
+    dialog.addEventListener('close', () => {
+        clearTimeout(timer);
+        dialog.remove();
+        if (previousFocus?.isConnected) previousFocus.focus({preventScroll: true});
+    }, {once: true});
+    document.body.append(dialog);
+    dialog.showModal();
+    close.focus({preventScroll: true});
+    timer = setTimeout(() => dialog.close(), 6000);
+}

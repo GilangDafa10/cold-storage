@@ -1,6 +1,5 @@
 <div class="pd-online-menu pd-putaway-approved" data-pda-form-open="{{ $step !== 'cage' ? 'true' : 'false' }}" x-data="{ list: 'waiting' }">
     <div class="pd-putaway-title"><h1>Peletakan</h1><span>{{ $this->pendingCages->count() }} menunggu</span></div>
-    @if($this->pendingCages->contains(fn ($row) => ($row['cage']->return_pending_at ?? $row['cage']->created_at)?->lt(now()->subMinutes($this->transitWarningMinutes))))<p class="pd-info" role="status">Ada cage menunggu lebih dari {{ $this->transitWarningMinutes }} menit. Periksa kondisi fisik dan dahulukan antrean terlama.</p>@endif
     <p class="pd-muted">Taruh cage sesuai tujuan. Tekan SELESAI setelah cage berada di petak. Scan cage tersedia jika urutan berubah.</p>
     @if($status === 'success' && $message)<p role="status" class="pd-info">{{ $message }}</p>@endif
     @if($step === 'cage' && $this->pendingCages->isNotEmpty())<button type="button" class="pd-primary" wire:click="claimNext" wire:loading.attr="disabled">Ambil antrean berikutnya</button>@endif
@@ -14,7 +13,7 @@
         @endif
         @if($step === 'confirm')<details><summary>Scan cage lain (opsional)</summary><button type="button" class="pd-secondary" x-on:click="$dispatch('pda-confirm-putaway', { confirm: () => $wire.restartPutaway() })" wire:loading.attr="disabled">Batalkan tugas aktif dan pindai ulang</button></details>@endif
         @if($step !== 'confirm')
-            <div wire:key="pda-putaway-scanner-{{ $step }}"><x-barcode-scan-input :label="$step === 'cage' ? 'Barcode / QR cage' : 'Barcode / QR lokasi'" :status="$status" :message="$message" :camera-tile="true" /></div>
+            <div wire:key="pda-putaway-scanner-{{ $step }}"><x-barcode-scan-input :label="$step === 'cage' ? 'Barcode / QR cage' : 'Barcode / QR lokasi'" :status="$status" :message="null" :camera-tile="true" /></div>
             @if($step === 'location')<p class="pd-menu-hint">Pilih lokasi, lalu periksa ringkasan sebelum menekan Simpan.</p>@endif
         @else
             <div class="pd-menu-summary"><small>Lokasi tujuan</small><b>{{ \App\Support\LocationCode::html($this->scannedLocation?->kode) }}</b></div>

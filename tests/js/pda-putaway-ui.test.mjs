@@ -4,6 +4,7 @@ import {webcrypto} from 'node:crypto';
 import {ServerClock} from '../../resources/js/pda-offline.js';
 import {initPutaway,makePutawayEvent,nextPutawayTask} from '../../resources/js/pda-putaway.js';
 import {confirmPutawayCancellation,confirmPdaAction} from '../../resources/js/pda-confirm.js';
+import {createPdaNotifications} from '../../resources/js/pda-notifications.js';
 import {taskStatus,taskActionReason,taskHeader,taskDetails,updateTaskAction} from '../../resources/js/pda-task-card.js';
 
 // Small DOM fixture exercising the real capture handlers without browser/network dependencies.
@@ -93,7 +94,7 @@ function fixture(tasks=[task()],confirmCancellation=async()=>true){
  Object.defineProperty(globalThis,'navigator',{value:{onLine:false},configurable:true});
  globalThis.window={confirm:()=>true};globalThis.crypto??=webcrypto;
  const root=new Node('main');root.dataset.activePane='putaway';
- for(const id of ['putaway-transit-warning','putaway-tasks','putaway-form']){const node=new Node('div');node.id=id;root.append(node);}
+ for(const id of ['putaway-tasks','putaway-form']){const node=new Node('div');node.id=id;root.append(node);}
  const events=[],notices=[],calls=[],errors=[];
  const state={device:'pda',clock:new ServerClock('2026-11-11T01:00:00Z',()=>0),ready:true,connected:false,busy:false,snapshot:{user_id:1,putaway_tasks:tasks}};
  let module,failStorage=false;
@@ -205,32 +206,36 @@ test('next task respects rear dependencies, queued errors and other operators',(
  assert.equal(makePutawayEvent(rear,'','','pda',clock,[],()=> 'fixed').barcode,'BC-2');
 });
 
-test('transit warning crosses the configured limit offline and stays visible with an active task',async()=>{
+test('transit notification crosses the configured limit offline with an active task and clears after queuing',async()=>{
  const f=fixture([task(1,{transit_started_at:'2026-11-11T00:30:00Z'})]);
+ const notifications=createPdaNotifications(()=>null);notifications.owner(1);
+ const transit=()=>notifications.messages(f.state.snapshot,f.events,f.state.clock.now().getTime()).find(item=>item.key==='transit');
  try{
   let elapsed=0;
   f.state.clock=new ServerClock('2026-11-11T01:00:00Z',()=>elapsed);
   f.state.snapshot.transit_warning_minutes=30;
-  await f.start();const warning=f.root.querySelector('#putaway-transit-warning');
-  assert.equal(f.module.active(),true);assert.equal(warning.hidden,true);
-  elapsed=1000;f.module.tick();
-  assert.equal(warning.hidden,false);assert.match(warning.textContent,/lebih dari 30 menit/);
-  f.state.snapshot.transit_warning_minutes=45;f.module.tick();assert.equal(warning.hidden,true);
-  elapsed=16*60000;f.module.tick();assert.equal(warning.hidden,false);
-  await f.submit();await settle();assert.equal(warning.hidden,true);
+  await f.start();
+  assert.equal(f.module.active(),true);assert.equal(transit(),undefined);
+  elapsed=1000;
+  assert.match(transit().detail,/Lebih dari 30 menit/);
+  f.state.snapshot.transit_warning_minutes=45;assert.equal(transit(),undefined);
+  elapsed=16*60000;assert.ok(transit());
+  await f.submit();await settle();assert.equal(transit(),undefined);
   assert.equal(f.events.length,1);assert.equal(f.calls.length,0);
  }finally{f.dispose();}
 });
 
-test('transit warning ignores old snapshots, unknown timestamps and dock operators',async()=>{
+test('transit notification ignores old snapshots, unknown timestamps and dock operators',async()=>{
  const f=fixture([task(1,{transit_started_at:'2026-11-10T00:00:00Z'})]);
+ const notifications=createPdaNotifications(()=>null);notifications.owner(1);
+ const transit=()=>notifications.messages(f.state.snapshot,f.events,f.state.clock?.now().getTime() ?? NaN).find(item=>item.key==='transit');
  try{
-  await f.start();const warning=f.root.querySelector('#putaway-transit-warning');assert.equal(warning.hidden,true);
-  f.state.snapshot.transit_warning_minutes=30;f.module.tick();assert.equal(warning.hidden,false);
-  f.state.snapshot.forklift_zone='dock';f.module.tick();assert.equal(warning.hidden,true);
+  await f.start();assert.equal(transit(),undefined);
+  f.state.snapshot.transit_warning_minutes=30;assert.ok(transit());
+  f.state.snapshot.forklift_zone='dock';assert.equal(transit(),undefined);
   f.state.snapshot.forklift_zone='room';delete f.state.snapshot.putaway_tasks[0].transit_started_at;
-  f.module.tick();assert.equal(warning.hidden,true);
+  assert.equal(transit(),undefined);
   f.state.snapshot.putaway_tasks[0].transit_started_at='2026-11-10T00:00:00Z';
-  f.state.clock=null;f.module.tick();assert.equal(warning.hidden,true);
+  f.state.clock=null;assert.equal(transit(),undefined);
  }finally{f.dispose();}
 });
