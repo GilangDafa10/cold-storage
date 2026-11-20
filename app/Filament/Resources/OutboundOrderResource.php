@@ -99,6 +99,8 @@ class OutboundOrderResource extends Resource
             return $confirmedPicks[$record->getKey()] ??= $record->hasConfirmedPicks();
         };
 
+        $revision = Forms\Components\Hidden::make('edit_revision')
+            ->afterStateHydrated(fn (Forms\Components\Hidden $component, ?OutboundOrder $record) => $component->state($record?->editRevision()));
         $schema = [
             Forms\Components\Section::make('Informasi order')
                 ->columnSpanFull()
@@ -229,7 +231,7 @@ class OutboundOrderResource extends Resource
         }
         $schema[2]->description(null)->extraAttributes(['class' => 'kent-outbound-product-fields']);
 
-        return $form->schema([$schema[0], $schema[2], $schema[1]]);
+        return $form->schema([$revision, $schema[0], $schema[2], $schema[1]]);
     }
 
     private static function selectLifecycleAttributes(): array

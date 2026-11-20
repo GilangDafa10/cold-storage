@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\AttentionWidget;
+use App\Filament\Widgets\HomeOperationalWidget;
 use App\Filament\Widgets\PendingGateOutAlertWidget;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -64,6 +65,9 @@ class PendingGateOutAlertWidgetTest extends TestCase
         $this->assertStringContainsString('aria-expanded="false"', $widget->html());
 
         $this->get(Dashboard::getUrl())->assertOk()->assertSeeInOrder(['kent-gateout-reminder', 'wms-dashboard-summary'], false);
+        $summary = Livewire::test(HomeOperationalWidget::class)->assertDontSee('Pengambilan belum dikonfirmasi')
+            ->assertSee('Tidak ada kasus yang perlu ditindaklanjuti');
+        $this->assertSame(0, $summary->instance()->attentionSummary['total']);
         Livewire::test(AttentionWidget::class)->assertDontSee('Pengambilan belum dikonfirmasi keluar gudang');
     }
 

@@ -2,9 +2,6 @@
     @vite('resources/js/outbound-label-print.js')
     <x-outbound-tabs active="work" />
     <outbound-label-print class="wms-outbound-work block" data-component-id="{{ $this->getId() }}">
-        @if($orderId)
-            <div class="wms-dispatch-order-heading"><span>{{ $this->currentOrder?->no }}</span><x-filament::button color="gray" outlined wire:click="newOrder">Outbound baru</x-filament::button></div>
-        @endif
         @if($this->currentOrder && !$this->currentOrder->dock_finalization && $this->currentOrder->hasConfirmedPicks())
             <p class="wms-outbound-notice">Transaksi ini menggunakan alur lama. Pengambilan yang sudah tercatat tetap dipertahankan. <a href="{{ \App\Filament\Pages\ScanGateOut::getUrl() }}" wire:navigate>Rekonsiliasi keluar melalui Admin →</a></p>
         @endif
@@ -16,7 +13,7 @@
             </section>
         @endif
         <p data-print-status role="status" wire:ignore hidden></p>
-        @include('filament.order-sundries')
+        @include('filament.outbound.sundries')
         <form wire:submit="save" class="wms-dispatch-layout" novalidate>
             <div class="wms-dispatch-fields">
                 {{ $this->form }}

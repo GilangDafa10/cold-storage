@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\OutboundTaskStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -93,25 +94,7 @@ class Pick extends Model
 
     public function workflowLabel(): string
     {
-        if ($this->gateout_at) {
-            return 'Sudah keluar';
-        }
-        if ($this->latestIssue && ! $this->latestIssue->resolved_at) {
-            return 'Kendala';
-        }
-        if ($this->admin_weighed_at) {
-            return 'Sudah ditimbang · menunggu muat';
-        }
-        if ($this->outboundOrder->zoned_workflow && ! $this->room_prepared_at) {
-            return 'Menunggu Forklift Kamar';
-        }
-        if ($this->outboundOrder->zoned_workflow && $this->room_prepared_at) {
-            $full = $this->isWeightOnly() ? abs((float) $this->net_kg_rencana - (float) $this->cage->net_kg) < .005 : $this->dus_rencana === $this->cage->jumlah_dus_sisa;
-
-            return $full ? 'Siap dimuat di Dock' : 'Menunggu timbang Admin';
-        }
-
-        return $this->picked_at ? 'Perlu rekonsiliasi Admin' : ($this->pda_device_id ? 'Disiapkan di PDA' : 'Siap dimuat');
+        return OutboundTaskStatus::label($this);
     }
 
     public function isWeightOnly(): bool

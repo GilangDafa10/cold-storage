@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class OutboundOrder extends Model
@@ -41,6 +42,10 @@ class OutboundOrder extends Model
             }
         });
         static::updating(function (OutboundOrder $order) {
+            if ($order->isDirty('status') && $order->status === 'selesai'
+                && $order->picks()->where(fn ($q) => $q->whereNull('picked_at')->orWhereNull('gateout_at'))->exists()) {
+                throw ValidationException::withMessages(['data.status' => 'Order belum dapat diselesaikan karena masih ada tugas yang belum diambil atau dikonfirmasi keluar.']);
+            }
             if ($order->isDirty('customer_id') && $order->hasConfirmedPicks()) {
                 throw ValidationException::withMessages(['data.customer_id' => self::STOCK_LOCK_MESSAGE]);
             }
@@ -65,12 +70,37 @@ class OutboundOrder extends Model
      */
     public static function nextOrderNumber(): string
     {
-        $prefix = Setting::current()->doc_prefix_outbound_order ?: 'OUT';
-        $datePart = now()->format('ymd');
-        $count = static::where('no', 'like', "{$prefix}-{$datePart}-%")->count();
-        $sequence = str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+        $series = (Setting::current()->doc_prefix_outbound_order ?: 'OUT').'-'.now()->format('ymd').'-';
 
-        return "{$prefix}-{$datePart}-{$sequence}";
+        return DB::transaction(function () use ($series): string {
+            $created = DB::table('outbound_number_sequences')->insertOrIgnore(['series' => $series, 'last_number' => 0]);
+            $counter = DB::table('outbound_number_sequences')->where('series', $series)->lockForUpdate()->firstOrFail();
+            $number = (int) $counter->last_number;
+            if ($created) {
+                // Bootstrap a newly seen series from existing/imported exact numeric suffixes.
+                foreach (static::whereRaw('substr(no, 1, ?) = ?', [mb_strlen($series), $series])->pluck('no') as $existing) {
+                    $suffix = substr($existing, strlen($series));
+                    if (strlen($suffix) >= 4 && ctype_digit($suffix)) {
+                        $number = max($number, (int) $suffix);
+                    }
+                }
+            }
+            do {
+                $code = $series.str_pad((string) ++$number, 4, '0', STR_PAD_LEFT);
+            } while (static::where('no', $code)->exists());
+            DB::table('outbound_number_sequences')->where('series', $series)->update(['last_number' => $number]);
+
+            return $code;
+        });
+    }
+
+    /** Snapshot only editable order data; task progress does not invalidate shipping corrections. */
+    public function editRevision(): string
+    {
+        $header = $this->only(['customer_id', 'tanggal', 'tujuan', 'no_kendaraan', 'plugin_jam', 'overtime_jam']);
+        $lines = $this->lines()->orderBy('id')->get(['id', 'product_id', 'qty_diminta', 'uom'])->toArray();
+
+        return hash('sha256', json_encode([$header, $lines], JSON_THROW_ON_ERROR));
     }
 
     protected $fillable = [

@@ -9,6 +9,7 @@ use App\Models\OutboundOrder;
 use App\Models\Product;
 use App\Services\FifoService;
 use App\Services\OutboundDispatchService;
+use App\Services\SundryChargeService;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -40,11 +41,23 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
 
     public ?array $data = [];
 
+    public array $sundryData = [];
+
+    #[Locked]
+    public ?string $sundryRequestToken = null;
+
+    public bool $showSundryForm = false;
+
+    public bool $sundryDetailsOpen = false;
+
     #[Locked]
     public ?int $orderId = null;
 
     #[Locked]
     public string $dispatchToken = '';
+
+    #[Locked]
+    public ?string $orderRevision = null;
 
     #[Locked]
     public ?string $saveMessage = null;
@@ -105,7 +118,13 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
             if ($this->orderId && ! OutboundOrder::whereKey($this->orderId)->exists()) {
                 $this->orderId = null;
             }
-            $this->form->fill($draft['data'] ?? []);
+            if ($this->orderId) {
+                $order = OutboundOrder::findOrFail($this->orderId);
+                Gate::authorize('update', $order);
+                $this->loadOrder($order);
+            } else {
+                $this->form->fill($draft['data'] ?? []);
+            }
         }
     }
 
@@ -123,6 +142,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
     private function loadOrder(OutboundOrder $order): void
     {
         $this->orderId = $order->id;
+        $this->orderRevision = $order->editRevision();
         $this->form->fill($order->only(['customer_id', 'tujuan', 'no_kendaraan', 'plugin_jam', 'overtime_jam']) + [
             'lines' => $order->lines()->get()->mapWithKeys(fn ($line) => ['record-'.$line->id => $line->only(['id', 'product_id', 'qty_diminta', 'uom'])])->all(),
         ]);
@@ -132,6 +152,50 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
     public function getSubheading(): ?string
     {
         return 'Isi data pengeluaran, cek preview, lalu simpan outbound.';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [Action::make('newOutbound')->label('Outbound baru')->color('primary')
+            ->visible(fn () => $this->orderId !== null)->action(fn () => $this->newOrder())];
+    }
+
+    public function beginSundry(): void
+    {
+        $this->sundryOrder();
+        $this->dismissSundry();
+        $this->sundryData = ['rate_card_id' => null, 'quantity' => 1, 'occurred_on' => today()->toDateString()];
+        $this->sundryRequestToken = (string) Str::uuid();
+        $this->showSundryForm = true;
+        $this->sundryDetailsOpen = true;
+    }
+
+    public function dismissSundry(): void
+    {
+        $this->resetValidation(['sundryData.rate_card_id', 'sundryData.quantity', 'sundryData.occurred_on', 'sundryData.request_token']);
+        $this->showSundryForm = false;
+        $this->sundryRequestToken = null;
+        $this->sundryData = [];
+    }
+
+    public function saveSundry(): void
+    {
+        $order = $this->sundryOrder();
+        // An already-completed or dismissed form must not create another charge.
+        if (! $this->sundryRequestToken) {
+            return;
+        }
+        try {
+            app(SundryChargeService::class)->add($order,
+                array_replace($this->sundryData, ['request_token' => $this->sundryRequestToken]), auth()->user());
+        } catch (ValidationException $error) {
+            throw ValidationException::withMessages(collect($error->errors())
+                ->mapWithKeys(fn ($messages, $key) => ['sundryData.'.$key => $messages])->all());
+        }
+        unset($this->currentOrder);
+        $this->dismissSundry();
+        $this->sundryDetailsOpen = true;
+        Notification::make()->title('Sundries ditambahkan')->success()->send();
     }
 
     private function isPrimaryLine(Forms\Components\Component $component): bool
@@ -205,31 +269,38 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                             $set('lines', $lines);
                         }),
                 ]),
-            Forms\Components\Section::make('2. Permintaan pengeluaran')->extraAttributes(['class' => 'wms-dispatch-section'])->schema([
-                Forms\Components\Repeater::make('lines')->label('Barang yang akan keluar')->hiddenLabel()->minItems(1)->defaultItems(1)->required()
-                    ->extraAttributes(['class' => 'wms-dispatch-lines'])->reorderable(false)->cloneable(false)
-                    ->disabled(fn () => $this->currentOrder?->hasConfirmedPicks() ?? false)->dehydrated(true)
-                    ->addActionLabel('Tambah barang')->addActionAlignment(Alignment::Start)
-                    ->addAction(fn ($action) => $action->color('gray')->outlined())
-                    ->deleteAction(fn ($action) => $action->hidden(fn () => count($this->data['lines'] ?? []) <= 1))
-                    ->columns(['default' => 1, 'sm' => 12])->schema([
-                        Forms\Components\Hidden::make('id'),
-                        Forms\Components\Select::make('product_id')->label('SKU / Produk tambahan')->required()->searchable()->live()->columnSpanFull()
-                            ->hidden(fn (Forms\Components\Select $component) => $this->isPrimaryLine($component))->dehydratedWhenHidden()
-                            ->options(fn (Get $get) => Product::where('customer_id', $get('../../customer_id'))->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))
-                            ->afterStateUpdated(function ($state, Forms\Set $set) {
-                                $set('uom', in_array(Product::find($state)?->uom, ['kg', 'ton'], true) ? Product::find($state)->uom : 'dus');
-                            }),
-                        Forms\Components\TextInput::make('qty_diminta')->label('Jumlah diminta')->helperText(fn (Get $get) => $this->stockPreview($get('product_id'), $get('../../customer_id'), $get('uom')))->numeric()->minValue(.01)->required()->live(debounce: 500)
-                            ->extraInputAttributes(fn (Forms\Components\TextInput $component) => ['wire:loading.attr' => 'readonly', 'wire:target' => 'data.primary_product_id,data.customer_id,'.$component->getContainer()->getStatePath().'.product_id'])
-                            ->columnSpan(['default' => 1, 'sm' => 5]),
-                        Forms\Components\Select::make('uom')->label('Satuan')->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])->default('dus')->required()->live()
-                            ->columnSpan(['default' => 1, 'sm' => 3]),
-                        Forms\Components\Placeholder::make('quantity_preview')->label('Total permintaan')
-                            ->columnSpan(['default' => 1, 'sm' => 4])->extraAttributes(['class' => 'wms-dispatch-quantity-preview'])
-                            ->content(fn (Get $get) => self::requestedQuantity($get('qty_diminta'), $get('uom'))),
-                    ]),
-            ]),
+            Forms\Components\Section::make('2. Permintaan pengeluaran')
+                ->extraAttributes(['class' => 'wms-dispatch-section wms-dispatch-request-section'])
+                ->headerActions([
+                    Forms\Components\Actions\Action::make('addRequest')->label('Tambah barang')->button()->color('primary')->size('xs')
+                        ->extraAttributes(['class' => 'wms-dispatch-add-item'])
+                        ->visible(fn () => ! ($this->currentOrder?->hasConfirmedPicks() ?? false))
+                        ->action("mountFormComponentAction('data.lines', 'add')"),
+                ])->schema([
+                    Forms\Components\Repeater::make('lines')->label('Barang yang akan keluar')->hiddenLabel()->minItems(1)->defaultItems(1)->required()
+                        ->extraAttributes(['class' => 'wms-dispatch-lines'])->reorderable(false)->cloneable(false)
+                        ->disabled(fn () => $this->currentOrder?->hasConfirmedPicks() ?? false)->dehydrated(true)
+                        ->addActionLabel('Tambah barang')->addActionAlignment(Alignment::Start)
+                        ->addAction(fn ($action) => $action->extraAttributes(['class' => 'wms-dispatch-native-add']))
+                        ->deleteAction(fn ($action) => $action->hidden(fn () => count($this->data['lines'] ?? []) <= 1))
+                        ->columns(['default' => 1, 'sm' => 12])->schema([
+                            Forms\Components\Hidden::make('id'),
+                            Forms\Components\Select::make('product_id')->label('SKU / Produk tambahan')->required()->searchable()->live()->columnSpanFull()
+                                ->hidden(fn (Forms\Components\Select $component) => $this->isPrimaryLine($component))->dehydratedWhenHidden()
+                                ->options(fn (Get $get) => Product::where('customer_id', $get('../../customer_id'))->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))
+                                ->afterStateUpdated(function ($state, Forms\Set $set) {
+                                    $set('uom', in_array(Product::find($state)?->uom, ['kg', 'ton'], true) ? Product::find($state)->uom : 'dus');
+                                }),
+                            Forms\Components\TextInput::make('qty_diminta')->label('Jumlah diminta')->helperText(fn (Get $get) => $this->stockPreview($get('product_id'), $get('../../customer_id'), $get('uom')))->numeric()->minValue(.01)->required()->live(debounce: 500)
+                                ->extraInputAttributes(fn (Forms\Components\TextInput $component) => ['wire:loading.attr' => 'readonly', 'wire:target' => 'data.primary_product_id,data.customer_id,'.$component->getContainer()->getStatePath().'.product_id'])
+                                ->columnSpan(['default' => 1, 'sm' => 5]),
+                            Forms\Components\Select::make('uom')->label('Satuan')->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])->default('dus')->required()->live()
+                                ->columnSpan(['default' => 1, 'sm' => 3]),
+                            Forms\Components\Placeholder::make('quantity_preview')->label('Total permintaan')
+                                ->columnSpan(['default' => 1, 'sm' => 4])->extraAttributes(['class' => 'wms-dispatch-quantity-preview'])
+                                ->content(fn (Get $get) => self::requestedQuantity($get('qty_diminta'), $get('uom'))),
+                        ]),
+                ]),
             Forms\Components\Section::make('3. Detail pengiriman')->extraAttributes(['class' => 'wms-dispatch-section'])->schema([
                 Forms\Components\Grid::make(['default' => 1, 'sm' => 2])->extraAttributes(['class' => 'wms-dispatch-detail-sides'])->schema([
                     Forms\Components\Section::make('Pengiriman')->columnSpan(1)->extraAttributes(['class' => 'wms-dispatch-detail-group'])->schema([
@@ -253,6 +324,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
         $this->resetValidation();
         try {
             $state = $this->form->getState();
+            $state['edit_revision'] = $this->orderRevision;
             $order = app(OutboundDispatchService::class)->save($this->orderId, $state, auth()->user(), $this->dispatchToken);
         } catch (ValidationException $e) {
             Notification::make()->danger()->title('Outbound belum tersimpan')->body(collect($e->errors())->flatten()->first())->send();
@@ -286,10 +358,13 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
 
     public function newOrder(): void
     {
+        $this->dismissSundry();
+        $this->sundryDetailsOpen = false;
         $this->resetMountedActionProperties();
         $this->lastLabel = null;
         $this->renderSaveResult = true;
         $this->orderId = null;
+        $this->orderRevision = null;
         $this->dispatchToken = (string) Str::uuid();
         unset($this->currentOrder);
         $this->form->fill([]);

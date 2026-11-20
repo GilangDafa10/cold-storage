@@ -5,6 +5,7 @@ namespace App\Filament\Concerns;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Services\AdminDockService;
+use App\Services\OperationalDataQuery;
 use App\Services\PdaPickService;
 use App\Services\PickOverrideService;
 use App\Services\StockEligibilityService;
@@ -22,7 +23,16 @@ trait InteractsWithOutboundTasks
     #[Computed]
     public function currentOrder(): ?OutboundOrder
     {
-        return $this->orderId ? OutboundOrder::with(['sundryCharges', 'customer', 'lines.product', 'picks.cage.cageAsset', 'picks.cage.location', 'picks.outboundLine.product', 'picks.latestIssue', 'picks.gateoutBy'])->find($this->orderId) : null;
+        $order = $this->orderId ? OutboundOrder::with(['sundryCharges', 'customer', 'lines.product', 'picks.cage.cageAsset', 'picks.cage.location', 'picks.outboundLine.product', 'picks.latestIssue', 'picks.gateoutBy'])->find($this->orderId) : null;
+        if ($order) {
+            $locations = OperationalDataQuery::outbound()->where('order_id', $order->id)->whereNotNull('pick_id')->pluck('location_code', 'pick_id');
+            foreach ($order->picks as $pick) {
+                $pick->setRelation('outboundOrder', $order);
+                $pick->setAttribute('source_location_display', $locations[$pick->id] ?? null);
+            }
+        }
+
+        return $order;
     }
 
     private function actionPick(array $arguments): Pick

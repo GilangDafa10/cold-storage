@@ -1,4 +1,4 @@
-<x-filament-widgets::widget class="kent-gateout-alert-widget">
+<x-filament-widgets::widget class="kent-gateout-alert-widget" data-home-refresh="$refresh" data-home-updated-at="{{ now()->toIso8601String() }}">
     <div wire:poll.60s>
         @if ($total > 0)
             <section class="kent-gateout-reminder" x-data="{ expanded: false }" x-on:keydown.escape.prevent.stop="expanded = false; $refs.trigger.focus()" aria-label="Pengambilan menunggu konfirmasi keluar gudang">

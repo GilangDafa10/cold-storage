@@ -1,3 +1,4 @@
+import './outbound-feedback.js';
 import { createLabelPrinter } from './label-print.js';
 
 class OutboundLabelPrint extends HTMLElement {

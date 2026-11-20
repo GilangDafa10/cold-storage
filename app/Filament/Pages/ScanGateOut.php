@@ -398,12 +398,39 @@ class ScanGateOut extends Page
 
     public array $invoiceReviewNotes = [];
 
+    #[Locked]
+    public ?int $reviewPickId = null;
+
+    #[Computed]
+    public function invoiceReviews(): LengthAwarePaginator
+    {
+        abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
+        $query = app(PendingGateOutService::class)->outstandingReviews()
+            ->with(['cage.cageAsset', 'outboundOrder']);
+        if ($this->reviewPickId) {
+            $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$this->reviewPickId]);
+        }
+
+        $paginator = $query->orderBy('gateout_recorded_at')->orderBy('id')->paginate(5, pageName: 'invoiceReviewsPage');
+        if ($paginator->currentPage() > $paginator->lastPage()) {
+            $this->setPage($paginator->lastPage(), 'invoiceReviewsPage');
+
+            return $query->paginate(5, pageName: 'invoiceReviewsPage', page: $paginator->lastPage());
+        }
+
+        return $paginator;
+    }
+
     public function acknowledgeReview(int $id): void
     {
         abort_unless(auth()->user()?->role === UserRole::SUPERVISOR, 403);
         $this->validate(["invoiceReviewNotes.{$id}" => 'required|string|min:5|max:1000']);
         app(PendingGateOutService::class)->acknowledgeReview(Pick::findOrFail($id), auth()->user(), $this->invoiceReviewNotes[$id]);
         unset($this->invoiceReviewNotes[$id]);
+        if ($this->reviewPickId === $id) {
+            $this->reviewPickId = null;
+        }
+        unset($this->invoiceReviews);
         Notification::make()->success()->title('Hasil peninjauan dicatat')->send();
     }
 
@@ -448,6 +475,15 @@ class ScanGateOut extends Page
     public function mount(): void
     {
         $this->recentGateOuts = collect();
+        if (request()->has('review') && auth()->user()?->role?->canAccessBackOffice()) {
+            $id = filter_var(request()->query('review'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($id && app(PendingGateOutService::class)->outstandingReviews()->whereKey($id)->exists()) {
+                $this->reviewPickId = $id;
+                $this->resetPage('invoiceReviewsPage');
+            } else {
+                Notification::make()->warning()->title('Kasus sudah ditinjau atau tidak tersedia')->send();
+            }
+        }
     }
 
     /**

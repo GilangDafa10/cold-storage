@@ -1,7 +1,11 @@
 <x-filament-panels::page>
     @vite('resources/js/outbound-label-print.js')
     <x-outbound-tabs active="data" />
-    <div class="min-w-0" style="--kent-status-gap: 0px;">
+    <outbound-read-feedback class="block min-w-0" data-mode="data" data-component-id="{{ $this->getId() }}" style="--kent-status-gap: 0px;">
+        <div data-outbound-read-error class="wms-outbound-refresh-notice" role="alert" hidden wire:ignore>
+            <span>Gagal memperbarui hasil. Tabel masih menampilkan hasil sebelumnya.</span>
+            <x-filament::button type="button" size="sm" color="gray" data-outbound-retry>Coba lagi</x-filament::button>
+        </div>
         @php
             $activeStatus = data_get($this->tableFilters, 'order_status.value') ?: 'all';
             $statusCounts = $this->orderStatusCounts;
@@ -18,5 +22,5 @@
             </span>
         </x-filament::tabs>
         {{ $this->table }}
-    </div>
+    </outbound-read-feedback>
 </x-filament-panels::page>

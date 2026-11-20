@@ -38,6 +38,9 @@ class OutboundOrderEditService
             if ($fresh->customer_id !== $context->customer_id) {
                 throw ValidationException::withMessages(['data.customer_id' => 'Data order berubah. Muat ulang halaman dan coba lagi.']);
             }
+            if (isset($input['edit_revision']) && ! hash_equals($fresh->editRevision(), (string) $input['edit_revision'])) {
+                throw ValidationException::withMessages(['data.edit_revision' => 'Order sudah diperbarui operator lain. Isian Anda tetap ada; muat ulang order dan periksa perubahan sebelum menyimpan kembali.']);
+            }
             $existing = $fresh->lines()->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $picks = $fresh->picks()->orderBy('id')->lockForUpdate()->get();
             $rows = $input['lines'] ?? $existing->mapWithKeys(fn ($line) => ['record-'.$line->id => $line->only(['id', 'product_id', 'qty_diminta', 'uom'])])->all();
@@ -45,12 +48,15 @@ class OutboundOrderEditService
                 'data.lines' => ['required', 'array', 'min:1'],
                 'data.lines.*' => ['array'],
                 'data.lines.*.product_id' => ['required', 'integer'],
-                'data.lines.*.qty_diminta' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99'],
+                'data.lines.*.qty_diminta' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99', 'decimal:0,2'],
                 'data.lines.*.uom' => ['required', 'in:dus,kg,ton'],
             ])->validate();
             $normalized = [];
             $seen = [];
             foreach ($rows as $key => $row) {
+                if ($row['uom'] === 'dus' && (float) $row['qty_diminta'] !== floor((float) $row['qty_diminta'])) {
+                    throw ValidationException::withMessages(["data.lines.{$key}.qty_diminta" => 'Jumlah dus harus berupa bilangan bulat.']);
+                }
                 $keyId = is_string($key) && str_starts_with($key, 'record-') ? substr($key, 7) : null;
                 $id = $row['id'] ?? $keyId;
                 if ($id !== null && (! ctype_digit((string) $id) || ! $existing->has((int) $id)

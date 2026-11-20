@@ -77,7 +77,7 @@ body .gate-monitor-table th{padding:10px 14px;text-align:center}
 .gate-monitor-table td:first-child,.gate-monitor-table td:nth-child(2){text-align:left}
 .gate-monitor-table td:first-child{padding-left:20px}
 .gate-monitor-table tbody tr{cursor:default}
-.gate-monitor-table tbody tr:hover{background:var(--wms-surface-muted)}
+.gate-monitor-table tbody tr:hover{background:var(--wms-row-hover)}
 .gate-monitor-table td>strong{display:block;font-weight:500}
 .gate-monitor-table .gate-vehicle{color:var(--wms-brand);font-size:14px;letter-spacing:.2px}
 .gate-monitor-table td>small{display:block;font-size:11px;color:var(--wms-muted);line-height:17px;margin-top:3px}
