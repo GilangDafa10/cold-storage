@@ -4,12 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\Rule;
 
 class RateCard extends Model
 {
     protected static function booted(): void
     {
         static::saving(function (RateCard $card): void {
+            validator($card->getAttributes(), [
+                'product_id' => ['nullable', Rule::exists('products', 'id')->where('customer_id', $card->customer_id)],
+            ], ['product_id.exists' => 'Produk harus milik pelanggan yang dipilih.'])->validate();
             $type = PricingType::find($card->pricing_type_id);
             if ($type?->billing_basis === PricingType::BASIS_TRANSACTION && in_array($type->trigger, ['inbound', 'outbound'], true)) {
                 $card->tarif = 0;

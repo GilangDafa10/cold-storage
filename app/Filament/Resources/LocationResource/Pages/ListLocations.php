@@ -22,7 +22,7 @@ class ListLocations extends MasterDataListRecords
 
     protected static string $view = 'filament.resources.master-data.list-records';
 
-    protected array $extraBodyAttributes = ['class' => 'wms-master-screen'];
+    protected array $extraBodyAttributes = ['class' => 'wms-master-screen kent-master-locations'];
 
     public function getSubheading(): string
     {

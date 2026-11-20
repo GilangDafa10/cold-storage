@@ -6,6 +6,7 @@ use App\Filament\Resources\UserResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\User;
 use App\Services\PdaDeviceService;
+use App\Services\UserAccountService;
 use App\UserRole;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -187,7 +188,7 @@ class UserResource extends Resource
                         ])
                         ->action(function (User $record, array $data): void {
                             Gate::authorize('update', $record);
-                            $record->update(['password' => Hash::make($data['password'])]);
+                            app(UserAccountService::class)->update($record, ['password' => Hash::make($data['password'])]);
                             Notification::make()->success()->title('Password berhasil diperbarui')->send();
                         }),
                     Tables\Actions\EditAction::make()->label('Edit User')->icon('heroicon-o-pencil-square')
@@ -199,7 +200,7 @@ class UserResource extends Resource
 
                             return $data;
                         }),
-                    GuardedDelete::action()->label('Delete User')->icon('heroicon-o-trash')
+                    GuardedDelete::action(fn (User $record): bool => app(UserAccountService::class)->delete($record))->label('Delete User')->icon('heroicon-o-trash')
                         ->modalHeading('Hapus User')
                         ->modalDescription(fn (User $record): string => 'Hapus '.$record->name.' (@'.$record->username.')?')
                         ->authorize(fn (): bool => static::canViewAny())

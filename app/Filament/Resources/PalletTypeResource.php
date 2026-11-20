@@ -49,7 +49,7 @@ class PalletTypeResource extends Resource
                             ->label('Berat Tare (kg)')
                             ->helperText('Tare cadangan jika aset belum memiliki tare individual.')
                             ->required()
-                            ->numeric()
+                            ->numeric()->minValue(0)->maxValue(999999.99)->rules(['decimal:0,2'])
                             ->suffix('kg'),
                     ]),
             ]);
@@ -77,7 +77,9 @@ class PalletTypeResource extends Resource
                 Tables\Columns\TextColumn::make('asset_code_prefix')
                     ->label('Kode Aset Baru')
                     ->placeholder('—')
-                    ->badge(),
+                    ->badge()->color(fn ($state) => match ($state) {
+                        'C' => 'success', 'P' => 'info', default => 'gray',
+                    }),
                 // Review 3 S3 (2026-09-08): reviewer eksternal lihat kolom
                 // ini menampilkan "20" polos (tanpa desimal) sementara
                 // dropdown Jenis Palet di Penimbangan menampilkan

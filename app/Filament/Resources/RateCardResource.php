@@ -12,6 +12,7 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
 class RateCardResource extends Resource
@@ -40,10 +41,13 @@ class RateCardResource extends Resource
                         Forms\Components\Select::make('customer_id')
                             ->label('Pelanggan')
                             ->options(fn () => Customer::query()->pluck('nama', 'id'))
+                            ->live()->afterStateUpdated(fn (Forms\Set $set) => $set('product_id', null))
                             ->searchable()
                             ->required(),
                         Forms\Components\Select::make('product_id')
                             ->label('Produk (opsional)')
+                            ->rule(fn (Forms\Get $get) => Rule::exists('products', 'id')->where('customer_id', $get('customer_id')))
+                            ->validationMessages(['exists' => 'Produk harus milik pelanggan yang dipilih.'])
                             ->helperText('Kosongkan agar tarif berlaku untuk semua produk pelanggan ini.')
                             ->options(function (Forms\Get $get) {
                                 $customerId = $get('customer_id');
@@ -136,7 +140,9 @@ class RateCardResource extends Resource
                     ->searchable(),
                 Tables\Columns\TextColumn::make('pricingType.nama')
                     ->label('Jenis Tarif')
-                    ->badge(),
+                    ->badge()->color(fn (RateCard $record) => match ($record->pricingType?->billing_basis) {
+                        'period_based' => 'success', 'per_event_per_day' => 'info', 'transaction' => 'warning', default => 'gray',
+                    }),
                 Tables\Columns\TextColumn::make('tarif')
                     ->label('Tarif')
                     ->alignEnd()

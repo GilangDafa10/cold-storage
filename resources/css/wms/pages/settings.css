@@ -37,3 +37,52 @@ body.kent-users-screen .fi-ta-header-toolbar { display: none; }
 /* User account forms use the same compact width as Master Data drawers. */
 body.kent-users-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) { max-width: min(480px, calc(100vw - 32px)); }
 body.kent-users-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) .fi-modal-header { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+
+/* Settings and Users share the approved panel, control and form geometry. */
+body.wms-settings-screen .fi-layout .kent-settings-tabs > .fi-fo-tabs-tab.fi-active {
+    border: 1px solid var(--wms-line);
+    border-top: 0;
+    border-radius: var(--wms-radius-control);
+    background: var(--wms-panel);
+}
+body.kent-users-screen .fi-layout .fi-ta-ctn {
+    border: 1px solid var(--wms-line);
+    border-radius: var(--wms-radius-control);
+    background: var(--wms-panel);
+}
+body.wms-master-screen.kent-users-screen .fi-layout .fi-header .fi-ac .fi-btn {
+    min-height: var(--wms-control-height);
+    border-radius: var(--wms-radius-control);
+}
+body.wms-master-screen.kent-users-screen .fi-modal .fi-modal-window:has(.fi-fo-component-ctn) {
+    --wms-form-gap: inherit;
+    --wms-form-column-gap: inherit;
+}
+body.kent-users-screen .fi-layout :is(.fi-table-cell-name,.fi-table-cell-username,.fi-table-cell-pda-device-id) .fi-ta-text {
+    align-items: flex-start;
+    text-align: start;
+}
+body.kent-users-screen .fi-layout :is(.fi-table-cell-name,.fi-table-cell-username,.fi-table-cell-pda-device-id) .fi-ta-text > * {
+    justify-content: flex-start;
+    text-align: start;
+}
+body.kent-users-screen .fi-layout :is(.fi-table-cell-name,.fi-table-cell-username,.fi-table-cell-pda-device-id) .fi-ta-text-item-label {
+    text-align: start;
+}
+body.wms-settings-screen .wms-settings-actions .fi-btn.fi-color-primary,
+body.kent-users-screen .fi-modal .fi-modal-footer .fi-btn.fi-color-primary {
+    background: var(--wms-brand);
+    color: var(--wms-action-light-ink);
+}
+body.wms-settings-screen .wms-settings-actions .fi-btn.fi-color-primary:not(:disabled):hover,
+body.kent-users-screen .fi-modal .fi-modal-footer .fi-btn.fi-color-primary:not(:disabled):hover {
+    background: var(--wms-brand-ink);
+}
+@media (max-width: 767px), (pointer: coarse) {
+    body.kent-users-screen .fi-layout .fi-ta-actions .fi-icon-btn {
+        width: var(--wms-control-height);
+        min-width: var(--wms-control-height);
+        height: var(--wms-control-height);
+        min-height: var(--wms-control-height);
+    }
+}

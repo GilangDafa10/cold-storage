@@ -18,6 +18,12 @@ class Product extends Model
     protected static function booted(): void
     {
         static::saving(function (Product $product): void {
+            validator($product->getAttributes(), [
+                'berat_per_dus' => ['nullable', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
+            ])->validate();
+            if ($product->exists && $product->isDirty('customer_id') && $product->hasReferences()) {
+                throw ValidationException::withMessages(['customer_id' => 'Pelanggan tidak dapat diganti karena produk sudah dipakai oleh transaksi atau tarif.']);
+            }
             if ($product->isDirty(['storage_category', 'halal_status'])) {
                 validator($product->getAttributes(), [
                     'storage_category' => ['nullable', Rule::in(array_keys(StorageZoneService::CATEGORIES))],
@@ -60,6 +66,13 @@ class Product extends Model
             'pallet_denomination' => 'integer',
             'fifo_mode' => FifoMode::class,
         ];
+    }
+
+    public function hasReferences(): bool
+    {
+        return Cage::where('product_id', $this->id)->exists()
+            || OutboundLine::where('product_id', $this->id)->exists()
+            || RateCard::where('product_id', $this->id)->exists();
     }
 
     public function customer(): BelongsTo

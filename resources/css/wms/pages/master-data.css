@@ -45,3 +45,134 @@ body.wms-master-screen .fi-ta-table > thead > tr > th:last-child { position: sti
 
 body .kent-master-detail-drawer .fi-modal-footer .fi-btn.kent-master-label-print { background: #f3c64e; color: #59400b; }
 body .kent-master-detail-drawer .fi-modal-footer .fi-btn.kent-master-label-print:hover { background: #e8b93e; }
+
+/* Master Data actions share Kent mint across lists, toolbars and dialogs. */
+body.wms-master-screen:not(.kent-users-screen) :is(
+    .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn,
+    .fi-layout .fi-ta .fi-btn,
+    .fi-layout .fi-ta .fi-icon-btn,
+    .fi-modal .fi-btn,
+    .fi-modal .fi-icon-btn
+) {
+    --wms-action-bg: var(--wms-selected);
+    --wms-action-hover: var(--wms-highlight-hover);
+    --wms-action-ink: var(--wms-brand);
+    --master-action-bg: var(--wms-selected);
+    --master-action-hover: var(--wms-highlight-hover);
+    --master-action-ink: var(--wms-brand);
+    background: var(--wms-selected);
+    color: var(--wms-brand);
+    border: 1px solid var(--wms-line);
+    box-shadow: none;
+}
+body.wms-master-screen:not(.kent-users-screen) :is(
+    .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn,
+    .fi-layout .fi-ta .fi-btn,
+    .fi-layout .fi-ta .fi-icon-btn,
+    .fi-modal .fi-btn,
+    .fi-modal .fi-icon-btn
+):hover { background: var(--wms-highlight-hover); }
+body.wms-master-screen:not(.kent-users-screen) :is(
+    .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn,
+    .fi-layout .fi-ta .fi-btn,
+    .fi-layout .fi-ta .fi-icon-btn,
+    .fi-modal .fi-btn,
+    .fi-modal .fi-icon-btn
+):focus-visible { outline: 2px solid var(--wms-brand); outline-offset: 2px; }
+body.wms-master-screen:not(.kent-users-screen) :is(
+    .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn,
+    .fi-layout .fi-ta .fi-btn,
+    .fi-layout .fi-ta .fi-icon-btn,
+    .fi-modal .fi-btn,
+    .fi-modal .fi-icon-btn
+):is(:disabled, [disabled], [aria-disabled="true"]):not(.wms-table-action-loading) {
+    background: var(--wms-surface-muted);
+    color: var(--wms-muted);
+    opacity: .6;
+    cursor: not-allowed;
+}
+body.wms-master-screen:not(.kent-users-screen) :is(
+    .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn,
+    .fi-layout .fi-ta .fi-btn,
+    .fi-layout .fi-ta .fi-icon-btn,
+    .fi-modal .fi-btn,
+    .fi-modal .fi-icon-btn
+) svg { color: inherit; }
+/* Icon actions retain one size, including the existing coarse-pointer target. */
+body.wms-master-screen:not(.kent-users-screen) .fi-layout .fi-ta-actions :is(.kent-master-action, .wms-table-action) {
+    width: 36px; min-width: 36px; height: 36px; min-height: 36px;
+    padding: 0; border-radius: var(--wms-radius-sm);
+}
+@media (max-width: 767px), (pointer: coarse) {
+    body.wms-master-screen:not(.kent-users-screen) .fi-layout .fi-ta-actions :is(.kent-master-action, .wms-table-action) {
+        width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+    }
+}
+
+/* Master Data follows the shared panel, button and form geometry. */
+body.wms-master-screen:not(.kent-users-screen) .fi-layout .fi-ta-ctn {
+    border: 1px solid var(--wms-line);
+    border-radius: var(--wms-radius-control);
+    background: var(--wms-panel);
+}
+body.wms-master-screen:not(.kent-users-screen) .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn {
+    min-height: var(--wms-control-height);
+    border-radius: var(--wms-radius-control);
+}
+body.wms-master-screen:not(.kent-users-screen) .fi-layout .fi-ta .fi-btn {
+    border-radius: var(--wms-radius-control);
+}
+body.wms-master-screen:not(.kent-users-screen) .fi-layout .fi-ta-header-toolbar .fi-input-wrp {
+    border-radius: var(--wms-form-radius);
+}
+/* Restore the shared form spacing overridden by the older compact dialogs. */
+body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window:is(.kent-master-form, :has(.fi-fo-component-ctn)) {
+    --wms-form-gap: 14px;
+    --wms-form-column-gap: var(--wms-space-4);
+}
+body.wms-master-screen:not(.kent-users-screen) .fi-modal .fi-modal-window .fi-modal-footer .fi-btn {
+    min-height: var(--wms-form-control-height);
+    font: 500 13px/20px var(--wms-font-body);
+    border-radius: var(--wms-radius-control);
+}
+/* Read/write failures keep their context within Master Data. */
+body.wms-master-screen:not(.kent-users-screen) .wms-master-request-error {
+    margin: var(--wms-space-3); padding: var(--wms-space-3) var(--wms-space-4);
+    border: 1px solid var(--wms-line); border-radius: var(--wms-radius-sm);
+    color: var(--wms-brand); background: var(--wms-selected);
+    font: 500 13px/20px var(--wms-font-body); white-space: normal;
+}
+body.wms-master-screen:not(.kent-users-screen) .wms-master-request-error button {
+    margin-top: var(--wms-space-2); padding: var(--wms-space-2) var(--wms-space-4);
+    min-height: var(--wms-control-height); border: 1px solid var(--wms-brand);
+    border-radius: var(--wms-radius-control); background: var(--wms-selected); color: var(--wms-brand);
+    font: inherit; cursor: pointer;
+}
+body.wms-master-screen:not(.kent-users-screen) .wms-master-request-error button:focus-visible {
+    outline: 2px solid var(--wms-brand); outline-offset: 2px;
+}
+body.wms-master-screen:not(.kent-users-screen) .wms-master-request-error button:disabled { opacity: .6; cursor: wait; }
+
+/* Location columns follow their headings rather than the generic master minimum. */
+body.kent-master-locations .fi-layout .fi-ta-text {
+    min-width: 0;
+    padding-inline: var(--wms-space-2);
+}
+body.kent-master-locations .fi-layout .fi-ta-header-cell {
+    padding-inline: var(--wms-space-3);
+    white-space: nowrap;
+}
+
+/* Master header actions follow the dark green primary actions used across menus. */
+body.wms-master-screen:not(.kent-users-screen) .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn:not(:disabled, [disabled], [aria-disabled="true"]) {
+    --wms-action-bg: var(--wms-brand);
+    --wms-action-hover: var(--wms-brand-ink);
+    --wms-action-ink: var(--wms-action-light-ink);
+    background: var(--wms-brand);
+    border-color: var(--wms-brand);
+    color: var(--wms-action-light-ink);
+}
+body.wms-master-screen:not(.kent-users-screen) .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn:not(:disabled, [disabled], [aria-disabled="true"]):hover {
+    background: var(--wms-brand-ink);
+    border-color: var(--wms-brand-ink);
+}

@@ -6,6 +6,8 @@ use App\FifoMode;
 use App\Filament\Resources\CustomerResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Customer;
+use App\Models\PricingType;
+use App\Models\RateCard;
 use App\Services\CustomerOutboundSpeedService;
 use App\Services\MasterDataIdentity;
 use App\Services\StorageZoneService;
@@ -16,6 +18,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CustomerResource extends Resource
@@ -122,6 +125,10 @@ class CustomerResource extends Resource
                             ->helperText('Berlaku untuk penerimaan baru. Perjanjian penerimaan lama tetap dipertahankan.'),
                         Forms\Components\Select::make('default_pricing_type_id')
                             ->label('Pricing Type Default (Storage)')
+                            ->rule(fn (?Customer $record) => Rule::exists('pricing_types', 'id')
+                                ->whereIn('billing_basis', PricingType::STORAGE_BASES)
+                                ->where(fn ($query) => $query->whereIn('id', RateCard::where('customer_id', $record?->id)->select('pricing_type_id'))))
+                            ->validationMessages(['exists' => 'Pilih tarif penyimpanan yang sudah memiliki tarif untuk pelanggan ini.'])
                             ->options(fn (?Customer $record) => $record
                                 ? $record->storagePricingTypes()->pluck('nama', 'id')->all()
                                 : [])
@@ -182,6 +189,9 @@ class CustomerResource extends Resource
                 Tables\Columns\TextColumn::make('outbound_speed')->label('Kecepatan keluar')
                     ->formatStateUsing(fn ($state) => StorageZoneService::SPEEDS[$state] ?? $state)->placeholder('Belum ditentukan'),
                 Tables\Columns\TextColumn::make('latestSpeedReview.suggested_speed')->label('Saran kecepatan')
+                    ->badge()->color(fn ($state) => match ($state) {
+                        'fast' => 'success', 'medium' => 'warning', 'slow' => 'info', default => 'gray',
+                    })
                     ->formatStateUsing(fn ($state) => StorageZoneService::SPEEDS[$state] ?? $state)->placeholder('Belum ada saran'),
                 Tables\Columns\TextColumn::make('latestSpeedReview.status')->label('Tinjauan saran')
                     ->formatStateUsing(fn ($state) => ['pending' => 'Menunggu Supervisor', 'approved' => 'Disetujui', 'dismissed' => 'Tidak diterapkan', 'insufficient' => 'Belum ada riwayat keluar'][$state] ?? $state)->placeholder('Belum dihitung'),

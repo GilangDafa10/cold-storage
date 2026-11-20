@@ -2,6 +2,7 @@
 
 namespace App\Filament\Support;
 
+use Closure;
 use Filament\Notifications\Notification;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\DeleteBulkAction;
@@ -22,12 +23,12 @@ use Illuminate\Database\QueryException;
  */
 class GuardedDelete
 {
-    public static function action(): DeleteAction
+    public static function action(?Closure $delete = null): DeleteAction
     {
         return DeleteAction::make()
-            ->action(function (DeleteAction $action, Model $record): void {
+            ->action(function (DeleteAction $action, Model $record) use ($delete): void {
                 try {
-                    $record->delete();
+                    $delete ? $delete($record) : $record->delete();
                 } catch (QueryException $e) {
                     if (! static::isForeignKeyRestrictViolation($e)) {
                         throw $e;

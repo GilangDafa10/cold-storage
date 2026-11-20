@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\PricingTypeResource\Pages;
+use App\Filament\Support\GuardedDelete;
 use App\Models\PricingType;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -150,8 +151,7 @@ class PricingTypeResource extends Resource
                 Tables\Columns\TextColumn::make('unit')->label('Unit'),
                 Tables\Columns\TextColumn::make('billing_basis')
                     ->label('Basis Hitung')
-                    ->formatStateUsing(fn (string $state) => self::billingBasisOptions()[$state] ?? $state)
-                    ->badge(),
+                    ->formatStateUsing(fn (string $state) => self::billingBasisOptions()[$state] ?? $state),
                 Tables\Columns\TextColumn::make('rate_cards_count')
                     ->label('Dipakai di Tarif')
                     ->counts('rateCards'),
@@ -167,7 +167,7 @@ class PricingTypeResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),
-                Tables\Actions\DeleteAction::make(),
+                GuardedDelete::action(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

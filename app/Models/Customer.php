@@ -27,6 +27,13 @@ class Customer extends Model
     protected static function booted(): void
     {
         static::saving(function (Customer $customer): void {
+            if ($customer->isDirty('default_pricing_type_id') && $customer->default_pricing_type_id !== null) {
+                validator($customer->getAttributes(), [
+                    'default_pricing_type_id' => [Rule::exists('pricing_types', 'id')
+                        ->whereIn('billing_basis', PricingType::STORAGE_BASES)
+                        ->where(fn ($query) => $query->whereIn('id', $customer->rateCards()->select('pricing_type_id')))],
+                ], ['default_pricing_type_id.exists' => 'Pilih tarif penyimpanan yang sudah memiliki tarif untuk pelanggan ini.'])->validate();
+            }
             $customer->handling_billing_timing ??= 'first_invoice';
             validator($customer->getAttributes(), ['handling_billing_timing' => ['required', Rule::in(array_keys(self::HANDLING_TIMINGS))]])->validate();
             if ($customer->isDirty('outbound_speed')) {

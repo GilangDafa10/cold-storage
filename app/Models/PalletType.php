@@ -9,6 +9,15 @@ class PalletType extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::saving(function (PalletType $type): void {
+            validator($type->getAttributes(), [
+                'tare_kg' => ['required', 'numeric', 'min:0', 'max:999999.99', 'decimal:0,2'],
+            ])->validate();
+        });
+    }
+
     protected $fillable = [
         'nama',
         'letter_prefix',

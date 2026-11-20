@@ -47,6 +47,26 @@ class MasterDataPopupTest extends TestCase
         $this->assertDatabaseHas('customers', ['kode' => 'POPUP', 'nama' => 'PT Popup']);
     }
 
+    public function test_master_tables_align_descriptions_amounts_and_statuses_by_their_meaning(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        foreach ([
+            [ListCustomers::class, ['alamat' => 'start', 'pic' => 'start', 'fifo_mode' => 'center', 'latestSpeedReview.suggested_speed' => 'center']],
+            [ListProducts::class, ['deskripsi' => 'start', 'kode' => 'center', 'tipe' => 'center', 'berat_per_dus' => 'center', 'uom' => 'center', 'pallet_denomination' => 'center', 'fifo_mode' => 'center']],
+            [ListLocations::class, ['storage_zone' => 'center', 'kapasitas' => 'center', 'occupying_cages_count' => 'center', 'occupancy_status' => 'center']],
+            [ListCageAssets::class, ['palletType.nama' => 'start', 'kode' => 'center', 'barcode' => 'center', 'individual_tare_kg' => 'center', 'effective_tare' => 'center', 'nomor_lama' => 'center', 'kondisi' => 'center']],
+            [ListPalletTypes::class, ['nama' => 'start', 'tare_kg' => 'center', 'created_at' => 'center', 'updated_at' => 'center', 'asset_code_prefix' => 'center']],
+            [ListPricingTypes::class, ['nama' => 'start', 'unit' => 'center', 'rate_cards_count' => 'center', 'trigger' => 'center', 'minimum_hari' => 'center', 'billing_basis' => 'center']],
+            [ListRateCards::class, ['product.kode' => 'start', 'tarif' => 'end', 'minimum' => 'end', 'pricingType.nama' => 'center']],
+        ] as [$page, $alignments]) {
+            $table = Livewire::test($page)->instance()->getTable();
+            foreach ($alignments as $column => $alignment) {
+                $this->assertSame($alignment, $table->getColumn($column)->getAlignment(), $page.': '.$column);
+            }
+        }
+    }
+
     public function test_customer_can_be_edited_from_the_table_without_a_detail_drawer(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());

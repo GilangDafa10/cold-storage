@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\UserResource\Pages;
 
 use App\Filament\Resources\UserResource;
+use App\Models\User;
+use App\Services\UserAccountService;
 use Filament\Actions;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Section;
@@ -52,12 +54,14 @@ class ListUsers extends ListRecords
     protected function configureCreateAction(Actions\CreateAction|Tables\Actions\CreateAction $action): void
     {
         parent::configureCreateAction($action);
-        $action->url(null)->modalWidth('2xl')->modalHeading('Tambah User')->stickyModalFooter();
+        $action->url(null)->modalWidth('2xl')->modalHeading('Tambah User')->stickyModalFooter()
+            ->using(fn (array $data): User => app(UserAccountService::class)->create($data));
     }
 
     protected function configureEditAction(Tables\Actions\EditAction $action): void
     {
         parent::configureEditAction($action);
-        $action->url(null)->slideOver(false);
+        $action->url(null)->slideOver(false)
+            ->using(fn (User $record, array $data): User => app(UserAccountService::class)->update($record, $data));
     }
 }

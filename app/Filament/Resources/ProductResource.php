@@ -49,6 +49,8 @@ class ProductResource extends Resource
                     ->schema([
                         Forms\Components\Select::make('customer_id')
                             ->label('Pelanggan')
+                            ->disabled(fn (?Product $record) => $record?->hasReferences() ?? false)
+                            ->helperText(fn (?Product $record) => $record?->hasReferences() ? 'Pelanggan dikunci karena produk sudah dipakai transaksi atau tarif.' : null)
                             ->relationship('customer', 'nama')
                             ->searchable()
                             ->preload()
@@ -96,7 +98,7 @@ class ProductResource extends Resource
                     ->schema([
                         Forms\Components\TextInput::make('berat_per_dus')
                             ->label('Berat / Dus (kg)')
-                            ->numeric()
+                            ->numeric()->minValue(0)->maxValue(99999999.99)->rules(['decimal:0,2'])
                             ->suffix('kg'),
                         Forms\Components\TextInput::make('uom')
                             ->label('UOM')
