@@ -1,0 +1,50 @@
+{
+  "folders": [
+    {
+      "name": "Cold Storage",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.git": true,
+      ".agents": true,
+      ".aws": true,
+      ".codex": true,
+      ".claude": true,
+      "node_modules": true,
+      "vendor": true,
+      "tmp": true,
+      "work": true,
+      "sites": true,
+      "output": true,
+      ".phpunit.result.cache": true,
+      ".phpunit.cache": true,
+      "AGENTS-developer-A.md": true,
+      "AGENTS-developer-B.md": true,
+      "CLAUDE.md": true,
+      "DESIGN.md": true,
+      "DESIGN_SYSTEM.md": true,
+      "PRODUCT.md": true,
+      "PROGRESS.md": true,
+      "RULES.md": true,
+      "prd.md": true,
+      "pembagian-tugas.md": true,
+      "system-flow.md": true,
+      "test-billing.md": true,
+      "test-dev-a.md": true,
+      "label-reference-mockup.html": true
+    },
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.expand": false,
+    "explorer.fileNesting.patterns": {
+      "README.md": "AGENTS-developer-*.md, CLAUDE.md, RULES.md, PROGRESS.md, PRODUCT.md, prd.md, system-flow.md, pembagian-tugas.md, DESIGN.md, DESIGN_SYSTEM.md, test-billing.md, test-dev-a.md, label-reference-mockup.html",
+      "package.json": "package-lock.json, vite.config.js",
+      "composer.json": "composer.lock, phpunit.xml",
+      ".env": ".env.example",
+      ".gitignore": ".gitattributes, .editorconfig"
+    },
+    "explorer.sortOrder": "default",
+    "explorer.compactFolders": true
+  }
+}

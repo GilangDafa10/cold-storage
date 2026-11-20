@@ -17,7 +17,8 @@ AI Agent (Claude Code, Cursor, Copilot Agent, dsb.) yang mengerjakan repo ini **
 4. Untuk perubahan alur bisnis, akses, stok, billing atau offline, tetap jalankan pengujian terkait yang diperlukan. Fokus tidak berarti melewatkan validasi penting. Setelah pemeriksaan terkait lulus, jangan mengulang atau memperluas pengujian tanpa perubahan baru, kegagalan atau risiko yang belum terselesaikan.
 5. Gunakan alat dan lingkungan yang sudah tersedia. Jika pemeriksaan benar-benar membutuhkan penyiapan tambahan yang besar, jelaskan alasannya sebelum melanjutkan penyiapan tersebut.
 6. Sampaikan hasil secara ringkas: apa yang berubah, pemeriksaan yang dilakukan dan kendala nyata bila ada. Jangan membuat dokumen tutorial E2E terpisah kecuali diminta; berikan langkahnya di chat.
-7. Commit dan push hanya jika diminta pengguna. Permintaan revisi bukan otomatis izin commit atau push.
+7. Untuk revisi Blade, jalankan `php scripts/check-blade.php` dan tes render/alur komponen terkait sebelum deploy; `view:cache` saja tidak memeriksa sintaks PHP hasil kompilasi. Pada checkout server aktif, siapkan perubahan di file sementara dan verifikasi kompilasinya sebelum mengganti sumber secara atomik, agar pengguna tidak membaca file yang sedang ditulis.
+8. Commit dan push hanya jika diminta pengguna. Permintaan revisi bukan otomatis izin commit atau push.
 
 ---
 

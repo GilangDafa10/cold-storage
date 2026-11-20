@@ -46,6 +46,9 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
+      - name: Compile and lint Blade views
+        run: php scripts/check-blade.php
+
       - name: Run tests
         run: php artisan test
 

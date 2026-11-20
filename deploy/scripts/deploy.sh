@@ -140,6 +140,7 @@ php artisan config:cache
 # Refresh page aliases too: stale aliases reject new screens on Livewire POST.
 php artisan filament:cache-components
 php artisan route:cache
+php scripts/check-blade.php
 php artisan view:cache
 
 if [[ -S /run/php/coldstorage.sock ]] && systemctl is-active --quiet php8.3-fpm; then
