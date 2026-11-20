@@ -10,7 +10,7 @@
 .wms-inbound-screen .fi-ta-header-cell-label { color: var(--wms-text-subtle); font-size: var(--wms-text-sm); font-weight: 600; }
 .wms-inbound-screen .fi-ta-text-item-label { font-size: var(--wms-text-base); line-height: 1.6; }
 .wms-inbound-screen .fi-ta-cell { padding-block: var(--wms-space-1); }
-.wms-inbound-screen .fi-ta-row:hover { background: var(--wms-surface-highlight); }
+.wms-inbound-screen .fi-ta-row:hover { background: var(--wms-row-hover); }
 .wms-inbound-screen .fi-ta-actions { gap: var(--wms-space-4); }
 .wms-inbound-screen .fi-pagination { padding: 0.875rem var(--wms-space-5); }
 .wms-inbound-screen .fi-ta-empty-state { padding-block: 3rem; }

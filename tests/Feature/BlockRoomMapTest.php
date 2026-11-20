@@ -50,7 +50,8 @@ class BlockRoomMapTest extends TestCase
     public function test_reference_map_loads_without_creating_locations_or_stock(): void
     {
         Livewire::test(RoomMap::class)->assertSee('Denah baru')->assertSee('Lokasi lama')
-            ->assertSee('Belum terdaftar')->assertSee('Akses terhalang');
+            ->assertSee('Belum terdaftar')->assertSee('Akses terhalang')
+            ->assertSee('Denah utama')->assertSee('Area skematis');
         $this->assertDatabaseCount('locations', 0);
         $this->assertDatabaseCount('cages', 0);
         $this->assertDatabaseCount('stock_movements', 0);
@@ -88,6 +89,20 @@ class BlockRoomMapTest extends TestCase
         $this->assertSame([], $rear['side_blockers']);
         $this->assertStringContainsString('belum terdaftar', $rear['access_message']);
         $this->assertDatabaseCount('locations', 1);
+    }
+
+    public function test_missing_stack_position_is_exposed_without_inventing_a_level(): void
+    {
+        $location = $this->location(1);
+        $cage = $this->cage($location);
+        $cage->update(['stack_position' => null]);
+        $row = collect(Livewire::test(RoomMap::class)->get('mapData'))->firstWhere('id', $location->id);
+        $this->assertSame(1, $row['count']);
+        $this->assertSame([], $row['levels']);
+        $this->assertNull($row['cages'][0]['level']);
+        $this->assertSame($cage->id, $row['cages'][0]['id']);
+        $this->assertNull($cage->fresh()->stack_position);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_legacy_location_preserves_coordinates_and_does_not_gain_invented_block_data(): void

@@ -95,6 +95,46 @@ class OperationalDataStructureTest extends TestCase
         return $actions;
     }
 
+    public function test_inbound_cells_dispatch_directly_to_the_correct_drawer(): void
+    {
+        $cage = $this->cage();
+        $empty = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
+        $page = Livewire::test(InboundData::class)->assertCanSeeTableRecords(OperationalDataQuery::inbound()->get());
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$page->html());
+        $handlers = [];
+        foreach ($document->getElementsByTagName('td') as $cell) {
+            if (str_contains($cell->getAttribute('class'), 'fi-table-cell-documents')) {
+                $this->assertFalse($cell->hasAttribute('x-on:click.capture.stop.prevent'));
+            }
+            if ($handler = $cell->getAttribute('x-on:click.capture.stop.prevent')) {
+                $handlers[] = $handler;
+            }
+        }
+        $this->assertNotEmpty($handlers);
+        $this->assertEqualsCanonicalizing([
+            "\$dispatch('open-record-drawer', { kind: 'cage', id: {$cage->id} })",
+            "\$dispatch('open-record-drawer', { kind: 'inbound', id: {$empty->id} })",
+        ], array_values(array_unique($handlers)));
+    }
+
+    public function test_cage_drawer_loads_the_record_once_and_refreshes_on_later_requests(): void
+    {
+        $cage = $this->cage();
+        $other = $this->cage(['lot_no' => 'SECOND-CAGE']);
+        $drawer = Livewire::test(RecordDrawer::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $drawer->call('open', 'cage', $cage->id)->assertActionMounted('details')->assertSee($cage->cage_id);
+        $queries = collect(DB::getQueryLog());
+        DB::disableQueryLog();
+        $recordReads = $queries->filter(fn ($query) => preg_match('/^select .* from ["`]?cages["`]? where ["`]?cages["`]?\.["`]?id["`]? = /i', $query['query']));
+        $this->assertCount(1, $recordReads, 'Rendering one drawer must not repeatedly fetch the same cage.');
+        $cage->update(['stock_status' => 'Hold']);
+        $drawer->call('$refresh')->assertSee('Hold');
+        $drawer->call('open', 'cage', $other->id)->assertSee('SECOND-CAGE')->assertSet('recordId', $other->id);
+    }
+
     public function test_inbound_retains_empty_orders_reused_assets_and_original_inbound_weight(): void
     {
         $empty = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
@@ -208,6 +248,32 @@ class OperationalDataStructureTest extends TestCase
             ->filterTable('date', ['from' => today()->subDays(10)->toDateString(), 'until' => today()->subDays(10)->toDateString()])
             ->assertCanSeeTableRecords([$rows->firstWhere('cage_id', $old->id)])
             ->assertCanNotSeeTableRecords([$recentRow, $rows->firstWhere('cage_id', $stored->id)]);
+    }
+
+    public function test_inbound_fast_cells_preserve_formatting_zero_values_and_escaping(): void
+    {
+        $cage = $this->cage();
+        $row = OperationalDataQuery::inbound()->where('cage_id', $cage->id)->firstOrFail();
+        $row->description = '<script>alert("unsafe")</script>';
+        $row->cartons = 0;
+        $row->tare_kg = 0;
+        $row->supplier = null;
+        $row->planned_location = '5-A01';
+        $page = Livewire::test(InboundData::class);
+        $columns = $page->instance()->getTable()->getColumns();
+        $render = fn (string $name): string => $columns[$name]->record($row)->render()->render();
+
+        $this->assertStringContainsString('&lt;script&gt;', $render('description'));
+        $this->assertStringNotContainsString('<script>', $render('description'));
+        $this->assertStringContainsString('>0</span>', $render('cartons'));
+        $this->assertStringContainsString('>0.00</span>', $render('tare_kg'));
+        $this->assertStringContainsString('—', $render('supplier'));
+        $this->assertStringContainsString($cage->created_at->format('d/m/Y'), $render('tanggal'));
+        $this->assertStringContainsString('font-bold font-mono', $render('order_no'));
+        $this->assertStringContainsString('fi-badge', $render('cage_status'));
+        $this->assertStringContainsString('fi-color-success', $render('cage_status'));
+        $this->assertStringContainsString('5-A01', strip_tags($render('planned_location')));
+        $page->call('selectOrderStatus', 'invalid')->assertStatus(422);
     }
 
     public function test_inbound_order_status_tabs_count_orders_once_filter_export_and_reset(): void
@@ -428,15 +494,16 @@ class OperationalDataStructureTest extends TestCase
         $document = new \DOMDocument;
         @$document->loadHTML('<?xml encoding="UTF-8">'.$page->html());
         $xpath = new \DOMXPath($document);
-        $back = $xpath->query('//div[@aria-label="Aksi koreksi cage"]/a')->item(0);
+        $back = $xpath->query('//div[@aria-label="Aksi koreksi cage"]//a')->item(0);
         $this->assertSame(InboundData::getUrl(), $back->getAttribute('href'));
         $this->assertSame('Kembali ke Daftar', trim($back->textContent));
-        $this->assertSame(0, $back->getElementsByTagName('svg')->length);
+        $this->assertSame(1, $back->getElementsByTagName('svg')->length);
+        $this->assertSame('Inbound · '.$cage->cage_id, $page->instance()->getHeading());
+        $this->assertSame(1, $xpath->query('//button[contains(@class,"wms-correction-menu-trigger")]')->length);
         foreach (['correctCage', 'deletePendingCage', 'releasePutaway'] as $name) {
             $action = $page->instance()->getAction($name);
             $this->assertFalse($action->isIconButton());
-            $this->assertNull($action->getIcon());
-            $this->assertNull($action->getTooltip());
+            $this->assertNotNull($action->getIcon());
         }
         $page->callAction('correctCage', data: ['lot_no' => 'LOT-FIXED', 'stock_status' => 'Hold', 'expiry_date' => null, 'reason' => 'Koreksi sesuai pemeriksaan barang'])
             ->assertHasNoActionErrors()->assertSet('data.lot_no', 'LOT-FIXED')->assertSet('data.stock_status', 'Hold')
@@ -517,7 +584,7 @@ class OperationalDataStructureTest extends TestCase
             ->assertSet('defaultAction', 'correctCage')->assertSee('wire:init="mountAction(', false)
             ->mountAction('correctCage')->assertActionMounted('correctCage')
             ->assertActionDataSet(['lot_no' => 'LOT-KOREKSI', 'stock_status' => 'Hold', 'expiry_date' => $cage->expiry_date->toDateString()]);
-        $this->assertTrue($page->instance()->getMountedAction()->isModalSlideOver());
+        $this->assertFalse($page->instance()->getMountedAction()->isModalSlideOver());
         $page->callMountedAction(['reason' => ''])->assertHasActionErrors(['reason' => 'required']);
         $this->assertSame('LOT-KOREKSI', $cage->fresh()->lot_no);
     }

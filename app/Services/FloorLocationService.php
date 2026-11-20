@@ -9,11 +9,68 @@ use App\Models\Location;
 use App\Models\Pick;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class FloorLocationService
 {
+    /** Availability snapshot for the picker; guards are checked again when selecting and saving. */
+    public function destinationAvailability(Collection $locations, ?Cage $cage): array
+    {
+        if ($locations->isEmpty()) {
+            return [];
+        }
+        $ids = $locations->pluck('id')->all();
+        $query = fn () => Location::whereIn('id', $ids);
+        $lanes = app(FloorLaneService::class);
+        $accessible = $lanes->accessibleQuery($query())->pluck('id')->flip();
+        $claims = $query()->whereHas('pendingInboundCages', fn ($query) => $query->whereNotNull('putaway_device_id'))->pluck('id')->flip();
+        $compatible = $cage ? $lanes->compatibleQuery($query(), $cage)->pluck('id')->flip() : null;
+        $frontClear = $cage ? $lanes->offlineFrontClearQuery($query(), $cage)->pluck('id')->flip() : null;
+        $backClear = $cage ? $lanes->pendingBackClearQuery($query(), $cage)->pluck('id')->flip() : null;
+        $zones = app(StorageZoneService::class);
+        $zoneAllowed = $cage ? $zones->compatibleQuery($query(), $cage, $zones->rules(true))->pluck('id')->flip() : null;
+
+        return $locations->mapWithKeys(function (Location $location) use ($cage, $accessible, $claims, $compatible, $frontClear, $backClear, $zoneAllowed): array {
+            $count = (int) $location->occupying_cages_count + (int) $location->pending_inbound_cages_count;
+            [$state, $reason] = match (true) {
+                $cage && $location->id === $cage->location_id => ['source', 'Lokasi asal cage.'],
+                $location->status === 'blocked' => ['blocked', 'Lokasi diblokir.'],
+                $location->isFull($count) => ['full', 'Kapasitas lokasi sudah penuh atau dipesan.'],
+                $claims->has($location->id) => ['unavailable', 'Lokasi sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.'],
+                ! $accessible->has($location->id) => ['unavailable', 'Akses belakang terhalang atau petak depan belum lengkap.'],
+                $frontClear && ! $frontClear->has($location->id) => ['unavailable', 'Petak depan sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.'],
+                $compatible && ! $compatible->has($location->id) => ['unavailable', 'Lajur sudah dipakai atau dipesan untuk customer/SKU lain.'],
+                $backClear && ! $backClear->has($location->id) => ['unavailable', 'Selesaikan peletakan petak belakang terlebih dahulu.'],
+                $zoneAllowed && ! $zoneAllowed->has($location->id) => ['unavailable', 'Kamar ini tidak sesuai zona penyimpanan barang.'],
+                default => ['available', null],
+            };
+            if ($state === 'available' && $cage) {
+                try {
+                    $location->assertCageWeight($cage, 'destinationId');
+                } catch (ValidationException $error) {
+                    $state = 'unavailable';
+                    $reason = $error->validator->errors()->first();
+                }
+            }
+
+            return [$location->id => compact('state', 'reason')];
+        })->all();
+    }
+
+    public function assertMoveDestination(Location $destination, Cage $cage): void
+    {
+        $destination->assertCageWeight($cage, 'destinationId');
+        app(FloorLaneService::class)->assertDestination($destination, $cage, 'destinationId', physical: true);
+        if ($destination->id === $cage->location_id || $destination->kolom === null || ! $destination->canReceive()) {
+            throw ValidationException::withMessages(['destinationId' => 'Tujuan harus sudah dipetakan, berbeda, dapat digunakan dan belum penuh.']);
+        }
+        if (! $destination->allowsCustomer((int) $cage->customer_id)) {
+            throw ValidationException::withMessages(['destinationId' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
+        }
+    }
+
     public function nextPosition(Location $location): int
     {
         if ($location->isRackSlot()) {
@@ -107,16 +164,10 @@ class FloorLocationService
             if ($cage->location_id !== $expectedLocationId || ! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)) {
                 throw ValidationException::withMessages(['cageId' => 'Lokasi/status cage berubah. Muat ulang dan pilih cage kembali.']);
             }
-            if ($to) {
-                $to->assertCageWeight($cage, 'destinationId');
-                app(FloorLaneService::class)->assertDestination($to, $cage, 'destinationId', physical: true);
-            }
-            if (! $to || $to->id === $cage->location_id || $to->kolom === null || ! $to->canReceive()) {
+            if (! $to) {
                 throw ValidationException::withMessages(['destinationId' => 'Tujuan harus sudah dipetakan, berbeda, dapat digunakan dan belum penuh.']);
             }
-            if (! $to->allowsCustomer((int) $cage->customer_id)) {
-                throw ValidationException::withMessages(['destinationId' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
-            }
+            $this->assertMoveDestination($to, $cage);
             $mixing = $to->mixingWarning($cage);
             $access = app(StackAccessibilityService::class);
             if (! $access->isAccessible($cage, $access->buildStacks(collect([$cage])))) {

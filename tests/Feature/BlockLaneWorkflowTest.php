@@ -30,6 +30,7 @@ use App\Services\PickOverrideService;
 use App\Services\StackAccessibilityService;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -293,6 +294,99 @@ class BlockLaneWorkflowTest extends TestCase
         $this->assertSame('B', $row['row']);
         $this->assertSame(9, $row['lane']);
         $this->assertSame(1, $row['depth']);
+    }
+
+    public function test_move_picker_renders_distinct_block_codes_and_preserves_legacy_rows(): void
+    {
+        $a = $this->location(1, 'A', 1);
+        $b = $this->location(1, 'B', 1);
+        $legacy = Location::create(['kode' => '5-03-01', 'chamber' => '5', 'baris' => '03', 'kolom' => 1, 'kapasitas' => 3, 'status' => 'normal']);
+        $page = Livewire::test(MoveCage::class)->assertSee('Blok A')->assertSee('Blok B')
+            ->assertSee('Baris 03')->assertDontSee('Baris 00');
+        $document = new \DOMDocument;
+        @$document->loadHTML($page->html());
+        $xpath = new \DOMXPath($document);
+        foreach ([$a->kode => $a->kode, $b->kode => $b->kode, $legacy->kode => '03-01'] as $code => $label) {
+            $buttons = $xpath->query('//button[@data-move-location="'.$code.'"]');
+            $this->assertSame(1, $buttons->length);
+            $this->assertSame($label, trim($buttons->item(0)->textContent));
+        }
+        $page->call('chooseDestination', $b->id)->assertSet('destinationId', $b->id)->assertSet('destinationRow', 'B');
+        $this->assertDatabaseCount('cage_location_movements', 0);
+    }
+
+    public function test_move_picker_disables_side_blocked_destination_and_rejects_it_before_confirmation(): void
+    {
+        $front = $this->location(1, 'B', 1);
+        $rear = $this->location(2, 'B', 1);
+        $blocker = $this->cage($front);
+        $source = $this->location(1, 'C', 1);
+        $cage = $this->cage($source);
+        $page = Livewire::test(MoveCage::class)->set('barcode', $cage->cage_id)->call('findCage');
+        $this->assertSame('unavailable', $page->get('destinationAvailability')[$rear->id]['state']);
+        $page->assertSee('Akses belakang terhalang');
+        $document = new \DOMDocument;
+        @$document->loadHTML($page->html());
+        $button = (new \DOMXPath($document))->query('//button[@data-move-location="'.$rear->kode.'"]')->item(0);
+        $this->assertTrue($button->hasAttribute('disabled'));
+        $this->assertStringContainsString('Akses belakang', $button->getAttribute('title'));
+        $page->call('chooseDestination', $rear->id)->assertHasErrors('destinationId')->assertSet('destinationId', null)->assertSet('reason', '');
+        $this->assertSame($source->id, $cage->fresh()->location_id);
+        $this->assertDatabaseCount('cage_location_movements', 0);
+        $this->assertDatabaseCount('stock_movements', 2);
+        $blocker->update(['location_id' => null, 'stack_position' => null, 'in_transit_at' => now()]);
+        $page->call('$refresh');
+        $this->assertSame('available', $page->get('destinationAvailability')[$rear->id]['state']);
+        $page->call('chooseDestination', $rear->id)->assertHasNoErrors()->assertSet('destinationId', $rear->id);
+    }
+
+    public function test_map_and_stack_access_both_respect_offline_claims_and_recover_when_claim_clears(): void
+    {
+        $front = $this->location(1, 'B', 1);
+        $rear = $this->location(2, 'B', 1);
+        $cage = $this->cage($rear);
+        $pending = $this->cage(null, ['planned_location_id' => $front->id, 'putaway_device_id' => (string) Str::uuid(), 'putaway_claim_token' => (string) Str::uuid()]);
+        $rows = collect(Livewire::test(RoomMap::class)->get('mapData'))->keyBy('id');
+        $this->assertFalse($rows[$rear->id]['side_accessible']);
+        $this->assertStringContainsString('offline', $rows[$rear->id]['access_message']);
+        $this->assertFalse($rows[$front->id]['side_accessible']);
+        $this->assertSame(0, $rows[$front->id]['count']);
+        $access = app(StackAccessibilityService::class);
+        $this->assertFalse($access->isAccessible($cage, $access->buildStacks(collect([$cage]))));
+        $pending->update(['putaway_device_id' => null, 'putaway_claim_token' => null]);
+        $fresh = collect(Livewire::test(RoomMap::class)->get('mapData'))->firstWhere('id', $rear->id);
+        $this->assertTrue($fresh['side_accessible']);
+        $this->assertNull($fresh['access_message']);
+        $this->assertTrue($access->isAccessible($cage, $access->buildStacks(collect([$cage]))));
+    }
+
+    public function test_move_search_query_count_stays_bounded_across_twenty_distinct_rear_locations(): void
+    {
+        $add = function (int $lane): void {
+            $this->location(1, 'J', $lane);
+            $this->cage($this->location(2, 'J', $lane));
+        };
+        $measure = function (): array {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $page = new MoveCage;
+            $page->barcode = 'L-';
+            $suggestions = $page->cageSuggestions();
+            $count = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return [$count, $suggestions];
+        };
+        $add(1);
+        [$single] = $measure();
+        foreach (range(2, 20) as $lane) {
+            $add($lane);
+        }
+        [$many, $suggestions] = $measure();
+        $this->assertCount(20, $suggestions);
+        $this->assertTrue(collect($suggestions)->every(fn ($row) => $row['selectable']));
+        $this->assertLessThanOrEqual($single + 2, $many);
+        $this->assertLessThanOrEqual(12, $many);
     }
 
     public function test_customer_assignment_cannot_conflict_with_occupied_or_reserved_peer(): void

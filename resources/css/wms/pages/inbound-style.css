@@ -1,0 +1,42 @@
+/* Inbound alignment with Style Format.md. Scoped after shared patterns. */
+body.wms-inbound-screen .fi-page > section { gap:var(--wms-space-6); padding-block:var(--wms-space-6); }
+body.wms-inbound-screen .fi-header.kent-page-heading .fi-header-heading { font:600 32px/40px var(--wms-font-heading); letter-spacing:-.02em; }
+body.wms-inbound-screen .fi-header-subheading { font:400 14px/20px var(--wms-font-body); color:var(--wms-muted); }
+body.wms-inbound-screen .kent-page-actions .fi-btn { min-height:44px; padding-inline:18px; border-radius:var(--wms-radius-control); font:500 14px/20px var(--wms-font-body); }
+body.wms-inbound-screen .fi-layout .fi-ta-ctn { border:1px solid var(--wms-line); border-radius:var(--wms-radius-control); box-shadow:none; }
+body.wms-inbound-screen .kent-status-tabs:has(.fi-tabs-item:first-child.fi-active) + .fi-ta .fi-ta-ctn { border-top-left-radius:0; }
+body.wms-inbound-screen .fi-layout .fi-ta-row:focus-within,
+body.wms-inbound-screen .fi-layout .fi-ta-row:focus-within .wms-data-id-cell { background:var(--wms-row-hover); }
+/* Keep headers centered; read descriptions from the left and quantities from the right. */
+body.wms-inbound-screen .fi-ta-cell .fi-ta-text,
+body.wms-inbound-screen .fi-ta-cell .fi-ta-col-wrp > :is(button,a,div) { text-align:start; }
+body.wms-inbound-screen :is(.fi-table-cell-gross-kg,.fi-table-cell-tare-kg,.fi-table-cell-net-kg,.fi-table-cell-cartons) .fi-ta-text { text-align:end; font-variant-numeric:tabular-nums; }
+body.wms-inbound-screen :is(.fi-table-cell-gross-kg,.fi-table-cell-tare-kg,.fi-table-cell-net-kg,.fi-table-cell-cartons) .fi-ta-text > .flex { justify-content:flex-end; }
+body.wms-inbound-screen .fi-ta-text-item-label.font-mono { font:600 var(--wms-table-text-size)/20px var(--wms-font-mono); }
+body.wms-inbound-screen :is(.fi-page,.fi-modal-window) .fi-badge { border-radius:7px; padding:2px var(--wms-space-2); font:500 12px/18px var(--wms-font-body); }
+body.wms-inbound-screen .kent-status-tabs .fi-badge,
+body.wms-inbound-screen .wms-sundries-count { border-radius:7px; background:var(--wms-selected); color:var(--wms-brand); font:500 13px/20px var(--wms-font-body); }
+body.wms-inbound-screen :is(.fi-page,.fi-modal-window) .fi-badge.fi-color-success { background:var(--wms-status-success-surface); color:var(--wms-status-success-ink); }
+body.wms-inbound-screen :is(.fi-page,.fi-modal-window) .fi-badge.fi-color-warning { background:var(--wms-status-warning-surface); color:var(--wms-status-warning-ink); }
+body.wms-inbound-screen :is(.fi-page,.fi-modal-window) .fi-badge.fi-color-danger { background:var(--wms-status-danger-surface); color:var(--wms-status-danger-ink); }
+body.wms-inbound-screen :is(.fi-page,.fi-modal-window) .fi-badge.fi-color-info { background:var(--wms-status-info-surface); color:var(--wms-status-info-ink); }
+body.wms-inbound-screen :is(.fi-page,.fi-modal-window) .fi-badge.fi-color-gray { background:var(--wms-status-gray-surface); color:var(--wms-status-gray-ink); }
+body.wms-inbound-screen :is(.wms-sundries-status,.wms-storage-plan-count,.wms-intake-step-condition,.wms-truck-details-optional,.wms-intake-location-capacity) { border-radius:7px; }
+body.wms-inbound-screen .wms-storage-plan-count { font:500 13px/20px var(--wms-font-body); }
+body.wms-inbound-screen .wms-inbound-data-filters :is(.fi-input-wrp,.wms-inbound-data-reset) { border-radius:var(--wms-form-radius); }
+body.wms-inbound-screen :is(.fi-page,.fi-modal-window) .fi-select-input { padding-inline-end:44px; background-position:right 14px center; }
+body.wms-inbound-screen .fi-layout .wms-intake-section > .fi-section-header { padding:var(--wms-space-3) var(--wms-space-4); }
+body.wms-inbound-screen .fi-layout .wms-intake-section > .fi-section-content-ctn > .fi-section-content { padding:var(--wms-space-4); }
+body.wms-inbound-screen .wms-sundries-form label { margin-bottom:6px; color:var(--wms-ink); font:500 var(--wms-form-label-size)/var(--wms-form-label-line-height) var(--wms-font-body); }
+body.wms-inbound-screen .wms-sundries-form :is(.fi-input,.fi-select-input) { min-height:var(--wms-form-input-height); height:var(--wms-form-input-height); font-size:var(--wms-form-input-size); line-height:var(--wms-form-input-line-height); }
+body.wms-inbound-screen .wms-sundries-fields { gap:var(--wms-form-column-gap); }
+body.wms-inbound-screen .wms-sundries .fi-btn { min-height:var(--wms-form-control-height); font:500 13px/20px var(--wms-font-body); }
+body.wms-inbound-screen .fi-modal .fi-modal-window { border-radius:var(--wms-radius-control); }
+body.wms-inbound-screen .fi-modal .fi-modal-window .fi-modal-heading { font:500 22px/30px var(--wms-font-heading); }
+body.wms-inbound-screen .fi-modal .fi-modal-window .fi-modal-description { font:400 14px/20px var(--wms-font-body); }
+body.wms-inbound-screen .fi-modal-slide-over-window .fi-section:not(.wms-inbound-drawer-summary) { border-radius:var(--wms-radius-md); background:var(--wms-panel); }
+body.wms-inbound-screen .fi-modal-slide-over-window .fi-section:not(.fi-collapsed):not(.wms-inbound-drawer-summary) > .fi-section-header { background:var(--wms-surface-muted); }
+body.wms-inbound-screen .fi-modal-slide-over-window .fi-modal-footer-actions > .fi-btn { font:500 13px/20px var(--wms-font-body); }
+body.wms-inbound-screen :is(.fi-page,.fi-modal-window) :is(button,a):focus-visible { outline:2px solid var(--wms-brand); outline-offset:2px; }
+
+body.wms-inbound-screen .wms-intake-truck-details .wms-truck-details-optional { font:400 12px/18px var(--wms-font-body); }

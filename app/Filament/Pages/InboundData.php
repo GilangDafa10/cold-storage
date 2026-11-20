@@ -7,9 +7,11 @@ use App\Filament\Resources\CageResource;
 use App\Filament\Support\OperationalDataTable;
 use App\Models\Cage;
 use App\Models\InboundOrder;
+use App\Models\OperationalDataRow;
 use Filament\Actions\Action;
 use Filament\Actions\StaticAction;
 use Filament\Pages\Page;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
@@ -86,7 +88,7 @@ class InboundData extends Page implements HasTable
                 'fitToWidth' => true,
             ]))
             ->modalFooterActions(fn (Cage $record): array => [
-                StaticAction::make('downloadLabel')->label('Download')->button()->color('gray')
+                StaticAction::make('downloadLabel')->label('Download')->button()->color('warning')
                     ->icon('heroicon-o-arrow-down-tray')->url($this->labelUrl($record, ['download' => 1]))
                     ->extraAttributes(['download' => '', 'spa-mode' => false, 'class' => 'wms-label-download'])
                     ->alpineClickHandler('$event.preventDefault(); Alpine.$data($el.closest(".fi-modal-window").querySelector(".wms-inbound-document-preview")).downloadLabel($el)'),
@@ -115,6 +117,21 @@ class InboundData extends Page implements HasTable
     public function table(Table $table): Table
     {
         $table = $this->operationalDataTable($table);
+        // Dispatch directly from the cell: avoid a table request and full table
+        // re-render just to forward the event to the authorized drawer component.
+        foreach ($table->getColumns() as $column) {
+            if ($column->getName() === 'documents') {
+                continue;
+            }
+            // These are scalar cells: skip TextColumn's list/copy/icon renderer,
+            // while retaining its formatting and the native status badges.
+            if ($column instanceof TextColumn && ! $column->isBadge()) {
+                $column->view('filament.tables.inbound-scalar-column');
+            }
+            $column->extraCellAttributes(fn (OperationalDataRow $record): array => [
+                'x-on:click.capture.stop.prevent' => "\$dispatch('open-record-drawer', { kind: '".($record->cage_id ? 'cage' : 'inbound')."', id: ".(int) ($record->cage_id ?: $record->order_id).' })',
+            ], merge: true);
+        }
         $filters = $table->getFilters();
         unset($filters['period']);
         $filters[] = OperationalDataTable::dateRangeFilter('inbound');

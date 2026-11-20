@@ -5,35 +5,25 @@
         @if(!$correctionCageId)
             <x-barcode-scan-input :presentation="true" />
         @endif
-        @if($this->incompleteSkuCages->isNotEmpty())
-            <section class="wms-outbound-notice" aria-label="SKU perlu dilengkapi" wire:poll.60s="refreshIncompleteSkus">
-                <strong>{{ $this->incompleteSkuCages->count() }} cage belum diketahui SKU-nya</strong>
-                <p>Lengkapi SKU dalam 24 jam sejak penerimaan dan sebelum dialokasikan ke outbound.</p>
-                @php($overdueSkus = $this->incompleteSkuCages->filter(fn ($cage) => $cage->skuCompletionOverdue())->count())
-                @if($overdueSkus)
-                    <p><strong>{{ $overdueSkus }} cage lewat 24 jam.</strong></p>
-                @endif
-                @foreach($this->incompleteSkuCages->take(10) as $unknownCage)
-                    <p>{{ $unknownCage->cage_id }} · {{ $unknownCage->customer?->nama }}
-                        @include('filament.partials.sku-completion-age', ['cage' => $unknownCage])
-                        <x-filament::button type="button" size="sm" color="gray" wire:click="mountAction('completeSku', {cage: {{ $unknownCage->id }}})">Lengkapi SKU</x-filament::button>
-                    </p>
-                @endforeach
-            </section>
-        @endif
-        @if($orderId)
-            <div class="wms-inbound-work-heading"><span>{{ $this->currentOrder?->no }}</span><x-filament::button color="gray" outlined wire:click="newReceipt">Penerimaan baru</x-filament::button></div>
-        @endif
         @if($this->correctionCage)
             @php($selectedCage = $this->correctionCage)
-            <section class="wms-inbound-correction" aria-label="Koreksi siklus cage">
-                <div><strong>{{ $selectedCage->cage_id }} · Siklus #{{ $selectedCage->id }}</strong><p>{{ $selectedCage->product?->kode }} · Lot {{ $selectedCage->lot_no }} · {{ $selectedCage->status->label() }} · {{ $selectedCage->stock_status }}</p></div>
-                <p>Form dan label menampilkan data penerimaan awal secara baca-saja. Gunakan Ubah untuk koreksi lot, kedaluwarsa, dan kondisi stok.</p>
+            <section class="wms-inbound-correction-summary" aria-label="Koreksi siklus cage">
+                <div class="wms-correction-identity">
+                    <div class="wms-correction-statuses">
+                        <x-filament::badge :color="match($selectedCage->status) { \App\CageStatus::PENDING => 'warning', \App\CageStatus::STORED => 'success', \App\CageStatus::OUT => 'gray', default => 'info' }">{{ $selectedCage->status->label() }}</x-filament::badge>
+                        <x-filament::badge :color="match($selectedCage->stock_status) { 'Hold' => 'warning', 'Damaged' => 'danger', default => 'success' }">{{ $selectedCage->stock_status }}</x-filament::badge>
+                        <x-filament::badge color="gray">Baca saja</x-filament::badge>
+                        @include('filament.inbound.field-info', [
+                            'infoId' => 'inbound-correction-info',
+                            'infoLabel' => 'Informasi siklus penerimaan',
+                            'message' => 'Siklus penerimaan #'.$selectedCage->id.'. Form dan label menampilkan penerimaan awal. Gunakan Ubah untuk koreksi lot, kedaluwarsa, atau kondisi stok.',
+                        ])
+                    </div>
+                    <p>{{ $selectedCage->product?->kode }} · {{ $selectedCage->lot_no }} <span>{{ $this->currentOrder?->customer?->nama }}</span></p>
+                </div>
                 <div class="wms-correction-actions" role="group" aria-label="Aksi koreksi cage">
                     {{ $this->correctCageAction }}
-                    {{ $this->releasePutawayAction }}
-                    {{ $this->deletePendingCageAction }}
-                    <x-filament::button tag="a" :href="\App\Filament\Pages\InboundData::getUrl()" color="gray" outlined wire:navigate>Kembali ke Daftar</x-filament::button>
+                    {{ $this->correctionActions() }}
                 </div>
             </section>
         @endif
@@ -49,12 +39,11 @@
         @endif
         <p data-scan-status role="alert" wire:ignore hidden></p>
         <p data-print-status role="status" wire:ignore></p>
-        @include('filament.order-sundries')
+        @include('filament.inbound.sundries')
         <form wire:submit="save" class="wms-inbound-work-form" novalidate>
             <div class="wms-intake-fields">{{ $this->form }}</div>
             @include('filament.inbound.label-preview')
         </form>
         <div wire:ignore data-label-frame></div>
     </inbound-work>
-    <x-filament-actions::modals />
 </x-filament-panels::page>

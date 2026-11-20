@@ -52,7 +52,9 @@
     @include('pdf.partials.browser-preview', ['labelPreview' => true, 'previewPaper' => $paper])
 </head>
 <body>
+    @unless($embeddedPreview ?? false)
     <div class="screen-controls"><button type="button" onclick="window.print()">Cetak {{ $copies }} label</button><p>100 × 150 mm · {{ $copies }} label per cage</p></div>
+    @endunless
     <main class="thermal-labels" id="inbound-intake-label">
         @for($copy = 1; $copy <= $copies; $copy++)
             <article class="thermal-label" data-label-copy="{{ $copy }}">

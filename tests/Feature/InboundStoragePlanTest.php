@@ -101,7 +101,7 @@ class InboundStoragePlanTest extends TestCase
         $this->assertSame($this->floor->id, $suggestions->suggest($this->preview($this->products[0]), 'rack')->id);
         $this->assertFalse($suggestions->availableLocations()->contains('id', $rack->id));
         $page = Livewire::test(InboundWork::class)->fillForm($this->data());
-        $page->assertDontSee('Pilihan penyimpanan')->assertSee('Penggunaan rak ditunda sementara.');
+        $page->assertDontSee('Pilihan penyimpanan')->assertSee('Saat ini penyimpanan menggunakan lantai.')->assertSeeHtml('id="inbound-location-info"');
         $this->assertNotContains($rack->id, array_column($page->instance()->locationData, 'id'));
         $page->call('chooseLocation', $rack->id)->assertHasErrors(['data.planned_location_id']);
         try {
@@ -271,8 +271,9 @@ class InboundStoragePlanTest extends TestCase
         $rack = $this->rack();
         $page = Livewire::test(InboundWork::class)->fillForm(['customer_id' => $this->customer->id,
             'product_id' => $this->products[1]->id, 'storage_plans' => $this->plans()])->call('suggestDestination')
-            ->assertSet('data.planned_location_id', null)->assertSee('Isi berat kotor untuk memeriksa batas beban rak.');
-        $page->set('data.gross_kg', 120)->assertSet('data.planned_location_id', $rack->id);
+            ->assertSet('data.planned_location_id', null)->assertSee('Isi berat kotor untuk mendapatkan saran lokasi rak.');
+        $page->set('data.gross_kg', 120)->assertSet('data.planned_location_id', $rack->id)
+            ->assertDontSee('Isi berat kotor untuk mendapatkan saran lokasi rak.');
         $keys = array_keys($page->get('data.storage_plans'));
         $page->set('data.storage_plans.'.$keys[1].'.storage_type', 'floor')->assertSet('data.planned_location_id', $this->floor->id);
         $this->assertDatabaseCount('cages', 0);

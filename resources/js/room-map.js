@@ -4,7 +4,8 @@ import { placeLabel, overlaps } from './room-map-labels';
 import { RoomMap2D } from './room-map-2d';
 import { searchMap } from './room-map-search';
 import { createCageGeometry, CAGE_STYLES } from './room-map-cage';
-import { PLAN, roomNumber, roomLabel, mapped, placeLocations, sameRoom, isBlockLocation, isRackLocation, locationLayout, roomMapLayout, visibleLayoutLocations, layoutLocations, roomBlueprint, locationGeometryLabel, cellKey } from './room-map-layout';
+import { watchRoomMapUpdates } from './room-map-sync';
+import { PLAN, displayRooms, roomArea, areaLocations, roomNumber, roomLabel, mapped, placeLocations, sameRoom, isBlockLocation, isRackLocation, locationLayout, roomMapLayout, visibleLayoutLocations, layoutLocations, roomBlueprint, locationGeometryLabel, cellKey } from './room-map-layout';
 
 const TONES = { empty: '#dce5ec', occupied: '#438566', full: '#d7a74d', blocked: '#b9565f' };
 const LEVEL_COLORS = ['#1674c8', '#c77510', '#8046c1', '#008a83', '#c43875', '#5465b6'];
@@ -17,8 +18,12 @@ class RoomMap extends HTMLElement {
         if (this.active) return;
         this.active = true;
         this.abort = new AbortController();
+        this.loading3d = false;
+        this.failed = false;
+        this.lastData = null;
         this.mode = window.matchMedia('(pointer: coarse), (max-width: 767px)').matches ? '2d' : '3d';
         this.selectedRoom = '';
+        this.area = 'main';
         this.layout = 'block';
         this.locations = [];
         this.pickables = [];
@@ -26,9 +31,10 @@ class RoomMap extends HTMLElement {
         const on = (el, event, fn) => el.addEventListener(event, fn, { signal: this.abort.signal });
         this.floorMap = new RoomMap2D(this.q('[data-grid]'), {onLocation:location => this.selectLocation(location), onRoom:room => this.chooseRoom(room), colors:ROOM_COLORS});
         this.source = this.parentElement.querySelector('[data-room-map-source]');
+        this.mapSync = watchRoomMapUpdates(this);
         this.readData();
         this.observer = new MutationObserver(() => this.readData());
-        this.observer.observe(this.source, { childList: true, characterData: true, subtree: true });
+        this.observer.observe(this.source, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-refreshed-at'] });
         const search = this.q('[data-map-search]'), input = this.q('[data-search-input]');
         on(input, 'input', () => this.updateSearch());
         on(input, 'focus', () => this.updateSearch());
@@ -49,6 +55,7 @@ class RoomMap extends HTMLElement {
         on(this.q('[data-room-select]'), 'change', e => this.chooseRoom(e.target.value));
         on(this.q('[data-layout-select]'), 'change', e => this.chooseLayout(e.target.value));
         for (const button of this.querySelectorAll('[data-mode]')) on(button, 'click', () => this.setMode(button.dataset.mode));
+        for (const button of this.querySelectorAll('[data-area]')) on(button, 'click', () => this.chooseArea(button.dataset.area));
         for (const button of this.querySelectorAll('[data-zoom]')) on(button, 'click', () => this.zoom(button.dataset.zoom === 'in' ? 1.25 : .8));
         on(this.q('[data-reset]'), 'click', () => this.reset());
         on(this.q('[data-all-rooms]'), 'click', () => this.chooseRoom(''));
@@ -68,7 +75,6 @@ class RoomMap extends HTMLElement {
             const cageId = Number(this.dataset.initialCage);
             if (cageId) this.selectCage(initial.cages?.some(cage => cage.id === cageId) ? cageId : null);
         }
-        this.load3d();
     }
 
     closeSearch() {
@@ -130,6 +136,7 @@ class RoomMap extends HTMLElement {
     disconnectedCallback() {
         this.active = false;
         this.abort?.abort();
+        this.mapSync?.dispose();
         this.floorMap?.dispose();
         this.observer?.disconnect();
         this.resizeObserver?.disconnect();
@@ -146,8 +153,9 @@ class RoomMap extends HTMLElement {
 
     readData() {
         const json = this.source.textContent.trim();
-        if (json === this.lastData) return;
-        try { this.locations = JSON.parse(json); } catch { this.status('Data peta belum tersedia. Muat ulang halaman.'); return; }
+        if (json === this.lastData) { this.mapSync?.sourceUpdated(); return; }
+        try { this.locations = JSON.parse(json); } catch { this.mapSync?.failed(); this.status('Data peta belum tersedia. Muat ulang halaman.'); return; }
+        this.mapSync?.sourceUpdated();
         this.lastData = json;
         this.updateOptions();
         this.updateViews();
@@ -160,14 +168,14 @@ class RoomMap extends HTMLElement {
         const select = this.q('[data-room-select]');
         const values = [...new Set(this.locations.map(l => l.room))].sort((a,b) => a.localeCompare(b, 'id', { numeric: true }));
         for (const room of PLAN) if (!values.some(value => roomNumber(value) === room.number)) values.push(`${room.number}K`);
-        select.replaceChildren(new Option('Semua Kamar', ''), ...values.map(value => new Option(`${roomLabel(value)}${this.locations.some(l => l.room === value) ? '' : ' · belum ada data'}`, value)));
+        select.replaceChildren(new Option(this.area === 'schematic' ? 'Semua area skematis' : 'Semua kamar utama', ''), ...values.map(value => new Option(`${roomLabel(value)}${this.locations.some(l => l.room === value) ? '' : ' · belum ada data'}`, value)));
         if (!values.includes(this.selectedRoom)) this.selectedRoom = '';
         this.q('[data-layout-picker]').hidden = !this.locations.some(location => locationLayout(location) === 'legacy');
         this.q('[data-layout-select]').value = this.layout;
         select.value = this.selectedRoom;
     }
 
-    roomLocations() { return this.locations.filter(l => !this.selectedRoom || sameRoom(l.room, this.selectedRoom)); }
+    roomLocations() { return this.selectedRoom ? this.locations.filter(l => sameRoom(l.room, this.selectedRoom)) : areaLocations(this.locations, this.area || 'main'); }
 
     visibleLocations() { return visibleLayoutLocations(this.roomLocations(), this.layout); }
 
@@ -182,13 +190,21 @@ class RoomMap extends HTMLElement {
         if (this.ready) this.buildScene(true, true);
     }
 
+    chooseArea(area) {
+        if (!['main', 'schematic'].includes(area) || this.area === area) return;
+        this.area = area;
+        this.chooseRoom('');
+    }
+
     chooseRoom(value, { layout } = {}) {
+        if (value) this.area = roomArea(value);
         this.selectedRoom = value;
         if (layout) this.layout = layout === 'legacy' ? 'legacy' : 'block';
         this.q('[data-layout-select]').value = this.layout;
-        this.q('[data-room-select]').value = value;
+        this.updateOptions();
         this.selectLocation(null);
         this.updateViews();
+        if (this.mode === '2d') this.viewNeedsFrame = true;
         if (this.ready) this.buildScene(true, true);
         this.updateBackButton();
     }
@@ -196,12 +212,16 @@ class RoomMap extends HTMLElement {
     updateBackButton() {
         this.q('[data-map-back]').hidden = this.mode !== '3d' || !this.selectedRoom;
         const label = this.locationFocused && (this.selected || this.focusedRow)
-            ? `Kembali ke ${roomLabel(this.selected?.room || this.selectedRoom)}` : 'Lihat Semua Kamar';
+            ? `Kembali ke ${roomLabel(this.selected?.room || this.selectedRoom)}` : this.area === 'schematic' ? 'Lihat Area Skematis' : 'Lihat Denah Utama';
         this.q('[data-map-back-label]').textContent = label;
         this.q('[data-map-back]').setAttribute('aria-label', label);
+        const overviewLabel = this.area === 'schematic' ? 'Lihat Area Skematis' : 'Lihat Denah Utama';
+        this.q('[data-all-rooms]').setAttribute('aria-label', overviewLabel);
+        this.q('[data-all-rooms]').title = overviewLabel;
     }
 
     updateViews() {
+        for (const button of this.querySelectorAll('[data-area]')) button.setAttribute('aria-pressed', String(button.dataset.area === this.area));
         const items = this.visibleLocations();
         const missing = items.filter(l => !mapped(l)).length;
         const legacy = this.layout === 'block' ? layoutLocations(this.roomLocations(), 'legacy').length : 0;
@@ -219,7 +239,9 @@ class RoomMap extends HTMLElement {
         const occupied = items.filter(l => l.count > 0).length;
         const total = this.q('[data-map-totals]');
         if (total) total.textContent = `${items.length} lokasi terdaftar · ${occupied} terisi`;
-        this.q('[data-layout-note]').textContent = this.rackView()
+        this.q('[data-layout-note]').textContent = this.area === 'schematic'
+            ? 'Area skematis · Kamar 7–8. Posisi dan ukuran belum mengacu pada denah fisik.'
+            : this.rackView()
             ? 'Posisi rak · kolom dan level mengikuti data lokasi. Jarak serta ukuran rak bersifat skematis.'
             : this.layout === 'block' ? 'Denah baru · blok dan rak mengikuti data lokasi. Petak garis putus-putus belum terdaftar. Ukuran rak bersifat skematis.'
             : 'Lokasi lama · posisi mengikuti baris dan kolom yang tersimpan.';
@@ -227,12 +249,14 @@ class RoomMap extends HTMLElement {
     }
 
     updateGrid() {
-        this.floorMap.update(this.locations,this.selectedRoom,this.selected?.id,this.layout);
+        this.floorMap.update(this.locations,this.selectedRoom,this.selected?.id,this.layout,this.area || 'main');
     }
 
     selectLocation(location, { focus = true } = {}) {
+        const focusedCage = !focus && this.q('[data-stack]').contains(document.activeElement)
+            ? Number(document.activeElement.dataset.cageId) : null;
         if (focus) this.focusedRow = null;
-        if (location && focus && this.mode === '3d' && !sameRoom(this.selectedRoom, location.room)) {
+        if (location && focus && (roomArea(location.room) !== this.area || (this.mode === '3d' && !sameRoom(this.selectedRoom, location.room)))) {
             this.chooseRoom(location.room, { layout: locationLayout(location) });
             this.selectLocation(location);
             return;
@@ -252,12 +276,17 @@ class RoomMap extends HTMLElement {
         if (location) {
             this.q('[data-detail-tone]').textContent = LABELS[location.tone]; this.q('[data-detail-tone]').dataset.tone = location.tone;
             this.q('[data-detail-count]').textContent = `${location.count} / ${location.capacity ?? '∞'} cage`;
-            this.q('[data-stack-heading]').replaceChildren(document.createTextNode(isRackLocation(location) ? `Isi posisi · Level rak ${location.rack_level}` : 'Urutan tumpukan cage'), ...(isRackLocation(location) ? [] : [node('span', 'Atas → bawah')]));
+            const unknownCount = (location.cages || []).filter(cage => !(cage.level > 0)).length;
+            this.q('[data-stack-heading]').replaceChildren(document.createTextNode(isRackLocation(location) ? `Isi posisi · Level rak ${location.rack_level}` : unknownCount ? 'Isi lokasi' : 'Urutan tumpukan cage'), ...(isRackLocation(location) ? [] : [node('span', unknownCount ? `${unknownCount} level belum tercatat` : 'Atas → bawah')]));
             const stack = this.q('[data-stack]'); stack.replaceChildren();
-            for (const level of [...location.levels].sort((a,b) => b-a)) {
-                const cage = location.cages?.find(cage => cage.level === level);
-                const levelLabel = isRackLocation(location) ? `Level rak ${location.rack_level}` : `Level ${level}`;
-                const tile = node(cage ? 'button' : 'div', levelLabel, 'wms-room-stack-tile'); tile.dataset.tone = location.tone; tile.style.setProperty('--level-color', levelColor(isRackLocation(location) ? location.rack_level : level));
+            const entries = [...location.levels].sort((a,b) => b-a).map(level => ({level,cage:location.cages?.find(cage => cage.level === level)}));
+            entries.push(...(location.cages || []).filter(cage => !(cage.level > 0)).map(cage => ({level:null,cage})));
+            let unknownNotice = false;
+            for (const {level,cage} of entries) {
+                const unknown = !(level > 0);
+                if (unknown && !unknownNotice) { stack.append(node('p', 'Urutan cage berikut belum dapat dipastikan.', 'wms-room-stack-unplaced')); unknownNotice = true; }
+                const levelLabel = unknown ? 'Level belum tercatat' : isRackLocation(location) ? `Level rak ${location.rack_level}` : `Level ${level}`;
+                const tile = node(cage ? 'button' : 'div', levelLabel, 'wms-room-stack-tile'); tile.dataset.tone = location.tone; tile.style.setProperty('--level-color', unknown ? 'var(--wms-muted)' : levelColor(isRackLocation(location) ? location.rack_level : level));
                 if (cage) {
                     tile.replaceChildren(node('strong', `${levelLabel} · ${cage.code || '—'}`), node('span', cage.customer || 'Customer belum tercatat'), node('span', `SKU ${cage.sku || '—'}`));
                     tile.type = 'button';
@@ -289,16 +318,20 @@ class RoomMap extends HTMLElement {
             this.render();
         }
         this.updateBackButton();
+        if (focusedCage !== null) {
+            const target = this.q(`[data-stack] [data-cage-id="${focusedCage}"]`) || this.q(`[data-stack] [data-cage-id="${this.selectedCageId}"]`) || this.q('[data-detail-title]');
+            if (target) { if (!target.matches('button') && !target.hasAttribute('tabindex')) target.tabIndex = -1; target.focus({preventScroll:true}); }
+        }
     }
 
     selectCage(cageId) {
         this.selectedCageId = this.selected?.cages?.some(cage => cage.id === cageId) ? cageId : null;
         for (const button of this.querySelectorAll('[data-cage-id]')) button.setAttribute('aria-pressed', String(Number(button.dataset.cageId) === this.selectedCageId));
         const cage = this.selected?.cages?.find(cage => cage.id === this.selectedCageId);
-        this.q('.wms-room-detail').style.setProperty('--level-color', levelColor(isRackLocation(this.selected || {}) ? this.selected.rack_level : cage?.level));
+        this.q('.wms-room-detail').style.setProperty('--level-color', cage && !(cage.level > 0) ? 'var(--wms-muted)' : levelColor(isRackLocation(this.selected || {}) ? this.selected.rack_level : cage?.level));
         this.q('[data-selected-cage]').hidden = !cage;
         this.q('[data-selected-cage-code]').textContent = cage?.code || '';
-        this.q('[data-selected-cage-meta]').textContent = cage ? `${isRackLocation(this.selected) ? `Level rak ${this.selected.rack_level}` : `Level ${cage.level || '—'}`}${cage.type ? ` · ${cage.type}` : ''}` : '';
+        this.q('[data-selected-cage-meta]').textContent = cage ? `${!(cage.level > 0) ? 'Level belum tercatat' : isRackLocation(this.selected) ? `Level rak ${this.selected.rack_level}` : `Level ${cage.level}`}${cage.type ? ` · ${cage.type}` : ''}` : '';
 
         const point = this.points?.find(point => point.location.id === this.selected?.id);
         if (this.ready && point) { this.showHighlight(point); this.render(); }
@@ -310,6 +343,8 @@ class RoomMap extends HTMLElement {
         this.highlight = null;
         this.highlightTween = null;
         this.highlightKey = null;
+        if (this.selectionLabel) this.selectionLabel.hidden = true;
+        if (this.selectionContour) this.selectionContour.hidden = true;
     }
 
     showHighlight(point, animate = true) {
@@ -329,21 +364,26 @@ class RoomMap extends HTMLElement {
                 const b = new T.Mesh(new T.BoxGeometry(.045,.08,.36),material);
                 b.position.set(x*.72,.06,z*.56); floor.add(b);
             }
-            const box = new T.BoxGeometry(1,1,1);
-            const outline = new T.LineSegments(new T.EdgesGeometry(box), new T.LineBasicMaterial({color:'#07965f',transparent:true,opacity:0,depthTest:false,depthWrite:false}));
-            box.dispose(); outline.name = 'selection-outline'; outline.renderOrder = 3;
-            this.highlight.add(floor,outline); this.scene.add(this.highlight);
+            this.highlight.add(floor); this.scene.add(this.highlight);
         }
-        const floor = this.highlight.getObjectByName('location-brackets'), outline = this.highlight.getObjectByName('selection-outline');
-        const height = cage ? size*.7*.96 : Math.max(.4,...point.location.levels.map(level => level*size*.7+.05));
-        const centerY = cage ? .3+(cage.level-1)*size*.7+size*.7*.92/2 : height/2+.3;
+        const floor = this.highlight.getObjectByName('location-brackets');
+        floor.visible = !cage;
         const destination = new T.Vector3(point.x,point.y || 0,point.z), floorScale = new T.Vector3(size,1,size);
-        const outlinePosition = new T.Vector3(0,centerY,0), outlineScale = new T.Vector3(size*(cage ? .9 : 1.04),height,size*(cage ? .9 : 1.04));
         this.highlight.userData = {cageId:cage?.id || null,level:cage?.level || null,locationId:point.location.id};
-        if (fresh) { this.highlight.position.copy(destination); floor.scale.copy(floorScale); outline.position.copy(outlinePosition); outline.scale.copy(outlineScale); }
+        const color = cage ? levelColor(isRackLocation(point.location) ? point.location.rack_level : cage.level) : '#078354';
+        this.createSelectionContour();
+        this.selectionFlood.setAttribute('flood-color', color);
+        if (!this.selectionLabel) {
+            this.selectionLabel = node('span', undefined, 'wms-room-cage-selection');
+            this.selectionLabel.setAttribute('role', 'status'); this.selectionLabel.setAttribute('aria-live', 'polite');
+            this.q('[data-stage]').append(this.selectionLabel);
+        }
+        this.selectionLabel.textContent = cage ? `L${isRackLocation(point.location) ? point.location.rack_level : cage.level} · ${cage.code || '—'}` : '';
+        this.selectionLabel.style.setProperty('--level-color', color);
+        this.selectionLabel.hidden = !cage || this.mode !== '3d';
+        if (fresh) { this.highlight.position.copy(destination); floor.scale.copy(floorScale); }
         this.highlightTween = {
             position:this.highlight.position.clone(),destination,floorStart:floor.scale.clone(),floorScale,
-            outlineStart:outline.position.clone(),outlinePosition,scaleStart:outline.scale.clone(),outlineScale,
             opacity:floor.children[0].material.opacity,start:performance.now(),duration:220,
         };
         if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.animateHighlight(1);
@@ -353,14 +393,78 @@ class RoomMap extends HTMLElement {
         const tween = this.highlightTween;
         if (!tween || !this.highlight) return;
         const ease = 1-Math.pow(1-progress,3);
-        const floor = this.highlight.getObjectByName('location-brackets'), outline = this.highlight.getObjectByName('selection-outline');
+        const floor = this.highlight.getObjectByName('location-brackets');
         this.highlight.position.lerpVectors(tween.position,tween.destination,ease);
         floor.scale.lerpVectors(tween.floorStart,tween.floorScale,ease);
-        outline.position.lerpVectors(tween.outlineStart,tween.outlinePosition,ease);
-        outline.scale.lerpVectors(tween.scaleStart,tween.outlineScale,ease);
         floor.children[0].material.opacity = tween.opacity+(1-tween.opacity)*ease;
-        outline.material.opacity = floor.children[0].material.opacity*.9;
         if (progress >= 1) this.highlightTween = null;
+    }
+
+    createSelectionContour() {
+        if (this.selectionContour) return;
+        const id = `room-cage-contour-${RoomMap.contourId = (RoomMap.contourId || 0) + 1}`;
+        this.selectionContour = node('div', undefined, 'wms-room-cage-contour');
+        this.selectionContour.setAttribute('aria-hidden', 'true');
+        // Union the pallet and load silhouettes before drawing one outside edge.
+        this.selectionContour.innerHTML = `<svg><defs><filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="2.5" result="expanded"/><feComposite in="expanded" in2="SourceAlpha" operator="out" result="edge"/><feFlood result="color"/><feComposite in="color" in2="edge" operator="in"/></filter></defs><path fill="currentColor" filter="url(#${id})"/></svg>`;
+        this.selectionSvg = this.selectionContour.querySelector('svg');
+        this.selectionFilter = this.selectionContour.querySelector('filter');
+        this.selectionFlood = this.selectionContour.querySelector('feFlood');
+        this.selectionPath = this.selectionContour.querySelector('path');
+        this.selectionContour.hidden = true;
+        this.q('[data-stage]').append(this.selectionContour);
+    }
+
+    selectedCageSilhouettes(rect) {
+        const T = this.THREE, shapes = [], cageId = this.highlight?.userData.cageId;
+        if (!cageId) return shapes;
+        for (const mesh of this.scene.children) {
+            if (!['cage-frame', 'cage-load'].includes(mesh.userData.kind)) continue;
+            const index = mesh.userData.cageIds.indexOf(cageId);
+            if (index < 0) continue;
+            if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+            const box = mesh.geometry.boundingBox, matrix = new T.Matrix4(), points = [];
+            mesh.getMatrixAt(index, matrix); matrix.premultiply(mesh.matrixWorld);
+            for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
+                const p = new T.Vector3(x, y, z).applyMatrix4(matrix).project(this.camera);
+                if (p.z < -1 || p.z > 1) continue;
+                points.push({x:(p.x + 1) * rect.width / 2, y:(1 - p.y) * rect.height / 2});
+            }
+            points.sort((a, b) => a.x - b.x || a.y - b.y);
+            const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            const half = ordered => {
+                const hull = [];
+                for (const p of ordered) {
+                    while (hull.length > 1 && cross(hull.at(-2), hull.at(-1), p) <= 0) hull.pop();
+                    hull.push(p);
+                }
+                return hull.slice(0, -1);
+            };
+            const hull = [...half(points), ...half([...points].reverse())];
+            if (hull.length > 2) shapes.push(hull);
+        }
+        return shapes;
+    }
+
+    positionSelectionLabel() {
+        if (!this.selectionContour || !this.selectionLabel) return;
+        const active = this.mode === '3d' && !!this.highlight?.userData.cageId;
+        this.selectionContour.hidden = !active; this.selectionLabel.hidden = !active;
+        if (!active) return;
+        const rect = this.q('[data-canvas]').getBoundingClientRect(), shapes = this.selectedCageSilhouettes(rect);
+        if (!shapes.length) { this.selectionContour.hidden = true; this.selectionLabel.hidden = true; return; }
+        this.selectionSvg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
+        this.selectionFilter.setAttribute('width', rect.width); this.selectionFilter.setAttribute('height', rect.height);
+        this.selectionPath.setAttribute('d', shapes.map(hull => `M${hull.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join('L')}Z`).join(''));
+        const points = shapes.flat(), left = Math.min(...points.map(p => p.x)), right = Math.max(...points.map(p => p.x));
+        const bottom = Math.max(...points.map(p => p.y)), top = Math.min(...points.map(p => p.y));
+        this.selectionBounds = {left, right, top, bottom};
+        const y = bottom + 8, x = (left + right) / 2;
+        // Keep the label below the object; never clamp it back over the load.
+        this.selectionLabel.hidden = right < 0 || left > rect.width || y < 0 || y + this.selectionLabel.offsetHeight > rect.height - 8;
+        if (this.selectionLabel.hidden) return;
+        this.selectionLabel.style.left = `${Math.max(8, Math.min(rect.width - this.selectionLabel.offsetWidth - 8, x - this.selectionLabel.offsetWidth / 2))}px`;
+        this.selectionLabel.style.top = `${y}px`;
     }
 
     focusLocation(point) {
@@ -379,9 +483,12 @@ class RoomMap extends HTMLElement {
     status(text = '') { this.q('[data-status]').textContent = text; this.q('[data-status]').hidden = !text; }
 
     async load3d() {
+        if (this.ready || this.loading3d || this.failed) return;
+        this.loading3d = true;
+        const lifecycle = this.abort;
         try {
             const [T, { OrbitControls }, { RoundedBoxGeometry }, { mergeGeometries }] = await Promise.all([import('three'), import('three/addons/controls/OrbitControls.js'), import('three/addons/geometries/RoundedBoxGeometry.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
-            if (!this.active) return;
+            if (!this.active || this.abort !== lifecycle) return;
             this.THREE = T;
             this.RoundedBoxGeometry = RoundedBoxGeometry;
             this.mergeGeometries = mergeGeometries;
@@ -398,7 +505,7 @@ class RoomMap extends HTMLElement {
             this.controls.minAzimuthAngle = -Math.PI / 2;
             this.controls.maxAzimuthAngle = Math.PI / 2;
             this.controls.maxPolarAngle = Math.PI * .47;
-            this.controls.minDistance = 8; this.controls.maxDistance = 420;
+            this.controls.minDistance = 2; this.controls.maxDistance = 420;
             this.controls.mouseButtons = { LEFT: T.MOUSE.PAN, MIDDLE: T.MOUSE.DOLLY, RIGHT: T.MOUSE.ROTATE };
             this.controls.touches = { ONE: T.TOUCH.PAN, TWO: T.TOUCH.DOLLY_PAN };
             this.controls.screenSpacePanning = true;
@@ -428,17 +535,21 @@ class RoomMap extends HTMLElement {
             this.ready = true;
             this.resizeObserver = new ResizeObserver(() => this.resize());
             this.resizeObserver.observe(this.q('[data-stage]'));
-            this.buildScene(true); this.resize(); this.status();
+            this.buildScene(true); this.resize(); if (this.mode === '3d') this.status();
         } catch (error) {
-            if (!this.active) return;
+            if (!this.active || this.abort !== lifecycle) return;
             this.failed = true;
             this.controls?.dispose(); this.clearScene(); this.renderer?.dispose(); this.renderer = null; this.ready=false;
             this.setMode('2d'); this.status('Perangkat ini belum mendukung 3D. Peta 2D dan detail lokasi tetap tersedia.');
+        } finally {
+            if (this.abort === lifecycle) this.loading3d = false;
         }
     }
 
     clearScene() {
         this.cageFrames = [];
+        if (this.selectionLabel) this.selectionLabel.hidden = true;
+        if (this.selectionContour) this.selectionContour.hidden = true;
         this.highlight = null;
         this.highlightTween = null;
         this.highlightKey = null;
@@ -459,14 +570,14 @@ class RoomMap extends HTMLElement {
             const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false}));sprite.position.set(x,y,z);sprite.scale.set(width,width*canvas.height/512,1);sprite.renderOrder=2;this.scene.add(sprite);
         };
         let rooms;
-        if(this.selectedRoom){const physical=PLAN.find(r=>r.number===roomNumber(this.selectedRoom));rooms=[{...(physical||{x:0,z:0,width:36,depth:28}),key:this.selectedRoom}];}
-        else rooms=PLAN.map(r=>({...r,key:this.locations.find(l=>roomNumber(l.room)===r.number)?.room||`${r.number}K`}));
+        if(this.selectedRoom){const physical=displayRooms(this.locations).find(r=>r.number===roomNumber(this.selectedRoom));rooms=[{...(physical||{x:0,z:0,width:36,depth:28}),key:this.selectedRoom}];}
+        else rooms=displayRooms(this.locations,this.area || 'main').map(r=>({...r,key:this.locations.find(l=>roomNumber(l.room)===r.number)?.room||`${r.number}K`}));
         if (this.selectedRoom) {
             const room = rooms[0], extent = Math.max(room.width,room.depth)*.85;
             sun.target.position.set(room.x,0,room.z);sun.position.set(room.x-30,100,room.z+60);
             Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});this.scene.add(sun.target);
         }
-        if(!this.selectedRoom){
+        if(!this.selectedRoom && this.area !== 'schematic'){
             box(0,-.7,7,141,1,76,'#d6e1ec'); box(0,-.1,15,48,.3,12,'#eff3f7');
             for(const x of [-16,16]){box(x,.05,3,16,.5,12,'#f8e4b9');label('Ante Room',x,1,3,12,'#a07735');}
             box(0,.05,3,16,.5,12,'#f7edcc');label('Loading Dock',0,1,15,19,'#3f6783');
@@ -586,6 +697,7 @@ class RoomMap extends HTMLElement {
             this.roomBounds=focus;
         }
         this.createMapLabels();
+        if (resetView && this.mode === '2d') this.viewNeedsFrame = true;
         if(resetView)this.reset(animate);else this.render();
         if(this.selected)this.selectLocation(this.selected,{focus:false});
     }
@@ -748,6 +860,10 @@ class RoomMap extends HTMLElement {
             return;
         }
         const occupied = this.projectedCages(rect);
+        if (this.selectionLabel && !this.selectionLabel.hidden) {
+            const label = this.selectionLabel.getBoundingClientRect();
+            occupied.push({left:label.left-rect.left,right:label.right-rect.left,top:label.top-rect.top,bottom:label.bottom-rect.top});
+        }
         for (const overlay of [this.q('[data-gesture]'), this.q('[data-map-back]')]) {
             if (!overlay.hidden) {const r=overlay.getBoundingClientRect();occupied.push({left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top});}
         }
@@ -824,12 +940,18 @@ class RoomMap extends HTMLElement {
     setMode(mode) {
         if (mode === '3d' && this.failed) return;
         this.mode=mode;
+        if (mode === '3d' && !this.ready) { this.status('Memuat peta 3D…'); this.load3d(); }
+        else if (mode === '2d' && !this.failed) this.status();
         this.q('[data-canvas]').hidden=mode!=='3d';this.q('[data-grid]').hidden=mode!=='2d';
         this.q('[data-stage]').classList.toggle('is-2d',mode==='2d');
         this.q('[data-gesture]').hidden=false;
         if(mode==='2d')this.floorMap.paintView();
         this.q('[data-map-labels]').hidden=mode!=='3d';
         this.q('[data-row-labels]').hidden=mode!=='3d';
+        if (mode !== '3d') {
+            if (this.selectionLabel) this.selectionLabel.hidden = true;
+            if (this.selectionContour) this.selectionContour.hidden = true;
+        }
         this.q('[data-tone-note]').textContent=mode==='2d' ? 'Warna lantai membedakan kamar, sama seperti 3D. Titik warna menunjukkan status lokasi; bar hijau menunjukkan kapasitas terpakai.' : 'Warna lantai membedakan kamar; warna petak menunjukkan status lokasi.';
         this.q('[data-gesture-3d]').hidden=mode!=='3d';this.q('[data-gesture-2d]').hidden=mode!=='2d';
         for (const note of this.querySelectorAll('[data-3d-note]')) note.hidden=mode!=='3d';
@@ -837,7 +959,10 @@ class RoomMap extends HTMLElement {
         if (mode==='2d') this.q('[data-label-help]').textContent='Klik petak terdaftar untuk melihat detail. Angka kecil menandai nomor petak acuan.';
         for (const b of this.querySelectorAll('[data-mode]')) {b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=b.dataset.mode==='3d'&&this.failed;}
         for (const b of this.querySelectorAll('[data-zoom],[data-reset]')) b.disabled=false;
-        if (mode==='3d') this.resize();
+        if (mode==='3d') {
+            this.resize();
+            if (this.viewNeedsFrame && this.ready) { this.viewNeedsFrame = false; this.reset(); }
+        }
         this.updateBackButton();
     }
 
@@ -854,7 +979,7 @@ class RoomMap extends HTMLElement {
             }
             const moving=this.controls.update();
             if(this.highlightTween)this.animateHighlight(Math.min(1,(performance.now()-this.highlightTween.start)/this.highlightTween.duration));
-            this.renderer.render(this.scene,this.camera);this.positionMapLabels();
+            this.renderer.render(this.scene,this.camera);this.positionSelectionLabel();this.positionMapLabels();
             if(moving||this.cameraTween||this.highlightTween)this.render();
         });
     }

@@ -13,6 +13,45 @@ const room = number => ({ ...PLAN.find(room => room.number === number), key: Str
 const location = (block, lane, depth, extra = {}) => ({ id: 1, room: '5', block, lane, depth, position_number: (lane - 1) * 2 + depth, ...extra });
 const rack = (column, level, extra = {}) => ({ id: column * 10 + level, room: '3', row: 0, column, rack_code: 'A', rack_column: column, rack_level: level, ...extra });
 
+test('rooms 7–8 remain separate schematic areas and draw only valid registered positions', () => {
+    const locations = [location('A', 1, 1, { room: '7' }), location('A', 1, 2, { room: '7', id: 2 }),
+        location('A', 2, 1, { room: '7', id: 3 }), location('A', 1, 1, { room: '8', id: 4 })];
+    assert.deepEqual(layout.displayRooms([]), PLAN);
+    assert.equal(PLAN.length, 6);
+    assert.equal(layout.displayRooms(locations).length, 8);
+    assert.equal(layout.displayRooms(locations.slice(0, 3)).length, 7);
+    assert.deepEqual(layout.displayRooms(locations, 'main'), PLAN);
+    assert.deepEqual(layout.displayRooms(locations, 'schematic').map(room => room.number), [7, 8]);
+    assert.deepEqual(layout.displayRooms([], 'schematic').map(room => room.number), [7, 8]);
+    assert.equal(layout.roomArea('7K'), 'schematic');
+    assert.equal(layout.roomArea('8'), 'schematic');
+    assert.equal(layout.roomArea('A'), 'main');
+    assert.equal(layout.areaLocations([...locations, location('B', 1, 1)], 'main').length, 1);
+    assert.equal(layout.areaLocations([...locations, location('B', 1, 1)], 'schematic').length, 4);
+    assert.equal(layout.roomLabel('7'), 'Kamar 7 · Skematis');
+    assert.equal(layout.roomLabel('8K'), 'Kamar 8 · Skematis');
+    assert.equal(sameRoom('7', '7K'), true);
+    assert.equal(sameRoom('7', '8'), false);
+    for (const number of [7, 8]) {
+        assert.equal(blockPlan(String(number)), null, 'No invented architectural blueprint.');
+        const area = { ...layout.displayRooms(locations).find(item => item.number === number), key: String(number) };
+        assert.ok(PLAN.every(item => area.z - area.depth / 2 > item.z + item.depth / 2));
+        assert.equal(roomBlueprint(area), null);
+        const items = locations.filter(item => item.room === String(number));
+        const points = placeLocations(items, area, 'block');
+        assert.equal(points.length, items.length);
+        assert.equal(new Set(points.map(item => `${item.x}:${item.z}`)).size, items.length);
+        assert.ok(points.every(point => Number.isFinite(point.x) && Number.isFinite(point.z)));
+        const changed = placeLocations(items.map(item => ({ ...item, code: 'NEW-TEXT', count: 9 })), area, 'block');
+        assert.deepEqual(changed.map(({ x, z }) => [x, z]), points.map(({ x, z }) => [x, z]));
+    }
+    assert.ok(locations.every(mapped));
+    for (const extra of [{ lane: 0 }, { lane: 51 }, { depth: 0 }, { depth: 3 }, { lane: 50, depth: 2 }, { position_number: 22 }, { block: '?' }, { block: 'I' }, { block: 'O' }]) {
+        assert.equal(mapped({ ...locations[0], ...extra }), false);
+    }
+    assert.equal(blockPlan('3'), null, 'Room 3 still awaits the vendor.');
+});
+
 test('rack rooms select rack geometry while search can still select legacy locations', () => {
     const slots = [rack(1, 1), rack(1, 2), rack(2, 1), rack(2, 2)];
     const legacy = { id: 90, room: '3', row: 1, column: 1 };
@@ -58,11 +97,18 @@ test('3D scene keeps upper pallets, empty shelf hit targets and selection at the
     const source = readFileSync(new URL('../../resources/js/room-map.js', import.meta.url), 'utf8').replace(/^import .*;$/gm, '');
     vm.runInNewContext(source, { ...layout, createCageGeometry, CAGE_STYLES, ROOM_COLORS: {}, HTMLElement: class {},
         customElements: { get() {}, define: (_, component) => RoomMap = component },
-        document: { createElement: () => ({ getContext: () => paint }) },
+        document: { createElement: () => ({ getContext: () => paint, setAttribute() {}, style: { setProperty() {} } }) },
         performance, window: { matchMedia: () => ({ matches: true }) } });
     const map = new RoomMap();
     Object.assign(map, { THREE, RoundedBoxGeometry, mergeGeometries, scene: new THREE.Scene(), selectedRoom: '3', layout: 'block',
-        renderer: { capabilities: { getMaxAnisotropy: () => 1 } }, render() {}, createMapLabels() {},
+        renderer: { capabilities: { getMaxAnisotropy: () => 1 } }, render() {}, createMapLabels() {}, q: () => ({ append() {} }),
+        createSelectionContour() {
+            this.selectionContour ??= { hidden: true, setAttribute() {} };
+            this.selectionSvg ??= { setAttribute() {} };
+            this.selectionFlood ??= { setAttribute: (_, color) => { this.contourColor = color; } };
+            this.selectionFilter ??= { setAttribute() {} };
+            this.selectionPath ??= { setAttribute: (_, path) => { this.contourPath = path; } };
+        },
         locations: [rack(1, 1), rack(1, 2), rack(2, 1), rack(2, 2)].map((slot, index) => ({ ...slot,
             tone: index < 2 ? 'full' : 'empty', levels: index < 2 ? [1] : [], cages: index < 2 ? [{ id: index + 1, level: 1, shape: 'plastic' }] : [] })) });
     map.buildScene(false);
@@ -77,6 +123,34 @@ test('3D scene keeps upper pallets, empty shelf hit targets and selection at the
     map.selectedCageId = 2;
     map.showHighlight(map.points[1], false);
     assert.equal(map.highlight.position.y, map.points[1].y);
+    const cageMeshes = map.scene.children.filter(mesh => ['cage-frame', 'cage-load'].includes(mesh.userData.kind));
+    assert.ok(cageMeshes.every(mesh => mesh.material.opacity === 1 && !mesh.material.transparent && mesh.material.depthWrite));
+    assert.equal(map.contourColor, '#c77510');
+    assert.equal(map.highlight.getObjectByName('selection-outline'), undefined);
+    assert.equal(map.highlight.getObjectByName('location-brackets').visible, false);
+    map.camera = new THREE.PerspectiveCamera(38, 800 / 600, .1, 2000);
+    const selectedPoint = map.points[1];
+    map.camera.position.set(selectedPoint.x + 6, selectedPoint.y + 8, selectedPoint.z + 12);
+    map.camera.lookAt(selectedPoint.x, selectedPoint.y + .6, selectedPoint.z);
+    map.camera.updateMatrixWorld(); map.scene.updateMatrixWorld(true);
+    const silhouettes = map.selectedCageSilhouettes({ width: 800, height: 600 });
+    assert.equal(silhouettes.length, 2, 'The contour follows the pallet and load separately before union.');
+    assert.ok(silhouettes.every(hull => hull.length >= 3 && hull.length <= 6 && hull.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))));
+    map.q = () => ({ getBoundingClientRect: () => ({ width: 800, height: 600 }) });
+    map.mode = '3d'; map.selectionLabel.offsetWidth = 120; map.selectionLabel.offsetHeight = 28;
+    map.positionSelectionLabel();
+    assert.equal(map.selectionLabel.hidden, false);
+    assert.ok(parseFloat(map.selectionLabel.style.top) > map.selectionBounds.bottom);
+    assert.equal((map.contourPath.match(/M/g) || []).length, 2);
+    assert.equal(map.highlight.getObjectByName('selected-cage-copy'), undefined);
+    assert.equal(map.highlight.getObjectByName('selection-tint'), undefined);
+    let disposed = false;
+    frames.geometry.addEventListener('dispose', () => { disposed = true; });
+    map.clearHighlight();
+    assert.equal(disposed, false, 'Clearing the selection must preserve shared cage geometry.');
+    assert.ok(cageMeshes.every(mesh => mesh.material.opacity === 1 && !mesh.material.transparent && mesh.material.depthWrite));
+    assert.equal(map.selectionLabel.hidden, true);
+    assert.equal(map.selectionContour.hidden, true);
     map.selectedRoom = '';
     map.locations.push(location('B', 9, 1, { id: 91, tone: 'empty', levels: [], cages: [] }),
         { id: 92, room: '3', row: 1, column: 1, tone: 'empty', levels: [], cages: [] });

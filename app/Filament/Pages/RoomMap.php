@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Resources\CageResource;
 use App\Models\Cage;
 use App\Models\Location;
+use App\Services\FloorLaneService;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
@@ -74,6 +75,7 @@ class RoomMap extends Page
     {
         return Location::query()->when($this->room !== '', fn ($q) => $q->where('chamber', $this->room))
             ->with('assignedCustomer')->withCount('occupyingCages')
+            ->withExists(['pendingInboundCages as has_offline_putaway' => fn ($query) => $query->whereNotNull('putaway_device_id')])
             ->with(['occupyingCages' => fn ($q) => $q->select('id', 'location_id', 'stack_position', 'cage_asset_id', 'customer_id', 'product_id')
                 ->with(['cageAsset.palletType:id,nama', 'customer:id,nama', 'product:id,kode,deskripsi'])])
             ->naturalOrder()->get();
@@ -88,9 +90,12 @@ class RoomMap extends Page
             $front = $location->usesBlockLayout()
                 ? $lanes->get($location->chamber.'|'.$location->block.'|'.$location->lane, collect())->filter(fn ($cell) => $cell->depth < $location->depth)
                 : collect();
-            $blockers = $front->filter(fn ($cell) => $cell->occupying_cages_count > 0)->pluck('kode')->values()->all();
-            $missingFront = $location->usesBlockLayout() && $front->count() !== $location->depth - 1;
-            $sideAccessible = ! $missingFront && $blockers === [];
+            $laneService = app(FloorLaneService::class);
+            $access = $laneService->sideAccessState($location, $front, fn ($cell) => $cell->occupying_cages_count > 0);
+            if ($laneService->hasOfflineClaim($location)) {
+                $access['accessible'] = false;
+                $access['message'] = trim(($access['message'] ?? '').' Lokasi sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.');
+            }
 
             return [
                 'id' => $location->id,
@@ -103,10 +108,9 @@ class RoomMap extends Page
                 'position_number' => $location->position_number,
                 'rack_code' => $location->rack_code, 'rack_column' => $location->rack_column,
                 'rack_level' => $location->rack_level, 'max_weight_kg' => $location->max_weight_kg,
-                'side_accessible' => $sideAccessible,
-                'side_blockers' => $blockers,
-                'access_message' => $missingFront ? 'Petak depan belum terdaftar. Akses belakang belum dapat dipastikan.'
-                    : ($blockers ? 'Akses terhalang petak '.implode(', ', $blockers).'. Kosongkan petak depan terlebih dahulu.' : null),
+                'side_accessible' => $access['accessible'],
+                'side_blockers' => $access['blockers'],
+                'access_message' => $access['message'],
                 'column' => (int) $location->kolom,
                 'count' => $location->occupying_cages_count,
                 'capacity' => $location->kapasitas,
@@ -117,7 +121,7 @@ class RoomMap extends Page
                 'levels' => $location->occupyingCages->pluck('stack_position')->filter(fn ($level) => $level > 0)->map(fn ($level) => (int) $level)->values()->all(),
                 'cages' => $location->occupyingCages->map(fn ($cage): array => [
                     'id' => $cage->id,
-                    'level' => (int) $cage->stack_position,
+                    'level' => $cage->stack_position > 0 ? (int) $cage->stack_position : null,
                     'code' => $cage->cageAsset?->kode,
                     'customer' => $cage->customer?->nama,
                     'sku' => $cage->product?->kode,

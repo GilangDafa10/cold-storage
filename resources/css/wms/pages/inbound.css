@@ -49,7 +49,7 @@ body .fi-layout :is(.wms-data-id-heading,.wms-data-id-cell) {
 }
 body .fi-layout .wms-data-id-heading { z-index:2; background:var(--wms-selected); }
 body .fi-layout .wms-data-id-cell { z-index:1; background:var(--wms-panel); }
-body .fi-layout .fi-ta-row:hover .wms-data-id-cell { background:var(--wms-surface-muted); }
+body .fi-layout .fi-ta-row:hover .wms-data-id-cell { background:var(--wms-row-hover); }
 .wms-inbound-correction { display:grid; gap:16px; padding:24px; background:var(--wms-panel); border:1px solid var(--wms-line); border-radius:var(--wms-radius-panel); }
 .wms-inbound-correction .wms-correction-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
 body .wms-correction-actions .fi-btn { --wms-correction-button-bg:var(--wms-brand); --wms-correction-button-hover:color-mix(in srgb,var(--wms-brand) 86%,white); background:var(--wms-correction-button-bg); cursor:pointer; }

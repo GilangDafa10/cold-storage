@@ -142,6 +142,19 @@ class CageResourceTest extends TestCase
         ]));
     }
 
+    public function test_full_page_picked_cage_explains_released_capacity_and_historical_location(): void
+    {
+        $this->withoutVite();
+        $this->actingAs(User::factory()->supervisor()->create());
+        $location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 3]);
+        $cage = $this->makeCage(['status' => CageStatus::PICKED, 'location_id' => $location->id, 'stack_position' => 1]);
+        $this->get(CageResource::getUrl('view', ['record' => $cage, 'fullPage' => 1]))
+            ->assertOk()->assertSee('wms-warehouse-cage-detail', false)
+            ->assertSee('Posisi penyimpanan sudah dibebaskan')->assertSee('riwayat')
+            ->assertDontSee('Cage masih menempati lokasi');
+        $this->assertSame(0, $cage->location->occupyingCages()->count());
+    }
+
     public function test_warehouse_list_separates_active_stock_and_history_without_merging_reused_asset_cycles(): void
     {
         $this->actingAs(User::factory()->admin()->create());
@@ -228,6 +241,15 @@ class CageResourceTest extends TestCase
             ->assertSeeHtml('srcdoc=')
             ->assertSee(route('inbound-cages.label', $cage), false)
             ->assertSee('Unduh PDF')->assertSee('Cetak');
+        $document = new \DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$page->html());
+        $frame = $document->getElementsByTagName('iframe')->item(0);
+        $this->assertNotNull($frame);
+        $labelHtml = $frame->getAttribute('srcdoc');
+        $this->assertStringNotContainsString('<button', $labelHtml);
+        $this->assertStringContainsString('name="preview-width"', $labelHtml);
+        $this->assertSame($cage->cageAsset->inboundLabelCopies(), substr_count($labelHtml, 'data-label-copy='));
+        $this->get(route('inbound-cages.label', $cage))->assertOk()->assertSee('onclick="window.print()"', false);
         $this->assertNull($page->instance()->getMountedTableAction()->getUrl());
         $this->assertTrue($page->instance()->getMountedTableAction()->isModalSlideOver());
         $this->assertSame(10, $cage->fresh()->jumlah_dus_sisa);

@@ -107,6 +107,12 @@ class Cage extends Model
 
     protected $attributes = ['label_revision' => 1];
 
+    public function scopeAwaitingPlacement(Builder $query): void
+    {
+        $query->where(fn (Builder $cages) => $cages->where('status', CageStatus::PENDING)
+            ->orWhere(fn (Builder $returns) => $returns->where('status', CageStatus::PARTIAL)->whereNotNull('return_pending_at')));
+    }
+
     public function scopeAwaitingSkuCompletion(Builder $query): void
     {
         $query->whereHas('product', fn (Builder $products) => $products->where('is_temporary', true))

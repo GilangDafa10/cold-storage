@@ -7,6 +7,14 @@ class InboundWork extends HTMLElement {
         this.active=true; this.abort=new AbortController(); this.pendingScan=null; this.pendingSubmit=null;
         this.printer=createLabelPrinter(this, {eventName:'inbound-label-requested', onFinish:()=>this.focusCage()});
         const owns = event => !event.detail?.componentId || event.detail.componentId === this.dataset.componentId;
+        window.addEventListener('inbound-receipt-reset', event => {
+            if(owns(event))this.querySelectorAll('.wms-intake-foldable').forEach(section=>section.dispatchEvent(new CustomEvent('expand')));
+        }, {signal:this.abort.signal});
+        if(typeof MutationObserver!=='undefined') {
+            this.validationObserver=new MutationObserver(()=>this.revealValidationErrors());
+            this.validationObserver.observe(this,{childList:true,subtree:true});
+            this.revealValidationErrors();
+        }
         window.addEventListener('inbound-focus-cage', event => {if(owns(event))this.focusCage();}, {signal:this.abort.signal});
         window.addEventListener('inbound-scan-reset', event => {
             if(!owns(event))return;
@@ -34,6 +42,10 @@ class InboundWork extends HTMLElement {
         }, {capture:true,signal:this.abort.signal});
     }
     scanField(){return this.querySelector('[data-scanner-cage]')||this.querySelector('input[id$=".cage_asset_kode"]');}
+    revealValidationErrors(){
+        const sections=new Set([...this.querySelectorAll('[data-validation-error], .wms-intake-error')].map(error=>error.closest('.wms-intake-foldable')).filter(Boolean));
+        sections.forEach(section=>section.dispatchEvent(new CustomEvent('expand')));
+    }
     scanNotice(message){const node=this.querySelector('[data-scan-status]');if(node){node.textContent=message;node.hidden=!message;}}
     async submitScan(value){
         if(this.pendingScan!==null){
@@ -65,6 +77,6 @@ class InboundWork extends HTMLElement {
     }
     printLabel(url){this.printer.printLabel(url);}
     get printing(){return this.printer.printing;}
-    disconnectedCallback(){this.active=false;this.pendingSubmit=null;this.abort?.abort();this.printer?.disconnect();}
+    disconnectedCallback(){this.active=false;this.pendingSubmit=null;this.abort?.abort();this.validationObserver?.disconnect();this.printer?.disconnect();}
 }
 if(!customElements.get('inbound-work'))customElements.define('inbound-work',InboundWork);

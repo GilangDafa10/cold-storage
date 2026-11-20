@@ -14,6 +14,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
@@ -27,6 +28,8 @@ class MoveCage extends Page
     public string $historyActor = '';
 
     public string $historyDate = '';
+
+    public int $historyPerPage = 10;
 
     protected static ?string $navigationIcon = 'heroicon-o-arrows-right-left';
 
@@ -145,6 +148,12 @@ class MoveCage extends Page
     }
 
     #[Computed]
+    public function destinationAvailability(): array
+    {
+        return app(FloorLocationService::class)->destinationAvailability($this->locationOptions, $this->cage);
+    }
+
+    #[Computed]
     public function storageWarning(): ?string
     {
         return $this->cage && $this->selectedDestination ? $this->selectedDestination->mixingWarning($this->cage) : null;
@@ -176,6 +185,19 @@ class MoveCage extends Page
 
             return;
         }
+        if ($this->cage) {
+            try {
+                app(FloorLocationService::class)->assertMoveDestination($location, $this->cage);
+            } catch (ValidationException $error) {
+                $this->addError('destinationId', $error->validator->errors()->first());
+
+                return;
+            }
+        } elseif (($this->destinationAvailability[$id]['state'] ?? 'unavailable') !== 'available') {
+            $this->addError('destinationId', $this->destinationAvailability[$id]['reason'] ?? 'Pilih petak yang tersedia.');
+
+            return;
+        }
         $this->destinationRoom = (string) $location->chamber;
         $this->destinationRow = (ctype_digit((string) $location->baris) ? sprintf('%02d', (int) $location->baris) : (string) $location->baris);
         $this->destinationId = $location->id;
@@ -193,7 +215,7 @@ class MoveCage extends Page
     private function clearCageSelection(): void
     {
         $this->reset('cageId', 'resolvedBarcode', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason', 'suggestionLimit');
-        unset($this->cageSuggestions);
+        unset($this->cageSuggestions, $this->destinationAvailability, $this->locationOptions);
         unset($this->cage, $this->destinations, $this->destinationRooms, $this->destinationRows, $this->destinationColumns, $this->selectedDestination);
     }
 
@@ -284,7 +306,15 @@ class MoveCage extends Page
             }
         }
 
-        return $query->latest()->orderByDesc('id')->paginate(20, pageName: 'movementHistoryPage');
+        return $query->latest()->orderByDesc('id')->paginate(in_array($this->historyPerPage, [10, 25, 50, 100], true) ? $this->historyPerPage : 10, pageName: 'movementHistoryPage');
+    }
+
+    public function updatedHistoryPerPage(): void
+    {
+        if (! in_array($this->historyPerPage, [10, 25, 50, 100], true)) {
+            $this->historyPerPage = 10;
+        }
+        $this->resetHistoryPage();
     }
 
     public function updatedHistorySearch(): void
@@ -370,7 +400,7 @@ class MoveCage extends Page
         app(FloorLocationService::class)->move(Cage::findOrFail($this->cageId), $destination, auth()->user(), $this->reason, $this->sourceLocationId);
         $this->reset('barcode', 'resolvedBarcode', 'cageId', 'destinationId', 'destinationRoom', 'destinationRow', 'sourceLocationId', 'reason', 'suggestionLimit');
         unset($this->cageSuggestions);
-        unset($this->locationOptions, $this->selectedDestination);
+        unset($this->locationOptions, $this->selectedDestination, $this->destinationAvailability);
         unset($this->history, $this->historyTable, $this->historyActors, $this->destinations, $this->cage, $this->destinationRooms, $this->destinationRows, $this->destinationColumns);
         Notification::make()->success()->title('Cage berhasil dipindahkan')->send();
     }

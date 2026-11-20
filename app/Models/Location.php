@@ -339,7 +339,7 @@ class Location extends Model
         $gross = (float) $cage->net_kg + (float) $cage->tare_kg;
         $query->where(fn ($q) => $q->whereNull('locations.rack_code')
             ->orWhere(fn ($rack) => $rack->whereNotNull('locations.rack_code')->whereNotNull('locations.max_weight_kg')
-                ->where('locations.max_weight_kg', '>=', max(.01, $gross))->whereRaw('? > 0', [$gross])));
+                ->where('locations.max_weight_kg', '>=', max(.01, $gross))->whereRaw('CAST(? AS NUMERIC) > 0', [$gross])));
     }
 
     public function allowsCustomer(int $customerId): bool
@@ -427,22 +427,32 @@ class Location extends Model
      */
     public static function occupancySummary(): array
     {
-        $locations = static::query()->where('status', '!=', 'blocked')->withCount(['occupyingCages'])->get();
+        // Same physical occupancy as occupyingCages(): only STORED and PARTIAL.
+        // Group before joining so each location contributes its capacity exactly once.
+        $occupied = Cage::query()->select('location_id')->selectRaw('COUNT(*) as occupied')
+            ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])->groupBy('location_id');
+        $locations = static::query()->where('locations.status', '!=', 'blocked')
+            ->leftJoinSub($occupied, 'occupancy', 'occupancy.location_id', '=', 'locations.id')
+            ->select('locations.kapasitas')->selectRaw('COALESCE(occupancy.occupied, 0) as occupied');
+        $summary = DB::query()->fromSub($locations, 'location_totals')->selectRaw('
+            COUNT(*) as total,
+            COALESCE(SUM(CASE WHEN kapasitas IS NULL THEN 1 ELSE 0 END), 0) as unlimited,
+            COALESCE(SUM(CASE WHEN occupied = 0 THEN 1 ELSE 0 END), 0) as kosong,
+            COALESCE(SUM(CASE WHEN kapasitas IS NOT NULL AND occupied >= kapasitas THEN 1 ELSE 0 END), 0) as penuh,
+            COALESCE(SUM(CASE WHEN occupied > 0 AND (kapasitas IS NULL OR occupied < kapasitas) THEN 1 ELSE 0 END), 0) as sebagian,
+            COALESCE(SUM(kapasitas), 0) as capacity,
+            COALESCE(SUM(CASE WHEN kapasitas IS NOT NULL THEN occupied ELSE 0 END), 0) as used
+        ')->first();
 
-        // Lokasi tanpa batas (kapasitas NULL) tidak pernah "penuh" dan
-        // KELUAR dari persen: baik kapasitasnya (penyebut) maupun cage di
-        // dalamnya (pembilang) -- kalau pembilang tetap dihitung, persen
-        // bisa lebih dari 100%.
-        $berBatas = $locations->filter(fn (self $l) => ! $l->isUnlimited());
-        $totalKapasitas = $berBatas->sum('kapasitas');
-        $totalTerpakai = $berBatas->sum('occupying_cages_count');
-
+        // Unlimited locations remain excluded from both sides of the percentage.
         return [
-            'total' => $locations->count(),
-            'kosong' => $locations->where('occupying_cages_count', 0)->count(),
-            'penuh' => $locations->filter(fn (self $l) => $l->isFull($l->occupying_cages_count))->count(),
-            'sebagian' => $locations->filter(fn (self $l) => $l->occupying_cages_count > 0 && ! $l->isFull($l->occupying_cages_count))->count(),
-            'persen' => $totalKapasitas > 0 ? round(($totalTerpakai / $totalKapasitas) * 100, 1) : 0.0,
+            'total' => (int) $summary->total,
+            'kosong' => (int) $summary->kosong,
+            'penuh' => (int) $summary->penuh,
+            'sebagian' => (int) $summary->sebagian,
+            'persen' => $summary->capacity > 0 ? round(($summary->used / $summary->capacity) * 100, 1) : 0.0,
+            'unlimited' => (int) $summary->unlimited,
+            'capacity' => (int) $summary->capacity,
         ];
     }
 

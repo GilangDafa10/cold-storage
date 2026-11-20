@@ -5,7 +5,7 @@
     @endpush
     <x-warehouse-tabs active="map" />
     <div class="wms-room-workspace" wire:poll.30s.visible>
-        <div data-room-map-source><script type="application/json">@json($this->mapData)</script></div>
+        <div data-room-map-source data-refreshed-at="{{ now()->toIso8601String() }}"><script type="application/json">@json($this->mapData)</script></div>
         <wms-room-map wire:ignore class="wms-room-map" data-initial-location="{{ request()->integer('location') }}" data-initial-cage="{{ request()->integer('cage') }}">
             <div class="wms-room-layout">
                 <section class="wms-room-panel" aria-label="Peta lokasi gudang">
@@ -19,7 +19,20 @@
                         <div class="wms-room-picker"><label class="sr-only" for="floor-room">Kamar</label><select id="floor-room" data-room-select><option value="">Semua Kamar</option>@foreach($this->rooms as $item)<option value="{{ $item }}">Kamar {{ $item }}</option>@endforeach</select></div>
                         <div class="wms-room-picker" data-layout-picker hidden><label class="sr-only" for="room-map-layout">Format lokasi</label><select id="room-map-layout" data-layout-select><option value="block">Denah baru</option><option value="legacy">Lokasi lama</option></select></div>
                         <p class="wms-room-totals" data-map-totals aria-live="polite"></p>
-                        <div class="wms-room-modes" role="group" aria-label="Mode peta"><button type="button" data-mode="2d" aria-pressed="false">2D</button><button type="button" data-mode="3d" aria-pressed="true">3D</button></div>
+                        <div class="wms-room-sync" data-map-sync data-stale="false" role="status" aria-live="polite">
+                            <span data-map-sync-status>Data tersinkron</span>
+                            <time data-map-sync-time></time>
+                            <button type="button" data-map-refresh hidden>Coba lagi</button>
+                        </div>
+                        <div class="wms-room-view-controls">
+                            <div class="wms-room-area-picker">
+                                <div class="wms-room-modes" role="group" aria-label="Area peta">
+                                    <button type="button" data-area="main" aria-pressed="true">Denah utama</button>
+                                    <button type="button" data-area="schematic" aria-pressed="false">Area skematis</button>
+                                </div>
+                            </div>
+                            <div class="wms-room-modes" role="group" aria-label="Mode peta"><button type="button" data-mode="2d" aria-pressed="false">2D</button><button type="button" data-mode="3d" aria-pressed="true">3D</button></div>
+                        </div>
                     </div>
                     <div class="wms-room-stage" data-stage>
                     <div class="wms-room-toolbar">

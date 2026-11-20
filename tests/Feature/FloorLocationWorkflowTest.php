@@ -724,4 +724,36 @@ class FloorLocationWorkflowTest extends TestCase
         $this->assertSame(0, $restricted->instance()->historyTable->total());
         $this->assertSame([$driver->id], $restricted->instance()->historyActors->modelKeys());
     }
+
+    public function test_movement_history_uses_shared_pagination_with_page_size_and_filter_reset(): void
+    {
+        $user = User::factory()->admin()->create();
+        $this->actingAs($user);
+        $from = $this->location(1);
+        $to = $this->location(2);
+        $cage = $this->cage('PAGE-CAGE');
+        foreach (range(1, 23) as $number) {
+            CageLocationMovement::create(['cage_id' => $cage->id,
+                'from_location_id' => $from->id, 'to_location_id' => $to->id,
+                'from_position' => 1, 'to_position' => 1, 'user_id' => $user->id,
+                'reason' => sprintf('Pagination movement %02d', $number)]);
+        }
+        $page = Livewire::test(MoveCage::class)->assertSee('kent-table-pagination', false)
+            ->assertSee('historyPerPage', false)->assertSee('Pagination movement 23')
+            ->assertDontSee('Pagination movement 13');
+        $this->assertSame(10, $page->instance()->historyTable->perPage());
+        $page->call('nextPage', 'movementHistoryPage')->assertSee('Pagination movement 13')
+            ->assertDontSee('Pagination movement 23');
+        $page->call('gotoPage', 3, 'movementHistoryPage')->assertSee('Pagination movement 01');
+        $this->assertCount(3, $page->instance()->historyTable->items());
+        $page->set('historyPerPage', 25)->assertSee('Pagination movement 23')->assertSee('Pagination movement 01');
+        $this->assertSame(1, $page->instance()->historyTable->currentPage());
+        $this->assertCount(23, $page->instance()->historyTable->items());
+        $page->set('historyPerPage', 10)->call('nextPage', 'movementHistoryPage')
+            ->set('historySearch', 'Pagination movement 23');
+        $this->assertSame(1, $page->instance()->historyTable->currentPage());
+        $this->assertSame(1, $page->instance()->historyTable->total());
+        $page->set('historyPerPage', 9999)->assertSet('historyPerPage', 10);
+        $page->set('historySearch', 'absent')->assertSee('0–0')->assertSee('dari 0');
+    }
 }

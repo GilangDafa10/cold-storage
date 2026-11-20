@@ -54,19 +54,27 @@
                     @endforeach
                 </div>
                 <div class="wms-move-grid" id="move-destination" data-testid="move-location-grid">
-                    @foreach($roomLocations->groupBy(fn ($location) => sprintf('%02d', (int) $location->baris)) as $row => $rowLocations)
-                        <details class="wms-move-grid-row" name="move-destination-rows" wire:key="move-room-{{ $displayedRoom }}-row-{{ $row }}" wire:ignore.self @if($destinationId && $destinationRow === (string) $row) open @endif>
-                            <summary><span>Baris {{ $row }}</span><x-heroicon-o-chevron-down aria-hidden="true" /></summary>
+                    @foreach($roomLocations->groupBy(fn ($location) => ($location->usesBlockLayout() ? 'block:' : 'legacy:').(ctype_digit((string) $location->baris) ? sprintf('%02d', (int) $location->baris) : (string) $location->baris)) as $rowKey => $rowLocations)
+                        @php
+                            $isBlock = $rowLocations->first()->usesBlockLayout();
+                            $row = $isBlock ? $rowLocations->first()->block : sprintf('%02d', (int) $rowLocations->first()->baris);
+                        @endphp
+                        <details class="wms-move-grid-row" name="move-destination-rows" wire:key="move-room-{{ $displayedRoom }}-row-{{ $rowKey }}" wire:ignore.self @if($destinationId && $destinationRow === (string) $row) open @endif>
+                            <summary><span>{{ $isBlock ? 'Blok' : 'Baris' }} {{ $row }}</span><x-heroicon-o-chevron-down aria-hidden="true" /></summary>
                             <div class="wms-move-petaks">
                                 @foreach($rowLocations as $location)
                                     @php
                                         $count = $location->occupying_cages_count + $location->pending_inbound_cages_count;
-                                        $state = $location->id === $sourceLocationId ? 'source' : ($location->status === 'blocked' ? 'blocked' : ($location->isFull($count) ? 'full' : 'available'));
-                                        $description = match ($state) { 'source' => 'lokasi asal', 'blocked' => 'diblokir', 'full' => 'penuh', default => $location->isUnlimited() ? 'kapasitas tidak dibatasi' : 'sisa '.$location->sisaKapasitas($count).' slot' };
+                                        $availability = $this->destinationAvailability[$location->id];
+                                        $state = $availability['state'];
+                                        $description = $availability['reason'] ?? ($location->isUnlimited() ? 'kapasitas tidak dibatasi' : 'sisa '.$location->sisaKapasitas($count).' slot');
                                     @endphp
-                                    <button type="button" wire:key="move-location-{{ $location->id }}" wire:click="chooseDestination({{ $location->id }})" data-move-location="{{ $location->kode }}" data-state="{{ $state }}" aria-label="Tujuan {{ $location->kode }}, {{ $description }}" aria-pressed="{{ $destinationId === $location->id ? 'true' : 'false' }}" @disabled($state !== 'available') wire:loading.attr="disabled" wire:target="findCage,move,chooseDestination,chooseDestinationRoom">{{ $row }}-{{ sprintf('%02d', $location->kolom) }}</button>
+                                    <button type="button" wire:key="move-location-{{ $location->id }}" wire:click="chooseDestination({{ $location->id }})" data-move-location="{{ $location->kode }}" data-state="{{ $state }}" title="{{ $description }}" aria-label="Tujuan {{ $location->kode }}, {{ $description }}" aria-pressed="{{ $destinationId === $location->id ? 'true' : 'false' }}" @disabled($state !== 'available') wire:loading.attr="disabled" wire:target="findCage,move,chooseDestination,chooseDestinationRoom">{{ $isBlock ? $location->kode : $row.'-'.sprintf('%02d', $location->kolom) }}</button>
                                 @endforeach
                             </div>
+                            @foreach($rowLocations->filter(fn ($location) => $this->destinationAvailability[$location->id]['state'] === 'unavailable')->groupBy(fn ($location) => $this->destinationAvailability[$location->id]['reason']) as $unavailableReason => $unavailableLocations)
+                                <p class="wms-floor-help">{{ $unavailableLocations->pluck('kode')->join(', ') }}: {{ $unavailableReason }}</p>
+                            @endforeach
                         </details>
                     @endforeach
                     @if($locations->isEmpty())<p class="wms-floor-help">Belum ada lokasi yang dipetakan.</p>@endif
@@ -131,6 +139,12 @@
                 </tbody>
             </table>
         </div>
-        <div class="wms-movement-pagination">{{ $movements->links() }}</div>
+        @include('filament.tables.pagination', [
+            'paginator' => $movements,
+            'pageOptions' => [10, 25, 50, 100],
+            'currentPageOptionProperty' => 'historyPerPage',
+            'isRtl' => __('filament-panels::layout.direction') === 'rtl',
+            'attributes' => new \Illuminate\View\ComponentAttributeBag,
+        ])
     </x-filament::section>
 </x-filament-panels::page>

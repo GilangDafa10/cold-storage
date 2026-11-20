@@ -1,6 +1,7 @@
 <x-filament-panels::page
     @class([
         'fi-resource-view-record-page',
+        'wms-warehouse-cage-detail',
         'fi-resource-' . str_replace('/', '-', $this->getResource()::getSlug()),
         'fi-resource-record-' . $record->getKey(),
     ])
@@ -13,7 +14,7 @@
                 \App\CageStatus::PENDING => 'Cage sudah diterima dan menunggu konfirmasi peletakan di lokasi gudang.',
                 \App\CageStatus::STORED => 'Cage tersimpan di gudang. Kelayakan pengambilan tetap mengikuti kondisi stok, kedaluwarsa, dan reservasi.',
                 \App\CageStatus::PARTIAL => 'Sebagian isi sudah diambil. Identitas cage dan tanggal masuk tetap mengikuti penerimaan awal.',
-                \App\CageStatus::PICKED => 'Pengambilan sudah dikonfirmasi. Cage masih menempati lokasi sampai konfirmasi keluar gudang selesai.',
+                \App\CageStatus::PICKED => 'Cage sudah diambil dan menunggu konfirmasi keluar gudang. Posisi penyimpanan sudah dibebaskan; lokasi yang masih tercatat merupakan riwayat.',
                 \App\CageStatus::OUT => 'Siklus isi ini sudah keluar gudang. Lokasi yang masih tercatat merupakan riwayat penyimpanan.',
             } }}</p>
         </div>

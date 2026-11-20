@@ -63,6 +63,24 @@ class InboundWorkTest extends TestCase
             'stock_status' => 'Normal', 'planned_location_id' => $this->destination->id], $extra);
     }
 
+    public function test_foldable_steps_render_current_summaries_and_reopen_for_new_receipt(): void
+    {
+        $type = PricingType::create(['nama' => 'Storage Pallet Month', 'unit' => 'Month', 'billing_basis' => 'period_based', 'qty_basis' => 'cage']);
+        RateCard::create(['customer_id' => $this->customer->id, 'pricing_type_id' => $type->id, 'tarif' => 1000]);
+        $page = Livewire::test(InboundWork::class)
+            ->fillForm(['customer_id' => $this->customer->id, 'truck_plate' => 'AE-1324-JMN', 'stock_status' => 'Hold', 'pricing_type_id' => $type->id])
+            ->assertSee('1. Data truk')->assertDontSee('— isi sekali')
+            ->assertSee('data-testid="inbound-truck-summary"', false)
+            ->assertSee('data-testid="inbound-goods-summary"', false)
+            ->assertSee('PT Penerimaan Terpadu')->assertSee('AE-1324-JMN')->assertSee('Storage Pallet Month')
+            ->assertSee('data-condition="Hold"', false)
+            ->assertFormFieldExists('stock_status', fn ($field) => $field->isRequired())
+            ->assertFormFieldExists('pricing_type_id', fn ($field) => $field->isRequired());
+        $page->call('newReceipt')->assertDispatched('inbound-receipt-reset')
+            ->assertSee('Customer belum dipilih')->assertSee('Plat belum diisi')->assertSee('Tarif belum dipilih');
+        $this->assertDatabaseCount('cages', 0);
+    }
+
     public function test_location_selectors_follow_real_room_row_and_cell_without_changing_stock(): void
     {
         $second = Location::create(['kode' => '2-03-02', 'chamber' => '2', 'baris' => '03', 'kolom' => 2, 'kapasitas' => 2, 'status' => 'normal']);
@@ -83,6 +101,36 @@ class InboundWorkTest extends TestCase
             ->assertSet('data.planned_location_id', $third->id)
             ->call('chooseLocation', $second->id)->assertHasNoErrors(['data.planned_location_id'])
             ->assertSet('data.planned_location_id', $second->id);
+        $this->assertDatabaseCount('cages', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_block_browser_clears_destination_and_keeps_selection_and_draft_in_sync(): void
+    {
+        Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 20, 'depth' => 1, 'kapasitas' => 4]);
+        $rear = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 20, 'depth' => 2, 'kapasitas' => 4]);
+        $other = Location::create(['chamber' => '5', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'kapasitas' => 4]);
+        Location::create(['chamber' => '6', 'block' => 'C', 'lane' => 1, 'depth' => 1, 'kapasitas' => 4]);
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data())
+            ->call('chooseLocation', $rear->id)->assertHasNoErrors(['data.planned_location_id'])->assertSet('destinationGroup', 'block-A')
+            ->assertSee('5-A40')->assertSee('Depan')->assertSee('Belakang')
+            ->assertDontSee('Ubah lokasi tujuan')
+            ->call('browseDestinationGroup', 'block-B')->assertSet('destinationGroup', 'block-B')
+            ->assertSet('data.planned_location_id', null)->assertSee('Belum dipilih')->assertSee('Tidak ada petak')
+            ->call('chooseLocation', $other->id)
+            ->call('browseDestinationGroup', 'block-B')->assertSet('data.planned_location_id', $other->id)
+            ->call('browseDestinationGroup', 'block-C')->assertHasErrors(['data.planned_location_id'])
+            ->assertSet('data.planned_location_id', $other->id)->assertSet('destinationGroup', 'block-B');
+        Livewire::test(InboundWork::class)->assertSet('destinationGroup', 'block-B')
+            ->assertSet('destinationRoom', '5')->assertSet('data.planned_location_id', $other->id);
+        $page->call('browseDestinationRoom', '6')->assertSet('destinationGroup', null)
+            ->assertSet('data.planned_location_id', null)->assertSee('6-C01')->assertDontSee('5-B01')
+            ->call('browseDestinationGroup', 'block-A')->assertHasErrors(['data.planned_location_id'])
+            ->assertSet('data.planned_location_id', null)
+            ->call('suggestDestination')->assertHasNoErrors(['data.planned_location_id']);
+        $location = Location::findOrFail($page->get('data.planned_location_id'));
+        $page->assertSet('destinationGroup', 'block-'.$location->block)
+            ->assertSet('destinationRoom', $location->chamber);
         $this->assertDatabaseCount('cages', 0);
         $this->assertDatabaseCount('stock_movements', 0);
     }

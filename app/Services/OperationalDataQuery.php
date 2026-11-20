@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Cage;
 use App\Models\OperationalDataRow;
+use App\Support\OutboundTaskStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
@@ -96,9 +97,9 @@ class OperationalDataQuery
                 'cages.id as cage_id', 'cage_assets.kode as cage_code', 'cages.lot_no', 'cages.expiry_date',
                 'cages.stock_status',
             ])
-            ->selectRaw('CASE WHEN picks.picked_at IS NULL THEN locations.kode ELSE COALESCE('.self::recordedLocation('picks.picked_at').', CASE WHEN cages.placed_at <= picks.picked_at THEN locations.kode END) END as location_code')
+            ->selectRaw("COALESCE(NULLIF(picks.source_location_code, ''), CASE WHEN picks.picked_at IS NULL AND picks.room_prepared_at IS NULL THEN locations.kode ELSE COALESCE(".self::recordedLocation('COALESCE(picks.room_prepared_at, picks.picked_at)').', CASE WHEN cages.placed_at <= COALESCE(picks.room_prepared_at, picks.picked_at) THEN locations.kode END) END) as location_code')
             ->selectRaw('CASE WHEN picks.picked_at IS NOT NULL THEN COALESCE(picks.net_kg_sisa, 0) END as remaining_kg')
-            ->selectRaw("CASE WHEN picks.id IS NULL THEN 'Belum dialokasikan' WHEN picks.gateout_at IS NOT NULL THEN 'Sudah keluar' WHEN picks.picked_at IS NOT NULL THEN 'Menunggu rekonsiliasi' WHEN EXISTS (SELECT 1 FROM pick_issues WHERE pick_issues.pick_id = picks.id AND pick_issues.resolved_at IS NULL) THEN 'Kendala' WHEN picks.pda_device_id IS NOT NULL THEN 'Disiapkan di PDA' ELSE 'Siap dimuat' END as task_status");
+            ->selectRaw(OutboundTaskStatus::sql().' as task_status');
 
         return self::rows($query);
     }

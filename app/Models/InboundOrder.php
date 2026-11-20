@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -69,12 +70,28 @@ class InboundOrder extends Model
      */
     public static function nextOrderNumber(): string
     {
-        $prefix = Setting::current()->doc_prefix_inbound_order ?: 'IN';
-        $datePart = now()->format('ymd');
-        $count = static::where('no', 'like', "{$prefix}-{$datePart}-%")->count();
-        $sequence = str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+        $series = (Setting::current()->doc_prefix_inbound_order ?: 'IN').'-'.now()->format('ymd').'-';
 
-        return "{$prefix}-{$datePart}-{$sequence}";
+        return DB::transaction(function () use ($series): string {
+            $created = DB::table('inbound_number_sequences')->insertOrIgnore(['series' => $series, 'last_number' => 0]);
+            $counter = DB::table('inbound_number_sequences')->where('series', $series)->lockForUpdate()->firstOrFail();
+            $number = (int) $counter->last_number;
+            if ($created) {
+                // Bootstrap a newly seen series from existing/imported exact numeric suffixes.
+                foreach (static::whereRaw('substr(no, 1, ?) = ?', [mb_strlen($series), $series])->pluck('no') as $existing) {
+                    $suffix = substr($existing, strlen($series));
+                    if (strlen($suffix) >= 4 && ctype_digit($suffix)) {
+                        $number = max($number, (int) $suffix);
+                    }
+                }
+            }
+            do {
+                $code = $series.str_pad((string) ++$number, 4, '0', STR_PAD_LEFT);
+            } while (static::where('no', $code)->exists());
+            DB::table('inbound_number_sequences')->where('series', $series)->update(['last_number' => $number]);
+
+            return $code;
+        });
     }
 
     protected $fillable = [

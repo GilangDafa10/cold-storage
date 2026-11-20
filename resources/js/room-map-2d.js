@@ -1,5 +1,5 @@
 import { locationCodeNode } from './location-code.js';
-import { PLAN, mapped, roomNumber, roomLabel, placeLocations, sameRoom, roomMapLayout, layoutLocations, roomBlueprint, cellKey } from './room-map-layout';
+import { displayRooms, mapped, roomNumber, roomLabel, placeLocations, sameRoom, roomMapLayout, layoutLocations, roomBlueprint, cellKey } from './room-map-layout';
 
 const el=(tag,attributes={},text)=>{
     const item=document.createElementNS('http://www.w3.org/2000/svg',tag);
@@ -51,14 +51,16 @@ export class RoomMap2D {
         else if(target.dataset.floorRoom)this.onRoom(target.dataset.floorRoom);
     }
 
-    update(locations,room,selectedId,format='legacy'){
+    update(locations,room,selectedId,format='legacy',area='main'){
         this.locations=locations;this.selectedId=selectedId;
-        const physical=PLAN.find(item=>item.number===roomNumber(room));
-        const rooms=room?[{...(physical||{x:0,z:0,width:36,depth:28}),key:room}]:PLAN.map(item=>({...item,key:locations.find(location=>roomNumber(location.room)===item.number)?.room||`${item.number}K`}));
-        const bounds=room?{x:rooms[0].x-rooms[0].width/2-3,y:rooms[0].z-rooms[0].depth/2-3,width:rooms[0].width+6,height:rooms[0].depth+6}:{x:-69,y:-24,width:138,height:49};
-        if(this.room!==room||!this.view){this.room=room;this.initial=bounds;this.view={...bounds};}
+        const available=displayRooms(locations,area),physical=available.find(item=>item.number===roomNumber(room));
+        const rooms=room?[{...(physical||{x:0,z:0,width:36,depth:28}),key:room}]:available.map(item=>({...item,key:locations.find(location=>roomNumber(location.room)===item.number)?.room||`${item.number}K`}));
+        const left=Math.min(...rooms.map(item=>item.x-item.width/2))-3,right=Math.max(...rooms.map(item=>item.x+item.width/2))+3;
+        const rear=Math.min(...rooms.map(item=>item.z-item.depth/2))-3,front=Math.max(...rooms.map(item=>item.z+item.depth/2))+3;
+        const bounds=room?{x:rooms[0].x-rooms[0].width/2-3,y:rooms[0].z-rooms[0].depth/2-3,width:rooms[0].width+6,height:rooms[0].depth+6}:area==='schematic'&&rooms.length?{x:left,y:rear,width:right-left,height:front-rear}:{x:-69,y:-24,width:138,height:49};
+        if(this.room!==room||this.area!==area||!this.view){this.room=room;this.area=area;this.initial=bounds;this.view={...bounds};}
         const fragment=document.createDocumentFragment();this.points=[];
-        if(!room){
+        if(!room&&area==='main'){
             for(const x of [-24,8]){fragment.append(el('rect',{x,y:-3,width:16,height:12,class:'wms-floorplan-common'}));fragment.append(el('text',{x:x+8,y:3.7,'text-anchor':'middle',class:'wms-floorplan-area'},'Ante Room'));}
             fragment.append(el('rect',{x:-24,y:9,width:48,height:12,class:'wms-floorplan-common'}));fragment.append(el('text',{x:0,y:16,'text-anchor':'middle',class:'wms-floorplan-area'},'Loading Dock'));
         }
@@ -77,7 +79,7 @@ export class RoomMap2D {
             const tileWidth=Math.min((item.width-3)/columns*.88,7.6),tileHeight=Math.min((layout.depth-4)/rows*.7,5.4);
             for(const point of placeLocations(valid,layout,roomFormat)){
                 if(roomFormat==='rack')point.z=point.mapZ;
-                const width=point.width??(blueprint?point.size*1.15:tileWidth),height=point.height??(blueprint?point.size*1.15:tileHeight);
+                const width=point.width??(blueprint||item.schematic?point.size*1.15:tileWidth),height=point.height??(blueprint||item.schematic?point.size*1.15:tileHeight);
                 const location=point.location;this.points.push({...point,width,height});
                 const tile=el('g',{role:'button',tabindex:0,'data-grid-location':location.id,'data-tone':location.tone,'data-side-blocked':location.side_accessible===false,'data-location-room':item.key,'aria-label':`Pilih lokasi ${location.code}${location.access_message?' · '+location.access_message:''}`,class:'wms-floorplan-location'});
                 tile.append(el('title',{},`${location.code} · ${location.count} / ${location.capacity??'∞'} cage${location.access_message?' · '+location.access_message:''}`));

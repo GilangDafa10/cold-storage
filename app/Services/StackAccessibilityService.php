@@ -24,14 +24,25 @@ class StackAccessibilityService
             return [];
         }
 
-        $locations = Location::whereIn('id', $locationIds)->get()->keyBy('id');
+        $claim = ['pendingInboundCages as has_offline_putaway' => fn ($query) => $query->whereNotNull('putaway_device_id')];
+        $locations = Location::whereIn('id', $locationIds)->withExists($claim)->get()->keyBy('id');
+        $rear = $locations->filter(fn ($location) => $location->usesBlockLayout() && $location->depth > 1);
+        $frontLocations = $rear->isEmpty() ? collect() : Location::where(function ($query) use ($rear) {
+            foreach ($rear as $location) {
+                $query->orWhere(fn ($lane) => $lane->where('chamber', $location->chamber)->where('block', $location->block)
+                    ->where('lane', $location->lane)->where('depth', '<', $location->depth));
+            }
+        })->withExists($claim)->orderBy('depth')->get();
+        $lanes = $frontLocations->groupBy(fn ($cell) => $cell->chamber.'|'.$cell->block.'|'.$cell->lane);
         foreach ($locations as $location) {
             $front = $location->usesBlockLayout()
-                ? app(FloorLaneService::class)->peers($location)->where('depth', '<', $location->depth)->orderBy('depth')->get()
+                ? $lanes->get($location->chamber.'|'.$location->block.'|'.$location->lane, collect())->filter(fn ($cell) => $cell->depth < $location->depth)->values()
                 : collect();
             $location->setRelation('laneFrontLocations', $front);
             $locationIds = $locationIds->merge($front->pluck('id'))->unique()->values();
         }
+        $frontLocations->each(fn ($cell) => $cell->setRelation('laneFrontLocations', collect()));
+        $allLocations = $locations->union($frontLocations->keyBy('id'));
         foreach ($candidates as $candidate) {
             if ($location = $locations->get($candidate->location_id)) {
                 $candidate->setRelation('location', $location);
@@ -41,8 +52,9 @@ class StackAccessibilityService
         return Cage::query()
             ->whereIn('location_id', $locationIds)
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])
-            ->with(['location', 'cageAsset'])
+            ->with('cageAsset')
             ->get()
+            ->each(fn ($cage) => $cage->setRelation('location', $allLocations->get($cage->location_id)))
             ->groupBy('location_id')
             ->map(fn (Collection $cages) => $cages
                 ->sort(function (Cage $a, Cage $b): int {
@@ -72,7 +84,8 @@ class StackAccessibilityService
     /** @param  array<int, array<int, Cage>>  $stacks */
     public function isAccessible(Cage $cage, array $stacks): bool
     {
-        return $this->isTop($cage, $stacks) && $this->isSideAccessible($cage, $stacks) && $cage->location?->status !== 'blocked' && ! $cage->location?->hasOfflinePutaway();
+        return $this->isTop($cage, $stacks) && $this->isSideAccessible($cage, $stacks) && $cage->location?->status !== 'blocked'
+            && ! ($cage->location && app(FloorLaneService::class)->hasOfflineClaim($cage->location));
     }
 
     public function isSideAccessible(Cage $cage, array $stacks): bool
@@ -87,7 +100,7 @@ class StackAccessibilityService
             return false;
         }
 
-        return $front->every(fn ($cell) => empty($stacks[$cell->id]) && ! $cell->hasOfflinePutaway());
+        return app(FloorLaneService::class)->sideAccessState($location, $front, fn ($cell) => ! empty($stacks[$cell->id]))['accessible'];
     }
 
     /** @param  array<int, array<int, Cage>>  $stacks */

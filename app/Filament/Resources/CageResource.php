@@ -442,7 +442,7 @@ class CageResource extends Resource
             ->modalDescription(fn (Cage $record): string => $record->cage_id)
             ->modalSubmitAction(false)->modalCancelActionLabel('Kembali')
             ->modalFooterActions(fn ($action, Cage $record): array => [
-                StaticAction::make('unduhLabel')->label('Unduh PDF')->button()->color('gray')
+                StaticAction::make('unduhLabel')->label('Unduh PDF')->button()->color('warning')
                     ->icon('heroicon-o-arrow-down-tray')->url(route('inbound-cages.label', ['cage' => $record, 'download' => 1]))
                     ->extraAttributes(['download' => '', 'spa-mode' => false, 'class' => 'wms-label-download'])
                     ->alpineClickHandler('$event.preventDefault(); Alpine.$data($el.closest(".fi-modal-window").querySelector(".wms-inbound-document-preview")).downloadLabel($el)'),
@@ -456,6 +456,7 @@ class CageResource extends Resource
                 'fitToWidth' => true,
                 'identityWarning' => CompanyIdentityWarning::isIncomplete(),
                 'documentHtml' => view('inbound.cage-label', [
+                    'embeddedPreview' => true,
                     'cage' => Cage::withInboundWeight()->with(['product', 'customer', 'plannedLocation', 'location', 'cageAsset'])->findOrFail($record->id),
                     'barcodeDataUri' => app(BarcodeService::class)->toSvgDataUri($record->labelBarcode()),
                 ])->render(),

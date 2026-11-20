@@ -8,8 +8,18 @@ export const PLAN = [
     { number: 2, x: 45, z: -9, width: 42, depth: 24 },
     { number: 1, x: 45, z: 12, width: 42, depth: 18 },
 ];
-export const roomNumber = room => ({ A: 1, B: 2, C: 3 }[String(room).toUpperCase()] || Number(String(room).match(/^([1-6])K?$/i)?.[1]) || null);
-export const roomLabel = room => roomNumber(room) ? `Kamar ${roomNumber(room)}${/^[ABC]$/i.test(room) ? ` · ${room}` : ''}` : `Kamar ${room}`;
+// These areas have no approved architectural drawing. Keep them outside PLAN.
+export const SCHEMATIC_ROOMS = [
+    { number: 7, x: -28, z: 59, width: 42, depth: 24, schematic: true },
+    { number: 8, x: 28, z: 59, width: 42, depth: 24, schematic: true },
+];
+export const roomNumber = room => ({ A: 1, B: 2, C: 3 }[String(room).toUpperCase()] || Number(String(room).match(/^([1-8])K?$/i)?.[1]) || null);
+export const isSchematicRoom = room => [7, 8].includes(roomNumber(room));
+export const roomArea = room => isSchematicRoom(room) ? 'schematic' : 'main';
+export const areaLocations = (locations, area) => locations.filter(location => roomArea(location.room) === area);
+export const displayRooms = (locations, area = 'all') => [...PLAN, ...SCHEMATIC_ROOMS.filter(room => area === 'schematic' || locations.some(location => roomNumber(location.room) === room.number))]
+    .filter(room => area === 'all' || roomArea(room.number) === area);
+export const roomLabel = room => roomNumber(room) ? `Kamar ${roomNumber(room)}${isSchematicRoom(room) ? ' · Skematis' : /^[ABC]$/i.test(room) ? ` · ${room}` : ''}` : `Kamar ${room}`;
 export const sameRoom = (a, b) => roomNumber(a) && roomNumber(b) ? roomNumber(a) === roomNumber(b) : String(a) === String(b);
 export const isBlockLocation = location => Boolean(location.block);
 export const isRackLocation = location => Boolean(location.rack_code);
@@ -76,6 +86,11 @@ export function blockPlan(room) {
 
 function blockCell(location) {
     if (!isBlockLocation(location) || !Number.isInteger(location.lane) || !Number.isInteger(location.depth)) return null;
+    if (isSchematicRoom(location.room)) {
+        const position = (location.lane - 1) * 2 + location.depth;
+        return /^[A-HJ-NP-Z]$/.test(location.block) && location.lane >= 1 && location.lane <= 50 && [1, 2].includes(location.depth) && position <= 99
+            && (location.position_number == null || location.position_number === position) ? location : null;
+    }
     if (!blockPlan(location.room)) return null;
     const cell = cellIndexes.get(roomNumber(location.room)).get(cellKey(location));
     return cell && (location.position_number == null || cell.position_number === location.position_number) ? cell : null;
@@ -121,6 +136,20 @@ export function placeLocations(locations, room, layout = 'legacy') {
         });
     }
     if (layout === 'block') {
+        if (isSchematicRoom(room.key ?? room.number)) {
+            const items = layoutLocations(locations, layout).filter(mapped);
+            const lanes = [...new Set(items.map(item => `${item.block}:${item.lane}`))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+            const columns = Math.max(1, Math.ceil(Math.sqrt(lanes.length)));
+            const rows = Math.max(1, Math.ceil(lanes.length / columns));
+            const stepX = (room.width - 6) / columns, stepZ = (room.depth - 6) / rows;
+            const size = Math.min(3.2, stepX * .6, stepZ * .32);
+            // Only registered locations are shown; positions do not claim a physical aisle or door.
+            return items.map(location => {
+                const index = lanes.indexOf(`${location.block}:${location.lane}`);
+                return { location, size, x: room.x + (index % columns - (columns - 1) / 2) * stepX,
+                    z: room.z + (Math.floor(index / columns) - (rows - 1) / 2) * stepZ + (1.5 - location.depth) * size * 1.3 };
+            });
+        }
         const blueprint = roomBlueprint(room);
         if (!blueprint) return [];
         return layoutLocations(locations, layout).filter(mapped).map(location => {
