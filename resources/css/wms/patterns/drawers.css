@@ -43,9 +43,9 @@ body .fi-modal-slide-over-window > .fi-modal-content {
 body .fi-modal-slide-over-window > :is(.fi-modal-header,.fi-modal-footer) {
     flex: 0 0 auto;
 }
-/* Label drawers match the configured paper width plus padding and borders. */
+/* Give label previews room for the full paper and comfortable side gutters. */
 body .fi-modal-window.fi-modal-slide-over-window.wms-cage-label-drawer {
-    max-width: min(calc(var(--wms-label-paper-width, 100mm) + 2 * var(--wms-space-4) + 2px), calc(100% - 2 * var(--wms-drawer-gap)));
+    max-width: min(calc(var(--wms-label-paper-width, 100mm) + 4 * var(--wms-space-4) + 4px), calc(100% - 2 * var(--wms-drawer-gap)));
 }
 body .fi-modal-window.wms-cage-label-drawer > .fi-modal-content {
     display: flex;
@@ -63,8 +63,10 @@ body .wms-cage-label-drawer .wms-inbound-document-frame {
     min-height: 0;
     height: 100%;
 }
-body .wms-cage-label-drawer .wms-label-download { transition: background-color 150ms ease; }
-body .wms-cage-label-drawer .wms-label-download:not([aria-disabled="true"]):hover { background: var(--wms-selected); }
+body .fi-modal-slide-over-window.wms-cage-label-drawer .fi-modal-footer-actions > .fi-btn { flex: 1 1 0; }
+body .wms-cage-label-drawer .wms-label-download { background: var(--wms-header-yellow-bg); color: var(--wms-header-yellow-ink); transition: background-color 150ms ease; }
+body .wms-cage-label-drawer .wms-label-download .fi-btn-icon { color: inherit; }
+body .wms-cage-label-drawer .wms-label-download:not([aria-disabled="true"]):hover { background: var(--wms-header-yellow-hover); }
 body .wms-cage-label-drawer .wms-label-download.wms-label-downloading { cursor: wait; }
 body .fi-modal-slide-over-window .fi-modal-footer { flex-shrink: 0; background: var(--wms-panel); border-top: 1px solid var(--wms-line); }
 body .fi-modal-slide-over-window .fi-in-component-ctn { gap: 12px; }

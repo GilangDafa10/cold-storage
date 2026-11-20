@@ -1,3 +1,5 @@
+import './invoice-feedback.js';
+import './activity-feedback.js';
 // One hook per document, including repeated Filament SPA navigations.
 export function installSessionRecovery(win) {
     if (win.__wmsSessionRecovery) return win.__wmsSessionRecovery;
@@ -6,6 +8,7 @@ export function installSessionRecovery(win) {
     win.__wmsSessionRecovery = state;
     const panel = () => win.document.getElementById('wms-session-expired');
     const messages = {
+        server: 'Terjadi gangguan saat memproses permintaan. Isian formulir tetap ada. Jika baru menyimpan atau memindai, periksa data sebelum mencoba lagi. Salin isian yang belum disimpan sebelum memuat ulang.',
         checking: 'Memeriksa sesi. Isian formulir tetap ada di halaman ini.',
         expired: 'Sesi Anda telah berakhir. Masuk kembali di tab baru, lalu kembali ke halaman ini. Isian formulir tetap ada. Permintaan ini tidak akan dikirim ulang otomatis.',
         recovered: 'Sesi tersambung kembali. Isian formulir tetap ada. Silakan ulangi tindakan terakhir.',
@@ -27,9 +30,9 @@ export function installSessionRecovery(win) {
         if (message) message.textContent = messages[state.mode];
         for (const [selector, visible] of [
             ['[data-session-login]', state.mode === 'expired'],
-            ['[data-session-reload]', ['changed', 'updated'].includes(state.mode)],
+            ['[data-session-reload]', ['changed', 'updated', 'server'].includes(state.mode)],
             ['[data-session-retry]', state.mode === 'unverified'],
-            ['[data-session-dismiss]', state.mode === 'recovered'],
+            ['[data-session-dismiss]', ['recovered', 'server'].includes(state.mode)],
         ]) {
             const button = banner.querySelector?.(selector);
             if (button) button.hidden = !visible;
@@ -137,6 +140,20 @@ export function installSessionRecovery(win) {
                 if (state.mode === 'recovered') { state.mode = null; show(); }
             });
             fail(({ status, preventDefault }) => {
+                if ((status === 0 || status >= 500) && win.document.querySelector?.('body.kent-activity-screen activity-read-feedback') && win.__wmsActivityFeedback?.installed) {
+                    preventDefault();
+                    return;
+                }
+                if ((status === 0 || status >= 500) && win.document.querySelector?.('body.wms-master-screen:not(.kent-users-screen)') && win.__wmsMasterDataFeedback?.installed) {
+                    preventDefault();
+                    return;
+                }
+                if (status === 500) {
+                    preventDefault();
+                    if (!action) { state.mode = 'server'; show(); }
+                    else showInlineFailure(action);
+                    return;
+                }
                 if ([502, 503, 504].includes(status)) {
                     preventDefault(); showInlineFailure(action); return;
                 }
@@ -155,7 +172,7 @@ export function installSessionRecovery(win) {
         });
     };
     win.document.addEventListener('livewire:init', register, { once: true });
-    win.document.addEventListener('livewire:navigated', () => { clearInlineNotices(); show(); });
+    win.document.addEventListener('livewire:navigated', () => { clearInlineNotices(); if (state.mode === 'server') state.mode = null; show(); });
     win.addEventListener?.('focus', () => { if (state.expired) checkSession(); });
     win.document.addEventListener('click', (event) => {
         const button = event.target.closest?.('[data-session-dismiss], [data-session-reload], [data-session-retry]');
@@ -168,4 +185,82 @@ export function installSessionRecovery(win) {
     return state;
 }
 
-if (typeof window !== 'undefined') installSessionRecovery(window);
+if (typeof window !== 'undefined') { installSessionRecovery(window); installMasterDataFeedback(window); }
+
+// Only Master Data owns these notices; failed writes are never replayed.
+export function installMasterDataFeedback(win) {
+    if (win.__wmsMasterDataFeedback) return win.__wmsMasterDataFeedback;
+    const state = { installed: false, entries: new Map() };
+    win.__wmsMasterDataFeedback = state;
+    const readMethods = new Set(['$refresh', '$commit', 'gotoPage', 'setPage', 'nextPage', 'previousPage', 'removeTableFilters', 'removeTableFilter', 'resetTableSearch', 'resetTableFilters']);
+    const readable = commit => (commit.calls ?? []).every(call => readMethods.has(call.method))
+        && Object.keys(commit.updates ?? {}).every(key => /^(tableSearch|tableFilters|tableRecordsPerPage|tableSortColumn|tableSortDirection|toggledTableColumns|paginators)(\.|$)/.test(key));
+    const owns = component => component?.el?.closest('body.wms-master-screen:not(.kent-users-screen)');
+    const clean = entry => {
+        entry.notice?.remove();
+        for (const element of entry.root.querySelectorAll('.fi-ta-content,.fi-ta-pagination')) element.inert = false;
+    };
+    const register = () => {
+        if (state.installed || !win.Livewire) return;
+        state.installed = true;
+        win.Livewire.hook('commit', ({ component, commit, succeed, fail }) => {
+            if (!owns(component)) return;
+            const previous = state.entries.get(component.id);
+            const read = readable(commit);
+            const writes = (commit.calls ?? []).some(call => /^(?:save|store|create|update|delete|destroy|submit|generate|confirm|callMounted(?:Table|FormComponent)?Action)(?:$|[A-Z])/.test(call.method));
+            if (!read && !writes) return;
+            // A read response must not dismiss an uncertain save result.
+            if (previous?.failed && !previous.read && read) return;
+            const entry = { root: component.el, read, failed: false, previous, notice: null,
+                calls: structuredClone(commit.calls ?? []), updates: structuredClone(commit.updates ?? {}) };
+            state.entries.set(component.id, entry);
+            const current = () => entry.root.isConnected && owns(component) && state.entries.get(component.id) === entry;
+            succeed(() => win.requestAnimationFrame(() => {
+                if (!current()) return;
+                if (previous) clean(previous);
+                clean(entry);
+                state.entries.delete(component.id);
+            }));
+            fail(() => {
+                if (!current()) return;
+                if (previous) clean(previous);
+                entry.failed = true;
+                const notice = win.document.createElement('div');
+                notice.className = 'wms-master-request-error';
+                notice.setAttribute('role', 'alert');
+                const message = win.document.createElement('p');
+                message.textContent = read
+                    ? 'Data belum berhasil dimuat. Hasil tabel masih memakai data sebelumnya.'
+                    : 'Hasil belum terkonfirmasi. Isian tetap ada. Periksa data sebelum mencoba menyimpan kembali.';
+                notice.append(message);
+                if (read) {
+                    const retry = win.document.createElement('button');
+                    retry.type = 'button';
+                    retry.textContent = 'Muat ulang data';
+                    retry.addEventListener('click', () => {
+                        if (!current() || !entry.failed) return;
+                        retry.disabled = true;
+                        const wire = component.$wire;
+                        for (const [key, value] of Object.entries(entry.updates)) wire.$set(key, value, false);
+                        if (entry.calls.length) for (const call of entry.calls) wire.$call(call.method, ...(call.params ?? []));
+                        else wire.$commit();
+                    });
+                    notice.append(retry);
+                    for (const element of entry.root.querySelectorAll('.fi-ta-content,.fi-ta-pagination')) element.inert = true;
+                }
+                const modal = [...entry.root.querySelectorAll('.fi-modal-window')].find(element => element.getClientRects().length);
+                const anchor = !read && modal?.querySelector('.fi-modal-footer-actions, .fi-modal-footer');
+                if (anchor) anchor.append(notice);
+                else (entry.root.querySelector('.fi-ta') ?? entry.root).prepend(notice);
+                entry.notice = notice;
+            });
+        });
+    };
+    win.document.addEventListener('livewire:init', register, { once: true });
+    win.document.addEventListener('livewire:navigated', () => {
+        for (const entry of state.entries.values()) clean(entry);
+        state.entries.clear();
+    });
+    register();
+    return state;
+}

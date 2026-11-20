@@ -32,3 +32,6 @@
 @import './patterns/pda-progress.css';
 @import './pages/gate-mobile.css';
 @import './pages/gate-monitor.css';
+
+@import "./pages/inbound-style.css";
+@import './pages/warehouse-style.css';

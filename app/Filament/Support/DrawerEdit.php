@@ -80,6 +80,10 @@ class DrawerEdit
                         }
                         throw ValidationException::withMessages([$form->getStatePath().'.lines' => 'Data stok sedang diproses. Coba simpan kembali.']);
                     } catch (ValidationException $error) {
+                        if (isset($error->errors()['data.edit_revision'])) {
+                            Notification::make()->danger()->title('Order diperbarui operator lain')
+                                ->body($error->errors()['data.edit_revision'][0])->persistent()->send();
+                        }
                         throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(
                             fn ($messages, $key) => [preg_replace('/^data\./', $form->getStatePath().'.', $key) => $messages]
                         )->all());

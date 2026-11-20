@@ -12,7 +12,7 @@ trait InteractsWithBoundedPdfExport
     protected function getBoundedPdfRows(): ?Collection
     {
         // Clone so Excel exports and the table keep their original query.
-        $rows = (clone $this->getFilteredTableQuery())
+        $rows = (clone $this->getFilteredSortedTableQuery())
             ->limit(self::PDF_ROW_LIMIT + 1)
             ->get();
 

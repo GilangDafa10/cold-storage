@@ -10,6 +10,7 @@ use App\Models\Location;
 use App\Models\OperationalDataRow;
 use App\Models\OutboundOrder;
 use App\Support\LocationCode;
+use App\Support\OutboundTaskStatus;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Tables;
@@ -115,7 +116,7 @@ class OperationalDataTable
                     ->color(fn ($state) => match ($state) {
                         'STORED', 'selesai', 'Sudah keluar', 'Normal' => 'success',
                         'Damaged', 'Kendala' => 'danger',
-                        'PENDING', 'PARTIAL', 'PICKED', 'proses', 'Hold', 'Menunggu rekonsiliasi' => 'warning',
+                        'PENDING', 'PARTIAL', 'PICKED', 'proses', 'Hold', 'Menunggu rekonsiliasi', 'Perlu rekonsiliasi Admin', 'Menunggu Forklift Kamar', 'Menunggu timbang Admin', 'Sudah ditimbang · menunggu muat', 'Siap dimuat di Dock', 'Siap dimuat', 'Disiapkan di PDA' => 'warning',
                         default => 'gray',
                     });
             }
@@ -172,7 +173,7 @@ class OperationalDataTable
         if ($kind !== 'outbound') {
             $filters[] = Tables\Filters\SelectFilter::make('cage_status')->label('Status Cage')->options(collect(CageStatus::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all());
         } else {
-            $filters[] = Tables\Filters\SelectFilter::make('task_status')->label('Status Tugas')->options(collect(['Belum dialokasikan', 'Siap dimuat', 'Disiapkan di PDA', 'Kendala', 'Menunggu rekonsiliasi', 'Sudah keluar'])->mapWithKeys(fn ($value) => [$value => $value])->all());
+            $filters[] = Tables\Filters\SelectFilter::make('task_status')->label('Status Tugas')->options(collect(OutboundTaskStatus::labels())->mapWithKeys(fn ($value) => [$value => $value])->all());
         }
         if ($kind === 'stock') {
             $filters[] = Tables\Filters\SelectFilter::make('location_id')->label('Lokasi')->searchable()->options(fn () => Location::naturalOrder()->pluck('kode', 'id'));

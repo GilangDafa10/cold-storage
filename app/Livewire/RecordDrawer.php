@@ -36,6 +36,9 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
     #[Locked]
     public ?int $recordId = null;
 
+    // Protected state is request-local, so later requests always re-read stock.
+    protected ?Model $cachedCageRecord = null;
+
     #[On('open-record-drawer')]
     public function open(string $kind, int $id): void
     {
@@ -45,6 +48,7 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
         $this->resetMountedActionProperties();
         $this->kind = $kind;
         $this->recordId = $id;
+        $this->cachedCageRecord = $kind === 'cage' ? $record : null;
         $this->mountAction('details');
     }
 
@@ -53,7 +57,12 @@ class RecordDrawer extends Component implements HasActions, HasForms, HasInfolis
         if (! $this->recordId) {
             return null;
         }
-        $record = RecordDrawerContent::resource($this->kind)::getEloquentQuery()->findOrFail($this->recordId);
+        $record = $this->kind === 'cage' && $this->cachedCageRecord?->getKey() === $this->recordId
+            ? $this->cachedCageRecord
+            : RecordDrawerContent::resource($this->kind)::getEloquentQuery()->findOrFail($this->recordId);
+        if ($this->kind === 'cage') {
+            $this->cachedCageRecord = $record;
+        }
         RecordDrawerContent::authorize($this->kind, $record);
 
         return $record;

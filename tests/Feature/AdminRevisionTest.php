@@ -109,7 +109,7 @@ class AdminRevisionTest extends TestCase
         $cage = $this->intake(['product_id' => $temporary->id]);
         app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);
         $this->assertCount(0, app(FifoService::class)->availableCagesFifoOrder($this->customer->id, $temporary->id));
-        Livewire::test(InboundWork::class)->assertSee('cage belum diketahui SKU-nya');
+        Livewire::test(InboundWork::class)->assertSee('SKU belum lengkap');
         app(TemporarySkuService::class)->complete($cage, $this->product->id, $this->admin);
         $this->assertSame($this->product->id, $cage->fresh()->product_id);
         $this->assertSame(1, ActivityLog::where('aksi', 'inbound.lengkapi_sku')->count());

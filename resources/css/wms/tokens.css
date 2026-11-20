@@ -19,6 +19,7 @@
     --wms-scrollbar: #abb4b4;
     --wms-text-strong: #203735;
     --wms-control-hover: #f1f4f5;
+    --wms-row-hover: #e2ece7;
     --wms-surface-muted: #f1f4f5;
     --wms-surface-highlight: #f1f4f5;
     --wms-highlight-border: #dee5e7;
@@ -61,6 +62,7 @@
     --wms-status-info-ink: #174f7c;
     --wms-text-xs: 0.75rem;
     --wms-text-sm: 0.875rem;
+    --wms-table-text-size: 13px;
     --wms-text-base: 1rem;
     --wms-text-md: 1rem;
     --wms-text-lg: 1.125rem;

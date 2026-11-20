@@ -2,6 +2,7 @@
 
 namespace App\Tables;
 
+use App\Filament\Concerns\InteractsWithInvoicingTable;
 use App\Filament\Concerns\InteractsWithReportLayout;
 use App\Filament\Pages\RincianTagihan;
 use App\Filament\Resources\InvoiceResource;
@@ -9,9 +10,14 @@ use App\Filament\Resources\Pages\MasterDataListRecords;
 use App\Filament\Support\DrawerEdit;
 use App\Filament\Support\GuardedDelete;
 use App\Filament\Support\RecordDrawerContent;
+use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Models\Location;
 use App\Models\OutboundOrder;
+use App\Models\PalletType;
+use App\Models\PricingType;
+use App\Models\Product;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
 use Filament\Resources\Pages\ListRecords;
@@ -258,6 +264,13 @@ class KentTable extends Table
         $this->configureRecordDrawer();
 
         $actions = ($this->hasCustomRecordActions || ! $this->usesRecordDrawer) ? parent::getActions() : [];
+        // Reports and invoicing already define functional icons and their shared mint appearance.
+        $traits = class_uses_recursive($this->getLivewire());
+        if (in_array(InteractsWithReportLayout::class, $traits, true)
+            || in_array(InteractsWithInvoicingTable::class, $traits, true)) {
+            return $actions;
+        }
+
         foreach ($actions as $item) {
             foreach ($item instanceof ActionGroup ? $item->getFlatActions() : [$item] as $action) {
                 $key = spl_object_id($action);
@@ -325,9 +338,53 @@ class KentTable extends Table
     public function getColumns(): array
     {
         $columns = parent::getColumns();
+        $traits = class_uses_recursive($this->getLivewire());
+        $isReport = in_array(InteractsWithReportLayout::class, $traits, true);
+        $isInvoicing = in_array(InteractsWithInvoicingTable::class, $traits, true);
+        $isMasterData = $this->getLivewire() instanceof MasterDataListRecords;
 
         foreach ($columns as $column) {
             $column->sortable(false);
+
+            if ($isMasterData) {
+                $centered = match ($this->getModel()) {
+                    Customer::class => ['latestSpeedReview.suggested_speed'],
+                    Product::class => ['kode', 'tipe', 'berat_per_dus', 'uom', 'pallet_denomination'],
+                    CageAsset::class => ['kode', 'barcode', 'individual_tare_kg', 'effective_tare', 'nomor_lama'],
+                    PalletType::class => ['tare_kg', 'created_at', 'updated_at'],
+                    PricingType::class => ['unit', 'billing_basis', 'rate_cards_count', 'trigger', 'minimum_hari'],
+                    default => [],
+                };
+                $column->alignment(match (true) {
+                    $this->getModel() === Location::class || in_array($column->getName(), $centered, true) => 'center',
+                    $column instanceof TextColumn && ($column->isNumeric() || $column->isMoney()
+                        || in_array($column->getName(), ['tarif', 'minimum', 'rate_cards_count', 'occupying_cages_count', 'kolom', 'position_number', 'lane', 'depth', 'rack_column', 'rack_level'], true)) => 'end',
+                    ! ($column instanceof TextColumn) || $column->isBadge() => 'center',
+                    default => 'start',
+                });
+
+                continue;
+            }
+
+            if ($isReport) {
+                $column->alignment($this->getLivewire()->reportColumnAlignment($column));
+
+                continue;
+            }
+
+            if ($isInvoicing) {
+                $column->alignment(match (true) {
+                    in_array($column->getName(), ['hari', 'satuan', 'kg', 'lokasi'], true) => 'center',
+                    $column instanceof TextColumn && ($column->isNumeric() || $column->isMoney()
+                        || in_array($column->getName(), ['total', 'aging_hari', 'umur_hari', 'okupansi_persen'], true)
+                        || ($isInvoicing && in_array($column->getName(), ['subtotal', 'diskon', 'ppn', 'tarif', 'jumlah', 'hari'], true))) => 'end',
+                    ! ($column instanceof TextColumn) || $column->isBadge()
+                        || ($isInvoicing && in_array($column->getName(), ['tanggal', 'jatuh_tempo', 'periode_awal', 'periode_akhir', 'billing_month', 'basis', 'manual', 'cage', 'satuan', 'uom', 'tipe'], true)) => 'center',
+                    default => 'start',
+                });
+
+                continue;
+            }
 
             // Share the approved inbound alignment, including nested report customers.
             $isCustomerName = str_ends_with($column->getName(), 'customer.nama')
