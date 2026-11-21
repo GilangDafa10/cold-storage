@@ -245,4 +245,37 @@ class InvoiceBulananHeaderTest extends TestCase
         $this->assertSame(0.0, (float) $totals[count($totals) - 1], 'bucket Oktober (created_at) kosong');
         Carbon::setTestNow();
     }
+
+    public function test_new_invoice_snapshots_terms_contact_and_tax_without_changing_old_invoice(): void
+    {
+        \App\Models\Setting::current()->update(['default_payment_terms_days' => 14, 'pph23_rate' => 2, 'coretax_code' => '04']);
+        $this->customer->update(['billing_email' => 'billing@example.test', 'withholds_pph23' => true]);
+        $this->cage('2026-09-05');
+        [$invoices] = $this->generate('2026-09-30');
+        $invoice = $invoices->first();
+        $this->assertSame('2026-10-14', $invoice->jatuh_tempo->toDateString());
+        $this->assertSame(14, $invoice->payment_terms_days);
+        $this->assertSame('billing@example.test', $invoice->billing_email);
+        $this->assertSame('04', $invoice->coretax_code);
+        $invoice->update(['diskon' => 1000]);
+        $invoice->recalculateTotals();
+        $this->assertEquals(round(((float) $invoice->subtotal - 1000) * .02), $invoice->pph23Information());
+        $this->assertEquals(round((float) $invoice->subtotal - 1000 + (float) $invoice->ppn), $invoice->total);
+        $header = $invoice->fresh()->getAttributes();
+        $this->customer->update(['billing_email' => 'new@example.test', 'payment_terms_days' => 0, 'withholds_pph23' => false]);
+        \App\Models\Setting::current()->update(['pph23_rate' => 3, 'coretax_code' => '01', 'default_payment_terms_days' => 30]);
+        $this->generate('2026-09-30');
+        $this->assertSame($header, $invoice->fresh()->getAttributes());
+        [$next] = $this->generate('2026-10-31');
+        $next = $next->first();
+        $this->assertSame('2026-10-31', $next->jatuh_tempo->toDateString());
+        $this->assertSame(0, $next->payment_terms_days);
+        $this->assertSame('new@example.test', $next->billing_email);
+        $this->assertNull($next->pph23Information());
+        $html = view('pdf.partials.invoice-body', ['invoice' => $invoice->fresh()])->render();
+        $this->assertStringContainsString('Informasi PPh 23', $html);
+        $this->assertStringContainsString('billing@example.test', $html);
+        $this->assertStringContainsString('14/10/2026', $html);
+    }
+
 }

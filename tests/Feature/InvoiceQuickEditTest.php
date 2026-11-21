@@ -95,4 +95,18 @@ class InvoiceQuickEditTest extends TestCase
         $this->assertDatabaseHas('invoices', ['id' => $invoice->id]);
     }
 
+
+    public function test_pph_information_follows_preview_discount_without_reducing_total_or_saving(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->invoice();
+        $invoice->update(['withholds_pph23' => true, 'pph23_rate' => 2]);
+        $before = $invoice->fresh()->getAttributes();
+        $page = Livewire::test(ListInvoices::class)->mountTableAction('edit', $invoice)
+            ->assertSee('Informasi PPh 23')->assertSee('2.000');
+        $page->setTableActionData(['diskon' => 10000, 'ppn_auto' => true])
+            ->assertSee('1.800')->assertSee('99.900')->assertSee('tidak mengurangi total');
+        $this->assertSame($before, $invoice->fresh()->getAttributes());
+    }
+
 }

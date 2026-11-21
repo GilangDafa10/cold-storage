@@ -26,6 +26,7 @@ class CageAsset extends Model
     protected static function booted(): void
     {
         static::saving(function (CageAsset $asset): void {
+            validator($asset->getAttributes(), ['notes' => 'nullable|string|max:5000'])->validate();
             if ($asset->isDirty('individual_tare_kg')) {
                 validator($asset->getAttributes(), ['individual_tare_kg' => 'nullable|numeric|min:0|max:99999999.99|decimal:0,2'])->validate();
                 if ($asset->exists || $asset->individual_tare_kg !== null) {
@@ -110,6 +111,7 @@ class CageAsset extends Model
     }
 
     protected $fillable = [
+        'notes',
         'kode',
         'barcode',
         'pallet_type_id',

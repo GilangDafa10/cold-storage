@@ -129,4 +129,17 @@ class EFakturInvoiceExporterTest extends TestCase
         $this->assertSame(1, $export->successful_rows);
         $this->assertDatabaseHas('notifications', ['notifiable_id' => auth()->id()]);
     }
+
+    public function test_optional_coretax_column_retains_invoice_snapshot_and_legacy_blank(): void
+    {
+        $invoice = $this->makeInvoice(['coretax_code' => '04']);
+        $export = Export::create(['file_disk' => 'local', 'file_name' => 'test.xlsx',
+            'exporter' => EFakturInvoiceExporter::class, 'total_rows' => 1, 'user_id' => auth()->id()]);
+        $exporter = new EFakturInvoiceExporter($export, ['coretax_code' => 'Kode Transaksi Coretax'], []);
+        $this->assertSame(['04'], $exporter($invoice));
+        \App\Models\Setting::current()->update(['coretax_code' => '01']);
+        $this->assertSame(['04'], $exporter($invoice->fresh()));
+        $this->assertSame([null], $exporter($this->makeInvoice()));
+    }
+
 }

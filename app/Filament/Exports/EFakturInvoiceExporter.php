@@ -16,6 +16,9 @@ use Filament\Actions\Exports\Models\Export;
  * Total/Umur Piutang -- dua exporter ini SENGAJA terpisah, tujuannya
  * beda).
  *
+ * Revisi client 18 Nov: kode transaksi Coretax tersedia sebagai kolom opsional
+ * dari snapshot invoice baru; lima kolom bawaan dipertahankan.
+ *
  * DPP (Dasar Pengenaan Pajak) = subtotal - diskon -- BUKAN subtotal
  * mentah, karena PPN di app ini dihitung SETELAH diskon dikurangkan
  * (lihat Invoice::recalculateTotals(): total = subtotal - diskon + ppn),
@@ -38,6 +41,7 @@ class EFakturInvoiceExporter extends Exporter
     public static function getColumns(): array
     {
         return [
+            ExportColumn::make('coretax_code')->label('Kode Transaksi Coretax')->enabledByDefault(false),
             ExportColumn::make('customer.npwp')->label('NPWP'),
             ExportColumn::make('dpp')
                 ->label('DPP')

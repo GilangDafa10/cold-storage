@@ -17,6 +17,13 @@ class Setting extends Model
     protected static function booted(): void
     {
         static::saving(function (self $setting): void {
+            validator($setting->getAttributes(), [
+                'partial_weight_tolerance_percent' => 'sometimes|numeric|between:0,100',
+                'sku_completion_hours' => 'sometimes|integer|min:1|max:8760',
+                'default_payment_terms_days' => 'sometimes|integer|min:0|max:3650',
+                'pph23_rate' => 'sometimes|numeric|between:0,100',
+                'coretax_code' => ['sometimes', 'regex:/^[0-9]{2}$/D'],
+            ])->validate();
             if ($setting->isDirty(['speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days'])) {
                 validator($setting->getAttributes(), [
                     'speed_history_days' => 'required|integer|min:1|max:3650',
@@ -85,6 +92,7 @@ class Setting extends Model
     }
 
     protected $fillable = [
+        'partial_weight_tolerance_percent', 'sku_completion_hours', 'default_payment_terms_days', 'pph23_rate', 'coretax_code',
         'company_name',
         'gateout_warning_minutes',
         'transit_warning_minutes',
@@ -127,6 +135,10 @@ class Setting extends Model
             'gateout_warning_minutes' => 'integer',
             'transit_warning_minutes' => 'integer',
             'inbound_weight_tolerance_percent' => 'decimal:2',
+            'partial_weight_tolerance_percent' => 'decimal:2',
+            'sku_completion_hours' => 'integer',
+            'default_payment_terms_days' => 'integer',
+            'pph23_rate' => 'decimal:2',
             'validate_container_numbers' => 'boolean',
             'fifo_tolerance_days' => 'integer',
             'speed_history_days' => 'integer', 'speed_fast_monthly' => 'float', 'speed_slow_monthly' => 'float',
@@ -158,6 +170,16 @@ class Setting extends Model
         // Baris yang baru dibuat belum membawa default kolom DB di memori
         // (ppn_rate dll) -- muat ulang supaya form/perhitungan tidak dapat null.
         return $setting->wasRecentlyCreated ? $setting->fresh() : $setting;
+    }
+
+    public static function partialWeightTolerancePercent(): float
+    {
+        return (float) (static::forPrintConfig()?->partial_weight_tolerance_percent ?? 10);
+    }
+
+    public static function skuCompletionHours(): int
+    {
+        return (int) (static::forPrintConfig()?->sku_completion_hours ?? 24);
     }
 
     public static function inboundLabelCopies(): int

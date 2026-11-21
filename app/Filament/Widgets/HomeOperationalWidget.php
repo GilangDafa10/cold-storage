@@ -47,7 +47,7 @@ class HomeOperationalWidget extends StatsOverviewWidget
         abort_unless(static::canView(), 403);
         $service = app(PendingGateOutService::class);
         $sku = Cage::awaitingSkuCompletion()->with(['cageAsset', 'customer'])->orderBy('created_at')->orderBy('id');
-        $cutoff = now()->subHours(24);
+        $cutoff = now()->subHours(\App\Models\Setting::skuCompletionHours());
         // Unconfirmed departures have their own reminder above the Home summary.
         // Overdue SKUs first, invoice reviews next, then SKUs still within the deadline.
         $sources = [
@@ -77,7 +77,7 @@ class HomeOperationalWidget extends StatsOverviewWidget
                         'key' => 'sku-'.$record->id, 'kind' => 'sku', 'title' => 'SKU belum lengkap',
                         'reference' => $record->cage_id.' · '.($record->customer?->nama ?? 'Pelanggan tidak tersedia'),
                         'description' => $ageLabel.($received ? ' Diterima '.$received.' WIB.' : '').' Lengkapi sebelum dialokasikan ke outbound.',
-                        'status' => $record->skuCompletionOverdue() ? 'Lewat 24 jam' : 'Dalam 24 jam',
+                        'status' => $record->skuCompletionOverdue() ? 'Lewat '.\App\Models\Setting::skuCompletionHours().' jam' : 'Dalam '.\App\Models\Setting::skuCompletionHours().' jam',
                         'tone' => $record->skuCompletionOverdue() ? 'danger' : 'warning',
                         'url' => InboundWork::getUrl(['cage' => $record->id]), 'action' => 'Lengkapi SKU',
                     ]);
@@ -117,7 +117,7 @@ class HomeOperationalWidget extends StatsOverviewWidget
 
         return [
             'total' => (clone $query)->count(),
-            'overdue' => (clone $query)->where('created_at', '<=', now()->subHours(24))->count(),
+            'overdue' => (clone $query)->where('created_at', '<=', now()->subHours(\App\Models\Setting::skuCompletionHours()))->count(),
             'cages' => $query->with(['cageAsset', 'customer'])->orderBy('created_at')->orderBy('id')->limit(5)->get(),
         ];
     }

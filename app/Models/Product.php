@@ -19,6 +19,7 @@ class Product extends Model
     {
         static::saving(function (Product $product): void {
             validator($product->getAttributes(), [
+                'shelf_life_days' => 'nullable|integer|min:1|max:36500',
                 'berat_per_dus' => ['nullable', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             ])->validate();
             if ($product->exists && $product->isDirty('customer_id') && $product->hasReferences()) {
@@ -44,6 +45,7 @@ class Product extends Model
     }
 
     protected $fillable = [
+        'shelf_life_days',
         'is_temporary',
         'customer_id',
         'kode',
@@ -62,6 +64,7 @@ class Product extends Model
     {
         return [
             'is_temporary' => 'boolean',
+            'shelf_life_days' => 'integer',
             'berat_per_dus' => 'decimal:2',
             'pallet_denomination' => 'integer',
             'fifo_mode' => FifoMode::class,

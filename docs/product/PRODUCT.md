@@ -42,7 +42,7 @@ hak akses dipertahankan.
 
 ## Evidence on Hand
 
-prd.md, RULES.md, system-flow.md, PROGRESS.md, test aplikasi, dan widget
+docs/product/prd.md, RULES.md, docs/product/system-flow.md, PROGRESS.md, test aplikasi, dan widget
 operasional yang sudah berjalan. Referensi video diberikan pengguna pada
 15 Oktober 2026. Data dashboard harus berasal dari query yang ada, bukan
 angka atau tren contoh.

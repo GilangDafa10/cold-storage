@@ -834,18 +834,24 @@ class InvoiceGenerationService
             } else {
                 $month = Invoice::billingMonthFor($asOf);
                 $tanggalTerbit = Invoice::tanggalTerbitFor($month);
+                $setting = Setting::current();
+                $terms = $customer->payment_terms_days ?? $setting->default_payment_terms_days ?? 0;
 
                 $invoice = Invoice::create([
                     'customer_id' => $customer->id,
                     'periode_awal' => $periodeAwal,
                     'periode_akhir' => $asOf,
                     // Billing C7: header bulanan -- bulan tagihan, referensi {kode}-{YYYYMM},
-                    // tanggal terbit = hari terakhir bulan; jatuh tempo = tanggal terbit
-                    // (zero grace period, perilaku sejak Review 3 P2; termin = C11).
+                    // Tanggal terbit akhir bulan; termin dan referensi pajak dibekukan saat dibuat.
                     'billing_month' => $month,
                     'billing_reference' => Invoice::billingReferenceFor($customer, $month),
                     'tanggal' => $tanggalTerbit,
-                    'jatuh_tempo' => $tanggalTerbit,
+                    'jatuh_tempo' => $tanggalTerbit->copy()->addDays($terms),
+                    'billing_email' => $customer->billing_email,
+                    'payment_terms_days' => $terms,
+                    'withholds_pph23' => (bool) $customer->withholds_pph23,
+                    'pph23_rate' => $setting->pph23_rate ?? 2,
+                    'coretax_code' => $setting->coretax_code ?? '04',
                     'metode' => $metode,
                     'status' => 'draft',
                     // PPN otomatis: snapshot tarif & faktor DPP Pengaturan SAAT INI.

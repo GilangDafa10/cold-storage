@@ -1,7 +1,7 @@
 # AGENTS.md — Developer A (Barang Masuk & Lokasi)
 
 > File ini adalah rule untuk AI coding agent (Claude Code, dsb) yang membantu **Developer A** mengerjakan modul di proyek WMS Cold Storage. Baca file ini di awal setiap sesi kerja di area modul A.
-> Acuan sumber: `Spesifikasi Sistem Cold Storage WMS v1.2`, `prd.md`, `system-flow.md`, `pembagian-tugas.md` (revisi — dengan peta dependency §5), `RULES.md`.
+> Acuan sumber: `Spesifikasi Sistem Cold Storage WMS v1.2`, `docs/product/prd.md`, `docs/product/system-flow.md`, `docs/development/pembagian-tugas.md` (revisi — dengan peta dependency §5), `RULES.md`.
 
 ---
 
@@ -36,7 +36,7 @@ Layar Login, Dashboard, dan Laporan (bagian Stock by Location & Aging) dikerjaka
 
 ---
 
-## 3. Posisi Kamu di Peta Dependency (dari `pembagian-tugas.md` §5)
+## 3. Posisi Kamu di Peta Dependency (dari `docs/development/pembagian-tugas.md` §5)
 
 Kamu adalah **sisi hulu** — hampir semua kerja B menunggu output dari kamu. Ini konsekuensinya untuk cara kamu bekerja:
 
@@ -187,7 +187,7 @@ Aturan tambahan:
 
 - Jangan jalankan `php artisan migrate:fresh` di environment yang sudah ada data — pakai `migrate` biasa atau `migrate:rollback` terarah.
 - Jangan edit langsung migration yang **sudah pernah dijalankan** di environment manapun yang sudah ada datanya — buat migration baru untuk perubahan susulan.
-- Jangan `composer require` package baru untuk hal yang bisa dikerjakan fitur bawaan Laravel/Filament, kecuali sudah disebut di `prd.md` (library barcode & PDF yang sudah dipilih tim).
+- Jangan `composer require` package baru untuk hal yang bisa dikerjakan fitur bawaan Laravel/Filament, kecuali sudah disebut di `docs/product/prd.md` (library barcode & PDF yang sudah dipilih tim).
 - Jangan menulis ulang komponen scan barcode HID yang sudah dibuat di Fase 0 — reuse, jangan duplikasi.
 
 ---

@@ -62,7 +62,7 @@ class InvoiceQuickEdit
                     ->visible(fn (Forms\Get $get) => ! $get('ppn_auto'))
                     ->disabled(fn (Invoice $record) => ! $record->isDraft())->live(debounce: 0)->columnSpanFull(),
                 Forms\Components\View::make('filament.invoices.quick-edit-totals')->columnSpanFull()
-                    ->viewData(fn (Forms\Get $get, Invoice $record) => ['amounts' => static::preview($record, [
+                    ->viewData(fn (Forms\Get $get, Invoice $record) => ['invoice' => $record, 'amounts' => static::preview($record, [
                         'diskon' => $get('diskon'), 'ppn_auto' => $get('ppn_auto'), 'ppn' => $get('ppn'),
                     ])]),
             ]))

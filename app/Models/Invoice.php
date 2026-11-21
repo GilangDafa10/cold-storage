@@ -140,6 +140,7 @@ class Invoice extends Model
     }
 
     protected $fillable = [
+        'billing_email', 'payment_terms_days', 'withholds_pph23', 'pph23_rate', 'coretax_code',
         'no',
         'customer_id',
         'periode_awal',
@@ -168,6 +169,9 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
+            'payment_terms_days' => 'integer',
+            'withholds_pph23' => 'boolean',
+            'pph23_rate' => 'decimal:2',
             'periode_awal' => 'date',
             'periode_akhir' => 'date',
             'jatuh_tempo' => 'date',
@@ -292,6 +296,16 @@ class Invoice extends Model
             'ppn' => $ppn,
             'total' => round($basis + $ppn),
         ]);
+    }
+
+    /** Informasi saja: tidak mengurangi total invoice. Tarif dibekukan saat dibuat. */
+    public function pph23Information(?float $subtotal = null, ?float $discount = null): ?float
+    {
+        if (! $this->withholds_pph23 || $this->pph23_rate === null) {
+            return null;
+        }
+
+        return round(max(0, ($subtotal ?? (float) $this->subtotal) - ($discount ?? (float) $this->diskon)) * (float) $this->pph23_rate / 100);
     }
 
     /** DPP untuk pelaporan: DPP Nilai Lain (PPN otomatis) atau subtotal - diskon (PPN manual lama). */

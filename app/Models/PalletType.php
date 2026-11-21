@@ -12,13 +12,21 @@ class PalletType extends Model
     protected static function booted(): void
     {
         static::saving(function (PalletType $type): void {
+            $type->kode = filled($type->kode) ? trim($type->kode) : null;
             validator($type->getAttributes(), [
+                'kode' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('pallet_types', 'kode')->ignore($type->id)],
+            ])->validate();
+            validator($type->getAttributes(), [
+                'physical_quantity' => 'nullable|integer|min:0|max:1000000',
+                'dimensions_cm' => 'nullable|string|max:255',
+                'notes' => 'nullable|string|max:5000',
                 'tare_kg' => ['required', 'numeric', 'min:0', 'max:999999.99', 'decimal:0,2'],
             ])->validate();
         });
     }
 
     protected $fillable = [
+        'kode', 'dimensions_cm', 'physical_quantity', 'notes',
         'nama',
         'letter_prefix',
         'asset_code_prefix',
@@ -29,6 +37,7 @@ class PalletType extends Model
     {
         return [
             'tare_kg' => 'decimal:2',
+            'physical_quantity' => 'integer',
         ];
     }
 

@@ -101,6 +101,7 @@ class CustomerResource extends Resource
                     ->description('Penanggung jawab dan nomor yang dapat dihubungi.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
+                        Forms\Components\TextInput::make('billing_email')->label('Email tagihan')->email()->maxLength(255),
                         Forms\Components\TextInput::make('pic')
                             ->label('PIC')
                             ->maxLength(255),
@@ -119,6 +120,9 @@ class CustomerResource extends Resource
                         // Billing C5 (KB3): default pricing type untuk cage BARU customer ini
                         // (dipilih per cage saat Penimbangan). Hanya tipe storage yang sudah
                         // punya rate card customer ini.
+                        Forms\Components\TextInput::make('payment_terms_days')->label('Termin pembayaran (hari)')->integer()->minValue(0)->maxValue(3650)
+                            ->helperText('Kosong mengikuti termin bawaan Pengaturan. Berlaku untuk invoice baru.'),
+                        Forms\Components\Toggle::make('withholds_pph23')->label('Pelanggan memotong PPh 23')->default(false),
                         Forms\Components\Select::make('handling_billing_timing')
                             ->label('Penagihan bongkar muat (BM-KG)')
                             ->options(Customer::HANDLING_TIMINGS)->default('first_invoice')->required()

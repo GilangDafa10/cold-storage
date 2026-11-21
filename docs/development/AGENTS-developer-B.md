@@ -1,7 +1,7 @@
 # AGENTS.md — Developer B (Barang Keluar & Uang)
 
 > File ini adalah rule untuk AI coding agent (Claude Code, dsb) yang membantu **Developer B** mengerjakan modul di proyek WMS Cold Storage. Baca file ini di awal setiap sesi kerja di area modul B.
-> Acuan sumber: `Spesifikasi Sistem Cold Storage WMS v1.2`, `prd.md`, `system-flow.md`, `pembagian-tugas.md` (revisi — dengan peta dependency §5), `RULES.md`.
+> Acuan sumber: `Spesifikasi Sistem Cold Storage WMS v1.2`, `docs/product/prd.md`, `docs/product/system-flow.md`, `docs/development/pembagian-tugas.md` (revisi — dengan peta dependency §5), `RULES.md`.
 
 ---
 
@@ -35,7 +35,7 @@ Layar Login, Dashboard, dan Laporan (bagian Outbound, Movement Log) dikerjakan b
 
 ---
 
-## 3. Posisi Kamu di Peta Dependency (dari `pembagian-tugas.md` §5)
+## 3. Posisi Kamu di Peta Dependency (dari `docs/development/pembagian-tugas.md` §5)
 
 Kamu adalah **sisi hilir** — sebagian besar kerja kamu menunggu output dari A. Ikuti urutan ini supaya tidak menganggur atau membangun di atas data yang belum ada:
 
@@ -130,7 +130,7 @@ invoice_lines (id, invoice_id, deskripsi, qty, satuan, tarif, jumlah, + kolom te
 > tetap expose `$cage->cage_id`/`$cage->barcode` sebagai accessor
 > baca-saja untuk kompatibilitas, tapi kode baru sebaiknya pakai
 > `$cage->cageAsset->kode` langsung. Lihat `RULES.md` §7 dan
-> `AGENTS-developer-A.md` §5 untuk detail.
+> `docs/development/AGENTS-developer-A.md` §5 untuk detail.
 
 Kamu **menulis balik** ke tabel `cages` milik Developer A saat partial pick (update `status`, `net_kg`, `jumlah_dus_sisa`, `location_id`) — lihat aturan invarian `tgl_masuk` di §4 poin 7. Jangan ubah field lain di `cages` yang tidak relevan dengan proses outbound (misalnya jangan sentuh `lot_no`, `expiry_date`, `product_id`).
 
@@ -143,7 +143,7 @@ Kamu **menulis balik** ke tabel `cages` milik Developer A saat partial pick (upd
 - [Pengecualian disetujui pemilik, 19 Oktober 2026 poin 3] Mode PDA offline
   untuk pengambilan sudah diminta: kunci tugas per perangkat, waktu server,
   antrean tahan kiriman ganda, peta/pick list tersimpan. Larangan offline lama
-  tetap berlaku untuk gate-out; detail revisi di bagian awal `prd.md`.
+  tetap berlaku untuk gate-out; detail revisi di bagian awal `docs/product/prd.md`.
 - Jangan hardcode margin/header/nomor dokumen di layout cetak Surat Jalan/Invoice — harus bisa diatur dari halaman setting.
 - Jangan buat prorata untuk bulan penuh yang belum genap dan jangan buat mekanisme refund untuk cage yang keluar di tengah periode (aturan bisnis §4/`RULES.md` §7). Jangan mengubah invoice Terbit/Lunas dari generate, jangan menghapus `ledger_key`, dan jangan mengganti tanggal keluar dari gate-out ke tanggal pick.
 
@@ -240,7 +240,7 @@ Aturan tambahan:
 
 - Jangan jalankan `php artisan migrate:fresh` di environment yang sudah ada data — pakai `migrate` biasa atau `migrate:rollback` terarah.
 - Jangan edit langsung migration yang **sudah pernah dijalankan** di environment manapun yang sudah ada datanya — buat migration baru untuk perubahan susulan.
-- Jangan `composer require` package baru untuk hal yang bisa dikerjakan fitur bawaan Laravel/Filament, kecuali sudah disebut di `prd.md` (library barcode & PDF yang sudah dipilih tim).
+- Jangan `composer require` package baru untuk hal yang bisa dikerjakan fitur bawaan Laravel/Filament, kecuali sudah disebut di `docs/product/prd.md` (library barcode & PDF yang sudah dipilih tim).
 - Jangan menulis ulang komponen scan barcode HID yang sudah dibuat di Fase 0 — reuse, jangan duplikasi.
 
 ---

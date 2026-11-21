@@ -216,4 +216,43 @@ class PartialLabelReprintTest extends TestCase
         $this->assertSame(1, $this->cage->fresh()->label_revision);
         $this->assertSame($task['claim_token'], $pick->fresh()->pda_claim_token);
     }
+
+    public function test_partial_variance_uses_remaining_weight_and_rejects_without_reason_atomically(): void
+    {
+        // 36/40 cartons leave: expected remaining 40 kg, actual 48 kg = 20%.
+        $pick = $this->task(36);
+        try {
+            $this->weigh($pick, 36, 68);
+            $this->fail('20% remaining-weight variance must require a reason.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('reason', $e->errors());
+        }
+        $this->assertSame('400.00', $this->cage->fresh()->net_kg);
+        $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
+        app(AdminDockService::class)->weigh($pick, 36, 68, $this->cage->receipt_number, 'Sudah timbang ulang', $this->admin);
+        $this->assertSame('48.00', $this->cage->fresh()->net_kg);
+        $this->assertSame('Sudah timbang ulang', $pick->fresh()->weight_variance_reason);
+    }
+
+    public function test_partial_variance_within_remaining_tolerance_does_not_require_reason(): void
+    {
+        // Expected remaining 360; actual 344 (4.44%), although outgoing varies 40%.
+        $this->weigh($this->task(4), 4, 364);
+        $this->assertSame('344.00', $this->cage->fresh()->net_kg);
+    }
+
+    public function test_partial_variance_obeys_configured_threshold_and_boundary(): void
+    {
+        Setting::current()->update(['partial_weight_tolerance_percent' => 5]);
+        $pick = $this->task(36);
+        try {
+            $this->weigh($pick, 36, 62.01);
+            $this->fail('Above configured 5% must require reason.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('reason', $e->errors());
+        }
+        $this->weigh($pick, 36, 62);
+        $this->assertSame('42.00', $this->cage->fresh()->net_kg);
+    }
+
 }

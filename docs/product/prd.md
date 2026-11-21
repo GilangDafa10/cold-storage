@@ -286,7 +286,7 @@ activity_logs (id, user_id, aksi, tabel, record_id, waktu)
 > - **Item 4** (Master Pricing Type): `rate_cards.metode` (enum) **diganti** `rate_cards.pricing_type_id` (FK ke tabel baru `pricing_types (id, nama, unit, billing_basis, minimum_hari)`, admin-extensible).
 > - **Item 3** (billing bulan kalender rolling): `billing_periods.periode_ke` **dihapus** (bukan lagi siklus 30 hari per cage) — `tgl_mulai`/`tgl_selesai` sekarang mencerminkan rentang bulan-penuh atau sisa-hari yang ditagih di baris itu, dihitung rolling dari `cages.tgl_masuk` (kolom cursor baru `cages.tgl_tertagih_sampai` melacak progres tagih per cage).
 >
-> Detail lengkap & rasional tiap perubahan ada di `RULES.md` §7 dan `AGENTS-developer-A.md`/`AGENTS-developer-B.md`. Kalau butuh skema PERSIS yang sedang berjalan, cek migration terbaru di `database/migrations/`, jangan andalkan blok kode di atas.
+> Detail lengkap & rasional tiap perubahan ada di `RULES.md` §7 dan `docs/development/AGENTS-developer-A.md`/`docs/development/AGENTS-developer-B.md`. Kalau butuh skema PERSIS yang sedang berjalan, cek migration terbaru di `database/migrations/`, jangan andalkan blok kode di atas.
 
 ---
 

@@ -45,6 +45,29 @@ class InvoiceGenerateLayarTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_generate_bookmark_is_ready_on_first_render_and_does_not_reopen_after_cancel(): void
+    {
+        $customer = $this->customer('BOOKMARK', '2026-09-01');
+        $page = Livewire::withQueryParams(['action' => 'generate', 'customer' => $customer->id, 'month' => '2026-09-01'])
+            ->test(ListInvoices::class)
+            ->assertActionMounted('generate')
+            ->assertSet('defaultAction', null)
+            ->assertSet('mountedActionsData.0.customer_id', $customer->id)
+            ->assertSet('mountedActionsData.0.bulan', '2026-09-01');
+        $this->assertSame(0, Invoice::count(), 'Opening the bookmark must not generate an invoice.');
+        $page->call('unmountAction')->assertActionNotMounted('generate')
+            ->call('$refresh')->assertActionNotMounted('generate')
+            ->mountAction('generate')->assertActionMounted('generate');
+    }
+
+    public function test_admin_can_open_generate_bookmark_without_issuing_an_invoice(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::withQueryParams(['action' => 'generate'])->test(ListInvoices::class)
+            ->assertActionMounted('generate')->assertActionHidden('issueMonthly');
+        $this->assertSame(0, Invoice::count());
+    }
+
     private function customer(string $kode, string $masuk, string $type = 'Storage - Pallet'): Customer
     {
         $c = Customer::create(['kode' => $kode, 'nama' => "PT {$kode}"]);

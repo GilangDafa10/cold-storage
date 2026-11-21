@@ -127,7 +127,7 @@ class Cage extends Model
 
     public function skuCompletionOverdue(): bool
     {
-        return $this->created_at !== null && $this->created_at->lte(now()->subHours(24));
+        return $this->created_at !== null && $this->created_at->lte(now()->subHours(Setting::skuCompletionHours()));
     }
 
     protected function casts(): array

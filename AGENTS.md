@@ -10,6 +10,7 @@ sebelum mengerjakan perubahan. Instruksi terbaru pengguna menentukan cakupan tas
   gunakan token bersama, dan buat class custom hanya untuk pola berulang atau
   kebutuhan khusus. Pastikan utility tambahan terkompilasi dan dimuat halaman.
 - Baca bagian [PROGRESS.md](PROGRESS.md) serta panduan modul yang relevan:
-  [Developer A](AGENTS-developer-A.md) untuk Inbound/lokasi atau
-  [Developer B](AGENTS-developer-B.md) untuk Outbound/billing.
+  [Developer A](docs/development/AGENTS-developer-A.md) untuk Inbound/lokasi atau
+  [Developer B](docs/development/AGENTS-developer-B.md) untuk Outbound/billing.
+- Acuan tampilan: [Style Format](docs/design/Style%20Format.md).
 - Catat hasil secara singkat di PROGRESS.md. Commit dan push hanya jika diminta pengguna.

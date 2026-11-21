@@ -4,6 +4,9 @@
                 <strong>Kepada:</strong><br>
                 {{ $invoice->customer->nama }}<br>
                 {{ $invoice->customer->alamat }}
+                @if ($invoice->billing_email)
+                    <br>Email tagihan: {{ $invoice->billing_email }}
+                @endif
                 @if ($invoice->customer->npwp)
                     <br>NPWP: {{ $invoice->customer->npwp }}
                 @endif
@@ -23,6 +26,9 @@
                      yang ditagih -- itu ada per baris tabel di bawah).
                      Data/logic TIDAK diubah, cuma label. --}}
                 <strong>Periode Transaksi:</strong> {{ $invoice->periode_awal->format('d/m/Y') }} – {{ $invoice->periode_akhir->format('d/m/Y') }}<br>
+                @if ($invoice->jatuh_tempo)
+                    <strong>Jatuh Tempo:</strong> {{ $invoice->jatuh_tempo->format('d/m/Y') }}<br>
+                @endif
                 <strong>Status:</strong> {{ ucfirst($invoice->status) }}
             </td>
         </tr>
@@ -83,6 +89,13 @@
                         <td>PPN{{ $invoice->ppn_auto ? ' '.rtrim(rtrim(number_format($invoice->ppn_rate, 2, ',', '.'), '0'), ',').'%' : '' }}</td>
                         <td style="text-align: right;">Rp {{ number_format($invoice->ppn, 0, ',', '.') }}</td>
                     </tr>
+                    @if ($invoice->pph23Information() !== null)
+                        <tr>
+                            <td>Informasi PPh 23 ({{ number_format($invoice->pph23_rate, 2, ',', '.') }}%)</td>
+                            <td style="text-align: right;">Rp {{ number_format($invoice->pph23Information(), 0, ',', '.') }}</td>
+                        </tr>
+                        <tr><td colspan="2" style="font-size: 9px;">Dari subtotal setelah diskon sebelum PPN; tidak mengurangi total invoice.</td></tr>
+                    @endif
                     <tr style="font-weight: bold; border-top: 1px solid #333;">
                         <td>Total</td>
                         <td style="text-align: right;">Rp {{ number_format($invoice->total, 0, ',', '.') }}</td>

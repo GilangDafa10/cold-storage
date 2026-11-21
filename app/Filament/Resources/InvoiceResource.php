@@ -155,6 +155,9 @@ class InvoiceResource extends Resource
                         // Review #1 T-6: Subtotal dulu tidak ditampilkan -- read-only
                         // (dihitung Invoice::recalculateTotals() dari SUM(invoice_lines.jumlah),
                         // bukan field yang diisi manual).
+                        Forms\Components\Placeholder::make('pph23_information')->label('Informasi PPh 23 — tidak mengurangi total')
+                            ->visible(fn (?Invoice $record) => $record?->pph23Information() !== null)
+                            ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format($record->fresh()->pph23Information() ?? 0, 0, ',', '.') : null),
                         Forms\Components\Placeholder::make('subtotal')
                             ->label('Subtotal')
                             ->content(fn (?Invoice $record) => $record ? 'Rp '.number_format((float) $record->subtotal, 0, ',', '.') : null),

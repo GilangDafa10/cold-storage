@@ -85,20 +85,20 @@ Pilihan: Workspace Terstruktur. Baris atas berisi tombol sidebar, pencarian glob
 
 ## Handoff
 
-Gunakan `resources/css/wms/tokens.css` sebagai sumber token runtime panel dan `resources/css/wms/silverline.css` untuk pola komponen. Spesimen `.kent-ui` tetap tersedia di `design-system/style.css`. Integrasi server memakai komponen Filament asli untuk tabel, form, pencarian, role, dan aksi; jangan mengubah aturan bisnis saat memperbarui tema.
+Gunakan `resources/css/wms/tokens.css` sebagai sumber token runtime panel dan `resources/css/wms/silverline.css` untuk pola komponen. Integrasi server memakai komponen Filament asli untuk tabel, form, pencarian, role, dan aksi; jangan mengubah aturan bisnis saat memperbarui tema.
 
 ## Acuan tersimpan
 
 Pilihan disepakati dari prototipe publik: https://kent-coldstorage-concept.jessica-24-15.chatgpt.site/?theme=silverline&font=outfit#design-system
 
-- Pedoman utama: `DESIGN_SYSTEM.md`.
-- CSS tetap: `design-system/style.css`, berlingkup `.kent-ui`.
-- Dokumen `DESIGN.md` mencatat UI yang telah diimplementasikan sebelumnya. Arah visual untuk implementasi berikutnya mengikuti dokumen ini.
+- Pedoman utama: `docs/design/DESIGN_SYSTEM.md`.
+- Acuan CSS aplikasi: `resources/css/wms/tokens.css` dan `resources/css/wms/silverline.css`.
+- Dokumen `docs/design/DESIGN.md` mencatat UI yang telah diimplementasikan sebelumnya. Arah visual untuk implementasi berikutnya mengikuti dokumen ini.
 - Tahap ini menyimpan keputusan desain; stylesheet server dimuat melalui `resources/css/wms/admin.css`.
 
 ## Implementasi server — 16 Oktober 2026
 
-- Runtime tokens: `resources/css/wms/tokens.css`; tema panel: `resources/css/wms/silverline.css`; font: `resources/css/wms/fonts.css`. Entry Vite tetap tunggal tanpa Tailwind kedua. `design-system/style.css` tetap acuan spesimen desain.
+- Runtime tokens: `resources/css/wms/tokens.css`; tema panel: `resources/css/wms/silverline.css`; font: `resources/css/wms/fonts.css`. Entry Vite tetap tunggal tanpa Tailwind kedua.
 - Sidebar berisi satu tautan per modul, dari navigasi Filament yang sudah disaring sesuai role. Tujuan tambahan Master Data/Outbound/Pengaturan tersedia melalui tab modul. Satu kontrol sidebar di dekat pencarian; logo asli bukan tombol collapse.
 - Garis Minimal untuk navigasi antarhalaman; tab status menyatu dengan permukaan tabel. Label status mengikuti nilai aplikasi yang asli, bukan status fiktif pada prototipe.
 - Laporan tetap tabel langsung; pencarian/filter/kolom/ekspor/pagination, aksi invoice, scan, dan form tetap komponen aplikasi. Home mengikuti komposisi yang disetujui 20 Oktober 2026: enam KPI; Aktivitas Gudang di kiri dan ringkasan Okupansi Kapasitas/Status Invoice di kanan; Status Cage di kiri dan Arus Barang di kanan; Perlu Perhatian paling bawah. Grafik tren terpisah, Total Invoice, tabel berat pelanggan dan aktivitas terbaru tidak ditampilkan di Home.

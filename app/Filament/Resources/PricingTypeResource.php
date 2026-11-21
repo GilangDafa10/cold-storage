@@ -60,6 +60,7 @@ class PricingTypeResource extends Resource
                     ->description('Nama dan satuan layanan yang ditagihkan.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
+                        Forms\Components\TextInput::make('kode')->label('Kode jenis tarif')->maxLength(255)->unique(ignoreRecord: true),
                         Forms\Components\TextInput::make('nama')
                             ->label('Nama Jenis Tarif')
                             ->required()

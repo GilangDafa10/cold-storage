@@ -291,7 +291,8 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                                 ->afterStateUpdated(function ($state, Forms\Set $set) {
                                     $set('uom', in_array(Product::find($state)?->uom, ['kg', 'ton'], true) ? Product::find($state)->uom : 'dus');
                                 }),
-                            Forms\Components\TextInput::make('qty_diminta')->label('Jumlah diminta')->helperText(fn (Get $get) => $this->stockPreview($get('product_id'), $get('../../customer_id'), $get('uom')))->numeric()->minValue(.01)->required()->live(debounce: 500)
+                            // Keep input state current; Livewire's default debounce only delays the request.
+                            Forms\Components\TextInput::make('qty_diminta')->label('Jumlah diminta')->helperText(fn (Get $get) => $this->stockPreview($get('product_id'), $get('../../customer_id'), $get('uom')))->numeric()->minValue(.01)->required()->live()
                                 ->extraInputAttributes(fn (Forms\Components\TextInput $component) => ['wire:loading.attr' => 'readonly', 'wire:target' => 'data.primary_product_id,data.customer_id,'.$component->getContainer()->getStatePath().'.product_id'])
                                 ->columnSpan(['default' => 1, 'sm' => 5]),
                             Forms\Components\Select::make('uom')->label('Satuan')->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])->default('dus')->required()->live()

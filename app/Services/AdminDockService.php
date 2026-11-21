@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Cage;
 use App\Models\Pick;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
 
@@ -38,8 +39,12 @@ class AdminDockService
             if ($weightOnly && abs($actual - $cartons) > .005) {
                 $this->reject('Jumlah kg diambil harus sama dengan selisih berat cage sebelum dan sesudah timbang.', 'cartons');
             }
-            if (abs($actual - $expected) > $expected * .10 + .005 && mb_strlen(trim($reason ?? '')) < 5) {
-                $this->reject('Berat keluar menyimpang lebih dari 10% perkiraan proporsi dus. Periksa timbangan, lalu isi alasan minimal 5 karakter jika hasil benar.', 'reason');
+            $expectedRemaining = (float) $cage->net_kg - $expected;
+            $actualRemaining = $grossRemaining - (float) $cage->tare_kg;
+            $tolerance = Setting::partialWeightTolerancePercent();
+            if (! $weightOnly && abs($actualRemaining - $expectedRemaining) > $expectedRemaining * $tolerance / 100 + .005
+                && mb_strlen(trim($reason ?? '')) < 5) {
+                $this->reject('Berat sisa menyimpang lebih dari '.number_format($tolerance, 2, ',', '.').'% perkiraan proporsi dus sisa. Periksa timbangan, lalu isi alasan minimal 5 karakter jika hasil benar.', 'reason');
             }
             if ($pick->cage->picks()->whereKeyNot($pick->id)->whereNull('picked_at')->whereNotNull('pda_device_id')->exists()) {
                 $this->reject('Ada tugas lain pada cage yang masih dikunci PDA. Selesaikan dengan operator dahulu.');
@@ -75,6 +80,7 @@ class AdminDockService
             $cage->increment('label_revision');
             ActivityLogger::record('outbound.timbang_admin', 'picks', $pick->id, ['gross_remaining' => $grossRemaining,
                 'expected_kg' => round($expected, 2), 'actual_kg' => round($actual, 2), 'reason' => $reason,
+                'expected_remaining_kg' => round($expectedRemaining, 2), 'actual_remaining_kg' => round($actualRemaining, 2), 'remaining_tolerance_percent' => $tolerance,
                 'receipt_number' => $cage->receipt_number, 'label_revision' => $cage->label_revision]);
             ActivityLogger::record('outbound.kembali_kamar', 'cages', $cage->id, ['location_code' => $destination?->kode,
                 'source_location_code' => $sourceCode]);

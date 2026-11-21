@@ -87,6 +87,7 @@ class Pengaturan extends Page implements HasForms
     {
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
+            'partial_weight_tolerance_percent', 'sku_completion_hours', 'default_payment_terms_days', 'pph23_rate', 'coretax_code',
             'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'validate_container_numbers', 'fifo_tolerance_days', 'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days', 'floor_rack_threshold', 'large_lot_min_cages', 'room_storage_rules',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
@@ -306,6 +307,11 @@ class Pengaturan extends Page implements HasForms
                                     ->numeric()->required()->minValue(0)->maxValue(100)->default(10)
                                     ->helperText('Dibandingkan dengan berat per dus pada master SKU. Hasil di luar toleransi memerlukan alasan.'),
                             ]),
+                            Section::make('Berat Sisa dan Kelengkapan SKU')->schema([
+                                TextInput::make('partial_weight_tolerance_percent')->label('Toleransi berat sisa')->suffix('%')->numeric()->required()->minValue(0)->maxValue(100)->default(10)
+                                    ->helperText('Dihitung dari berat bersih sisa menurut proporsi dus. Di luar toleransi wajib alasan.'),
+                                TextInput::make('sku_completion_hours')->label('Batas melengkapi SKU')->suffix('jam')->integer()->required()->minValue(1)->maxValue(8760)->default(24),
+                            ]),
                             Section::make('Peringatan Transit')->schema([
                                 TextInput::make('transit_warning_minutes')->label('Batas menunggu peletakan di transit (menit)')
                                     ->required()->integer()->minValue(1)->maxValue(10080)->default(30)
@@ -319,6 +325,14 @@ class Pengaturan extends Page implements HasForms
                         Tab::make('PPN')
                             ->id('ppn')
                             ->schema([
+                                Section::make('Termin dan Referensi Pajak')->schema([
+                                    TextInput::make('default_payment_terms_days')->label('Termin pembayaran bawaan')->suffix('hari')->integer()->required()->minValue(0)->maxValue(3650)
+                                        ->helperText('Berlaku untuk invoice baru bila termin pelanggan kosong. 0 berarti jatuh tempo pada tanggal terbit.'),
+                                    TextInput::make('pph23_rate')->label('Tarif informasi PPh 23')->suffix('%')->numeric()->required()->minValue(0)->maxValue(100)
+                                        ->helperText('Informasi pada invoice baru untuk pelanggan yang memotong PPh: tarif × subtotal setelah diskon sebelum PPN. Tidak mengurangi total invoice.'),
+                                    TextInput::make('coretax_code')->label('Kode transaksi Coretax')->required()->length(2)->regex('/^[0-9]{2}$/D')
+                                        ->helperText('Disimpan pada invoice baru dan tersedia pada ekspor. Sesuaikan dengan ketentuan dari client.'),
+                                ]),
                                 Section::make('PPN Otomatis')
                                     ->description('Berlaku untuk invoice baru setelah pengaturan disimpan.')
                                     ->schema([

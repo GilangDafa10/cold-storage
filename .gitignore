@@ -27,7 +27,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 *.pdf
-/output
+# Generated documents, assets, and the standalone design prototype remain local.
+/docs/output/
 /docs/superpowers/
 /.impeccable/
 /storage/framework/testing-views/

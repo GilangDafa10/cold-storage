@@ -96,6 +96,8 @@ class ProductResource extends Resource
                     ->description('Berat, satuan, dan aturan pengambilan produk.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
+                        Forms\Components\TextInput::make('shelf_life_days')->label('Masa simpan (hari)')->integer()->minValue(1)->maxValue(36500)
+                            ->helperText('Acuan master produk. Tanggal kedaluwarsa penerimaan tetap mengikuti informasi barang.'),
                         Forms\Components\TextInput::make('berat_per_dus')
                             ->label('Berat / Dus (kg)')
                             ->numeric()->minValue(0)->maxValue(99999999.99)->rules(['decimal:0,2'])

@@ -1,6 +1,6 @@
 # Pembagian Kerja — Tim 2 Developer
 
-Acuan: *Spesifikasi Sistem Cold Storage WMS v1.2* + `prd.md` + `system-flow.md`
+Acuan: *Spesifikasi Sistem Cold Storage WMS v1.2* + `docs/product/prd.md` + `docs/product/system-flow.md`
 
 ---
 
@@ -9,7 +9,7 @@ Acuan: *Spesifikasi Sistem Cold Storage WMS v1.2* + `prd.md` + `system-flow.md`
 - Dipecah **per domain modul** (bukan backend-vs-frontend), supaya masing-masing orang pegang penuh 1 alur dari DB → logic → UI → cetak. Ini mengurangi bolak-balik komunikasi karena satu orang paham konteks bisnisnya secara utuh.
 - **Fase 0 (pondasi) dikerjakan berdua**, karena semua modul bergantung padanya: struktur project Laravel+Filament, auth & role, skema DB inti, komponen scan barcode (HID) yang dipakai di 3 layar berbeda.
 - Split mengikuti garis ketergantungan data: **Developer A** pegang sisi "barang & lokasi" (Inbound → Putaway → Stock), **Developer B** pegang sisi "keluar & uang" (Outbound → Invoicing) plus Laporan/Dashboard yang menarik data dari kerja A.
-- Setiap fase (dari `prd.md` bagian 10) tetap jadi checkpoint demo bersama — bukan dikerjakan sendiri-sendiri lalu digabung di akhir.
+- Setiap fase (dari `docs/product/prd.md` bagian 10) tetap jadi checkpoint demo bersama — bukan dikerjakan sendiri-sendiri lalu digabung di akhir.
 
 ---
 
@@ -18,7 +18,7 @@ Acuan: *Spesifikasi Sistem Cold Storage WMS v1.2* + `prd.md` + `system-flow.md`
 Dikerjakan berdua, karena jadi fondasi kedua developer:
 
 - [ ] Setup project Laravel 11 + Filament + DB (PostgreSQL/MySQL)
-- [ ] Struktur tabel inti sesuai `prd.md` bagian 7 (users, customers, products, pallet_types, locations, rate_cards, cages)
+- [ ] Struktur tabel inti sesuai `docs/product/prd.md` bagian 7 (users, customers, products, pallet_types, locations, rate_cards, cages)
 - [ ] Auth + role (Admin, Supervisor, Forklift Driver, Gate/Security) + middleware akses per layar
 - [ ] Komponen scan barcode HID reusable (input capture + validasi + feedback hijau/merah/bunyi) — dipakai ulang di Putaway, Pick, Gate-Out
 - [ ] State machine status cage (`PENDING → STORED → PARTIAL/PICKED → OUT`) sebagai satu source of truth
@@ -81,7 +81,7 @@ Dikerjakan berdua, karena jadi fondasi kedua developer:
 | **Fase 1** (3 minggu) | Master data (Customer, Produk, Palet, Lokasi) → Inbound lengkap → Cetak Label → Scan Putaway → Laporan Stock by Location | Master data (Tarif, User) → bantu setup rate card & role → mulai kerangka Outbound Order (form only, karena FIFO baru bisa jalan setelah ada stock dari A) |
 | **Fase 2** (3 minggu) | Support/bugfix Inbound-Putaway dari hasil demo Fase 1 → mulai bantu Laporan Inbound/Outbound | FIFO + Partial Pick + Scan Pick + Scan Gate-Out + Surat Jalan + Laporan Outbound |
 | **Fase 3** (2 minggu) | Laporan Aging + Dashboard (bagian okupansi & stock) | Invoicing lengkap (generate, cetak, piutang) + Tanda Terima |
-| Keduanya | Training bareng, dokumentasi, UAT terhadap Checklist Penerimaan (`prd.md` bagian 13) |
+| Keduanya | Training bareng, dokumentasi, UAT terhadap Checklist Penerimaan (`docs/product/prd.md` bagian 13) |
 
 > Catatan: di Fase 1, Developer B tidak menganggur — form Outbound Order & Master Tarif tidak butuh data stock nyata untuk dikerjakan, baru FIFO-nya yang perlu menunggu ada cage `STORED` dari Fase 1 A. Susun urutan task B: Master Tarif/User dulu → kerangka Outbound Order/Pick List UI → baru sambungkan ke FIFO begitu Inbound-Putaway A jalan (biasanya minggu ke-2–3 Fase 1).
 

@@ -1,4 +1,4 @@
-# test-dev-a.md — Log Uji Coba Manual Developer A
+# docs/testing/test-dev-a.md — Log Uji Coba Manual Developer A
 
 > **Tujuan file ini**: catatan uji coba manual (klik langsung di browser oleh
 > manusia/AI di browser sungguhan `intern.getcore.id`, BUKAN cuma

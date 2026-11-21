@@ -80,7 +80,7 @@
                                 @php
                                     $ageMinutes = $unknownCage->skuCompletionAgeMinutes();
                                     $overdue = $unknownCage->skuCompletionOverdue();
-                                    $remaining = $ageMinutes === null ? null : max(0, 1440 - $ageMinutes);
+                                    $remaining = $ageMinutes === null ? null : max(0, \App\Models\Setting::skuCompletionHours() * 60 - $ageMinutes);
                                     $duration = static fn (int $minutes): string => $minutes >= 60
                                         ? intdiv($minutes, 60).' jam'.($minutes % 60 ? ' '.($minutes % 60).' menit' : '')
                                         : $minutes.' menit';
@@ -90,7 +90,7 @@
                                         <strong>{{ $unknownCage->cage_id }}</strong>
                                         @if($ageMinutes !== null)
                                             <span @class(['wms-sku-reminder-status', 'is-overdue' => $overdue])>
-                                                {{ $overdue ? 'Lewat 24 jam' : 'Sisa '.$duration($remaining) }}
+                                                {{ $overdue ? 'Lewat '.\App\Models\Setting::skuCompletionHours().' jam' : 'Sisa '.$duration($remaining) }}
                                             </span>
                                         @endif
                                     </div>
@@ -126,7 +126,7 @@
                             </div>
                         @endif
                         </div>
-                        <p class="wms-sku-reminder-note">Lengkapi dalam 24 jam sejak penerimaan, sebelum alokasi outbound.</p>
+                        <p class="wms-sku-reminder-note">Lengkapi dalam {{ \App\Models\Setting::skuCompletionHours() }} jam sejak penerimaan, sebelum alokasi outbound.</p>
                     </section>
                 </x-filament::dropdown>
             @endif

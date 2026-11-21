@@ -4,6 +4,7 @@ namespace App\Filament\Concerns;
 
 use App\Models\OutboundOrder;
 use App\Models\Pick;
+use App\Models\Setting;
 use App\Services\AdminDockService;
 use App\Services\OperationalDataQuery;
 use App\Services\PdaPickService;
@@ -84,10 +85,10 @@ trait InteractsWithOutboundTasks
                         $expected = $pick->isWeightOnly() ? (float) $get('cartons') : (float) $pick->cage->net_kg * (float) $get('cartons') / max(1, $pick->cage->jumlah_dus_sisa);
                         $actual = filled($get('gross_remaining')) ? (float) $pick->cage->net_kg - ((float) $get('gross_remaining') - (float) $pick->cage->tare_kg) : null;
 
-                        return 'Perkiraan keluar '.number_format($expected, 2).' kg (toleransi 10%).'.($actual === null ? '' : ' Hasil timbang: '.number_format($actual, 2).' kg keluar.');
+                        return 'Perkiraan sisa '.number_format((float) $pick->cage->net_kg - $expected, 2).' kg'.($pick->isWeightOnly() ? '.' : ' (toleransi '.number_format(Setting::partialWeightTolerancePercent(), 2, ',', '.').'% dari berat sisa).').($actual === null ? '' : ' Hasil timbang sisa: '.number_format((float) $pick->cage->net_kg - $actual, 2).' kg.');
                     }),
                     Forms\Components\Textarea::make('reason')->label('Alasan selisih berat')->maxLength(1000)
-                        ->helperText('Wajib minimal 5 karakter jika hasil menyimpang lebih dari 10% proporsi dus.'),
+                        ->helperText(fn () => 'Wajib minimal 5 karakter jika berat sisa menyimpang lebih dari '.number_format(Setting::partialWeightTolerancePercent(), 2, ',', '.').'% dari proporsi dus sisa.'),
                 ];
             })->action(function (array $arguments, array $data, Action $action) {
                 $pick = $this->performAdminDock($action, fn () => app(AdminDockService::class)->weigh($this->actionPick($arguments), (float) $data['cartons'], (float) $data['gross_remaining'], $data['barcode'], $data['reason'] ?? null, auth()->user()));

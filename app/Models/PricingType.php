@@ -25,6 +25,10 @@ class PricingType extends Model
     protected static function booted(): void
     {
         static::saving(function (PricingType $type): void {
+            $type->kode = filled($type->kode) ? trim($type->kode) : null;
+            validator($type->getAttributes(), [
+                'kode' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('pricing_types', 'kode')->ignore($type->id)],
+            ])->validate();
             if ($type->trigger === 'handling') {
                 $type->billing_basis = self::BASIS_TRANSACTION;
                 $type->unit = 'KG';
@@ -34,6 +38,7 @@ class PricingType extends Model
     }
 
     protected $fillable = [
+        'kode',
         'nama',
         'unit',
         'billing_basis',

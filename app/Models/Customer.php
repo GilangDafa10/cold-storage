@@ -34,6 +34,11 @@ class Customer extends Model
                         ->where(fn ($query) => $query->whereIn('id', $customer->rateCards()->select('pricing_type_id')))],
                 ], ['default_pricing_type_id.exists' => 'Pilih tarif penyimpanan yang sudah memiliki tarif untuk pelanggan ini.'])->validate();
             }
+            validator($customer->getAttributes(), [
+                'billing_email' => 'nullable|email|max:255',
+                'payment_terms_days' => 'nullable|integer|min:0|max:3650',
+                'withholds_pph23' => 'sometimes|boolean',
+            ])->validate();
             $customer->handling_billing_timing ??= 'first_invoice';
             validator($customer->getAttributes(), ['handling_billing_timing' => ['required', Rule::in(array_keys(self::HANDLING_TIMINGS))]])->validate();
             if ($customer->isDirty('outbound_speed')) {
@@ -57,6 +62,7 @@ class Customer extends Model
     }
 
     protected $fillable = [
+        'billing_email', 'payment_terms_days', 'withholds_pph23',
         'kode',
         'nama',
         'alamat',
@@ -73,6 +79,7 @@ class Customer extends Model
     {
         return [
             'fifo_mode' => FifoMode::class,
+            'payment_terms_days' => 'integer', 'withholds_pph23' => 'boolean',
         ];
     }
 

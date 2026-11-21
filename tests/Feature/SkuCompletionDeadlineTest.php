@@ -230,4 +230,17 @@ class SkuCompletionDeadlineTest extends StockAuditTestCase
             Livewire::test(HomeOperationalWidget::class)->assertForbidden();
         }
     }
+
+    public function test_custom_deadline_is_consistent_in_model_dashboard_and_inbound(): void
+    {
+        \App\Models\Setting::current()->update(['sku_completion_hours' => 12]);
+        $cage = $this->receivedCage(['product_id' => $this->temporary->id, 'created_at' => now()->subHours(12)->addSecond()]);
+        $this->assertFalse($cage->skuCompletionOverdue());
+        $this->travel(1)->seconds();
+        $this->assertTrue($cage->skuCompletionOverdue());
+        Livewire::test(InboundWork::class)->call('openSkuReminder')->assertSee('Lewat 12 jam')->assertSee('Lengkapi dalam 12 jam')->assertDontSee('Lewat 24 jam');
+        $home = Livewire::test(HomeOperationalWidget::class)->assertSee('Lewat 12 jam');
+        $this->assertSame(1, $home->instance()->incompleteSkuSummary['overdue']);
+    }
+
 }

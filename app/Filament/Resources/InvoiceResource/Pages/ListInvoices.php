@@ -17,6 +17,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -30,7 +31,35 @@ class ListInvoices extends ListRecords
 {
     use HasStatusTabs;
     use InteractsWithInvoicingTable;
-    use OpensRecordDrawers; // Mount legacy edit bookmarks; the action itself is a centered modal.
+    use OpensRecordDrawers {
+        rendering as protected renderBookmarkedDrawer;
+        getFooter as protected getBookmarkedDrawerFooter;
+    }
+
+    protected bool $openBookmarkedInvoice = false;
+
+    public function rendering(): void
+    {
+        $this->renderBookmarkedDrawer();
+
+        if ($this->defaultAction !== 'generate' || count($this->mountedActions ?? [])) {
+            return;
+        }
+
+        // Prepare the form before Filament's lazy table initializes in the browser.
+        $arguments = $this->defaultActionArguments ?? [];
+        $this->defaultAction = null;
+        $this->defaultActionArguments = null;
+        $this->mountAction('generate', $arguments);
+        $this->openBookmarkedInvoice = (bool) $this->getMountedAction();
+    }
+
+    public function getFooter(): ?View
+    {
+        return $this->openBookmarkedInvoice
+            ? view('filament.partials.bookmarked-drawer', ['modalId' => $this->getId().'-action'])
+            : $this->getBookmarkedDrawerFooter();
+    }
 
     protected array $extraBodyAttributes = ['class' => 'wms-invoice-screen'];
 

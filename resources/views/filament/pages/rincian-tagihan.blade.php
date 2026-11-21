@@ -23,7 +23,9 @@
                     <div class="kent-charge-period-status"><h2>{{ $invoice->billing_month?->translatedFormat('F Y') ?? $invoice->periode_awal?->translatedFormat('F Y') }}</h2>
                         <x-filament::badge :color="match($invoice->status) { 'terbit' => 'warning', 'lunas' => 'success', default => 'gray' }">{{ ucfirst($invoice->status) }}</x-filament::badge>
                     </div>
-                    <dl>@foreach(['subtotal' => 'Subtotal', 'diskon' => 'Diskon', 'ppn' => 'PPN'] as $field => $label)<div><dt>{{ $label }}</dt><dd>Rp {{ number_format($invoice->$field, 0, ',', '.') }}</dd></div>@endforeach</dl>
+                    <dl>@foreach(['subtotal' => 'Subtotal', 'diskon' => 'Diskon', 'ppn' => 'PPN'] as $field => $label)<div><dt>{{ $label }}</dt><dd>Rp {{ number_format($invoice->$field, 0, ',', '.') }}</dd></div>@endforeach
+                        @if ($invoice->pph23Information() !== null)<div><dt>Informasi PPh 23 ({{ number_format($invoice->pph23_rate, 2, ',', '.') }}%) — tidak mengurangi total</dt><dd>Rp {{ number_format($invoice->pph23Information(), 0, ',', '.') }}</dd></div>@endif
+                    </dl>
                 </div>
                 <div class="kent-charge-context-total"><span>Total tagihan</span><strong>Rp {{ number_format($invoice->total, 0, ',', '.') }}</strong></div>
             </section>

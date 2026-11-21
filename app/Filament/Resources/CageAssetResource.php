@@ -100,6 +100,7 @@ class CageAssetResource extends Resource
                             ->default(CageAssetKondisi::BAIK->value)
                             ->required()
                             ->helperText('Rusak/Perbaikan memblokir inbound baru. Untuk menahan barang yang sudah ada, ubah Kondisi Stok menjadi Hold di Inbound → Kerja.'),
+                        Forms\Components\Textarea::make('notes')->label('Catatan')->maxLength(5000)->columnSpanFull(),
                         Forms\Components\TextInput::make('nomor_lama')
                             ->label('Nomor Lama (opsional)')
                             ->helperText('Referensi nomor cage dari Excel atau pencatatan manual sebelum memakai sistem ini.')

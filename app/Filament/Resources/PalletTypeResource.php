@@ -34,6 +34,10 @@ class PalletTypeResource extends Resource
                     ->description('Identitas palet, awalan kode, dan berat kosong.')
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
+                        Forms\Components\TextInput::make('kode')->label('Kode jenis palet')->maxLength(255)->unique(ignoreRecord: true),
+                        Forms\Components\TextInput::make('dimensions_cm')->label('Dimensi (cm)')->maxLength(255),
+                        Forms\Components\TextInput::make('physical_quantity')->label('Jumlah fisik hasil opname')->integer()->minValue(0)->maxValue(1000000),
+                        Forms\Components\Textarea::make('notes')->label('Catatan')->maxLength(5000)->columnSpanFull(),
                         Forms\Components\TextInput::make('nama')
                             ->label('Nama Jenis Palet')
                             ->required()

@@ -7,6 +7,15 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Dokumentasi project
+
+- Produk: [spesifikasi](docs/product/prd.md), [ringkasan](docs/product/PRODUCT.md), dan [alur sistem](docs/product/system-flow.md).
+- Desain: [pedoman UI](docs/design/DESIGN_SYSTEM.md), [format tampilan](docs/design/Style%20Format.md), dan [catatan desain](docs/design/DESIGN.md).
+- Pengembangan: [pembagian tugas](docs/development/pembagian-tugas.md), [panduan Developer A](docs/development/AGENTS-developer-A.md), dan [Developer B](docs/development/AGENTS-developer-B.md).
+- Audit dan revisi: [checklist audit](docs/audits/Checklist%20Audit.md), [review 18 November](docs/revisions/Review%2018%20Nov.pdf), dan [matriks revisi](docs/revisions/Matriks%20Audit%20Revisi%2027%20Okt%202026.md).
+- Pengujian manual: [Billing](docs/testing/test-billing.md) dan [Developer A](docs/testing/test-dev-a.md).
+- Panduan kerja dan status terbaru tetap di [RULES.md](RULES.md) dan [PROGRESS.md](PROGRESS.md).
+
 ## Server lokal Cold Storage dengan OPcache
 
 Hentikan server lokal lama terlebih dahulu, lalu jalankan dari root proyek:

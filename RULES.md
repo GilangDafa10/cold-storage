@@ -1,7 +1,7 @@
 # RULES.md — Aturan Kerja untuk AI Agent
 
 Proyek: WMS Cold Storage · Stack: **Laravel 11 + Filament + PostgreSQL/MySQL**
-Acuan lain di repo ini: `prd.md`, `system-flow.md`, `pembagian-tugas.md`
+Acuan lain di repo ini: `docs/product/prd.md`, `docs/product/system-flow.md`, `docs/development/pembagian-tugas.md`
 
 AI Agent (Claude Code, Cursor, Copilot Agent, dsb.) yang mengerjakan repo ini **wajib** mengikuti aturan di bawah ini sebelum menulis kode.
 
@@ -93,13 +93,13 @@ Laravel dan Filament sudah menyediakan generator (`php artisan make:...`) untuk 
 
 ## 4. Alur Kerja Wajib per Task
 
-Setiap kali agent mengerjakan satu fitur/layar (mis. dari daftar 18 layar di `prd.md` bagian 8):
+Setiap kali agent mengerjakan satu fitur/layar (mis. dari daftar 18 layar di `docs/product/prd.md` bagian 8):
 
 1. **Cek dulu** apakah file/model/resource yang relevan sudah ada di repo (jangan generate ulang yang sudah ada — pakai `str_replace`/edit).
 2. Kalau belum ada, **identifikasi jenis file** yang dibutuhkan (model? migration? Filament resource? custom page? request?).
 3. **Cocokkan ke tabel command di Bagian 2 & 3.**
 4. **Jalankan command generator**-nya.
-5. **Baru edit file hasil generate** untuk isi field, relasi, form schema, validasi, logic bisnis sesuai kebutuhan (rujuk `prd.md` & `system-flow.md` untuk detail aturan bisnisnya, mis. auto-deduct tare, FIFO, partial pick).
+5. **Baru edit file hasil generate** untuk isi field, relasi, form schema, validasi, logic bisnis sesuai kebutuhan (rujuk `docs/product/prd.md` & `docs/product/system-flow.md` untuk detail aturan bisnisnya, mis. auto-deduct tare, FIFO, partial pick).
 6. Jika file butuh migration, jalankan `php artisan migrate` setelah migration diedit — jangan biarkan migration menumpuk belum dijalankan.
 7. Commit/jelaskan perubahan per fitur, jangan gabung banyak fitur tak berhubungan dalam satu batch perubahan.
 
@@ -161,7 +161,7 @@ Contoh nyata (hasil validasi scan cage saat putaway):
 ```
 
 - `status` selalu `"error"`.
-- `message` — string singkat, human-readable, dalam Bahasa Indonesia (mengikuti bahasa aplikasi sesuai `prd.md` bagian 11 poin 7).
+- `message` — string singkat, human-readable, dalam Bahasa Indonesia (mengikuti bahasa aplikasi sesuai `docs/product/prd.md` bagian 11 poin 7).
 - `data` — `null`, kecuali error butuh detail tambahan (mis. validasi per-field), lihat 6.3.
 
 ### 6.3 Response Validasi Gagal
@@ -247,7 +247,7 @@ sama; antrean tidak dihapus saat 401/419. PIN/pergantian operator belum masuk
 tahap ini. Jam offline mengikuti batas PDA; reload offline tetap perlu
 menyelaraskan jam saat kembali online sebelum membuat catatan baru.
 
-Struktur data di `prd.md` bagian 7 adalah **acuan tetap** — AI Agent tidak boleh mengubah nama tabel/kolom yang sudah didefinisikan di sana tanpa alasan kuat & dikonfirmasi dulu, karena kedua developer (lihat `pembagian-tugas.md`) saling bergantung pada skema ini.
+Struktur data di `docs/product/prd.md` bagian 7 adalah **acuan tetap** — AI Agent tidak boleh mengubah nama tabel/kolom yang sudah didefinisikan di sana tanpa alasan kuat & dikonfirmasi dulu, karena kedua developer (lihat `docs/development/pembagian-tugas.md`) saling bergantung pada skema ini.
 
 Aturan bisnis yang **tidak boleh diimplementasikan berbeda** dari spesifikasi:
 
@@ -256,7 +256,7 @@ Aturan bisnis yang **tidak boleh diimplementasikan berbeda** dari spesifikasi:
 - Saat partial pick: `tgl_masuk` cage sisa **tidak boleh berubah**, Cage ID & barcode **tetap sama**.
 - **[Revisi P0 Item 1 & 2, 2026-09-22, disetujui user]** Identitas fisik cage (kode `{letter_prefix}-{4 digit}`, mis. `A-0001`, dan `barcode`-nya) **pindah kepemilikan ke tabel baru `cage_assets`**, BUKAN lagi kolom `cage_id`/`barcode` di tabel `cages` — kolom itu sudah dihapus. `cages` sekarang = "1 baris per siklus isi", terhubung ke asetnya lewat FK `cage_asset_id`. Aset didaftarkan SEKALI (lewat `CageAssetResource`, manual atau generate-massal) dan dipakai ulang lintas banyak siklus inbound→outbound, tidak dibuat ulang tiap inbound seperti sebelumnya. Model `Cage` menyediakan accessor baca-saja `getCageIdAttribute()`/`getBarcodeAttribute()` (proxy ke `cageAsset->kode`/`cageAsset->barcode`) untuk kompatibilitas kode lama yang masih memanggil `$cage->cage_id`/`$cage->barcode` — TAPI kedua kolom itu **tidak ada lagi di DB** dan tidak boleh ditulis manual (`fillable` sudah dilepas). Invarian "Cage ID & barcode tetap sama saat partial pick" sekarang otomatis benar by construction (asetnya sama, cuma isinya yang berubah) — jangan sentuh `cage_asset_id` di update partial pick. Label dicetak dari `CageAsset` (`CageAssetLabelController`), bukan lagi dari `Cage`. Barcode symbology juga sudah balik dari QR ke **Code128** (`BarcodeService::toSvg()`), lihat komentar deviasi di file tersebut.
 - **[Aturan Billing FINAL, Paket Billing v2, disetujui user 2026-09-24 s.d. 2026-09-27 — MENGGANTIKAN semua catatan billing sebelumnya (30 hari, bulan kalender, Item 3, Gap 1/2)]** Baca ini sebelum menyentuh invoicing:
-  1. **Satu customer = satu invoice per bulan kalender** (`invoices.billing_month` + `UNIQUE (customer_id, billing_month)`; `billing_reference` = `{kode customer}-{YYYYMM}`; `tanggal` = tanggal terbit = HARI TERAKHIR bulan tagihan, dihitung dinamis 28/29/30/31; `jatuh_tempo` = tanggal terbit sampai termin diputuskan). Invoice memuat SEMUA baris: sewa bulanan, sewa harian, biaya transaksi. Invoice lama (sebelum C7) `billing_month` NULL — tetap terbaca (tanggal = `created_at`).
+  1. **Satu customer = satu invoice per bulan kalender** (`invoices.billing_month` + `UNIQUE (customer_id, billing_month)`; `billing_reference` = `{kode customer}-{YYYYMM}`; `tanggal` = tanggal terbit = HARI TERAKHIR bulan tagihan, dihitung dinamis 28/29/30/31; `jatuh_tempo` = tanggal terbit + termin pelanggan (kosong mengikuti bawaan Pengaturan; bawaan awal 0 hari). Revisi 20 November 2026: termin dan referensi pajak di-snapshot pada invoice baru; invoice lama tidak ditulis ulang). Invoice memuat SEMUA baris: sewa bulanan, sewa harian, biaya transaksi. Invoice lama (sebelum C7) `billing_month` NULL — tetap terbaca (tanggal = `created_at`).
   2. **Pricing type per CAGE** (`cages.pricing_type_id`, default dari `customers.default_pricing_type_id`); satu cage ditagih di SATU tipe (R8). Cage tanpa tipe: dipakai tipe storage tunggal customer (KB4) — selain itu TIDAK ditagih dan muncul peringatan. Tiga basis (`pricing_types.billing_basis`): `period_based` (Month), `per_event_per_day` (Day), `transaction` (per kejadian; pemicu `inbound|outbound|plug_in|overtime`).
   3. **Hari INKLUSIF** (tanggal awal & akhir sama-sama dihitung). **Basis Day** dihitung PER BULAN TAGIHAN oleh `App\Services\Billing\BillingCalculator`: `awal = max(awal bulan, tgl_masuk)`; satu baris per kejadian keluar di bulan itu = `kg keluar × MAX(hari(awal→tgl keluar), minimum_hari) × tarif` (minimum hari default 10, PER BARIS); satu baris untuk kg yang masih tersimpan di akhir bulan = `kg sisa × hari(awal→akhir bulan) × tarif` (TANPA minimum). Kg dihitung dari RIWAYAT `stock_movements`, bukan `cage.net_kg` terkini. `rate_cards.minimum` (nominal) tetap per baris keluar/bulan penuh.
   4. **Tanggal keluar = tanggal GATE-OUT** (`picks.gateout_at`), bukan tanggal pick; pick yang belum gate-out = kg masih tersimpan. `cages.tgl_keluar` diisi otomatis saat cage jadi OUT (`Cage::booted()`).
@@ -276,8 +276,8 @@ Jika agent menemukan kebutuhan yang tampaknya mengharuskan penyimpangan dari atu
 
 - Jangan menjalankan `php artisan migrate:fresh` di lingkungan yang sudah ada data (kecuali eksplisit diminta) — gunakan `migrate` biasa atau `migrate:rollback` terarah.
 - Jangan edit langsung file migration yang **sudah pernah dijalankan** di environment manapun yang sudah punya data — buat migration baru untuk perubahan susulan.
-- Jangan menambah dependency/package baru (`composer require`) untuk hal yang bisa dikerjakan dengan fitur bawaan Laravel/Filament, kecuali sudah disebutkan di `prd.md` (mis. library barcode & PDF yang sudah ada — pakai yang sudah dipilih tim, jangan ganti-ganti).
-- Jangan menulis ulang komponen scan barcode HID yang sudah dibuat di Fase 0 (`pembagian-tugas.md` bagian 2) — reuse, jangan duplikasi per layar.
+- Jangan menambah dependency/package baru (`composer require`) untuk hal yang bisa dikerjakan dengan fitur bawaan Laravel/Filament, kecuali sudah disebutkan di `docs/product/prd.md` (mis. library barcode & PDF yang sudah ada — pakai yang sudah dipilih tim, jangan ganti-ganti).
+- Jangan menulis ulang komponen scan barcode HID yang sudah dibuat di Fase 0 (`docs/development/pembagian-tugas.md` bagian 2) — reuse, jangan duplikasi per layar.
 
 ## Revisi akses PDA tahap 4–5 — 19 Oktober 2026
 
