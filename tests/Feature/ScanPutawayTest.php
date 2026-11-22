@@ -13,7 +13,9 @@ use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\CageLookupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -51,6 +53,30 @@ class ScanPutawayTest extends TestCase
             'gross_kg' => 220, 'tare_kg' => 20, 'net_kg' => 200, 'lot_no' => 'LOT1',
             'status' => CageStatus::PENDING, 'stock_status' => 'Normal', 'tgl_masuk' => now()->toDateString(),
         ]);
+    }
+
+    public function test_empty_scan_explains_what_to_enter(): void
+    {
+        Livewire::test(ScanPutaway::class)->call('scan', '   ')
+            ->assertSet('status', 'error')->assertSet('step', 'cage')
+            ->assertSee('Pindai atau ketik kode cage terlebih dahulu.')
+            ->assertDispatched('scan-fed-back', status: 'error');
+    }
+
+    public function test_scan_validation_is_visible_and_acknowledged_for_scanner_and_queue(): void
+    {
+        $this->mock(CageLookupService::class, function ($mock) {
+            $mock->shouldReceive('closedReceiptMessage')->andThrow(
+                ValidationException::withMessages(['barcode' => 'Data cage berubah. Perbarui antrean.'])
+            );
+        });
+        foreach (['scan', 'selectCage'] as $action) {
+            Livewire::test(ScanPutaway::class)->call($action, 'CG-TEST-0001')
+                ->assertSet('status', 'error')->assertSet('step', 'cage')
+                ->assertSee('Data cage berubah. Perbarui antrean.')
+                ->assertDispatched('scan-fed-back', status: 'error');
+        }
+        $this->assertSame(CageStatus::PENDING, $this->cage->fresh()->status);
     }
 
     public function test_scan_cage_then_matching_suggested_location_waits_for_explicit_save(): void

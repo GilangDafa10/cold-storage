@@ -68,6 +68,26 @@ class PdaPutawayOfflineTest extends TestCase
             'barcode' => $this->cage->barcode, 'location_code' => $claim['location'], 'occurred_at' => now()->toISOString()];
     }
 
+    public function test_snapshot_distinguishes_unassigned_operator_from_empty_room_queue(): void
+    {
+        $legacy = User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => null]);
+        $this->actingAs($legacy)->getJson('/cold-storage/pda/api?device_id='.$this->device)
+            ->assertOk()->assertJsonPath('data.can_putaway', false)->assertJsonPath('data.putaway_tasks', []);
+        $this->postJson('/cold-storage/pda/api/putaway-claim', ['device_id' => $this->device, 'cage_id' => $this->cage->id])->assertForbidden();
+        $this->actingAs($this->driver)->getJson('/cold-storage/pda/api?device_id='.$this->device)
+            ->assertOk()->assertJsonPath('data.can_putaway', true)->assertJsonPath('data.putaway_tasks.0.id', $this->cage->id);
+        $this->cage->update(['status' => CageStatus::STORED]);
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)
+            ->assertOk()->assertJsonPath('data.can_putaway', true)->assertJsonPath('data.putaway_tasks', []);
+    }
+
+    public function test_legacy_operator_without_zoned_accounts_retains_putaway_access(): void
+    {
+        $this->driver->update(['forklift_zone' => null]);
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)
+            ->assertOk()->assertJsonPath('data.can_putaway', true)->assertJsonPath('data.putaway_tasks.0.id', $this->cage->id);
+    }
+
     public function test_generic_workspace_contains_offline_putaway_ui_without_embedding_customer_records(): void
     {
         $this->followingRedirects()->get(route('pda.workspace'))->assertOk()

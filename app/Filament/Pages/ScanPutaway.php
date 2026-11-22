@@ -270,7 +270,7 @@ class ScanPutaway extends Page
             return;
         }
         $this->resetFlow();
-        $this->handleCageScan(trim($value));
+        $this->scan($value);
     }
 
     public function restartPutaway(): void
@@ -291,14 +291,24 @@ class ScanPutaway extends Page
         $value = trim($value);
 
         if ($value === '') {
+            $this->feedback('error', $this->step === 'cage'
+                ? 'Pindai atau ketik kode cage terlebih dahulu.'
+                : 'Pindai atau ketik kode lokasi terlebih dahulu.');
+
             return;
         }
 
-        match ($this->step) {
-            'cage' => $this->handleCageScan($value),
-            'location' => $this->handleLocationScan($value),
-            default => null, // Konfirmasi tidak menerima scan tambahan.
-        };
+        try {
+            match ($this->step) {
+                'cage' => $this->handleCageScan($value),
+                'location' => $this->handleLocationScan($value),
+                default => $this->feedback('error', 'Periksa ringkasan lalu konfirmasi peletakan, atau pilih Ubah Lokasi.'),
+            };
+        } catch (ValidationException $exception) {
+            // Livewire returns validation failures with HTTP 200. The scanner must
+            // receive feedback as well, since it does not render a form error bag.
+            $this->feedback('error', collect($exception->errors())->flatten()->first());
+        }
     }
 
     protected function handleCageScan(string $value): void

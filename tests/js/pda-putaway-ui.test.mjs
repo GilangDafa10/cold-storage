@@ -239,3 +239,24 @@ test('transit notification ignores old snapshots, unknown timestamps and dock op
   f.state.clock=null;assert.equal(transit(),undefined);
  }finally{f.dispose();}
 });
+
+
+test('unassigned and Dock accounts see the access reason instead of an empty warehouse queue',async()=>{
+ for(const zone of [null,'dock']){
+  const f=fixture([]);try{
+   f.state.snapshot.can_putaway=false;f.state.snapshot.forklift_zone=zone;
+   await f.start();
+   const message=f.root.querySelector('#putaway-tasks').textContent;
+   assert.match(message,zone==='dock'?/Forklift Kamar/:/Supervisor.*zona Kamar/);
+   assert.doesNotMatch(message,/Tidak ada cage/);assert.equal(f.calls.length,0);
+  }finally{f.dispose();}
+ }
+});
+
+test('empty room queue and missing snapshot have different messages',async()=>{
+ const f=fixture([]);try{
+  f.module.render(null,[]);assert.match(f.root.querySelector('#putaway-tasks').textContent,/memuat.*peletakan/);
+  f.state.snapshot.can_putaway=true;await f.start();
+  assert.match(f.root.querySelector('#putaway-tasks').textContent,/Tidak ada cage yang menunggu/);
+ }finally{f.dispose();}
+});

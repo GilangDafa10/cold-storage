@@ -108,6 +108,13 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
         render(snapshot,events) {
             const state=getState();
             root.querySelectorAll('.pd-nav [data-putaway-room]').forEach(node=>{node.hidden=snapshot?.forklift_zone==='dock';});
+            if(snapshot?.can_putaway === false) {
+                if(selected)close();
+                list.replaceChildren(el('p',snapshot.forklift_zone === 'dock'
+                    ? 'Peletakan dikerjakan oleh Forklift Kamar. Akun Dock menangani pemuatan barang.'
+                    : 'Akun ini belum memiliki zona peletakan. Gunakan akun Forklift Kamar atau minta Supervisor mengatur zona Kamar di menu Users.','pd-info'));
+                return;
+            }
             if(selected) {
                 const latest=snapshot?.putaway_tasks?.find(task=>task.id===selected.id);
                 const queued=new Set(events.filter(item=>item.event.kind==='putaway'&&!item.error).map(item=>item.cage_id));
@@ -133,7 +140,7 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
                 updateTaskAction(start,hint,task,state);
                 card.append(start,hint);list.append(card);
             }
-            if(!tasks.length)list.append(el('p',events.some(item=>item.event.kind==='putaway')?'Hasil peletakan menunggu sinkronisasi. Periksa Antrean.':'Tidak ada cage yang menunggu peletakan.','pd-muted'));
+            if(!tasks.length)list.append(el('p',!snapshot?'Hubungkan PDA untuk memuat antrean peletakan.':events.some(item=>item.event.kind==='putaway')?'Hasil peletakan menunggu sinkronisasi. Periksa Antrean.':'Tidak ada cage yang menunggu peletakan.','pd-muted'));
             const next=nextPutawayTask(tasks,events);
             const key=next&&snapshot.user_id+':'+next.id+':'+(next.claim_token||'available');
             if(root.dataset.activePane==='putaway'&&!autoPaused&&!scheduled&&!state.busy&&state.ready&&state.clock&&next

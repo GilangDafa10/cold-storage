@@ -26,6 +26,7 @@ class PdaPickService
             'server_time' => now()->toIso8601String(),
             'timezone' => config('app.timezone'),
             'offline_window_minutes' => max((int) config('session.standard_lifetime', 120), (int) config('session.pda_lifetime', 960)),
+            'can_putaway' => $user->role === UserRole::FORKLIFT_DRIVER && $user->canWorkRoom(),
             'putaway_tasks' => app(PdaPutawayService::class)->tasks($user, $device),
             'transit_warning_minutes' => Setting::transitWarningMinutes(),
             'tasks' => Pick::whereNull('gateout_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
