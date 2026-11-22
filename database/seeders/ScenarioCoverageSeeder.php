@@ -206,7 +206,7 @@ class ScenarioCoverageSeeder extends Seeder
             $asset ??= app(CageAssetIdGenerator::class)->generateBatch($this->pallet, 1)->first();
             $cage = app(CreateInboundCage::class)->handle($order, $extra + ['product_id' => $product->id,
                 'pricing_type_id' => $product->customer->default_pricing_type_id, 'cage_asset_kode' => $asset->kode,
-                'gross_kg' => $kg + 20, 'jumlah_dus' => $cartons, 'lot_no' => 'LOT-'.today()->format('ymd').'-'.$this->sequence,
+                'gross_kg' => $kg + 20, 'tare_kg' => 20, 'jumlah_dus' => $cartons, 'lot_no' => 'LOT-'.today()->format('ymd').'-'.$this->sequence,
                 'expiry_date' => today()->addMonths(6)->toDateString(), 'stock_status' => 'Normal']);
             if ($placed) {
                 return app(FloorLocationService::class)->place($cage->id, ($location ?? $this->location())->id, $this->actor);
@@ -262,7 +262,7 @@ class ScenarioCoverageSeeder extends Seeder
             $location = $this->location();
             $data = ['customer_id' => $customer->id, 'product_id' => $product->id, 'pricing_type_id' => $this->storage->id,
                 'untagged_pallet' => true, 'untagged_pallet_type_id' => $this->pallet->id, 'untagged_owner' => $owner,
-                'planned_location_id' => $location->id, 'gross_kg' => 220, 'jumlah_dus' => 20,
+                'planned_location_id' => $location->id, 'gross_kg' => 220, 'tare_kg' => 20, 'jumlah_dus' => 20,
                 'truck_plate' => 'B 8721 UXS', 'lot_no' => 'LOT-'.now()->format('ymd').'-'.$owner,
                 'stock_status' => 'Normal', 'storage_plans' => [['product_id' => $product->id, 'expected_cages' => 3, 'storage_type' => 'floor']]];
             $token = (string) Str::uuid();

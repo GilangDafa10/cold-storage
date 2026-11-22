@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Services\FloorLocationService;
 use App\Services\InboundIntakeService;
 use App\Services\LocationSuggestionService;
+use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -59,7 +60,7 @@ class InboundWorkTest extends TestCase
         CageAsset::firstOrCreate(['kode' => $code], ['barcode' => $code, 'pallet_type_id' => $this->pallet->id]);
 
         return array_merge(['customer_id' => $this->customer->id, 'product_id' => $this->product->id,
-            'cage_asset_kode' => $code, 'gross_kg' => 320, 'jumlah_dus' => null, 'lot_no' => 'LOT-WORK',
+            'cage_asset_kode' => $code, 'gross_kg' => 320, 'tare_kg' => 20, 'jumlah_dus' => null, 'lot_no' => 'LOT-WORK',
             'stock_status' => 'Normal', 'planned_location_id' => $this->destination->id], $extra);
     }
 
@@ -351,7 +352,7 @@ class InboundWorkTest extends TestCase
         }
         $page->unmountFormComponentAction();
         $options = fn () => collect($page->instance()->form->getFlatComponents())
-            ->first(fn ($field) => $field instanceof \Filament\Forms\Components\Select && $field->getName() === 'pricing_type_id')->getOptions();
+            ->first(fn ($field) => $field instanceof Select && $field->getName() === 'pricing_type_id')->getOptions();
         $this->assertSame([$first->id => 'Storage Modal A'], $options());
         $first->update(['nama' => 'Storage Modal A Terbaru']);
         $page->call('$refresh');

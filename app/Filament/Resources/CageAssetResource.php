@@ -93,7 +93,7 @@ class CageAssetResource extends Resource
                             ->disabled(fn (?CageAsset $record): bool => auth()->user()?->role !== UserRole::SUPERVISOR || ($record?->hasActiveContents() ?? false))
                             ->helperText(fn (?CageAsset $record): string => $record?->hasActiveContents()
                                 ? 'Hanya dapat diubah setelah aset kosong.'
-                                : 'Supervisor mengisi hasil timbang kosong. Kosong = mengikuti tare jenis palet.'),
+                                : 'Supervisor dapat mengubah acuan ini saat aset kosong. Jika belum diisi, tare penerimaan pertama dicatat otomatis.'),
                         Forms\Components\Select::make('kondisi')
                             ->label('Kondisi Aset (Cage / Palet)')
                             ->options(CageAssetKondisi::options())

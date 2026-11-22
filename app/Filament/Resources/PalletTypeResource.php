@@ -51,10 +51,18 @@ class PalletTypeResource extends Resource
                             ->helperText('C00001 / P00001. Urutan dibagi per jenis aset; nomor aset lama tetap berlaku.'),
                         Forms\Components\TextInput::make('tare_kg')
                             ->label('Berat Tare (kg)')
-                            ->helperText('Tare cadangan jika aset belum memiliki tare individual.')
+                            ->helperText('Acuan jenis palet; digunakan untuk isi otomatis jika diaktifkan dan tare individual belum ada.')
                             ->required()
                             ->numeric()->minValue(0)->maxValue(999999.99)->rules(['decimal:0,2'])
                             ->suffix('kg'),
+                        Forms\Components\TextInput::make('tare_min_kg')->label('Tare min')->numeric()->minValue(0)->maxValue(999999.99)->rules(['decimal:0,2'])->suffix('kg')->nullable()
+                            ->helperText('Batas peringatan saja; hasil timbang di luar batas tetap boleh disimpan.'),
+                        Forms\Components\TextInput::make('tare_max_kg')->label('Tare max')->numeric()->minValue(0)->maxValue(999999.99)->rules(['decimal:0,2'])->suffix('kg')->nullable()
+                            ->rules([fn (Forms\Get $get) => function (string $attribute, $value, \Closure $fail) use ($get): void {
+                                if (filled($value) && filled($get('tare_min_kg')) && (float) $value < (float) $get('tare_min_kg')) {
+                                    $fail('Tare max harus sama atau lebih besar dari tare min.');
+                                }
+                            }]),
                     ]),
             ]);
     }

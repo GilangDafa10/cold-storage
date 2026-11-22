@@ -69,9 +69,13 @@ class ClientRackShowcaseSeeder extends Seeder
                 'customer_delivery_note_no' => self::REFERENCE, 'supplier' => 'Contoh showcase master client',
                 'status' => 'draft', 'storage_plans' => [['product_id' => $product->id, 'expected_cages' => 2, 'storage_type' => 'rack']]]);
             foreach ($assets as $index => $asset) {
+                // Fixed synthetic tare; CLI fixture audit stays system, without impersonating a user.
+                DB::table('cage_assets')->where('id', $asset->id)->update(['individual_tare_kg' => 17]);
+                ActivityLogger::record('cage_asset.tare', 'cage_assets', $asset->id, ['cage_code' => $asset->kode,
+                    'before_kg' => null, 'after_kg' => 17, 'source' => 'demo_fixture']);
                 $destination = $locations[$index];
                 $cage = app(CreateInboundCage::class)->handle($order, ['product_id' => $product->id,
-                    'cage_asset_kode' => $asset->kode, 'gross_kg' => 217, 'jumlah_dus' => 10,
+                    'cage_asset_kode' => $asset->kode, 'gross_kg' => 217, 'tare_kg' => 17, 'jumlah_dus' => 10,
                     'lot_no' => self::REFERENCE, 'expiry_date' => today()->addDays(540)->toDateString(), 'stock_status' => 'Normal']);
                 $cage->update(['planned_location_id' => $destination->id, 'planned_location_code' => $destination->kode]);
                 app(FloorLocationService::class)->place($cage->id, $destination->id, $supervisor);

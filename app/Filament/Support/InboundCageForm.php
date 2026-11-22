@@ -49,7 +49,7 @@ class InboundCageForm
                         ->visible(fn (Get $get): bool => (bool) $get('untagged_pallet'))->required()->searchable()->live()
                         ->helperText('Jenis palet plastik berkode P. Atur di Master Data → Jenis Palet jika belum tersedia.')
                         ->afterStateUpdated(function ($state, callable $set): void {
-                            $set('tare_kg', PalletType::find($state)?->tare_kg);
+                            $set('tare_kg', app(TareCalculatorService::class)->initialInput(null, PalletType::find($state)));
                             $set('tare_alasan', null);
                         }),
                     ToggleButtons::make('untagged_owner')->label('Pemilik palet')->options(['kent' => 'Kent', 'customer' => 'Customer penerimaan'])
@@ -90,7 +90,7 @@ class InboundCageForm
                         ->live(onBlur: true)
                         ->autofocus()
                         ->afterStateUpdated(function ($state, callable $set, TextInput $component): void {
-                            $set('tare_kg', self::defaultTareFor($state));
+                            $set('tare_kg', app(TareCalculatorService::class)->initialInput(self::resolveAsset($state)));
                             $set('tare_alasan', null);
                             try {
                                 $component->getLivewire()->validateOnly($component->getStatePath());
@@ -116,7 +116,7 @@ class InboundCageForm
                         ->helperText(function (Get $get) use ($order): string {
                             $asset = self::resolveAsset($get('cage_asset_kode'));
                             if (! $asset) {
-                                return $get('cage_asset_kode') ? (app(CageLookupService::class)->closedReceiptMessage($get('cage_asset_kode')) ?? 'Kode tidak ditemukan.') : 'Jenis palet dan tare terisi otomatis dari aset.';
+                                return $get('cage_asset_kode') ? (app(CageLookupService::class)->closedReceiptMessage($get('cage_asset_kode')) ?? 'Kode tidak ditemukan.') : 'Jenis palet mengikuti aset. Isi tare hasil timbang setiap penerimaan.';
                             }
                             if ($message = app(CageLookupService::class)->canBeFilled($asset, (int) ($get('customer_id') ?: $order->customer_id))) {
                                 return "⚠ {$message}";
@@ -132,13 +132,13 @@ class InboundCageForm
                 ->schema([
                     TextInput::make('tare_kg')
                         ->label('Tare (kg)')
-                        ->numeric()->minValue(0)->live(onBlur: true)->suffix('kg')
+                        ->numeric()->required()->minValue(0)->maxValue(999999.99)->rules(['decimal:0,2'])->live(onBlur: true)->suffix('kg')
                         ->helperText(function (Get $get): string {
                             $default = self::selectedDefaultTare($get);
 
                             return $default === null
-                                ? 'Mengikuti tare individual aset; jika kosong, memakai tare jenis palet.'
-                                : 'Tare bawaan aset: '.number_format($default, 2).' kg. Ubah hanya bila perlu.';
+                                ? 'Isi tare hasil timbang. Nilai pertama disimpan sebagai acuan aset.'
+                                : 'Acuan tare: '.number_format($default, 2).' kg. Isi hasil timbang aktual.';
                         })
                         ->rules([fn (Get $get) => function (string $attribute, mixed $value, \Closure $fail) use ($get): void {
                             if (filled($value) && filled($get('gross_kg')) && (float) $value >= (float) $get('gross_kg')) {
@@ -146,6 +146,9 @@ class InboundCageForm
                             }
                         }]),
 
+                    Placeholder::make('tare_warning')->label('Pemeriksaan tare')->columnSpanFull()
+                        ->visible(fn (Get $get): bool => self::tareWarnings($get) !== [])
+                        ->content(fn (Get $get): string => '⚠ '.implode(' ', self::tareWarnings($get)).' Tetap boleh disimpan jika hasil timbang sudah benar.'),
                     TextInput::make('tare_alasan')
                         ->columnSpanFull()
                         ->label('Alasan ubah tare')
@@ -200,10 +203,18 @@ class InboundCageForm
         ];
     }
 
+    public static function tareWarnings(Get $get): array
+    {
+        $asset = self::resolveAsset($get('cage_asset_kode'));
+        $type = $get('untagged_pallet') ? PalletType::find($get('untagged_pallet_type_id')) : $asset?->palletType;
+
+        return app(TareCalculatorService::class)->warnings($asset, $type, $get('tare_kg'));
+    }
+
     public static function weightCheck(Get $get): array
     {
-        $tare = self::effectiveTare($get) ?? 0;
-        $net = (float) ($get('gross_kg') ?? 0) - $tare;
+        $tare = self::effectiveTare($get);
+        $net = $tare === null ? 0 : (float) ($get('gross_kg') ?? 0) - $tare;
 
         return app(InboundWeightCheckService::class)->assess(
             Product::find($get('product_id')), filled($get('jumlah_dus')) ? (int) $get('jumlah_dus') : null, $net,
@@ -231,7 +242,7 @@ class InboundCageForm
 
     private static function effectiveTare(Get $get): ?float
     {
-        return filled($get('tare_kg')) ? (float) $get('tare_kg') : self::selectedDefaultTare($get);
+        return filled($get('tare_kg')) ? (float) $get('tare_kg') : null;
     }
 
     private static function isTareOverridden(Get $get): bool

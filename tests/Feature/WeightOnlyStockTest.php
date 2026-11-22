@@ -82,7 +82,7 @@ class WeightOnlyStockTest extends TestCase
         $asset = CageAsset::create(['kode' => 'K-IN', 'barcode' => 'K-IN', 'pallet_type_id' => $this->pallet->id]);
         $cage = app(CreateInboundCage::class)->handle($this->inbound, [
             'product_id' => $this->product->id, 'cage_asset_kode' => $asset->kode,
-            'gross_kg' => 320, 'jumlah_dus' => null, 'lot_no' => 'LOT-IN', 'stock_status' => 'Normal',
+            'gross_kg' => 320, 'tare_kg' => 20, 'jumlah_dus' => null, 'lot_no' => 'LOT-IN', 'stock_status' => 'Normal',
         ]);
         $this->assertNull($cage->jumlah_dus_awal);
         $this->assertNull($cage->jumlah_dus_sisa);

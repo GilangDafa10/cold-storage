@@ -22,6 +22,7 @@ use App\Services\LocationSuggestionService;
 use App\Services\MasterDataIdentity;
 use App\Services\PdaPutawayService;
 use App\Services\SundryChargeService;
+use App\Services\TareCalculatorService;
 use App\Services\TemporarySkuService;
 use App\UserRole;
 use Filament\Actions\Action;
@@ -607,7 +608,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 $fields['untagged_owner'],
                 $fields['cage_asset_kode']->label('Barcode cage')
                     ->extraFieldWrapperAttributes(['class' => 'wms-intake-info-field'])
-                    ->hintAction($info('barcode-cage-info', 'Informasi barcode cage', 'Jenis palet dan tare terisi otomatis dari aset.')),
+                    ->hintAction($info('barcode-cage-info', 'Informasi barcode cage', 'Jenis palet mengikuti aset. Isi tare hasil timbang setiap penerimaan.')),
                 Forms\Components\Grid::make(['default' => 1, 'sm' => 12])
                     ->extraAttributes(['class' => 'wms-intake-weight-equation'])
                     ->schema([
@@ -626,6 +627,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                             ->extraAttributes(['class' => 'wms-intake-weight-value wms-intake-net-value'])
                             ->content(fn () => view('filament.inbound.weight-value', ['kind' => 'net'])),
                     ]),
+                $fields['tare_warning'],
                 $fields['jumlah_dus']->label('Jumlah dus')->hint('Opsional')->live(debounce: 500)->placeholder('Tanpa dus')
                     ->helperText(null)->extraFieldWrapperAttributes(['class' => 'wms-intake-info-field'])
                     ->hintAction($info('carton-count-info', 'Informasi jumlah dus', 'Kosongkan jika barang tanpa dus. Stok dan pengambilan dihitung dalam kg.')),
@@ -738,7 +740,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $product = filled($this->data['product_id'] ?? null) ? Product::find($this->data['product_id']) : null;
         $location = Location::find($this->data['planned_location_id'] ?? null);
         $pallet = $untagged ? PalletType::find($this->data['untagged_pallet_type_id'] ?? null) : $asset?->palletType;
-        $tare = filled($this->data['tare_kg'] ?? null) ? (float) $this->data['tare_kg'] : ($asset?->defaultTareKg() ?? ($pallet ? (float) $pallet->tare_kg : null));
+        $tare = filled($this->data['tare_kg'] ?? null) ? (float) $this->data['tare_kg'] : null;
         $expiry = (string) ($this->data['expiry_date'] ?? '');
         $expiryDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiry);
 
@@ -908,7 +910,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'untagged_pallet' => $state['untagged_pallet'] ?? false,
             'untagged_pallet_type_id' => $state['untagged_pallet_type_id'] ?? null,
             'untagged_owner' => $state['untagged_owner'] ?? 'kent',
-            'tare_kg' => ($state['untagged_pallet'] ?? false) ? $cage->palletType?->tare_kg : null,
+            'tare_kg' => ($state['untagged_pallet'] ?? false) ? app(TareCalculatorService::class)->initialInput(null, $cage->palletType) : null,
         ]);
         $this->suggestDestination();
         $this->updatedData();
@@ -1058,7 +1060,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->acceptedCageCode = $value;
         $this->acceptedScanCodes = array_values(array_unique([$asset->kode, $asset->barcode]));
         $this->scanError = null;
-        $this->data['tare_kg'] = $asset->defaultTareKg();
+        $this->data['tare_kg'] = app(TareCalculatorService::class)->initialInput($asset);
         $this->data['tare_alasan'] = null;
         $this->resetValidation('data.cage_asset_kode');
         $this->updatedData();

@@ -55,11 +55,15 @@ class RoomMapLevelDemoSeeder extends Seeder
             ActivityLogger::record('inbound.buat_order', 'inbound_orders', $order->id);
             $assets = app(CageAssetIdGenerator::class)->generateBatch($pallet, 3);
             foreach ($assets as $index => $asset) {
+                // Fixed synthetic tare; CLI fixture audit stays system, without impersonating a user.
+                DB::table('cage_assets')->where('id', $asset->id)->update(['individual_tare_kg' => 20]);
+                ActivityLogger::record('cage_asset.tare', 'cage_assets', $asset->id, ['cage_code' => $asset->kode,
+                    'before_kg' => null, 'after_kg' => 20, 'source' => 'demo_fixture']);
                 $cage = app(CreateInboundCage::class)->handle($order, [
                     'product_id' => $product->id,
                     'cage_asset_kode' => $asset->kode,
                     'jumlah_dus' => 10,
-                    'gross_kg' => 120,
+                    'gross_kg' => 120, 'tare_kg' => 20,
                     'lot_no' => 'DEMO-LEVEL-'.($index + 1),
                     'expiry_date' => today()->addYear()->toDateString(),
                     'stock_status' => 'Normal',

@@ -46,7 +46,7 @@ class InboundWeightCheckTest extends TestCase
     private function data(array $extra = []): array
     {
         return array_merge(['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'cage_asset_kode' => $this->asset->kode,
-            'lot_no' => 'WEIGHT-LOT', 'gross_kg' => 220, 'jumlah_dus' => 20, 'stock_status' => 'Normal'], $extra);
+            'lot_no' => 'WEIGHT-LOT', 'gross_kg' => 220, 'tare_kg' => 20, 'jumlah_dus' => 20, 'stock_status' => 'Normal'], $extra);
     }
 
     public function test_normal_weight_is_saved_without_reason_and_actual_weight_is_unchanged(): void

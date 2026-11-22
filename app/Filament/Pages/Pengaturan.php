@@ -88,7 +88,7 @@ class Pengaturan extends Page implements HasForms
         $this->form->fill(Setting::current()->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
             'partial_weight_tolerance_percent', 'sku_completion_hours', 'default_payment_terms_days', 'pph23_rate', 'coretax_code',
-            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'validate_container_numbers', 'fifo_tolerance_days', 'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days', 'floor_rack_threshold', 'large_lot_min_cages', 'room_storage_rules',
+            'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'auto_fill_tare', 'validate_container_numbers', 'fifo_tolerance_days', 'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days', 'floor_rack_threshold', 'large_lot_min_cages', 'room_storage_rules',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
             'ppn_rate', 'dpp_numerator', 'dpp_denominator',
@@ -303,6 +303,8 @@ class Pengaturan extends Page implements HasForms
                                     ->helperText('Periksa format dan angka kontrol saat nomor kontainer baru diisi. Tidak berlaku untuk plat truk atau surat jalan customer.'),
                             ]),
                             Section::make('Pemeriksaan Berat Inbound')->schema([
+                                Toggle::make('auto_fill_tare')->label('Isi tare otomatis dari master')->default(false)
+                                    ->helperText('Tidak: tare diketik setiap penerimaan. Ya: isi dari tare individual, atau tare jenis palet jika belum ada. Operator tetap memeriksa hasil timbang.'),
                                 TextInput::make('inbound_weight_tolerance_percent')->label('Toleransi berat per dus')->suffix('%')
                                     ->numeric()->required()->minValue(0)->maxValue(100)->default(10)
                                     ->helperText('Dibandingkan dengan berat per dus pada master SKU. Hasil di luar toleransi memerlukan alasan.'),

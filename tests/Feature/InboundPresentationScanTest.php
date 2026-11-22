@@ -54,12 +54,12 @@ class InboundPresentationScanTest extends TestCase
     private function data(): array
     {
         return ['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'cage_asset_kode' => $this->first->kode,
-            'gross_kg' => 120, 'lot_no' => 'LOT-SCAN', 'planned_location_id' => $this->location->id];
+            'gross_kg' => 120, 'tare_kg' => 20, 'lot_no' => 'LOT-SCAN', 'planned_location_id' => $this->location->id];
     }
 
     public function test_duplicate_scan_and_plate_alias_preserve_weight_tare_and_unsaved_stock(): void
     {
-        $page = $this->page()->call('scanCage', $this->first->kode)->assertSet('data.tare_kg', 20.0)
+        $page = $this->page()->call('scanCage', $this->first->kode)->assertSet('data.tare_kg', null)
             ->set('data.tare_kg', 22)->set('data.tare_alasan', 'Timbang kosong aktual')->set('data.gross_kg', 120);
         foreach ([$this->first->kode, $this->first->barcode, $this->first->kode] as $scan) {
             $page->call('scanCage', $scan)->assertSet('data.cage_asset_kode', $this->first->kode)
@@ -119,7 +119,7 @@ class InboundPresentationScanTest extends TestCase
 
     public function test_save_resets_guard_and_next_cage_can_be_scanned_without_duplicate_intake(): void
     {
-        $page = $this->page()->call('scanCage', $this->first->kode)->fillForm(['gross_kg' => 120, 'lot_no' => 'LOT-SCAN', 'planned_location_id' => $this->location->id])
+        $page = $this->page()->call('scanCage', $this->first->kode)->fillForm(['gross_kg' => 120, 'tare_kg' => 20, 'lot_no' => 'LOT-SCAN', 'planned_location_id' => $this->location->id])
             ->call('save')->assertHasNoFormErrors()->assertSet('acceptedCageCode', null)
             ->assertSet('data.cage_asset_kode', null)->assertDispatched('inbound-focus-cage')->assertDispatched('inbound-scan-reset');
         $page->call('scanCage', $this->first->kode)->assertSet('data.cage_asset_kode', null)->assertSee('sedang terisi');

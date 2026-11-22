@@ -225,7 +225,7 @@ class OperationalReadinessSeeder extends Seeder
             $cage = app(CreateInboundCage::class)->handle($inbound, array_merge([
                 'cage_asset_kode' => $this->createAsset()->kode,
                 'product_id' => $product->id, 'pricing_type_id' => $customer->default_pricing_type_id,
-                'jumlah_dus' => $quantity, 'gross_kg' => $net + 20,
+                'jumlah_dus' => $quantity, 'gross_kg' => $net + 20, 'tare_kg' => 20,
                 'lot_no' => 'LOT-'.now()->format('ymd').'-'.$key,
                 'expiry_date' => $this->anchor->copy()->addMonths(9)->toDateString(), 'stock_status' => 'Normal',
             ], $extra));
@@ -411,7 +411,7 @@ class OperationalReadinessSeeder extends Seeder
                     'supplier' => 'PT Mitra Rantai Dingin', 'customer_delivery_note_no' => 'SJ-VERIF-'.today()->format('ymd'), 'status' => 'draft']);
                 $cage = app(CreateInboundCage::class)->handle($order, [
                     'product_id' => $product->id, 'pricing_type_id' => $customer->default_pricing_type_id,
-                    'cage_asset_kode' => $this->createAsset()->kode, 'gross_kg' => 220,
+                    'cage_asset_kode' => $this->createAsset()->kode, 'gross_kg' => 220, 'tare_kg' => 20,
                     'lot_no' => 'LOT-VERIF-'.today()->format('ymd'), 'stock_status' => 'Hold',
                 ]);
                 $cage->update(['planned_location_id' => $positions[3]->id, 'planned_location_code' => $positions[3]->kode]);

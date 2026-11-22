@@ -83,7 +83,7 @@ class RoomMapDemoSeeder extends Seeder
                         $quantity = $count === 3 ? 10 : 20;
                         $cage = app(CreateInboundCage::class)->handle($order, [
                             'product_id' => $product->id, 'cage_asset_kode' => $asset->kode,
-                            'jumlah_dus' => $quantity, 'gross_kg' => $quantity * 10 + (float) $types[$shape]->tare_kg,
+                            'jumlah_dus' => $quantity, 'gross_kg' => $quantity * 10 + (float) $types[$shape]->tare_kg, 'tare_kg' => $types[$shape]->tare_kg,
                             'lot_no' => sprintf('DEMO-PETA-LOT-%02d', ++$sequence),
                             'expiry_date' => today()->addYear(), 'stock_status' => 'Normal',
                         ]);

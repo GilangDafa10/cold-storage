@@ -36,7 +36,7 @@ class CreateInboundCage
             'cage_asset_kode' => ($data['untagged_pallet'] ?? false) ? ['prohibited'] : ['required', 'string'],
             'jumlah_dus' => ['nullable', 'integer', 'min:1'],
             'gross_kg' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
-            'tare_kg' => ['nullable', 'numeric', 'min:0', 'decimal:0,2'],
+            'tare_kg' => ['required', 'numeric', 'min:0', 'max:999999.99', 'decimal:0,2'],
             'weight_variance_reason' => ['nullable', 'string', 'max:1000'],
             'lot_no' => ['required', 'string', 'max:255'],
             'expiry_date' => ['nullable', 'date'],
@@ -92,7 +92,7 @@ class CreateInboundCage
             }
 
             $defaultTare = $lockedAsset->defaultTareKg();
-            $tare = filled($data['tare_kg'] ?? null) ? (float) $data['tare_kg'] : $defaultTare;
+            $tare = (float) $data['tare_kg'];
             $tareOverridden = filled($data['tare_kg'] ?? null)
                 && number_format($tare, 2, '.', '') !== number_format($defaultTare, 2, '.', '');
             $reason = trim((string) ($data['tare_alasan'] ?? ''));
@@ -110,6 +110,8 @@ class CreateInboundCage
 
             $weightCheck = app(InboundWeightCheckService::class)->validate($product, $data['jumlah_dus'], $netKg, $data['weight_variance_reason'] ?? null);
 
+            $warnings = $this->tareCalculator->warnings($lockedAsset, $lockedAsset->palletType, $tare);
+            $this->tareCalculator->rememberFirstMeasurement($lockedAsset, $tare);
             $cage = Cage::create([
                 'cage_asset_id' => $lockedAsset->id,
                 'inbound_id' => $order->id,
@@ -143,7 +145,7 @@ class CreateInboundCage
             ]);
 
             $order->syncStatusFromCages();
-            ActivityLogger::record('inbound.buat_cage', 'cages', $cage->id);
+            ActivityLogger::record('inbound.buat_cage', 'cages', $cage->id, ['tare_warnings' => $warnings]);
             if ($untagged) {
                 ActivityLogger::record('inbound.palet_tanpa_tag', 'cage_assets', $lockedAsset->id, [
                     'cage_code' => $lockedAsset->kode, 'owner_customer_id' => $lockedAsset->owner_customer_id, 'cage_id' => $cage->id,

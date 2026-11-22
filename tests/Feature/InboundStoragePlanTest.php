@@ -77,7 +77,7 @@ class InboundStoragePlanTest extends TestCase
         CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $this->pallet->id]);
 
         return array_replace(['customer_id' => $this->customer->id, 'product_id' => $this->products[0]->id,
-            'cage_asset_kode' => $code, 'gross_kg' => 120, 'jumlah_dus' => 10, 'planned_location_id' => $this->floor->id,
+            'cage_asset_kode' => $code, 'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'planned_location_id' => $this->floor->id,
             'truck_plate' => 'B 1234 PLAN', 'storage_plans' => $this->plans()], $extra);
     }
 

@@ -15,6 +15,7 @@ use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\CageLookupService;
 use App\Services\InboundIntakeService;
@@ -45,6 +46,7 @@ class IndividualAssetTareTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
+        Setting::current()->update(['auto_fill_tare' => true]);
         $this->actingAs($this->supervisor = User::factory()->supervisor()->create());
         $this->admin = User::factory()->admin()->create();
         $this->customer = Customer::create(['kode' => 'IND', 'nama' => 'Customer Tare']);
@@ -58,7 +60,7 @@ class IndividualAssetTareTest extends TestCase
     {
         return ['customer_id' => $this->customer->id, 'product_id' => $this->product->id,
             'planned_location_id' => $this->location->id, 'cage_asset_kode' => $this->asset->barcode,
-            'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'LOT-IND'];
+            'gross_kg' => 120, 'tare_kg' => $this->asset->fresh()->defaultTareKg(), 'jumlah_dus' => 10, 'lot_no' => 'LOT-IND'];
     }
 
     private function receive(): Cage
@@ -84,9 +86,9 @@ class IndividualAssetTareTest extends TestCase
     {
         $this->asset->update(['individual_tare_kg' => 17.5]);
         $this->asset->update(['individual_tare_kg' => null]);
+        $log = ActivityLog::where('aksi', 'cage_asset.tare')->latest('id')->firstOrFail();
         $cage = $this->receive();
         $this->assertSame('20.00', $cage->tare_kg);
-        $log = ActivityLog::where('aksi', 'cage_asset.tare')->latest('id')->firstOrFail();
         $this->assertSame(17.5, $log->metadata['before_kg']);
         $this->assertNull($log->metadata['after_kg']);
         $this->assertSame($this->supervisor->id, $log->user_id);

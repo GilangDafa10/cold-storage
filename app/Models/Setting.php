@@ -18,6 +18,7 @@ class Setting extends Model
     {
         static::saving(function (self $setting): void {
             validator($setting->getAttributes(), [
+                'auto_fill_tare' => 'sometimes|boolean',
                 'partial_weight_tolerance_percent' => 'sometimes|numeric|between:0,100',
                 'sku_completion_hours' => 'sometimes|integer|min:1|max:8760',
                 'default_payment_terms_days' => 'sometimes|integer|min:0|max:3650',
@@ -96,7 +97,7 @@ class Setting extends Model
         'company_name',
         'gateout_warning_minutes',
         'transit_warning_minutes',
-        'inbound_weight_tolerance_percent',
+        'inbound_weight_tolerance_percent', 'auto_fill_tare',
         'validate_container_numbers',
         'fifo_tolerance_days',
         'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days',
@@ -134,6 +135,7 @@ class Setting extends Model
             'margin_top_mm' => 'integer',
             'gateout_warning_minutes' => 'integer',
             'transit_warning_minutes' => 'integer',
+            'auto_fill_tare' => 'boolean',
             'inbound_weight_tolerance_percent' => 'decimal:2',
             'partial_weight_tolerance_percent' => 'decimal:2',
             'sku_completion_hours' => 'integer',
@@ -159,10 +161,12 @@ class Setting extends Model
         ];
     }
 
-    /**
-     * Selalu ambil/bikin baris id=1 — halaman Pengaturan cuma pernah edit
-     * satu baris ini, tidak ada CRUD banyak baris.
-     */
+    public static function autoFillTare(): bool
+    {
+        return (bool) (static::forPrintConfig()?->auto_fill_tare ?? false);
+    }
+
+    /** Selalu ambil/bikin baris id=1; Pengaturan mengedit satu baris ini. */
     public static function current(): self
     {
         $setting = static::firstOrCreate(['id' => 1]);

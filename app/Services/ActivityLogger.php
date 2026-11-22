@@ -70,6 +70,7 @@ class ActivityLogger
             'sundries.cancel' => 'Batalkan Sundries pada Order',
             'customer.speed_suggested' => 'Hitung Saran Kecepatan Keluar Pelanggan',
             'customer.speed_reviewed' => 'Tinjau Saran Kecepatan Keluar Pelanggan',
+            'pallet_type.buat_batch' => 'Siapkan Jenis Cage per Batch',
             'cage_asset.tare' => 'Ubah Tare Individual Cage / Palet',
             'cage_asset.owner' => 'Ubah Pemilik Cage / Palet',
             'inbound.palet_tanpa_tag' => 'Buat Nomor Palet Tanpa Tag',
