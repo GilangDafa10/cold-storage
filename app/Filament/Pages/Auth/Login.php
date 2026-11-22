@@ -14,6 +14,7 @@ use Filament\Http\Responses\Auth\Contracts\LoginResponse;
 use Filament\Notifications\Notification;
 use Filament\Pages\Auth\Login as BaseLogin;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -53,7 +54,7 @@ class Login extends BaseLogin
         parent::mount();
     }
 
-    public function authenticate(): ?LoginResponse
+    public function authenticate(?string $deviceId = null): ?LoginResponse
     {
         try {
             $this->rateLimit(5);
@@ -73,7 +74,12 @@ class Login extends BaseLogin
             $this->throwFailureValidationException();
         }
         try {
-            app(PdaDeviceService::class)->assertLoginAllowed($user, request()->cookie(PdaDeviceService::COOKIE));
+            // The encrypted cookie can expire independently of the durable offline queue.
+            // Browser identity supplements credentials; it never replaces password/PIN validation.
+            if ($deviceId !== null && ! Str::isUuid($deviceId)) {
+                throw ValidationException::withMessages(['pda_device' => 'Identitas PDA tidak valid. Muat ulang halaman login.']);
+            }
+            app(PdaDeviceService::class)->assertLoginAllowed($user, $deviceId ?? request()->cookie(PdaDeviceService::COOKIE));
         } catch (ValidationException $error) {
             $exception = ValidationException::withMessages(['data.username' => collect($error->errors())->flatten()->first()]);
             $this->onValidationError($exception);

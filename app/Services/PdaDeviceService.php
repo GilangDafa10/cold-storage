@@ -22,7 +22,7 @@ class PdaDeviceService
         if ($user->pda_device_id) {
             return $user->pda_device_id;
         }
-        $devices = Pick::where('pda_user_id', $user->id)->whereNull('gateout_at')->whereNotNull('pda_device_id')->pluck('pda_device_id')
+        $devices = Pick::where('pda_user_id', $user->id)->pendingPdaWork()->whereNotNull('pda_device_id')->pluck('pda_device_id')
             ->merge(Cage::where('putaway_user_id', $user->id)->whereNotNull('putaway_claim_token')->whereNotNull('putaway_device_id')->pluck('putaway_device_id'))
             ->unique()->values();
         if ($devices->count() > 1) {
@@ -121,7 +121,7 @@ class PdaDeviceService
 
     private function hasOpenTasks(User $user): bool
     {
-        return Pick::where('pda_user_id', $user->id)->whereNotNull('pda_device_id')->whereNull('gateout_at')->exists()
+        return Pick::where('pda_user_id', $user->id)->whereNotNull('pda_device_id')->pendingPdaWork()->exists()
             || Cage::where('putaway_user_id', $user->id)->whereNotNull('putaway_claim_token')->exists();
     }
 
@@ -133,7 +133,7 @@ class PdaDeviceService
 
     private function conflictMessage(string $device): string
     {
-        return 'Akun ini sedang digunakan di PDA '.substr($device, 0, 8).'. Logout dari PDA tersebut setelah tugas dan antrean selesai untuk memakai perangkat lain.';
+        return 'Akun ini sedang digunakan di PDA '.substr($device, 0, 8).'. Login kembali dari PDA asal. Untuk pindah perangkat, selesaikan tugas dan sinkronkan antrean lalu logout, atau minta Supervisor membuka Users → Lepaskan PDA aktif.';
     }
 
     private function reject(string $message): never

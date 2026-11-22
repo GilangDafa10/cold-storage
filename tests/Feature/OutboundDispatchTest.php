@@ -463,6 +463,31 @@ class OutboundDispatchTest extends TestCase
         $this->assertNull($pick->fresh()->picked_at);
     }
 
+    public function test_release_action_preserves_unsaved_order_and_rejects_a_changed_claim(): void
+    {
+        $supervisor = User::factory()->supervisor()->create();
+        $this->actingAs($supervisor);
+        $order = app(OutboundDispatchService::class)->save(null, $this->data(), $supervisor, (string) Str::uuid());
+        $pick = $order->picks()->sole();
+        $token = (string) Str::uuid();
+        $pick->update(['pda_device_id' => (string) Str::uuid(), 'pda_claim_token' => $token]);
+        $before = $order->fresh()->getAttributes();
+        $page = Livewire::withQueryParams(['order' => $order->id])->test(OutboundWork::class)
+            ->set('data.tujuan', 'Belum disimpan')
+            ->mountAction('releasePda', ['pick' => $pick->id]);
+        $replacement = (string) Str::uuid();
+        $pick->update(['pda_claim_token' => $replacement]);
+        $page->setActionData(['reason' => 'Kunci perlu ditinjau'])
+            ->callMountedAction()->assertHasActionErrors(['reason']);
+        $this->assertSame($replacement, $pick->fresh()->pda_claim_token);
+        $page->unmountAction()->mountAction('releasePda', ['pick' => $pick->id])
+            ->setActionData(['reason' => 'Kunci sudah ditinjau'])
+            ->callMountedAction()->assertHasNoActionErrors()->assertSet('data.tujuan', 'Belum disimpan');
+        $this->assertNull($pick->fresh()->pda_device_id);
+        $this->assertSame($before, $order->fresh()->getAttributes());
+        $this->assertSame(100.0, (float) $this->cage->fresh()->net_kg);
+    }
+
     public function test_forklift_and_gate_cannot_access_work_or_create_orders(): void
     {
         foreach (['forklift_driver', 'gate_security'] as $role) {

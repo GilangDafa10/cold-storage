@@ -370,6 +370,42 @@ class PdaOfflineTest extends TestCase
         $this->postJson('/cold-storage/pda/api/sync', $event)->assertStatus(422);
     }
 
+    public function test_reconciliation_release_preserves_receipt_and_never_deducts_twice(): void
+    {
+        $event = $this->event($this->claim());
+        $receipt = $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk()->json('data');
+        $before = $this->pick->cage->fresh()->getAttributes();
+        $movements = StockMovement::count();
+        $supervisor = User::factory()->supervisor()->create();
+        app(PdaPickService::class)->release($this->pick->fresh(), $supervisor, 'Selesai, rekonsiliasi oleh Admin');
+        $this->assertNull($this->pick->fresh()->pda_device_id);
+        $this->assertNotNull($this->pick->fresh()->picked_at);
+        $this->assertNull($this->pick->fresh()->gateout_at);
+        $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk()->assertJsonPath('data', $receipt);
+        $this->assertSame($before, $this->pick->cage->fresh()->getAttributes());
+        $this->assertSame($movements, StockMovement::count());
+    }
+
+    public function test_reconciliation_does_not_bind_old_device_or_block_clean_logout(): void
+    {
+        $this->postJson('/cold-storage/pda/api/sync', $this->event($this->claim()))->assertOk();
+        $before = $this->pick->fresh()->getAttributes();
+        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $this->device, 'queue_empty' => true])
+            ->assertOk()->assertJsonPath('data.pda_released', true);
+        $this->assertNull(app(PdaDeviceService::class)->activeDevice($this->driver->fresh()));
+        $this->assertSame($before, $this->pick->fresh()->getAttributes());
+    }
+
+    public function test_weighed_zoned_pick_still_blocks_replacement_until_loading(): void
+    {
+        $this->claim();
+        $this->pick->outboundOrder->update(['zoned_workflow' => true]);
+        $this->pick->update(['picked_at' => now(), 'admin_weighed_at' => now()]);
+        $this->postJson('/cold-storage/pda/api/handover', ['device_id' => $this->device, 'queue_empty' => true])
+            ->assertOk()->assertJsonPath('data.pda_retained', true);
+        $this->assertSame($this->device, $this->driver->fresh()->pda_device_id);
+    }
+
     public function test_fifo_regeneration_cannot_delete_claimed_tasks(): void
     {
         $this->claim();

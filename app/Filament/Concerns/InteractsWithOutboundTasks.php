@@ -141,11 +141,18 @@ trait InteractsWithOutboundTasks
 
     public function releasePdaAction(): Action
     {
-        return Action::make('releasePda')->label('Lepaskan kunci PDA')->modalHeading('Lepaskan kunci tugas')->modalDescription('Pastikan operator tidak memiliki kiriman offline untuk tugas ini.')->modalWidth('lg')
+        return Action::make('releasePda')->label('Lepaskan kunci PDA')->modalHeading('Lepaskan kunci tugas')->modalSubmitActionLabel('Lepaskan kunci')->modalDescription('Pastikan hasil operator sudah disinkronkan. Kiriman offline dengan kunci yang dicabut tetap tersimpan di PDA dan perlu diperiksa bersama Supervisor. Hasil yang sudah tercatat serta rekonsiliasi Admin tetap dipertahankan.')->modalWidth('lg')
             ->authorize(fn () => auth()->user()->role === UserRole::SUPERVISOR)
-            ->form([Forms\Components\Textarea::make('reason')->label('Alasan')->required()->minLength(5)->maxLength(1000)])
+            ->fillForm(fn (array $arguments) => ['expected_claim' => $this->actionPick($arguments)->pda_claim_token ?? ''])
+            ->form([Forms\Components\Hidden::make('expected_claim'), Forms\Components\Textarea::make('reason')->label('Alasan')->required()->minLength(5)->maxLength(1000)])
             ->action(function (array $arguments, array $data) {
-                app(PdaPickService::class)->release($this->actionPick($arguments), auth()->user(), $data['reason']);
+                try {
+                    app(PdaPickService::class)->release($this->actionPick($arguments), auth()->user(), $data['reason'], (string) ($data['expected_claim'] ?? ''));
+                } catch (ValidationException $error) {
+                    $message = collect($error->errors())->flatten()->first();
+                    Notification::make()->danger()->title('Kunci belum dilepas')->body($message)->send();
+                    throw ValidationException::withMessages([$this->getMountedActionForm()->getStatePath().'.reason' => $message]);
+                }
                 $this->refreshOutboundTasks();
                 Notification::make()->success()->title('Kunci tugas dilepas')->send();
             });

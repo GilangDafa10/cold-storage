@@ -295,3 +295,28 @@ test('putaway storage rejects duplicates atomically without changing legacy outb
  await enqueuePutaway(db,{event_id:'another-cage',cage_id:9,event:{kind:'putaway'}});
  assert.equal(rows.length,3);
 });
+
+
+test('login reads existing PDA identity using readonly storage without opening the event queue', async () => {
+ const {readPdaLoginDevice} = await import('../../resources/js/role-login.js');
+ const id = '9519631e-66a6-4670-ab12-526b6ae6826e';
+ let closed=0;
+ const storage={open(name){
+  assert.equal(name,'kent-pda-v1');const req={};
+  queueMicrotask(()=>{req.result={objectStoreNames:{contains:n=>n==='meta'},close(){closed++;},transaction(name,mode){
+   assert.equal(name,'meta');assert.equal(mode,'readonly');
+   return {objectStore:n=>({get(key){assert.equal(key,'device');const read={result:id};queueMicrotask(()=>read.onsuccess());return read;}})};
+  }};req.onsuccess();});return req;
+ }};
+ assert.equal(await readPdaLoginDevice(storage),id);assert.equal(closed,1);
+ assert.equal(await readPdaLoginDevice(null),null);
+ assert.equal(await readPdaLoginDevice({open(){throw Error('denied');}}),null);
+});
+
+test('login does not initialize a fresh offline database and recovers from blocked storage',async()=>{
+ const {readPdaLoginDevice}=await import('../../resources/js/role-login.js');
+ let aborted=false;
+ assert.equal(await readPdaLoginDevice({open(){const req={transaction:{abort(){aborted=true;}}};queueMicrotask(()=>req.onupgradeneeded());return req;}}),null);
+ assert.equal(aborted,true);
+ assert.equal(await readPdaLoginDevice({open(){const req={};queueMicrotask(()=>req.onblocked());return req;}}),null);
+});

@@ -21,9 +21,9 @@
         <div class="wms-dispatch-preview-destination"><small>Tujuan pengiriman</small><strong>{{ filled($this->data['tujuan'] ?? null) ? $this->data['tujuan'] : 'Belum diisi' }}</strong><p>{{ ($this->currentOrder?->tanggal ?? today())->translatedFormat('j F Y') }}</p></div>
     </div>
     <div class="wms-dispatch-submit">
-        <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="save" icon="heroicon-o-arrow-up-tray">{{ $this->currentOrder && (!$this->currentOrder->dock_finalization || $this->currentOrder->status === 'selesai') ? 'Simpan Detail Pengiriman' : ($this->currentOrder?->hasConfirmedPicks() ? 'Simpan & Siapkan Sisa Permintaan' : 'Simpan Outbound') }}</x-filament::button>
+        <x-filament::button type="submit" form-id="outbound-order-form" wire:loading.attr="disabled" wire:target="save" icon="heroicon-o-arrow-up-tray">{{ $this->currentOrder && (!$this->currentOrder->dock_finalization || $this->currentOrder->status === 'selesai') ? 'Simpan Detail Pengiriman' : ($this->currentOrder?->hasConfirmedPicks() ? 'Simpan & Siapkan Sisa Permintaan' : 'Simpan Outbound') }}</x-filament::button>
         <p>Tugas tersedia di Forklift → Pengambilan. Stok keluar saat finalisasi muat.</p>
-        @if($errors->any())
+        @if(!$this->getMountedAction() && $errors->any())
             <div class="wms-dispatch-save-errors" role="alert" data-testid="outbound-save-errors"><strong>Outbound belum tersimpan</strong>@foreach(array_unique($errors->all()) as $error)<p>{{ $error }}</p>@endforeach</div>
         @endif
     </div>

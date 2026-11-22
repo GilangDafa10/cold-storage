@@ -19,6 +19,16 @@ class Pick extends Model
         $query->whereNotNull('gateout_at');
     }
 
+    /** Completed legacy picks await Admin reconciliation, not operator work. */
+    public function scopePendingPdaWork(Builder $query): void
+    {
+        $query->whereNull('gateout_at')->where(function (Builder $query) {
+            $query->whereNull('picked_at')->orWhere(function (Builder $query) {
+                $query->whereNotNull('admin_weighed_at')->whereHas('outboundOrder', fn (Builder $order) => $order->where('zoned_workflow', true));
+            });
+        });
+    }
+
     public function issues(): HasMany
     {
         return $this->hasMany(PickIssue::class);

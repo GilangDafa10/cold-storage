@@ -14,13 +14,15 @@
         @endif
         <p data-print-status role="status" wire:ignore hidden></p>
         @include('filament.outbound.sundries')
-        <form wire:submit="save" class="wms-dispatch-layout" novalidate>
+        <div class="wms-dispatch-layout">
             <div class="wms-dispatch-fields">
-                {{ $this->form }}
+                <form id="outbound-order-form" wire:submit="save" novalidate>
+                    {{ $this->form }}
+                </form>
                 @include('filament.outbound.dispatch-tasks')
             </div>
             @include('filament.outbound.dispatch-preview')
-        </form>
+        </div>
         <div wire:ignore data-label-frame></div>
     </outbound-label-print>
     <x-filament-actions::modals />

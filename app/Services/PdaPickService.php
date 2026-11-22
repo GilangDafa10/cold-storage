@@ -179,15 +179,21 @@ class PdaPickService
         });
     }
 
-    public function release(Pick $pick, User $user, string $reason): void
+    public function release(Pick $pick, User $user, string $reason, ?string $expectedClaim = null): void
     {
-        abort_unless($user->role === UserRole::SUPERVISOR, 403);
-        $this->locked($pick, function (Pick $fresh) use ($reason) {
-            if ($fresh->picked_at && ! ($fresh->outboundOrder->zoned_workflow && $fresh->admin_weighed_at && ! $fresh->gateout_at)) {
-                $this->reject('Pengambilan sudah selesai dan tidak dapat dilepaskan.');
+        abort_unless($user->is_active && $user->role === UserRole::SUPERVISOR, 403);
+        validator(['reason' => $reason], ['reason' => 'required|string|min:5|max:1000'])->validate();
+        $this->locked($pick, function (Pick $fresh) use ($reason, $expectedClaim) {
+            if ($fresh->gateout_at) {
+                $this->reject('Tugas sudah keluar. Muat ulang daftar tugas.');
             }
-            $fresh->update(['pda_device_id' => null, 'pda_user_id' => null, 'pda_claim_token' => null, 'pda_claimed_at' => null, 'pda_snapshot_hash' => null, 'pda_release_reason' => $reason]);
-            ActivityLogger::record('outbound.pda_release', 'picks', $fresh->id);
+            if ($expectedClaim !== null && ($fresh->pda_claim_token ?? '') !== $expectedClaim) {
+                $this->reject('Kunci tugas sudah berubah. Tutup dialog dan muat ulang sebelum melepas kunci.');
+            }
+            $ownership = ['device_id' => $fresh->pda_device_id, 'user_id' => $fresh->pda_user_id, 'reason' => $reason];
+            // Keep the accepted event's owner/hash so a lost receipt can be retried safely.
+            $fresh->update(['pda_device_id' => null, 'pda_user_id' => $fresh->pda_event_id ? $fresh->pda_user_id : null, 'pda_claim_token' => null, 'pda_claimed_at' => null, 'pda_snapshot_hash' => null, 'pda_release_reason' => $reason]);
+            ActivityLogger::record('outbound.pda_release', 'picks', $fresh->id, $ownership);
         });
     }
 

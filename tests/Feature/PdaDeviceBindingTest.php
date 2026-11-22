@@ -97,6 +97,21 @@ class PdaDeviceBindingTest extends TestCase
         $this->assertAuthenticatedAs($this->driver);
     }
 
+    public function test_login_recovers_device_from_browser_storage_without_cookie_but_still_checks_credentials(): void
+    {
+        $this->connect()->assertOk();
+        auth()->logout();
+        Livewire::test(Login::class)->fillForm(['username' => $this->driver->username, 'password' => 'wrong'])
+            ->call('authenticate', $this->device)->assertHasErrors(['data.username']);
+        $this->assertGuest();
+        Livewire::test(Login::class)->fillForm(['username' => $this->driver->username, 'password' => '012345'])
+            ->call('authenticate', (string) Str::uuid())->assertHasErrors(['data.username']);
+        $this->assertGuest();
+        Livewire::test(Login::class)->fillForm(['username' => $this->driver->username, 'password' => '012345'])
+            ->call('authenticate', $this->device)->assertHasNoFormErrors();
+        $this->assertAuthenticatedAs($this->driver);
+    }
+
     public function test_online_picker_does_not_auto_claim_and_uses_the_same_pda_claim(): void
     {
         $cage = $this->cage();
