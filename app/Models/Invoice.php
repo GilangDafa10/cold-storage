@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ActivityLogger;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,8 +23,23 @@ class Invoice extends Model
             }
         });
         static::updating(function (Invoice $invoice): void {
+            if ($invoice->getOriginal('status') === 'draft' && $invoice->isDirty(['subtotal', 'diskon', 'total', 'ppn', 'ppn_auto', 'ppn_rate', 'dpp', 'dpp_numerator', 'dpp_denominator'])) {
+                // Posted amounts cannot disable the formula or replace an invoice's tariff snapshot.
+                foreach (['ppn_rate', 'dpp_numerator', 'dpp_denominator'] as $field) {
+                    $invoice->setAttribute($field, $invoice->getOriginal($field));
+                }
+                $invoice->fill($invoice->automaticAmounts());
+            }
             if ($invoice->isDirty(['diskon', 'ppn', 'subtotal'])) {
                 static::validateAmounts((float) $invoice->lines()->sum('jumlah'), (float) $invoice->diskon, (float) $invoice->ppn);
+            }
+        });
+        static::updated(function (Invoice $invoice): void {
+            if ($invoice->wasChanged(['ppn_auto', 'ppn', 'dpp', 'ppn_rate', 'dpp_numerator', 'dpp_denominator'])) {
+                ActivityLogger::record('invoicing.hitung_ppn', 'invoices', $invoice->id, [
+                    'before' => array_intersect_key($invoice->getOriginal(), array_flip(self::BILLING_AUDIT_FIELDS)),
+                    'after' => $invoice->billingAuditSnapshot(),
+                ]);
             }
         });
         static::creating(function (Invoice $invoice) {
@@ -35,6 +51,36 @@ class Invoice extends Model
 
     /** Urutan status maju; indeks dipakai untuk membedakan maju/mundur. */
     public const STATUS_FLOW = ['draft', 'terbit', 'lunas'];
+
+    private const BILLING_AUDIT_FIELDS = ['status', 'subtotal', 'diskon', 'ppn_auto', 'ppn_rate', 'dpp_numerator', 'dpp_denominator', 'dpp', 'ppn', 'total'];
+
+    public function billingAuditSnapshot(): array
+    {
+        return $this->only(self::BILLING_AUDIT_FIELDS);
+    }
+
+    public function validateCorrectionReason(string $status, ?string $reason): void
+    {
+        if (array_search($status, self::STATUS_FLOW, true) < array_search($this->status, self::STATUS_FLOW, true)) {
+            validator(['correction_reason' => $reason], ['correction_reason' => 'required|string|min:5|max:1000'], [
+                'correction_reason.required' => 'Isi alasan membuka kembali invoice untuk koreksi.',
+            ])->validate();
+        }
+    }
+
+    /** One calculation for preview and persisted Draft amounts, using the invoice snapshot. */
+    public function automaticAmounts(?float $discount = null): array
+    {
+        $subtotal = (float) $this->lines()->sum('jumlah');
+        $discount ??= (float) $this->diskon;
+        static::validateAmounts($subtotal, $discount, 0);
+        $snapshot = $this->snapshotPpnFromSetting();
+        $basis = $subtotal - $discount;
+        $dpp = round($basis * $snapshot['dpp_numerator'] / max(1, $snapshot['dpp_denominator']));
+        $tax = round($dpp * (float) $snapshot['ppn_rate'] / 100);
+
+        return $snapshot + ['subtotal' => $subtotal, 'diskon' => $discount, 'dpp' => $dpp, 'ppn' => $tax, 'total' => round($basis + $tax)];
+    }
 
     public function isDraft(): bool
     {
@@ -255,25 +301,20 @@ class Invoice extends Model
         return $this->hasMany(BillingPeriod::class);
     }
 
-    /**
-     * Total dari baris-baris — diskon + PPN — dipanggil ulang setiap kali
-     * baris ATAU diskon berubah (generate otomatis, tambah baris manual,
-     * maupun ubah diskon, prd.md §5.6 "Admin bisa tambah baris manual +
-     * diskon"). Review 2 O9 (2026-09-07): diskon nominal Rp, dikurangkan
-     * dari subtotal SEBELUM PPN ditambahkan -- PPN sendiri di app ini
-     * nominal manual (bukan otomatis %11 dari subtotal, lihat helper
-     * text field ppn di InvoiceResource), jadi urutan operasinya murni
-     * subtotal - diskon + ppn.
-     */
+    /** Draft uses the locked formula; issued legacy amounts remain historical until reopened. */
     public function recalculateTotals(): void
     {
+        if ($this->isDraft()) {
+            $this->update($this->automaticAmounts());
+
+            return;
+        }
         $subtotal = (float) $this->lines()->sum('jumlah');
         static::validateAmounts($subtotal, (float) $this->diskon, (float) $this->ppn);
         $basis = $subtotal - (float) $this->diskon;
 
         if (! $this->ppn_auto) {
-            // PPN manual (invoice lama, atau admin mematikan "Hitung PPN
-            // otomatis" pada draft): perilaku lama persis.
+            // Historical issued/paid invoices retain their recorded tax until explicitly reopened.
             $this->update([
                 'subtotal' => $subtotal,
                 'dpp' => null,

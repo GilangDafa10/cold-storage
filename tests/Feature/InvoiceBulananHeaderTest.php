@@ -237,7 +237,8 @@ class InvoiceBulananHeaderTest extends TestCase
         Carbon::setTestNow('2026-10-05');
         $this->cage('2026-09-05');
         $invoice = $this->generate('2026-09-15')[0]->first();
-        $invoice->update(['total' => 1000]);
+        // Historical reporting fixture; normal Draft writes now enforce calculated totals.
+        \Illuminate\Support\Facades\DB::table('invoices')->where('id', $invoice->id)->update(['total' => 1000]);
 
         $totals = Livewire::test(RevenueChartWidget::class, ['filters' => ['period' => '1y']])->instance()->computeTotals();
 

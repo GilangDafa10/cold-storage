@@ -121,6 +121,7 @@ class ActivityLogger
             'location.map' => 'Petakan Lokasi Lantai',
             'location.delete' => 'Hapus Lokasi',
             'invoicing.generate' => 'Generate Invoice',
+            'invoicing.hitung_ppn' => 'Hitung Ulang PPN Invoice',
             'invoicing.ubah_status' => 'Ubah Status Invoice',
             'maintenance.reconcile_inbound' => 'Rekonsiliasi Status Inbound Lama',
             'maintenance.reconcile_fifo' => 'Rekonstruksi Kelompok FIFO Lama',

@@ -21,7 +21,7 @@ class RincianTagihanTest extends TestCase
     private function invoice(string $code, string $status = 'draft'): Invoice
     {
         $customer = Customer::create(['kode' => $code, 'nama' => 'PT '.$code]);
-        $invoice = Invoice::create(['customer_id' => $customer->id, 'metode' => 'Month', 'periode_awal' => '2026-09-01', 'periode_akhir' => '2026-09-30', 'status' => $status, 'ppn_auto' => false]);
+        $invoice = Invoice::create(['customer_id' => $customer->id, 'metode' => 'Month', 'periode_awal' => '2026-09-01', 'periode_akhir' => '2026-09-30', 'status' => $status, 'ppn_auto' => true, 'ppn_rate' => 0, 'dpp_numerator' => 11, 'dpp_denominator' => 12]);
         InvoiceLine::create(['invoice_id' => $invoice->id, 'deskripsi' => 'Layanan '.$code, 'qty' => 1, 'satuan' => 'item', 'tarif' => 123000, 'jumlah' => 123000]);
         $invoice->recalculateTotals();
         return $invoice->fresh();

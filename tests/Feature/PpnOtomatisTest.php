@@ -111,22 +111,95 @@ class PpnOtomatisTest extends TestCase
         $this->assertEquals(11, Setting::current()->ppn_rate);
     }
 
-    public function test_toggle_off_on_draft_switches_to_manual_zero_and_terbit_is_locked(): void
+    public function test_tax_is_readonly_and_manual_toggle_removed_on_draft_and_issued(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
-        $inv = $this->makeInvoice(1000000);
+        foreach (['draft', 'terbit'] as $status) {
+            $inv = $this->makeInvoice(1000000, ['status' => $status]);
+            Livewire::test(EditInvoice::class, ['record' => $inv->getRouteKey()])
+                ->assertFormFieldDoesNotExist('ppn_auto')->assertFormFieldIsDisabled('ppn')
+                ->fillForm(['ppn' => 50000])->call('save')->assertHasNoFormErrors();
+            $this->assertTrue($inv->fresh()->ppn_auto);
+            $this->assertEquals(110000, $inv->fresh()->ppn);
+        }
+    }
 
-        Livewire::test(EditInvoice::class, ['record' => $inv->getRouteKey()])
-            ->fillForm(['ppn_auto' => false]);
+    public function test_draft_cannot_override_tax_or_snapshot_with_manual_amount(): void
+    {
+        $invoice = $this->makeInvoice(1830000, ['diskon' => 10000]);
+        $invoice->update(['ppn_auto' => false, 'ppn' => 50000, 'ppn_rate' => 1, 'dpp_numerator' => 1, 'dpp_denominator' => 1]);
+        $invoice->refresh();
+        $this->assertTrue($invoice->ppn_auto);
+        $this->assertEquals(12, $invoice->ppn_rate);
+        $this->assertEquals(1668333, $invoice->dpp);
+        $this->assertEquals(200200, $invoice->ppn);
+        $this->assertEquals(2020200, $invoice->total);
+    }
 
-        $this->assertFalse($inv->fresh()->ppn_auto);
-        $this->assertEquals(0, $inv->fresh()->ppn);
-        $this->assertEquals(1000000, $inv->fresh()->total);
+    public function test_issued_manual_invoice_requires_reason_and_supervisor_reopen_records_correction(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->makeInvoice(1830000, ['status' => 'terbit', 'diskon' => 10000, 'ppn_auto' => false, 'ppn' => 50000]);
+        $before = $invoice->getAttributes();
+        Livewire::test(EditInvoice::class, ['record' => $invoice->id])
+            ->fillForm(['status' => 'draft'])->call('save')->assertHasFormErrors(['correction_reason']);
+        $this->assertSame($before, $invoice->fresh()->getAttributes());
+        Livewire::test(EditInvoice::class, ['record' => $invoice->id])
+            ->fillForm(['status' => 'draft', 'correction_reason' => 'Koreksi PPN manual dari feedback handover'])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame('draft', $invoice->fresh()->status);
+        $this->assertEquals(200200, $invoice->fresh()->ppn);
+        $log = \App\Models\ActivityLog::where('aksi', 'invoicing.ubah_status')->where('record_id', $invoice->id)->latest('id')->firstOrFail();
+        $this->assertSame('Koreksi PPN manual dari feedback handover', $log->metadata['reason']);
+        $this->assertEquals(50000, $log->metadata['before']['ppn']);
+        $this->assertEquals(200200, $log->metadata['after']['ppn']);
+        $this->assertSame('terbit', $log->metadata['before']['status']);
+        $this->assertSame('draft', $log->metadata['after']['status']);
+        $details = implode(' ', \App\Support\ActivityLogDisplay::details($log));
+        $this->assertStringContainsString('PPN: 50000.00 → 200200.00', $details);
+        $this->assertStringContainsString('Alasan: Koreksi PPN manual', $details);
+    }
 
-        $terbit = $this->makeInvoice(1000000, ['status' => 'terbit']);
-        Livewire::test(EditInvoice::class, ['record' => $terbit->getRouteKey()])
-            ->assertFormFieldIsDisabled('ppn_auto')
-            ->assertFormFieldIsDisabled('ppn');
+    public function test_legacy_manual_draft_cannot_be_issued_without_automatic_recalculation(): void
+    {
+        $invoice = $this->makeInvoice(1830000, ['diskon' => 10000]);
+        // Existing historical data can predate the current write guard.
+        \Illuminate\Support\Facades\DB::table('invoices')->where('id', $invoice->id)->update(['ppn_auto' => false, 'ppn' => 50000, 'dpp' => null, 'total' => 1870000]);
+        $reasons = app(\App\Services\MonthlyInvoiceService::class)->issuanceReasons($invoice->fresh());
+        $this->assertStringContainsString('PPN wajib dihitung otomatis', implode(' ', $reasons));
+    }
+
+    public function test_paid_manual_invoice_quick_reopen_requires_reason_and_records_original_amount(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $invoice = $this->makeInvoice(1830000, ['status' => 'lunas', 'diskon' => 10000, 'ppn_auto' => false, 'ppn' => 50000]);
+        $before = $invoice->getAttributes();
+        $page = Livewire::test(\App\Filament\Resources\InvoiceResource\Pages\ListInvoices::class);
+        $page->callTableAction('edit', $invoice, data: ['status' => 'draft'])->assertHasTableActionErrors(['correction_reason']);
+        $this->assertSame($before, $invoice->fresh()->getAttributes());
+        $page->unmountTableAction()->callTableAction('edit', $invoice, data: ['status' => 'draft', 'correction_reason' => 'Koreksi nominal dan tinjau pembayaran lama'])
+            ->assertHasNoTableActionErrors();
+        $this->assertSame('draft', $invoice->fresh()->status);
+        $this->assertEquals(200200, $invoice->fresh()->ppn);
+        $log = \App\Models\ActivityLog::where('aksi', 'invoicing.ubah_status')->where('record_id', $invoice->id)->latest('id')->firstOrFail();
+        $this->assertSame('lunas', $log->metadata['before']['status']);
+        $this->assertEquals(50000, $log->metadata['before']['ppn']);
+        $this->assertEquals(200200, $log->metadata['after']['ppn']);
+    }
+
+    public function test_editing_due_date_keeps_issued_and_paid_manual_tax_historical(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        foreach (['terbit', 'lunas'] as $status) {
+            $invoice = $this->makeInvoice(1830000, ['status' => $status, 'diskon' => 10000, 'ppn_auto' => false, 'ppn' => 50000]);
+            Livewire::test(\App\Filament\Resources\InvoiceResource\Pages\ListInvoices::class)
+                ->callTableAction('edit', $invoice, data: ['jatuh_tempo' => '2026-12-31', 'ppn_auto' => true, 'ppn' => 200200])
+                ->assertHasNoTableActionErrors();
+            $this->assertSame($status, $invoice->fresh()->status);
+            $this->assertFalse($invoice->fresh()->ppn_auto);
+            $this->assertEquals(50000, $invoice->fresh()->ppn);
+            $this->assertEquals(1870000, $invoice->fresh()->total);
+        }
     }
 
     public function test_pdf_shows_dpp_nilai_lain_and_both_npwp(): void

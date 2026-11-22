@@ -27,7 +27,7 @@ class InvoiceLockTest extends TestCase
             'customer_id' => $customer->id, 'metode' => 'Sewa Bulanan',
             'periode_awal' => now()->startOfMonth(), 'periode_akhir' => now()->endOfMonth(),
             'subtotal' => 0, 'diskon' => 0, 'ppn' => 0, 'total' => 0, 'status' => $status,
-            'ppn_auto' => false,
+            'ppn_auto' => true, 'ppn_rate' => 0, 'dpp_numerator' => 11, 'dpp_denominator' => 12,
         ]);
         InvoiceLine::create(['invoice_id' => $invoice->id, 'deskripsi' => 'Sewa', 'qty' => 1, 'satuan' => 'item', 'tarif' => 100000, 'jumlah' => 100000]);
         $invoice->recalculateTotals();
@@ -143,7 +143,7 @@ class InvoiceLockTest extends TestCase
         $this->assertSame('lunas', $invoice->fresh()->status, 'Admin: Lunas -> Draft ditolak (opsi maupun sisi simpan)');
 
         $this->actingAs(User::factory()->supervisor()->create());
-        $this->edit($invoice->fresh())->fillForm(['status' => 'draft'])->call('save')->assertHasNoFormErrors();
+        $this->edit($invoice->fresh())->fillForm(['status' => 'draft', 'correction_reason' => 'Tinjauan ulang tagihan oleh Supervisor'])->call('save')->assertHasNoFormErrors();
         $this->assertSame('draft', $invoice->fresh()->status);
     }
 

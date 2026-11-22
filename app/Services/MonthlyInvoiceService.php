@@ -196,6 +196,9 @@ class MonthlyInvoiceService
             $reasons[] = 'Draft belum memiliki baris tagihan.';
         }
         if ($invoice) {
+            if (! $invoice->ppn_auto) {
+                $reasons[] = 'PPN wajib dihitung otomatis. Simpan kembali Draft untuk memperbarui perhitungan sebelum diterbitkan.';
+            }
             $subtotal = (float) $invoice->lines->sum('jumlah');
             $basis = $subtotal - (float) $invoice->diskon;
             $dpp = round($basis * $invoice->dpp_numerator / max(1, $invoice->dpp_denominator));

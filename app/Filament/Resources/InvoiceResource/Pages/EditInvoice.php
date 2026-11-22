@@ -60,6 +60,19 @@ class EditInvoice extends EditRecord
             if (! $invoice->isDraft()) {
                 unset($data['diskon'], $data['ppn'], $data['ppn_auto']);
             }
+            $beforeAmounts = $invoice->billingAuditSnapshot();
+            $beforeStatus = $invoice->status;
+            $reason = $data['correction_reason'] ?? null;
+            try {
+                $invoice->validateCorrectionReason($data['status'] ?? $invoice->status, $reason);
+            } catch (ValidationException $error) {
+                throw ValidationException::withMessages(['data.correction_reason' => $error->errors()['correction_reason']]);
+            }
+            unset($data['correction_reason'], $data['ppn'], $data['ppn_auto'], $data['ppn_rate'], $data['dpp'], $data['dpp_numerator'], $data['dpp_denominator'], $data['subtotal'], $data['total']);
+            if ($invoice->isDraft()) {
+                $invoice->fill(['diskon' => $data['diskon'] ?? $invoice->diskon]);
+                $invoice->recalculateTotals();
+            }
             $invoice->fill($data);
             if ($invoice->getOriginal('status') === 'draft' && $invoice->status === 'terbit') {
                 try {
@@ -69,6 +82,14 @@ class EditInvoice extends EditRecord
                 }
             }
             $invoice->save();
+            if ($beforeStatus !== 'draft' && $invoice->isDraft()) {
+                $invoice->recalculateTotals();
+            }
+            if ($beforeStatus !== $invoice->status) {
+                ActivityLogger::record('invoicing.ubah_status', 'invoices', $invoice->id, [
+                    'reason' => $reason, 'before' => $beforeAmounts, 'after' => $invoice->billingAuditSnapshot(),
+                ]);
+            }
             $this->record = $invoice;
 
             return $invoice;
@@ -77,8 +98,8 @@ class EditInvoice extends EditRecord
 
     protected function afterSave(): void
     {
+        $this->data['ppn'] = (float) $this->getRecord()->ppn;
         if ($this->statusSebelum !== null && $this->statusSebelum !== $this->getRecord()->status) {
-            ActivityLogger::record('invoicing.ubah_status', 'invoices', $this->getRecord()->id);
             $this->dispatch('invoice-status-updated', invoiceId: $this->getRecord()->getKey());
         }
     }

@@ -24,7 +24,7 @@ class AdminBillingPermissionsTest extends TestCase
             'customer_id' => $customer->id, 'metode' => 'Sewa Bulanan',
             'periode_awal' => now()->startOfMonth(), 'periode_akhir' => now()->endOfMonth(),
             'subtotal' => 0, 'diskon' => 0, 'ppn' => 0, 'total' => 0,
-            'status' => 'draft', 'ppn_auto' => false,
+            'status' => 'draft', 'ppn_auto' => true, 'ppn_rate' => 0, 'dpp_numerator' => 11, 'dpp_denominator' => 12,
         ]);
         $invoice->lines()->create(['deskripsi' => 'Sewa', 'qty' => 1, 'satuan' => 'item', 'tarif' => 100000, 'jumlah' => 100000]);
         $invoice->recalculateTotals();

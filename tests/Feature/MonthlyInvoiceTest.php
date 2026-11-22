@@ -224,7 +224,8 @@ class MonthlyInvoiceTest extends TestCase
         $service = app(MonthlyInvoiceService::class);
         $service->prepare($this->month());
         $snapshot = $this->snapshot($service);
-        Invoice::sole()->update(['total' => 1]);
+        // Simulate pre-existing corrupt storage without passing through the write guard.
+        \Illuminate\Support\Facades\DB::table('invoices')->where('id', Invoice::sole()->id)->update(['total' => 1]);
         $this->assertSame(0, $service->issue($this->month(), $snapshot, $supervisor)['issued']);
         $this->assertStringContainsString('Nominal draft', implode(' ', $service->review($this->month())['rows'][0]['messages']));
         Invoice::sole()->recalculateTotals();

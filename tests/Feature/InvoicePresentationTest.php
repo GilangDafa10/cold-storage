@@ -23,7 +23,7 @@ class InvoicePresentationTest extends TestCase
         $invoice = Invoice::create([
             'no' => $number, 'customer_id' => $customer->id, 'metode' => 'Sewa Bulanan',
             'periode_awal' => now()->startOfMonth(), 'periode_akhir' => now()->endOfMonth(),
-            'status' => $status, 'diskon' => 0, 'ppn' => 0, 'ppn_auto' => false,
+            'status' => $status, 'diskon' => 0, 'ppn' => 0, 'ppn_auto' => true, 'ppn_rate' => 0, 'dpp_numerator' => 11, 'dpp_denominator' => 12,
         ]);
         InvoiceLine::create(['invoice_id' => $invoice->id, 'deskripsi' => 'Penyimpanan', 'qty' => 1, 'satuan' => 'item', 'tarif' => 100000, 'jumlah' => 100000]);
         $invoice->recalculateTotals();

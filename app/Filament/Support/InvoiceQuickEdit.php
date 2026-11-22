@@ -48,22 +48,21 @@ class InvoiceQuickEdit
             ->mutateRecordDataUsing(fn (array $data, Invoice $record): array => [...$data, '_revision' => $record->editRevision()])
             ->form(fn (Form $form) => $form->columns(['default' => 1, 'md' => 2])->schema([
                 Forms\Components\Hidden::make('_revision')->required(),
-                Forms\Components\Select::make('status')->label('Status')
+                Forms\Components\Select::make('status')->label('Status')->live()
                     ->options(fn (Invoice $record) => $record->statusOptionsFor(auth()->user()))
                     ->disabled(fn (Invoice $record) => $record->isDraft() && ! (auth()->user()?->role?->canIssueInvoice() ?? false))
                     ->required(),
                 Forms\Components\DatePicker::make('jatuh_tempo')->label('Jatuh tempo'),
                 Forms\Components\TextInput::make('diskon')->label('Diskon')->prefix('Rp')->numeric()->minValue(0)
                     ->disabled(fn (Invoice $record) => ! $record->isDraft())->live(debounce: 0),
-                Forms\Components\Toggle::make('ppn_auto')->label('PPN otomatis')->inline(false)
-                    ->disabled(fn (Invoice $record) => ! $record->isDraft())->live()
-                    ->afterStateUpdated(fn (Forms\Set $set) => $set('ppn', 0)),
-                Forms\Components\TextInput::make('ppn')->label('PPN manual')->prefix('Rp')->numeric()->minValue(0)
-                    ->visible(fn (Forms\Get $get) => ! $get('ppn_auto'))
-                    ->disabled(fn (Invoice $record) => ! $record->isDraft())->live(debounce: 0)->columnSpanFull(),
+                Forms\Components\Placeholder::make('tax_formula')->label('PPN')
+                    ->content(fn (Invoice $record) => $record->isDraft() ? 'Dihitung otomatis dari subtotal setelah diskon, memakai tarif dan faktor DPP pada invoice.' : 'Nominal terkunci. Koreksi memerlukan pembukaan kembali oleh Supervisor.')->columnSpanFull(),
+                Forms\Components\Textarea::make('correction_reason')->label('Alasan koreksi')
+                    ->visible(fn (Forms\Get $get, Invoice $record) => array_search($get('status'), Invoice::STATUS_FLOW, true) < array_search($record->status, Invoice::STATUS_FLOW, true))
+                    ->required()->minLength(5)->maxLength(1000)->columnSpanFull(),
                 Forms\Components\View::make('filament.invoices.quick-edit-totals')->columnSpanFull()
                     ->viewData(fn (Forms\Get $get, Invoice $record) => ['invoice' => $record, 'amounts' => static::preview($record, [
-                        'diskon' => $get('diskon'), 'ppn_auto' => $get('ppn_auto'), 'ppn' => $get('ppn'),
+                        'diskon' => $get('diskon'), 'status' => $get('status'),
                     ])]),
             ]))
             ->databaseTransaction()
@@ -81,13 +80,16 @@ class InvoiceQuickEdit
                         $form = $livewire instanceof HasTable ? $livewire->getMountedTableActionForm() : $livewire->getMountedActionForm();
                         throw ValidationException::withMessages([$form->getStatePath().'.status' => 'Perubahan status ini tidak diizinkan.']);
                     }
+                    try {
+                        $invoice->validateCorrectionReason($status, $data['correction_reason'] ?? null);
+                    } catch (ValidationException $error) {
+                        throw ValidationException::withMessages([$form->getStatePath().'.correction_reason' => $error->errors()['correction_reason']]);
+                    }
+                    $beforeAmounts = $invoice->billingAuditSnapshot();
                     $before = $invoice->status;
                     $draft = $invoice->isDraft();
                     if ($draft) {
-                        $auto = (bool) ($data['ppn_auto'] ?? $invoice->ppn_auto);
-                        $invoice->fill(['diskon' => $data['diskon'] ?? 0] + ($auto
-                            ? $invoice->snapshotPpnFromSetting()
-                            : ['ppn_auto' => false, 'ppn' => $data['ppn'] ?? 0]));
+                        $invoice->fill(['diskon' => $data['diskon'] ?? 0] + $invoice->snapshotPpnFromSetting());
                         try {
                             $invoice->save();
                             $invoice->recalculateTotals();
@@ -103,8 +105,13 @@ class InvoiceQuickEdit
                         }
                     }
                     $invoice->update(['jatuh_tempo' => $data['jatuh_tempo'] ?? null, 'status' => $status]);
+                    if ($before !== 'draft' && $status === 'draft') {
+                        $invoice->recalculateTotals();
+                    }
                     if ($before !== $status) {
-                        ActivityLogger::record('invoicing.ubah_status', 'invoices', $invoice->id);
+                        ActivityLogger::record('invoicing.ubah_status', 'invoices', $invoice->id, [
+                            'reason' => $data['correction_reason'] ?? null, 'before' => $beforeAmounts, 'after' => $invoice->billingAuditSnapshot(),
+                        ]);
                         $livewire->dispatch('invoice-status-updated', invoiceId: $invoice->id);
                     }
 
@@ -122,20 +129,14 @@ class InvoiceQuickEdit
     /** Display only; saving always uses Invoice::recalculateTotals(). */
     public static function preview(Invoice $invoice, array $data): array
     {
-        if (! $invoice->isDraft()) {
+        if (! $invoice->isDraft() && ($data['status'] ?? $invoice->status) !== 'draft') {
             return ['subtotal' => (float) $invoice->subtotal, 'diskon' => (float) $invoice->diskon, 'ppn' => (float) $invoice->ppn, 'total' => (float) $invoice->total];
         }
+        $discount = $invoice->isDraft() && is_numeric($data['diskon'] ?? null) ? (float) $data['diskon'] : (float) $invoice->diskon;
+        // Keep invalid in-progress input visible; save performs strict amount validation.
         $subtotal = (float) $invoice->lines()->sum('jumlah');
-        $discount = is_numeric($data['diskon'] ?? null) ? (float) $data['diskon'] : 0;
-        $basis = $subtotal - $discount;
-        $auto = (bool) ($data['ppn_auto'] ?? false);
-        $tax = is_numeric($data['ppn'] ?? null) ? (float) $data['ppn'] : 0;
-        if ($auto) {
-            $snapshot = $invoice->snapshotPpnFromSetting();
-            $dpp = round($basis * $snapshot['dpp_numerator'] / max(1, $snapshot['dpp_denominator']));
-            $tax = round($dpp * (float) $snapshot['ppn_rate'] / 100);
-        }
+        $amounts = $invoice->automaticAmounts(max(0, min($subtotal, $discount)));
 
-        return ['subtotal' => $subtotal, 'diskon' => $discount, 'ppn' => $tax, 'total' => $auto ? round($basis + $tax) : $basis + $tax];
+        return array_intersect_key($amounts, array_flip(['subtotal', 'diskon', 'ppn', 'total']));
     }
 }

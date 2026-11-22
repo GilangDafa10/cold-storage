@@ -432,11 +432,11 @@ class ScenarioCoverageSeeder extends Seeder
             $invoice = app(InvoiceGenerationService::class)->generateForCustomer($customer, $month)->firstOrFail();
             $invoice->lines()->create(['manual' => true, 'jenis_baris' => 'manual', 'deskripsi' => 'Penggantian karton rusak saat bongkar',
                 'qty' => 2, 'satuan' => 'Item', 'tarif' => 15000, 'jumlah' => 30000, 'tanggal' => $month->copy()->endOfMonth()]);
-            $invoice->update(['diskon' => 10000, 'ppn_auto' => $index === 4,
-                'ppn_rate' => 12, 'dpp_numerator' => 11, 'dpp_denominator' => 12, 'ppn' => $index === 5 ? 50000 : 0]);
+            $invoice->update(['diskon' => 10000, 'ppn_auto' => true,
+                'ppn_rate' => 12, 'dpp_numerator' => 11, 'dpp_denominator' => 12, 'ppn' => 0]);
             $invoice->recalculateTotals();
             $this->note('BILL-'.$timing, 'Invoicing', 'Handling '.$timing.' + Sundries ditagih', $invoice, 'Buka rincian sewa, handling, Sundries dan baris manual; coba batalkan Sundries dari order.', 'Sundries yang sudah ditagih terkunci; handling mengikuti waktu perjanjian.', [$cage, $cage->inboundOrder]);
-            $this->note('BILL-TAX-'.$index, 'Invoicing', $index === 4 ? 'Diskon dan PPN otomatis' : 'Diskon dan PPN manual', $invoice, 'Ubah baris/diskon pada Draft; periksa total, PDF dan ekspor pajak.', 'Subtotal - diskon + PPN konsisten; akses koreksi sesuai role.');
+            $this->note('BILL-TAX-'.$index, 'Invoicing', 'Diskon dan PPN otomatis', $invoice, 'Ubah baris/diskon pada Draft; periksa total, PDF dan ekspor pajak.', 'Subtotal - diskon + PPN konsisten; akses koreksi sesuai role.');
             if ($index === 5) {
                 $invoice->update(['status' => 'terbit']);
                 app(SundryChargeService::class)->add($cage->inboundOrder, ['request_token' => (string) Str::uuid(), 'rate_card_id' => $rate->id,

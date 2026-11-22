@@ -35,21 +35,21 @@ class InvoiceQuickEditTest extends TestCase
             ->assertTableActionMounted('edit')->assertSee('Ubah invoice')->assertSee('PT Popup Tagihan');
         $action = $page->instance()->getMountedTableAction();
         $this->assertNull($action->getUrl()); $this->assertFalse($action->isModalSlideOver());
-        $page->setTableActionData(['diskon' => 10000, 'ppn_auto' => false, 'ppn' => 5000])->assertSee('95.000');
+        $page->setTableActionData(['diskon' => 10000, 'ppn_auto' => false, 'ppn' => 5000])->assertSee('99.900');
         $this->assertSame($before, $invoice->fresh()->getAttributes());
         $page->unmountTableAction()->assertSet('mountedTableActions', []);
         $this->assertSame($before, $invoice->fresh()->getAttributes());
     }
 
-    public function test_save_applies_discount_and_manual_tax_only_when_confirmed_and_keeps_transaction_dates(): void
+    public function test_save_applies_discount_and_ignores_manual_tax_override_and_keeps_transaction_dates(): void
     {
         $this->actingAs(User::factory()->admin()->create());
         $invoice = $this->invoice();
         Livewire::test(ListInvoices::class)->callTableAction('edit', $invoice, data: ['diskon' => 10000, 'ppn_auto' => false, 'ppn' => 5000, 'jatuh_tempo' => '2026-11-30'])
             ->assertHasNoTableActionErrors()->assertSet('mountedTableActions', [])->assertNoRedirect();
         $invoice->refresh();
-        $this->assertEquals(95000, $invoice->total);$this->assertEquals(5000, $invoice->ppn);
-        $this->assertSame('draft', $invoice->status);$this->assertFalse($invoice->ppn_auto);
+        $this->assertEquals(99900, $invoice->total);$this->assertEquals(9900, $invoice->ppn);
+        $this->assertSame('draft', $invoice->status);$this->assertTrue($invoice->ppn_auto);
         $this->assertSame('2026-11-30', $invoice->jatuh_tempo->toDateString());
         $this->assertSame('2026-09-01', $invoice->periode_awal->toDateString());
         $this->assertSame('2026-09-30', $invoice->periode_akhir->toDateString());

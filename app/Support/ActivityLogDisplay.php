@@ -91,6 +91,9 @@ class ActivityLogDisplay
         'expected_cages' => 'Perkiraan cage', 'cage_count' => 'Jumlah cage', 'quantity' => 'Jumlah',
         'pallet_type_id' => 'ID jenis palet', 'location_id' => 'ID lokasi',
         'label_revision' => 'Revisi label',
+        'status' => 'Status invoice', 'subtotal' => 'Subtotal', 'diskon' => 'Diskon',
+        'ppn_auto' => 'PPN otomatis', 'ppn_rate' => 'Tarif PPN (%)', 'dpp_numerator' => 'Pembilang DPP',
+        'dpp_denominator' => 'Penyebut DPP', 'dpp' => 'DPP Nilai Lain', 'ppn' => 'PPN', 'total' => 'Total invoice',
     ];
 
     public static function details(ActivityLog $log): array

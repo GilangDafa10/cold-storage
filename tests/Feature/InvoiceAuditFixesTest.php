@@ -125,7 +125,7 @@ class InvoiceAuditFixesTest extends TestCase
         $invoice = $this->draft();
         $before = $invoice->getAttributes();
         Livewire::test(ListInvoices::class)->callTableAction('edit', $invoice, data: ['diskon' => (float) $invoice->subtotal + 1])->assertHasTableActionErrors(['diskon']);
-        Livewire::test(ListInvoices::class)->callTableAction('edit', $invoice, data: ['ppn_auto' => false, 'ppn' => -5000])->assertHasTableActionErrors(['ppn']);
+        Livewire::test(ListInvoices::class)->callTableAction('edit', $invoice, data: ['ppn_auto' => false, 'ppn' => -5000])->assertHasNoTableActionErrors();
         $this->assertSame($before, $invoice->fresh()->getAttributes());
     }
 

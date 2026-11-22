@@ -23,7 +23,7 @@ class InvoicingTableLayoutTest extends TestCase
     {
         $customer = Customer::create(['kode' => 'TABLE-UI', 'nama' => 'PT Tabel Tagihan']);
         $invoice = Invoice::create(['customer_id' => $customer->id, 'metode' => 'Sewa', 'billing_month' => '2026-09-01',
-            'periode_awal' => '2026-09-02', 'periode_akhir' => '2026-09-30', 'jatuh_tempo' => '2026-10-31', 'status' => 'draft', 'ppn_auto' => false, 'diskon' => 5000]);
+            'periode_awal' => '2026-09-02', 'periode_akhir' => '2026-09-30', 'jatuh_tempo' => '2026-10-31', 'status' => 'draft', 'ppn_auto' => true, 'ppn_rate' => 0, 'dpp_numerator' => 11, 'dpp_denominator' => 12, 'diskon' => 5000]);
         foreach (['Penyimpanan', 'Layanan tambahan'] as $description) {
             InvoiceLine::create(['invoice_id' => $invoice->id, 'deskripsi' => $description, 'qty' => 2, 'satuan' => 'item', 'tarif' => 50000, 'jumlah' => 100000, 'manual' => true]);
         }
