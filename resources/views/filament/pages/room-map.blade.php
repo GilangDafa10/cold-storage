@@ -31,7 +31,7 @@
                                     <button type="button" data-area="schematic" aria-pressed="false">Area skematis</button>
                                 </div>
                             </div>
-                            <div class="wms-room-modes" role="group" aria-label="Mode peta"><button type="button" data-mode="2d" aria-pressed="false">2D</button><button type="button" data-mode="3d" aria-pressed="true">3D</button></div>
+                            <div class="wms-room-modes" role="group" aria-label="Mode peta"><button type="button" data-mode="2d" aria-pressed="true">2D</button><button type="button" data-mode="3d" aria-pressed="false">3D</button></div>
                         </div>
                     </div>
                     <div class="wms-room-stage" data-stage>

@@ -361,6 +361,14 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         if ($this->correctionCageId) {
             return;
         }
+        if ($this->getErrorBag()->has('data.weight_variance_reason')) {
+            $field = $this->form->getFlatFields(withHidden: true)['weight_variance_reason'] ?? null;
+            $reasonLength = mb_strlen(trim((string) ($this->data['weight_variance_reason'] ?? '')));
+            if ($field && (! InboundCageForm::weightCheck($field->getGetCallback())['outside']
+                || ($reasonLength >= 5 && $reasonLength <= 1000))) {
+                $this->resetValidation('data.weight_variance_reason');
+            }
+        }
         session()->put($this->draftKey(), ['order_id' => $this->orderId, 'data' => $this->data]);
     }
 

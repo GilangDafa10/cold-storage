@@ -126,6 +126,33 @@ class InboundWeightCheckTest extends TestCase
         $this->assertNull($page->get('data')['weight_variance_reason'] ?? null);
     }
 
+    public function test_reason_error_clears_after_a_valid_reason_without_saving_stock(): void
+    {
+        $location = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'position_number' => 1, 'kapasitas' => 10]);
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data(['planned_location_id' => $location->id, 'jumlah_dus' => 4]));
+        $page->call('save')->assertHasFormErrors(['weight_variance_reason' => 'required'])
+            ->set('data.weight_variance_reason', '     ')->assertHasFormErrors(['weight_variance_reason'])
+            ->set('data.weight_variance_reason', 'abc')->assertHasFormErrors(['weight_variance_reason'])
+            ->set('data.weight_variance_reason', str_repeat('x', 1001))->assertHasFormErrors(['weight_variance_reason'])
+            ->set('data.weight_variance_reason', 'Hasil timbang sudah diperiksa')->assertHasNoFormErrors(['weight_variance_reason']);
+        $this->assertDatabaseCount('cages', 0);
+        $page->call('save')->assertHasNoFormErrors();
+        $this->assertDatabaseHas('cages', ['inbound_weight_variance_reason' => 'Hasil timbang sudah diperiksa']);
+    }
+
+    public function test_correcting_weight_or_cartons_clears_only_the_obsolete_reason_error(): void
+    {
+        $location = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'position_number' => 1, 'kapasitas' => 10]);
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data(['planned_location_id' => $location->id, 'jumlah_dus' => 4, 'stock_status' => null]));
+        $page->call('save')->assertHasFormErrors(['weight_variance_reason', 'stock_status'])
+            ->set('data.gross_kg', 60)->assertHasNoFormErrors(['weight_variance_reason'])->assertHasFormErrors(['stock_status']);
+        $this->assertDatabaseCount('cages', 0);
+        $page->set('data.gross_kg', 220)->call('save')->assertHasFormErrors(['weight_variance_reason'])
+            ->set('data.jumlah_dus', 20)->assertHasNoFormErrors(['weight_variance_reason'])->assertHasFormErrors(['stock_status']);
+        $page->set('data.stock_status', 'Normal')->call('save')->assertHasNoFormErrors();
+        $this->assertDatabaseHas('cages', ['net_kg' => 200, 'jumlah_dus_awal' => 20, 'inbound_weight_variance_reason' => null]);
+    }
+
     public function test_server_uses_changed_reference_instead_of_a_stale_form_preview(): void
     {
         $this->product->update(['berat_per_dus' => 5]);

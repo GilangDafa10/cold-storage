@@ -180,7 +180,7 @@ class InboundCageForm
                         }),
                     Placeholder::make('weight_check')->label('Pemeriksaan berat per dus')->columnSpanFull()
                         ->content(fn (Get $get): string => (self::weightCheck($get)['outside'] ? '⚠ ' : '').self::weightCheck($get)['message']),
-                    Textarea::make('weight_variance_reason')->label('Alasan selisih berat')->columnSpanFull()
+                    Textarea::make('weight_variance_reason')->label('Alasan selisih berat')->columnSpanFull()->live(debounce: 500)
                         ->visible(fn (Get $get): bool => self::weightCheck($get)['outside'])
                         ->required(fn (Get $get): bool => self::weightCheck($get)['outside'])->minLength(5)->maxLength(1000)
                         ->helperText('Periksa berat dan jumlah dus terlebih dahulu. Isi alasan hanya jika hasil timbang benar.'),

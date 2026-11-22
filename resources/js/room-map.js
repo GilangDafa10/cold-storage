@@ -21,7 +21,7 @@ class RoomMap extends HTMLElement {
         this.loading3d = false;
         this.failed = false;
         this.lastData = null;
-        this.mode = window.matchMedia('(pointer: coarse), (max-width: 767px)').matches ? '2d' : '3d';
+        this.mode = '2d';
         this.selectedRoom = '';
         this.area = 'main';
         this.layout = 'block';
