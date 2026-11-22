@@ -48,6 +48,18 @@ export function makeIssueEvent(task, reason, device, clock, uuid = () => crypto.
     return {kind:'issue',event_id:uuid(),pick_id:task.id,device_id:device,claim_token:task.claim_token,reason,occurred_at:clock.now().toISOString()};
 }
 
+// A cage can legitimately serve several orders; only the same pick ID is a duplicate.
+export function visiblePickTasks(tasks = [], events = []) {
+    const pending = new Set(events.map(item => String(item.pick_id)));
+    const seen = new Set();
+    return tasks.filter(task => {
+        const id = String(task.id);
+        if (seen.has(id) || pending.has(id)) return false;
+        seen.add(id);
+        return true;
+    });
+}
+
 export function assertQueueOwner(events, userId, previousUserId) {
     if(events.some(item=>(item.user_id??previousUserId)!==userId)) throw new Error('Antrean milik akun sebelumnya masih ada. Login kembali dengan akun tersebut.');
 }
@@ -275,7 +287,10 @@ async function start(root) {
             });
             return confirmed;
         },
-        paneChanged:(name,previous)=>putaway?.paneChanged(name,previous),
+        paneChanged:(name,previous)=>{
+            putaway?.paneChanged(name,previous);
+            if(name!==previous && canRefreshTasks()) void run(refresh);
+        },
         logout: () => run(logout),
         scan:()=>run(async()=>{
             const code=$('barcode').value.trim();
@@ -301,15 +316,14 @@ async function start(root) {
         report:()=>run(async()=>{const task=selected;if(!task)return;selected=null;await openReport(task);}),
     });
     async function render() {
-        const events=await allEvents(db), pending=new Set(events.map(e=>e.pick_id));
+        const events=await allEvents(db), tasks=visiblePickTasks(snapshot?.tasks,events);
         $('queue-count').textContent=events.length;
-        if ($('pd-map-refresh')) $('pd-map-refresh').disabled=busy||!navigator.onLine;
+        for(const id of ['pd-map-refresh','pd-tasks-refresh']) if($(id)) $(id).disabled=busy||!navigator.onLine;
         $('operator').textContent=snapshot?'Operator: '+(snapshot.user_name||snapshot.user_id):'Belum login';
         $('switch-operator').hidden=!snapshot?.can_switch;
         $('tasks').replaceChildren();$('events').replaceChildren();
         $('saved-at').textContent=snapshot?'Terakhir diperbarui: '+new Date(snapshot.server_time).toLocaleString('id-ID',{timeZone:snapshot.timezone}):'Belum ada data tersimpan. Hubungkan untuk memperbarui.';
-        for(let task of snapshot?.tasks||[]) {
-            if(pending.has(task.id))continue;
+        for(let task of tasks) {
             const position=node('p',task.sku+' · ');position.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')));
             if(ui) {
                 const card=node('article','','pd-task');card.dataset.taskId=task.id;card.dataset.own=String(task.own);card.dataset.claimed=String(task.claimed);
@@ -324,7 +338,7 @@ async function start(root) {
                 if(!task.issue_pending&&(task.own||!task.claimed&&connected)){const report=action('Lapor Kendala',()=>openReport(task),!ready||!clock||busy);report.className='pd-report-button';card.append(report);}
                 $('tasks').append(card);continue;
             }
-            const card=node('article','','card');card.append(node('h3',task.code),position,
+            const card=node('article','','card');card.append(node('h3',task.code),node('p','Order '+(task.order_no||'Belum tersedia')),position,
                 node('p','Rencana '+task.planned+' '+(task.unit||'dus')+' · sisa '+task.remaining+' '+(task.unit||'dus')),node('p',task.own?'Disiapkan untuk PDA ini':task.claimed?'Dipegang '+(task.claimed_by_name||'operator tidak tersedia'):'Belum disiapkan','muted'));
             if(task.block_reason)card.append(node('p',task.block_reason,'error'));
             if(task.own) card.append(action('Konfirmasi Pengambilan',async()=>{
@@ -363,7 +377,7 @@ async function start(root) {
         const rooms=[...new Set((snapshot?.locations||[]).map(l=>l.room))], current=$('room').value;
         $('room').replaceChildren(...rooms.map(room=>{const o=node('option',ui?'Kamar '+room:room);o.value=room;return o;}));
         if(rooms.includes(current))$('room').value=current;renderMap();
-        ui?.render(snapshot,events,(snapshot?.tasks||[]).filter(task=>!pending.has(task.id)),id=>run(()=>openTask(id)),ready&&!!clock&&!busy);
+        ui?.render(snapshot,events,tasks,id=>run(()=>openTask(id)),ready&&!!clock&&!busy);
         putaway?.render(snapshot,events);
         if(ui)state();
     }
@@ -428,7 +442,7 @@ async function start(root) {
     });
     $('room').onchange=renderMap;
     $('refresh').onclick=()=>run(async()=>{await refresh();notice('Peta dan pick list tersimpan di PDA.');});
-    if ($('pd-map-refresh')) $('pd-map-refresh').onclick=$('refresh').onclick;
+    for(const id of ['pd-map-refresh','pd-tasks-refresh']) if($(id)) $(id).onclick=$('refresh').onclick;
     $('sync').onclick=()=>run(sync);
     window.addEventListener('offline',()=>{connected=false;state();if(!ui)notice('Offline. Gunakan tugas yang sudah disiapkan; kiriman tetap tersimpan.');});
     window.addEventListener('online',()=>run(async()=>{const hadEvents=(await allEvents(db)).length;await sync();if(!hadEvents)notice('Koneksi kembali online.');}));
@@ -448,10 +462,13 @@ async function start(root) {
     }else notice('Browser ini belum mendukung penyimpanan halaman offline.',true);
     if(navigator.onLine)await run(sync);
     else notice('Data tersimpan dapat dibaca. Setelah membuka ulang halaman, hubungkan sebentar untuk menyelaraskan jam sebelum mencatat pengambilan baru.');
-    if (ui) startTaskRefresh({
-        canRefresh: () => navigator.onLine && ready && !busy && !selected && !reportSelected && !putaway?.active()
+    function canRefreshTasks() {
+        return navigator.onLine && ready && !busy && !selected && !reportSelected && !putaway?.active()
             && $('login').hidden && ['home', 'tasks', 'putaway'].includes(root.dataset.activePane)
-            && !root.querySelector('[data-pda-form-open="true"]'),
+            && !root.querySelector('[data-pda-form-open="true"]');
+    }
+    if (ui) startTaskRefresh({
+        canRefresh: canRefreshTasks,
         refresh: () => run(refresh),
     });
 }

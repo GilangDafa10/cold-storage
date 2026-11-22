@@ -27,7 +27,7 @@
             @foreach ($links as $link)
                 @php($isActive = parse_url($link['url'], PHP_URL_PATH) === parse_url($activeUrl, PHP_URL_PATH))
                 <x-filament::tabs.item tag="a" :href="$link['url']" :active="$isActive"
-                    :aria-current="$isActive ? 'page' : null" wire:navigate>
+                    :aria-current="$isActive ? 'page' : null" :spa-mode="$groupLabel !== 'Pengaturan'">
                     {{ $link['label'] }}
                 </x-filament::tabs.item>
             @endforeach

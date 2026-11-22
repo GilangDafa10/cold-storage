@@ -61,6 +61,22 @@ class PdaOfflineTest extends TestCase
         app(PdaDeviceService::class)->run($this->driver, $this->device, fn () => null);
     }
 
+    public function test_snapshot_keeps_distinct_orders_for_one_cage_and_removes_only_the_completed_pick(): void
+    {
+        $order = OutboundOrder::create(['customer_id' => $this->pick->cage->customer_id, 'tanggal' => today(), 'status' => 'proses']);
+        $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->pick->cage->product_id, 'qty_diminta' => 5, 'uom' => 'dus']);
+        $second = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $this->pick->cage_id, 'dus_rencana' => 5]);
+        $service = app(PdaPickService::class);
+        $tasks = collect($service->snapshot($this->driver, $this->device)['tasks']);
+        $this->assertSame([$this->pick->id, $second->id], $tasks->pluck('id')->all());
+        $this->assertCount(2, $tasks->pluck('order_no')->unique());
+        $this->assertCount(1, $tasks->pluck('code')->unique());
+        $this->pick->update(['picked_at' => now(), 'gateout_at' => now()]);
+        $tasks = $service->snapshot($this->driver, $this->device)['tasks'];
+        $this->assertSame([$second->id], array_column($tasks, 'id'));
+        $this->assertSame($order->no, $tasks[0]['order_no']);
+    }
+
     public function test_unknown_cage_uses_banner_without_inline_message_on_move(): void
     {
         $page = Livewire::test(Move::class)->call('scan', 'NO-SUCH-CAGE-UI')

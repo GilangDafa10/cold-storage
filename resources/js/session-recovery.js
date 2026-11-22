@@ -99,22 +99,26 @@ export function installSessionRecovery(win) {
     const actionContext = (payload) => {
         try { if (typeof payload === 'string') payload = JSON.parse(payload); } catch { return null; }
         const changesData = /^(?:save|store|create|update|delete|destroy|submit|move|scan|confirm|generate|finalize|complete|resolve|cancel|callMounted(?:Table|FormComponent)?Action)(?:$|[A-Z])/;
-        const component = payload?.components?.find(item => item.calls?.some(call => changesData.test(call.method)));
+        const opensUserEdit = call => call.method === 'mountTableAction' && call.params?.[0] === 'edit';
+        const component = payload?.components?.find(item => item.calls?.some(call => changesData.test(call.method)))
+            ?? payload?.components?.find(item => item.calls?.some(opensUserEdit));
         if (!component) return null;
         let id;
         try { id = JSON.parse(component.snapshot).memo.id; } catch { return null; }
         const root = [...win.document.querySelectorAll('[wire\\:id]')].find(element => element.getAttribute('wire:id') === id);
         if (!root) return null;
+        const openingUserEdit = component.calls.some(opensUserEdit) && !!root.closest?.('body.kent-users-screen');
+        if (!openingUserEdit && !component.calls.some(call => changesData.test(call.method))) return null;
         const methods = component.calls.map(call => call.method);
         const form = [...root.querySelectorAll('form')].find(element => methods.includes(element.getAttribute('wire:submit')?.split('(')[0]));
         const active = win.document.activeElement;
         const button = (root.contains(active) && active?.closest('button')) || form?.querySelector('button[type="submit"]');
-        const anchor = button?.closest('.fi-modal-footer-actions, .fi-ac, .wms-intake-submit, .wms-dispatch-submit, .wms-move-confirm') || button || form;
+        const anchor = openingUserEdit ? root.querySelector('.fi-ta') : button?.closest('.fi-modal-footer-actions, .fi-ac, .wms-intake-submit, .wms-dispatch-submit, .wms-move-confirm') || button || form;
         if (!anchor) return null;
         clearInlineNotices(root);
         const version = Symbol();
         actionVersions.set(root, version);
-        return { root, anchor, version };
+        return { root, anchor, version, openingUserEdit };
     };
     const showInlineFailure = (context) => {
         if (!context?.anchor.isConnected || actionVersions.get(context.root) !== context.version) return;
@@ -122,8 +126,10 @@ export function installSessionRecovery(win) {
         const notice = win.document.createElement('p');
         notice.className = 'wms-inline-request-error';
         notice.setAttribute('role', 'alert');
-        notice.textContent = 'Hasil belum terkonfirmasi. Periksa data sebelum mencoba lagi.';
-        context.anchor.insertAdjacentElement('afterend', notice);
+        notice.textContent = context.openingUserEdit
+            ? 'Form Edit User belum berhasil dimuat. Klik Edit User lagi untuk mencoba.'
+            : 'Hasil belum terkonfirmasi. Periksa data sebelum mencoba lagi.';
+        context.anchor.insertAdjacentElement(context.openingUserEdit ? 'beforebegin' : 'afterend', notice);
         inlineNotices.add(notice);
     };
     const register = () => {
@@ -147,6 +153,9 @@ export function installSessionRecovery(win) {
                 if ((status === 0 || status >= 500) && win.document.querySelector?.('body.wms-master-screen:not(.kent-users-screen)') && win.__wmsMasterDataFeedback?.installed) {
                     preventDefault();
                     return;
+                }
+                if (status === 0 && action?.openingUserEdit) {
+                    preventDefault(); showInlineFailure(action); return;
                 }
                 if (status === 500) {
                     preventDefault();

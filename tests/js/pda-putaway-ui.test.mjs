@@ -260,3 +260,12 @@ test('empty room queue and missing snapshot have different messages',async()=>{
   assert.match(f.root.querySelector('#putaway-tasks').textContent,/Tidak ada cage yang menunggu/);
  }finally{f.dispose();}
 });
+
+ test('picking cards expose each outbound order even when the physical cage is the same',()=>{
+ const previous=globalThis.document;globalThis.document={createElement:tag=>new Node(tag)};
+ try{
+  const one=taskDetails({...task(),code:'D-0153',order_no:'CS-OUT-0266'});
+  const two=taskDetails({...task(),code:'D-0153',order_no:'CS-OUT-0268'});
+  assert.match(one.textContent,/Order CS-OUT-0266/);assert.match(two.textContent,/Order CS-OUT-0268/);
+ }finally{globalThis.document=previous;}
+ });

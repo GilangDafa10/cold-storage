@@ -49,6 +49,7 @@ export function taskDetails(task, {putaway = false} = {}) {
     details.append(location, node('p', task.customer || 'Customer belum tersedia', 'pd-task-customer'), node('p', 'SKU '+(task.sku || '—'), 'pd-task-sku'));
     const quantity = putaway ? task.quantity+' '+(task.unit || 'dus') : 'Rencana '+task.planned+' '+(task.unit || 'dus');
     details.append(node('p', quantity, 'pd-task-quantity'));
+    if (!putaway) details.append(node('p', 'Order '+(task.order_no || 'Belum tersedia'), 'pd-task-meta'));
     if (putaway) details.append(node('small', task.returning ? 'Pengembalian sisa' : 'Peletakan baru', 'pd-task-meta'));
     else if (task.remaining != null) details.append(node('small', 'Sisa cage '+task.remaining+' '+(task.unit || 'dus'), 'pd-task-meta'));
     return details;

@@ -79,18 +79,18 @@ function actionFixture() {
     const f = fixture();
     const notices = [];
     const anchor = { isConnected: true, insertAdjacentElement(position, notice) {
-        assert.equal(position, 'afterend'); notice.owner = root; notices.push(notice);
+        assert.ok(['beforebegin', 'afterend'].includes(position)); notice.position = position; notice.owner = root; notices.push(notice);
     } };
     const button = { closest(selector) { return selector === 'button' ? this : anchor; } };
     const form = { getAttribute() { return 'save'; }, querySelector() { return button; } };
-    const root = { getAttribute() { return 'form-one'; }, contains(element) { return element === button || element?.owner === root; }, querySelectorAll() { return [form]; } };
+    const root = { closest() { return this.users ? this : null; }, querySelector() { return anchor; }, getAttribute() { return 'form-one'; }, contains(element) { return element === button || element?.owner === root; }, querySelectorAll() { return [form]; } };
     f.win.document.activeElement = button;
     f.win.document.querySelectorAll = () => [root];
     f.win.document.createElement = () => ({ setAttribute(name, value) { this[name] = value; }, remove() { this.removed = true; } });
     installSessionRecovery(f.win);
-    return { ...f, notices, anchor, visible: () => notices.filter(n => !n.removed), request(method = 'save') {
+    return { ...f, notices, anchor, root, visible: () => notices.filter(n => !n.removed), request(method = 'save') {
         const callbacks = {};
-        f.hooks[0]({ payload: JSON.stringify({ components: [{ snapshot: JSON.stringify({ memo: { id: 'form-one' } }), calls: [{ method }] }] }),
+        f.hooks[0]({ payload: JSON.stringify({ components: [{ snapshot: JSON.stringify({ memo: { id: 'form-one' } }), calls: [{ method, params: method === 'mountTableAction' ? ['edit', '3'] : [] }] }] }),
             fail(fn) { callbacks.fail = fn; }, succeed(fn) { callbacks.succeed = fn; } });
         return { fail(status = 503) { let prevented = false; callbacks.fail({ status, preventDefault() { prevented = true; } }); assert.equal(prevented, true); }, succeed() { callbacks.succeed(); } };
     } };
@@ -279,4 +279,10 @@ test('late failure and removed Master Data component cannot overwrite a successf
 test('Users and other pages do not receive Master Data feedback', () => {
     const f = masterFixture(); f.root.master = false;
     assert.deepEqual(f.commit({ tableSearch: 'SKU' }), {}); assert.equal(f.visible().length, 0);
+});
+
+for(const status of [0,500,503]) test(`Users edit opening failure ${status} stays visible and can be retried without replaying a save`,()=>{
+ const f=actionFixture();f.root.users=true;f.request('mountTableAction').fail(status);
+ assert.equal(f.visible().length,1);assert.equal(f.visible()[0].position,'beforebegin');assert.match(f.visible()[0].textContent,/Form Edit User belum berhasil dimuat/);
+ f.request('mountTableAction').succeed();assert.equal(f.visible().length,0);
 });

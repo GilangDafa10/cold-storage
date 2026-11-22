@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Pengaturan;
 use App\Filament\Resources\UserResource;
 use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Filament\Resources\UserResource\Pages\EditUser;
@@ -15,6 +16,18 @@ use Tests\TestCase;
 class SupervisorUsersTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_settings_tabs_use_normal_navigation_for_users(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        foreach ([UserResource::getUrl(), Pengaturan::getUrl()] as $url) {
+            $html = $this->get($url)->assertOk()->getContent();
+            preg_match('/<nav class="kent-module-navigation".*?<\/nav>/s', $html, $matches);
+            $this->assertNotEmpty($matches);
+            $this->assertStringContainsString(UserResource::getUrl(), $matches[0]);
+            $this->assertStringNotContainsString('wire:navigate', $matches[0]);
+        }
+    }
 
     public function test_supervisor_cannot_delete_self_from_drawer_or_edit_page(): void
     {

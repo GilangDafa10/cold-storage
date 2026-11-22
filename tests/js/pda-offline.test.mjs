@@ -320,3 +320,13 @@ test('login does not initialize a fresh offline database and recovers from block
  assert.equal(aborted,true);
  assert.equal(await readPdaLoginDevice({open(){const req={};queueMicrotask(()=>req.onblocked());return req;}}),null);
 });
+
+ test('task list removes repeated pick IDs but preserves different orders for the same cage and all queued events', async()=>{
+ const {visiblePickTasks}=await import('../../resources/js/pda-offline.js');
+ const first={id:112,code:'D-0153',order_no:'CS-OUT-0266'},second={id:114,code:'D-0153',order_no:'CS-OUT-0268'};
+ const events=[{pick_id:113,event_id:'pending',event:{quantity:5}}],before=structuredClone(events);
+ assert.deepEqual(visiblePickTasks([first,{...first},second,{id:113,code:'D-0045'}],events),[first,second]);
+ assert.deepEqual(visiblePickTasks([first,second],[{pick_id:112,event_id:'another'}]),[second]);
+ assert.deepEqual(events,before);
+ assert.deepEqual(visiblePickTasks([],events),[]);
+ });

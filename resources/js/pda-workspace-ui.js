@@ -386,7 +386,7 @@ export function init(root) {
             $('hero-room').textContent = featured?.location ? 'Lokasi '+featured.location : 'Peta tersimpan di PDA';
             const locked = tasks.filter(task=>task.claimed&&!task.own&&!task.block_reason);
             const holders = [...new Set(locked.map(task=>task.claimed_by_name||'operator tidak tersedia'))].join(', ');
-            $('hero-description').textContent = featured ? `${featured.customer || 'Customer belum tersedia'} · ${featured.sku || '—'} · ${featured.planned} ${featured.unit||'dus'} rencana` : tasks.length ? (locked.length ? locked.length+' dipegang '+holders+' · ' : '')+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru muncul setelah Admin menyimpan outbound.';
+            $('hero-description').textContent = featured ? `Order ${featured.order_no || 'Belum tersedia'} · ${featured.customer || 'Customer belum tersedia'} · ${featured.sku || '—'} · ${featured.planned} ${featured.unit||'dus'} rencana` : tasks.length ? (locked.length ? locked.length+' dipegang '+holders+' · ' : '')+tasks.filter(task=>task.block_reason).length+' terkendala. Lihat daftar tugas.' : 'Tugas baru muncul setelah Admin menyimpan outbound.';
             $('hero-status').textContent = own ? 'TUGAS SIAP DILANJUTKAN' : available ? 'TUGAS TERSEDIA' : 'PENGAMBILAN BARANG';
             $('hero-start').disabled = !featured || !canStart;
             $('hero-start').onclick = () => { if (featured) openTask(featured.id); };
@@ -417,7 +417,7 @@ export function init(root) {
             for (const task of tasks.filter(task => task.id !== featured?.id).slice(0, 3)) {
                 const row=el('button',undefined,'pd-next-row'); row.type='button';
                 const symbol=el('span',undefined,'pd-task-symbol');symbol.append(icon(task.claimed&&!task.own?'lock':'box'));
-                const info=el('span',undefined,'pd-task-info');info.append(el('strong',task.code),el('small',`${task.location || '—'} · ${task.planned} ${task.unit||'dus'}`));
+                const info=el('span',undefined,'pd-task-info');info.append(el('strong',task.code),el('small','Order '+(task.order_no || 'Belum tersedia')),el('small',`${task.location || '—'} · ${task.planned} ${task.unit||'dus'}`));
                 const tail=el('span',undefined,'pd-task-tail');tail.append(el('em',taskStatus(task).label),icon('arrow'));
                 row.append(symbol,info,tail);row.dataset.startable=String(!task.block_reason&&(task.own||!task.claimed));row.dataset.own=String(task.own);row.onclick=()=>{if(!task.block_reason&&(task.own||!task.claimed))openTask(task.id);else showPane('tasks');};$('next-tasks').append(row);
             }
