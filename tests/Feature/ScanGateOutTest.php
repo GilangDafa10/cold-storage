@@ -74,12 +74,29 @@ class ScanGateOutTest extends TestCase
         return $cage;
     }
 
+    public function test_correction_reason_is_required_trimmed_and_audited(): void
+    {
+        $cage = $this->makePickedCage();
+        $pick = Pick::where('cage_id', $cage->id)->sole();
+        $component = Livewire::test(ScanGateOut::class)->call('scan', $cage->barcode)
+            ->assertSee('Alasan koreksi keluar')->call('confirmExit')->assertHasErrors(['exitReason' => 'required'])
+            ->set('exitReason', '     ')->call('confirmExit')->assertHasErrors(['exitReason' => 'required'])
+            ->set('exitReason', 'abc')->call('confirmExit')->assertHasErrors(['exitReason' => 'min']);
+        $this->assertNull($pick->fresh()->gateout_at);
+        $this->assertSame(CageStatus::PICKED, $cage->fresh()->status);
+        $component->set('exitReason', '  Koreksi setelah verifikasi surat jalan  ')->call('confirmExit')->assertHasNoErrors();
+        $this->assertSame('Koreksi setelah verifikasi surat jalan', $pick->fresh()->gateout_reason);
+        $this->assertSame(auth()->id(), $pick->fresh()->gateout_by);
+        $this->assertNotNull($pick->fresh()->gateout_recorded_at);
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'outbound.gate_out', 'record_id' => $pick->id, 'user_id' => auth()->id()]);
+    }
+
     public function test_scan_picked_cage_completes_gate_out(): void
     {
         $cage = $this->makePickedCage();
 
         Livewire::test(ScanGateOut::class)
-            ->call('scan', 'CG-TEST-1')->call('confirmExit')
+            ->call('scan', 'CG-TEST-1')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')
             ->assertSet('status', 'success');
 
         $cage->refresh();
@@ -91,7 +108,7 @@ class ScanGateOutTest extends TestCase
     {
         $cage = $this->makePickedCage();
         Livewire::test(ScanGateOut::class)
-            ->call('scan', $cage->receipt_number)->call('confirmExit')
+            ->call('scan', $cage->receipt_number)->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')
             ->assertSet('status', 'success');
 
         $this->assertSame(CageStatus::OUT, $cage->fresh()->status);
@@ -125,7 +142,7 @@ class ScanGateOutTest extends TestCase
 
         $component->call('scan', 'CG-TEST-1');
         $this->travel(5)->minutes();
-        $component->call('confirmExit')->call('confirmExit')->assertSet('step', 'cage');
+        $component->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->assertSet('step', 'cage');
         $this->assertEqualsWithDelta(now()->getTimestamp(), $pick->fresh()->gateout_at->getTimestamp(), 1);
         $this->assertSame(1, ActivityLog::where('aksi', 'outbound.gate_out')->count());
         $this->travelBack();
@@ -138,7 +155,7 @@ class ScanGateOutTest extends TestCase
         $pick = Pick::where('cage_id', $cage->id)->firstOrFail();
         app(GateOutService::class)->execute('CG-TEST-1', auth()->user());
         $exit = $pick->fresh()->gateout_at->toISOString();
-        $component->call('confirmExit')->assertSet('status', 'error');
+        $component->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->assertSet('status', 'error');
         $this->assertSame($exit, $pick->fresh()->gateout_at->toISOString());
         $this->assertSame(1, ActivityLog::where('aksi', 'outbound.gate_out')->count());
     }
@@ -149,7 +166,7 @@ class ScanGateOutTest extends TestCase
         $pick = Pick::where('cage_id', $cage->id)->firstOrFail();
         $pick->update(['picked_at' => now()->addHour()]);
         Livewire::test(ScanGateOut::class)->call('scan', 'CG-TEST-1')
-            ->call('confirmExit')->assertSet('status', 'error')
+            ->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->assertSet('status', 'error')
             ->assertSee('Waktu keluar tidak boleh sebelum waktu pengambilan');
         $this->assertNull($pick->fresh()->gateout_at);
         $this->assertSame(CageStatus::PICKED, $cage->fresh()->status);
@@ -212,7 +229,7 @@ class ScanGateOutTest extends TestCase
         $cage = $this->makePartiallyPickedCage();
 
         Livewire::test(ScanGateOut::class)
-            ->call('scan', 'CG-TEST-1')->call('confirmExit')
+            ->call('scan', 'CG-TEST-1')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')
             ->assertSet('status', 'success');
 
         $cage->refresh();
@@ -226,7 +243,7 @@ class ScanGateOutTest extends TestCase
     public function test_scan_unknown_barcode_shows_error(): void
     {
         Livewire::test(ScanGateOut::class)
-            ->call('scan', 'TIDAK-ADA')->call('confirmExit')
+            ->call('scan', 'TIDAK-ADA')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')
             ->assertSet('status', 'error');
     }
 
@@ -236,7 +253,7 @@ class ScanGateOutTest extends TestCase
         $cage->update(['status' => CageStatus::STORED->value]);
 
         Livewire::test(ScanGateOut::class)
-            ->call('scan', 'CG-TEST-1')->call('confirmExit')
+            ->call('scan', 'CG-TEST-1')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')
             ->assertSet('status', 'error');
 
         $this->assertSame(CageStatus::STORED, $cage->fresh()->status);
@@ -247,8 +264,8 @@ class ScanGateOutTest extends TestCase
         $this->makePickedCage();
 
         $component = Livewire::test(ScanGateOut::class);
-        $component->call('scan', 'CG-TEST-1')->call('confirmExit')->assertSet('status', 'success');
-        $component->call('scan', 'CG-TEST-1')->call('confirmExit')->assertSet('status', 'error');
+        $component->call('scan', 'CG-TEST-1')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->assertSet('status', 'success');
+        $component->call('scan', 'CG-TEST-1')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->assertSet('status', 'error');
         $component->assertSet('message', 'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.');
     }
 
@@ -269,9 +286,9 @@ class ScanGateOutTest extends TestCase
         $this->makePartiallyPickedCage();
 
         $component = Livewire::test(ScanGateOut::class);
-        $component->call('scan', 'CG-TEST-1')->call('confirmExit')->assertSet('status', 'success');
+        $component->call('scan', 'CG-TEST-1')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->assertSet('status', 'success');
 
-        $component->call('scan', 'CG-TEST-1')->call('confirmExit')->assertSet('status', 'error');
+        $component->call('scan', 'CG-TEST-1')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->assertSet('status', 'error');
         $component->assertSet(
             'message',
             'Cage ini sudah dikonfirmasi keluar gudang sebelumnya (kemungkinan pindai ganda) — tidak diproses ulang.',
@@ -304,7 +321,7 @@ class ScanGateOutTest extends TestCase
         $component = Livewire::test(ScanGateOut::class);
         $this->assertCount(1, $component->get('pendingGateOuts'));
 
-        $component->call('scan', 'CG-TEST-1')->call('confirmExit')->assertSet('status', 'success');
+        $component->call('scan', 'CG-TEST-1')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')->assertSet('status', 'success');
 
         $this->assertCount(0, $component->get('pendingGateOuts'), 'Cage yang baru saja gate-out harus langsung hilang dari antrian.');
     }

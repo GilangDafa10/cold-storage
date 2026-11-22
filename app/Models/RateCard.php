@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class RateCard extends Model
 {
@@ -15,6 +16,9 @@ class RateCard extends Model
                 'product_id' => ['nullable', Rule::exists('products', 'id')->where('customer_id', $card->customer_id)],
             ], ['product_id.exists' => 'Produk harus milik pelanggan yang dipilih.'])->validate();
             $type = PricingType::find($card->pricing_type_id);
+            if ($type?->archived_at && (! $card->exists || $card->isDirty('pricing_type_id'))) {
+                throw ValidationException::withMessages(['pricing_type_id' => 'Pilih jenis tarif aktif. Jenis arsip hanya dipertahankan pada tarif yang sudah ada.']);
+            }
             if ($type?->billing_basis === PricingType::BASIS_TRANSACTION && in_array($type->trigger, ['inbound', 'outbound'], true)) {
                 $card->tarif = 0;
                 $card->minimum = 0;

@@ -7,6 +7,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\LaporanGrafik;
 use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanStockByLocation;
+use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanGateOut;
 use App\Filament\Widgets\ActivityTimelineWidget;
 use App\Filament\Widgets\AttentionWidget;
@@ -33,6 +34,20 @@ use Tests\Feature\Support\StockAuditTestCase;
 
 class HomeReportsRevisionTest extends StockAuditTestCase
 {
+    public function test_map_and_home_share_all_warehouse_occupancy_including_schematic_rooms(): void
+    {
+        $this->actingAs(User::factory()->create());
+        foreach (['1', '7', '8'] as $room) {
+            $location = Location::create(['chamber' => $room, 'block' => 'A', 'lane' => 1, 'depth' => 1, 'position_number' => 1, 'kapasitas' => 10]);
+            $this->cage(['location_id' => $location->id, 'status' => 'STORED']);
+        }
+        $blocked = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 2, 'depth' => 1, 'position_number' => 3, 'status' => 'blocked']);
+        $this->cage(['location_id' => $blocked->id, 'status' => 'STORED']);
+        $summary = Location::occupancySummary();
+        $this->assertSame(3, app(HomeSummaryService::class)->snapshot()['occupancy_occupied_locations']);
+        Livewire::test(RoomMap::class)->assertSee('data-occupancy="'.e(json_encode($summary)).'"', false);
+    }
+
     public function test_placement_summary_and_forklift_ignore_stale_return_flags_on_departed_cages(): void
     {
         $pending = $this->cage(['status' => 'PENDING', 'location_id' => null]);

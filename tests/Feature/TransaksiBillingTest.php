@@ -52,6 +52,24 @@ class TransaksiBillingTest extends TestCase
         $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU1', 'deskripsi' => 'x', 'uom' => 'dus']);
     }
 
+    public function test_archiving_hourly_alias_preserves_preview_amounts_and_prevents_rebilling(): void
+    {
+        $type = PricingType::create(['nama' => 'Plug In', 'unit' => 'Hour', 'billing_basis' => 'transaction', 'trigger' => 'plug_in', 'qty_basis' => 'flat']);
+        RateCard::create(['customer_id' => $this->customer->id, 'pricing_type_id' => $type->id, 'tarif' => 20000, 'minimum' => 0]);
+        $this->inbound(['plugin_jam' => 2.5]);
+        $month = Carbon::parse('2026-06-30');
+        $before = app(InvoiceGenerationService::class)->previewForCustomer($this->customer, $month);
+        $this->assertSame(50000.0, (float) $before['subtotal']);
+        $this->artisan('pricing:normalize-catalog', ['--apply' => true])->assertSuccessful();
+        $after = app(InvoiceGenerationService::class)->previewForCustomer($this->customer, $month);
+        $this->assertSame($before['lines'], $after['lines']);
+        $this->assertSame($before['total'], $after['total']);
+        app(InvoiceGenerationService::class)->generateForCustomer($this->customer, $month);
+        $this->assertSame(1, InvoiceLine::where('jenis_baris', 'plugin')->count());
+        app(InvoiceGenerationService::class)->generateForCustomer($this->customer, $month);
+        $this->assertSame(1, InvoiceLine::where('jenis_baris', 'plugin')->count());
+    }
+
     public function test_transaction_date_cutoff_includes_same_day_but_not_next_day(): void
     {
         $this->rate('Inbound - Pallet', 25000);

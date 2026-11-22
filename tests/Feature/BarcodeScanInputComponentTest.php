@@ -428,7 +428,7 @@ class BarcodeScanInputComponentTest extends TestCase
         ]);
 
         Livewire::test(ScanGateOut::class)
-            ->call('scan', 'CG-TEST-0001')->call('confirmExit')
+            ->call('scan', 'CG-TEST-0001')->set('exitReason', 'Koreksi transaksi lama')->call('confirmExit')
             ->assertSet('status', 'success');
 
         $cage->refresh();

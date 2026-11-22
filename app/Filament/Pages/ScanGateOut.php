@@ -555,6 +555,12 @@ class ScanGateOut extends Page
         if ($this->step !== 'confirm' || ! $this->scannedPickId) {
             return;
         }
+        $this->exitReason = trim($this->exitReason);
+        $this->validate(['exitReason' => 'required|string|min:5|max:1000'], [
+            'exitReason.required' => 'Isi alasan koreksi keluar.',
+            'exitReason.min' => 'Alasan koreksi minimal 5 karakter.',
+            'exitReason.max' => 'Alasan koreksi maksimal 1000 karakter.',
+        ]);
         unset($this->scannedPick);
         $selected = $this->scannedPick;
         if (! $selected) {
@@ -565,7 +571,7 @@ class ScanGateOut extends Page
         }
         try {
             // Time is captured by the server only when this button is pressed.
-            $pick = app(GateOutService::class)->execute($selected->cage->barcode, auth()->user(), pickId: $selected->id);
+            $pick = app(GateOutService::class)->execute($selected->cage->barcode, auth()->user(), reason: $this->exitReason, pickId: $selected->id);
         } catch (ValidationException|\RuntimeException $e) {
             $this->cancelScan();
             $this->scanError($e);

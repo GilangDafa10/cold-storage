@@ -278,3 +278,22 @@ test('reference cells remain within every physical room, with space for the entr
         }
     }
 });
+
+test('warehouse total stays global while main and schematic view counts change, and summary-only refresh is applied', () => {
+    let RoomMap;
+    const source = readFileSync(new URL('../../resources/js/room-map.js', import.meta.url), 'utf8').replace(/^import .*;$/gm, '');
+    vm.runInNewContext(source, { ...layout, HTMLElement: class {}, customElements: { get() {}, define: (_, component) => RoomMap = component } });
+    const map = new RoomMap(), total = {}, note = {}, search = { hidden: true };
+    const locations = [location('A', 1, 1, {room: '1', count: 1}), location('A', 1, 1, {room: '7', count: 1}), location('A', 1, 1, {room: '8', count: 1})];
+    Object.assign(map, { locations, area: 'main', selectedRoom: '', layout: 'block', rackView: () => false,
+        source: {textContent: JSON.stringify(locations), dataset: {occupancy: JSON.stringify({total: 192, kosong: 61})}},
+        q: selector => selector === '[data-map-totals]' ? total : selector === '[data-search-results]' ? search : note,
+        visibleLocations: () => layout.areaLocations(map.locations, map.area), updateOptions() {}, updateViews() { this.updateOverview(); } });
+    map.readData();
+    assert.match(total.textContent, /Seluruh gudang: 131 terisi \/ 192 lokasi aktif · Tampilan ini: 1 terisi \/ 1 lokasi/);
+    map.area = 'schematic'; map.updateOverview();
+    assert.match(total.textContent, /Seluruh gudang: 131 terisi \/ 192 lokasi aktif · Tampilan ini: 2 terisi \/ 2 lokasi/);
+    map.source.dataset.occupancy = JSON.stringify({total: 193, kosong: 61});
+    map.readData();
+    assert.match(total.textContent, /Seluruh gudang: 132 terisi \/ 193 lokasi aktif/);
+});

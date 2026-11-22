@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\Rule;
 
 /**
  * Master Pricing Type (revisi P0 Item 4) — pengganti enum tetap
@@ -27,8 +28,13 @@ class PricingType extends Model
         static::saving(function (PricingType $type): void {
             $type->kode = filled($type->kode) ? trim($type->kode) : null;
             validator($type->getAttributes(), [
-                'kode' => ['nullable', 'string', 'max:255', \Illuminate\Validation\Rule::unique('pricing_types', 'kode')->ignore($type->id)],
+                'kode' => ['nullable', 'string', 'max:255', Rule::unique('pricing_types', 'kode')->ignore($type->id)],
             ])->validate();
+            if (in_array($type->trigger, ['plug_in', 'overtime'], true)) {
+                $type->billing_basis = self::BASIS_TRANSACTION;
+                $type->unit = 'Hour';
+                $type->qty_basis = 'flat'; // Billing reads hours from the order, not cage quantity.
+            }
             if ($type->trigger === 'handling') {
                 $type->billing_basis = self::BASIS_TRANSACTION;
                 $type->unit = 'KG';
@@ -46,6 +52,11 @@ class PricingType extends Model
         'qty_basis',
         'minimum_hari',
     ];
+
+    protected function casts(): array
+    {
+        return ['archived_at' => 'datetime'];
+    }
 
     public function rateCards(): HasMany
     {

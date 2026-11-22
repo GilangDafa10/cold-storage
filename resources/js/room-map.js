@@ -153,7 +153,8 @@ class RoomMap extends HTMLElement {
 
     readData() {
         const json = this.source.textContent.trim();
-        if (json === this.lastData) { this.mapSync?.sourceUpdated(); return; }
+        if (json === this.lastData && this.source.dataset.occupancy === this.lastOccupancy) { this.mapSync?.sourceUpdated(); return; }
+        this.lastOccupancy = this.source.dataset.occupancy;
         try { this.locations = JSON.parse(json); } catch { this.mapSync?.failed(); this.status('Data peta belum tersedia. Muat ulang halaman.'); return; }
         this.mapSync?.sourceUpdated();
         this.lastData = json;
@@ -237,8 +238,11 @@ class RoomMap extends HTMLElement {
     updateOverview() {
         const items = this.visibleLocations();
         const occupied = items.filter(l => l.count > 0).length;
+        const summary = JSON.parse(this.source.dataset.occupancy || 'null');
         const total = this.q('[data-map-totals]');
-        if (total) total.textContent = `${items.length} lokasi terdaftar · ${occupied} terisi`;
+        if (total) total.textContent = summary
+            ? `Seluruh gudang: ${summary.total - summary.kosong} terisi / ${summary.total} lokasi aktif · Tampilan ini: ${occupied} terisi / ${items.length} lokasi`
+            : `${items.length} lokasi terdaftar · ${occupied} terisi`;
         this.q('[data-layout-note]').textContent = this.area === 'schematic'
             ? 'Area skematis · Kamar 7–8. Posisi dan ukuran belum mengacu pada denah fisik.'
             : this.rackView()

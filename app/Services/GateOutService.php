@@ -77,11 +77,11 @@ class GateOutService
             if ($actual->lt($pick->picked_at)) {
                 throw ValidationException::withMessages(['actualExitAt' => 'Waktu keluar tidak boleh sebelum waktu pengambilan: '.$pick->picked_at->format('d/m/Y H:i:s').'.']);
             }
-            if ($occurredAt !== null && (mb_strlen(trim($reason ?? '')) < 5 || mb_strlen($reason ?? '') > 1000)) {
+            if (($occurredAt !== null || $reason !== null) && (mb_strlen(trim($reason ?? '')) < 5 || mb_strlen($reason ?? '') > 1000)) {
                 throw ValidationException::withMessages(['exitReason' => 'Isi alasan pencatatan terlambat minimal 5 dan maksimal 1000 karakter.']);
             }
 
-            return $this->persistExit($pick, $cage, $user, $actual, $occurredAt !== null ? trim($reason) : null, $occurredAt ? 'outbound.gate_out_late' : 'outbound.gate_out');
+            return $this->persistExit($pick, $cage, $user, $actual, $reason !== null ? trim($reason) : null, $occurredAt ? 'outbound.gate_out_late' : 'outbound.gate_out');
         });
     }
 

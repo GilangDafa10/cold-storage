@@ -101,6 +101,11 @@
                             <div><dt>Diambil</dt><dd>{{ $pick?->picked_at?->format('d/m/Y H:i:s') }}</dd></div>
                         </dl>
                         <p class="wms-outbound-note">Waktu keluar menggunakan jam server saat tombol konfirmasi ditekan.</p>
+                        <div class="wms-floor-form">
+                            <label for="correction-reason">Alasan koreksi keluar</label>
+                            <textarea id="correction-reason" wire:model="exitReason" required minlength="5" maxlength="1000" class="wms-floor-input"></textarea>
+                            @error('exitReason')<p class="wms-floor-error">{{ $message }}</p>@enderror
+                        </div>
                         <div class="wms-outbound-actions">
                             <x-filament::button wire:click="confirmExit" wire:loading.attr="disabled" wire:target="confirmExit" x-bind:disabled="{{ $gateMobile ? '!online' : 'false' }}" icon="heroicon-o-check">Konfirmasi Keluar Sekarang</x-filament::button>
                             <x-filament::button wire:click="cancelScan" wire:loading.attr="disabled" color="gray" outlined>Batal dan Pindai Ulang</x-filament::button>

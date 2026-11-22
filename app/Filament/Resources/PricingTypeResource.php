@@ -37,8 +37,12 @@ class PricingTypeResource extends Resource
         ];
     }
 
-    public static function qtyBasisOptions(): array
+    public static function qtyBasisOptions(?string $trigger = null): array
     {
+        if (in_array($trigger, ['plug_in', 'overtime'], true)) {
+            return ['flat' => 'Durasi layanan (jam per truk / order)'];
+        }
+
         return [
             'flat' => 'Flat (1 per cage)',
             'net_kg' => 'Berat Bersih (kg)',
@@ -107,6 +111,9 @@ class PricingTypeResource extends Resource
                                 if ($state === 'handling') {
                                     $set('qty_basis', 'net_kg');
                                     $set('unit', 'KG');
+                                } elseif (in_array($state, ['plug_in', 'overtime'], true)) {
+                                    $set('qty_basis', 'flat');
+                                    $set('unit', 'Hour');
                                 } elseif ($state === 'sundries') {
                                     $set('qty_basis', 'flat');
                                 }
@@ -115,8 +122,8 @@ class PricingTypeResource extends Resource
                             ->helperText('Menentukan kejadian yang ditagih. Tarif diisi per customer di Master Tarif; tarif 0 tetap menghasilkan baris.'),
                         Forms\Components\Select::make('qty_basis')
                             ->label('Dasar Kuantitas')
-                            ->helperText('Flat = 1 per cage (mis. per palet). Kg = dikalikan berat bersih cage.')
-                            ->options(fn (Forms\Get $get) => $get('trigger') === 'handling' ? ['net_kg' => 'Berat Bersih (kg)'] : self::qtyBasisOptions())
+                            ->helperText(fn (Forms\Get $get) => in_array($get('trigger'), ['plug_in', 'overtime'], true) ? 'Jumlah jam layanan diambil dari order, dicatat sekali per truk / order.' : 'Flat = 1 per cage (mis. per palet). Kg = dikalikan berat bersih cage.')
+                            ->options(fn (Forms\Get $get) => $get('trigger') === 'handling' ? ['net_kg' => 'Berat Bersih (kg)'] : self::qtyBasisOptions($get('trigger')))
                             ->required(),
                         Forms\Components\TextInput::make('minimum_hari')
                             ->label('Minimum Hari')
@@ -161,10 +168,16 @@ class PricingTypeResource extends Resource
                         'inbound' => 'Inbound', 'outbound' => 'Outbound', 'handling' => 'Bongkar muat (kg)', 'plug_in' => 'Plug In', 'overtime' => 'Overtime', 'sundries' => 'Sundries', default => $state,
                     }),
                 Tables\Columns\TextColumn::make('qty_basis')->label('Basis Kuantitas')->placeholder('—')
-                    ->formatStateUsing(fn (string $state) => self::qtyBasisOptions()[$state] ?? $state),
+                    ->formatStateUsing(fn (string $state, PricingType $record) => self::qtyBasisOptions($record->trigger)[$state] ?? $state),
                 Tables\Columns\TextColumn::make('minimum_hari')->label('Minimum Hari')->numeric()->placeholder('—'),
+                Tables\Columns\TextColumn::make('archived_at')->label('Status katalog')->formatStateUsing(fn ($state) => 'Arsip')->placeholder('Aktif'),
                 Tables\Columns\TextColumn::make('created_at')->label('Dibuat')->dateTime('d/m/Y H:i'),
                 Tables\Columns\TextColumn::make('updated_at')->label('Diperbarui')->dateTime('d/m/Y H:i'),
+            ])
+            ->filters([
+                Tables\Filters\TernaryFilter::make('archived_at')->label('Katalog aktif')->nullable()->default(true)
+                    ->trueLabel('Aktif')->falseLabel('Arsip')->placeholder('Semua jenis tarif')
+                    ->queries(true: fn ($q) => $q->whereNull('archived_at'), false: fn ($q) => $q->whereNotNull('archived_at'), blank: fn ($q) => $q),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()->label('Ubah')->icon('heroicon-o-pencil-square')->color('gray'),

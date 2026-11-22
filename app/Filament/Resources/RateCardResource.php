@@ -60,7 +60,7 @@ class RateCardResource extends Resource
                             ->nullable(),
                         Forms\Components\Select::make('pricing_type_id')
                             ->label('Jenis Tarif')
-                            ->relationship('pricingType', 'nama')
+                            ->relationship('pricingType', 'nama', modifyQueryUsing: fn ($query, ?RateCard $record) => $query->where(fn ($q) => $q->whereNull('archived_at')->when($record, fn ($q) => $q->orWhereKey($record->pricing_type_id))))
                             ->preload()
                             ->live()->afterStateUpdated(function ($state, Forms\Set $set): void {
                                 if (in_array(PricingType::find($state)?->trigger, ['inbound', 'outbound'], true)) {
