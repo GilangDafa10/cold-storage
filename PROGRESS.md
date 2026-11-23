@@ -6737,3 +6737,10 @@ Cakupan kategori (status hanya berlaku pada pemeriksaan yang disebutkan):
 ### 2026-11-23 — Pencatatan seluruh batch agent ke Git
 - Atas permintaan pemilik, menggabungkan seluruh24file perubahan aplikasi/tes/catatan yang telah dikerjakan agent, termasuk popup compact dan scanner seragam, pada branch codex/live-approved-ui-20261029. File mockup percakapan di luar repository tetap sebagai pratinjau chat.
 - Pemeriksaan diff, sintaks2PHP, kompilasi/lint5Blade, serta70tes terkait(16feedback/18peletakan/9peta/27offline) lulus. Branch remote telah diperiksa dan sejajar sebelum commit; tidak ada perubahan kode atau deploy tambahan pada tahap pencatatan ini.
+
+### 2026-11-23 — Deploy Pengambilan transaksi lama compact
+- Menerapkan mockup yang disetujui pada capture lama tanpa zona: memakai pola kartu Muat & Keluar, order sekali, rencana/sisa dan tujuan rata kanan, tombol Peta, kotak scan → Ketik kode → Lapor kendala. Penanda Transaksi lama di bawah judul; hint menyesuaikan dus/kg. Hanya JS UI dan satu aturan CSS label; alur validasi/simpan tetap.
+- Build/lintJS/diffcheck dan30tes terkait lulus. Browser runtime dengan API sintetis320/390/480/1280px memeriksa layout, peta/kembali, scanner/galeri, barcode salah/benar, wajib timbang sisa sebelum tinjau, nilai tinjauan, laporan, kg tanpa timbang sisa, teks panjang, serta reset ke kamar/dock/order. Tanpa overflow/galatJS/kirimanAPI. Deploy atomik2sumber dan graf asetPDA;6aset publik identik build,worker terbaru,login200. Bukti /tmp/pda-legacy-compact-20261123/. Tanpa perubahan data,commit/push.
+
+### 2026-11-23 — Perapian tombol mockup peletakan
+- Nama perusahaan dan SKU/jumlah dirapatkan dengan jarak 2px; tombol sama ukuran ditempatkan di kanan, sejajar tengah terhadap kedua baris teks. Preview 736/320px lulus tanpa overflow/galat JS. Hanya mockup, tanpa deploy aplikasi.

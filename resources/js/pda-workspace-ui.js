@@ -430,15 +430,16 @@ export function init(root) {
         enterCapture(task) {
             captureTask = task; editing = true; partialCapture = false;
             const dock=task.finalization==='dock_exit';
-            $('capture').dataset.loadingCompact=String(dock);
+            const legacy=!dock&&!task.zoned, compact=dock||legacy;
+            $('capture').dataset.loadingCompact=String(compact);
             $('capture-scan-label').textContent=task.weighed?'Barcode / QR order':'Barcode / QR cage';
             $('barcode').placeholder=task.weighed?'Scan nomor order':'Pindai atau ketik kode';
-            $('pda-manual-controls').hidden=dock;
-            $('pda-manual-toggle').setAttribute('aria-expanded',String(!dock));
-            $('pda-gallery-open').hidden=dock;
+            $('pda-manual-controls').hidden=compact;
+            $('pda-manual-toggle').setAttribute('aria-expanded',String(!compact));
+            $('pda-gallery-open').hidden=compact;
             const manualLabel=[...$('pda-manual-toggle').childNodes].find(node=>node.nodeType===3&&node.textContent.trim());
-            if(manualLabel)manualLabel.textContent=dock?'Ketik kode':'Ketik kode manual';
-            $('capture-report').lastChild.textContent=dock?'Lapor kendala':'Lapor kendala · Barang belum diambil';
+            if(manualLabel)manualLabel.textContent=compact?'Ketik kode':'Ketik kode manual';
+            $('capture-report').lastChild.textContent=compact?'Lapor kendala':'Lapor kendala · Barang belum diambil';
             $('capture-heading').textContent=dock?'Muat & Keluar':'Pengambilan (transaksi lama)';
             $('capture-dock-hint').hidden=!dock;
             $('capture-dock-hint').textContent=Number(task.planned)===Number(task.remaining)?'Scan saat cage dimuat ke truk. Scan penuh langsung mencatat keluar; pilih Ambil sebagian jika jumlahnya berbeda.':'Scan saat dimuat ke truk, lalu isi jumlah aktual dan hasil timbang sisa bila berdus.';
@@ -450,9 +451,14 @@ export function init(root) {
                 $('capture-dock-hint').textContent=task.finalization==='room_prepare'?'Scan cage setelah diambil dari petak dan siap dibawa ke bawah. Stok belum dicatat keluar.':task.weighed?'Scan nomor order saat barang tanpa cage dimuat ke truk.':'Scan cage utuh saat dimuat ke truk. Stok keluar setelah sinkronisasi berhasil.';
                 $('capture-heading').textContent=task.finalization==='room_prepare'?'Ambil dari kamar':'Pemuatan dock';
             }
+            if(legacy){
+                $('capture-heading').replaceChildren(document.createTextNode('Pengambilan'),el('small','Transaksi lama','pd-capture-legacy-label'));
+                $('capture-dock-hint').hidden=false;
+                $('capture-dock-hint').textContent=task.unit==='kg'?'Scan cage, lalu isi berat aktual yang diambil.':Number(task.planned)<Number(task.remaining)?'Scan cage, lalu isi jumlah aktual dan timbang sisa.':'Scan cage, lalu isi jumlah aktual yang diambil.';
+            }
             $('capture-quantity-label').textContent = task.unit === 'kg' ? 'Berat aktual keluar (kg)' : 'Jumlah dus aktual';
             const details=taskDetails(task);
-            if(dock){
+            if(compact){
                 // Shipping below supplies the order once; retain the separate remaining quantity.
                 details.querySelector('p.pd-task-meta')?.remove();
                 const map=details.querySelector('.pd-task-map-link');
