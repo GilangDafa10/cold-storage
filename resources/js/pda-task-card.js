@@ -35,6 +35,20 @@ export function taskHeader(task) {
 /** Shared information order for picking and placement, including older cached tasks. */
 export function taskDetails(task, {putaway = false, compact = false} = {}) {
     const details = node('div', null, 'pd-task-details');
+    if (compact && putaway) {
+        const route = node('div', null, 'pd-putaway-route');
+        const source = task.source_location || 'Asal belum tersedia';
+        const destination = task.location || 'Belum ditentukan';
+        route.setAttribute('aria-label', 'Dari '+source+' ke '+destination);
+        route.append(node('span', source, task.source_location ? '' : 'pd-route-unknown'));
+        const arrow = node('span', '→', 'pd-route-arrow');
+        arrow.setAttribute('aria-hidden', 'true');
+        route.append(arrow, node('span', destination, task.location ? '' : 'pd-route-unknown'));
+        details.append(route, node('p', task.customer || 'Customer belum tersedia', 'pd-task-customer'));
+        details.append(node('p', (task.sku || '—')+' · '+task.quantity+' '+(task.unit || 'dus'), 'pd-task-sku'));
+        if (task.returning) details.append(node('small', 'Pengembalian sisa', 'pd-task-meta'));
+        return details;
+    }
     if (compact && !putaway) {
         details.append(node('p', 'Order '+(task.order_no || 'Belum tersedia'), 'pd-task-order'));
         const row = node('div', null, 'pd-pick-position');

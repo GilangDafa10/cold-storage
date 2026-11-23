@@ -59,6 +59,13 @@ test('picking and placement share information order and handle old cached data w
   const placement=taskDetails(task(),{putaway:true});
   assert.match(placement.children[0].textContent,/Lokasi tujuan.*1-A01/);
   assert.doesNotMatch(placement.textContent,/Level/);
+  const compactPlacement=taskDetails({...task(),source_location:'1-B02'},{putaway:true,compact:true});
+  assert.match(compactPlacement.textContent,/1-B02→1-A01CustomerSKU · 10 dus/);
+  assert.doesNotMatch(compactPlacement.textContent,/Lokasi tujuan|Peletakan baru/);
+  const missingPlacement=taskDetails({...task(),location:null},{putaway:true,compact:true});
+  assert.match(missingPlacement.textContent,/Asal belum tersedia→Belum ditentukan/);
+  const returning=taskDetails({...task(),returning:true},{putaway:true,compact:true});
+  assert.match(returning.textContent,/Pengembalian sisa/);
   const cached=taskDetails({...pickup,customer:undefined,sku:undefined,location:null,level:null});
   assert.match(cached.textContent,/Customer belum tersedia/);assert.doesNotMatch(cached.textContent,/undefined|Level null/);
  }finally{if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;}

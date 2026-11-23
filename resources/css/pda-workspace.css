@@ -400,29 +400,24 @@
 
 /* Dense placement queue, matching the approved cards; active tasks keep their own layout. */
 #putaway-tasks { gap:10px; }
-#pda-app[data-forklift] #putaway-tasks .pd-task { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px var(--wms-space-2); padding:14px; border:0; border-radius:var(--wms-radius-control); background:color-mix(in srgb,var(--wms-selected) 45%,var(--wms-panel)); }
+#pda-app[data-forklift] #putaway-tasks .pd-task { display:grid; grid-template-columns:minmax(0,1fr) 108px; gap:2px var(--wms-space-3); padding:14px; border:0; border-radius:var(--wms-radius-control); background:color-mix(in srgb,var(--wms-selected) 45%,var(--wms-panel)); }
 #pda-app[data-forklift] #putaway-tasks .pd-task:has(.pd-label[data-status="own"]) { background:color-mix(in srgb,var(--wms-selected) 45%,var(--wms-panel)); }
 #pda-app[data-forklift] #putaway-tasks .pd-task-top { grid-column:1 / -1; grid-row:1; align-items:center; gap:var(--wms-space-2); margin:0 0 5px; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-top h3 { font:500 21px/27px KentInter,Arial,sans-serif; }
+#pda-app[data-forklift] #putaway-tasks .pd-task-top h3 { font:500 21px/27px KentInter,Arial,sans-serif; color:var(--wms-brand); }
 #pda-app[data-forklift] #putaway-tasks .pd-task-top .pd-label { max-width:60%; font:400 11px/16px KentInter,Arial,sans-serif; padding:var(--wms-space-1) 7px; }
 #pda-app[data-forklift] #putaway-tasks .pd-task-details { display:contents; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-location { grid-column:1; grid-row:2; display:block; min-width:0; margin:0 0 5px; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-location small { display:block; margin:0 0 1px; color:var(--wms-muted); font:400 11px/16px KentInter,Arial,sans-serif; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-location strong { display:block; margin:0; font:500 23px/30px KentInter,Arial,sans-serif; color:var(--wms-ink); overflow-wrap:anywhere; }
-#putaway-tasks .pd-task-location .wms-location-code { white-space:normal!important; font-weight:inherit!important; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-location strong:has([data-location-code="Ditentukan saat persiapan"]) { font:400 13px/19px KentInter,Arial,sans-serif; color:var(--wms-muted); max-width:140px; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-location strong:has([data-location-code="Ditentukan saat persiapan"]) span { color:inherit!important; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-map-link { display:none; }
+#pda-app[data-forklift] #putaway-tasks .pd-putaway-route { grid-column:1 / -1; grid-row:2; display:flex; flex-wrap:wrap; align-items:center; gap:var(--wms-space-2); margin:var(--wms-space-1) 0 var(--wms-space-2); font:500 19px/27px var(--wms-font-body); color:var(--wms-ink); overflow-wrap:anywhere; }
+#putaway-tasks .pd-route-arrow { color:var(--wms-muted); }
+#putaway-tasks .pd-route-unknown { font:400 13px/19px var(--wms-font-body); color:var(--wms-muted); }
 #pda-app[data-forklift] #putaway-tasks .pd-task-details p { margin:0!important; font:400 12px/19px KentInter,Arial,sans-serif; color:var(--wms-ink); }
-#pda-app[data-forklift] #putaway-tasks .pd-task-customer { grid-column:1; grid-row:3; min-width:0; overflow-wrap:anywhere; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-quantity { grid-column:2; grid-row:3; text-align:right; font-weight:500!important; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-details .pd-task-sku { grid-column:1; grid-row:4; color:var(--wms-muted); font-size:11px; line-height:16px; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-details .pd-task-meta { grid-column:2; grid-row:4; min-width:0; text-align:right; font:400 11px/16px KentInter,Arial,sans-serif; color:var(--wms-muted); }
-#pda-app[data-forklift] #putaway-tasks .pd-task > button { grid-column:2; grid-row:2; display:flex; align-items:center; justify-content:center; align-self:center; width:auto; min-width:0; min-height:44px; margin:0 0 5px; padding:10px 12px; border:0; border-radius:12px; background:var(--pd-green); color:var(--wms-on-brand,#fff)!important; font:500 12px/18px KentInter,Arial,sans-serif!important; }
+#pda-app[data-forklift] #putaway-tasks .pd-task-customer { grid-column:1; grid-row:3; align-self:end; min-width:0; overflow-wrap:anywhere; }
+#pda-app[data-forklift] #putaway-tasks .pd-task-details .pd-task-sku { grid-column:1; grid-row:4; align-self:start; color:var(--wms-muted); font-size:11px; line-height:16px; }
+#pda-app[data-forklift] #putaway-tasks .pd-task-details .pd-task-meta { grid-column:1 / -1; grid-row:5; min-width:0; text-align:left; font:400 11px/16px KentInter,Arial,sans-serif; color:var(--wms-muted); }
+#pda-app[data-forklift] #putaway-tasks .pd-task > button { grid-column:2; grid-row:3 / 5; display:flex; align-items:center; justify-content:space-between; align-self:center; width:108px; min-width:0; min-height:44px; margin:0; padding:10px 12px; border:0; border-radius:12px; background:var(--pd-green); color:var(--wms-on-brand,#fff)!important; font:500 12px/18px KentInter,Arial,sans-serif!important; }
 #putaway-tasks .pd-task > button:enabled::after { content:'→'; margin-left:6px; }
 #pda-app[data-forklift] #putaway-tasks .pd-task > button:disabled { opacity:1; background:var(--wms-surface-muted); color:var(--wms-muted)!important; }
-#pda-app[data-forklift] #putaway-tasks .pd-task > .pd-info { grid-column:1 / -1; grid-row:5; margin:5px 0 0!important; padding:var(--wms-space-2); font:400 11px/17px KentInter,Arial,sans-serif; }
-#pda-app[data-forklift] #putaway-tasks .pd-task-reason { grid-column:1 / -1; grid-row:6; margin:5px 0 0!important; font:400 11px/17px KentInter,Arial,sans-serif; }
+#pda-app[data-forklift] #putaway-tasks .pd-task > .pd-info { grid-column:1 / -1; grid-row:6; margin:5px 0 0!important; padding:var(--wms-space-2); font:400 11px/17px KentInter,Arial,sans-serif; }
+#pda-app[data-forklift] #putaway-tasks .pd-task-reason { grid-column:1 / -1; grid-row:7; margin:5px 0 0!important; font:400 11px/17px KentInter,Arial,sans-serif; }
 @media(max-width:359px) { #pda-app[data-forklift] #putaway-tasks .pd-task { padding:12px; } #pda-app[data-forklift] #putaway-tasks .pd-task-top h3 { font-size:20px; } #pda-app[data-forklift] #putaway-tasks .pd-task > button { padding-inline:9px; font-size:11px!important; } #pda-app[data-forklift] #putaway-tasks .pd-task-location strong:has([data-location-code="Ditentukan saat persiapan"]) { font-size:12px; } }
 
 /* Outline page back controls against the light PDA surface. */

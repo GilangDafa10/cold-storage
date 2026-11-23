@@ -166,9 +166,9 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
             list.replaceChildren();
             for(const task of tasks) {
                 const card=el('article',undefined,'pd-task');
-                card.append(taskHeader(task),taskDetails(task,{putaway:true}));
+                card.append(taskHeader(task),taskDetails(task,{putaway:true,compact:true}));
                 if(task.dependencies?.length)card.append(el('p','Dahulukan peletakan di petak belakang.','pd-info'));
-                const start=button(task.own?'Lanjutkan':task.claimed?'Sedang dikerjakan':'Siapkan tugas',()=>open(task));
+                const start=button(task.own?'Lanjutkan':task.claimed?'Dikerjakan':'Siapkan',()=>open(task));
                 const hint=el('p',undefined,'pd-task-reason');hint.id='putaway-task-reason-'+task.id;
                 updateTaskAction(start,hint,task,state);
                 card.append(start,hint);list.append(card);

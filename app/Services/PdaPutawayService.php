@@ -32,7 +32,7 @@ class PdaPutawayService
 
         return Cage::where(fn ($q) => $q->where('status', CageStatus::PENDING)
             ->orWhere(fn ($q) => $q->where('status', CageStatus::PARTIAL)->whereNotNull('return_pending_at')))
-            ->with(['product', 'customer', 'cageAsset', 'plannedLocation', 'putawayUser'])
+            ->with(['product', 'customer', 'cageAsset', 'plannedLocation', 'location', 'putawayUser'])
             ->orderByRaw('COALESCE(return_pending_at, created_at)')->orderBy('id')->get()
             ->map(fn (Cage $cage) => $this->task($cage, $user, $device))->all();
     }
@@ -52,6 +52,7 @@ class PdaPutawayService
             'unit' => $cage->jumlah_dus_sisa === null ? 'kg' : 'dus', 'returning' => (bool) $cage->return_pending_at,
             'transit_started_at' => ($cage->return_pending_at ?? $cage->created_at)?->toISOString(),
             'location_id' => $location?->id, 'location' => $location?->kode,
+            'source_location' => $cage->location?->kode,
             'claimed' => (bool) $cage->putaway_claim_token, 'own' => (bool) $own,
             'claimed_by_name' => $cage->putaway_claim_token ? ($cage->putawayUser?->name ?? 'Operator tidak tersedia') : null,
             'claim_token' => $own ? $cage->putaway_claim_token : null,

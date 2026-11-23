@@ -6744,3 +6744,9 @@ Cakupan kategori (status hanya berlaku pada pemeriksaan yang disebutkan):
 
 ### 2026-11-23 — Perapian tombol mockup peletakan
 - Nama perusahaan dan SKU/jumlah dirapatkan dengan jarak 2px; tombol sama ukuran ditempatkan di kanan, sejajar tengah terhadap kedua baris teks. Preview 736/320px lulus tanpa overflow/galat JS. Hanya mockup, tanpa deploy aplikasi.
+
+### 2026-11-23 — Deploy kartu peletakan asal → tujuan compact
+- Menerapkan mockup terakhir pada daftar peletakan: kode cage hijau token brand, asal → tujuan / Belum ditentukan, nama perusahaan berjarak 2px dari SKU · jumlah, tombol Siapkan/Lanjutkan sama lebar108px dan sejajar di kanan. Status, alasan terkunci/kendala, dependensi dan pengembalian sisa tetap terbaca; form tugas aktif memakai layout existing.
+- Payload menambahkan source_location dari relasi lokasi cage dengan eager loading; asal kosong/cache lama ditampilkan Asal belum tersedia. Tidak memakai kode contoh mockup atau mengubah alokasi/stok.
+- LintPHP/buildVite/diffcheck,18tesJS peletakan, payload asal tersedia/kosong dengan model tanpa simpan, serta browser320/390/768px lulus: warna, spacing, ukuran/alignment, teks panjang, keadaan terkunci/kendala dan Lanjutkan. Tanpa API transaksi/data operasional. Bukti /tmp/pda-putaway-route-20261123/.
+- Deploy atomik5sumber/tes terkait dan graf asetPDA; entri modul lain/aset lama dipertahankan.6aset publikHTTP200 identik build, worker terbaru dan login200. Tanpa commit/push.
