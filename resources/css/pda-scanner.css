@@ -1,0 +1,50 @@
+/* PDA scanner: compact green header and a bottom control panel. */
+.pd-full-scanner.pd-scanner-compact[role=dialog]{padding-bottom:0;background:var(--wms-brand-ink);font-family:KentInter,var(--wms-font-body),sans-serif}
+.pd-full-scanner.pd-scanner-compact[role=dialog]>header{flex-shrink:0;justify-content:flex-start;gap:var(--wms-space-2);position:relative;z-index:1;min-height:96px;margin-bottom:calc(-1 * var(--wms-space-4));border-radius:0 0 var(--wms-radius-panel) var(--wms-radius-panel);padding:var(--wms-space-4);padding-top:max(var(--wms-space-4),env(safe-area-inset-top));background:var(--wms-brand);color:var(--wms-action-light-ink)}
+.pd-full-scanner.pd-scanner-compact[role=dialog]>header button{justify-content:center;width:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:var(--wms-radius-sm)}
+.pd-full-scanner.pd-scanner-compact[role=dialog]>header>div{min-width:0}
+.pd-full-scanner.pd-scanner-compact[role=dialog]>header strong{display:block;font-size:var(--wms-title-sm);line-height:1.3;overflow-wrap:anywhere}
+.pd-full-scanner.pd-scanner-compact[role=dialog]>header small{display:block;margin-top:var(--wms-space-1);font-size:var(--wms-text-sm);color:var(--wms-selected)}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-view{min-height:100px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide{width:min(246px,calc(100% - 48px));height:min(174px,65%);box-shadow:0 0 0 999px #0004}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i{width:23px;height:23px;border-color:var(--wms-selected)}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i:nth-child(1){border-top-left-radius:7px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i:nth-child(2){border-top-right-radius:7px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i:nth-child(3){border-bottom-left-radius:7px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i:nth-child(4){border-bottom-right-radius:7px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide>span{height:1px;background:var(--wms-status-success-surface)}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-panel{position:relative;z-index:1;flex-shrink:0;margin-top:calc(-1 * var(--wms-space-4));padding:var(--wms-space-5);padding-bottom:max(var(--wms-space-5),env(safe-area-inset-bottom));border-radius:var(--wms-radius-panel) var(--wms-radius-panel) 0 0;background:var(--wms-panel);color:var(--wms-ink);max-height:calc(100dvh - 120px);overflow-y:auto}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-panel h2{margin:0;font-size:var(--wms-heading-md);font-weight:500;line-height:1.3;letter-spacing:-.3px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-hint{margin:var(--wms-space-1) 0 0!important;color:var(--wms-muted);font-size:var(--wms-text-sm);line-height:1.5}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-feedback{margin:var(--wms-space-2) 0 0!important;color:var(--wms-warning-ink);background:var(--wms-warning-surface);padding:var(--wms-space-2) var(--wms-space-3);border-radius:var(--wms-radius-sm);font-size:var(--wms-text-sm);line-height:1.5;overflow-wrap:anywhere}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:var(--wms-space-3);padding:0;margin-top:var(--wms-space-4);background:transparent}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls button{flex-direction:row;justify-content:center;gap:var(--wms-space-2);width:100%;min-width:0;min-height:64px;padding:var(--wms-space-2) var(--wms-space-3);border:0;border-radius:var(--wms-radius-md);font-size:var(--wms-text-base)!important;font-weight:500!important;line-height:1.5!important}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls button>span{width:auto;height:auto;display:block;border:0;border-radius:0;background:transparent;color:inherit;text-align:left}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls svg{width:20px;height:20px;flex-shrink:0}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls .pd-scanner-flash{flex:0 0 auto;background:var(--wms-selected);color:var(--wms-brand)!important}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-flash small{display:block;font-size:var(--wms-text-xs);line-height:1.25}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls .pd-scanner-flash[aria-pressed=true]{background:var(--wms-header-yellow-bg);color:var(--wms-header-yellow-ink)!important}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls .pd-scanner-gallery{flex:0 0 auto;background:var(--wms-brand);color:var(--wms-action-light-ink)!important}
+.pd-full-scanner.pd-scanner-compact[role=dialog] button:disabled{opacity:.6;cursor:default}
+.pd-full-scanner.pd-scanner-compact[role=dialog] button:enabled:hover{filter:brightness(.95)}
+#pda-app .pd-full-scanner.pd-scanner-compact[role=dialog] button:focus-visible,.pd-full-scanner.pd-scanner-compact[role=dialog] button:focus-visible{outline:2px solid var(--wms-brand);outline-offset:-4px}
+#pda-app .pd-full-scanner.pd-scanner-compact[role=dialog]>header button:focus-visible,#pda-app .pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-gallery:focus-visible,.pd-full-scanner.pd-scanner-compact[role=dialog]>header button:focus-visible,.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-gallery:focus-visible{outline-color:var(--wms-action-light-ink)}
+@media(max-height:450px){.pd-full-scanner.pd-scanner-compact[role=dialog]>header{min-height:76px;padding-block:var(--wms-space-2)}.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls button{min-height:56px}.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls{gap:var(--wms-space-2)}.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-panel{padding-top:var(--wms-space-3);padding-bottom:max(var(--wms-space-3),env(safe-area-inset-bottom))}.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls{margin-top:var(--wms-space-2)}}
+
+/* Structural rules shared by the PDA workspace and the mobile gate shell. */
+.pd-full-scanner.pd-scanner-compact[role=dialog]{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;width:100%;max-width:480px;margin:auto;box-sizing:border-box}
+.pd-full-scanner.pd-scanner-compact[role=dialog] *{box-sizing:border-box}
+.pd-full-scanner.pd-scanner-compact[role=dialog][hidden]{display:none!important}
+.pd-full-scanner.pd-scanner-compact[role=dialog]>header{display:flex;align-items:center}
+.pd-full-scanner.pd-scanner-compact[role=dialog]>header button{display:flex;align-items:center;background:transparent;color:var(--wms-action-light-ink)!important}
+.pd-full-scanner.pd-scanner-compact[role=dialog]>header svg{width:20px;height:20px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-view{position:relative;flex:1;display:grid;place-items:center;overflow:hidden}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0;background:var(--wms-brand-ink)}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide{position:relative;pointer-events:none}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i{position:absolute;border-style:solid}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i:nth-child(1){top:0;left:0;border-width:3px 0 0 3px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i:nth-child(2){top:0;right:0;border-width:3px 3px 0 0}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i:nth-child(3){bottom:0;left:0;border-width:0 0 3px 3px}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide i:nth-child(4){bottom:0;right:0;border-width:0 3px 3px 0}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-guide>span{position:absolute;left:12px;right:12px;top:50%}
+.pd-full-scanner.pd-scanner-compact[role=dialog] .pd-scanner-controls button{display:flex;align-items:center}

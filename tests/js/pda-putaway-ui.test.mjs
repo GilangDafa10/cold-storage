@@ -63,10 +63,10 @@ test('picking and placement share information order and handle old cached data w
   assert.match(cached.textContent,/Customer belum tersedia/);assert.doesNotMatch(cached.textContent,/undefined|Level null/);
  }finally{if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;}
 });
-test('application confirmation treats Escape and Kembali as cancellation and restores focus',async()=>{
+test('application confirmation treats Escape, Kembali and backdrop as cancellation and restores focus',async()=>{
  const previousDocument=globalThis.document;
  try{
-  for(const operation of ['putaway','device'])for(const choice of ['escape','back','confirm']){
+  for(const operation of ['putaway','device'])for(const choice of ['escape','back','confirm','backdrop','close']){
    let dialog,restored=false;
    globalThis.document={activeElement:{isConnected:true,focus(){restored=true;}},
     body:{append(node){dialog=node;}},createElement(tag){
@@ -76,14 +76,24 @@ test('application confirmation treats Escape and Kembali as cancellation and res
      node.close=value=>{node.returnValue=value;listeners.close();};
      node.remove=()=>{node.removed=true;};
      node.escape=()=>listeners.cancel({preventDefault(){}});
+     node.getBoundingClientRect=()=>({left:20,right:200,top:50,bottom:180});
+     node.pointer=(type,x,y,target=node)=>listeners[type]({target,clientX:x,clientY:y,button:0});
      return node;
     }};
    const result=operation==='putaway'?confirmPutawayCancellation():confirmPdaAction({title:'Ganti PDA?',description:'Seluruh tugas dan antrean harus selesai.',confirmLabel:'Lepaskan PDA'});
-   assert.equal(dialog.open,true);const [back,confirm]=dialog.querySelectorAll('button');
+   assert.equal(dialog.open,true);const [close,back,confirm]=dialog.querySelectorAll('button');
    assert.equal(dialog.querySelector('h2').textContent,operation==='putaway'?'Batalkan peletakan?':'Ganti PDA?');
    assert.equal(confirm.className.includes('pd-confirm-danger'),operation==='putaway');
    assert.equal(back.focused,true);
-   if(choice==='escape')dialog.escape();else(choice==='back'?back:confirm).onclick();
+   // Padding and drags from the panel to its backdrop must not dismiss it.
+   dialog.pointer('pointerdown',25,55);dialog.pointer('click',25,55);
+   assert.notEqual(dialog.removed,true);
+   dialog.pointer('pointerdown',25,55);dialog.pointer('click',5,5);
+   assert.notEqual(dialog.removed,true);
+   if(choice==='close')close.onclick();
+   else if(choice==='escape')dialog.escape();
+   else if(choice==='backdrop'){dialog.pointer('pointerdown',5,5);dialog.pointer('click',5,5);}
+   else(choice==='back'?back:confirm).onclick();
    assert.equal(await result,choice==='confirm');assert.equal(dialog.removed,true);assert.equal(restored,true);
   }
  }finally{if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;}
@@ -95,7 +105,7 @@ function fixture(tasks=[task()],confirmCancellation=async()=>true){
  globalThis.window={confirm:()=>true};globalThis.crypto??=webcrypto;
  const root=new Node('main');root.dataset.activePane='putaway';
  for(const id of ['putaway-tasks','putaway-form']){const node=new Node('div');node.id=id;root.append(node);}
- const events=[],notices=[],calls=[],errors=[];
+ const events=[],notices=[],calls=[],errors=[],scans=[];
  const state={device:'pda',clock:new ServerClock('2026-11-11T01:00:00Z',()=>0),ready:true,connected:false,busy:false,snapshot:{user_id:1,putaway_tasks:tasks}};
  let module,failStorage=false;
  const notice=(message,error=false)=>notices.push({message,error});
@@ -104,9 +114,9 @@ function fixture(tasks=[task()],confirmCancellation=async()=>true){
   enqueue:async row=>{if(failStorage)throw new Error('Penyimpanan penuh');events.push(JSON.parse(JSON.stringify(row)));},
   api:async(action,data)=>{calls.push({action,data});return {...tasks.find(row=>row.id===data.cage_id),own:true,claimed:true,claim_token:'new-claim',server_time:'2026-11-11T01:00:00Z'};},
   saveTask:async row=>{state.snapshot.putaway_tasks=state.snapshot.putaway_tasks.map(item=>item.id===row.id?row:item);},
-  setClock:()=>{},refresh:async()=>{},sync:async()=>{},ui:{finish:()=>{root.dataset.activePane='putaway';},openScanner:()=>{},confirmPutawayCancellation:confirmCancellation,lockChanged:(kind,row)=>notices.push('lock:'+kind+':'+row.code)},
+  setClock:()=>{},refresh:async()=>{},sync:async()=>{},ui:{finish:()=>{root.dataset.activePane='putaway';},openScanner:(input,done)=>{scans.push({input,done});},confirmPutawayCancellation:confirmCancellation,lockChanged:(kind,row)=>notices.push('lock:'+kind+':'+row.code)},
  });
- return {root,state,events,notices,calls,errors,module,fail:()=>{failStorage=true;},recover:()=>{failStorage=false;},
+ return {root,state,events,notices,calls,errors,scans,module,fail:()=>{failStorage=true;},recover:()=>{failStorage=false;},
   async start(){module.render(state.snapshot,events);await settle();},
   submit:()=>root.querySelector('form').onsubmit({preventDefault(){}}),
   dispose(){for(const [key,value] of Object.entries(previous)){if(value===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,{value,configurable:true});}}
@@ -166,7 +176,7 @@ test('SELESAI stores offline placement without scanning or a confirmation checkb
 test('optional wrong scan is selected for replacement and cannot create a placement event',async()=>{
  const f=fixture();try{
   await f.start();const input=f.root.querySelector('input');input.value='WRONG';await f.submit();
-  assert.equal(input.selected,true);assert.equal(f.events.length,0);assert.equal(f.module.active(),true);
+  assert.equal(f.root.querySelector('#putaway-scan-fields').hidden,false);assert.equal(f.root.querySelector('#putaway-manual-controls').hidden,false);assert.equal(input.selected,true);assert.equal(f.events.length,0);assert.equal(f.module.active(),true);
   input.value='A-0001';await f.submit();assert.equal(f.events.length,1);
  }finally{f.dispose();}
 });
@@ -269,3 +279,22 @@ test('empty room queue and missing snapshot have different messages',async()=>{
   assert.match(one.textContent,/Order CS-OUT-0266/);assert.match(two.textContent,/Order CS-OUT-0268/);
  }finally{globalThis.document=previous;}
  });
+
+test('compact scan and additional actions open locally without saving or releasing the prepared task',async()=>{
+ const f=fixture();try{
+  await f.start();
+  const scan=f.root.querySelector('[data-putaway-scan-toggle]'),fields=f.root.querySelector('#putaway-scan-fields');
+  assert.equal(fields.hidden,true);scan.onclick();assert.equal(fields.hidden,false);assert.equal(scan.attributes['aria-expanded'],'true');assert.equal(f.root.querySelector('[data-putaway-camera]').focused,true);
+  const manual=f.root.querySelector('#putaway-manual-controls'),manualToggle=f.root.querySelector('[data-putaway-manual-toggle]');
+  assert.equal(manual.hidden,true);manualToggle.onclick();assert.equal(manual.hidden,false);assert.equal(manualToggle.attributes['aria-expanded'],'true');assert.equal(f.root.querySelector('input').focused,true);
+  manualToggle.onclick();assert.equal(manual.hidden,true);assert.equal(manualToggle.attributes['aria-expanded'],'false');
+  await f.root.querySelector('[data-putaway-camera]').onclick();assert.equal(f.scans.length,1);
+  f.scans[0].input.value='BC-1';f.scans[0].done();await settle();assert.equal(manual.hidden,false);assert.equal(f.root.querySelector('input').value,'BC-1');
+  scan.onclick();assert.equal(fields.hidden,true);assert.equal(scan.attributes['aria-expanded'],'false');
+  const more=f.root.querySelector('[data-putaway-more]'),options=f.root.querySelector('#putaway-other-actions');
+  assert.equal(options.hidden,true);more.onclick();assert.equal(options.hidden,false);assert.equal(more.attributes['aria-expanded'],'true');
+  let prevented=false;f.root.querySelector('form').onkeydown({key:'Escape',preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);assert.equal(options.hidden,true);assert.equal(more.attributes['aria-expanded'],'false');assert.equal(more.focused,true);
+  assert.equal(f.module.active(),true);assert.equal(f.events.length,0);assert.equal(f.calls.length,0);
+ }finally{f.dispose();}
+});

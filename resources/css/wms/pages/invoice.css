@@ -489,3 +489,7 @@ body.wms-invoice-screen .fi-layout .wms-invoice-feedback:not(:has([data-invoice-
 body.wms-invoice-screen .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn { background: var(--wms-brand); color: var(--wms-action-light-ink); border-color: var(--wms-brand); }
 body.wms-invoice-screen .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn:hover { background: var(--wms-brand-ink); border-color: var(--wms-brand-ink); }
 body.wms-invoice-screen .fi-layout .fi-header .kent-page-actions .fi-ac .fi-btn:is(:disabled, [disabled], [aria-disabled="true"]):not(.wms-table-action-loading) { background: var(--wms-surface-muted); color: var(--wms-muted); border-color: var(--wms-line); }
+
+/* Billing month is a text label: align its heading with the left-aligned cells. */
+body.wms-invoice-screen .fi-layout .kent-invoice-table .fi-table-header-cell-billing-month,
+body.wms-invoice-screen .fi-layout .kent-invoice-table .fi-table-header-cell-billing-month > span { text-align: start; justify-content: flex-start; }

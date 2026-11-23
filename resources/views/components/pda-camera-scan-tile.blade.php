@@ -5,11 +5,7 @@
     <p class="pd-menu-error" role="alert" x-show="offline || noResponse" x-cloak x-text="offline ? 'Koneksi terputus. Scan belum tersimpan.' : 'Belum ada respons server. Periksa status sebelum mengulang.'"></p>
     <div x-show="pendingScan && noResponse" x-cloak><button type="button" class="pd-secondary" @click="resend()" :disabled="offline">Kirim ulang</button><button type="button" class="pd-secondary" @click="confirmed()">Abaikan scan tertunda</button></div>
     @if($message)<p @class(['pd-menu-success' => $status === 'success', 'pd-menu-error' => $status !== 'success']) role="status">{{ $message }}</p>@endif
-    <div class="pd-full-scanner" x-show="cameraOpen" x-cloak role="dialog" aria-modal="true" aria-label="Pemindai barcode dan QR" @keydown.escape.window="if(cameraOpen) closeCamera()">
-        <header><button type="button" @click="closeCamera()"><x-heroicon-o-chevron-left />Kembali</button><strong>{{ $label }}</strong></header>
-        <div class="pd-scanner-view"><video x-ref="videoEl" autoplay playsinline muted></video><canvas x-ref="canvasEl" hidden></canvas><div class="pd-scanner-guide"><i></i><i></i><i></i><i></i><span></span></div><p>Arahkan barcode / QR ke dalam bingkai.</p><p class="pd-scanner-feedback" x-show="scanError || galleryError || scanning || pendingScan" x-text="scanError || galleryError || (pendingScan ? 'Memeriksa kode ke server…' : 'Membaca kode…')"></p></div>
-        @if($message && $status === 'error')<p class="pd-menu-error" role="alert">{{ $message }}</p>@endif
-        <div class="pd-scanner-controls"><button type="button" @click="toggleTorch()" :disabled="!torchAvailable" :aria-pressed="torchOn"><span><x-heroicon-o-bolt /></span><small x-text="torchAvailable ? 'Flash' : 'Flash tidak tersedia'"></small></button><button type="button" @click="triggerGallery()" :disabled="galleryDecoding || !!pendingScan"><span><x-heroicon-o-photo /></span><small x-text="galleryDecoding ? 'Membaca…' : 'Galeri'"></small></button></div>
-    </div>
+    @php($scannerTitle = str_contains(strtolower($label), 'lokasi') ? 'Pindai lokasi' : 'Pindai cage')
+    @include('components.pda-scanner-dialog', ['scannerOffline' => false])
     <input type="file" x-ref="galleryInput" @change="handleGalleryImage($event)" accept="image/*" hidden><canvas x-ref="galleryCanvas" hidden></canvas>
 </div>

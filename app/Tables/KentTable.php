@@ -379,7 +379,7 @@ class KentTable extends Table
                         || in_array($column->getName(), ['total', 'aging_hari', 'umur_hari', 'okupansi_persen'], true)
                         || ($isInvoicing && in_array($column->getName(), ['subtotal', 'diskon', 'ppn', 'tarif', 'jumlah', 'hari'], true))) => 'end',
                     ! ($column instanceof TextColumn) || $column->isBadge()
-                        || ($isInvoicing && in_array($column->getName(), ['tanggal', 'jatuh_tempo', 'periode_awal', 'periode_akhir', 'billing_month', 'basis', 'manual', 'cage', 'satuan', 'uom', 'tipe'], true)) => 'center',
+                        || ($isInvoicing && in_array($column->getName(), ['tanggal', 'jatuh_tempo', 'periode_awal', 'periode_akhir', 'basis', 'manual', 'cage', 'satuan', 'uom', 'tipe'], true)) => 'center',
                     default => 'start',
                 });
 

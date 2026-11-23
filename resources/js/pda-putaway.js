@@ -30,6 +30,15 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
     const attempted = new Set();
     const el = (tag,text,cls) => {const n=document.createElement(tag);n.textContent=text??'';if(cls)n.className=cls;return n;};
     const button = (text,handler,cls='pd-primary') => {const b=el('button',text,cls);b.type='button';b.onclick=()=>run(handler);return b;};
+    const icon = name => {
+        const holder=el('span',undefined,'pd-putaway-icon');holder.setAttribute('aria-hidden','true');
+        if (!document.createElementNS) return holder;
+        const paths={desktop:'M3 4h18v13H3z M8 21h8M9 17l-1 4m7-4 1 4',chevron:'m6 9 6 6 6-6',scan:'M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4M7 9v6m3-6v6m4-6v6m3-6v6',camera:'M4 7h4l2-3h4l2 3h4v13H4z M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0',check:'m5 12 4 4L19 6',queue:'m4 6 1 1 2-2m3 1h10M4 12l1 1 2-2m3 1h10M4 18l1 1 2-2m3 1h10',map:'M12 21s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12M14 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0',more:'M5 12h.01M12 12h.01M19 12h.01',cancel:'m6 6 12 12M6 18 18 6',info:'M12 11v6m0-10h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0'};
+        const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        for(const [key,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':name==='more'?'3':'1.6','stroke-linecap':'round','stroke-linejoin':'round'}))svg.setAttribute(key,value);
+        const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[name]);svg.append(path);holder.append(svg);return holder;
+    };
+    const decorate=(control,name)=>{const label=el('span',control.textContent);control.textContent='';control.append(icon(name),label);};
     function close(pause = true) {
         selected=null;autoPaused=pause;formHost.replaceChildren();formHost.removeAttribute('data-pda-form-open');list.hidden=false;ui.finish('putaway');
     }
@@ -46,24 +55,43 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
         selected=task;list.hidden=true;formHost.dataset.pdaFormOpen='true';
         const summary=el('div',undefined,'pd-menu-summary pd-active-task');
         summary.append(taskHeader(task),taskDetails(task,{putaway:true}));
-        const form=el('form'), scan=el('details'), scanHeading=el('summary','Scan cage (opsional)');
+        const map=summary.querySelector('[data-task-map-location]');if(map)decorate(map,'map');
+        const form=el('form',undefined,'pd-putaway-compact-form');
+        const scan=el('div',undefined,'pd-putaway-scan-fields');scan.id='putaway-scan-fields';scan.hidden=true;
+        const scanToggle=button('Scan cage',async()=>{},'pd-putaway-button');
+        scanToggle.dataset.putawayScanToggle='';scanToggle.setAttribute('aria-controls',scan.id);scanToggle.setAttribute('aria-expanded','false');
+        decorate(scanToggle,'scan');scanToggle.append(el('span','opsional','pd-putaway-optional'));
         const field=el('label','Barcode / QR cage','pd-field');field.htmlFor='putaway-barcode';
         const input=el('input');input.id='putaway-barcode';input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;input.placeholder='Pindai atau ketik kode cage';
+        const manual=el('div');manual.id='putaway-manual-controls';manual.hidden=true;
+        const manualToggle=button('Ketik kode manual',async()=>{},'pd-manual-toggle');
+        manualToggle.dataset.putawayManualToggle='';manualToggle.setAttribute('aria-controls',manual.id);manualToggle.setAttribute('aria-expanded','false');
+        decorate(manualToggle,'desktop');manualToggle.append(icon('chevron'));
+        const showManual=visible=>{manual.hidden=!visible;manualToggle.setAttribute('aria-expanded',String(visible));if(visible)input.focus();};
+        manualToggle.onclick=()=>showManual(manual.hidden);
         const validateScan=async()=>{
             if(input.value.trim()&&!matchesTaskBarcode(task,input.value.trim())) {
+                scan.hidden=false;scanToggle.setAttribute('aria-expanded','true');showManual(true);
                 notice(await explainScanMismatch(input.value,api,getState().connected&&navigator.onLine,'Barcode cage tidak cocok dengan tugas.'),true);input.focus();input.select();return false;
             }
             notice('');return true;
         };
-        scan.ontoggle=()=>{if(scan.open)input.focus();};
-        const camera=button('Pindai dengan kamera',()=>ui.openScanner(input,()=>{validateScan();input.focus();}),'pd-secondary');
-        field.append(input);scan.append(scanHeading,field,camera);
+        const camera=button('',()=>ui.openScanner(input,()=>{showManual(true);validateScan();}),'pd-scan-tile');
+        camera.dataset.putawayCamera='';camera.append(icon('camera'),el('strong','Pindai barcode / QR cage'),el('small','Ketuk untuk langsung mulai scan'));
+        scanToggle.onclick=()=>{scan.hidden=!scan.hidden;scanToggle.setAttribute('aria-expanded',String(!scan.hidden));if(!scan.hidden)camera.focus();};
+        field.append(input);manual.append(field);scan.append(camera,manualToggle,manual);
         input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();validateScan();}};
-        const save=el('button','SELESAI','pd-primary pd-putaway-finish');save.type='submit';save.dataset.putawaySave='';
-        const hint=el('p','Tekan SELESAI setelah cage berada di lokasi tujuan.','pd-info');
+        const save=el('button','SELESAI','pd-primary pd-putaway-finish');save.type='submit';save.dataset.putawaySave='';decorate(save,'check');
+        const hint=el('p',undefined,'pd-putaway-hint');hint.append(icon('info'),el('span','Tekan SELESAI setelah cage berada di lokasi tujuan.'));
         const guard=el('p',undefined,'pd-info');guard.dataset.putawayGuard='';guard.hidden=true;
-        const actions=el('div',undefined,'pd-action-bar');actions.append(save);
-        form.append(hint,guard,scan,actions);
+        const quick=el('div',undefined,'pd-putaway-quick-actions');
+        const actions=el('div',undefined,'pd-putaway-final-actions');
+        const options=el('div',undefined,'pd-putaway-other-actions');options.id='putaway-other-actions';options.hidden=true;
+        const more=button('',async()=>{},'pd-putaway-button pd-putaway-more');more.dataset.putawayMore='';more.setAttribute('aria-label','Opsi lainnya');more.setAttribute('aria-controls',options.id);more.setAttribute('aria-expanded','false');more.append(icon('more'));
+        more.onclick=()=>{options.hidden=!options.hidden;more.setAttribute('aria-expanded',String(!options.hidden));};
+        form.onkeydown=event=>{if(event.key==='Escape'&&!options.hidden){event.preventDefault();options.hidden=true;more.setAttribute('aria-expanded','false');more.focus();}};
+        actions.append(save,more);
+        form.append(hint,guard,quick,scan,actions,options);
         form.onsubmit=event=>{event.preventDefault();return run(async()=>{
             if(!await validateScan())return;
             const state=getState(), events=await allEvents();
@@ -92,7 +120,12 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
             await api('putaway-cancel',{cage_id:cancelling.id,claim_token:cancelling.claim_token,physical_not_placed:true});
             close();await refresh();notice('Persiapan dibatalkan.');
         },'pd-secondary');
-        formHost.replaceChildren(summary,form,back,cancel);
+        decorate(back,'queue');back.className='pd-putaway-button';decorate(cancel,'cancel');cancel.className='pd-putaway-button pd-putaway-cancel';
+        quick.append(scanToggle,back);
+        const alternate=root.querySelector('[data-pda-pane="putaway"] > [data-online-link]');
+        if(alternate){const link=alternate.cloneNode(true);link.className='pd-putaway-button';decorate(link,'map');options.append(link);}
+        options.append(cancel);
+        formHost.replaceChildren(summary,form);
     }
     return {
         active:()=>!!selected,

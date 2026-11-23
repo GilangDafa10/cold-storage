@@ -1,0 +1,20 @@
+/* Floating notification summary; profile and task controls retain their existing styles. */
+#pda-app .pd-notifications-button[aria-expanded=true] { background:#ffffff20; border-radius:var(--wms-form-radius); box-shadow:inset 0 0 0 1px #ffffff30; }
+#pda-app .pd-notifications-button #pd-notification-count { width:8px; min-width:8px; height:8px; padding:0; right:6px; top:5px; }
+#pda-app #pd-notifications-popup { overflow:visible; padding:var(--wms-space-3); border-radius:22px; background:var(--wms-panel); border-color:var(--wms-line); box-shadow:0 18px 45px #143e3238,0 3px 10px #143e321a; }
+#pd-notifications-popup::before { content:''; position:absolute; top:-9px; left:var(--pd-notification-arrow,80%); width:16px; height:16px; transform:translateX(-50%) rotate(45deg); background:var(--wms-panel); border-top:1px solid var(--wms-line); border-left:1px solid var(--wms-line); border-radius:2px 0 0 0; }
+#pda-app #pd-notifications-popup > header { margin-bottom:var(--wms-space-2); }
+#pda-app #pd-notifications-popup h2 { font:500 20px/28px var(--wms-font-body,KentInter,Arial,sans-serif); }
+#pd-notification-items { display:grid; gap:var(--wms-space-3); padding:2px; }
+#pda-app #pd-notification-items .pd-notification-item { padding:var(--wms-space-3); border:1px solid var(--wms-line)!important; border-radius:16px; background:var(--wms-panel); }
+#pd-notifications-popup .pd-notification-heading { display:flex; align-items:flex-start; gap:var(--wms-space-2); margin-bottom:var(--wms-space-3); }
+#pd-notifications-popup .pd-notification-copy { min-width:0; }
+#pd-notifications-popup .pd-notification-copy strong { font:500 15px/21px var(--wms-font-body,KentInter,Arial,sans-serif); color:var(--wms-ink); }
+#pda-app #pd-notifications-popup .pd-notification-copy p { margin-top:var(--wms-space-1); font:400 13px/19px var(--wms-font-body,KentInter,Arial,sans-serif); color:var(--wms-muted); overflow-wrap:anywhere; }
+#pd-notifications-popup .pd-notification-symbol { display:grid; place-items:center; width:34px; height:34px; flex-shrink:0; border-radius:10px; color:var(--wms-brand); background:var(--wms-selected); }
+#pd-notifications-popup .pd-notification-symbol[data-icon=clock] { color:var(--wms-warning-ink); background:var(--wms-warning-surface); }
+#pd-notifications-popup .pd-notification-symbol[data-icon=alert] { color:var(--wms-danger); background:var(--wms-danger-soft); }
+#pda-app #pd-notifications-popup .pd-notification-link { display:flex; align-items:center; justify-content:center; gap:var(--wms-space-2); width:100%; min-height:44px; padding:var(--wms-space-2) var(--wms-space-3); border-radius:10px; background:var(--wms-selected); color:var(--wms-brand); font:500 14px/20px var(--wms-font-body,KentInter,Arial,sans-serif); }
+#pda-app #pd-notifications-popup .pd-notification-link svg { width:16px; height:16px; }
+#pda-app #pd-notifications-popup .pd-notification-item:first-child[data-type=action] .pd-notification-link { background:var(--wms-brand); color:var(--wms-on-brand,#fff); }
+#pda-app #pd-notifications-popup .pd-notification-item .pd-secondary { min-height:44px; margin-top:var(--wms-space-2); }

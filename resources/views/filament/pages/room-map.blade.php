@@ -18,11 +18,13 @@
                         </form>
                         <div class="wms-room-picker"><label class="sr-only" for="floor-room">Kamar</label><select id="floor-room" data-room-select><option value="">Semua Kamar</option>@foreach($this->rooms as $item)<option value="{{ $item }}">Kamar {{ $item }}</option>@endforeach</select></div>
                         <div class="wms-room-picker" data-layout-picker hidden><label class="sr-only" for="room-map-layout">Format lokasi</label><select id="room-map-layout" data-layout-select><option value="block">Denah baru</option><option value="legacy">Lokasi lama</option></select></div>
-                        <p class="wms-room-totals" data-map-totals aria-live="polite"></p>
-                        <div class="wms-room-sync" data-map-sync data-stale="false" role="status" aria-live="polite">
-                            <span data-map-sync-status>Data tersinkron</span>
-                            <time data-map-sync-time></time>
-                            <button type="button" data-map-refresh hidden>Coba lagi</button>
+                        <div class="col-span-full flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                            <p class="wms-room-totals" data-map-totals aria-live="polite"></p>
+                            <div class="wms-room-sync" data-map-sync data-stale="false" role="status" aria-live="polite">
+                                <span data-map-sync-status>Data tersinkron</span>
+                                <time data-map-sync-time></time>
+                                <button type="button" data-map-refresh hidden>Coba lagi</button>
+                            </div>
                         </div>
                         <div class="wms-room-view-controls">
                             <div class="wms-room-area-picker">

@@ -1,10 +1,11 @@
 import '../css/pda-workspace.css';
+import '../css/pda-notifications.css';
 import { initRoomMap } from './pda-room-map.js';
 import { createPdaErrorFeedback, operationalErrorMessage, watchOnlineFormErrors } from './pda-feedback.js';
 import { BrowserMultiFormatReader } from '@zxing/library';
 import { confirmPutawayCancellation, showPutawayGuide } from './pda-confirm.js';
 import { taskHeader, taskDetails, taskStatus, taskActionReason, updateTaskAction } from './pda-task-card.js';
-import { createPdaNotifications, pdaConnectionStatus } from './pda-notifications.js';
+import { createPdaNotifications, pdaConnectionStatus, notificationPresentation } from './pda-notifications.js';
 
 const el = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -44,7 +45,7 @@ export function init(root) {
         const fingerprint = JSON.stringify([notificationSnapshot?.user_id, messages, activity.busy, activity.online, activity.sessionExpired, activity.deviceConflict]);
         if (fingerprint === notificationFingerprint) return;
         notificationFingerprint = fingerprint;
-        $('pd-notification-count').textContent = String(messages.length);
+        $('pd-notification-count').textContent = '';
         $('pd-notification-count').hidden = !messages.length;
         const unread = messages.filter(item => item.type === 'info').length, actions = messages.length - unread;
         root.querySelector('.pd-notifications-button').setAttribute('aria-label', `Notifikasi, ${unread} informasi belum dibaca, ${actions} perlu tindakan`);
@@ -52,14 +53,28 @@ export function init(root) {
         for (const message of messages) {
             const item = el('article', undefined, 'pd-notification-item');
             item.dataset.type = message.type;
-            const button = el('button'); button.type = 'button';
-            button.append(el('small', message.type === 'action' ? 'Perlu tindakan' : 'Belum dibaca'), el('strong', message.title), el('span', message.detail),
-                el('span', message.pane === 'queue' ? 'Lihat antrean' : 'Lihat tugas', 'pd-notification-link'));
+            const presentation = notificationPresentation(message);
+            item.dataset.key = message.key;
+            const heading = el('div', undefined, 'pd-notification-heading');
+            const symbol = el('div', undefined, 'pd-notification-symbol');
+            symbol.dataset.icon = presentation.icon; symbol.setAttribute('aria-hidden', 'true');
+            if (presentation.icon === 'box') symbol.append(icon('box'));
+            else {
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.6');
+                const circle = document.createElementNS(svg.namespaceURI, 'circle'); circle.setAttribute('cx', '12'); circle.setAttribute('cy', '12'); circle.setAttribute('r', '9');
+                const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', presentation.icon === 'clock' ? 'M12 6v6l4 2' : 'M12 7v6m0 3v1');
+                svg.append(circle, path); symbol.append(svg);
+            }
+            const copy = el('div', undefined, 'pd-notification-copy');
+            copy.append(el('strong', presentation.title), el('p', presentation.summary)); heading.append(symbol, copy);
+            const button = el('button', presentation.action, 'pd-notification-link'); button.type = 'button';
+            button.append(icon('arrow'));
             button.onclick = () => {
                 if (!showPane(message.pane)) return;
                 if (message.type === 'info') { notifications.read(message.readKeys); updateNotifications(); }
             };
-            item.append(button);
+            item.append(heading, button);
             if (message.confirm) {
                 const confirm = el('button', 'Perbarui & konfirmasi', 'pd-secondary'); confirm.type = 'button';
                 confirm.disabled = activity.busy || !activity.online || activity.sessionExpired || activity.deviceConflict;
@@ -74,6 +89,7 @@ export function init(root) {
             $('pd-notification-items').append(item);
         }
         if (!messages.length) $('pd-notification-items').append(el('p', 'Tidak ada notifikasi baru atau tindakan tertunda.', 'pd-muted'));
+        positionNotifications();
     }
     function onlineFormOpen() { return !!root.querySelector('[data-pda-form-open="true"]'); }
     function updateOperator() {
@@ -94,6 +110,9 @@ export function init(root) {
         statusBar.hidden = status === 'online';
         $('connection').textContent = message;
         $('queue-count').textContent = queue.length;
+        $('queue-summary').hidden = !queue.length;
+        $('queue-help').hidden = !queue.length;
+        $('sync').closest('.pd-action-bar').hidden = !queue.length;
         for(const id of ['save-dock','save-pick','capture-next','capture-partial-toggle']) if($(id)) $(id).disabled=activity.busy;
         for (const button of root.querySelectorAll('[data-putaway-save]')) button.disabled=activity.busy||!activity.ready||button.dataset.blocked==='true';
         $('sync').disabled = activity.busy || !activity.online || !queue.length;
@@ -128,12 +147,28 @@ export function init(root) {
     }
     let popup = null;
     function notify(message) { handlers.notice?.(message, true); }
+    let torchTrack = null, torchOn = false, torchBusy = false;
+    function updateTorch() {
+        const button = $('pda-camera-flash');
+        button.disabled = !torchTrack || torchBusy;
+        button.setAttribute('aria-pressed', String(torchOn));
+        button.setAttribute('aria-label', !torchTrack ? 'Flash tidak tersedia' : torchOn ? 'Matikan flash' : 'Nyalakan flash');
+        $('pda-camera-flash-state').textContent = !torchTrack ? 'Tak tersedia' : torchOn ? 'Nyala' : 'Mati';
+    }
+    function detectTorch() {
+        if ($('pda-camera-dialog').hidden) return;
+        const track = $('pda-video').srcObject?.getVideoTracks?.()[0];
+        try { torchTrack = track?.getCapabilities?.().torch && track.applyConstraints ? track : null; }
+        catch { torchTrack = null; }
+        updateTorch();
+    }
     function stopCamera() {
         cameraGeneration++;
         reader?.reset(); reader = null;
         const video = $('pda-video');
         video.srcObject?.getTracks?.().forEach(track => track.stop());
         video.srcObject = null;
+        torchTrack = null; torchOn = false; torchBusy = false; updateTorch();
         $('pda-camera-dialog').hidden = true;
     }
     function closeHeaderPopup(restoreFocus = false) {
@@ -142,13 +177,53 @@ export function init(root) {
         for (const button of root.querySelectorAll('[data-header-popup]')) button.setAttribute('aria-expanded', 'false');
         if (restoreFocus && previous) root.querySelector(`[data-header-popup="${previous}"]`).focus();
     }
+    function positionNotifications() {
+        const panel = $('pd-notifications-popup');
+        if (panel.hidden) return;
+        const button = root.querySelector('[data-header-popup="notifications"]').getBoundingClientRect();
+        const viewport = window.visualViewport;
+        const viewportBottom = (viewport?.offsetTop || 0) + (viewport?.height || window.innerHeight);
+        const nav = root.querySelector('.pd-nav')?.getBoundingClientRect();
+        const bottom = nav && nav.top > button.bottom + 100 ? Math.min(viewportBottom, nav.top) : viewportBottom;
+        const top = button.bottom + 14;
+        panel.style.top = `${top}px`;
+        panel.style.maxHeight = `${Math.max(100, bottom - top - 12)}px`;
+        const rect = panel.getBoundingClientRect();
+        panel.style.setProperty('--pd-notification-arrow', `${Math.max(20, Math.min(rect.width - 20, button.left + button.width / 2 - rect.left - 1))}px`);
+    }
+    window.addEventListener('resize', positionNotifications);
+    window.addEventListener('scroll', positionNotifications, {passive:true});
+    window.visualViewport?.addEventListener('resize', positionNotifications);
+    window.visualViewport?.addEventListener('scroll', positionNotifications);
+    function positionProfile() {
+        const panel = $('pd-profile-popup');
+        if (panel.hidden) return;
+        const trigger = root.querySelector('[data-header-popup="profile"]').getBoundingClientRect();
+        const viewport = window.visualViewport;
+        const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0;
+        const width = viewport?.width || window.innerWidth, height = viewport?.height || window.innerHeight;
+        const panelWidth = Math.min(280, width - 28);
+        const panelLeft = Math.max(left + 14, Math.min(root.getBoundingClientRect().right - 14 - panelWidth, left + width - 14 - panelWidth));
+        const panelTop = trigger.bottom + 14;
+        panel.style.width = `${panelWidth}px`;
+        panel.style.left = `${panelLeft}px`;
+        panel.style.top = `${panelTop}px`;
+        panel.style.setProperty('--pd-profile-available-height', `${Math.max(80, top + height - panelTop - 12)}px`);
+        panel.style.setProperty('--pd-profile-arrow', `${Math.max(16, Math.min(panelWidth - 16, trigger.left + trigger.width / 2 - panelLeft - 1))}px`);
+    }
+    window.addEventListener('resize', positionProfile);
+    window.addEventListener('scroll', positionProfile, {passive:true});
+    window.visualViewport?.addEventListener('resize', positionProfile);
+    window.visualViewport?.addEventListener('scroll', positionProfile);
     function openHeaderPopup(name) {
         if(name==='profile'){$('pd-profile-notice').hidden=true;updateOperator();}
         if (popup === name) { closeHeaderPopup(true); return; }
         closeHeaderPopup(); popup = name;
         root.querySelector(`[data-header-panel="${name}"]`).hidden = false;
         root.querySelector(`[data-header-popup="${name}"]`).setAttribute('aria-expanded', 'true');
-        root.querySelector(`[data-header-panel="${name}"] [data-header-close]`).focus();
+        positionProfile();
+        positionNotifications();
+        root.querySelector(`[data-header-panel="${name}"] [data-header-close]`).focus({preventScroll:true});
     }
     function showPane(name, force = false) {
         if (!force && (editing || onlineFormOpen())) {
@@ -195,7 +270,11 @@ export function init(root) {
         for (const card of $('tasks').children) {
             card.hidden = card.dataset.taskId ? !(filter === 'all' || filter === 'own' && card.dataset.own === 'true' || filter === 'available' && card.dataset.claimed === 'false') : false;
         }
-        root.querySelectorAll('[data-task-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.taskFilter === filter)));
+        root.querySelectorAll('[data-task-filter]').forEach(button => {
+            button.setAttribute('aria-pressed', String(button.dataset.taskFilter === filter));
+            const count = button.querySelector('[data-filter-count]');
+            if (count) count.textContent = displayedTasks.filter(task => button.dataset.taskFilter === 'all' || button.dataset.taskFilter === 'own' && task.own || button.dataset.taskFilter === 'available' && !task.claimed).length;
+        });
     }
     function icon(name) { return $('pd-'+name+'-icon').content.cloneNode(true); }
     function showTaskLocation(code, trigger) {
@@ -271,7 +350,9 @@ export function init(root) {
         const generation = cameraGeneration;
         $('pda-camera-dialog').hidden = false;
         $('pda-camera-title').textContent = input.id === 'putaway-location' ? 'Pindai lokasi tujuan' : input.id === 'barcode' && captureTask?.weighed ? 'Pindai order' : 'Pindai cage';
-        $('pda-camera-status').textContent = 'Arahkan kamera ke QR / barcode.';
+        $('pda-camera-heading').textContent = $('pda-camera-title').textContent;
+        $('pda-camera-status').hidden = true;
+        $('pda-camera-close').focus();
         reader = new BrowserMultiFormatReader();
         try {
             await reader.decodeFromVideoDevice(undefined, $('pda-video'), result => {
@@ -279,13 +360,43 @@ export function init(root) {
                 scanInput.value = result.getText(); stopCamera(); scanComplete();
             });
             if (generation !== cameraGeneration) $('pda-video').srcObject?.getTracks?.().forEach(track => track.stop());
-        } catch { if (generation === cameraGeneration) { stopCamera(); notify('Kamera tidak tersedia. Izinkan akses kamera, gunakan scanner perangkat atau ketik kode cage.'); } }
+            else detectTorch();
+        } catch {
+            if (generation === cameraGeneration) {
+                reader?.reset(); reader = null;
+                torchTrack = null; torchOn = false; updateTorch();
+                $('pda-camera-status').textContent = 'Kamera tidak tersedia. Izinkan akses kamera, pilih dari galeri atau ketik kode.';
+                $('pda-camera-status').hidden = false;
+            }
+        }
+    };
+    $('pda-video').addEventListener('loadedmetadata', detectTorch);
+    $('pda-camera-flash').onclick = async () => {
+        if (!torchTrack || torchBusy) return;
+        const track = torchTrack, generation = cameraGeneration, next = !torchOn;
+        torchBusy = true; updateTorch();
+        try {
+            await track.applyConstraints({advanced:[{torch:next}]});
+            if (generation === cameraGeneration && track === torchTrack) torchOn = next;
+        } catch {
+            if (generation === cameraGeneration) {
+                $('pda-camera-status').textContent = 'Flash tidak tersedia pada perangkat ini.';
+                $('pda-camera-status').hidden = false;
+            }
+        } finally {
+            if (generation === cameraGeneration) { torchBusy = false; updateTorch(); }
+        }
     };
     $('pda-camera').onclick = () => openScanner();
     $('pda-camera-close').onclick = stopCamera;
     $('pda-camera-dialog').addEventListener('keydown', event => {
         if (event.key === 'Escape') stopCamera();
-        if (event.key === 'Tab') { event.preventDefault(); $('pda-camera-close').focus(); }
+        if (event.key === 'Tab') {
+            const controls = [...$('pda-camera-dialog').querySelectorAll('button:not([disabled])')];
+            const first = controls[0], last = controls.at(-1);
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
     });
     const openGallery = () => { stopCamera(); $('pda-gallery').click(); };
     $('pda-gallery-open').onclick = () => { scanInput = $('barcode'); scanComplete = () => handlers.scan?.(); openGallery(); };
@@ -306,8 +417,8 @@ export function init(root) {
     return {
         confirmPutawayCancellation,
         setHandlers(value) { handlers = value; },
-        feedback(message, error) {
-            if(message) errorFeedback.show(message, {repeat:!!error, error:!!error});
+        feedback(message, error, options = {}) {
+            if(message) errorFeedback.show(message, {repeat:!!error, error:!!error, retry:options.retry});
             else errorFeedback.clear();
             return true;
         },
@@ -319,10 +430,15 @@ export function init(root) {
         enterCapture(task) {
             captureTask = task; editing = true; partialCapture = false;
             const dock=task.finalization==='dock_exit';
+            $('capture').dataset.loadingCompact=String(dock);
             $('capture-scan-label').textContent=task.weighed?'Barcode / QR order':'Barcode / QR cage';
             $('barcode').placeholder=task.weighed?'Scan nomor order':'Pindai atau ketik kode';
-            $('pda-manual-controls').hidden=false;
-            $('pda-manual-toggle').setAttribute('aria-expanded','true');
+            $('pda-manual-controls').hidden=dock;
+            $('pda-manual-toggle').setAttribute('aria-expanded',String(!dock));
+            $('pda-gallery-open').hidden=dock;
+            const manualLabel=[...$('pda-manual-toggle').childNodes].find(node=>node.nodeType===3&&node.textContent.trim());
+            if(manualLabel)manualLabel.textContent=dock?'Ketik kode':'Ketik kode manual';
+            $('capture-report').lastChild.textContent=dock?'Lapor kendala':'Lapor kendala · Barang belum diambil';
             $('capture-heading').textContent=dock?'Muat & Keluar':'Pengambilan (transaksi lama)';
             $('capture-dock-hint').hidden=!dock;
             $('capture-dock-hint').textContent=Number(task.planned)===Number(task.remaining)?'Scan saat cage dimuat ke truk. Scan penuh langsung mencatat keluar; pilih Ambil sebagian jika jumlahnya berbeda.':'Scan saat dimuat ke truk, lalu isi jumlah aktual dan hasil timbang sisa bila berdus.';
@@ -335,7 +451,14 @@ export function init(root) {
                 $('capture-heading').textContent=task.finalization==='room_prepare'?'Ambil dari kamar':'Pemuatan dock';
             }
             $('capture-quantity-label').textContent = task.unit === 'kg' ? 'Berat aktual keluar (kg)' : 'Jumlah dus aktual';
-            $('capture-title').replaceChildren(taskHeader(task),taskDetails(task));
+            const details=taskDetails(task);
+            if(dock){
+                // Shipping below supplies the order once; retain the separate remaining quantity.
+                details.querySelector('p.pd-task-meta')?.remove();
+                const map=details.querySelector('.pd-task-map-link');
+                if(map){map.textContent='Peta';const symbol=root.querySelector('.pd-nav [data-pane="map"] svg');if(symbol)map.prepend(symbol.cloneNode(true));}
+            }
+            $('capture-title').replaceChildren(taskHeader(task),details);
             if(task.estimated_kg!=null)$('capture-title').append(el('p','Estimasi '+task.estimated_kg+' kg','pd-task-meta'));
             const shipping = el('dl', undefined, 'pd-shipping-context');
             for (const [label, value] of [['No. Order', task.order_no], ['Tujuan pengiriman', task.destination]]) {
@@ -401,8 +524,8 @@ export function init(root) {
                 $('events').append(card);
             }
             if(!events.length) {
-                const empty=el('div',undefined,'pd-queue-empty');empty.append(icon('box'),el('h2','Tidak ada hasil tertunda'),el('p','Anda dapat melanjutkan tugas berikutnya.'));
-                const back=el('button','Lihat tugas','pd-secondary');back.type='button';back.onclick=()=>showPane('tasks');empty.append(back);$('events').append(empty);
+                const empty=el('div',undefined,'pd-queue-empty');empty.append(icon('box'),el('h2','Tidak ada hasil tertunda'));
+                const back=el('button','Lihat tugas','pd-primary');back.type='button';back.onclick=()=>showPane('tasks');empty.append(back);$('events').append(empty);
             }
             $('nav-queue-count').hidden = !events.length; $('nav-queue-count').textContent = events.length;
             const name = snapshot?.user_name || 'Operator'; $('operator').textContent = name;
@@ -410,16 +533,20 @@ export function init(root) {
             $('pd-profile-name').textContent = name;
             $('pd-header-operator').textContent=name;$('pd-header-operator').title=name;
             $('operator-username').textContent='@'+(snapshot?.user_username||'—');
-            $('pd-profile-username').textContent = snapshot?.user_username || '—';
+            $('pd-profile-username').textContent = '@'+(snapshot?.user_username || '—');
+            const initials = $('pd-profile-initials'), role = $('pd-profile-role');
+            if (initials) initials.textContent = name.trim().split(/\s+/).slice(0,2).map(part => Array.from(part)[0] || '').join('').toLocaleUpperCase('id-ID');
+            if (role) role.textContent = snapshot?.forklift_zone === 'room' ? 'Forklift Kamar' : snapshot?.forklift_zone === 'dock' ? 'Forklift Dock' : 'Forklift';
             $('pd-profile-device').textContent = $('device').textContent;
 
             $('next-tasks').replaceChildren();
-            for (const task of tasks.filter(task => task.id !== featured?.id).slice(0, 3)) {
+            for (const task of tasks.filter(task => task.id !== featured?.id).slice(0, 5)) {
                 const row=el('button',undefined,'pd-next-row'); row.type='button';
-                const symbol=el('span',undefined,'pd-task-symbol');symbol.append(icon(task.claimed&&!task.own?'lock':'box'));
-                const info=el('span',undefined,'pd-task-info');info.append(el('strong',task.code),el('small','Order '+(task.order_no || 'Belum tersedia')),el('small',`${task.location || '—'} · ${task.planned} ${task.unit||'dus'}`));
-                const tail=el('span',undefined,'pd-task-tail');tail.append(el('em',taskStatus(task).label),icon('arrow'));
-                row.append(symbol,info,tail);row.dataset.startable=String(!task.block_reason&&(task.own||!task.claimed));row.dataset.own=String(task.own);row.onclick=()=>{if(!task.block_reason&&(task.own||!task.claimed))openTask(task.id);else showPane('tasks');};$('next-tasks').append(row);
+                const info=el('span',undefined,'pd-task-info');
+                const meta=el('small');meta.append(el('span',`${task.location || '—'} · ${task.planned} ${task.unit||'dus'}`),el('span',task.order_no || 'Order belum tersedia'));
+                info.append(el('strong',task.code),meta);
+                const status=taskStatus(task),tail=el('span',undefined,'pd-task-tail'),badge=el('em',status.label);badge.dataset.status=status.state;tail.append(badge);
+                row.append(info,tail);row.dataset.startable=String(!task.block_reason&&(task.own||!task.claimed));row.dataset.own=String(task.own);row.onclick=()=>{if(!task.block_reason&&(task.own||!task.claimed))openTask(task.id);else showPane('tasks');};$('next-tasks').append(row);
             }
             if (!$('next-tasks').children.length) $('next-tasks').append(el('p', 'Tidak ada tugas berikutnya.', 'pd-muted'));
             applyFilter();updateActivity();

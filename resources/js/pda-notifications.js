@@ -64,7 +64,7 @@ export function createPdaNotifications(storage = () => globalThis.localStorage) 
                 detail:'Lebih dari ' + snapshot.transit_warning_minutes + ' menit: ' + overdue.map(task => task.code).join(', ') + '. Dahulukan antrean terlama.', pane:'putaway'});
             const blocked = tasks.filter(task => task.block_reason);
             if (blocked.length) messages.push({key:'blocked', type:'action', title:blocked.length + ' tugas terkendala',
-                detail:blocked.map(task => task.code + ': ' + task.block_reason).join(' · '), pane:'tasks'});
+                detail:blocked.map(task => task.code + ': ' + task.block_reason).join(' · '), summary:blockedSummary(blocked), pane:'tasks'});
             const waitingPlacements = putaway.filter(task => task.block_reason || waiting(task));
             if (waitingPlacements.length) messages.push({key:'putaway-blocked', type:'action', title:waitingPlacements.length + ' peletakan terkendala',
                 detail:waitingPlacements.map(task => task.code + ': ' + (task.block_reason || 'Dahulukan peletakan petak belakang.')).join(' · '), pane:'putaway'});
@@ -82,4 +82,24 @@ export function pdaConnectionStatus(activity, failed = 0) {
     if (activity.syncing) return {status:'sending', message:activity.sendingId ? 'Mengirim antrean…' : 'Memperbarui data…'};
     if (failed) return {status:'attention', message:'Kiriman perlu perhatian. Periksa Antrean sinkronisasi.'};
     return activity.connected ? {status:'online', message:'Terhubung ke server'} : {status:'checking', message:'Belum tersambung ke server. Periksa koneksi; antrean tetap tersimpan.'};
+}
+
+// Presentation only: keep task identity, read state and operational warnings intact.
+function blockedSummary(tasks) {
+    const admin = tasks.filter(task => /menunggu penanganan Admin/i.test(task.block_reason)).length;
+    const access = tasks.filter(task => !/menunggu penanganan Admin/i.test(task.block_reason) && /terhalang|tertimbun/i.test(task.block_reason)).length;
+    const other = tasks.length - admin - access;
+    return [access && `${access} terhalang`, admin && `${admin} menunggu Admin`, other && `${other} kendala lain`].filter(Boolean).join(' · ');
+}
+
+export function notificationPresentation(message) {
+    const labels = {pick:'Lihat pengambilan', load:'Lihat pemuatan', putaway:'Lihat peletakan', return:'Lihat pengembalian',
+        transit:'Lihat peletakan', blocked:'Lihat kendala', 'putaway-blocked':'Lihat kendala', queue:'Lihat antrean'};
+    const summary = message.key === 'transit' ? message.detail.split(':')[0].replace('Lebih dari ', 'Di transit lebih dari ')+'.'
+        : message.key === 'blocked' ? message.summary || 'Periksa kendala pada daftar tugas.'
+        : message.key === 'putaway-blocked' ? 'Periksa akses dan urutan peletakan.'
+        : message.type === 'info' ? 'Tersedia untuk dikerjakan.' : message.detail;
+    return {title:message.key === 'transit' ? message.title.replace('terlalu lama di transit', 'menunggu lama') : message.title.replace(/ tersedia$/, ''),
+        summary, action:labels[message.key] || (message.pane === 'putaway' ? 'Lihat peletakan' : 'Lihat pengambilan'),
+        icon:message.key === 'transit' ? 'clock' : message.type === 'action' ? 'alert' : 'box'};
 }

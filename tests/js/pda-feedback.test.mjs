@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPdaErrorFeedback, operationalErrorMessage, vibrateError, watchOnlineFormErrors } from '../../resources/js/pda-feedback.js';
-import { createPdaNotifications, overduePutawayTasks, pdaConnectionStatus } from '../../resources/js/pda-notifications.js';
+import { createPdaNotifications, overduePutawayTasks, pdaConnectionStatus, notificationPresentation } from '../../resources/js/pda-notifications.js';
 
 function fixture() {
     const box={hidden:true}, text={textContent:''}, listeners=new Map();
@@ -36,7 +36,7 @@ test('error toast is dismissible and does not vibrate again for unchanged DOM',(
     f.feedback.destroy();assert.equal(f.listeners.size,0);
 });
 
-test('temporary errors and successes expire, replacing a toast cancels its old timer',()=>{
+test('success expires but errors remain available for acknowledgement',()=>{
     const f=fixture(), scheduled=new Map(); let id=0;
     const timers={setTimeout(fn,ms){scheduled.set(++id,{fn,ms});return id;},clearTimeout(key){scheduled.delete(key);}};
     const feedback=createPdaErrorFeedback(f.root,{vibrate:()=>assert.fail('Success must not vibrate')},timers);
@@ -45,8 +45,8 @@ test('temporary errors and successes expire, replacing a toast cancels its old t
     feedback.show('Sinkronisasi berhasil.',{error:false});assert.equal(scheduled.size,1);
     scheduled.get(id).fn();assert.equal(f.box.hidden,true);
     const errors=createPdaErrorFeedback(f.root,{},timers);
-    errors.show('Barcode salah.');assert.equal(scheduled.get(id).ms,6000);
-    scheduled.get(id).fn();assert.equal(f.box.hidden,true);
+    scheduled.clear();errors.show('Barcode salah.');assert.equal(scheduled.size,0);
+    assert.equal(f.box.hidden,false);errors.clear();assert.equal(f.box.hidden,true);
     feedback.destroy();errors.destroy();f.feedback.destroy();
 });
 
@@ -170,4 +170,47 @@ test('initial online form errors are aggregated once and preserve every distinct
     watchOnlineFormErrors(root,{show:message=>calls.push(message),clear(){}},Observer);
     assert.deepEqual(calls,['Tujuan wajib dipilih. Alasan wajib diisi.']);
     callback();assert.equal(calls.length,1);
+});
+
+
+test('compact notification copy omits long cage lists while retaining original task identity and warnings',()=>{
+    const f=notificationFixture();
+    f.snapshot.putaway_tasks=Array.from({length:200},(_,i)=>f.placement(i+10));
+    const source=JSON.stringify(f.snapshot),messages=f.notifications.messages(f.snapshot,[],f.now);
+    const transit=messages.find(m=>m.key==='transit'), info=messages.find(m=>m.key==='putaway');
+    assert.equal(notificationPresentation(transit).summary,'Di transit lebih dari 30 menit.');
+    assert.equal(notificationPresentation(transit).title,'200 cage menunggu lama');
+    assert.equal(notificationPresentation(info).action,'Lihat peletakan');
+    assert.equal(info.readKeys.length,200);
+    assert.equal(notificationPresentation(info).summary,'Tersedia untuk dikerjakan.');
+    assert.equal(JSON.stringify(f.snapshot),source);
+    f.notifications.read(info.readKeys);
+    assert(f.notifications.messages(f.snapshot,[],f.now).some(m=>m.key==='transit'));
+    f.notifications.lockChanged('pick',{id:99,code:'D-0099'});
+    const lock=f.notifications.messages(f.snapshot,[],f.now).find(m=>m.confirm);
+    assert.match(notificationPresentation(lock).summary,/tidak melepas tugas atau menghapus antrean/);
+});
+
+test('blocked summary accounts for Admin, access and unknown causes without hiding queue errors',()=>{
+    const f=notificationFixture();f.snapshot.tasks=[
+        {id:1,code:'A',block_reason:'Kendala menunggu penanganan Admin.'},
+        {id:2,code:'B',block_reason:'Cage terhalang tumpukan atau petak depan.'},
+        {id:3,code:'C',block_reason:'Stok perlu diperiksa.'},
+    ];
+    const event={event_id:'keep-me',event:{kind:'pick'},error:'Gagal'};
+    const before=JSON.stringify(event),messages=f.notifications.messages(f.snapshot,[event],f.now);
+    assert.equal(notificationPresentation(messages.find(m=>m.key==='blocked')).summary,'1 terhalang · 1 menunggu Admin · 1 kendala lain');
+    const queue=notificationPresentation(messages.find(m=>m.key==='queue'));
+    assert.match(queue.summary,/Sinkronisasi gagal/);assert.match(queue.summary,/tetap tersimpan/);
+    assert.equal(queue.action,'Lihat antrean');assert.equal(JSON.stringify(event),before);
+});
+
+test('retry only runs on explicit action and is discarded when dismissed or replaced',()=>{
+ const nodes={};
+ for(const id of ['pda-error-toast','pda-error-text','pda-error-dismiss','pda-feedback-title','pda-feedback-label','pda-feedback-action','pda-feedback-later'])nodes['#'+id]={hidden:true,textContent:'',listeners:{},setAttribute(){},addEventListener(n,fn){this.listeners[n]=fn;},removeEventListener(n){delete this.listeners[n];}};
+ const f=createPdaErrorFeedback({querySelector:s=>nodes[s]},{}),action=nodes['#pda-feedback-action'],later=nodes['#pda-feedback-later'];let calls=0;
+ f.show('Server belum merespons.',{retry:()=>calls++});assert.equal(action.textContent,'Coba lagi');assert.equal(later.hidden,false);later.listeners.click();assert.equal(calls,0);
+ f.show('Server belum merespons.',{retry:()=>calls++});action.listeners.click();action.listeners.click();assert.equal(calls,1);
+ f.show('Server belum merespons.',{retry:()=>calls++});f.show('Barcode cage salah.');assert.equal(action.textContent,'Mengerti');assert.equal(later.hidden,true);action.listeners.click();assert.equal(calls,1);
+ f.destroy();
 });

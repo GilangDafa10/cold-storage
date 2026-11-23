@@ -1,3 +1,5 @@
+import { dismissOnBackdrop } from './pda-confirm.js';
+
 // Device feedback is optional; inability to vibrate never changes a warehouse operation.
 export function vibrateError(device = globalThis.navigator) {
     try { return typeof device?.vibrate === 'function' && device.vibrate([100, 60, 100]); }
@@ -21,23 +23,50 @@ export function createPdaErrorFeedback(root, device = globalThis.navigator, time
     const box = root.querySelector('#pda-error-toast');
     const text = root.querySelector('#pda-error-text');
     const close = root.querySelector('#pda-error-dismiss');
-    let timer = null;
-    const clear = () => { timers.clearTimeout(timer); timer = null; box.hidden = true; text.textContent = ''; };
+    const title = root.querySelector('#pda-feedback-title');
+    const label = root.querySelector('#pda-feedback-label');
+    const action = root.querySelector('#pda-feedback-action');
+    const later = root.querySelector('#pda-feedback-later');
+    let timer = null, retryAction = null;
+    const clear = () => {
+        timers.clearTimeout(timer); timer = null; retryAction = null;
+        box.close?.(); box.hidden = true; text.textContent = '';
+    };
+    const onClose = () => { if (!box.open) clear(); };
+    const act = () => { const retry = retryAction; clear(); retry?.(); };
     close.addEventListener('click', clear);
+    action?.addEventListener('click', act);
+    later?.addEventListener('click', clear);
+    box.addEventListener?.('close', onClose);
+    if (box.showModal) dismissOnBackdrop(box);
     return {
-        show(message, {repeat = false, error = true} = {}) {
+        show(message, {repeat = false, error = true, retry = null} = {}) {
             message = error ? operationalErrorMessage(message) : message;
             timers.clearTimeout(timer);
             if (error && (repeat || box.hidden || text.textContent !== message)) vibrateError(device);
-            box.setAttribute?.('data-status', error ? 'error' : 'success');
-            box.setAttribute?.('role', error ? 'alert' : 'status');
-            box.setAttribute?.('aria-live', error ? 'assertive' : 'polite');
-            text.textContent = message; box.hidden = false;
-            timer = timers.setTimeout(clear, error ? 6000 : 4000);
-            timer?.unref?.();
+            box.setAttribute?.('data-tone', error ? 'error' : 'success');
+            text.setAttribute?.('aria-live', error ? 'assertive' : 'polite');
+            const synced = !error && message.startsWith('Sinkronisasi selesai.');
+            if (title) title.textContent = error ? (retry ? 'Gagal sinkronisasi' : 'Perlu diperiksa') : (synced ? 'Sinkronisasi selesai' : 'Berhasil');
+            if (label) label.textContent = error ? (retry ? 'Belum terkirim' : 'Perlu perhatian') : 'Berhasil';
+            retryAction = error && typeof retry === 'function' ? retry : null;
+            if (later) later.hidden = !retryAction;
+            if (action) action.textContent = retryAction ? 'Coba lagi' : error ? 'Mengerti' : 'Oke, lanjutkan';
+            text.textContent = synced ? message.replace(/^Sinkronisasi selesai\.\s*/, '') : message;
+            box.hidden = false;
+            if (box.showModal && !box.open) box.showModal();
+            // Keep messages available to read; successful transient feedback still expires.
+            if (!error) {
+                timer = timers.setTimeout(clear, 4000);
+                timer?.unref?.();
+            }
         },
         clear,
-        destroy() { clear(); close.removeEventListener('click', clear); },
+        destroy() {
+            clear(); close.removeEventListener('click', clear);
+            action?.removeEventListener('click', act); later?.removeEventListener('click', clear);
+            box.removeEventListener?.('close', onClose);
+        },
     };
 }
 

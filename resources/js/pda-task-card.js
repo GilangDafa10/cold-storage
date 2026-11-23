@@ -33,8 +33,25 @@ export function taskHeader(task) {
 }
 
 /** Shared information order for picking and placement, including older cached tasks. */
-export function taskDetails(task, {putaway = false} = {}) {
+export function taskDetails(task, {putaway = false, compact = false} = {}) {
     const details = node('div', null, 'pd-task-details');
+    if (compact && !putaway) {
+        details.append(node('p', 'Order '+(task.order_no || 'Belum tersedia'), 'pd-task-order'));
+        const row = node('div', null, 'pd-pick-position');
+        const location = node(task.location ? 'button' : 'span', null, 'pd-pick-location');
+        if (task.location) {
+            location.type = 'button';
+            location.dataset.taskMapLocation = task.location;
+            location.setAttribute('aria-label', 'Lihat lokasi '+task.location+' di peta');
+        }
+        location.append(locationCodeNode(task.location || 'Belum tersedia'));
+        if (task.level != null) location.append(node('span', 'L'+task.level, 'pd-task-level'));
+        row.append(location, node('strong', task.planned+' '+(task.unit || 'dus'), 'pd-task-quantity'));
+        details.append(row, node('p', task.customer || 'Customer belum tersedia', 'pd-task-customer'));
+        const meta = 'SKU '+(task.sku || '—')+(task.remaining != null ? ' · Sisa '+task.remaining+' '+(task.unit || 'dus') : '');
+        details.append(node('p', meta, 'pd-task-meta'));
+        return details;
+    }
     const location = node('div', null, 'pd-task-location');
     location.append(node('small', putaway ? (task.returning ? 'Tujuan pengembalian sisa' : 'Lokasi tujuan') : 'Lokasi asal'));
     const code = node('strong');
@@ -60,6 +77,11 @@ export function updateTaskAction(button, hint, task, state) {
     button.disabled = !!reason;
     hint.textContent = reason;
     hint.hidden = !reason;
+    if (button.dataset.compactPick === 'true') {
+        button.hidden = !!task.block_reason || !!(task.claimed && !task.own);
+        // The holder is already named in the status; retain actionable block reasons.
+        hint.hidden = !reason || !!(!task.block_reason && task.claimed && !task.own);
+    }
     if (hint.id) {
         if (reason) button.setAttribute('aria-describedby', hint.id);
         else button.removeAttribute('aria-describedby');

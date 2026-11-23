@@ -170,7 +170,7 @@ async function start(root) {
     });
     let snapshot=await get(db,'meta','snapshot'), clock=null, csrf=null, busy=false, selected=null, reportSelected=null, ready=false, connected=false, syncing=false, sendingId=null, sessionExpired=false, deviceConflict=false;
     $('device').textContent='PDA '+device.slice(0,8);
-    function notice(message,error=false) {if(error)message=operationalErrorMessage(message);$('notice').textContent=ui?.feedback(message,error)?'':message;$('notice').className=ui ? 'pd-notice'+(error?' error':'') : error?'error':'';}
+    function notice(message,error=false,options={}) {if(error)message=operationalErrorMessage(message);$('notice').textContent=ui?.feedback(message,error,options)?'':message;$('notice').className=ui ? 'pd-notice'+(error?' error':'') : error?'error':'';}
     function state() {
         let now;
         try { now = clock?.now().getTime(); } catch {}
@@ -204,7 +204,7 @@ async function start(root) {
     function action(text,handler,disabled=false) {const b=node('button',text);b.disabled=disabled;b.onclick=()=>run(handler);return b;}
     async function run(fn) {
         if(busy)return;busy=true;state();
-        try{await fn();}catch(error){notice(operationalErrorMessage(error),true);}finally{busy=false;await render();state();}
+        try{await fn();}catch(error){notice(operationalErrorMessage(error),true,error?.pdaSyncFailure?{retry:()=>run(sync)}:{});}finally{busy=false;await render();state();}
     }
     async function refresh() {
         const before=performance.now(), fresh=await api('snapshot');
@@ -235,6 +235,10 @@ async function start(root) {
                 }
             }
             await refresh();notice(ui&&!hadEvents?'':'Sinkronisasi selesai. Semua kiriman telah dikonfirmasi server.');
+        } catch(error) {
+            // Only failed synchronization offers retry; validation errors never replay an action.
+            if (error && typeof error === 'object') error.pdaSyncFailure = true;
+            throw error;
         } finally {syncing=false;sendingId=null;state();}
     }
     async function openTask(id) {
@@ -322,16 +326,20 @@ async function start(root) {
         $('operator').textContent=snapshot?'Operator: '+(snapshot.user_name||snapshot.user_id):'Belum login';
         $('switch-operator').hidden=!snapshot?.can_switch;
         $('tasks').replaceChildren();$('events').replaceChildren();
-        $('saved-at').textContent=snapshot?'Terakhir diperbarui: '+new Date(snapshot.server_time).toLocaleString('id-ID',{timeZone:snapshot.timezone}):'Belum ada data tersimpan. Hubungkan untuk memperbarui.';
+        const savedAt = snapshot ? new Date(snapshot.server_time) : null;
+        const savedFull = savedAt?.toLocaleString('id-ID', {timeZone:snapshot.timezone});
+        const today = savedAt && savedAt.toLocaleDateString('id-ID', {timeZone:snapshot.timezone}) === new Date().toLocaleDateString('id-ID', {timeZone:snapshot.timezone});
+        $('saved-at').textContent = savedAt ? (ui ? 'Diperbarui '+(today ? savedAt.toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',timeZone:snapshot.timezone}) : savedFull) : 'Terakhir diperbarui: '+savedFull) : 'Belum ada data tersimpan.';
+        $('saved-at').title = savedFull || 'Hubungkan untuk memperbarui.';
         for(let task of tasks) {
             const position=node('p',task.sku+' · ');position.append(locationCodeNode(task.location||'Tanpa lokasi'),document.createTextNode(' · Level '+(task.level??'—')));
             if(ui) {
-                const card=node('article','','pd-task');card.dataset.taskId=task.id;card.dataset.own=String(task.own);card.dataset.claimed=String(task.claimed);
-                card.append(taskHeader(task),taskDetails(task));
+                const card=node('article','','pd-task pd-pick-card');card.dataset.taskId=task.id;card.dataset.own=String(task.own);card.dataset.claimed=String(task.claimed);
+                card.append(taskHeader(task),taskDetails(task,{compact:true}));
                 if(task.estimated_kg!==null&&task.estimated_kg!==undefined)card.append(node('p','Estimasi '+task.estimated_kg+' kg · timbang ulang sisa jika ambil sebagian.','pd-muted'));
                 for(const step of task.relocations||[])card.append(node('p','Pindahkan '+step.code+(step.to?' ke petak '+step.to:' ke petak kosong')+', lalu ambil '+task.code+'.','pd-info'));
                 const start=action(task.own?'Lanjutkan':task.claimed?'Sedang dikerjakan':(task.zoned?'Pindai untuk mulai':'Siapkan & mulai'),()=>openTask(task.id));
-                start.dataset.taskStart='';
+                start.dataset.taskStart='';start.dataset.compactPick='true';
                 const hint=node('p','','pd-task-reason');hint.id='pick-task-reason-'+task.id;hint.dataset.taskReason='';
                 updateTaskAction(start,hint,task,{ready,clock,busy,connected});
                 card.append(start,hint);

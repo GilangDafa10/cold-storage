@@ -25,7 +25,7 @@ test('block and rack labels use saved geometry; old snapshots never infer coordi
 
 function mapFixture() {
  class Element {
-  constructor(tag='div'){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.value='';this.hidden=false;this._text='';this.content={cloneNode:()=>new Element('svg')};}
+  constructor(tag='div'){this.tagName=tag;this.children=[];this.dataset={};this.attributes={};this.value='';this.hidden=false;this._text='';this.content={cloneNode:()=>new Element('svg')};this.classList={toggle(){}};this.style={setProperty(){}};this.clientWidth=0;this.scrollLeft=0;this.scrollTop=0;}
   set textContent(value){this._text=String(value??'');this.children=[];}
   get textContent(){return this._text+this.children.map(child=>child.textContent).join('');}
   append(...children){this.children.push(...children);}
@@ -45,27 +45,28 @@ function mapFixture() {
  return {map,$:id=>root.querySelector('#'+id),dispose(){if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;}};
 }
 
-test('map separates new blocks, legacy and rack, filters lanes and focuses a task on the right page',()=>{
+test('compact map keeps every cell, applies area choices and focuses a task beyond the old page limit',()=>{
  const f=mapFixture();
  try{
-  const block=Array.from({length:12},(_,index)=>loc('1','A',index+1,'1-A'+String(index+1).padStart(2,'0'),{block:'A',lane:Math.floor(index/2)+1,depth:index%2+1,legacy_code:index===11?'1-A12-OLD':null}));
-  const legacy=loc('1','02',1,'1-02-01');
+  const block=Array.from({length:84},(_,index)=>loc('1','A',index+1,'1-A'+String(index+1).padStart(2,'0'),{block:'A',lane:index%14+1,depth:Math.floor(index/14)+1,legacy_code:index===83?'OLD-ALIAS':null}));
+  const legacy=loc('2','02',1,'2-02-01');
   const rack=loc('3',null,1,'3-A01-1',{rack_code:'A',rack_column:1,rack_level:1});
   f.map.render([...block,legacy,rack]);
-  assert.equal(f.$('pd-map-layout').value,'block');assert.equal(f.$('pd-map-group-label').textContent,'Blok');
-  assert.equal(f.$('map').children.length,8);assert.doesNotMatch(f.$('map').textContent,/1-02-01/);
-  f.$('pd-map-lane').value='2';f.$('pd-map-lane').onchange();
-  assert.equal(f.$('map').children.length,2);assert.match(f.$('map').textContent,/1-A03.*1-A04/);
-  assert.equal(f.map.focusLocation('1-A12-OLD'),true);
-  assert.equal(f.$('pd-map-lane').value,'');assert.match(f.$('pd-map-page-label').textContent,/9–12/);
-  const tile=f.$('map').children.find(child=>child.dataset.mapCode==='1-A12');
-  assert.equal(tile.attributes['aria-pressed'],'true');
-  assert.equal(f.map.focusLocation(legacy.code),true);assert.equal(f.$('pd-map-layout').value,'legacy');
-  assert.equal(f.$('pd-map-group-label').textContent,'Baris');assert.match(f.$('map').textContent,/Kolom 1/);
-  assert.equal(f.map.focusLocation(rack.code),true);assert.equal(f.$('room').value,'3');assert.equal(f.$('pd-map-layout').value,'rack');
+  const cells=()=>f.$('map').querySelectorAll('[data-map-code]');
+  assert.equal(cells().length,84);assert.equal(f.$('pd-map-count').textContent,'84 petak');
+  assert.equal(f.$('pd-map-dimensions').textContent,'14 lajur · 6 kedalaman');
+  f.$('pd-map-area').onclick();
+  f.$('pd-map-lane').value='14';f.$('pd-map-area-apply').onclick();
+  assert.equal(cells().length,6);assert(cells().every(cell=>block.find(loc=>loc.code===cell.dataset.mapCode).lane===14));
+  assert.equal(f.map.focusLocation('OLD-ALIAS'),true);assert.equal(cells().length,84);
+  assert.equal(cells().find(cell=>cell.dataset.mapCode==='1-A84').attributes['aria-pressed'],'true');
+  assert.equal(f.map.focusLocation(legacy.code),true);assert.match(f.$('pd-map-context').textContent,/Kamar 2 · Baris 2/);
+  assert.equal(f.map.focusLocation(rack.code),true);assert.equal(f.$('room').value,'3');assert.match(f.$('pd-map-context').textContent,/Rak A/);
   assert.equal(f.map.focusLocation('MISSING'),false);assert.equal(f.$('room').value,'3');
+  f.map.render([]);assert.match(f.$('map').textContent,/Tidak ada lokasi/);
  }finally{f.dispose();}
 });
+
 
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
