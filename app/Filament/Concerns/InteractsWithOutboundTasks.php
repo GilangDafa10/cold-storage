@@ -128,8 +128,9 @@ trait InteractsWithOutboundTasks
             ->form(function (array $arguments) {
                 $pick = $this->actionPick($arguments);
 
-                return [Forms\Components\TextInput::make('identifier')->label($pick->admin_weighed_at ? 'Scan / ketik nomor order' : 'Scan cage')
-                    ->helperText($pick->admin_weighed_at ? $pick->outboundOrder->no.' · barang keluar tanpa cage.' : 'Pindai saat cage utuh dimuat ke truk.')
+                return [Forms\Components\TextInput::make('identifier')->label($pick->admin_weighed_at ? 'Nomor order' : 'Scan cage')
+                    ->default($pick->admin_weighed_at ? $pick->outboundOrder->no : null)
+                    ->helperText($pick->admin_weighed_at ? 'Konfirmasi setelah barang pesanan ini dimuat ke truk.' : 'Pindai saat cage utuh dimuat ke truk.')
                     ->required()->autofocus()];
             })->action(function (array $arguments, array $data, Action $action) {
                 $this->performAdminDock($action, fn () => app(AdminDockService::class)->load($this->actionPick($arguments), $data['identifier'], auth()->user()));

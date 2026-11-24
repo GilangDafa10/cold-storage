@@ -68,11 +68,14 @@ class OutboundData extends Page implements HasTable
 
                 return $records[$rowId];
             }), OutboundOrderResource::class)
-            ->beforeFormFilled(function (OutboundOrder $record): void {
+            ->mutateRecordDataUsing(function (array $data, OutboundOrder $record): array {
+                // Reset the order on every open, even when the previous drawer hid its edit form.
                 $this->orderId = $record->id;
                 $this->showOrderTasks = false;
                 $this->lastLabel = null;
                 unset($this->currentOrder);
+
+                return $data;
             })
             ->form(function (Form $form): Form {
                 $form = OutboundOrderResource::form($form, drawer: true);

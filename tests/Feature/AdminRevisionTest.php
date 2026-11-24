@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\InboundWork;
+use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\ScanPutaway;
 use App\Models\ActivityLog;
@@ -11,7 +12,9 @@ use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\Location;
+use App\Models\OutboundOrder;
 use App\Models\PalletType;
+use App\Models\Pick;
 use App\Models\Setting;
 use App\Models\Product;
 use App\Models\StockMovement;
@@ -20,6 +23,7 @@ use App\Services\AdminDockService;
 use App\Services\FifoService;
 use App\Services\FloorLocationService;
 use App\Services\InboundIntakeService;
+use App\Services\OperationalDataQuery;
 use App\Services\OutboundDispatchService;
 use App\Services\PdaPickService;
 use App\Services\PendingGateOutService;
@@ -184,9 +188,46 @@ class AdminRevisionTest extends TestCase
         $page->mountAction('weighPartial', ['pick' => $pick->id])->assertSee('Rentang: lebih dari 20.00 kg');
         $page->setActionData(['barcode' => $cage->barcode, 'cartons' => 8, 'gross_remaining' => 340])
             ->callMountedAction()->assertHasNoActionErrors();
-        $page->mountAction('confirmLoading', ['pick' => $pick->id])->setActionData(['identifier' => $cage->barcode])
+        $page->mountAction('confirmLoading', ['pick' => $pick->id])->assertActionDataSet(['identifier' => $order->no])
+            ->setActionData(['identifier' => $cage->barcode])
             ->callMountedAction()->assertHasActionErrors(['identifier']);
-        $page->setActionData(['identifier' => $order->no])->callMountedAction()->assertHasNoActionErrors();
+        $this->assertNull($pick->fresh()->gateout_at);
+        $page->unmountAction()->mountAction('confirmLoading', ['pick' => $pick->id])
+            ->assertActionDataSet(['identifier' => $order->no])->callMountedAction()->assertHasNoActionErrors();
+        $this->assertNotNull($pick->fresh()->gateout_at);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_partial_loading_uses_the_order_currently_open_in_the_data_drawer(): void
+    {
+        $dock = app(AdminDockService::class);
+        $page = Livewire::test(OutboundData::class);
+        [$firstCage, $firstOrder, $firstPick] = $this->task();
+        $dock->weigh($firstPick, 8, 340, $firstCage->barcode, null, $this->admin);
+        [$secondCage, $secondOrder, $secondPick] = $this->task();
+        $dock->weigh($secondPick, 8, 340, $secondCage->barcode, null, $this->admin);
+        $openConfirmation = function (OutboundOrder $order, Pick $pick) use ($page): void {
+            $row = OperationalDataQuery::outbound()->where('pick_id', $pick->id)->sole();
+            $page->mountAction('editDataOrder', ['row' => $row->id])->assertSet('orderId', $order->id)->call('toggleOutboundTasks')
+                ->call('mountAction', 'confirmLoading', ['pick' => $pick->id])
+                ->assertActionDataSet(['identifier' => $order->no]);
+        };
+        $openConfirmation($firstOrder, $firstPick);
+        $page->unmountAction()->unmountAction();
+        $openConfirmation($secondOrder, $secondPick);
+        $page->callMountedAction()->assertHasNoActionErrors();
+        $this->assertNull($firstPick->fresh()->gateout_at);
+        $this->assertNotNull($secondPick->fresh()->gateout_at);
+    }
+
+    public function test_full_cage_loading_keeps_the_scanner_empty_and_requires_the_cage_barcode(): void
+    {
+        [$cage, $order, $pick] = $this->task(40);
+        $page = Livewire::withQueryParams(['order' => $order->id])->test(OutboundWork::class)
+            ->mountAction('confirmLoading', ['pick' => $pick->id])->assertActionDataSet(['identifier' => null]);
+        $page->callMountedAction()->assertHasActionErrors(['identifier' => 'required']);
+        $this->assertNull($pick->fresh()->gateout_at);
+        $page->setActionData(['identifier' => $cage->barcode])->callMountedAction()->assertHasNoActionErrors();
         $this->assertNotNull($pick->fresh()->gateout_at);
     }
 

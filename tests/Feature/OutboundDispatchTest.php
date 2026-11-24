@@ -25,6 +25,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class OutboundDispatchTest extends TestCase
@@ -177,7 +178,9 @@ class OutboundDispatchTest extends TestCase
         $this->assertSame(1, $order->picks()->count());
     }
 
-    public function test_process_drawer_cannot_open_a_task_from_another_order(): void
+    #[TestWith(['weighPartial'])]
+    #[TestWith(['confirmLoading'])]
+    public function test_process_drawer_cannot_open_a_task_from_another_order(string $action): void
     {
         $service = app(OutboundDispatchService::class);
         $order = $service->save(null, $this->data(5), $this->admin, (string) Str::uuid());
@@ -186,7 +189,7 @@ class OutboundDispatchTest extends TestCase
         $page = Livewire::test(OutboundData::class)->mountAction('editDataOrder', ['row' => $row->id])
             ->call('toggleOutboundTasks');
         try {
-            $page->call('mountAction', 'weighPartial', ['pick' => $other->picks()->sole()->id]);
+            $page->call('mountAction', $action, ['pick' => $other->picks()->sole()->id]);
             $this->fail('Task from another order was accepted');
         } catch (ModelNotFoundException $exception) {
             $this->assertSame(Pick::class, $exception->getModel());
