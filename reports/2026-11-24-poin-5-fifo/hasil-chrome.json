@@ -1,0 +1,138 @@
+{
+  "pengujian": "Chrome menjalankan rilis aktif memakai data stok, pengguna dan sesi SQLite QA terpisah. Tanggal alokasi di simulasi 24 November 2026. Order satu dus dibuat lewat form Outbound.",
+  "rilis": "b0af7d850f3b9b0c71d69f974d36232450ef062f",
+  "manifest_sha256": "0dd848f7dd62a8e77d68a4c3ad3596bbe13d87eefdf6f2bd865988fa912054d7",
+  "sebelum": {
+    "customer": "PT Uji FIFO",
+    "product": "FLT-017",
+    "tanggal_alokasi": "2026-11-24",
+    "tertutup_sejak": "2026-10-24",
+    "hari_tertimbun": 31,
+    "lajur": "5-A01",
+    "pengaturan_tersedia": false,
+    "tugas_pda": "P00225\nTersedia\n\nOrder OUT-261124-0001\n\n5-A01\nL2\n1 dus\n\nPT Uji FIFO\n\nSKU FLT-017 · Sisa 10 dus\n\nPindai untuk mulai\n\nTunggu proses yang sedang berjalan selesai.\n\nLapor Kendala",
+    "urutan": [],
+    "galat_js": [],
+    "sha": "fd236278b74ea5e02d634c184803371ff47fdcf8",
+    "sha256_manifest": "0dd848f7dd62a8e77d68a4c3ad3596bbe13d87eefdf6f2bd865988fa912054d7",
+    "alokasi": [
+      {
+        "cage": "P00225",
+        "jumlah_dus": 1,
+        "alasan": "Kelompok tertua; cage paling atas di lokasi 5-A01."
+      }
+    ],
+    "stok": [
+      [
+        "P00211",
+        "STORED",
+        "5-A01",
+        1,
+        10,
+        "2026-10-23 23:59:50"
+      ],
+      [
+        "P00225",
+        "STORED",
+        "5-A01",
+        2,
+        10,
+        "2026-10-24 23:59:50"
+      ]
+    ]
+  },
+  "tepat_30_hari": {
+    "customer": "PT Uji FIFO",
+    "product": "FLT-017",
+    "tanggal_alokasi": "2026-11-24",
+    "tertutup_sejak": "2026-10-25",
+    "hari_tertimbun": 30,
+    "lajur": "5-A01",
+    "pengaturan_tersedia": true,
+    "nilai_awal": "30",
+    "tugas_pda": "P00225\nTersedia\n\nOrder OUT-261124-0001\n\n5-A01\nL2\n1 dus\n\nPT Uji FIFO\n\nSKU FLT-017 · Sisa 10 dus\n\nPindai untuk mulai\n\nTunggu proses yang sedang berjalan selesai.\n\nLapor Kendala",
+    "urutan": [],
+    "galat_js": [],
+    "sha": "b0af7d850f3b9b0c71d69f974d36232450ef062f",
+    "sha256_manifest": "0dd848f7dd62a8e77d68a4c3ad3596bbe13d87eefdf6f2bd865988fa912054d7",
+    "alokasi": [
+      {
+        "cage": "P00225",
+        "jumlah_dus": 1,
+        "alasan": "Kelompok tertua; cage paling atas di lokasi 5-A01."
+      }
+    ],
+    "stok": [
+      [
+        "P00211",
+        "STORED",
+        "5-A01",
+        1,
+        10,
+        "2026-10-24 23:59:50"
+      ],
+      [
+        "P00225",
+        "STORED",
+        "5-A01",
+        2,
+        10,
+        "2026-10-25 23:59:50"
+      ]
+    ]
+  },
+  "hari_ke_31": {
+    "customer": "PT Uji FIFO",
+    "product": "FLT-017",
+    "tanggal_alokasi": "2026-11-24",
+    "tertutup_sejak": "2026-10-24",
+    "hari_tertimbun": 31,
+    "lajur": "5-A01",
+    "pengaturan_tersedia": true,
+    "nilai_awal": "30",
+    "simpan_dan_muat_ulang": [
+      40,
+      30
+    ],
+    "tugas_pda": "P00211\nTerkendala\n\nOrder OUT-261124-0001\n\n5-A01\nL1\n1 dus\n\nPT Uji FIFO\n\nSKU FLT-017 · Sisa 10 dus\n\nUrutan pengambilan\nPindahkan P00225 ke petak 5-A03.\nAmbil P00211.\n\nCage terhalang tumpukan atau petak depan. Kosongkan jalur dan pindahkan cage penghalang melalui Pindah Lokasi.\n\nLapor Kendala",
+    "urutan": [
+      "Pindahkan P00225 ke petak 5-A03.",
+      "Ambil P00211."
+    ],
+    "setelah_bongkar": {
+      "penghalang_dipindah": "P00225",
+      "tujuan_bongkar": "5-A03",
+      "scan_cage": "P00211",
+      "tahap": "diambil dari kamar",
+      "http_scan": 200
+    },
+    "galat_js": [],
+    "sha": "b0af7d850f3b9b0c71d69f974d36232450ef062f",
+    "sha256_manifest": "0dd848f7dd62a8e77d68a4c3ad3596bbe13d87eefdf6f2bd865988fa912054d7",
+    "alokasi": [
+      {
+        "cage": "P00211",
+        "jumlah_dus": 1,
+        "alasan": "Pengaman FIFO: cage tertimbun 31 hari. Dahulukan cage ini dan bongkar penghalangnya."
+      }
+    ],
+    "stok": [
+      [
+        "P00211",
+        "STORED",
+        null,
+        null,
+        10,
+        "2026-10-23 23:59:50"
+      ],
+      [
+        "P00225",
+        "STORED",
+        "5-A03",
+        1,
+        10,
+        "2026-11-24 23:59:50"
+      ]
+    ]
+  }
+}

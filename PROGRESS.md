@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 5 · Batas umur tertimbun, 25 November 2026
+
+- Supervisor dapat mengatur batas umur tertimbun pada tab Operasional. Nilai awalnya 30 hari, dihitung sejak cage tertutup di tumpukan saat ini.
+- Pada simulasi baca-saja di petak produksi 1-E01, pengaman mulai berlaku pada hari ke-31. Dalam pengujian alur Outbound, cage tertua tetap terpilih sesudah bongkar dan hitung ulang order. [Laporan dan screenshot](reports/2026-11-24-poin-5-fifo/laporan.md)
+
 ## Poin 3 · Urutan lajur, 24 November 2026
 
 - Rilis `7df80e1` memeriksa ruang belakang sebelum menerima peletakan atau perpindahan ke depan. Pengambilan belakang menunggu petak depan kosong secara fisik. Chrome memverifikasi urutan ini pada pasangan QA 5-A01 dan 5-A02. Master produksi belum memuat pasangan depan–belakang lengkap. [Hasil uji dan screenshot](reports/2026-11-24-poin-3-urutan-lajur/uji-fisik/hasil.md)

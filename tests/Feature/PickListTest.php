@@ -143,13 +143,13 @@ class PickListTest extends TestCase
     {
         $old = Cage::firstOrFail();
         $old->update([
-            'tgl_masuk' => '2026-10-05',
-            'placed_at' => '2026-10-05 08:00:00',
+            'tgl_masuk' => today()->subDays(10),
+            'placed_at' => today()->subDays(10)->setTime(8, 0),
         ]);
         $this->makeCage([
             'cage_id' => 'CG-BLOCKER',
-            'tgl_masuk' => '2026-10-13',
-            'placed_at' => '2026-10-13 08:00:00',
+            'tgl_masuk' => today()->subDays(2),
+            'placed_at' => today()->subDays(2)->setTime(8, 0),
             'location_id' => $old->location_id,
         ]);
 
