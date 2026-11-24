@@ -29,7 +29,7 @@ class PricingTypeRenameMigrationTest extends TestCase
         $this->assertNull(PricingType::where('nama', 'Storage - Pallet')->value('minimum_hari'));
         // Billing C6: 4 tipe Transaction bawaan ikut terseed.
         $this->assertSame(
-            ['Inbound - Pallet' => 'inbound', 'Outbound - Pallet' => 'outbound', 'Plug In - Hour' => 'plug_in', 'Overtime - Hour' => 'overtime'],
+            ['Inbound - Pallet' => 'inbound', 'Outbound - Pallet' => 'outbound', 'Plug In - Hour' => 'plug_in', 'Overtime - Hour' => 'overtime', 'BM-KG' => 'handling'],
             PricingType::where('billing_basis', 'transaction')->orderBy('id')->pluck('trigger', 'nama')->all(),
         );
     }

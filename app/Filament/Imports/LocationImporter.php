@@ -127,23 +127,7 @@ class LocationImporter extends Importer
         if (filled($this->data['block'] ?? null) || filled($this->data['rack_code'] ?? null)) {
             return new Location(['kode' => $kode]);
         }
-        if (isset($this->data['baris']) && ctype_digit((string) $this->data['baris'])) {
-            $this->data['baris'] = (int) $this->data['baris'];
-        }
-        validator($this->data, [
-            'chamber' => ['required', 'regex:'.Location::ROOM_NUMBER_PATTERN, 'max:50'],
-            'baris' => 'required|integer|min:1|max:99',
-            'kolom' => 'required|integer|min:1|max:99',
-        ])->validate();
-        $canonical = Location::composeKode($this->data['chamber'], $this->data['baris'], $this->data['kolom']);
-        if (filled($kode) && $kode !== $canonical) {
-            throw ValidationException::withMessages(['kode' => 'Kode harus sesuai nomor kamar–baris–kolom, contoh 4-03-05.']);
-        }
-        $this->data['kode'] = $canonical;
-        $this->data['chamber'] = strtoupper($this->data['chamber']);
-        $this->data['baris'] = sprintf('%02d', (int) $this->data['baris']);
-
-        return new Location(['kode' => $canonical]);
+        throw ValidationException::withMessages(['kode' => 'Lokasi baru wajib memakai blok, lajur, dan kedalaman untuk lantai, atau kode rak, kolom, dan level untuk rak.']);
     }
 
     protected function beforeSave(): void

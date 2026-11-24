@@ -7,6 +7,7 @@ use App\Models\Pick;
 use App\Models\User;
 use App\UserRole;
 use Closure;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,6 +16,75 @@ use Illuminate\Validation\ValidationException;
 class PdaDeviceService
 {
     public const COOKIE = 'kent_pda_device';
+
+    public function idleMinutes(): int
+    {
+        return max(1, (int) config('session.pda_lock_idle_minutes', 30));
+    }
+
+    /** Expire under the same user lock used by every authenticated PDA operation. */
+    public function expireInactive(User $user): bool
+    {
+        return DB::transaction(function () use ($user) {
+            $locked = User::lockForUpdate()->findOrFail($user->id);
+            if ($locked->role !== UserRole::FORKLIFT_DRIVER) {
+                return false;
+            }
+            $picks = Pick::where('pda_user_id', $locked->id)->whereNotNull('pda_device_id')->whereNull('gateout_at');
+            $cages = Cage::where('putaway_user_id', $locked->id)->whereNotNull('putaway_claim_token');
+            if (! $locked->pda_device_id && ! (clone $picks)->exists() && ! (clone $cages)->exists()) {
+                return false;
+            }
+            // Legacy claims get a conservative fallback; polling must never extend this deadline.
+            $lastActive = $locked->pda_last_active_at ?? collect([
+                $locked->pda_device_bound_at, $locked->last_activity_at, $locked->created_at,
+                (clone $picks)->max('pda_claimed_at'), (clone $cages)->max('putaway_claimed_at'),
+            ])->filter()->map(fn ($at) => Carbon::parse($at))->sort()->last();
+            if (! $lastActive || $lastActive->gt(now()->subMinutes($this->idleMinutes()))) {
+                return false;
+            }
+            $reason = 'Kunci otomatis dilepas setelah '.$this->idleMinutes().' menit tanpa aktivitas operator. Periksa kondisi fisik sebelum mengambil tugas kembali.';
+            $releasedPicks = [];
+            foreach ((clone $picks)->orderBy('id')->lockForUpdate()->get() as $pick) {
+                // Accepted receipts and their owner/hash remain available for idempotent retries.
+                $pick->update(['pda_device_id' => null, 'pda_user_id' => $pick->pda_event_id ? $pick->pda_user_id : null,
+                    'pda_claim_token' => null, 'pda_claimed_at' => null, 'pda_snapshot_hash' => null, 'pda_release_reason' => $reason]);
+                $releasedPicks[] = $pick->id;
+            }
+            $releasedCages = [];
+            foreach ((clone $cages)->orderBy('id')->lockForUpdate()->get() as $cage) {
+                $cage->update(['putaway_user_id' => null, 'putaway_device_id' => null, 'putaway_claim_token' => null,
+                    'putaway_claimed_at' => null, 'putaway_snapshot_hash' => null]);
+                $releasedCages[] = $cage->id;
+            }
+            $device = $locked->pda_device_id;
+            $locked->forceFill(['pda_device_id' => null, 'pda_device_bound_at' => null, 'pda_last_active_at' => null,
+                'pda_binding_version' => $locked->pda_binding_version + 1])->save();
+            ActivityLogger::record('pda.device_expired', 'users', $locked->id, [
+                'reason' => $reason, 'idle_minutes' => $this->idleMinutes(), 'last_active_at' => $lastActive->toIso8601String(),
+                'device_label' => $device ? substr($device, 0, 8) : null,
+                'released_pick_ids' => $releasedPicks, 'released_cage_ids' => $releasedCages,
+            ], system: true);
+
+            return true;
+        }, 3);
+    }
+
+    public function releaseInactive(): int
+    {
+        $count = 0;
+        User::where('role', UserRole::FORKLIFT_DRIVER)->where(function ($query) {
+            $query->whereNotNull('pda_device_id')
+                ->orWhereIn('id', Pick::select('pda_user_id')->whereNotNull('pda_device_id')->whereNull('gateout_at'))
+                ->orWhereIn('id', Cage::select('putaway_user_id')->whereNotNull('putaway_claim_token'));
+        })->chunkById(100, function ($users) use (&$count) {
+            foreach ($users as $user) {
+                $count += (int) $this->expireInactive($user);
+            }
+        });
+
+        return $count;
+    }
 
     /** Existing offline claims determine the owner when upgrading; never steal them. */
     public function activeDevice(User $user): ?string
@@ -37,36 +107,46 @@ class PdaDeviceService
         if ($user->role !== UserRole::FORKLIFT_DRIVER) {
             return;
         }
+        $this->expireInactive($user);
+        $user->refresh();
         if (($active = $this->activeDevice($user)) && $active !== $device) {
             $this->reject($this->conflictMessage($active));
         }
     }
 
     /** Serialize device binding with PDA operations and device replacement. */
-    public function run(User $user, string $device, Closure $operation): mixed
+    public function run(User $user, string $device, Closure $operation, bool $activity = true): mixed
     {
         if ($user->role !== UserRole::FORKLIFT_DRIVER) {
             return $operation();
         }
 
-        return DB::transaction(function () use ($user, $device, $operation) {
+        // Commit expiry even when the old session is subsequently rejected.
+        $this->expireInactive($user);
+
+        return DB::transaction(function () use ($user, $device, $operation, $activity) {
             $locked = User::lockForUpdate()->findOrFail($user->id);
             abort_unless($locked->is_active && $locked->role === UserRole::FORKLIFT_DRIVER, 403);
             if ((int) session('pda_binding_version', 0) !== $locked->pda_binding_version) {
-                $this->reject('PDA akun ini sudah dilepas atau diganti. Login kembali; antrean tersimpan tetap dipertahankan.');
+                $this->reject('Kunci PDA sudah dilepas karena '.$this->idleMinutes().' menit tidak aktif atau pergantian perangkat. Login kembali; antrean tetap tersimpan. Periksa hasil lama bersama Supervisor sebelum mengambil tugas lagi.');
             }
             $active = $this->activeDevice($locked);
             if ($active && $active !== $device) {
                 $this->reject($this->conflictMessage($active));
             }
             if (! $locked->pda_device_id) {
-                $locked->forceFill(['pda_device_id' => $device, 'pda_device_bound_at' => now()])->save();
+                $locked->forceFill(['pda_device_id' => $device, 'pda_device_bound_at' => now(), 'pda_last_active_at' => now()])->save();
                 ActivityLogger::record('pda.device_bound', 'users', $locked->id, ['device_label' => substr($device, 0, 8)]);
             }
             session(['pda_device_id' => $device]);
             Cookie::queue(cookie(self::COOKIE, $device, 525600, '/cold-storage', null, request()->isSecure(), true, false, 'lax'));
 
-            return $operation();
+            $result = $operation();
+            if ($activity || ! $locked->pda_last_active_at) {
+                $locked->forceFill(['pda_last_active_at' => now()])->save();
+            }
+
+            return $result;
         }, 3);
     }
 
@@ -127,7 +207,7 @@ class PdaDeviceService
 
     private function clearBinding(User $user, User $actor, string $device, string $reason): void
     {
-        $user->forceFill(['pda_device_id' => null, 'pda_device_bound_at' => null, 'pda_binding_version' => $user->pda_binding_version + 1])->save();
+        $user->forceFill(['pda_device_id' => null, 'pda_device_bound_at' => null, 'pda_last_active_at' => null, 'pda_binding_version' => $user->pda_binding_version + 1])->save();
         ActivityLogger::record('pda.device_released', 'users', $user->id, ['reason' => $reason, 'device_label' => substr($device, 0, 8), 'released_by' => $actor->id]);
     }
 

@@ -32,7 +32,7 @@ class PdaPutawayService
 
         return Cage::where(fn ($q) => $q->where('status', CageStatus::PENDING)
             ->orWhere(fn ($q) => $q->where('status', CageStatus::PARTIAL)->whereNotNull('return_pending_at')))
-            ->with(['product', 'customer', 'cageAsset', 'plannedLocation', 'location', 'putawayUser'])
+            ->with(['product', 'customer', 'cageAsset', 'inboundOrder', 'plannedLocation', 'location', 'putawayUser'])
             ->orderByRaw('COALESCE(return_pending_at, created_at)')->orderBy('id')->get()
             ->map(fn (Cage $cage) => $this->task($cage, $user, $device))->all();
     }
@@ -41,6 +41,9 @@ class PdaPutawayService
     {
         $own = $cage->putaway_claim_token && $cage->putaway_device_id === $device && (int) $cage->putaway_user_id === $user->id;
         $location = $cage->plannedLocation;
+        if (! $location && ! $cage->putaway_claim_token) {
+            $location = app(LocationSuggestionService::class)->suggest($cage);
+        }
         $dependencies = $location?->usesBlockLayout() ? app(FloorLaneService::class)->peers($location)->where('depth', '>', $location->depth)
             ->get()->flatMap(fn ($peer) => $peer->pendingInboundCages()->whereKeyNot($cage->id)->pluck('id'))->unique()->values()->all() : [];
 
@@ -74,7 +77,7 @@ class PdaPutawayService
             $locations = app(FloorLaneService::class)->lockLocations([$locationId]);
             $cage = Cage::whereKey($context->id)->lockForUpdate()->firstOrFail();
             if (! $this->pending($cage)) {
-                $this->reject('Tugas peletakan sudah selesai. Perbarui daftar.');
+                $this->reject(app(FloorLocationService::class)->placementCompletedMessage($cage));
             }
             if ($cage->putaway_claim_token) {
                 $this->assertOwner($cage, $user, $device, $cage->putaway_claim_token);
@@ -119,6 +122,9 @@ class PdaPutawayService
     private function assertOwner(Cage $cage, User $user, string $device, string $token): void
     {
         if (! $cage->putaway_claim_token || $cage->putaway_device_id !== $device || (int) $cage->putaway_user_id !== $user->id || $cage->putaway_claim_token !== $token) {
+            if ($cage->putaway_claim_token && (int) $cage->putaway_user_id !== $user->id) {
+                $this->reject(app(FloorLocationService::class)->placementInProgressMessage($cage));
+            }
             $this->reject('Kunci peletakan bukan milik akun dan PDA ini. Antrean tetap disimpan.');
         }
     }
@@ -178,8 +184,11 @@ class PdaPutawayService
             }
             app(FloorLaneService::class)->lockLocations([$context->fresh()->planned_location_id, $event['location_id']]);
             $cage = Cage::whereKey($context->id)->lockForUpdate()->firstOrFail();
+            if (! $this->pending($cage)) {
+                $this->reject(app(FloorLocationService::class)->placementCompletedMessage($cage));
+            }
             $this->assertOwner($cage, $user, $event['device_id'], $event['claim_token']);
-            if (! $this->pending($cage) || ! hash_equals($cage->putaway_snapshot_hash ?? '', $this->fingerprint($cage))) {
+            if (! hash_equals($cage->putaway_snapshot_hash ?? '', $this->fingerprint($cage))) {
                 $this->reject('Data cage berubah sejak tugas disiapkan. Antrean disimpan; hubungi Admin.');
             }
             $location = $cage->plannedLocation;

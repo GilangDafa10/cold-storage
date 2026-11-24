@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\CageStatus;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageLocationMovement;
 use App\Models\Location;
@@ -79,6 +80,24 @@ class FloorLocationService
         $cages = $location->occupyingCages()->get(['stack_position']);
 
         return max((int) $cages->max('stack_position'), $cages->count()) + 1;
+    }
+
+    public function placementInProgressMessage(Cage $cage): string
+    {
+        $name = $cage->putawayUser?->name ?? 'operator lain';
+
+        return "Cage {$cage->cage_id} sedang diproses oleh {$name}.";
+    }
+
+    public function placementCompletedMessage(Cage $cage): string
+    {
+        $placement = ActivityLog::with('user')->where('tabel', 'cages')->where('record_id', $cage->id)
+            ->where('aksi', 'putaway.scan')->latest('id')->first();
+        $name = $placement?->metadata['actor']['name'] ?? $placement?->user?->name;
+
+        return filled($name)
+            ? "Cage {$cage->cage_id} sudah diproses oleh {$name}."
+            : "Peletakan cage {$cage->cage_id} sudah dikonfirmasi (status: {$cage->status->label()}).";
     }
 
     public function place(int $cageId, int $locationId, User $user, ?string $reason = null, ?string $claimToken = null, ?CarbonInterface $occurredAt = null): Cage

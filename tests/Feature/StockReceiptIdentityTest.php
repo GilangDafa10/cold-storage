@@ -68,7 +68,7 @@ class StockReceiptIdentityTest extends TestCase
     private function data(CageAsset $asset): array
     {
         return ['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'cage_asset_kode' => $asset->barcode,
-            'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'RECEIPT-LOT', 'planned_location_id' => $this->location->id];
+            'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'lot_no' => 'RECEIPT-LOT', 'planned_location_id' => $this->location->id];
     }
 
     private function intake(?CageAsset $asset = null, ?string $token = null): Cage
@@ -88,7 +88,11 @@ class StockReceiptIdentityTest extends TestCase
         $first->update(['status' => CageStatus::OUT]);
         $second = $this->intake($asset);
         $third = $this->intake();
-        $this->assertSame(['R00000001', 'R00000002', 'R00000003'], [$first->receipt_number, $second->receipt_number, $third->receipt_number]);
+        $this->assertMatchesRegularExpression('/^R[0-9]{8}$/D', $first->receipt_number);
+        $sequence = (int) substr($first->receipt_number, 1);
+        $this->assertGreaterThan(0, $sequence);
+        $this->assertSame('R'.str_pad((string) ($sequence + 1), 8, '0', STR_PAD_LEFT), $second->receipt_number);
+        $this->assertSame('R'.str_pad((string) ($sequence + 2), 8, '0', STR_PAD_LEFT), $third->receipt_number);
         $this->assertSame($first->cage_asset_id, $second->cage_asset_id);
         $this->assertSame($first->barcode, $second->barcode);
         $this->assertSame($second->receipt_number, $second->labelBarcode());

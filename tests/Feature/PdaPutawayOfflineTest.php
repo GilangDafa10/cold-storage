@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\InboundWork;
+use App\Filament\Pages\ScanPutaway;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -110,6 +112,53 @@ class PdaPutawayOfflineTest extends TestCase
             ->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => $this->device])->assertUnprocessable();
     }
 
+    public function test_second_operator_sees_who_is_processing_the_cage_on_both_pda_paths(): void
+    {
+        $claim = $this->claim();
+        $other = User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => 'room']);
+        $device = (string) Str::uuid();
+        $message = "Cage {$this->cage->cage_id} sedang diproses oleh {$this->driver->name}.";
+
+        $this->actingAs($other)
+            ->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => $device])
+            ->assertUnprocessable()->assertJsonPath('message', $message)
+            ->assertJsonMissingPath('data.claim_token');
+        $this->withSession(['pda_device_id' => $device]);
+        Livewire::test(ScanPutaway::class)->call('scan', $this->cage->barcode)
+            ->assertSet('step', 'cage')->assertSee($message)
+            ->assertDispatched('scan-fed-back', status: 'error', message: $message);
+
+        $this->assertSame($claim['claim_token'], $this->cage->fresh()->putaway_claim_token);
+        $this->assertDatabaseCount('putaway_events', 0);
+    }
+
+    public function test_second_operator_sees_who_completed_putaway_and_cannot_save_again(): void
+    {
+        $event = $this->event($this->claim());
+        $receipt = $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->json('data');
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->assertJsonPath('data', $receipt);
+
+        $other = User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => 'room']);
+        $device = (string) Str::uuid();
+        $message = "Cage {$this->cage->cage_id} sudah diproses oleh {$this->driver->name}.";
+        $this->actingAs($other)
+            ->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => $device])
+            ->assertUnprocessable()->assertJsonPath('message', $message);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', array_replace($event, [
+            'event_id' => (string) Str::uuid(), 'device_id' => $device,
+        ]))->assertUnprocessable()->assertJsonPath('message', $message);
+        Livewire::test(ScanPutaway::class)->call('scan', $this->cage->barcode)
+            ->assertSet('step', 'cage')->assertSee($message)
+            ->assertDispatched('scan-fed-back', status: 'error', message: $message);
+
+        $fresh = $this->cage->fresh();
+        $this->assertSame(CageStatus::STORED, $fresh->status);
+        $this->assertSame(1, $fresh->stack_position);
+        $this->assertSame(10, $fresh->jumlah_dus_sisa);
+        $this->assertDatabaseCount('putaway_events', 1);
+        $this->assertSame(1, ActivityLog::where('aksi', 'putaway.scan')->where('record_id', $fresh->id)->count());
+    }
+
     public function test_transit_warning_snapshot_uses_supervisor_limit_and_each_transit_start(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
@@ -131,7 +180,7 @@ class PdaPutawayOfflineTest extends TestCase
     public function test_delayed_sync_and_lost_receipt_retry_place_exactly_once(): void
     {
         $event = $this->event($this->claim());
-        $this->travel(3)->hours();
+        $this->travel(20)->minutes();
         $receipt = $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->json('data');
         $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->assertExactJson(['status' => 'success', 'data' => $receipt]);
         $fresh = $this->cage->fresh();
@@ -159,7 +208,7 @@ class PdaPutawayOfflineTest extends TestCase
         $this->assertNull($this->cage->fresh()->return_pending_at);
         $this->assertSame(4, $this->cage->fresh()->jumlah_dus_sisa);
         $this->assertSame('40.00', $this->cage->fresh()->net_kg);
-        $this->travel(1)->hours();
+        $this->travel(20)->minutes();
         $this->cage->refresh()->update(['location_id' => null, 'return_pending_at' => now()]);
         $next = $this->claim();
         $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->assertJsonPath('data.event_id', $receipt['event_id']);
@@ -288,6 +337,35 @@ class PdaPutawayOfflineTest extends TestCase
         $this->cage->update(['planned_location_id' => null, 'planned_location_code' => null]);
         $this->assertSame($this->location->id, $this->claim()['location_id']);
         $this->assertFalse($this->location->fresh()->canReceive());
+    }
+
+    public function test_snapshot_shows_the_online_suggestion_for_an_unplanned_cage_before_claim(): void
+    {
+        $this->cage->update(['planned_location_id' => null, 'planned_location_code' => null]);
+        $this->actingAs(User::factory()->supervisor()->create());
+        $online = Livewire::test(ScanPutaway::class)->get('pendingCages')->sole()['suggested'];
+        $this->assertSame($this->location->id, $online->id);
+
+        $this->actingAs($this->driver)->getJson('/cold-storage/pda/api?device_id='.$this->device)
+            ->assertOk()
+            ->assertJsonPath('data.putaway_tasks.0.location_id', $online->id)
+            ->assertJsonPath('data.putaway_tasks.0.location', $online->kode)
+            ->assertJsonPath('data.putaway_tasks.0.claimed', false);
+
+        $this->assertNull($this->cage->fresh()->planned_location_id);
+        $this->assertNull($this->cage->fresh()->putaway_claim_token);
+        $this->assertSame($online->id, $this->claim()['location_id']);
+    }
+
+    public function test_snapshot_leaves_unplanned_destination_empty_if_no_location_is_available(): void
+    {
+        $this->cage->update(['planned_location_id' => null, 'planned_location_code' => null]);
+        $this->location->update(['status' => 'blocked']);
+
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)
+            ->assertOk()
+            ->assertJsonPath('data.putaway_tasks.0.location', null)
+            ->assertJsonPath('data.putaway_tasks.0.claimed', false);
     }
 
     public function test_prepared_offline_target_blocks_other_placement_and_access_to_existing_stack(): void

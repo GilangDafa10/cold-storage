@@ -135,7 +135,7 @@ class PricingTypePerCageTest extends TestCase
         [$invoices, $service] = $this->generate();
 
         $this->assertCount(1, $invoices);
-        $this->assertSame([], $service->warnings);
+        $this->assertSame(['BM-KG C1 / SKU1: belum punya tarif; isi Master Tarif.'], $service->warnings);
     }
 
     public function test_cage_without_type_is_not_billed_and_warned_when_customer_has_two_types(): void
@@ -147,7 +147,7 @@ class PricingTypePerCageTest extends TestCase
         [$invoices, $service] = $this->generate();
 
         $this->assertCount(0, $invoices);
-        $this->assertCount(1, $service->warnings);
+        $this->assertCount(2, $service->warnings);
         $this->assertStringContainsString($cage->cage_id, $service->warnings[0]);
         $this->assertStringContainsString('belum punya pricing type', $service->warnings[0]);
     }
@@ -171,7 +171,7 @@ class PricingTypePerCageTest extends TestCase
 
         [, $service] = $this->generate();
 
-        $this->assertSame([], $service->warnings);
+        $this->assertSame(['BM-KG C1 / SKU1: belum punya tarif; isi Master Tarif.'], $service->warnings);
     }
 
     // ---- default customer
@@ -208,7 +208,7 @@ class PricingTypePerCageTest extends TestCase
         return [Livewire::test(Penimbangan::class)
             ->fillForm(array_merge([
                 'inbound_id' => $order->id, 'product_id' => $this->product->id, 'jumlah_dus' => 5,
-                'cage_asset_kode' => $asset->kode, 'gross_kg' => 100, 'lot_no' => 'L1', 'stock_status' => 'Normal',
+                'cage_asset_kode' => $asset->kode, 'gross_kg' => 100, 'tare_kg' => 20, 'lot_no' => 'L1', 'stock_status' => 'Normal',
             ], $extra)), $asset];
     }
 
@@ -258,15 +258,17 @@ class PricingTypePerCageTest extends TestCase
 
     // ---- notifikasi generate
 
-    public function test_generate_action_shows_warning_for_unbillable_cages(): void
+    public function test_generate_preview_shows_warning_for_unbillable_cages(): void
     {
         $this->rate('Storage - Pallet', 150000);
         $this->rate('Storage - KG Monthly', 500);
-        $this->cage(); // tanpa tipe, 2 tipe -> tidak ditagih
+        $cage = $this->cage();
 
         Livewire::test(ListInvoices::class)
-            ->callAction('generate', data: ['customer_id' => $this->customer->id, 'bulan' => '2026-06-01'])
-            ->assertNotified('1 cage tidak bisa ditagih');
+            ->mountAction('generate')->setActionData(['customer_id' => $this->customer->id, 'bulan' => '2026-06-01'])
+            ->assertSee($cage->cage_id)
+            ->assertSee('belum punya pricing type');
+        $this->assertDatabaseCount('invoices', 0);
     }
 
     // ---- migrasi data

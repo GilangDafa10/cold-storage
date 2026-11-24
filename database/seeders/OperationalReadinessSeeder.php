@@ -88,7 +88,6 @@ class OperationalReadinessSeeder extends Seeder
                         'kode' => sprintf('KNT-%02d', $index + 1), 'nama' => 'PT '.$name,
                         'alamat' => ['Jl. Muara Baru Raya No. 18, Jakarta Utara', 'Jl. Industri Raya No. 27, Bekasi', 'Jl. Pelabuhan II No. 16, Jakarta Utara', 'Jl. Jababeka VI No. 12, Cikarang', 'Jl. Rungkut Industri No. 8, Surabaya', 'Jl. Raya Cakung No. 35, Jakarta Timur'][$index],
                         'pic' => ['Rizky Pratama', 'Dewi Lestari', 'Hendra Wijaya', 'Sinta Maharani', 'Agus Setiawan', 'Nadia Putri'][$index], 'fifo_mode' => FifoMode::STRICT,
-                        'default_pricing_type_id' => $types[$index % 3]->id,
                     ]);
                     foreach ([$types[$index % 3], ...array_slice($types, 3)] as $type) {
                         $tariff = match ($type->trigger) {
@@ -99,6 +98,7 @@ class OperationalReadinessSeeder extends Seeder
                         };
                         RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => $type->id, 'tarif' => $tariff, 'minimum' => 0]);
                     }
+                    $customer->update(['default_pricing_type_id' => $types[$index % 3]->id]);
                     $products = [];
                     foreach ([['Fillet Kakap 5 kg', 'Cumi Ring 5 kg', 'Udang Vaname 5 kg', 'Tuna Loin 5 kg'], ['Ayam Utuh 7,5 kg', 'Dada Ayam 7,5 kg', 'Paha Ayam 7,5 kg', 'Sayap Ayam 7,5 kg'], ['Dori Fillet 10 kg', 'Cumi Tube 10 kg', 'Udang Kupas 10 kg', 'Gurita Beku 10 kg'], ['Butter Unsalted 5 kg', 'Mozzarella 5 kg', 'Cheddar 5 kg', 'Krim Susu 5 kg'], ['Nugget Ayam 7,5 kg', 'Sosis Sapi 7,5 kg', 'Bakso Sapi 7,5 kg', 'Kentang Beku 7,5 kg'], ['Daging Sapi 10 kg', 'Iga Sapi 10 kg', 'Tenderloin 10 kg', 'Striploin 10 kg']][$index] as $sku => $description) {
                         $products[] = Product::create([

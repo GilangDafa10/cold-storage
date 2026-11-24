@@ -306,8 +306,22 @@ export function init(root) {
         }
         if (pane) { event.preventDefault(); showPane(pane.dataset.pane); return; }
         const link = event.target.closest('[data-online-link]');
-        if (link && (editing || onlineFormOpen() || !navigator.onLine)) {
-            event.preventDefault(); notify(editing || onlineFormOpen() ? 'Selesaikan atau batalkan form yang sedang terbuka.' : 'Perubahan tujuan dan pindah lokasi memerlukan koneksi server.');
+        if (link) {
+            const fromActivePutaway = root.dataset.activePane === 'putaway'
+                && link.closest('#putaway-form[data-pda-form-open="true"]');
+            const otherFormOpen = editing || (onlineFormOpen() && !fromActivePutaway);
+            let message;
+            if (otherFormOpen) {
+                message = 'Selesaikan atau batalkan form yang sedang terbuka.';
+            } else if (!navigator.onLine) {
+                message = 'Perubahan tujuan dan pindah lokasi memerlukan koneksi server.';
+            } else if (fromActivePutaway && activity.busy) {
+                message = 'Tunggu proses yang sedang berjalan selesai.';
+            }
+            if (message) {
+                event.preventDefault();
+                notify(message);
+            }
         }
         const taskFilter = event.target.closest('[data-task-filter]');
         if (taskFilter) { filter = taskFilter.dataset.taskFilter; applyFilter(); }

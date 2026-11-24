@@ -50,22 +50,21 @@ database tetap disimpan di server, bukan di repository.
 
 ## Pintu masuk berdasarkan role
 
-Gunakan `/cold-storage/supervisor` dan `/cold-storage/admin` untuk login
-username/password, serta `/cold-storage/forklift` dan `/cold-storage/gate`
-untuk username/PIN personal 6 digit. Username menerima huruf besar/kecil.
-Setiap form hanya menerima akun aktif dengan role yang sesuai.
+Masuk melalui `/cold-storage/login` dengan username dan password atau PIN
+personal yang sudah diatur. Username tidak peka huruf besar/kecil; akun
+harus aktif. Setelah login, aplikasi mengarahkan pengguna sesuai role:
+Admin/Supervisor ke Home, Forklift ke workspace PDA, dan Gate ke Pantauan Keluar.
 
-Halaman Forklift menampilkan login atau workspace pada URL yang sama.
-Link lama `/cold-storage/pda/login` menuju halaman Forklift. Home back office
-berada di `/cold-storage/admin/home`; Gate langsung membuka konfirmasi
-keluar gudang. Logout kembali ke pintu masuk role akun tersebut.
+Tautan `/cold-storage/admin`, `/cold-storage/supervisor`,
+`/cold-storage/forklift`, `/cold-storage/gate`, dan tautan PDA lama tetap
+mengarahkan pengguna ke login atau halaman akun aktif yang sesuai.
+Home backoffice berada di `/cold-storage/admin/home`.
 
-Tab dalam browser yang sama berbagi sesi. Saat role berbeda masih aktif,
-portal menampilkan identitas akun dan pilihan ganti akun. Forklift harus
-menggunakan **Ganti Operator** di workspace agar pemeriksaan form, antrean
-lokal, serta tugas perangkat tetap dijalankan. Pergantian akun tidak
-memindahkan atau menghapus antrean. Halaman login tidak disimpan dalam
-cache offline; hanya shell PDA dan asetnya yang disimpan.
+Tab dalam browser yang sama berbagi sesi. Forklift keluar melalui menu
+profil di workspace agar tugas dan antrean lokal tetap dipertahankan untuk
+akun asal. Logout memerlukan koneksi; akun dapat berpindah PDA setelah tugas
+dan antrean selesai, atau melalui penanganan Supervisor yang berwenang.
+Halaman login tidak disimpan dalam cache offline; hanya shell PDA dan asetnya.
 
 ## Dataset dummy lengkap
 

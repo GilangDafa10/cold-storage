@@ -45,8 +45,11 @@ class LocationResource extends Resource
                     ->schema([
                         // Koordinat fisik terkunci setelah dibuat; lokasi lama dipetakan melalui tindakan khusus.
                         Forms\Components\Select::make('layout_format')->label('Format lokasi')
-                            ->options(fn (?Location $record): array => ['block' => 'Blok–lajur–kedalaman'] + (($record?->isRackSlot() || auth()->user()?->role === UserRole::SUPERVISOR) ? ['rack' => 'Posisi rak'] : []) + ['legacy' => 'Baris–kolom (lama)'])
+                            ->options(fn (?Location $record): array => ['block' => 'Blok–lajur–kedalaman']
+                                + (($record?->isRackSlot() || auth()->user()?->role === UserRole::SUPERVISOR) ? ['rack' => 'Posisi rak'] : [])
+                                + (($record?->exists && ! $record->usesBlockLayout() && ! $record->isRackSlot()) ? ['legacy' => 'Baris–kolom (lama)'] : []))
                             ->default(fn (?Location $record): string => $record?->isRackSlot() ? 'rack' : ($record?->exists && ! $record->usesBlockLayout() ? 'legacy' : 'block'))
+                            ->required()->in(fn (Forms\Components\Select $component): array => array_keys($component->getOptions()))
                             ->live()->dehydrated(false)->disabledOn('edit')
                             ->afterStateHydrated(function (?Location $record, Forms\Components\Select $component): void {
                                 if ($record?->exists) {
@@ -54,7 +57,7 @@ class LocationResource extends Resource
                                 }
                             })
                             ->afterStateUpdated(function ($state, Forms\Set $set): void {
-                                foreach (['block', 'lane', 'depth', 'baris', 'kolom', 'rack_code', 'rack_column', 'rack_level', 'max_weight_kg'] as $field) {
+                                foreach (['block', 'lane', 'depth', 'rack_code', 'rack_column', 'rack_level', 'max_weight_kg'] as $field) {
                                     $set($field, null);
                                 }
                                 $set('location_type', $state === 'rack' ? 'rack' : 'floor');
@@ -127,29 +130,9 @@ class LocationResource extends Resource
                             ->live(onBlur: true)
                             ->disabledOn('edit'),
                         Forms\Components\TextInput::make('baris')
-                            ->label('Baris')
-                            ->mutateStateForValidationUsing(fn ($state) => filled($state) && ctype_digit((string) $state) ? (int) $state : $state)
-                            ->visible(fn (Get $get): bool => $get('layout_format') === 'legacy')
-                            ->required(fn (string $operation, Get $get) => $operation === 'create' && $get('layout_format') === 'legacy')
-                            ->numeric()
-                            ->integer()
-                            ->minValue(1)
-                            ->maxValue(99)
-                            ->live(onBlur: true)
-                            ->disabledOn('edit'),
+                            ->label('Baris')->visible(fn (string $operation, Get $get): bool => $operation === 'edit' && $get('layout_format') === 'legacy')->disabled(),
                         Forms\Components\TextInput::make('kolom')
-                            ->label('Kolom')->visible(fn (Get $get): bool => $get('layout_format') === 'legacy')
-                            ->required(fn (string $operation, Get $get) => $operation === 'create' && $get('layout_format') === 'legacy')->numeric()->integer()->minValue(1)->maxValue(99)
-                            ->live(onBlur: true)->disabledOn('edit')
-                            ->rules([fn (Get $get, ?Location $record) => function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
-                                if ($record || blank($get('chamber')) || blank($get('baris')) || blank($value)) {
-                                    return;
-                                }
-                                $code = Location::composeKode($get('chamber'), $get('baris'), $value);
-                                if (Location::where(fn ($query) => $query->where('kode', $code)->orWhere('legacy_kode', $code))->exists()) {
-                                    $fail("Lokasi {$code} sudah ada.");
-                                }
-                            }]),
+                            ->label('Kolom')->visible(fn (string $operation, Get $get): bool => $operation === 'edit' && $get('layout_format') === 'legacy')->disabled(),
                         Forms\Components\TextInput::make('kode')
                             ->label('Kode Lokasi')
                             ->helperText('Lantai: 5-B17. Rak: 3-A05-2 = kamar 3, rak A, kolom 05, level 2.')
@@ -161,9 +144,7 @@ class LocationResource extends Resource
                                 : ($get('layout_format') === 'block'
                                 ? (filled($get('chamber')) && filled($get('block')) && filled($get('lane')) && filled($get('depth'))
                                     ? sprintf('%s-%s%02d', $get('chamber'), strtoupper((string) $get('block')), ((int) $get('lane') - 1) * 2 + (int) $get('depth')) : 'Isi kamar, blok, lajur, dan kedalaman')
-                                : (filled($get('chamber')) && filled($get('baris')) && filled($get('kolom'))
-                                ? Location::composeKode((string) $get('chamber'), $get('baris'), $get('kolom'))
-                                : 'Isi Kamar, Baris dan Kolom'))),
+                                : null)),
                         Forms\Components\Select::make('location_type')->label('Tipe lokasi')
                             ->options(fn (Get $get): array => $get('layout_format') === 'rack' ? ['rack' => 'Rak'] : ($get('layout_format') === 'block' ? ['floor' => 'Lantai'] : ['floor' => 'Lantai', 'rack' => 'Rak']))->default('floor')->required()
                             ->disabled(fn () => auth()->user()?->role !== UserRole::SUPERVISOR),
@@ -203,13 +184,7 @@ class LocationResource extends Resource
         if (filled($data['rack_code'] ?? null)) {
             return Location::normalizeRackData($data);
         }
-        if (filled($data['block'] ?? null)) {
-            return Location::normalizeBlockData($data);
-        }
-        $data['kode'] = Location::composeKode($data['chamber'], $data['baris'], $data['kolom']);
-        $data['baris'] = sprintf('%02d', (int) $data['baris']);
-
-        return $data;
+        return Location::normalizeBlockData($data);
     }
 
     public static function updateLocation(Location $record, array $data, string $statePath): Location

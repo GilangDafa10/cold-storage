@@ -151,7 +151,7 @@ class LaporanInboundTest extends TestCase
         ]);
 
         Livewire::test(LaporanInbound::class)
-            ->assertTableColumnFormattedStateSet('tanggal', '26/08/2026', $order)
+            ->assertTableColumnFormattedStateSet('tanggal', '26 Agt 2026', $order)
             ->assertTableColumnFormattedStateSet('status', 'Proses', $order);
     }
 

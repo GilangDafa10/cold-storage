@@ -40,7 +40,7 @@ class InboundFiveCageBenchmarkTest extends TestCase
         $times = [];
         for ($i = 1; $i <= 5; $i++) {
             $started = hrtime(true);
-            $page->fillForm(['cage_asset_kode' => 'S-'.$i, 'gross_kg' => 120 + $i, 'jumlah_dus' => 10,
+            $page->fillForm(['cage_asset_kode' => 'S-'.$i, 'gross_kg' => 120 + $i, 'tare_kg' => 20, 'jumlah_dus' => 10,
                 'planned_location_id' => $location->id])->call('save')->assertHasNoFormErrors()
                 ->assertDispatched('inbound-label-requested')->assertDispatched('inbound-focus-cage')
                 ->assertSet('data.truck_plate', 'B 5555 XY')->assertSet('data.product_id', $product->id);

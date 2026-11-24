@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\PrepareMonthlyInvoices;
+use App\Console\Commands\ReleaseIdlePdaLocks;
 use App\Console\Commands\RemindIncompleteSkus;
 use App\Console\Commands\ReviewCustomerOutboundSpeeds;
 use Illuminate\Foundation\Inspiring;
@@ -25,3 +26,6 @@ Schedule::command(RemindIncompleteSkus::class)
 Schedule::command(ReviewCustomerOutboundSpeeds::class)
     ->monthlyOn(1, '01:00')->timezone('Asia/Jakarta')->withoutOverlapping(120)
     ->appendOutputTo(storage_path('logs/customer-outbound-speeds.log'));
+
+// Release only PDA ownership; stock and accepted offline receipts are preserved.
+Schedule::command(ReleaseIdlePdaLocks::class)->everyMinute()->withoutOverlapping(5);

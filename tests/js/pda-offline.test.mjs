@@ -330,3 +330,17 @@ test('login does not initialize a fresh offline database and recovers from block
  assert.deepEqual(events,before);
  assert.deepEqual(visiblePickTasks([],events),[]);
  });
+
+test('only real recent operator interaction renews activity; polling and synthetic events do not', async()=>{
+ const {trackPdaActivity}=await import('../../resources/js/pda-offline.js');
+ const handlers=new Map();let elapsed=0;
+ const tracker=trackPdaActivity({addEventListener:(name,fn)=>handlers.set(name,fn)},()=>elapsed);
+ assert.equal(tracker.current(),1);tracker.acknowledge(1);
+ for(let i=0;i<180;i++){elapsed+=10000;assert.equal(tracker.current(),0);}
+ handlers.get('pointerdown')({isTrusted:false});assert.equal(tracker.current(),0);
+ handlers.get('pointerdown')({isTrusted:true});const revision=tracker.current();assert(revision>1);
+ // A failed request does not consume the activity; a later successful response acknowledges only its revision.
+ assert.equal(tracker.current(),revision);handlers.get('keydown')({isTrusted:true});tracker.acknowledge(revision);
+ assert(tracker.current()>revision);elapsed+=60000;assert.equal(tracker.current(),0);
+ handlers.get('input')({isTrusted:true});assert(tracker.current()>0);
+});

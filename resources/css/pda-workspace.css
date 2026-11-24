@@ -254,6 +254,7 @@
 #pda-app[data-forklift] .pd-task-meta { font-size:var(--wms-text-sm); color:var(--wms-muted); line-height:1.5; }
 #pda-app[data-forklift] .pd-task-reason { margin-top:var(--wms-space-2); font-size:var(--wms-text-sm); line-height:1.5; color:var(--wms-text-soft); overflow-wrap:anywhere; }
 #pda-app[data-forklift] .pd-task :is(.pd-muted,.pd-info,.error) { font-size:var(--wms-text-sm); line-height:1.5; }
+#pda-app[data-forklift] .pd-pick-steps { margin:var(--wms-space-1) 0 0; padding-inline-start:var(--wms-space-5); list-style:decimal; }
 #pda-app[data-forklift] .pd-task > button { min-height:48px; font-size:var(--wms-text-base); }
 #pda-app[data-forklift] .pd-active-task .pd-task-top h3 { font-size:var(--wms-title-lg); }
 #pda-app[data-forklift] .pd-active-task .pd-task-location strong { font-size:var(--wms-title-lg); }

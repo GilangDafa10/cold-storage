@@ -109,7 +109,7 @@ class InboundPresentationTest extends TestCase
             ->assertSee('sedang terisi')
             ->set('data.cage_asset_kode', $available->kode)
             ->assertHasNoErrors()
-            ->assertSet('data.tare_kg', 20.0)
+            ->assertSet('data.tare_kg', null)
             ->assertSee('Jenis Palet: Palet UI');
 
         $this->assertSame(1, Cage::count());
@@ -185,7 +185,7 @@ class InboundPresentationTest extends TestCase
         $order = InboundOrder::create(['customer_id' => $customer->id, 'tanggal' => today()]);
         $page = Livewire::test(ListInboundOrders::class)
             ->mountTableAction(['detailInbound', 'cetakTandaTerima'], $order)
-            ->assertNoRedirect()->assertSee('Unduh')->assertSee('Cetak')->assertSee('Kembali')
+            ->assertNoRedirect()->assertSee('Unduh')->assertSee('Cetak')
             ->assertSee('kent-receipt-drawer')->assertDontSee('wms-inbound-document-actions')
             ->assertSee('Identitas perusahaan belum diisi')->assertSee('srcdoc=', false)
             ->assertSee('data:image/png;base64,', false);
@@ -213,13 +213,13 @@ class InboundPresentationTest extends TestCase
 
         $page->fillForm($data)->call('save')->assertHasNoFormErrors()
             ->assertSee('2. Cage & timbangan')->assertDontSee('Alasan perubahan tare')
-            ->assertSee('3. Lainnya — detail barang')->assertSee('4. Lokasi tujuan');
+            ->assertSee('3. Detail barang')->assertSee('4. Lokasi tujuan');
 
         $cage = Cage::firstOrFail();
         $this->assertSame('95.00', (string) $cage->net_kg);
         $this->assertSame('25.00', (string) $cage->tare_kg);
         $this->assertNull($cage->tare_alasan);
-        $this->assertDatabaseHas('activity_logs', ['aksi' => 'inbound.ubah_tare', 'record_id' => $cage->id]);
+        $this->assertDatabaseHas('activity_logs', ['aksi' => 'cage_asset.tare', 'record_id' => $asset->id]);
         $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'IN']);
         Livewire::test(ListInboundOrders::class)
             ->callTableAction(['detailInbound', 'edit'], $order, data: ['status' => 'draft', 'supplier' => 'Status tetap otomatis'])

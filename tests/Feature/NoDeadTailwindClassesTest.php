@@ -59,6 +59,11 @@ class NoDeadTailwindClassesTest extends TestCase
             // Styles are in the included x-compact-plain-forms component.
             'pda/workspace.blade.php' => ['kent-plain-forms'],
             'pda/login.blade.php' => ['kent-plain-forms'],
+            // Semantic hooks; parent layout and descendant classes provide the styling.
+            'filament/widgets/activity-timeline-widget.blade.php' => ['kent-activity-timeline', 'kent-daily-movement'],
+            'filament/tables/inbound-scalar-column.blade.php' => ['fi-ta-placeholder'],
+            // The chevron inherits its dimensions from .pd-profile-menu-item svg.
+            'pda/workspace-forklift.blade.php' => ['pd-profile-chevron'],
         ];
     }
 

@@ -34,13 +34,15 @@ class LocationSuggestionService
         $query = Location::forReceiving()->where('status', '!=', 'blocked')
             ->when($storageType, fn ($q) => $q->where('location_type', $storageType))
             ->hasRoom($cage->id)->accessibleFromAisle()->compatibleWith($cage)
+            ->whereDoesntHave('pendingInboundCages', fn ($q) => $q->whereNotNull('putaway_device_id')
+                ->when($cage->id, fn ($q) => $q->whereKeyNot($cage->id)))
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->orderByRaw('LENGTH(chamber)')->orderBy('chamber')->orderBy('baris')
             ->orderByRaw('COALESCE(lane, kolom, 0)')->orderByRaw('COALESCE(depth, 0) DESC')->naturalOrder();
         if ($cage->product?->is_temporary) {
             $query->doesntHave('occupyingCages')->doesntHave('pendingInboundCages');
         }
-        $candidates = $query->get()->filter(fn (Location $location) => ! $location->hasOfflinePutaway($cage->id));
+        $candidates = $query->get();
         if ($preferNewLocations) {
             $newLocations = $candidates->filter(fn (Location $location) => $location->usesBlockLayout() || $location->isRackSlot());
             if ($newLocations->isNotEmpty()) {

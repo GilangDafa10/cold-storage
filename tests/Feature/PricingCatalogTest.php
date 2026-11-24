@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\PricingTypeResource;
 use App\Filament\Resources\PricingTypeResource\Pages\ListPricingTypes;
+use App\Filament\Resources\RateCardResource\Pages\ListRateCards;
 use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\PricingType;
@@ -44,6 +45,22 @@ class PricingCatalogTest extends TestCase
         $card->update(['tarif' => 18]); // Existing contracts remain editable.
         $this->expectException(ValidationException::class);
         RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => $alias->id, 'tarif' => 20]);
+    }
+
+    public function test_existing_rate_with_an_archived_type_can_still_be_edited(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $customer = Customer::create(['kode' => 'ARCHIVE', 'nama' => 'Pelanggan tarif lama']);
+        $type = PricingType::where('nama', 'Storage - KG Daily')->firstOrFail();
+        $card = RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => $type->id, 'tarif' => 100, 'minimum' => 0]);
+        $type->update(['archived_at' => now()]);
+
+        Livewire::test(ListRateCards::class)
+            ->callTableAction('edit', $card, data: ['tarif' => 110])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame($type->id, $card->fresh()->pricing_type_id);
+        $this->assertEquals(110, $card->fresh()->tarif);
     }
 
     public function test_hourly_types_are_labelled_and_saved_as_order_hours(): void

@@ -50,12 +50,12 @@ class FloorLocationWorkflowTest extends TestCase
         return Location::create(['kode' => Location::composeKode('4K', 3, $column), 'chamber' => '4K', 'baris' => '03', 'kolom' => $column, 'kapasitas' => $capacity, 'status' => 'normal']);
     }
 
-    public function test_grid_generation_is_idempotent_and_never_uses_manual_levels(): void
+    public function test_block_generation_is_idempotent_and_never_uses_manual_levels(): void
     {
         $g = app(LocationBatchGenerator::class);
-        $this->assertSame(6, $g->generate('4', 3, 2, 4)['created']);
-        $this->assertSame(6, $g->generate('4', 3, 2, 4)['skipped']);
-        $this->assertDatabaseHas('locations', ['kode' => '4-03-02', 'baris' => '03', 'kolom' => 2, 'level' => null]);
+        $this->assertSame(6, $g->generateBlock('4', 'A', 1, 6, 4)['created']);
+        $this->assertSame(6, $g->generateBlock('4', 'A', 1, 6, 4)['skipped']);
+        $this->assertDatabaseHas('locations', ['kode' => '4-A06', 'block' => 'A', 'lane' => 3, 'depth' => 2, 'level' => null]);
         $this->assertSame(6, Location::count());
     }
 

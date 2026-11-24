@@ -72,7 +72,7 @@ class CageAssetOwnershipTest extends TestCase
     {
         return ['customer_id' => $other ? $this->other->id : $this->owner->id,
             'product_id' => $other ? $this->otherProduct->id : $this->product->id,
-            'cage_asset_kode' => $asset->barcode, 'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'LOT-OWNER',
+            'cage_asset_kode' => $asset->barcode, 'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'lot_no' => 'LOT-OWNER',
             'planned_location_id' => $this->location->id];
     }
 

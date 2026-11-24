@@ -129,6 +129,20 @@ export async function requestPersistentStorage(storage) {
     }
 }
 
+export function trackPdaActivity(target = document, elapsed = () => performance.now()) {
+    let changed = 1, acknowledged = 0, lastInteraction = elapsed();
+    const interact = event => {
+        if (!event.isTrusted) return;
+        changed += 1;
+        lastInteraction = elapsed();
+    };
+    for (const name of ['pointerdown', 'keydown', 'input', 'wheel']) target.addEventListener(name, interact, {passive:true});
+    return {
+        current: () => changed > acknowledged && elapsed() - lastInteraction < 60000 ? changed : 0,
+        acknowledge: revision => { acknowledged = Math.max(acknowledged, revision); },
+    };
+}
+
 export function startTaskRefresh({canRefresh, refresh, windowTarget = window, documentTarget = document, interval = 10000}) {
     let running = false, timer = null, stopped = false;
     const tick = async () => {
@@ -169,6 +183,15 @@ async function start(root) {
         s.get('device').onsuccess=e=>{const id=e.target.result||crypto.randomUUID();s.put(id,'device');done(id);};
     });
     let snapshot=await get(db,'meta','snapshot'), clock=null, csrf=null, busy=false, selected=null, reportSelected=null, ready=false, connected=false, syncing=false, sendingId=null, sessionExpired=false, deviceConflict=false;
+    const activity = trackPdaActivity();
+    // A real interaction can occur while a map or an unfinished form pauses list polling.
+    let activitySending = false;
+    setInterval(async () => {
+        if (activitySending || busy || syncing || !connected || sessionExpired || deviceConflict
+            || !navigator.onLine || document.visibilityState === 'hidden' || !activity.current()) return;
+        activitySending = true;
+        try { await api('activity'); } catch {} finally { activitySending = false; }
+    }, 15000);
     $('device').textContent='PDA '+device.slice(0,8);
     function notice(message,error=false,options={}) {if(error)message=operationalErrorMessage(message);$('notice').textContent=ui?.feedback(message,error,options)?'':message;$('notice').className=ui ? 'pd-notice'+(error?' error':'') : error?'error':'';}
     function state() {
@@ -178,12 +201,12 @@ async function start(root) {
         ui?.state({connected, online:navigator.onLine, busy, syncing, sendingId, sessionExpired, deviceConflict, now, ready:ready&&!!clock});
     }
     async function api(action,data={}) {
-        const method=action==='snapshot'?'GET':'POST';
+        const method=action==='snapshot'?'GET':'POST', activityRevision=activity.current();
         const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),15000);
         try {
             const response=await fetch(base+'api'+(method==='GET'?'?device_id='+device:'/'+action),{
                 method,credentials:'same-origin',cache:'no-store',signal:controller.signal,
-                headers:{Accept:'application/json',...(method==='POST'?{'Content-Type':'application/json','X-CSRF-TOKEN':csrf}: {})},
+                headers:{Accept:'application/json','X-PDA-Activity':activityRevision?'1':'0',...(method==='POST'?{'Content-Type':'application/json','X-CSRF-TOKEN':csrf}: {})},
                 ...(method==='POST'?{body:JSON.stringify({device_id:device,...data})}:{}),
             });
             if (response.status===401||response.status===419) {sessionExpired=true;connected=false;state();$('login').hidden=false;throw new Error('Sesi login berakhir. Login kembali dengan akun yang sama; antrean tetap tersimpan.');}
@@ -191,10 +214,10 @@ async function start(root) {
             if(response.status>=500) throw new Error('Server sedang mengalami gangguan. Coba sinkronkan kembali; antrean tetap tersimpan.');
             const payload=await response.json();
             if(payload.data?.device_conflict) {
-                deviceConflict=true;csrf=payload.data.csrf_token||csrf;clock=null;connected=false;state();
+                $('login').hidden=false;deviceConflict=true;csrf=payload.data.csrf_token||csrf;clock=null;connected=false;state();
             }
             if(!response.ok||payload.status!=='success') throw new Error(payload.message||'Server belum menerima kiriman. Antrean tetap tersimpan.');
-            sessionExpired=false;deviceConflict=false;connected=true;state();return payload.data;
+            activity.acknowledge(activityRevision);sessionExpired=false;deviceConflict=false;connected=true;state();return payload.data;
         } catch(error) {
             if(error.name==='TypeError'||error.name==='AbortError'){connected=false;state();}
             throw error;
@@ -337,7 +360,16 @@ async function start(root) {
                 const card=node('article','','pd-task pd-pick-card');card.dataset.taskId=task.id;card.dataset.own=String(task.own);card.dataset.claimed=String(task.claimed);
                 card.append(taskHeader(task),taskDetails(task,{compact:true}));
                 if(task.estimated_kg!==null&&task.estimated_kg!==undefined)card.append(node('p','Estimasi '+task.estimated_kg+' kg · timbang ulang sisa jika ambil sebagian.','pd-muted'));
-                for(const step of task.relocations||[])card.append(node('p','Pindahkan '+step.code+(step.to?' ke petak '+step.to:' ke petak kosong')+', lalu ambil '+task.code+'.','pd-info'));
+                if (task.relocations?.length) {
+                    const instructions = node('div', '', 'pd-info');
+                    const steps = node('ol', '', 'pd-pick-steps');
+                    for (const {code, to} of task.relocations) {
+                        steps.append(node('li', 'Pindahkan '+code+(to ? ' ke petak '+to : ' ke petak kosong')+'.'));
+                    }
+                    steps.append(node('li', 'Ambil '+task.code+'.'));
+                    instructions.append(node('strong', 'Urutan pengambilan'), steps);
+                    card.append(instructions);
+                }
                 const start=action(task.own?'Lanjutkan':task.claimed?'Sedang dikerjakan':(task.zoned?'Pindai untuk mulai':'Siapkan & mulai'),()=>openTask(task.id));
                 start.dataset.taskStart='';start.dataset.compactPick='true';
                 const hint=node('p','','pd-task-reason');hint.id='pick-task-reason-'+task.id;hint.dataset.taskReason='';

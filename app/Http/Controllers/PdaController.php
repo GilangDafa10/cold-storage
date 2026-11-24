@@ -131,6 +131,9 @@ class PdaController extends Controller
             }
 
             return app(PdaDeviceService::class)->run($request->user(), $data['device_id'], function () use ($request, $action, $data, $service) {
+                if ($action === 'activity') {
+                    return (new PdaResource(['active' => true]))->response()->header('Cache-Control', 'no-store');
+                }
                 if ($action === 'device-release') {
                     abort_unless($request->user()->role === UserRole::FORKLIFT_DRIVER, 403);
                     $request->validate(['queue_empty' => 'required|accepted']);
@@ -189,7 +192,7 @@ class PdaController extends Controller
                 }
 
                 return (new PdaResource($result))->response()->header('Cache-Control', 'no-store');
-            });
+            }, activity: ! $request->isMethod('GET') || $request->header('X-PDA-Activity') === '1');
         } catch (ValidationException $e) {
             if (isset($e->errors()['pda_device'])) {
                 return $error(collect($e->errors())->flatten()->first(), 409, ['device_conflict' => true, 'csrf_token' => csrf_token()]);

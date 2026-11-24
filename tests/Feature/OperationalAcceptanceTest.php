@@ -54,7 +54,7 @@ class OperationalAcceptanceTest extends TestCase
         $this->actingAs($admin);
         Livewire::test(InboundWork::class)->fillForm([
             'customer_id' => $customer->id, 'product_id' => $product->id, 'cage_asset_kode' => $asset->kode,
-            'gross_kg' => 120, 'jumlah_dus' => $cartons, 'lot_no' => 'LOT-UAT', 'stock_status' => 'Normal', 'planned_location_id' => $location->id,
+            'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => $cartons, 'lot_no' => 'LOT-UAT', 'stock_status' => 'Normal', 'planned_location_id' => $location->id,
         ])->call('save')->assertHasNoFormErrors()->assertDispatched('inbound-label-requested')
             ->assertSet('data.customer_id', $customer->id)->assertSet('data.product_id', $product->id)->assertSet('data.cage_asset_kode', null);
         $cage = Cage::sole();

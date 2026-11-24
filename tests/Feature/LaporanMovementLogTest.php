@@ -70,6 +70,18 @@ class LaporanMovementLogTest extends TestCase
         return [$cage, $movement, $customer, $product, $order];
     }
 
+    public function test_numeric_cycle_search_finds_the_cycle_without_a_query_error(): void
+    {
+        [$cage] = $this->makeCageWithMovement();
+        $page = Livewire::test(LaporanMovementLog::class)->instance();
+        $search = new \ReflectionMethod(LaporanMovementLog::class, 'cageCycleOptions');
+        $options = $search->invoke($page, (string) $cage->id);
+
+        $this->assertArrayHasKey($cage->id, $options);
+        $this->assertStringContainsString($cage->cage_id, $options[$cage->id]);
+        $this->assertStringContainsString('Siklus #'.$cage->id, $options[$cage->id]);
+    }
+
     public function test_shows_in_and_out_movements(): void
     {
         [$cage] = $this->makeCageWithMovement();

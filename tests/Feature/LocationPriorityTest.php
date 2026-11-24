@@ -90,7 +90,7 @@ class LocationPriorityTest extends TestCase
         CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $this->pallet->id]);
 
         return ['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'cage_asset_kode' => $code,
-            'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'PRI-IN', 'planned_location_id' => $location->id,
+            'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'lot_no' => 'PRI-IN', 'planned_location_id' => $location->id,
             'storage_plans' => [['product_id' => $this->product->id, 'expected_cages' => $expected, 'storage_type' => 'floor']]];
     }
 

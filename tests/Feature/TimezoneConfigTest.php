@@ -63,6 +63,7 @@ class TimezoneConfigTest extends TestCase
                 'jumlah_dus' => 10,
                 'cage_asset_kode' => $cageAsset->kode,
                 'gross_kg' => 220,
+                'tare_kg' => 20,
                 'lot_no' => 'LOT-TZ',
                 'stock_status' => 'Normal',
             ])

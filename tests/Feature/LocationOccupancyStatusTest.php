@@ -73,17 +73,18 @@ class LocationOccupancyStatusTest extends TestCase
 
     public function test_add_location_action_requires_numeric_room_and_coordinates_and_composes_unique_code(): void
     {
-        $page = Livewire::test(LocationResource\Pages\ListLocations::class);
-        $page->mountAction('create')->setActionData(['chamber' => 'DMO1', 'baris' => 1, 'kolom' => 1, 'kapasitas' => 10, 'status' => 'normal'])
+        $page = Livewire::test(LocationResource\Pages\ListLocations::class)
+            ->assertSee('Kode lokasi lantai memakai format seperti 5-B17');
+        $page->mountAction('create')->setActionData(['layout_format' => 'block', 'chamber' => 'DMO1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 10, 'status' => 'normal'])
             ->callMountedAction()->assertHasActionErrors(['chamber']);
         $this->assertSame(0, Location::count());
-        $page->setActionData(['chamber' => '1', 'baris' => null, 'kolom' => null, 'kapasitas' => 10, 'status' => 'normal'])
-            ->callMountedAction()->assertHasActionErrors(['baris', 'kolom']);
-        $page->setActionData(['chamber' => '1', 'baris' => 3, 'kolom' => 5, 'kapasitas' => 10, 'status' => 'normal'])
+        $page->setActionData(['layout_format' => 'block', 'chamber' => '1', 'block' => null, 'lane' => null, 'depth' => null, 'kapasitas' => 10, 'status' => 'normal'])
+            ->callMountedAction()->assertHasActionErrors(['block', 'lane', 'depth']);
+        $page->setActionData(['layout_format' => 'block', 'chamber' => '1', 'block' => 'C', 'lane' => 3, 'depth' => 1, 'kapasitas' => 10, 'status' => 'normal'])
             ->callMountedAction()->assertHasNoActionErrors();
-        $this->assertDatabaseHas('locations', ['kode' => '1-03-05', 'chamber' => '1', 'baris' => '03', 'kolom' => 5]);
-        $page->mountAction('create')->setActionData(['chamber' => '1', 'baris' => 3, 'kolom' => 5, 'kapasitas' => 10, 'status' => 'normal'])
-            ->callMountedAction()->assertHasActionErrors(['kolom']);
+        $this->assertDatabaseHas('locations', ['kode' => '1-C05', 'chamber' => '1', 'baris' => 'C', 'kolom' => 5]);
+        $page->mountAction('create')->setActionData(['layout_format' => 'block', 'chamber' => '1', 'block' => 'C', 'lane' => 3, 'depth' => 1, 'kapasitas' => 10, 'status' => 'normal'])
+            ->callMountedAction()->assertHasActionErrors(['depth']);
         $this->assertSame(1, Location::count());
     }
 

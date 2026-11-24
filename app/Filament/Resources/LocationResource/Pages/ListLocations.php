@@ -65,7 +65,8 @@ class ListLocations extends MasterDataListRecords
             ->icon('heroicon-o-squares-plus')
             ->form([
                 Forms\Components\Select::make('format')->label('Format lokasi')->required()->live()->default('block')
-                    ->options(fn () => ['block' => 'Petak blok'] + (auth()->user()?->role === UserRole::SUPERVISOR ? ['rack' => 'Posisi rak'] : []) + ['legacy' => 'Baris–kolom (lama)']),
+                    ->options(fn () => ['block' => 'Petak blok'] + (auth()->user()?->role === UserRole::SUPERVISOR ? ['rack' => 'Posisi rak'] : []))
+                    ->in(fn (Forms\Components\Select $component): array => array_keys($component->getOptions())),
                 Forms\Components\TextInput::make('kamar')
                     ->label('Kamar')->required()->maxLength(50)->regex(Location::ROOM_NUMBER_PATTERN)
                     ->validationMessages(['regex' => 'Gunakan nomor kamar, contoh 1, tanpa awalan huruf atau nol.'])
@@ -84,12 +85,9 @@ class ListLocations extends MasterDataListRecords
                 Forms\Components\TextInput::make('batas_beban')->label('Batas beban per posisi (kg)')->numeric()->gt(0)->maxValue(99999999.99)->rules(['decimal:0,2'])
                     ->visible(fn (Forms\Get $get) => $get('format') === 'rack')
                     ->helperText('Satu posisi untuk satu palet. Kosongkan jika belum ada data vendor; posisi dibuat Tidak Dapat Digunakan.'),
-                Forms\Components\TextInput::make('jumlah_baris')
-                    ->label('Jumlah Baris')->numeric()->integer()->minValue(1)->maxValue(99)
-                    ->visible(fn (Forms\Get $get) => $get('format') === 'legacy')->required(fn (Forms\Get $get) => $get('format') === 'legacy'),
                 Forms\Components\TextInput::make('jumlah_kolom')
-                    ->label('Jumlah Kolom')->numeric()->integer()->minValue(1)->maxValue(99)
-                    ->visible(fn (Forms\Get $get) => $get('format') !== 'block')->required(fn (Forms\Get $get) => $get('format') !== 'block'),
+                    ->label('Jumlah kolom rak')->numeric()->integer()->minValue(1)->maxValue(99)
+                    ->visible(fn (Forms\Get $get) => $get('format') === 'rack')->required(fn (Forms\Get $get) => $get('format') === 'rack'),
                 Forms\Components\TextInput::make('kapasitas')
                     ->label('Kapasitas default (cage per lokasi)')->default(10)->numeric()->integer()->minValue(1)
                     ->placeholder('Tidak dibatasi')
@@ -98,14 +96,12 @@ class ListLocations extends MasterDataListRecords
             ])
             ->action(function (array $data): void {
                 $format = $data['format'];
-                abort_unless(in_array($format, ['block', 'rack', 'legacy'], true), 422);
                 abort_if($format === 'rack' && auth()->user()?->role !== UserRole::SUPERVISOR, 403);
                 $generator = app(LocationBatchGenerator::class);
                 $capacity = filled($data['kapasitas'] ?? null) ? (int) $data['kapasitas'] : null;
                 $hasil = match ($format) {
                     'block' => $generator->generateBlock($data['kamar'], $data['blok'], (int) $data['nomor_awal'], (int) $data['nomor_akhir'], $capacity),
                     'rack' => $generator->generateRack($data['kamar'], $data['rak'], (int) $data['jumlah_kolom'], (int) $data['jumlah_level'], filled($data['batas_beban'] ?? null) ? (float) $data['batas_beban'] : null),
-                    default => $generator->generate($data['kamar'], (int) $data['jumlah_baris'], (int) $data['jumlah_kolom'], $capacity),
                 };
 
                 Notification::make()

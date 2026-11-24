@@ -30,15 +30,15 @@ use App\Models\ActivityLog;
  */
 class ActivityLogger
 {
-    public static function record(string $aksi, string $tabel, int $recordId, ?array $metadata = null): ActivityLog
+    public static function record(string $aksi, string $tabel, int $recordId, ?array $metadata = null, bool $system = false): ActivityLog
     {
-        $user = auth()->user();
+        $user = $system ? null : auth()->user();
         $metadata = array_merge($metadata ?? [], ['actor' => $user ? [
             'type' => 'user', 'id' => $user->id, 'name' => $user->name, 'role' => $user->role?->value,
         ] : ['type' => 'system']]);
 
         return ActivityLog::create([
-            'user_id' => auth()->id(),
+            'user_id' => $user?->id,
             'aksi' => $aksi,
             'tabel' => $tabel,
             'record_id' => $recordId,
@@ -64,6 +64,7 @@ class ActivityLogger
     public static function label(string $aksi): string
     {
         return match ($aksi) {
+            'pda.device_expired' => 'Lepaskan Kunci PDA karena Tidak Aktif',
             'pda.device_bound' => 'Hubungkan PDA Aktif Operator',
             'pda.device_released' => 'Lepaskan PDA Aktif Operator',
             'sundries.add' => 'Tambah Sundries pada Order',

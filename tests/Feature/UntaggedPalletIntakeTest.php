@@ -56,7 +56,7 @@ class UntaggedPalletIntakeTest extends TestCase
     {
         return array_replace(['customer_id' => $this->customer->id, 'product_id' => $this->product->id,
             'untagged_pallet' => true, 'untagged_pallet_type_id' => $this->pallet->id, 'untagged_owner' => 'customer',
-            'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'PAL-LOT', 'planned_location_id' => $this->location->id], $extra);
+            'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'lot_no' => 'PAL-LOT', 'planned_location_id' => $this->location->id], $extra);
     }
 
     private function intake(array $extra = [], ?string $token = null, ?int $orderId = null): Cage
@@ -217,7 +217,7 @@ class UntaggedPalletIntakeTest extends TestCase
         $page->call('save')->assertHasNoFormErrors()->assertDispatched('inbound-label-requested')
             ->assertSet('data.untagged_pallet', true)->assertSet('data.untagged_pallet_type_id', $this->pallet->id);
         $this->assertSame('P00001', Cage::sole()->cage_id);
-        $page->fillForm(['gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'PAL-LOT-2', 'planned_location_id' => $this->location->id])
+        $page->fillForm(['gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'lot_no' => 'PAL-LOT-2', 'planned_location_id' => $this->location->id])
             ->call('save')->assertHasNoFormErrors();
         $this->assertSame(['P00001', 'P00002'], CageAsset::orderBy('id')->pluck('kode')->all());
         $this->assertDatabaseCount('inbound_orders', 1);

@@ -130,7 +130,7 @@ class YellowRevisionCompletionTest extends TestCase
         $this->assertSame(30, Setting::transitWarningMinutes());
         $driver = User::factory()->forkliftDriver()->create();
         $this->actingAs($driver);
-        $page = Livewire::test(Putaway::class)->assertSee('lebih dari 30 menit');
+        $page = Livewire::test(\App\Filament\Pages\ScanPutaway::class)->assertSee('lebih dari 30 menit');
         Setting::current()->update(['transit_warning_minutes' => 60]);
         $page->call('$refresh')->assertDontSee('lebih dari 30 menit')->assertDontSee('lebih dari 60 menit');
         Setting::current()->update(['transit_warning_minutes' => 40]);

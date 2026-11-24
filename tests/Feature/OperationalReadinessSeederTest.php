@@ -117,9 +117,12 @@ class OperationalReadinessSeederTest extends TestCase
         $this->assertGreaterThan(0, OutboundOrder::where('dock_finalization', true)->count());
         $this->assertGreaterThan(0, Cage::awaitingSkuCompletion()->count());
         $this->assertGreaterThan(0, CageAsset::whereDoesntHave('cages')->where('kondisi', 'baik')->count());
-        foreach (app(HomeSummaryService::class)->snapshot() as $key => $value) {
-            $this->assertGreaterThan(0, $value, $key);
+        $summary = app(HomeSummaryService::class)->snapshot();
+        foreach (['waiting_putaway', 'waiting_loading', 'warning_cages', 'late_exits', 'warnings', 'occupancy', 'occupancy_locations', 'occupancy_empty_locations', 'occupancy_occupied_locations'] as $key) {
+            $this->assertGreaterThan(0, $summary[$key], $key);
         }
+        $this->assertSame(0, $summary['occupancy_unlimited_locations']);
+        $this->assertSame('capacity', $summary['occupancy_mode']);
         foreach ([
             Dashboard::class,
             InboundData::class,

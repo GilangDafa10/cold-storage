@@ -46,6 +46,7 @@ class ActivityLogTest extends TestCase
                 'jumlah_dus' => 10,
                 'cage_asset_kode' => $cageAsset->kode,
                 'gross_kg' => 120,
+                'tare_kg' => 20,
                 'lot_no' => 'LOT-1',
                 'stock_status' => 'Normal',
             ])

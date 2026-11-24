@@ -4,6 +4,9 @@ use Illuminate\Support\Str;
 
 return [
 
+    // Operator activity, independent of session lifetime and background list refresh.
+    'pda_lock_idle_minutes' => (int) env('PDA_LOCK_IDLE_MINUTES', 30),
+
     /*
     |--------------------------------------------------------------------------
     | Default Session Driver

@@ -24,7 +24,7 @@ trait InteractsWithOutboundTasks
     #[Computed]
     public function currentOrder(): ?OutboundOrder
     {
-        $order = $this->orderId ? OutboundOrder::with(['sundryCharges', 'customer', 'lines.product', 'picks.cage.cageAsset', 'picks.cage.location', 'picks.outboundLine.product', 'picks.latestIssue', 'picks.gateoutBy'])->find($this->orderId) : null;
+        $order = $this->orderId ? OutboundOrder::with(['sundryCharges', 'customer', 'lines.product', 'picks.cage.cageAsset', 'picks.cage.location', 'picks.outboundLine.product', 'picks.latestIssue', 'picks.pdaUser:id,name', 'picks.gateoutBy'])->find($this->orderId) : null;
         if ($order) {
             $locations = OperationalDataQuery::outbound()->where('order_id', $order->id)->whereNotNull('pick_id')->pluck('location_code', 'pick_id');
             foreach ($order->picks as $pick) {

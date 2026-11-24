@@ -154,8 +154,8 @@ class LaporanPiutangTest extends TestCase
 
         Livewire::test(LaporanPiutang::class)
             ->assertTableColumnStateSet('billing_reference', 'BNS-202609', $bulanan)
-            ->assertTableColumnStateSet('tanggal', '30/09/2026', $bulanan)
-            ->assertTableColumnStateSet('tanggal', $lama->created_at->format('d/m/Y'), $lama)
+            ->assertTableColumnFormattedStateSet('tanggal', $bulanan->tanggalTerbit()->format('d M Y'), $bulanan)
+            ->assertTableColumnFormattedStateSet('tanggal', $lama->created_at->format('d M Y'), $lama)
             ->assertSee('Referensi Tagihan')
             ->assertSee('Tanggal Terbit');
     }

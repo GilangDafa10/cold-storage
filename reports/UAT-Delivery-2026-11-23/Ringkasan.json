@@ -1,0 +1,48 @@
+{
+  "tanggal": "2026-11-23T11:00:36.585024+07:00",
+  "status": "LULUS verifikasi teknis; penerimaan perangkat fisik dan pembandingan sheet lama masih terbuka",
+  "backend": {
+    "total": 2134,
+    "lulus": 2116,
+    "dilewati": 18,
+    "gagal": 0,
+    "assertions": 18849
+  },
+  "postgresql": {
+    "total": 229,
+    "lulus": 229,
+    "dilewati": 0,
+    "gagal": 0,
+    "assertions": 1444
+  },
+  "konkurensi_postgresql": {
+    "total": 7,
+    "lulus": 7,
+    "dilewati": 0,
+    "gagal": 0,
+    "assertions": 114
+  },
+  "berkas_tes_frontend_lulus": 19,
+  "template_blade_lulus": 149,
+  "pemeriksaan_browser_lulus": 80,
+  "halaman_backoffice": 38,
+  "viewport_pda": [
+    320,
+    390,
+    768
+  ],
+  "kesalahan_javascript_browser": 0,
+  "mutasi_database_operasional": false,
+  "perbaikan": [
+    "Query perubahan master tarif",
+    "Query pencarian siklus cage numerik",
+    "Urutan pengisian default tarif pada tiga seeder"
+  ],
+  "belum_diverifikasi": [
+    "PDA/scanner HID dan kamera/flash fisik",
+    "Printer, label fisik dan jaringan Wi-Fi gudang",
+    "Pembandingan sheet Tagihan lama Rp4.404.000",
+    "Beban banyak operator, uji penetrasi, restore backup penuh"
+  ],
+  "commit_push": false
+}

@@ -329,7 +329,7 @@ class ScanPutaway extends Page
         }
 
         if ($cage->status !== CageStatus::PENDING && ! ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at)) {
-            $this->feedback('error', "Peletakan cage {$cage->cage_id} sudah dikonfirmasi (status: {$cage->status->label()}).");
+            $this->feedback('error', app(FloorLocationService::class)->placementCompletedMessage($cage));
 
             return;
         }
@@ -338,13 +338,13 @@ class ScanPutaway extends Page
             $device = app(PdaDeviceService::class)->sessionDevice();
             $this->putawayToken ??= session('putaway_device_token') ?: (string) Str::uuid();
             session(['putaway_device_token' => $this->putawayToken]);
-            $claimed = app(StockReservationService::class)->run($cage->customer_id, function () use ($cage, $device) {
+            $conflict = app(StockReservationService::class)->run($cage->customer_id, function () use ($cage, $device) {
                 $locked = Cage::lockForUpdate()->findOrFail($cage->id);
                 if ($locked->status !== CageStatus::PENDING && ! ($locked->status === CageStatus::PARTIAL && $locked->return_pending_at)) {
-                    return false;
+                    return app(FloorLocationService::class)->placementCompletedMessage($locked);
                 }
                 if ($locked->putaway_claim_token && ($locked->putaway_device_id !== $device || (int) $locked->putaway_user_id !== auth()->id())) {
-                    return false;
+                    return app(FloorLocationService::class)->placementInProgressMessage($locked);
                 }
                 if ($locked->putaway_claim_token) {
                     $this->putawayToken = $locked->putaway_claim_token;
@@ -361,10 +361,10 @@ class ScanPutaway extends Page
                     $locked->save();
                 }
 
-                return true;
+                return null;
             });
-            if (! $claimed) {
-                $this->feedback('error', 'Peletakan sedang dipegang operator/PDA lain. Pilih cage lain.');
+            if ($conflict !== null) {
+                $this->feedback('error', $conflict);
 
                 return;
             }
@@ -484,9 +484,12 @@ class ScanPutaway extends Page
 
             return;
         } catch (\RuntimeException $e) {
-            $this->feedback('error', match ($e->getMessage()) {
-                'putaway-claimed' => 'Tugas dipegang operator/PDA lain. Perbarui antrean.',
-                'already-processed' => 'Peletakan cage ini sudah dikonfirmasi sebelumnya (kemungkinan pindai ganda) — tidak disimpan ulang.',
+            $error = $e->getMessage();
+            $current = in_array($error, ['putaway-claimed', 'already-processed'], true) ? Cage::find($cageId) : null;
+            $placement = app(FloorLocationService::class);
+            $this->feedback('error', match ($error) {
+                'putaway-claimed' => $current ? $placement->placementInProgressMessage($current) : 'Tugas sudah tidak tersedia. Perbarui antrean.',
+                'already-processed' => $current ? $placement->placementCompletedMessage($current) : 'Tugas sudah tidak tersedia. Perbarui antrean.',
                 'location-full' => 'Lokasi sudah penuh oleh proses lain. Pindai atau pilih lokasi lain.',
                 default => 'Gagal mengonfirmasi peletakan, coba lagi.',
             });

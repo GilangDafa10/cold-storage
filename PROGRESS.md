@@ -1,5 +1,172 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 60 — Ambil sebagian untuk order baru, 24 November 2026
+
+- Uji browser pada kode terpasang memakai order QA baru OUT-261124-0001 dan cage P00600. PDA Kamar menerima input barcode tanpa meminta berat sisa. Sinkronisasi menandai cage di transit dengan saldo awal 40 dus dan belum mencatat stok keluar.
+- Admin menyimpan pengambilan 8 dus dan berat kotor sisa 340 kg. PDA otomatis menampilkan tugas peletakan sisa 32 dus dengan berat bersih 320 kg. Tugas berhasil dikonfirmasi di 5-A17 dan hanya satu pergerakan stok keluar tercatat.
+- Lulus 49 tes (273 asersi) dan alur browser dari PDA Kamar ke Admin hingga peletakan. Uji memakai input barcode manual pada data terisolasi. Kode terpasang sudah memenuhi target. Bukti di `/tmp/coldstorage-point60-20261124/`.
+
+## Poin 57 — Urutan pindah cage penghalang dan pengambilan, 24 November 2026
+
+- Kartu tugas PDA menampilkan satu daftar bernomor dari cage teratas sampai pengambilan cage target. Chrome 390×844 pada data uji 5-A17 menampilkan Pindahkan P00225, Pindahkan P00221, lalu Ambil P00211. Daftar berkurang setelah penghalang pertama dipindah. Setelah penghalang kedua dipindah, tugas bisa disiapkan dan daftar bongkar hilang.
+- Lulus 23 tes PHP (126 asersi), 46 tes JavaScript dan tiga kondisi pada browser. Deploy dua sumber dan empat aset hasil build. Keempat aset publik cocok byte per byte dan dirujuk service worker. Health, login dan worker HTTP 200. Bukti di `/tmp/coldstorage-point57-20261124/`.
+
+## Poin 54 — Verifikasi rotasi password dan PIN, 24 November 2026
+
+- Pemeriksaan PostgreSQL baca-saja mengonfirmasi enam catatan rotasi 4078–4083 untuk dua password backoffice dan empat PIN forklift yang diminta. Enam kredensial masih terkonfigurasi dan akun forklift lama berstatus nonaktif. Bukti hanya memuat metadata audit dan status akun.
+- Lulus 5 tes (82 asersi) untuk audit penggantian, hak edit, dan validasi login. Bukti di `/tmp/coldstorage-point54-20261124/`.
+
+## Poin 50 — Data uji Inbound 21 November, 24 November 2026
+
+- Pemeriksaan PostgreSQL baca-saja lulus 4 dari 4 pencarian. Nomor penerimaan R00000709 dan R00000710, aset P00221 dan P00225, serta penanda TEST-CLAUDE-01 pada surat jalan maupun lot tidak ditemukan di database aktif. Tidak ada pembersihan tambahan yang diperlukan. Bukti di `/tmp/coldstorage-point50-20261124/inbound-21-november-read-only.json`.
+
+## Poin 47 — Uji perangkat dan jaringan gudang, 24 November 2026
+
+- Pra-uji server lewat HTTPS lokal lulus 4 dari 4 pemeriksaan. Health, login web, tujuan pengalihan login PDA dan service worker PDA merespons HTTP 200. Bukti di `/tmp/coldstorage-point47-20261124/pra-uji-server.txt`.
+- Uji fisik menunggu Kent. Skenario dan kriteria lulus untuk scanner, timbangan, printer label, dua PDA dan koneksi gudang tersedia di halaman 3 `docs/output/handover-followup-20261123/Laporan-Tindak-Lanjut.pdf`.
+
+## Poin 45 — Sewa palet bulanan, 24 November 2026
+
+- Uji kode terpasang dengan palet masuk 10 Mei dan keluar 15 Juni menghasilkan 1 bulan penuh (10 Mei–9 Juni) dan 6 hari (10–15 Juni). Contoh klien meminta 1 bulan + 5 hari. Simulasi invoice kalender Mei lalu Juni menghasilkan 22 hari + 15 hari karena sebagian bulan sewa sudah ditagih harian pada invoice pertama. Sisa hari memakai tarif bulanan dibagi 30 dan tidak terkena minimum 10 hari.
+- Lulus 39 uji regresi untuk aturan yang berjalan (95 asersi). Contoh target klien belum lulus. Status menunggu Kent mengonfirmasi tarif harian per palet dan penagihan bulan penuh di awal masa sewa atau setelah genap. Perhitungan dan invoice aplikasi tidak diubah. Bukti di `/tmp/coldstorage-point45-20261124/`.
+
+## Poin 42 — Tare pertama, hak edit, dan Log Aktivitas, 24 November 2026
+
+- Penerimaan pertama mengisi tare individual yang kosong dan mencatat operator penerimaan. Penimbangan berikutnya menyimpan tare aktual pada transaksi dan mempertahankan nilai master. Hanya Supervisor yang bisa mengubah tare master saat aset kosong, tanpa wajib mengisi alasan. Log Aktivitas menampilkan nilai sebelum dan sesudah perubahan.
+- Lulus 20 tes (130 asersi) pada kode terpasang, termasuk penolakan perubahan oleh Admin, perlindungan aset berisi, dan tampilan rincian audit. Pemeriksaan PostgreSQL baca-saja menemukan aset P00252 dan catatan tare terkait sudah tidak tersedia. Uji memakai aset sintetis. Tidak diperlukan deploy ulang. Bukti di `/tmp/coldstorage-point42-20261124/`.
+
+## Poin 41 — Peringatan selisih tare individual, 24 November 2026
+
+- Uji ulang pada kode terpasang mengonfirmasi tare master 147 kg dan input 150 kg tidak memicu peringatan selisih. Input 150,01 kg memicu peringatan. Input 174 kg menampilkan kedua nilai pada form Inbound dan tetap bisa disimpan. Berat bersih dihitung dari tare aktual dan tare master tetap 147 kg.
+- Lulus 18 tes (124 asersi) untuk peringatan dan alur penimbangan. Tidak diperlukan perubahan kode atau deploy ulang. Bukti uji di `/tmp/coldstorage-point41-20261124/phpunit.txt`. Tangkapan layar uji browser sebelumnya tersedia di `docs/output/handover-followup-20261123/03-peringatan-tare.png`.
+
+## Poin 38 — Kirim ulang antrean offline, 24 November 2026
+
+- Uji ulang kode terpasang lulus 5 tes PHP (59 asersi) dan 46 tes JavaScript. Kiriman yang sama mengembalikan bukti penerimaan yang sama. Peletakan tercatat sekali tanpa pergerakan stok tambahan. Retry pengambilan dan tahapan Kamar–Dock tetap menghasilkan satu pergerakan keluar. ID kiriman yang sama dengan isi berbeda ditolak.
+- Laporan dua PDA sebelumnya mencatat dua retry per perangkat setelah respons pertama tidak diterima layar. Kedua antrean kembali kosong, dengan jumlah peletakan dan saldo stok sesuai. Hasil uji terbaru di `/tmp/coldstorage-point38-20261124/` dan laporan browser terdahulu di `docs/output/two-pda-20261123/`. Tidak diperlukan perubahan kode atau deploy ulang.
+
+## Poin 35 — Penolakan scan cage oleh operator kedua, 24 November 2026
+
+- Pada persiapan peletakan PDA dan pemindaian online, penolakan menyebut nama pemegang tugas saat proses berlangsung dan nama petugas pencatatan saat peletakan sudah selesai. Sinkronisasi ulang dari operator pertama untuk kiriman yang sama tetap mengembalikan bukti sebelumnya.
+- Dua sesi Chrome pada PostgreSQL 16 terisolasi sama-sama menunggu kunci database. Respons klaim 200 dan 422. PDA kedua menampilkan kedua pesan sesuai kondisi. Cage tercatat satu kali di 5-A01 level 1 dengan saldo 10 dus.
+- Deploy hanya tiga berkas PHP poin 35. Lulus 73 tes (551 asersi) setelah deploy. Health dan login HTTP 200. Bukti uji dan tangkapan layar di `/tmp/coldstorage-point35-20261124/`. Pengujian memakai browser ukuran PDA dengan input manual.
+
+## Poin 27 — Format kode lokasi, 24 November 2026
+
+- Pemeriksaan PostgreSQL baca-saja memvalidasi seluruh 205 kode dan koordinat petak lantai, tanpa kode utama lama atau duplikat. Alias barcode `1-10-06` dan `5-A63` tetap mengarah ke `1-E11` dan `5-C23`. Bukti inventaris di `/tmp/coldstorage-point27-20261124/location-format.json`.
+- Sesuai tindak lanjut, Tambah Lokasi dan Generate Massal hanya menawarkan format petak blok atau posisi rak sesuai hak akses. Server menolak pembuatan lokasi baris–kolom lama dari form, aksi massal, dan impor CSV. Bantuan Master Lokasi menampilkan contoh kode baru.
+- Tiga tes regresi gagal pada kode awal. Kandidat lulus 120 tes (864 asersi). Deploy hanya lima berkas poin 27 dan tidak memerlukan migrasi. Kode terpasang lulus 53 tes (269 asersi), termasuk tampilan Master Lokasi dan penolakan format lama. Health dan login merespons HTTP 200. Hasil diperbarui di checklist. Bukti di `/tmp/coldstorage-point27-enforce-20261124/`.
+
+## Poin 26 — Alasan Koreksi Keluar Transaksi Lama, 24 November 2026
+
+- Kolom alasan wajib pada konfirmasi keluar sekarang dan pencatatan waktu keluar sebenarnya. Alasan bisa dilihat di Laporan Outbound. Log Aktivitas mencatat tindakan dan petugas pada transaksi terkait.
+- Kode terpasang lulus 42 tes (274 asersi) pada database uji terisolasi, termasuk penolakan alasan kosong, penyimpanan alasan dan petugas, serta pencegahan pencatatan ganda. Hasil dicatat di checklist. Tidak perlu deploy ulang. Bukti di `/tmp/coldstorage-point26-20261124/phpunit.txt`.
+
+## Poin 25 — Verifikasi katalog Jenis Tarif, 24 November 2026
+
+- Pemeriksaan baca-saja PostgreSQL menemukan 11 jenis aktif tanpa duplikat nama dan 16 alias arsip. Delapan kode inti cocok dengan sheet Jenis_Tarif Kent. Plug In dan Overtime menggunakan satuan per jam. Tiga jenis aktif lainnya adalah Wrapping Palet, Repacking Karton, dan Administrasi Penerimaan. Workbook masih mencatat ST-RAK, SUN-01, dan SUN-02 menunggu rincian Kent.
+- Lulus 22 tes terkait katalog, satuan jam, dan jenis tarif per cage (103 asersi). Bukti di `/tmp/coldstorage-point25-20261124/`. Hasil verifikasi dicatat di checklist poin 25.
+
+## Poin 20 — Pilih lokasi lain dari layar SELESAI
+
+- Tautan **Pilih lokasi lain (online)** dari form peletakan aktif sekarang membuka menu online. Peralihan mempertahankan kunci, tujuan, dan saldo hingga operator melanjutkan. Saat offline atau proses masih berjalan, tautan menampilkan alasannya.
+- Chrome 390 px mereproduksi penolakan awal dan memverifikasi alur online, pesan ketika offline, serta perlindungan navigasi lain. Klaim dan stok identik pada database uji, dengan 0 kiriman simpan atau batal. Lulus 46 tes JavaScript serta build. Deploy hanya satu sumber JavaScript dan tiga aset PDA terkait. Health dan login HTTP 200, ketiga aset publik cocok byte per byte, dan worker merujuk ke aset baru. Bukti di `/tmp/coldstorage-point20-20261123/`.
+
+## Poin 18 — Laporan kendala uji di Beranda
+
+- Reset data uji sudah membersihkan laporan teks acak. Pemeriksaan baca-saja menemukan 0 kecocokan untuk “nkjbkj” dan “dsafsafasf” di tabel laporan dan widget Beranda. Kendala kemasan luar basah pada OUT-261123-0016 masih tampil.
+- Ketiga pemeriksaan data dan satu tes widget lulus (3 asersi). Bukti di `/tmp/coldstorage-point18-20261123/`. Poin 18 ditutup di checklist.
+
+## Poin 16 — Akun forklift lama tanpa zona
+
+- Menonaktifkan akun lama `forklift` melalui pengelolaan Users setelah memastikan tidak ada sesi yang masih berlaku, perangkat terikat, atau tugas terkunci. Perubahan tercatat di Log Aktivitas ID 4796.
+- Verifikasi baca-saja menemukan dua akun Kamar aktif dan satu akun Dock aktif. Antrean Peletakan berisi 11 tugas bagi akun Kamar dan 0 bagi akun lama. Seluruh 28 tes Users dan Peletakan PDA lulus (232 asersi). Halaman login merespons HTTP 200. Bukti di `/tmp/coldstorage-point16-20261123/`.
+
+## Poin 14 — Nama operator pada tugas Outbound
+
+- Kolom Operator menampilkan nama pemegang kunci PDA pada tugas aktif, di halaman Proses dan panel tugas dari Data Outbound. Setelah kunci dilepas, nama pemegang lama tidak tampil. Riwayat tugas selesai tetap menunjukkan petugas pencatatan keluar.
+- Regresi awal mereproduksi tanda “—” saat tugas diklaim. Kandidat lulus 36 tes (249 asersi) dan pemeriksaan sintaks Blade. Deploy atomik hanya memuat dua berkas poin 14. Regresi pada kode terpasang lulus (7 asersi), dan health serta login merespons HTTP 200. Bukti di `/tmp/coldstorage-point14-20261123/`.
+
+## Poin 11 — Saran tujuan di antrean Peletakan PDA
+
+- Untuk cage tanpa tujuan tersimpan, antrean PDA memakai saran dari layanan yang sama dengan Konfirmasi Peletakan. Saran dibaca tanpa klaim. Petak dipesan saat operator menyiapkan tugas dan daftar tetap bisa menunjukkan tujuan kosong jika lokasi sesuai tidak tersedia. Penyaringan petak yang dikunci dilakukan dalam query agar polling tidak meminta satu query per petak.
+- Regresi gagal pada kode awal dan lulus setelah perubahan. Lulus 84 tes PHP (612 asersi), sintaks, dan Pint. Pemeriksaan PostgreSQL baca-saja pada data pengganti menunjukkan tanda terima R00000823 berubah dari tujuan kosong menjadi 1-C01 pada PDA, sama dengan Konfirmasi Peletakan, tanpa klaim. Sembilan cage asli sudah tidak tersedia sejak reset data.
+- Deploy hanya dua berkas PHP khusus poin 11. Hasil baca-saja pada kode terpasang cocok dan health, login, serta worker PDA merespons HTTP 200. Bukti di `/tmp/coldstorage-point11-20261123/`.
+
+## Poin 9 — Antrean PDA setelah Koreksi Keluar
+
+- Pemeriksaan 22 November mencatat D-0045 pada CS-OUT-0082 sudah keluar. CS-OUT-0084 masih memiliki tugas tersendiri untuk 5 dus dari cage yang sama. Pemeriksaan baca-saja 23 November mengonfirmasi cage dan kedua order sudah tidak ada di database aktif setelah reset data.
+- Regresi memakai dua order pada satu cage, pengambilan sebagian, Koreksi Keluar melalui Livewire, dan pembaruan lewat API PDA. Antrean hanya mengembalikan tugas order kedua, dengan saldo 6 dus dan satu pergerakan keluar. Lulus 46 tes PHP (324 asersi) dan 3 tes JavaScript terkait pembaruan serta penyaringan antrean. Hasil di checklist poin 9. Perilaku aplikasi yang sudah aktif terverifikasi tanpa deploy.
+
+## Poin 7 — Kunci PDA saat perangkat ditinggal
+
+- Uji ulang 23 November 2026 lulus 15 tes PHP (135 asersi) dan 2 tes JavaScript tentang aktivitas operator dan pembaruan antrean. Kunci bertahan pada 29:59, kedaluwarsa pada 30:00, dan hanya aktivitas operator yang memperpanjangnya. Setelah pelepasan, tugas pengambilan dan peletakan yang belum selesai bisa diklaim lagi. Tahap transaksi, stok, dan bukti sinkronisasi yang sudah diterima tetap tercatat.
+- Konfigurasi aktif menggunakan 30 menit. Cron berjalan tiap menit dan log memuat pelepasan kunci oleh jadwal. Bukti di `/tmp/coldstorage-point7-20261123/`. Hasil dicatat di checklist poin 7.
+
+## Poin 5 — Lepas kunci PDA di Outbound
+
+- Verifikasi ulang perbaikan yang sudah aktif pada 23 November 2026. Tiga skenario Chrome pada SQLite uji lulus. Alasan terlalu pendek ditolak, klaim yang berubah memunculkan pesan pada dialog dan tetap terkunci, lalu pembukaan dialog baru memungkinkan Supervisor melepas kunci. Permintaan Livewire memanggil aksi dialog. Tujuan yang belum disimpan tetap di formulir, isi order dan saldo stok tetap sesuai, serta satu catatan pelepasan tercatat.
+- Tiga tes PHP terkait lulus dengan 26 asersi. Bukti Chrome tersedia di `/tmp/coldstorage-point5-20261123/hasil-browser.json` beserta tangkapan layar. Hasil tercatat di checklist poin 5. Verifikasi ini tidak memerlukan deploy.
+
+## Poin 3 — Scanner fisik di Konfirmasi Peletakan
+
+- Uji perangkat lunak 23 November 2026 lulus 34 tes PHP (149 asersi) dan 9 tes JavaScript. Regresi baru memeriksa pesan barcode cage dan lokasi yang salah, pemindaian ulang tanda terima dan lokasi yang benar, serta status cage sebelum konfirmasi simpan. Tes JavaScript mencakup simulasi input HID yang diakhiri Enter.
+- Menunggu scanner gudang. Di Konfirmasi Peletakan, gunakan scanner dengan akhiran Enter untuk memindai label yang tidak dikenal, label tanda terima cage dari antrean, label lokasi yang tidak dikenal, lalu label lokasi tujuan. Catat pesan galat pada masing-masing tahap dan apakah langkah konfirmasi terbuka. Pengujian dapat dihentikan sebelum menyimpan. Batch ini hanya memperbarui tes dan dokumentasi.
+
+## Pengisian data operasional 84 skenario — 23 November 2026
+
+- Mengisi database aktif `coldstorage` dengan data sintetis bernama dan berkode wajar. Tersimpan 7 pelanggan, 39 SKU, 28 tarif pelanggan, 73 aset, 63 siklus cage, 64 Inbound, 28 Outbound, dan 8 invoice (2 Draft, 3 Terbit, 3 Lunas). Akun, denah 205 posisi, jenis palet, jenis tarif, dan pengaturan diverifikasi identik sebelum dan sesudah pengisian.
+- [Referensi 84 skenario](reports/Referensi%20Skenario%20WMS%2023%20Nov%202026.csv) mencakup tahap Kamar–Dock, transaksi lama, FIFO dan bongkar tumpukan, satu slot untuk dua PDA, tare besi dua batch, serta sewa palet, kg harian, kg bulanan, BM-KG, PPN, dan Sundries. Contoh prioritas: `OUT-261123-0022` dan `OUT-261123-0023` untuk FIFO, `OUT-261123-0024` untuk transaksi lama, `OUT-261123-0011` untuk timbang Admin, serta `OUT-261123-0012` untuk peletakan sisa.
+- Pengisian transaksional dan verifikasi ulang baca-saja menemukan 0 selisih saldo stok atau invoice, 0 lokasi melebihi kapasitas, dan 0 kunci PDA aktif dari pengisian. Antrean PDA Kamar berisi 17 tugas ambil dan 11 peletakan, PDA Dock berisi 6 tugas ambil/muat. Health, login dan worker PDA HTTP 200. Regresi seeder 2 tes/698 asersi dan pemeriksaan sintaks/Pint lulus. Skenario perangkat, jaringan, dan printer disiapkan untuk diuji di lapangan.
+
+## Pemeriksaan disk proyek — 23 November 2026
+
+- `/dev/sda1` terpakai 93% (223 dari 242 GiB), tersedia 19 GiB, dan inode terpakai 9%. Direktori proyek terukur sekitar 495 MiB, terutama `vendor` (146 MiB), `node_modules` (114 MiB), `.git` (84 MiB), dan `storage` (64 MiB). Isi direktori `storage/app/private/livewire-tmp` tidak terbaca dengan izin sesi. Pemeriksaan dilakukan tanpa menghapus berkas.
+
+## Pembersihan data dummy — 23 November 2026
+
+- Mengosongkan data operasional dummy di database aktif `coldstorage` sesuai arahan pemilik. Pemeriksaan setelah commit mengonfirmasi 427 Inbound, 262 Outbound, 418 siklus cage, 452 aset cage, 24 pelanggan, 91 produk, 92 tarif pelanggan, dan 65 invoice menjadi 0. Riwayat operasional terkait serta pengingat SKU dummy dibersihkan.
+- Kesembilan akun login, pengaturan, jenis palet, jenis tarif, dan denah 205 posisi diverifikasi tetap sama. Penetapan 24 lokasi ke pelanggan dummy dilepas. Antrean pengambilan dan peletakan PDA kosong di server, dan halaman login HTTPS merespons 200. Pembersihan dilakukan tanpa backup atau pengisian data baru sesuai arahan pemilik.
+
+## Checklist revisi klien — 23 November 2026
+
+- Mengisi [To Do Revisi Klien](docs/revisions/To%20Do%20Revisi%20Klien%2023%20Nov%202026.md) dengan 54 poin dari PDF hasil uji dan catatan proyek terkait. Status ✅ mengikuti bukti yang sudah tercatat. Works masih `—` dan diisi persentase skenario yang lulus saat hasil uji per poin dicatat.
+- Menambahkan tiga poin dari uji OUT-261123-0001 tentang pilihan cage teratas dalam kelompok FIFO 7 hari, petak kosong terdekat di kamar asal, dan urutan bernomor saat cage bawah harus diambil. Total menjadi 57 poin.
+- Menambahkan tiga poin dari uji D-0072 (CS-OUT-0128) tentang scan dan antar ke transit oleh Forklift Kamar, ambil sebagian dan timbang sisa oleh Admin di bawah, pembuatan tugas peletakan cage sisa, serta verifikasi alur order baru. Total menjadi 60 poin.
+- Menambahkan judul, ringkasan, dan indikator progres untuk persiapan ekspor PDF. Progres keseluruhan 28,3% berdasarkan 17 dari 60 poin berstatus ✅.
+- Merapikan judul kolom dan penjelasan hasil uji untuk pembaca klien.
+
+## Pembaruan runtime dan model Codex GPT-6.2 — 23 November 2026
+
+- Atas permintaan pemilik, mengganti default lokal `/root/.codex/config.toml` dari `gpt-6.1-sol` ke `gpt-6.2-sol`; reasoning tetap `high`. Backup privat `config.toml.before-gpt-6.2-sol` tersedia di direktori yang sama. TOML valid dan hanya nilai model berubah; `config/read` app-server mengonfirmasi default baru.
+- Tindak lanjut setelah restart aplikasi belum mengubah menu: tes respons langsung GPT-6.2 Sol pada login existing berhasil (`response.completed`, model `gpt-6.2-sol`, keluaran `OK`). Menemukan proses app-server masih 0.160.0. Menjalankan updater resmi: CLI menjadi 0.171.0; katalog resmi dan `model/list` proses baru menampilkan GPT-6.2 Sol serta Astra. Katalog lokal sementara dilepas; hanya default model yang berubah pada konfigurasi akhir.
+- Proses aplikasi lama dijalankan langsung melalui SSH, bukan daemon paket; updater daemon menolak karena tidak ada paket daemon terpilih. Helper penggantian proses diaktifkan melalui unit systemd sementara `codex-model-runtime-20261123` untuk menunggu SELURUH chat loaded idle, memverifikasi PID/executable asli, mempertahankan argumen/cwd/environment di memori dan memakai binary 0.171.0. Pemeriksaan awal: 3 chat loaded, hanya chat setup ini aktif. Marker armed dan log menunggu idle terverifikasi; hasil verifikasi setelah restart akan ditulis ke `/tmp/codex-model-runtime-20261123/verified.json`. Tidak memasang startup saat boot. Pergantian proses aktif menunggu balasan ini selesai; tidak mengubah kode/data aplikasi, commit atau push.
+
+## Kunci PDA otomatis lepas setelah 30 menit — 23 November 2026
+
+- Atas permintaan pemilik, mengaktifkan batas 30 menit tanpa aktivitas operator (`PDA_LOCK_IDLE_MINUTES`). Polling daftar tidak memperpanjang kunci; sentuhan/input nyata dicatat melalui permintaan terautentikasi, termasuk saat peta/form menghentikan polling. Perangkat baru mendapat waktu penuh; migration memberi operator existing masa awal 30 menit.
+- Pembersihan mengunci baris pengguna, melepas binding serta klaim pick/peletakan yang belum selesai, menaikkan versi sesi dan mencatat pelaku system. Status/tahap Kamar–Dock, timbang, stok dan bukti transaksi diterima tetap utuh. Kiriman dengan token/sesi lama ditolak; antrean perangkat dipertahankan untuk ditinjau. Login normal dapat dibuka kembali dari sesi yang kedaluwarsa. Retry bukti diterima tidak menggandakan transaksi.
+- Validasi: 139 tes terkait/1.054 assertions lulus; 15 skenario PostgreSQL/135 assertions, dua bentrokan proses nyata/28 assertions, 84 tes JS dan tujuh skenario Chrome dua akun lulus tanpa galat JS. Mencakup batas 29:59/30:00, aktivitas peta, polling diam, login/PIN, salah kredensial/perangkat, pengambilan ulang oleh operator lain, stok partial serta retry pick/putaway. Beberapa fixture lama dipersingkat ke dalam jendela 30 menit; tes lintas tengah malam tetap melintasi tanggal. Build, sintaks PHP, Pint dan diff check lulus.
+- Memasang 16 berkas sumber/config/tes secara atomik, satu migration dan graf aset PDA; CSS serta entri manifest modul lain dipertahankan. Config/rute diperbarui atomik. Job `pda:release-idle` dipasang setiap menit dengan pengunci proses; cron aktif dan eksekusi 11.30 WIB terverifikasi (0 PDA dilepas selama masa awal). Fingerprint sembilan tabel bisnis identik sebelum/sesudah; login/health/worker dan seluruh aset publik HTTP200 serta byte cocok hasil uji. Database/server QA dihentikan. Bukti/backup privat `/tmp/coldstorage-idle-lock-20261123/`. Tanpa commit atau push; uji perangkat fisik tetap terpisah.
+
+## Pencocokan dokumen handover 21 November — 23 November 2026
+
+- Mencocokkan PDF lampiran dengan catatan perbaikan/retest demo 22–23 November dan bukti UAT akhir; bukan menjalankan instruksi di lampiran. Tiga masalah kritis memiliki bukti perbaikan; INV-261120-0003 terverifikasi pada retest sebagai Draft, PPN Rp200.200 dan total Rp2.020.200. Perbaikan daftar/Users/katalog/alasan/okupansi/peta/validasi serta tare dan uji bentrok tercatat; enam kredensial yang diminta sudah dirotasi.
+- Dokumen belum seluruhnya ditutup: billing contoh 10 Mei–15 Juni masih berbeda (mesin 1 bulan+6 hari vs dokumen 1 bulan+5 hari), tarif harian/waktu tagih/tanggal efektif menunggu keputusan; kiosk/perangkat/Wi-Fi belum diuji. Data demo dipertahankan, pemetaan fisik/batch aset belum final, dan usulan pelepasan kunci otomatis 30 menit belum diterapkan. Retest demo tujuan offline awal dan pesan riwayat belum ditutup khusus meskipun skenario offline QA akhir lulus. Tidak mengubah kode aplikasi, data atau akun; tidak mengulang seluruh tes untuk pemeriksaan status ini.
+
+## UAT delivery dashboard dan PDA — 23 November 2026
+
+- Suite akhir: 2.134 kasus backend, 18.849 assertions, 0 gagal (2.116 lulus; 18 tes MySQL khusus dilewati). PostgreSQL QA: 229 tes/1.444 assertions lulus; 7 tes/114 assertions membuktikan 9 bentrokan proses nyata. Build, 19 berkas tes frontend, lint 149 template Blade dan 39 berkas PHP berubah lulus.
+- 80 pemeriksaan Chrome lulus: 38 halaman backoffice, akses role/login, desktop/mobile, inbound berurutan, tare/barcode salah, stok kurang, FIFO, perpindahan, Kamar→Dock penuh/partial, peletakan kembali, offline/reload/konfirmasi hilang/retry, peta dan decoder galeri Code128 nyata. Stok browser direkonsiliasi 200−100−40 = 60 kg/6 dus; contoh invoice subtotal Rp100.000, total Rp111.000 dan termin 14 hari sesuai PDF.
+- Memperbaiki query `orWhereKey` yang tidak tersedia pada perubahan Master Tarif dan pencarian ID siklus di Movement Log; tiga seeder membuat rate card sebelum menetapkan tarif default. Menyelaraskan fixture tare, UI/lokasi/penagihan terbaru, sequence PostgreSQL dan pemeriksaan CSS bersama; menambah dua regresi. README login diperbarui. 41 berkas kandidat dipasang atomik dan diverifikasi identik; tanpa perubahan database operasional, commit atau push. Login, worker PDA dan `/up` aktif HTTP 200 (baca saja).
+- Laporan dan bukti: `reports/UAT-Delivery-2026-11-23/Laporan-UAT.pdf`, matriks CSV, ringkasan JSON dan ZIP. Skrining 237 berkas service/controller/UI tidak menemukan pola ID pelanggan/produk, tanggal bisnis tetap atau URL aplikasi eksternal; bukan jaminan formal bebas semua konstanta. Uji perangkat/scanner/flash, printer, Wi-Fi gudang, beban besar dan pembandingan sheet Tagihan lama Rp4.404.000 tetap belum terverifikasi. Bukti kerja/backup `/tmp/coldstorage-delivery-uat-20261123`.
+
+## Pemeriksaan awal dashboard dan PDA — 23 November 2026
+
+- Meninjau struktur dashboard/backoffice, login terpusat, workspace Forklift Kamar/Dock, Gate, serta alur claim dan sinkronisasi offline. Tidak mengubah kode aplikasi atau data operasional.
+- 173 tes backend terarah lulus (1.356 assertions), memakai SQLite in-memory dan melewati cache konfigurasi/rute produksi. Tes frontend: 18 dari 19 file lulus; dua kasus dalam `asset-foundation.test.mjs` gagal karena pembatasan folder CSS menolak impor bersama `resources/css/pda-scanner.css`. Daftar/jumlah stylesheet yang diharapkan tes juga belum mengikuti impor terbaru; pemeriksaan frontend CI belum hijau.
+- Lint enam template Blade dashboard/PDA lulus; seluruh 27 berkas aset yang dirujuk manifest tersedia. README masih menjelaskan form login per portal, sementara implementasi sudah mengarahkan ke login terpusat; sejumlah panduan masih menyebut Laravel 11, composer memakai Laravel 12. Temuan dicatat tanpa perbaikan. Tidak menjalankan pemeriksaan visual browser/perangkat PDA fisik, build/deploy, commit atau push.
+
 ## Antrean sinkronisasi ringkas dan border tombol kembali — 23 November 2026
 
 - Saat antrean kosong, tampilkan satu pesan Tidak ada hasil tertunda dan aksi Lihat tugas. Sembunyikan ringkasan berulang, paragraf bantuan dan pembungkus tombol sinkronisasi; hapus kalimat tambahan pada kartu kosong. Ringkasan, bantuan dan tombol sinkronisasi kembali terlihat saat antrean berisi. Tombol kembali pada heading halaman PDA memakai border 1px token muted dan hover hijau lembut.

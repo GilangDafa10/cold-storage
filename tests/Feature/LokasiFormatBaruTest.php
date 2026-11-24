@@ -21,7 +21,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Revisi P2-5 (format kode lokasi <kamar>-L<level>) & P2-6 (generate massal).
+ * Format kode lokasi lantai dan pembuatan lokasi massal.
  */
 class LokasiFormatBaruTest extends TestCase
 {
@@ -34,26 +34,40 @@ class LokasiFormatBaruTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
     }
 
-    public function test_create_composes_kode_from_kamar_and_level(): void
+    public function test_create_composes_kode_from_room_block_lane_and_depth(): void
     {
         Livewire::test(CreateLocation::class)
-            ->fillForm(['chamber' => '4', 'baris' => 1, 'kolom' => 1, 'kapasitas' => 1, 'status' => 'normal'])
+            ->fillForm(['layout_format' => 'block', 'chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 1, 'status' => 'normal'])
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $this->assertDatabaseHas('locations', ['kode' => '4-01-01', 'chamber' => '4', 'baris' => '01', 'kolom' => 1]);
+        $this->assertDatabaseHas('locations', ['kode' => '4-A01', 'chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
     }
 
-    public function test_create_rejects_duplicate_kamar_level(): void
+    public function test_create_rejects_duplicate_block_coordinates(): void
     {
-        Location::create(['kode' => '4-01-01', 'chamber' => '4', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 1, 'status' => 'normal']);
+        Location::create(['kode' => '4-A01', 'chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 1, 'status' => 'normal']);
 
         Livewire::test(CreateLocation::class)
-            ->fillForm(['chamber' => '4', 'baris' => 1, 'kolom' => 1, 'kapasitas' => 1, 'status' => 'normal'])
+            ->fillForm(['layout_format' => 'block', 'chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 1, 'status' => 'normal'])
             ->call('create')
             ->assertHasErrors();
 
         $this->assertSame(1, Location::count());
+    }
+
+    public function test_create_forms_hide_and_reject_legacy_coordinates(): void
+    {
+        $legacy = ['layout_format' => 'legacy', 'chamber' => '1', 'baris' => 10, 'kolom' => 6];
+        Livewire::test(CreateLocation::class)
+            ->assertDontSee('Baris–kolom (lama)')
+            ->fillForm($legacy)->call('create')->assertHasFormErrors(['layout_format' => 'in']);
+
+        Livewire::test(ListLocations::class)->mountAction('create')
+            ->assertDontSee('Baris–kolom (lama)')
+            ->setActionData($legacy)->callMountedAction()->assertHasActionErrors(['layout_format' => 'in']);
+
+        $this->assertDatabaseCount('locations', 0);
     }
 
     public function test_kode_is_locked_on_edit_and_legacy_location_stays_editable(): void
@@ -71,14 +85,14 @@ class LokasiFormatBaruTest extends TestCase
         $this->assertEquals(3, $legacy->fresh()->kapasitas);
     }
 
-    public function test_generate_massal_creates_all_levels_and_is_idempotent(): void
+    public function test_generate_massal_creates_all_positions_and_is_idempotent(): void
     {
-        $r1 = app(LocationBatchGenerator::class)->generate('4', 5, 1, 2);
+        $r1 = app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 5, 2);
         $this->assertSame(5, $r1['created']);
-        $this->assertSame(['4-01-01', '4-02-01', '4-03-01', '4-04-01', '4-05-01'], Location::orderBy('kode')->pluck('kode')->all());
+        $this->assertSame(['4-A01', '4-A02', '4-A03', '4-A04', '4-A05'], Location::orderBy('kode')->pluck('kode')->all());
         $this->assertTrue(Location::pluck('kapasitas')->every(fn ($k) => (int) $k === 2));
 
-        $r2 = app(LocationBatchGenerator::class)->generate('4', 7, 1, 2);
+        $r2 = app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 7, 2);
         $this->assertSame(2, $r2['created']);
         $this->assertSame(5, $r2['skipped']);
         $this->assertSame(7, Location::count(), 'tidak duplikat, tidak error');
@@ -86,34 +100,47 @@ class LokasiFormatBaruTest extends TestCase
 
     public function test_generate_massal_does_not_overwrite_existing_location(): void
     {
-        Location::create(['kode' => '4-02-01', 'chamber' => '4', 'baris' => '02', 'kolom' => 1, 'kapasitas' => 9, 'status' => 'blocked']);
+        Location::create(['kode' => '4-A02', 'chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 9, 'status' => 'blocked']);
 
-        app(LocationBatchGenerator::class)->generate('4', 3, 1);
+        app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 3);
 
-        $this->assertEquals(9, Location::where('kode', '4-02-01')->value('kapasitas'));
-        $this->assertSame('blocked', Location::where('kode', '4-02-01')->value('status'));
+        $this->assertEquals(9, Location::where('kode', '4-A02')->value('kapasitas'));
+        $this->assertSame('blocked', Location::where('kode', '4-A02')->value('status'));
     }
 
     public function test_generate_massal_action_from_list_page(): void
     {
         Livewire::test(ListLocations::class)
-            ->callAction(['create', 'generateMassal'], data: ['kamar' => '2', 'jumlah_baris' => 3, 'jumlah_kolom' => 1, 'kapasitas' => 1])
+            ->callAction(['create', 'generateMassal'], data: ['format' => 'block', 'kamar' => '2', 'blok' => 'A', 'nomor_awal' => 1, 'nomor_akhir' => 3, 'kapasitas' => 1])
             ->assertHasNoTableActionErrors();
 
-        $this->assertSame(['2-01-01', '2-02-01', '2-03-01'], Location::orderBy('kode')->pluck('kode')->all());
+        $this->assertSame(['2-A01', '2-A02', '2-A03'], Location::orderBy('kode')->pluck('kode')->all());
+    }
+
+    public function test_generate_massal_hides_and_rejects_legacy_format(): void
+    {
+        Livewire::test(ListLocations::class)->mountAction(['create', 'generateMassal'])
+            ->assertDontSee('Baris–kolom (lama)')
+            ->setActionData(['format' => 'legacy', 'kamar' => '1', 'jumlah_baris' => 1, 'jumlah_kolom' => 1])
+            ->callMountedAction()->assertHasActionErrors(['format' => 'in']);
+
+        $this->assertDatabaseCount('locations', 0);
     }
 
     public function test_generate_massal_rejects_invalid_kamar(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
 
-        app(LocationBatchGenerator::class)->generate('4K!', 3, 1);
+        app(LocationBatchGenerator::class)->generateBlock('4K!', 'A', 1, 3);
     }
 
     public function test_suggestion_orders_levels_naturally_not_alphabetically(): void
     {
         // Tanpa urutan alami, L10 akan muncul SEBELUM L2 (string).
-        app(LocationBatchGenerator::class)->generate('4', 12, 1, 1);
+        foreach (range(1, 12) as $row) {
+            Location::create(['kode' => Location::composeKode('4', $row, 1), 'chamber' => '4',
+                'baris' => sprintf('%02d', $row), 'kolom' => 1, 'kapasitas' => 1, 'status' => 'normal']);
+        }
         // Isi L1 supaya saran berikutnya harus L2, bukan L10.
         $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'S1', 'deskripsi' => 'x', 'uom' => 'dus']);

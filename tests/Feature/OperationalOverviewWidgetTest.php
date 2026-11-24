@@ -88,7 +88,7 @@ class OperationalOverviewWidgetTest extends TestCase
         $this->assertStringNotContainsString('Mendekati expiry', $html);
         $this->assertStringContainsString('Inbound Hari Ini', $html);
         $this->assertStringContainsString('Outbound Hari Ini', $html);
-        $this->assertStringContainsString('Okupansi', $html);
+        $this->assertStringContainsString('Lokasi terisi', $html);
         // Dua kartu berat (2026-09-04) -- berat masuk dari penimbangan
         // cage, berat keluar dari picks.
         $this->assertStringContainsString('Berat Masuk Hari Ini', $html);
@@ -116,7 +116,7 @@ class OperationalOverviewWidgetTest extends TestCase
         // histori okupansi harian di skema, jadi "okupansi 30 hari" tidak
         // punya arti yang bisa dihitung jujur. Ditandai "Posisi saat ini"
         // di layar supaya bedanya terlihat user, bukan cuma di komentar.
-        $this->assertStringContainsString('Okupansi', $html);
+        $this->assertStringContainsString('Lokasi terisi', $html);
         $this->assertStringContainsString('Cage tersimpan', $html);
         $this->assertStringContainsString('Posisi saat ini', $html);
     }

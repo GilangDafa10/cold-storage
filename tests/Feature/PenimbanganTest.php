@@ -77,6 +77,7 @@ class PenimbanganTest extends TestCase
                     'jumlah_dus' => 10,
                     'cage_asset_kode' => $asset->kode,
                     'gross_kg' => 220,
+                    'tare_kg' => (float) $asset->palletType->tare_kg,
                     'lot_no' => 'LOT-1',
                     'stock_status' => 'Normal',
                 ])
@@ -138,6 +139,7 @@ class PenimbanganTest extends TestCase
                 'jumlah_dus' => 10,
                 'cage_asset_kode' => $cageAsset->kode,
                 'gross_kg' => 220,
+                'tare_kg' => 20,
                 'lot_no' => 'LOT-A',
                 'stock_status' => 'Normal',
             ])
@@ -151,6 +153,7 @@ class PenimbanganTest extends TestCase
                 'jumlah_dus' => 5,
                 'cage_asset_kode' => $cageAsset->kode,
                 'gross_kg' => 100,
+                'tare_kg' => 20,
                 'lot_no' => 'LOT-B',
                 'stock_status' => 'Normal',
             ])

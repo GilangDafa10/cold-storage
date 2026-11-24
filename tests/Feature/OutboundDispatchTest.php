@@ -130,6 +130,30 @@ class OutboundDispatchTest extends TestCase
         $this->assertSame(10, $this->cage->fresh()->jumlah_dus_sisa);
     }
 
+    public function test_task_operator_shows_the_active_pda_owner_then_the_exit_recorder(): void
+    {
+        $order = app(OutboundDispatchService::class)->save(null, $this->data(5), $this->admin, (string) Str::uuid());
+        $pick = $order->picks()->sole();
+        $work = Livewire::withQueryParams(['order' => $order->id])->test(OutboundWork::class)
+            ->assertSeeHtml('<dt>Operator</dt><dd>—</dd>');
+
+        $driver = User::factory()->forkliftDriver()->create(['name' => 'Operator Kamar Uji', 'forklift_zone' => 'room']);
+        app(PdaPickService::class)->claim($pick, $driver, (string) Str::uuid());
+        $work->call('$refresh')->assertSeeHtml('<dt>Operator</dt><dd>Operator Kamar Uji</dd>');
+
+        $row = OperationalDataQuery::outbound()->where('order_id', $order->id)->firstOrFail();
+        Livewire::test(OutboundData::class)->mountAction('editDataOrder', ['row' => $row->id])
+            ->call('toggleOutboundTasks')->assertSeeHtml('<dt>Operator</dt><dd>Operator Kamar Uji</dd>');
+
+        // A previously accepted PDA event can leave its owner on the pick after release.
+        $pick->refresh()->update(['pda_device_id' => null, 'pda_claim_token' => null]);
+        $work->call('$refresh')->assertSeeHtml('<dt>Operator</dt><dd>—</dd>');
+
+        $recorder = User::factory()->admin()->create(['name' => 'Petugas Keluar Uji']);
+        $pick->update(['gateout_at' => now(), 'gateout_by' => $recorder->id]);
+        $work->call('$refresh')->assertSeeHtml('<dt>Operator</dt><dd>Petugas Keluar Uji</dd>');
+    }
+
     public function test_data_drawer_saves_order_details_after_switching_back_from_tasks(): void
     {
         $order = app(OutboundDispatchService::class)->save(null, $this->data(5), $this->admin, (string) Str::uuid());

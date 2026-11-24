@@ -56,7 +56,7 @@ class InboundTransportRevisionTest extends TestCase
         CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $this->pallet->id]);
 
         return array_replace(['customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'cage_asset_kode' => $code,
-            'gross_kg' => 120, 'jumlah_dus' => 10, 'planned_location_id' => $this->location->id,
+            'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'planned_location_id' => $this->location->id,
             'container_no' => 'MNBU3649018', 'truck_plate' => 'B 9123 XY', 'customer_delivery_note_no' => 'SJ-CUSTOMER-001'], $extra);
     }
 

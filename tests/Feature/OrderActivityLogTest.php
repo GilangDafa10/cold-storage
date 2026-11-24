@@ -31,7 +31,7 @@ class OrderActivityLogTest extends TestCase
         $location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 10, 'status' => 'normal']);
         Livewire::test(InboundWork::class)->fillForm([
             'customer_id' => $customer->id, 'product_id' => $product->id, 'cage_asset_kode' => $asset->kode,
-            'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'LOG', 'stock_status' => 'Normal', 'planned_location_id' => $location->id,
+            'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'lot_no' => 'LOG', 'stock_status' => 'Normal', 'planned_location_id' => $location->id,
         ])->call('save')->assertHasNoFormErrors();
 
         return Cage::sole();

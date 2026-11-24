@@ -44,6 +44,13 @@ class Login extends BaseLogin
 
     public function mount(): void
     {
+        if (auth()->user()?->role === UserRole::FORKLIFT_DRIVER
+            && (int) session('pda_binding_version', 0) !== (int) auth()->user()->fresh()->pda_binding_version) {
+            // An expired/released device must be able to reach the normal credential form.
+            auth()->logout();
+            session()->invalidate();
+            session()->regenerateToken();
+        }
         if (auth()->check()) {
             session()->forget('url.intended');
             $this->redirect(RolePortalController::destination(auth()->user()->role));

@@ -89,7 +89,7 @@ class WorkspacePresentationTest extends TestCase
             ->assertSee('wms-login-form__brand', false)
             ->assertSee('login-warehouse-20261026.webp', false)
             ->assertDontSee('Login berdasarkan role')
-            ->assertSee('wire:submit="authenticate"', false)
+            ->assertSee('await $wire.authenticate(await window.readPdaLoginDevice())', false)
             ->assertSee('data.username', false)
             ->assertDontSee('wms-workspace-screen', false);
     }

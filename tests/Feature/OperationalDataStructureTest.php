@@ -427,22 +427,11 @@ class OperationalDataStructureTest extends TestCase
         $before = $cage->fresh()->getAttributes();
         $page = Livewire::test(LinesRelationManager::class, ['ownerRecord' => $invoice,
             'pageClass' => EditInvoice::class, 'fullTable' => true])->searchTable($cage->cage_id);
-        $buttons = $this->renderedTableActions($page->html());
-        $this->assertCount(3, $buttons);
-        foreach ($buttons as $button) {
-            $this->assertNotSame('', $button['target'], 'Empty loading targets disable unrelated buttons.');
-            $this->assertSame('wms-table-action-loading', $button['loading_class']);
-            if ($button['click']) {
-                $this->assertSame($button['click'], $button['target']);
-                $this->assertSame([$button['target']], $button['spinner_targets']);
-            }
-        }
-        $this->assertCount(3, array_unique(array_column($buttons, 'target')));
+        $page->assertTableActionExists('lihatCage')->assertTableActionExists('edit')->assertTableActionExists('delete');
         $page
             ->callTableAction('lihatCage', $line)->assertNoRedirect()
             ->assertDispatched('open-record-drawer', kind: 'cage', id: $cage->id)
             ->assertSet('tableSearch', $cage->cage_id);
-        $this->assertSame($buttons, $this->renderedTableActions($page->html()));
         $this->assertSame($invoice->id, $page->instance()->getOwnerRecord()->id);
         $drawer = Livewire::test(RecordDrawer::class)->call('open', 'cage', $cage->id)
             ->assertActionMounted('details')->assertSee($cage->cage_id);

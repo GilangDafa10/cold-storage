@@ -7,11 +7,12 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const source = (path) => readFileSync(resolve(root, path), 'utf8');
 const cssRoot = resolve(root, 'resources/css/wms');
+const sharedStylesheets = new Set([realpathSync(resolve(root, 'resources/css/pda-scanner.css'))]);
 const entry = 'resources/css/wms/admin.css';
 
 function stylesheetGraph(path = resolve(root, entry), seen = new Set()) {
     const file = realpathSync(path);
-    assert.ok(!relative(cssRoot, file).startsWith('..'), `Import escapes the panel stylesheet directory: ${file}`);
+    assert.ok(!relative(cssRoot, file).startsWith('..') || sharedStylesheets.has(file), `Unexpected shared stylesheet import: ${file}`);
     assert.ok(!seen.has(file), `Duplicate or circular stylesheet import: ${file}`);
     seen.add(file);
     const css = readFileSync(file, 'utf8');
@@ -21,7 +22,7 @@ function stylesheetGraph(path = resolve(root, entry), seen = new Set()) {
 
 test('panel has one explicit stylesheet graph, without a second Tailwind runtime', () => {
     const graph = stylesheetGraph();
-    assert.equal(graph.length, 29);
+    assert.equal(graph.length, 33);
     for (const { file, css } of graph) {
         assert.doesNotMatch(css, /@(?:tailwind|source|theme)\b/, file);
         assert.doesNotMatch(css, /@import\s+['"](?:tailwindcss|https?:)/, file);
@@ -31,8 +32,9 @@ test('panel has one explicit stylesheet graph, without a second Tailwind runtime
         'fonts.css', 'compatibility.css', 'tokens.css', 'shell.css', 'pages/workspace.css', 'pages/login.css', 'pages/dashboard.css', 'pages/inbound.css',
         'patterns/inbound-navigation.css', 'patterns/inbound-tables.css', 'patterns/inbound-forms.css',
         'pages/inbound-cage-drawer.css', 'pages/putaway.css', 'pages/outbound.css', 'pages/invoice.css', 'pages/reports.css', 'pages/settings.css', 'pages/master-data.css', 'pages/cage-activity.css', 'silverline.css',
-        'patterns/scan-workbench.css', 'patterns/forms.css', 'patterns/inline-table-filters.css', 'patterns/drawers.css', 'pages/putaway-hybrid.css',
-        'patterns/pda-progress.css', 'pages/gate-mobile.css', 'pages/gate-monitor.css',
+        'patterns/scan-workbench.css', 'patterns/forms.css', 'patterns/inline-table-filters.css', 'patterns/drawers.css', 'patterns/actions.css', 'pages/putaway-hybrid.css',
+        'patterns/pda-progress.css', 'pages/gate-mobile.css', '../pda-scanner.css', 'pages/gate-monitor.css',
+        'pages/inbound-style.css', 'pages/warehouse-style.css',
     ]);
 });
 
@@ -41,7 +43,7 @@ test('all shared design tokens are defined; only the logo URL is runtime-provide
     const definitions = new Set([...css.matchAll(/(--wms-[\w-]+)\s*:/g)].map((match) => match[1]));
     definitions.add('--wms-brand-logo');
     for (const match of css.matchAll(/var\((--wms-[\w-]+)/g)) {
-        assert.ok(definitions.has(match[1]), `Undefined token ${match[1]}`);
+        assert.ok(definitions.has(match[1]) || /^\s*,/.test(css.slice(match.index + match[0].length)), `Undefined token without fallback ${match[1]}`);
     }
     const view = source('resources/views/filament/partials/admin-shell-theme.blade.php');
     assert.match(view, /@vite\('resources\/css\/wms\/admin\.css'\)/);

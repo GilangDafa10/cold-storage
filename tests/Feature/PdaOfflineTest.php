@@ -61,20 +61,39 @@ class PdaOfflineTest extends TestCase
         app(PdaDeviceService::class)->run($this->driver, $this->device, fn () => null);
     }
 
-    public function test_snapshot_keeps_distinct_orders_for_one_cage_and_removes_only_the_completed_pick(): void
+    public function test_pda_refresh_after_legacy_exit_correction_keeps_only_the_other_order_on_the_same_cage(): void
     {
-        $order = OutboundOrder::create(['customer_id' => $this->pick->cage->customer_id, 'tanggal' => today(), 'status' => 'proses']);
-        $line = OutboundLine::create(['outbound_id' => $order->id, 'product_id' => $this->pick->cage->product_id, 'qty_diminta' => 5, 'uom' => 'dus']);
-        $second = Pick::create(['outbound_id' => $order->id, 'outbound_line_id' => $line->id, 'cage_id' => $this->pick->cage_id, 'dus_rencana' => 5]);
-        $service = app(PdaPickService::class);
-        $tasks = collect($service->snapshot($this->driver, $this->device)['tasks']);
+        $cage = $this->pick->cage;
+        $firstOrder = $this->pick->outboundOrder;
+        $this->pick->outboundLine->update(['qty_diminta' => 4]);
+        $this->pick->update(['dus_rencana' => 4]);
+        $secondOrder = OutboundOrder::create(['customer_id' => $cage->customer_id, 'tanggal' => today(), 'status' => 'proses']);
+        $line = OutboundLine::create(['outbound_id' => $secondOrder->id, 'product_id' => $cage->product_id, 'qty_diminta' => 5, 'uom' => 'dus']);
+        $second = Pick::create(['outbound_id' => $secondOrder->id, 'outbound_line_id' => $line->id, 'cage_id' => $cage->id, 'dus_rencana' => 5]);
+        $url = '/cold-storage/pda/api?device_id='.$this->device;
+        $tasks = collect($this->getJson($url)->assertOk()->json('data.tasks'));
         $this->assertSame([$this->pick->id, $second->id], $tasks->pluck('id')->all());
-        $this->assertCount(2, $tasks->pluck('order_no')->unique());
+        $this->assertSame([$firstOrder->no, $secondOrder->no], $tasks->pluck('order_no')->all());
         $this->assertCount(1, $tasks->pluck('code')->unique());
-        $this->pick->update(['picked_at' => now(), 'gateout_at' => now()]);
-        $tasks = $service->snapshot($this->driver, $this->device)['tasks'];
-        $this->assertSame([$second->id], array_column($tasks, 'id'));
-        $this->assertSame($order->no, $tasks[0]['order_no']);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+        app(PartialPickService::class)->execute($this->pick, 4, 80, $admin);
+        Livewire::test(ScanGateOut::class)
+            ->call('scan', $cage->receipt_number)->assertSet('scannedPickId', $this->pick->id)
+            ->set('exitReason', 'Koreksi sesuai surat jalan')
+            ->call('confirmExit')->assertSet('status', 'success');
+
+        $this->actingAs($this->driver);
+        $this->getJson($url)->assertOk()
+            ->assertJsonCount(1, 'data.tasks')
+            ->assertJsonPath('data.tasks.0.id', $second->id)
+            ->assertJsonPath('data.tasks.0.order_no', $secondOrder->no)
+            ->assertJsonPath('data.tasks.0.code', $cage->cage_id);
+        $this->assertNotNull($this->pick->fresh()->gateout_at);
+        $this->assertNull($second->fresh()->gateout_at);
+        $this->assertSame(6, $cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
     }
 
     public function test_unknown_cage_uses_banner_without_inline_message_on_move(): void
@@ -337,11 +356,11 @@ class PdaOfflineTest extends TestCase
     {
         $event = $this->event($this->claim(), 5);
         $date = $this->pick->cage->tgl_masuk->toDateString();
-        $this->travel(2)->hours();
+        $this->travel(20)->minutes();
         $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk();
         $p = $this->pick->fresh();
         $c = $p->cage;
-        $this->assertEquals(7200, $p->picked_at->diffInSeconds($p->pda_recorded_at));
+        $this->assertEquals(1200, $p->picked_at->diffInSeconds($p->pda_recorded_at));
         $this->assertSame(5, $c->jumlah_dus_sisa);
         $this->assertSame('50.00', $c->net_kg);
         $this->assertSame($date, $c->tgl_masuk->toDateString());
@@ -358,9 +377,11 @@ class PdaOfflineTest extends TestCase
 
     public function test_sync_after_midnight_checks_expiry_at_actual_pick_time(): void
     {
+        $this->travelTo(now()->endOfDay()->subMinutes(9)->startOfSecond());
+        $this->driver->forceFill(['pda_last_active_at' => now()])->save();
         $this->pick->cage->update(['expiry_date' => today()]);
         $event = $this->event($this->claim());
-        $this->travel(2)->days();
+        $this->travel(20)->minutes();
         $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk();
         $this->assertSame(1, StockMovement::count());
     }

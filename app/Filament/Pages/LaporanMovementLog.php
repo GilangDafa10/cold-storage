@@ -95,7 +95,7 @@ class LaporanMovementLog extends Page implements HasTable
                 $query->whereHas('cageAsset', fn (Builder $q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.mb_strtolower($search).'%']))
                     ->orWhereHas('inboundOrder', fn (Builder $q) => $q->whereRaw('LOWER(no) LIKE ?', ['%'.mb_strtolower($search).'%']));
                 if (ctype_digit($search)) {
-                    $query->orWhereKey((int) $search);
+                    $query->orWhere('cages.id', (int) $search);
                 }
             })->latest('id')->limit(50)->get()
             ->mapWithKeys(fn (Cage $cage) => [$cage->id => $this->cageCycleLabel($cage)])->all();

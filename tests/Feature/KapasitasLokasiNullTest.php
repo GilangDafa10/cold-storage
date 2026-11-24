@@ -199,19 +199,19 @@ class KapasitasLokasiNullTest extends TestCase
 
     public function test_generator_without_capacity_creates_unlimited_locations_and_numeric_still_works(): void
     {
-        app(LocationBatchGenerator::class)->generate('4', 2, 1);
-        app(LocationBatchGenerator::class)->generate('5', 1, 1, 3);
+        app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 2);
+        app(LocationBatchGenerator::class)->generateBlock('5', 'A', 1, 1, 3);
 
-        $this->assertNull(Location::where('kode', '4-01-01')->value('kapasitas'));
-        $this->assertSame(3, (int) Location::where('kode', '5-01-01')->value('kapasitas'));
-        $this->expectException(\InvalidArgumentException::class);
-        app(LocationBatchGenerator::class)->generate('6', 1, 1, 0);
+        $this->assertNull(Location::where('kode', '4-A01')->value('kapasitas'));
+        $this->assertSame(3, (int) Location::where('kode', '5-A01')->value('kapasitas'));
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(LocationBatchGenerator::class)->generateBlock('6', 'A', 1, 1, 0);
     }
 
     public function test_generate_massal_action_with_blank_capacity(): void
     {
         Livewire::test(ListLocations::class)
-            ->callAction(['create', 'generateMassal'], data: ['kamar' => '2', 'jumlah_baris' => 2, 'jumlah_kolom' => 1, 'kapasitas' => null])
+            ->callAction(['create', 'generateMassal'], data: ['format' => 'block', 'kamar' => '2', 'blok' => 'A', 'nomor_awal' => 1, 'nomor_akhir' => 2, 'kapasitas' => null])
             ->assertHasNoTableActionErrors();
 
         $this->assertSame(2, Location::whereNull('kapasitas')->count());

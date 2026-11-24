@@ -51,10 +51,10 @@ class MasterDataResourceCreateTest extends TestCase
     public function test_create_location_via_resource_form_with_defaults(): void
     {
         Livewire::test(CreateLocation::class)
-            ->fillForm(['layout_format' => 'legacy', 'chamber' => '1', 'baris' => 1, 'kolom' => 1])
+            ->fillForm(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1])
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $this->assertDatabaseHas('locations', ['kode' => '1-01-01', 'kapasitas' => 10, 'status' => 'normal']);
+        $this->assertDatabaseHas('locations', ['kode' => '1-A01', 'kapasitas' => 10, 'status' => 'normal']);
     }
 }

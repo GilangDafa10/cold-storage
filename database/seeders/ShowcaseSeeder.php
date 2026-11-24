@@ -85,7 +85,6 @@ class ShowcaseSeeder extends Seeder
                         'kode' => sprintf('DMO-%02d', $index + 1), 'nama' => '[DEMO] PT '.$name,
                         'alamat' => 'Alamat simulasi gudang Jakarta — bukan alamat pelanggan nyata',
                         'pic' => 'PIC Demo '.($index + 1), 'fifo_mode' => FifoMode::STRICT,
-                        'default_pricing_type_id' => $types[$index % 3]->id,
                     ]);
                     foreach ([$types[$index % 3], ...array_slice($types, 3)] as $type) {
                         $tariff = match ($type->trigger) {
@@ -96,6 +95,7 @@ class ShowcaseSeeder extends Seeder
                         };
                         RateCard::create(['customer_id' => $customer->id, 'pricing_type_id' => $type->id, 'tarif' => $tariff, 'minimum' => 0]);
                     }
+                    $customer->update(['default_pricing_type_id' => $types[$index % 3]->id]);
                     $products = [];
                     foreach (['Fillet Beku', 'Olahan Beku', 'Seafood Beku', 'Stok Cadangan Beku'] as $sku => $description) {
                         $products[] = Product::create([

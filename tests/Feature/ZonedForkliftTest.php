@@ -198,16 +198,33 @@ class ZonedForkliftTest extends TestCase
     public function test_buried_fifo_order_can_be_created_and_shows_relocation_steps(): void
     {
         $this->cage->update(['tgl_masuk' => today()->subDays(5)]);
-        $top = $this->cage->replicate();
-        $asset = CageAsset::create(['kode' => 'Z-1002', 'barcode' => 'Z-1002', 'pallet_type_id' => $this->cage->pallet_type_id]);
-        $top->fill(['cage_asset_id' => $asset->id, 'stack_position' => 2, 'tgl_masuk' => today()]);
-        $top->save();
-        Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 10]);
+        $blockers = [];
+        foreach ([2 => 'Z-1002', 3 => 'Z-1003'] as $level => $code) {
+            $asset = CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $this->cage->pallet_type_id]);
+            $blocker = $this->cage->replicate()->fill(['cage_asset_id' => $asset->id, 'stack_position' => $level, 'tgl_masuk' => today()]);
+            $blocker->save();
+            $blockers[$level] = $blocker;
+        }
+        $firstDestination = Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 10]);
+        $secondDestination = Location::create(['kode' => '1-01-03', 'chamber' => '1', 'baris' => '01', 'kolom' => 3, 'kapasitas' => 10]);
         $order = $this->order(5);
         $pick = $order->picks()->sole();
         $this->assertSame($this->cage->id, $pick->cage_id);
-        $task = app(PdaPickService::class)->snapshot($this->room, (string) Str::uuid())['tasks'][0];
-        $this->assertSame('Z-1002', $task['relocations'][0]['code']);
-        $this->assertNotNull($task['block_reason']);
+
+        $picker = app(PdaPickService::class);
+        $device = (string) Str::uuid();
+        $task = fn () => $picker->snapshot($this->room, $device)['tasks'][0];
+        $this->assertSame(['Z-1003', 'Z-1002'], array_column($task()['relocations'], 'code'));
+        $this->assertNotNull($task()['block_reason']);
+
+        $floor = app(FloorLocationService::class);
+        $floor->move($blockers[3], $firstDestination, $this->room, 'Bongkar tumpukan untuk mengambil cage');
+        $this->assertSame(['Z-1002'], array_column($task()['relocations'], 'code'));
+        $this->assertNotNull($task()['block_reason']);
+
+        $floor->move($blockers[2], $secondDestination, $this->room, 'Bongkar tumpukan untuk mengambil cage');
+        $this->assertSame([], $task()['relocations']);
+        $this->assertNull($task()['block_reason']);
+        $this->assertTrue($picker->claim($pick, $this->room, $device)['own']);
     }
 }

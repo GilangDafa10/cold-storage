@@ -164,6 +164,24 @@ class ScanPutawayTest extends TestCase
             ->assertSet('status', 'error');
     }
 
+    public function test_operator_can_rescan_each_label_after_an_unknown_barcode(): void
+    {
+        Livewire::test(ScanPutaway::class)
+            ->call('scan', 'CAGE-INCONNU')
+            ->assertSee('Barcode cage tidak ditemukan.')
+            ->assertSet('step', 'cage')
+            ->call('scan', $this->cage->receipt_number)
+            ->assertSet('step', 'location')
+            ->call('scan', 'LOKASI-TIDAK-ADA')
+            ->assertSee('Barcode lokasi tidak ditemukan.')
+            ->assertSet('step', 'location')
+            ->assertSet('scannedCageId', $this->cage->id)
+            ->call('scan', $this->suggested->kode)
+            ->assertSet('step', 'confirm');
+
+        $this->assertSame(CageStatus::PENDING, $this->cage->fresh()->status);
+    }
+
     public function test_double_scan_same_cage_after_stored_is_rejected_idempotently(): void
     {
         // Putaway pertama sukses.

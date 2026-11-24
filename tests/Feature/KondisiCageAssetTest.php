@@ -61,7 +61,7 @@ class KondisiCageAssetTest extends TestCase
         return Livewire::test(Penimbangan::class)
             ->fillForm([
                 'inbound_id' => $this->order->id, 'product_id' => $this->product->id, 'jumlah_dus' => 5,
-                'cage_asset_kode' => $asset->kode, 'gross_kg' => 100, 'lot_no' => 'L1', 'stock_status' => 'Normal',
+                'cage_asset_kode' => $asset->kode, 'gross_kg' => 100, 'tare_kg' => 20, 'lot_no' => 'L1', 'stock_status' => 'Normal',
             ])
             ->call('create');
     }

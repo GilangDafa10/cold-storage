@@ -85,11 +85,11 @@ class MasterDataPopupTest extends TestCase
     public function test_location_popup_preserves_canonical_coordinates_and_duplicate_validation(): void
     {
         $this->actingAs(User::factory()->admin()->create());
-        $data = ['layout_format' => 'legacy', 'chamber' => '8', 'baris' => 3, 'kolom' => 5, 'kapasitas' => 12, 'status' => 'normal'];
+        $data = ['chamber' => '8', 'block' => 'C', 'lane' => 3, 'depth' => 1, 'kapasitas' => 12, 'status' => 'normal'];
         Livewire::test(ListLocations::class)->callAction('create', data: $data)
             ->assertHasNoActionErrors()->assertNoRedirect();
-        $this->assertDatabaseHas('locations', ['kode' => '8-03-05', 'baris' => '03', 'kapasitas' => 12]);
-        Livewire::test(ListLocations::class)->callAction('create', data: $data)->assertHasActionErrors(['kolom']);
+        $this->assertDatabaseHas('locations', ['kode' => '8-C05', 'block' => 'C', 'kapasitas' => 12]);
+        Livewire::test(ListLocations::class)->callAction('create', data: $data)->assertHasActionErrors(['depth']);
         $this->assertSame(1, Location::count());
     }
 

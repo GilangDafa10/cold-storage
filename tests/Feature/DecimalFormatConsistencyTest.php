@@ -150,6 +150,7 @@ class DecimalFormatConsistencyTest extends TestCase
                 'product_id' => $product->id,
                 'cage_asset_kode' => $cageAsset->kode,
                 'gross_kg' => 215.5,
+                'tare_kg' => 20,
             ])
             ->assertSee('195.50 kg (= 215.50 − 20.00)');
     }

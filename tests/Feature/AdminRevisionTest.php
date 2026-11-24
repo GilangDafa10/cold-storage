@@ -61,7 +61,7 @@ class AdminRevisionTest extends TestCase
         CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $this->pallet->id]);
 
         return array_merge(['customer_id' => $this->customer->id, 'product_id' => $this->product->id,
-            'cage_asset_kode' => $code, 'gross_kg' => 420, 'jumlah_dus' => 40, 'stock_status' => 'Normal',
+            'cage_asset_kode' => $code, 'gross_kg' => 420, 'tare_kg' => 20, 'jumlah_dus' => 40, 'stock_status' => 'Normal',
             'truck_plate' => 'B 9123 XY', 'planned_location_id' => $this->location->id], $extra);
     }
 

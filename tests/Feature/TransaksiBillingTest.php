@@ -403,7 +403,7 @@ class TransaksiBillingTest extends TestCase
         $location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 12, 'status' => 'normal']);
         Livewire::test(InboundWork::class)
             ->fillForm(['customer_id' => $this->customer->id, 'product_id' => $this->product->id,
-                'cage_asset_kode' => $asset->kode, 'gross_kg' => 120, 'jumlah_dus' => 1,
+                'cage_asset_kode' => $asset->kode, 'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 1,
                 'lot_no' => 'LOT-JAM', 'stock_status' => 'Normal', 'planned_location_id' => $location->id,
                 'plugin_jam' => 2.5, 'overtime_jam' => 0.75])
             ->call('save')

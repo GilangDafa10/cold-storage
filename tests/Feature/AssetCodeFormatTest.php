@@ -179,7 +179,7 @@ class AssetCodeFormatTest extends TestCase
         $location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 20]);
         $data = ['customer_id' => $customer->id, 'product_id' => $product->id, 'planned_location_id' => $location->id,
             'untagged_pallet' => true, 'untagged_pallet_type_id' => $this->type('P', 'Plastik')->id,
-            'gross_kg' => 120, 'jumlah_dus' => 10, 'lot_no' => 'LOT'];
+            'gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'lot_no' => 'LOT'];
         $service = app(InboundIntakeService::class);
         $new = $service->store(null, $data, $user, (string) Str::uuid());
         $this->assertNull($new->cageAsset->owner_customer_id);
