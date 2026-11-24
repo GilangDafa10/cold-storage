@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 4 · Kiriman di luar kelompok FIFO, 24 November 2026
+
+- Tepat 7 hari, lajur lama tetap bisa dipakai. Di atas 7 hari, Inbound mengarahkan kiriman ke lajur lain yang dapat dijangkau dan memperbarui tujuan pada draft serta pratinjau label.
+- Jika isi lajur berubah saat form terbuka, Admin melihat alasan dan tujuan pengganti sebelum menyimpan kembali. [Laporan dan screenshot](reports/2026-11-24-poin-4-lajur/laporan.md)
+
 ## Poin 2 · Tampilan Pindah Lokasi, 24 November 2026
 
 - Konsep 1 mempertahankan tiga kolom di desktop. Kartu cage menyusut dari 140 ke 59 px. Di bawah pilihan kamar, setiap kelompok petak kini sejajar dengan alasan singkatnya.
