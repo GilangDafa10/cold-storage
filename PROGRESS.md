@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 7 · Peringatan cage tertimbun di Home Supervisor, 25 November 2026
+
+- Home Supervisor menampilkan kode cage, lokasi, dan lama tertimbun setelah batas dari Pengaturan terlampaui. Uji Chrome pascadeploy menunjukkan peringatan muncul pada hari ke-31 dan hilang setelah penghalang dipindahkan. [Laporan dan screenshot](reports/2026-11-24-poin-7-home-fifo/laporan.md)
+
 ## Poin 6 · Prioritas kedaluwarsa, 25 November 2026
 
 - Outbound mendahulukan tanggal kedaluwarsa terdekat pada semua mode FIFO. Lima rencana alokasi produksi dan uji Chrome dari Admin sampai scan PDA memverifikasi urutannya. [Laporan dan screenshot](reports/2026-11-25-poin-6-kedaluwarsa/laporan.md)

@@ -1,0 +1,83 @@
+{
+  "pengujian": "Chrome dengan kode dan aset rilis aktif, akun Supervisor dan Admin serta SQLite QA terpisah. Kedua cage ditempatkan dan cage penghalang dipindahkan melalui alur WMS.",
+  "tanggal_simulasi": "2026-11-24",
+  "zona_waktu": "Asia/Jakarta",
+  "rilis": "1ba61781bb48be2768fed6a87cda13610cef6fe6",
+  "sha256_manifest": "0dd848f7dd62a8e77d68a4c3ad3596bbe13d87eefdf6f2bd865988fa912054d7",
+  "kasus": {
+    "lokasi": "5-A01",
+    "cage_bawah": "P00211",
+    "cage_penghalang": "P00225"
+  },
+  "sebelum_revisi": {
+    "rilis": "8524c59e2e1f6c7cf32354f97252e8367ec72d05",
+    "hari": 31,
+    "tertutup_sejak": "2026-10-24",
+    "home_supervisor": {
+      "count": 0,
+      "text": "Perlu perhatian\n0\n\nTidak ada kasus yang perlu ditindaklanjuti\n\nSKU dan peninjauan tagihan sudah lengkap."
+    }
+  },
+  "pascarilis": {
+    "batas_awal_hari": 30,
+    "hari_30": {
+      "tertutup_sejak": "2026-10-25",
+      "home_supervisor": {
+        "count": 0,
+        "total": 0,
+        "text": "Perlu perhatian\n0\n\nTidak ada kasus yang perlu ditindaklanjuti\n\nSKU dan peninjauan tagihan sudah lengkap."
+      }
+    },
+    "hari_31": {
+      "tertutup_sejak": "2026-10-24",
+      "home_supervisor": {
+        "count": 1,
+        "total": 1,
+        "text": "Perlu perhatian\n1\nCage tertimbun lama\n\nP00211 · 5-A01\n\n31 hari\nLihat detail cage P00211 · 5-A01\nMenampilkan 1 dari 1 kasus"
+      },
+      "tautan": "/cold-storage/admin/cages/1",
+      "detail": {
+        "judul": "Lihat P00211",
+        "cage": "P00211",
+        "lokasi": "5-A01"
+      },
+      "home_admin": {
+        "count": 0,
+        "total": 0,
+        "text": "Perlu perhatian\n0\n\nTidak ada kasus yang perlu ditindaklanjuti\n\nSKU dan peninjauan tagihan sudah lengkap."
+      },
+      "setelah_batas_diubah_ke_31": {
+        "count": 0,
+        "total": 0,
+        "text": "Perlu perhatian\n0\n\nTidak ada kasus yang perlu ditindaklanjuti\n\nSKU dan peninjauan tagihan sudah lengkap."
+      },
+      "setelah_batas_dikembalikan_ke_30": {
+        "count": 1,
+        "total": 1,
+        "text": "Perlu perhatian\n1\nCage tertimbun lama\n\nP00211 · 5-A01\n\n31 hari\nLihat detail cage P00211 · 5-A01\nMenampilkan 1 dari 1 kasus"
+      },
+      "setelah_P00225_dipindah_ke_5_A03": {
+        "count": 0,
+        "total": 0,
+        "text": "Perlu perhatian\n0\n\nTidak ada kasus yang perlu ditindaklanjuti\n\nSKU dan peninjauan tagihan sudah lengkap."
+      },
+      "lokasi_akhir": [
+        {
+          "cage": "P00211",
+          "status": "STORED",
+          "lokasi": "5-A01",
+          "level": 1,
+          "dus_sisa": 10
+        },
+        {
+          "cage": "P00225",
+          "status": "STORED",
+          "lokasi": "5-A03",
+          "level": 1,
+          "dus_sisa": 10
+        }
+      ]
+    },
+    "galat_js": []
+  }
+}

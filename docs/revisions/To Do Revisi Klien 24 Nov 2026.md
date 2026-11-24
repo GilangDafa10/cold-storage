@@ -8,9 +8,9 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 
 ## Progres revisi
 
-`███████████░░░░░░░░░░░░░░░░░░░` **35,3% selesai (6 dari 17 poin)**
+`████████████░░░░░░░░░░░░░░░░░░` **41,2% selesai (7 dari 17 poin)**
 
-7 terbuka · 2 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
+7 terbuka · 1 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
 
 ## Arti status
 
@@ -30,7 +30,7 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 | 4 | **Kiriman SKU yang sama di luar kelompok FIFO.** Barang baru dapat menutup akses ke barang lama. | Arahkan kiriman ke lajur baru jika tanggal masuknya membuat rentang tanggal di lajur lama melebihi 7 hari. | ✅ | Tepat 7 hari, lajur lama masih boleh dipakai. Pada 8 hari, Inbound mengarahkan kiriman dan label ke lajur lain. Draft lama ikut diperbarui. [Hasil uji dan screenshot](../../reports/2026-11-24-poin-4-lajur/laporan.md) |
 | 5 | **Pengaman FIFO untuk cage yang lama tertimbun.** | Periksa apakah batas umur tertimbun tersedia di Pengaturan dengan nilai awal 30 hari. Setelah batas terlampaui, cage tertua wajib diambil meskipun tumpukan harus dibongkar. | ✅ | **30 hari** di Pengaturan. Tepat 30 hari urutan biasa berlaku. Pada 31 hari cage tertua dipilih dan PDA meminta bongkar. Simulasi baca-saja di produksi mengonfirmasi batas ini. [Laporan dan screenshot](../../reports/2026-11-24-poin-5-fifo/laporan.md) |
 | 6 | **Prioritas kedaluwarsa.** | Periksa apakah cage dengan tanggal kedaluwarsa paling dekat didahulukan saat tanggal kedaluwarsa diisi. | ✅ | Lima rencana pengambilan produksi mendahulukan tanggal terdekat. Pada uji Chrome, Admin dan PDA memilih P06003 yang kedaluwarsa 28 November. [Laporan dan screenshot](../../reports/2026-11-25-poin-6-kedaluwarsa/laporan.md) |
-| 7 | **Peringatan untuk Supervisor.** | Periksa apakah peringatan “cage tertimbun lama” muncul di Home Supervisor saat batas umur tertimbun terlampaui. | 🔍 | — |
+| 7 | **Peringatan untuk Supervisor.** | Periksa apakah peringatan “cage tertimbun lama” muncul di Home Supervisor saat batas umur tertimbun terlampaui. | ✅ | Tepat 30 hari belum ada peringatan. Pada hari ke-31, Home Supervisor menampilkan cage, lokasi, dan lama tertimbun. Peringatan hilang setelah penghalang dipindahkan. [Laporan dan screenshot](../../reports/2026-11-24-poin-7-home-fifo/laporan.md) |
 | 8 | **Satuan outbound.** | Satuan keluar mengikuti satuan SKU dan terkunci. SKU yang masuk per dus juga keluar per dus. Pilihan kg hanya tersedia untuk SKU yang ditandai di master. | 🟡 | — |
 | 9 | **Jumlah dus saat inbound.** | Wajibkan pengisian jumlah dus pada penerimaan SKU yang bersatuan dus. | 🟡 | — |
 | 10 | **QR nomor order di surat jalan.** Saat ambil sebagian, Forklift Dock masih harus mengetik nomor order untuk konfirmasi muat. | Cantumkan QR berisi nomor order pada surat jalan agar Forklift Dock dapat memindainya saat konfirmasi muat. | 🟡 | — |
