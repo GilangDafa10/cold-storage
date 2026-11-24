@@ -315,7 +315,6 @@ async function start(root) {
             return confirmed;
         },
         paneChanged:(name,previous)=>{
-            putaway?.paneChanged(name,previous);
             if(name!==previous && canRefreshTasks()) void run(refresh);
         },
         logout: () => run(logout),

@@ -40,10 +40,7 @@ class PdaPutawayService
     public function task(Cage $cage, User $user, string $device): array
     {
         $own = $cage->putaway_claim_token && $cage->putaway_device_id === $device && (int) $cage->putaway_user_id === $user->id;
-        $location = $cage->plannedLocation;
-        if (! $location && ! $cage->putaway_claim_token) {
-            $location = app(LocationSuggestionService::class)->suggest($cage);
-        }
+        $location = app(LocationSuggestionService::class)->forPutaway($cage);
         $dependencies = $location?->usesBlockLayout() ? app(FloorLaneService::class)->peers($location)->where('depth', '>', $location->depth)
             ->get()->flatMap(fn ($peer) => $peer->pendingInboundCages()->whereKeyNot($cage->id)->pluck('id'))->unique()->values()->all() : [];
 
@@ -69,12 +66,9 @@ class PdaPutawayService
 
         return app(StockReservationService::class)->run($context->customer_id, function () use ($context, $user, $device) {
             $candidate = $context->fresh(['product']);
-            $locationId = $candidate->planned_location_id;
-            if (! $candidate->putaway_claim_token && ($candidate->return_pending_at || ! $locationId)) {
-                $locationId = app(LocationSuggestionService::class)->suggest($candidate)?->id;
-            }
+            $locationId = app(LocationSuggestionService::class)->forPutaway($candidate)?->id;
             // The destination is reserved before the PDA goes offline; overrides use the online screen.
-            $locations = app(FloorLaneService::class)->lockLocations([$locationId]);
+            $locations = app(FloorLaneService::class)->lockLocations([$candidate->planned_location_id, $locationId]);
             $cage = Cage::whereKey($context->id)->lockForUpdate()->firstOrFail();
             if (! $this->pending($cage)) {
                 $this->reject(app(FloorLocationService::class)->placementCompletedMessage($cage));

@@ -123,8 +123,11 @@ function fixture(tasks=[task()],confirmCancellation=async()=>true){
   saveTask:async row=>{state.snapshot.putaway_tasks=state.snapshot.putaway_tasks.map(item=>item.id===row.id?row:item);},
   setClock:()=>{},refresh:async()=>{},sync:async()=>{},ui:{finish:()=>{root.dataset.activePane='putaway';},openScanner:(input,done)=>{scans.push({input,done});},confirmPutawayCancellation:confirmCancellation,lockChanged:(kind,row)=>notices.push('lock:'+kind+':'+row.code)},
  });
+ const selectTask=index=>root.querySelector('#putaway-tasks').children[index].querySelector('button').onclick();
  return {root,state,events,notices,calls,errors,scans,module,fail:()=>{failStorage=true;},recover:()=>{failStorage=false;},
   async start(){module.render(state.snapshot,events);await settle();},
+  selectTask,
+  async resume(){module.render(state.snapshot,events);await selectTask(0);},
   submit:()=>root.querySelector('form').onsubmit({preventDefault(){}}),
   dispose(){for(const [key,value] of Object.entries(previous)){if(value===undefined)delete globalThis[key];else Object.defineProperty(globalThis,key,{value,configurable:true});}}
  };
@@ -134,7 +137,7 @@ test('cancelling the application dialog preserves the prepared task; accepting r
  let accepted=false,confirmations=0;
  const f=fixture([task()],async()=>{confirmations++;return accepted;});
  try{
-  navigator.onLine=true;await f.start();
+  navigator.onLine=true;await f.resume();
   const cancel=()=>f.root.querySelectorAll('button').find(node=>node.textContent==='Batalkan persiapan').onclick();
   await cancel();assert.equal(confirmations,1);assert.equal(f.calls.length,0);assert.equal(f.module.active(),true);
   accepted=true;await cancel();
@@ -145,7 +148,7 @@ test('cancelling the application dialog preserves the prepared task; accepting r
 
 test('a changed active lock requires attention; refreshing its view never releases claims or removes queued work',async()=>{
  const f=fixture();try{
-  await f.start();
+  await f.resume();
   f.state.snapshot.putaway_tasks=[task(1,{own:false,claim_token:null,claimed_by_name:'Dedi'})];
   f.module.render(f.state.snapshot,f.events);
   assert.equal(f.notices.includes('lock:putaway:A-0001'),true);
@@ -160,21 +163,23 @@ test('a result queued while the dialog is open prevents cancellation',async()=>{
  let f;
  f=fixture([task()],async()=>{f.events.push({cage_id:1,event:{kind:'putaway'}});return true;});
  try{
-  navigator.onLine=true;await f.start();
+  navigator.onLine=true;await f.resume();
   await f.root.querySelectorAll('button').find(node=>node.textContent==='Batalkan persiapan').onclick();
   assert.equal(f.calls.length,0);assert.equal(f.events.length,1);assert.match(f.errors.at(-1).message,/Hasil sudah diantrekan/);
  }finally{f.dispose();}
 });
 
-test('SELESAI stores offline placement without scanning or a confirmation checkbox, then opens next prepared task',async()=>{
+test('SELESAI stores offline placement in one tap and returns to the queue for the next prepared task',async()=>{
  const f=fixture([task(1),task(2,{returning:true})]);
  try{
-  await f.start();assert.equal(f.module.active(),true);
+  await f.resume();assert.equal(f.module.active(),true);
   assert.equal(f.root.querySelector('[data-putaway-save]').textContent,'SELESAI');
   assert.equal(f.root.querySelectorAll('input').length,1);assert.notEqual(f.root.querySelector('input').required,true);
   await f.submit();await settle();
   assert.equal(f.events.length,1);assert.equal(f.events[0].event.barcode,'BC-1');assert.equal(f.events[0].event.location_code,'1-A01');
-  assert.match(f.root.querySelector('#putaway-form').textContent,/A-0002/);
+  assert.equal(f.module.active(),false);
+  assert.match(f.root.querySelector('#putaway-tasks').textContent,/A-0002/);
+  await f.selectTask(0);
   await f.submit();await settle();assert.equal(f.events.length,2);assert.equal(f.events[1].cage_id,2);
   assert.equal(f.calls.length,0);assert.equal(f.errors.length,0);
  }finally{f.dispose();}
@@ -182,7 +187,7 @@ test('SELESAI stores offline placement without scanning or a confirmation checkb
 
 test('optional wrong scan is selected for replacement and cannot create a placement event',async()=>{
  const f=fixture();try{
-  await f.start();const input=f.root.querySelector('input');input.value='WRONG';await f.submit();
+  await f.resume();const input=f.root.querySelector('input');input.value='WRONG';await f.submit();
   assert.equal(f.root.querySelector('#putaway-scan-fields').hidden,false);assert.equal(f.root.querySelector('#putaway-manual-controls').hidden,false);assert.equal(input.selected,true);assert.equal(f.events.length,0);assert.equal(f.module.active(),true);
   input.value='A-0001';await f.submit();assert.equal(f.events.length,1);
  }finally{f.dispose();}
@@ -190,7 +195,7 @@ test('optional wrong scan is selected for replacement and cannot create a placem
 
 test('failed durable save keeps the active task available for retry',async()=>{
  const f=fixture();try{
-  await f.start();f.fail();await f.submit();
+  await f.resume();f.fail();await f.submit();
   assert.equal(f.events.length,0);assert.equal(f.module.active(),true);assert.match(f.notices.at(-1).message,/Penyimpanan penuh/);
   f.recover();await f.submit();assert.equal(f.events.length,1);assert.equal(f.module.active(),false);
  }finally{f.dispose();}
@@ -198,29 +203,36 @@ test('failed durable save keeps the active task available for retry',async()=>{
 
 test('refresh after supervisor release blocks the old active form and never silently claims it again',async()=>{
  const f=fixture();try{
-  await f.start();f.state.snapshot.putaway_tasks=[task(1,{own:false,claimed:false,claim_token:null})];
+  await f.resume();f.state.snapshot.putaway_tasks=[task(1,{own:false,claimed:false,claim_token:null})];
   f.module.render(f.state.snapshot,f.events);
   assert.equal(f.root.querySelector('[data-putaway-save]').disabled,true);
   await f.submit();assert.equal(f.events.length,0);assert.match(f.errors.at(-1).message,/Kunci tugas berubah/);assert.equal(f.calls.length,0);
  }finally{f.dispose();}
 });
 
-test('new tasks are not claimed offline or in a hidden pane; entering putaway online prepares one task',async()=>{
- const f=fixture([task(1,{own:false,claimed:false,claim_token:null})]);try{
+test('opening or refreshing the queue recommends the first available task and claims only the selected task',async()=>{
+ const f=fixture([task(1,{own:false,claimed:true}),task(2,{own:false,claimed:false,claim_token:null}),task(3,{own:false,claimed:false,claim_token:null})]);try{
   await f.start();assert.equal(f.calls.length,0);assert.equal(f.module.active(),false);
   f.state.connected=true;navigator.onLine=true;f.root.dataset.activePane='home';await f.start();assert.equal(f.calls.length,0);
-  f.root.dataset.activePane='putaway';f.module.paneChanged('putaway','home');await settle();await settle();
-  assert.equal(f.calls.length,1);assert.equal(f.calls[0].action,'putaway-claim');assert.equal(f.module.active(),true);
+  f.root.dataset.activePane='putaway';await f.start();await f.start();
+  assert.equal(f.calls.length,0);assert.equal(f.module.active(),false);
+  const cards=f.root.querySelector('#putaway-tasks').children;
+  assert.match(cards[1].textContent,/Disarankan/);assert.doesNotMatch(cards[2].textContent,/Disarankan/);
+  await f.selectTask(2);
+  assert.deepEqual(f.calls,[{action:'putaway-claim',data:{cage_id:3}}]);assert.equal(f.module.active(),true);
+  await f.submit();await settle();
+  assert.equal(f.events.length,1);assert.equal(f.calls.length,1);assert.equal(f.module.active(),false);
+  assert.match(f.root.querySelector('#putaway-tasks').textContent,/A-0002.*Disarankan/);
  }finally{f.dispose();}
 });
 
-test('next task respects rear dependencies, queued errors and other operators',()=>{
- const front=task(1,{dependencies:[2]}),rear=task(2),other=task(3,{own:false,claimed:true});
- assert.equal(nextPutawayTask([front,rear,other],[]).id,2);
- assert.equal(nextPutawayTask([front,rear,other],[{cage_id:2,event:{kind:'putaway'}}]).id,1);
- assert.equal(nextPutawayTask([front,rear,other],[{cage_id:2,event:{kind:'putaway'},error:'Rejected'}]),undefined);
+test('recommendation respects rear dependencies, queued errors, and existing claims',()=>{
+ const front=task(1,{dependencies:[2],own:false,claimed:false}),rear=task(2,{own:false,claimed:false}),other=task(3,{own:false,claimed:true}),mine=task(4);
+ assert.equal(nextPutawayTask([mine,front,rear,other],[]).id,2);
+ assert.equal(nextPutawayTask([mine,front,rear,other],[{cage_id:2,event:{kind:'putaway'}}]).id,1);
+ assert.equal(nextPutawayTask([mine,front,rear,other],[{cage_id:2,event:{kind:'putaway'},error:'Rejected'}]),undefined);
  const clock=new ServerClock('2026-11-11T01:00:00Z',()=>0);
- assert.equal(makePutawayEvent(rear,'','','pda',clock,[],()=> 'fixed').barcode,'BC-2');
+ assert.equal(makePutawayEvent(mine,'','','pda',clock,[],()=> 'fixed').barcode,'BC-4');
 });
 
 test('transit notification crosses the configured limit offline with an active task and clears after queuing',async()=>{
@@ -231,7 +243,7 @@ test('transit notification crosses the configured limit offline with an active t
   let elapsed=0;
   f.state.clock=new ServerClock('2026-11-11T01:00:00Z',()=>elapsed);
   f.state.snapshot.transit_warning_minutes=30;
-  await f.start();
+  await f.resume();
   assert.equal(f.module.active(),true);assert.equal(transit(),undefined);
   elapsed=1000;
   assert.match(transit().detail,/Lebih dari 30 menit/);
@@ -289,7 +301,7 @@ test('empty room queue and missing snapshot have different messages',async()=>{
 
 test('compact scan and additional actions open locally without saving or releasing the prepared task',async()=>{
  const f=fixture();try{
-  await f.start();
+  await f.resume();
   const scan=f.root.querySelector('[data-putaway-scan-toggle]'),fields=f.root.querySelector('#putaway-scan-fields');
   assert.equal(fields.hidden,true);scan.onclick();assert.equal(fields.hidden,false);assert.equal(scan.attributes['aria-expanded'],'true');assert.equal(f.root.querySelector('[data-putaway-camera]').focused,true);
   const manual=f.root.querySelector('#putaway-manual-controls'),manualToggle=f.root.querySelector('[data-putaway-manual-toggle]');

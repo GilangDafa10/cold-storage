@@ -7,7 +7,9 @@ use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\Location;
 use App\Models\Setting;
+use App\Services\ActivityLogger;
 use App\Services\CageLookupService;
+use App\Services\FloorLaneService;
 use App\Services\FloorLocationService;
 use App\Services\LocationSuggestionService;
 use App\Services\PdaDeviceService;
@@ -174,7 +176,7 @@ class ScanPutaway extends Page
             ->orderByRaw('COALESCE(return_pending_at, created_at)')->orderBy('id')
             ->get()
             ->map(function (Cage $cage) {
-                $suggestion = app(LocationSuggestionService::class)->suggest($cage);
+                $suggestion = app(LocationSuggestionService::class)->forPutaway($cage);
 
                 return [
                     'cage' => $cage,
@@ -339,6 +341,16 @@ class ScanPutaway extends Page
             $this->putawayToken ??= session('putaway_device_token') ?: (string) Str::uuid();
             session(['putaway_device_token' => $this->putawayToken]);
             $conflict = app(StockReservationService::class)->run($cage->customer_id, function () use ($cage, $device) {
+                $candidate = $cage->fresh();
+                if (! $candidate) {
+                    return 'Barcode cage tidak ditemukan.';
+                }
+                $suggestions = app(LocationSuggestionService::class);
+                $refreshPlan = ! $candidate->putaway_claim_token && ($candidate->planned_location_id || $candidate->return_pending_at);
+                $destinationId = $refreshPlan ? $suggestions->forPutaway($candidate)?->id : null;
+                if ($refreshPlan) {
+                    app(FloorLaneService::class)->lockLocations([$candidate->planned_location_id, $destinationId]);
+                }
                 $locked = Cage::lockForUpdate()->findOrFail($cage->id);
                 if ($locked->status !== CageStatus::PENDING && ! ($locked->status === CageStatus::PARTIAL && $locked->return_pending_at)) {
                     return app(FloorLocationService::class)->placementCompletedMessage($locked);
@@ -349,16 +361,24 @@ class ScanPutaway extends Page
                 if ($locked->putaway_claim_token) {
                     $this->putawayToken = $locked->putaway_claim_token;
                 } else {
-                    // Resolve a return destination before freezing the PDA snapshot.
-                    // The previous label may point to a location that is now blocked.
-                    if ($locked->return_pending_at || ($locked->plannedLocation?->location_type === 'rack' && ! config('app.rack_storage_enabled', false))) {
-                        $destination = app(LocationSuggestionService::class)->suggest($locked);
-                        $locked->fill(['planned_location_id' => $destination?->id, 'planned_location_code' => $destination?->kode]);
+                    $previousLocation = $locked->planned_location_code;
+                    if ($locked->planned_location_id || $locked->return_pending_at) {
+                        $destination = $suggestions->forPutaway($locked);
+                        if (! $refreshPlan || $destination?->id !== $destinationId) {
+                            throw ValidationException::withMessages(['location_id' => 'Saran lokasi berubah. Pilih cage lagi untuk melihat tujuan terbaru.']);
+                        }
+                        if ($locked->planned_location_id !== $destinationId) {
+                            $locked->fill(['planned_location_id' => $destinationId, 'planned_location_code' => $destination?->kode]);
+                        }
                     }
                     $locked->fill(['putaway_user_id' => auth()->id(), 'putaway_claim_token' => $this->putawayToken,
                         'putaway_claimed_at' => now(), 'putaway_device_id' => $device]);
                     $locked->putaway_snapshot_hash = app(PdaPutawayService::class)->fingerprint($locked);
                     $locked->save();
+                    if ($locked->wasChanged('planned_location_id')) {
+                        ActivityLogger::record('putaway.pda_claim', 'cages', $locked->id, ['location_code' => $locked->planned_location_code,
+                            'previous_location_code' => $previousLocation, 'returning' => (bool) $locked->return_pending_at]);
+                    }
                 }
 
                 return null;
@@ -370,7 +390,7 @@ class ScanPutaway extends Page
             }
         }
         $cage->refresh();
-        $suggestion = app(LocationSuggestionService::class)->suggest($cage);
+        $suggestion = app(LocationSuggestionService::class)->forPutaway($cage);
 
         $this->scannedCageId = $cage->id;
         $this->suggestedLocationId = $suggestion?->id;

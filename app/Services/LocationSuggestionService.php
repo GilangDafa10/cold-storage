@@ -13,6 +13,16 @@ use Illuminate\Support\Facades\DB;
 /** Rekomendasi: zona wajib, ukuran kamar, kecepatan keluar, lalu blok customer. */
 class LocationSuggestionService
 {
+    public function forPutaway(Cage $cage): ?Location
+    {
+        if ($cage->putaway_claim_token && $cage->planned_location_id) {
+            // The device may already have placed the cage while offline.
+            return $cage->plannedLocation;
+        }
+
+        return $this->suggest($cage);
+    }
+
     public function suggest(Cage $cage, ?string $storageType = null, ?int $expectedCages = null, bool $preferNewLocations = false): ?Location
     {
         if ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at) {

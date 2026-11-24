@@ -19,15 +19,13 @@ export function makePutawayEvent(task, barcode, locationCode, device, clock, eve
 export function nextPutawayTask(tasks, events) {
     const queued = new Set(events.filter(item=>item.event.kind==='putaway').map(item=>item.cage_id));
     const completed = new Set(events.filter(item=>item.event.kind==='putaway'&&!item.error).map(item=>item.cage_id));
-    const eligible = tasks.filter(task=>!queued.has(task.id)&&(!task.claimed||task.own)
+    return tasks.find(task=>!queued.has(task.id)&&!task.claimed&&!task.block_reason
         &&(task.dependencies||[]).every(id=>completed.has(id)));
-    return eligible.find(task=>task.own)||eligible[0];
 }
 
 export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEvents, sync, refresh, notice, ui, setClock}) {
     const list = root.querySelector('#putaway-tasks'), formHost = root.querySelector('#putaway-form');
-    let selected = null, autoPaused = false, scheduled = false;
-    const attempted = new Set();
+    let selected = null;
     const el = (tag,text,cls) => {const n=document.createElement(tag);n.textContent=text??'';if(cls)n.className=cls;return n;};
     const button = (text,handler,cls='pd-primary') => {const b=el('button',text,cls);b.type='button';b.onclick=()=>run(handler);return b;};
     const icon = name => {
@@ -39,8 +37,8 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
         const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[name]);svg.append(path);holder.append(svg);return holder;
     };
     const decorate=(control,name)=>{const label=el('span',control.textContent);control.textContent='';control.append(icon(name),label);};
-    function close(pause = true) {
-        selected=null;autoPaused=pause;formHost.replaceChildren();formHost.removeAttribute('data-pda-form-open');list.hidden=false;ui.finish('putaway');
+    function close() {
+        selected=null;formHost.replaceChildren();formHost.removeAttribute('data-pda-form-open');list.hidden=false;ui.finish('putaway');
     }
     async function open(task) {
         const {ready,clock,connected}=getState();
@@ -104,7 +102,7 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
                 // Keep the active task visible when durable storage fails.
                 notice(error.message||'Hasil belum tersimpan. Jangan letakkan cage ulang.',true);return;
             }
-            close(false);notice('Peletakan tersimpan di PDA. Menunggu konfirmasi server.');
+            close();notice('Peletakan tersimpan di PDA. Menunggu konfirmasi server.');
             if(navigator.onLine)await sync();
         });};
         const back=button('Lihat antrean',async()=>close(),'pd-secondary');
@@ -133,11 +131,6 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
             const latest = selected && getState().snapshot?.putaway_tasks?.find(task => task.id === selected.id);
             if (selected && (!latest?.own || latest.claim_token !== selected.claim_token)) close();
         },
-        paneChanged(name,previous) {
-            if(name!=='putaway'||previous===name)return;
-            autoPaused=false;attempted.clear();
-            if(!getState().busy)void run(async()=>{});
-        },
         render(snapshot,events) {
             const state=getState();
             root.querySelectorAll('.pd-nav [data-putaway-room]').forEach(node=>{node.hidden=snapshot?.forklift_zone==='dock';});
@@ -163,10 +156,13 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
             }
             const queued=new Set(events.filter(item=>item.event.kind==='putaway').map(item=>item.cage_id));
             const tasks=(snapshot?.putaway_tasks||[]).filter(task=>!queued.has(task.id));
+            const recommended=nextPutawayTask(tasks,events);
             list.replaceChildren();
             for(const task of tasks) {
                 const card=el('article',undefined,'pd-task');
-                card.append(taskHeader(task),taskDetails(task,{putaway:true,compact:true}));
+                const header=taskHeader(task);
+                if(task.id===recommended?.id)header.querySelector('[data-status]').textContent='Disarankan';
+                card.append(header,taskDetails(task,{putaway:true,compact:true}));
                 if(task.dependencies?.length)card.append(el('p','Dahulukan peletakan di petak belakang.','pd-info'));
                 const start=button(task.own?'Lanjutkan':task.claimed?'Dikerjakan':'Siapkan',()=>open(task));
                 const hint=el('p',undefined,'pd-task-reason');hint.id='putaway-task-reason-'+task.id;
@@ -174,16 +170,6 @@ export function initPutaway(root, {run, api, getState, saveTask, enqueue, allEve
                 card.append(start,hint);list.append(card);
             }
             if(!tasks.length)list.append(el('p',!snapshot?'Hubungkan PDA untuk memuat antrean peletakan.':events.some(item=>item.event.kind==='putaway')?'Hasil peletakan menunggu sinkronisasi. Periksa Antrean.':'Tidak ada cage yang menunggu peletakan.','pd-muted'));
-            const next=nextPutawayTask(tasks,events);
-            const key=next&&snapshot.user_id+':'+next.id+':'+(next.claim_token||'available');
-            if(root.dataset.activePane==='putaway'&&!autoPaused&&!scheduled&&!state.busy&&state.ready&&state.clock&&next
-                &&(next.own||state.connected&&navigator.onLine)&&!attempted.has(key)) {
-                attempted.add(key);scheduled=true;
-                queueMicrotask(()=>{
-                    scheduled=false;
-                    if(root.dataset.activePane==='putaway'&&!autoPaused&&!selected)void run(()=>open(next));
-                });
-            }
         },
     };
 }

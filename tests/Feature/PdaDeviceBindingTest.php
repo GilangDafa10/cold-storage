@@ -19,6 +19,7 @@ use App\Services\PdaPutawayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
@@ -137,6 +138,55 @@ class PdaDeviceBindingTest extends TestCase
         $before = $cage->fresh()->getAttributes();
         Livewire::test(Putaway::class)->call('scan', $cage->cage_id);
         $this->assertSame($before, $cage->fresh()->getAttributes());
+    }
+
+    public static function placementEntryPoints(): array
+    {
+        return ['online selection' => [false], 'PDA preparation' => [true]];
+    }
+
+    #[DataProvider('placementEntryPoints')]
+    public function test_unavailable_planned_location_has_the_same_fallback_on_both_pda_screens(bool $prepareFirst): void
+    {
+        $cage = $this->cage();
+        $original = $cage->plannedLocation;
+        $fallback = Location::create(['kode' => '4-01-02', 'chamber' => '4', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 5]);
+        $original->update(['status' => 'blocked']);
+
+        $this->connect()->assertOk()->assertJsonPath('data.putaway_tasks.0.location', $fallback->kode)
+            ->assertJsonPath('data.putaway_tasks.0.claimed', false);
+        $this->assertSame($original->id, $cage->fresh()->planned_location_id);
+        if ($prepareFirst) {
+            $this->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $cage->id, 'device_id' => $this->device])
+                ->assertOk()->assertJsonPath('data.location_id', $fallback->id);
+        }
+
+        $page = Livewire::test(Putaway::class);
+        $this->assertSame($fallback->id, $page->instance()->pendingCages->first()['suggested']->id);
+        $page->call('scan', $cage->cage_id)->assertSet('suggestedLocationId', $fallback->id);
+        $this->connect()->assertOk()->assertJsonPath('data.putaway_tasks.0.location', $fallback->kode);
+        $this->assertSame($fallback->id, $cage->fresh()->planned_location_id);
+        $this->assertNull($cage->fresh()->location_id);
+    }
+
+    public function test_both_pda_screens_preserve_a_reserved_destination_when_it_becomes_blocked(): void
+    {
+        $cage = $this->cage();
+        $original = $cage->plannedLocation;
+        $fallback = Location::create(['kode' => '4-01-02', 'chamber' => '4', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 5]);
+        $this->connect()->assertOk();
+        $claim = app(PdaPutawayService::class)->claim($cage, $this->driver, $this->device);
+        $original->update(['status' => 'blocked']);
+
+        $this->connect()->assertOk()->assertJsonPath('data.putaway_tasks.0.location', $original->kode);
+        $page = Livewire::test(Putaway::class);
+        $this->assertSame($original->id, $page->instance()->pendingCages->first()['suggested']->id);
+        $page->call('scan', $cage->cage_id)->assertSet('suggestedLocationId', $original->id)->assertSet('step', 'location')
+            ->call('pickLocation', $fallback->id)->call('savePutaway')->assertSet('status', 'error')
+            ->assertSet('message', 'Alasan perubahan lokasi wajib dipilih sebelum menyimpan.');
+        $this->assertSame($claim['claim_token'], $cage->fresh()->putaway_claim_token);
+        $this->assertSame($original->id, $cage->fresh()->planned_location_id);
+        $this->assertNull($cage->fresh()->location_id);
     }
 
     public function test_online_menu_requires_the_bound_device_session_and_rejects_a_forged_session(): void
