@@ -32,6 +32,10 @@ refresh_runtime() {
     php artisan view:clear
     php artisan package:discover
     php artisan config:cache
+    chmod o-rwx bootstrap/cache/config.php
+    if command -v getfacl >/dev/null && command -v setfacl >/dev/null; then
+        getfacl --access --omit-header .env | setfacl --set-file=- bootstrap/cache/config.php
+    fi
     php artisan filament:cache-components
     php artisan route:cache
     php artisan view:cache
@@ -43,7 +47,8 @@ rollback() {
     if (( status != 0 && paused )); then
         echo "Memulihkan versi $previous" >&2
         if (( activated )); then
-            if [[ ! -e storage/framework/down ]]; then php artisan down --retry=15; fi
+            cp -p "$stage/maintenance/down" storage/framework/down
+            cp -p "$stage/maintenance/maintenance.php" storage/framework/maintenance.php
             pm2 stop "$worker"
             git checkout --detach "$previous"
             if [[ -n "$previous_branch" ]]; then git switch "$previous_branch"; fi
@@ -82,6 +87,8 @@ git diff --quiet && git diff --cached --quiet && [[ "$(git rev-parse HEAD)" = "$
 
 php artisan down --render='errors::503' --retry=15
 paused=1
+mkdir "$stage/maintenance"
+cp -p storage/framework/{down,maintenance.php} "$stage/maintenance/"
 # A worker in maintenance stops taking new jobs. Let any job already reserved
 # finish before replacing its code. Refuse activation on timeout.
 php -r 'require "vendor/autoload.php"; $app=require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); $deadline=time()+120; while(Illuminate\Support\Facades\DB::table("jobs")->whereNotNull("reserved_at")->exists()){if(time()>=$deadline)exit(1);sleep(1);}'
