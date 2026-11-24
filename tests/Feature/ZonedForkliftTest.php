@@ -293,6 +293,36 @@ class ZonedForkliftTest extends TestCase
         $this->assertNotNull($receipt['gateout_at']);
     }
 
+    public function test_room_can_prepare_an_allocated_blocker_before_the_required_cage_on_the_same_order(): void
+    {
+        $this->cage->update(['tgl_masuk' => today()->subDays(32), 'placed_at' => now()->subDays(32)]);
+        $asset = CageAsset::create(['kode' => 'Z-1002', 'barcode' => 'Z-1002', 'pallet_type_id' => $this->cage->pallet_type_id]);
+        $top = $this->cage->replicate()->fill([
+            'cage_asset_id' => $asset->id, 'stack_position' => 2,
+            'tgl_masuk' => today()->subDays(31), 'placed_at' => now()->subDays(31),
+        ]);
+        $top->save();
+        $order = $this->order(80);
+        $bottomPick = $order->picks()->where('cage_id', $this->cage->id)->sole();
+        $topPick = $order->picks()->where('cage_id', $top->id)->sole();
+        $this->assertTrue($bottomPick->fifo_buried_required);
+        $device = (string) Str::uuid();
+        $tasks = fn () => collect(app(PdaPickService::class)->snapshot($this->room, $device)['tasks'])->keyBy('id');
+        $this->assertNotNull($tasks()[$bottomPick->id]['block_reason']);
+        $this->assertNull($tasks()[$topPick->id]['block_reason']);
+
+        $this->scan($topPick, $this->room, $device);
+        $this->assertNull($tasks()[$bottomPick->id]['block_reason']);
+        $this->assertTrue($bottomPick->fresh()->fifo_buried_required);
+        $this->scan($bottomPick, $this->room, $device);
+        $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
+        $dockDevice = (string) Str::uuid();
+        $this->scan($bottomPick->fresh(), $this->dock, $dockDevice);
+        $this->scan($topPick->fresh(), $this->dock, $dockDevice);
+        $this->assertSame(2, $order->picks()->whereNotNull('gateout_at')->count());
+        $this->assertSame(80, (int) StockMovement::where('tipe', 'OUT')->sum('dus'));
+    }
+
     public function test_buried_fifo_order_can_be_created_and_shows_relocation_steps(): void
     {
         $this->cage->update(['tgl_masuk' => today()->subDays(5)]);
