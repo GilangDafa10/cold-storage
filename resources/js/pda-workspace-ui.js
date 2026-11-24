@@ -2,7 +2,7 @@ import '../css/pda-workspace.css';
 import '../css/pda-notifications.css';
 import { initRoomMap } from './pda-room-map.js';
 import { createPdaErrorFeedback, operationalErrorMessage, watchOnlineFormErrors } from './pda-feedback.js';
-import { BrowserMultiFormatReader } from '@zxing/library';
+import { BrowserMultiFormatReader, DecodeHintType } from '@zxing/library';
 import { confirmPutawayCancellation, showPutawayGuide } from './pda-confirm.js';
 import { taskHeader, taskDetails, taskStatus, taskActionReason, updateTaskAction } from './pda-task-card.js';
 import { createPdaNotifications, pdaConnectionStatus, notificationPresentation } from './pda-notifications.js';
@@ -422,16 +422,19 @@ export function init(root) {
         else if (!root.querySelector('[data-capture-step="1"]').hidden) {if(captureTask?.finalization==='dock_exit')$('capture-form').requestSubmit();else handlers.review?.();}
     });
     let scanInput = $('barcode'), scanComplete = () => handlers.scan?.();
+    const scanningOrder = () => scanInput.id === 'barcode' && captureTask?.weighed;
+    // A delivery note can fill the camera frame while its QR occupies only a small corner.
+    const createReader = () => new BrowserMultiFormatReader(scanningOrder() ? new Map([[DecodeHintType.TRY_HARDER, true]]) : undefined);
     const openScanner = async (input = $('barcode'), complete = () => handlers.scan?.()) => {
         scanInput = input; scanComplete = complete;
         stopCamera();
         const generation = cameraGeneration;
         $('pda-camera-dialog').hidden = false;
-        $('pda-camera-title').textContent = input.id === 'putaway-location' ? 'Pindai lokasi tujuan' : input.id === 'barcode' && captureTask?.weighed ? 'Pindai order' : 'Pindai cage';
+        $('pda-camera-title').textContent = input.id === 'putaway-location' ? 'Pindai lokasi tujuan' : scanningOrder() ? 'Pindai QR surat jalan' : 'Pindai cage';
         $('pda-camera-heading').textContent = $('pda-camera-title').textContent;
         $('pda-camera-status').hidden = true;
         $('pda-camera-close').focus();
-        reader = new BrowserMultiFormatReader();
+        reader = createReader();
         try {
             await reader.decodeFromVideoDevice(undefined, $('pda-video'), result => {
                 if (!result || generation !== cameraGeneration) return;
@@ -482,9 +485,9 @@ export function init(root) {
     $('pda-gallery').onchange = async event => {
         const file = event.target.files?.[0];
         if (!file) return;
-        const url = URL.createObjectURL(file), decoder = new BrowserMultiFormatReader();
+        const url = URL.createObjectURL(file), decoder = createReader();
         try { const result = await decoder.decodeFromImageUrl(url); scanInput.value = result.getText(); scanComplete(); }
-        catch { notify('QR / barcode tidak terbaca. Gunakan gambar lebih jelas atau ketik kode cage.'); }
+        catch { notify(scanningOrder() ? 'QR surat jalan tidak terbaca. Coba foto lebih dekat atau ketik nomor order.' : 'QR / barcode tidak terbaca. Gunakan gambar lebih jelas atau ketik kode cage.'); }
         finally { decoder.reset(); URL.revokeObjectURL(url); event.target.value = ''; }
     };
     window.addEventListener('pagehide', stopCamera);
@@ -521,7 +524,7 @@ export function init(root) {
             $('pda-manual-controls').hidden=compact;
             $('pda-manual-toggle').setAttribute('aria-expanded',String(!compact));
             $('pda-gallery-open').hidden=compact;
-            $('pda-camera').querySelector('strong').textContent = room ? 'Scan cage' : 'Pindai barcode / QR cage';
+            $('pda-camera').querySelector('strong').textContent = task.weighed ? 'Pindai QR surat jalan' : room ? 'Scan cage' : 'Pindai barcode / QR cage';
             $('pda-camera').querySelector('small').textContent = room ? 'Barcode atau label penerimaan' : 'Ketuk untuk langsung mulai scan';
             const manualLabel=[...$('pda-manual-toggle').childNodes].find(node=>node.nodeType===3&&node.textContent.trim());
             if(manualLabel)manualLabel.textContent=compact?'Ketik kode':'Ketik kode manual';
