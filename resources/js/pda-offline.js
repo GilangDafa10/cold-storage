@@ -239,6 +239,7 @@ async function start(root) {
     }
     async function sync() {
         const hadEvents=(await allEvents(db)).length;
+        let roomHandoffShown = false;
         syncing=true;state();
         try {
             await refresh();
@@ -250,6 +251,7 @@ async function start(root) {
                     if(item.event.operation==='room_prepare' && (!receipt.room_prepared_at || receipt.finalization!=='room_prepare')) throw new Error('Konfirmasi persiapan kamar belum lengkap; antrean tetap disimpan.');
                     if(item.event.operation==='dock_exit' && (!receipt.gateout_at || receipt.finalization!=='dock_exit')) throw new Error('Konfirmasi keluar belum lengkap; antrean tetap disimpan.');
                     await removeEvent(db,item.event_id);
+                    if (item.event.operation === 'room_prepare' && ui?.roomHandoffConfirmed(item.event_id)) roomHandoffShown = true;
                     sendingId=null;await render();
                 } catch(error) {
                     item.error=operationalErrorMessage(error);await put(db,'events',item);
@@ -257,7 +259,8 @@ async function start(root) {
                     throw error;
                 }
             }
-            await refresh();notice(ui&&!hadEvents?'':'Sinkronisasi selesai. Semua kiriman telah dikonfirmasi server.');
+            await refresh();
+            notice(ui && (!hadEvents || (hadEvents === 1 && roomHandoffShown)) ? '' : 'Sinkronisasi selesai. Semua kiriman telah dikonfirmasi server.');
         } catch(error) {
             // Only failed synchronization offers retry; validation errors never replay an action.
             if (error && typeof error === 'object') error.pdaSyncFailure = true;
@@ -437,7 +440,16 @@ async function start(root) {
         if(!matchesTaskBarcode(selected,$('barcode').value.trim()))throw new Error(await explainScanMismatch($('barcode').value,api,connected&&navigator.onLine,'Barcode tidak cocok dengan tugas yang dipilih.'));
         const event=makeEvent(selected,Number($('quantity').value),selected.zoned?null:($('gross').value===''?null:Number($('gross').value)),device,clock,()=>crypto.randomUUID(),$('barcode').value.trim());
         await storeOperation(db,'events','readwrite',s=>s.add({event_id:event.event_id,pick_id:event.pick_id,event,code:selected.code,user_id:snapshot.user_id}));
-        $('capture').hidden=true;selected=null;ui?.finish('queue');notice(event.operation==='dock_exit'?'Finalisasi muat tersimpan di PDA. Belum tercatat keluar di server sampai sinkronisasi berhasil.':'Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
+        selected = null;
+        if (event.operation === 'room_prepare' && ui) {
+            ui.roomHandoffQueued(event.event_id);
+        } else {
+            $('capture').hidden = true;
+            ui?.finish('queue');
+            notice(event.operation === 'dock_exit'
+                ? 'Finalisasi muat tersimpan di PDA. Belum tercatat keluar di server sampai sinkronisasi berhasil.'
+                : 'Pengambilan tersimpan di PDA. Menunggu konfirmasi server.');
+        }
         await render();
         if(navigator.onLine)await sync();
     }

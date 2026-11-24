@@ -555,6 +555,32 @@
 #pda-app[data-forklift] #capture[data-loading-compact=true] .pd-task-details p { margin:0!important; }
 #pda-app[data-forklift] #capture[data-loading-compact=true] .pd-task-details small { margin:0; }
 
+#pda-app[data-forklift] #capture[data-room-preparation=true] .pd-room-handoff-route {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto minmax(0,.8fr);
+    align-items:center;
+    gap:var(--wms-space-2);
+    padding-bottom:var(--wms-space-2);
+    border-bottom:1px solid var(--wms-line);
+}
+#pda-app[data-forklift] .pd-room-handoff-route small { color:var(--wms-muted); font-size:var(--wms-text-xs); }
+#pda-app[data-forklift] .pd-room-handoff-route > div { display:grid; min-width:0; }
+#pda-app[data-forklift] .pd-room-handoff-route > span { color:var(--wms-muted); }
+#pda-app[data-forklift] .pd-room-handoff-location { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 var(--wms-space-1); }
+#pda-app[data-forklift] button.pd-room-handoff-location {
+    justify-content:flex-start;
+    min-height:var(--wms-control-height);
+    padding:0;
+    border:0;
+    background:transparent;
+    text-align:left;
+}
+#pda-app[data-forklift] #capture[data-room-preparation=true] .pd-scan-tile { min-height:108px; }
+#pda-app[data-forklift] #capture[data-room-preparation=true] .pd-shipping-context > div:nth-child(even) { text-align:right; }
+#pda-app[data-forklift] .pd-room-handoff-result { display:grid; gap:var(--wms-space-2); }
+#pda-app[data-forklift] .pd-room-handoff-result .pd-info { margin:0; }
+#pda-app[data-forklift] .pd-room-handoff-result p { margin:var(--wms-space-1) 0 0; }
+
 /* Reuse the PDA camera tile for optional placement identity checks. */
 #pda-app[data-forklift] #putaway-form .pd-scan-tile .pd-putaway-icon svg { width:30px; height:30px; }
 

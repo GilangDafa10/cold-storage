@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\AdminDockService;
 use App\Services\FifoService;
 use App\Services\FloorLocationService;
+use App\Services\GateOutService;
 use App\Services\OutboundDispatchService;
 use App\Services\PdaDeviceService;
 use App\Services\PdaPickService;
@@ -97,6 +98,103 @@ class ZonedForkliftTest extends TestCase
         $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
         $this->assertSame($roomReceipt, $service->synchronize($pick->fresh(), $this->room, $roomEvent));
         $this->assertSame($dockReceipt, $service->synchronize($pick->fresh(), $this->dock, $dockEvent));
+    }
+
+    public function test_room_pda_brings_an_unstarted_legacy_partial_to_transit_without_weighing(): void
+    {
+        $order = $this->order(8);
+        $order->update(['dock_finalization' => false, 'zoned_workflow' => false]);
+        $pick = $order->picks()->sole();
+        $device = (string) Str::uuid();
+        $service = app(PdaPickService::class);
+
+        $tasks = $this->actingAs($this->room)->getJson('/cold-storage/pda/api?device_id='.$device)
+            ->assertOk()->assertJsonPath('data.tasks.0.finalization', 'room_prepare')
+            ->assertJsonPath('data.tasks.0.zoned', true)->json('data.tasks');
+        $this->assertSame($pick->id, $tasks[0]['id']);
+        $this->assertFalse($order->fresh()->zoned_workflow);
+
+        $claim = $this->postJson('/cold-storage/pda/api/claim', ['device_id' => $device, 'pick_id' => $pick->id])
+            ->assertOk()->assertJsonPath('data.finalization', 'room_prepare')->json('data');
+        $event = ['pick_id' => $pick->id, 'event_id' => (string) Str::uuid(), 'device_id' => $device, 'claim_token' => $claim['claim_token'],
+            'operation' => 'room_prepare', 'barcode' => $this->cage->barcode, 'quantity' => 8, 'unit' => 'dus', 'occurred_at' => now()->toISOString()];
+        $this->postJson('/cold-storage/pda/api/sync', $event + ['gross_remaining' => 340])->assertUnprocessable();
+        $this->assertNull($this->cage->fresh()->in_transit_at);
+        $receipt = $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk()
+            ->assertJsonPath('data.finalization', 'room_prepare')->assertJsonPath('data.picked_at', null)->json('data');
+        $this->assertNotNull($receipt['room_prepared_at']);
+        $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk()->assertJsonPath('data.room_prepared_at', $receipt['room_prepared_at']);
+        $this->assertNotNull($this->cage->fresh()->in_transit_at);
+        $this->assertSame(40, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame('400.00', $this->cage->fresh()->net_kg);
+        $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
+        $this->assertSame('Menunggu timbang Admin', $pick->fresh()->workflowLabel());
+        $this->assertTrue($order->fresh()->dock_finalization);
+        $this->assertSame($pick->id, $order->picks()->sole()->id);
+        $this->assertSame([], $service->snapshot($this->room, $device)['tasks']);
+
+        $weighed = app(AdminDockService::class)->weigh($pick->fresh(), 8, 340, $this->cage->barcode, null, $this->admin);
+        $this->assertNotNull($weighed->admin_weighed_at);
+        $this->assertSame('320.00', $this->cage->fresh()->net_kg);
+        $this->assertNotNull($this->cage->fresh()->return_pending_at);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_existing_legacy_claim_and_offline_receipt_are_preserved_during_room_handoff(): void
+    {
+        $order = $this->order(8);
+        $order->update(['dock_finalization' => false, 'zoned_workflow' => false]);
+        $pick = $order->picks()->sole();
+        $driver = User::factory()->forkliftDriver()->create();
+        $device = (string) Str::uuid();
+        $service = app(PdaPickService::class);
+        $before = $service->claim($pick, $driver, $device);
+        $this->assertSame('pick_only', $before['finalization']);
+        $roomTask = $service->snapshot($this->room, (string) Str::uuid())['tasks'][0];
+        $this->assertNotNull($roomTask['block_reason']);
+        try {
+            $service->claim($pick->fresh(), $this->room, (string) Str::uuid());
+            $this->fail('The room operator must not replace a legacy claim.');
+        } catch (ValidationException $error) {
+            $this->assertStringContainsString('Supervisor', $error->validator->errors()->first());
+        }
+        $this->assertSame($before['claim_token'], $pick->fresh()->pda_claim_token);
+        $this->assertFalse($order->fresh()->zoned_workflow);
+        $event = ['event_id' => (string) Str::uuid(), 'device_id' => $device, 'claim_token' => $before['claim_token'],
+            'quantity' => 8, 'gross_remaining' => 340, 'occurred_at' => now()->toISOString()];
+        $receipt = $service->synchronize($pick->fresh(), $driver, $event);
+        $this->assertSame($receipt, $service->synchronize($pick->fresh(), $driver, $event));
+        $this->assertSame('pick_only', $receipt['finalization']);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_remaining_legacy_pick_uses_room_handoff_after_reconciliation_and_preserves_the_old_receipt(): void
+    {
+        $order = $this->order(12);
+        $order->update(['dock_finalization' => false, 'zoned_workflow' => false]);
+        $previous = $order->picks()->sole();
+        $previous->update(['dus_rencana' => 8]);
+        $remaining = $order->picks()->create([
+            'outbound_line_id' => $previous->outbound_line_id, 'cage_id' => $this->cage->id, 'dus_rencana' => 4,
+        ]);
+        $this->actingAs($this->admin);
+        $device = (string) Str::uuid();
+        $claim = $this->postJson('/cold-storage/pda/api/claim', ['pick_id' => $previous->id, 'device_id' => $device])
+            ->assertOk()->json('data');
+        $event = ['pick_id' => $previous->id, 'event_id' => (string) Str::uuid(), 'device_id' => $device, 'claim_token' => $claim['claim_token'],
+            'quantity' => 8, 'gross_remaining' => 340, 'occurred_at' => now()->toISOString()];
+        $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk();
+        $service = app(PdaPickService::class);
+        $roomDevice = (string) Str::uuid();
+        $this->assertStringContainsString('Supervisor', $service->snapshot($this->room, $roomDevice)['tasks'][0]['block_reason']);
+        app(GateOutService::class)->execute($this->cage->barcode, $this->admin, reason: 'Rekonsiliasi tugas lama', pickId: $previous->id);
+        $receipt = $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk()->json('data');
+        $this->assertNull($service->snapshot($this->room, $roomDevice)['tasks'][0]['block_reason']);
+        $this->assertSame('room_prepare', $service->claim($remaining->fresh(), $this->room, $roomDevice)['finalization']);
+        $this->assertTrue($order->fresh()->zoned_workflow);
+        $this->assertSame($receipt, $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk()->json('data'));
+        $this->postJson('/cold-storage/pda/api/sync', [...$event, 'gross_remaining' => 330])->assertUnprocessable();
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
     }
 
     public function test_wrong_zone_cannot_claim_or_bypass_api(): void

@@ -3,17 +3,21 @@
 namespace App\Services;
 
 use App\Models\Location;
+use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Models\PickIssue;
 use App\Models\Setting;
 use App\Models\User;
 use App\UserRole;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class PdaPickService
 {
+    private const LEGACY_ROOM_BLOCK = 'Order lama sudah memiliki tugas yang diproses atau dikunci. Hubungi Supervisor untuk memeriksa hasil dan antrean lama sebelum melanjutkan.';
+
     public function snapshot(User $user, string $device): array
     {
         return [
@@ -30,7 +34,10 @@ class PdaPickService
             'putaway_tasks' => app(PdaPutawayService::class)->tasks($user, $device),
             'transit_warning_minutes' => Setting::transitWarningMinutes(),
             'tasks' => Pick::whereNull('gateout_at')->whereHas('outboundOrder', fn ($q) => $q->where('status', 'proses'))
-                ->with(['cage.product', 'cage.customer', 'cage.location', 'cage.cageAsset', 'latestIssue', 'outboundOrder', 'pdaUser'])->orderBy('id')->get()
+                ->with(['cage.product', 'cage.customer', 'cage.location', 'cage.cageAsset', 'latestIssue', 'pdaUser',
+                    'outboundOrder' => fn ($query) => $query->when($this->isRoomOperator($user), fn ($order) => $order
+                        ->withExists(['picks as has_legacy_pda_work' => $this->legacyPdaWork(...)])),
+                ])->orderBy('id')->get()
                 ->filter(fn (Pick $pick) => ! $pick->outboundOrder->zoned_workflow ? ! $pick->picked_at
                     : $user->role->canAccessBackOffice() || $user->forklift_zone === ($pick->room_prepared_at ? 'dock' : 'room'))
                 ->values()->map(fn (Pick $pick) => $this->task($pick, $user, $device))->all(),
@@ -52,6 +59,16 @@ class PdaPickService
     {
         if ($pick->outboundOrder->zoned_workflow) {
             return app(ZonedForkliftService::class)->task($pick, $user, $device);
+        }
+        if ($this->isRoomOperator($user) && ! $pick->picked_at) {
+            $task = app(ZonedForkliftService::class)->task($pick, $user, $device);
+            $hasLegacyWork = $pick->outboundOrder->getAttribute('has_legacy_pda_work')
+                ?? $this->hasLegacyPdaWork($pick->outboundOrder);
+            if ($hasLegacyWork) {
+                $task['block_reason'] = self::LEGACY_ROOM_BLOCK;
+            }
+
+            return $task;
         }
         $own = $pick->pda_device_id === $device && (int) $pick->pda_user_id === $user->id;
         $issuePending = $pick->relationLoaded('latestIssue')
@@ -75,6 +92,22 @@ class PdaPickService
         ];
     }
 
+    private function isRoomOperator(User $user): bool
+    {
+        return $user->role === UserRole::FORKLIFT_DRIVER && $user->forklift_zone === 'room';
+    }
+
+    private function legacyPdaWork(Builder $query): void
+    {
+        $query->whereNull('gateout_at')->where(fn (Builder $work) => $work->whereNotNull('pda_device_id')->orWhereNotNull('pda_event_id')
+            ->orWhereNotNull('picked_at')->orWhereNotNull('room_prepared_at')->orWhereNotNull('admin_weighed_at'));
+    }
+
+    private function hasLegacyPdaWork(OutboundOrder $order): bool
+    {
+        return $order->picks()->where($this->legacyPdaWork(...))->exists();
+    }
+
     private function locked(Pick $pick, \Closure $work): mixed
     {
         $customer = $pick->cage()->value('customer_id');
@@ -91,8 +124,21 @@ class PdaPickService
         }
 
         return $this->locked($pick, function (Pick $fresh) use ($user, $device, $forReport) {
+            $order = $fresh->outboundOrder;
+            if ($order->zoned_workflow) {
+                return app(ZonedForkliftService::class)->claim($fresh, $user, $device, $forReport);
+            }
             if ($fresh->picked_at || $fresh->outboundOrder->status !== 'proses') {
                 $this->reject('Tugas sudah selesai atau order tidak sedang diproses.');
+            }
+            if ($this->isRoomOperator($user)) {
+                if ($this->hasLegacyPdaWork($order)) {
+                    $this->reject(self::LEGACY_ROOM_BLOCK);
+                }
+                // The customer lock serializes the workflow switch with other claims and stock updates.
+                $order->update(['zoned_workflow' => true, 'dock_finalization' => true]);
+
+                return app(ZonedForkliftService::class)->claim($fresh, $user, $device, $forReport);
             }
             if ($fresh->pda_device_id && ($fresh->pda_device_id !== $device || (int) $fresh->pda_user_id !== $user->id)) {
                 $this->reject('Tugas sedang dipegang '.($fresh->pdaUser?->name ?? 'operator tidak tersedia').'.');
@@ -199,11 +245,17 @@ class PdaPickService
 
     public function synchronize(Pick $pick, User $user, array $event): array
     {
-        if ($pick->outboundOrder->zoned_workflow) {
+        if ($pick->outboundOrder->zoned_workflow && ! $pick->pda_event_id) {
             return app(ZonedForkliftService::class)->synchronize($pick, $user, $event);
         }
 
         return $this->locked($pick, function (Pick $fresh) use ($user, $event) {
+            // Completed picks may still need their original PDA receipt after the order switches.
+            $zoned = $fresh->outboundOrder->zoned_workflow;
+            $legacyReplay = $zoned && $fresh->gateout_at && ! $fresh->room_prepared_at && $fresh->pda_event_id === $event['event_id'];
+            if ($zoned && ! $legacyReplay) {
+                return app(ZonedForkliftService::class)->synchronize($fresh, $user, $event);
+            }
             $quantity = $event['quantity'] ?? null;
             if (! is_numeric($quantity) || ! is_finite((float) $quantity) || (float) $quantity <= 0
                 || ($event['unit'] ?? ($fresh->isWeightOnly() ? null : 'dus')) !== $fresh->quantityUnit()
@@ -211,7 +263,7 @@ class PdaPickService
                     : (float) $quantity !== (float) (int) $quantity)) {
                 $this->reject('Jumlah atau satuan kiriman tidak sesuai dengan tugas.');
             }
-            $dock = (bool) $fresh->outboundOrder->dock_finalization;
+            $dock = $legacyReplay ? isset($event['operation']) : (bool) $fresh->outboundOrder->dock_finalization;
             if (! $dock && isset($event['operation'])) {
                 $this->reject('Tugas lama menggunakan alur pengambilan sebelumnya. Perbarui daftar tugas.');
             }
@@ -228,7 +280,7 @@ class PdaPickService
                     $this->reject('ID kiriman sudah digunakan dengan isi atau pengguna yang berbeda.');
                 }
 
-                return $this->receipt($fresh);
+                return $this->receipt($fresh, $dock);
             }
             if ($fresh->picked_at) {
                 $this->reject('Tugas sudah dikonfirmasi. Kiriman ini perlu ditinjau Supervisor.');
@@ -265,7 +317,7 @@ class PdaPickService
             }
             $result->update(['pda_event_id' => $event['event_id'], 'pda_payload_hash' => $hash, 'pda_recorded_at' => now()]);
 
-            return $this->receipt($result);
+            return $this->receipt($result, $dock);
         });
     }
 
@@ -277,10 +329,10 @@ class PdaPickService
             (string) $cage->tare_kg, $cage->location_id, $cage->stack_position, $cage->status->value, $cage->stock_status, $cage->expiry_date?->toDateString()], JSON_THROW_ON_ERROR));
     }
 
-    private function receipt(Pick $pick): array
+    private function receipt(Pick $pick, bool $dock): array
     {
         return ['event_id' => $pick->pda_event_id, 'pick_id' => $pick->id, 'quantity' => $pick->actualQuantity(), 'unit' => $pick->quantityUnit(),
-            'net_out' => (float) $pick->net_kg_keluar, 'picked_at' => $pick->picked_at->toIso8601String(), 'recorded_at' => $pick->pda_recorded_at?->toIso8601String(), 'gateout_at' => $pick->gateout_at?->toIso8601String(), 'finalization' => $pick->outboundOrder->dock_finalization ? 'dock_exit' : 'pick_only'];
+            'net_out' => (float) $pick->net_kg_keluar, 'picked_at' => $pick->picked_at->toIso8601String(), 'recorded_at' => $pick->pda_recorded_at?->toIso8601String(), 'gateout_at' => $pick->gateout_at?->toIso8601String(), 'finalization' => $dock ? 'dock_exit' : 'pick_only'];
     }
 
     private function reject(string $message): never

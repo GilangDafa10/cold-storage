@@ -6,6 +6,7 @@ import { BrowserMultiFormatReader } from '@zxing/library';
 import { confirmPutawayCancellation, showPutawayGuide } from './pda-confirm.js';
 import { taskHeader, taskDetails, taskStatus, taskActionReason, updateTaskAction } from './pda-task-card.js';
 import { createPdaNotifications, pdaConnectionStatus, notificationPresentation } from './pda-notifications.js';
+import { locationCodeNode } from './location-code.js';
 
 const el = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -34,6 +35,18 @@ export function init(root) {
     window.addEventListener('scan-fed-back', scanFeedback);
 
     let handlers = {}, editing = false, filter = 'all', reader = null, cameraGeneration = 0, captureTask = null, partialCapture = false;
+    let roomHandoff = null;
+    const handoffResult = el('div', undefined, 'pd-room-handoff-result');
+    const handoffMessage = el('div', undefined, 'pd-info');
+    handoffMessage.setAttribute('role', 'status');
+    const handoffHeading = el('strong');
+    const handoffDescription = el('p');
+    const handoffNext = el('button', undefined, 'pd-primary');
+    handoffNext.type = 'button';
+    handoffMessage.append(handoffHeading, handoffDescription);
+    handoffResult.append(handoffMessage, handoffNext);
+    handoffResult.hidden = true;
+    $('capture').append(handoffResult);
     const roomMap = initRoomMap(root);
     let mapReturnPane = null, mapReturnFocus = null, mapReturnScroll = 0;
     let activity = {connected:false, online:navigator.onLine, busy:false, syncing:false, sendingId:null, ready:false};
@@ -277,6 +290,47 @@ export function init(root) {
         });
     }
     function icon(name) { return $('pd-'+name+'-icon').content.cloneNode(true); }
+    function roomCaptureDetails(task) {
+        const route = el('div', undefined, 'pd-room-handoff-route');
+        const source = el('div');
+        const location = el(task.location ? 'button' : 'strong', undefined, 'pd-room-handoff-location');
+        location.append(locationCodeNode(task.location || 'Belum tersedia'));
+        if (task.level != null) location.append(el('small', 'Level '+task.level));
+        if (task.location) {
+            location.type = 'button';
+            location.dataset.taskMapLocation = task.location;
+            location.setAttribute('aria-label', 'Lihat lokasi '+task.location+' di peta');
+        }
+        source.append(el('small', 'Lokasi asal'), location);
+        const arrow = el('span', '→');
+        arrow.setAttribute('aria-hidden', 'true');
+        const destination = el('div');
+        destination.append(el('small', 'Tujuan'), el('strong', 'Transit'));
+        route.append(source, arrow, destination);
+
+        const summary = el('dl', undefined, 'pd-shipping-context');
+        const unit = task.unit || 'dus';
+        for (const [label, value] of [
+            ['No. Order', task.order_no], ['Rencana ambil', task.planned+' '+unit],
+            ['SKU', task.sku], ['Isi cage', task.remaining == null ? null : task.remaining+' '+unit],
+        ]) {
+            const row = el('div');
+            row.append(el('dt', label), el('dd', value ?? 'Belum tersedia'));
+            summary.append(row);
+        }
+        return [route, summary];
+    }
+    function showRoomHandoff(confirmed) {
+        const badge = $('capture-title').querySelector('.pd-label');
+        badge.textContent = confirmed ? 'Di transit' : 'Menunggu sinkronisasi';
+        badge.dataset.status = confirmed ? 'own' : 'pending';
+        handoffHeading.textContent = confirmed ? 'Scan berhasil' : 'Scan tersimpan di PDA';
+        handoffDescription.textContent = confirmed ? roomHandoff.description : 'Menunggu konfirmasi server.';
+        handoffNext.textContent = confirmed ? 'Kembali ke daftar tugas' : 'Lihat antrean';
+        handoffNext.dataset.pane = confirmed ? 'tasks' : 'queue';
+        handoffResult.hidden = false;
+        handoffNext.focus({preventScroll:true});
+    }
     function showTaskLocation(code, trigger) {
         if (!roomMap.focusLocation(code)) { notify('Lokasi belum ada pada peta tersimpan. Perbarui tugas dan peta saat online.'); return; }
         mapReturnPane=root.dataset.activePane;
@@ -346,6 +400,16 @@ export function init(root) {
         $('pda-manual-toggle').setAttribute('aria-expanded',String(!controls.hidden));
         if(!controls.hidden)$('barcode').focus();
     };
+    $('pda-camera').addEventListener('keydown', event => {
+        if (captureTask?.finalization !== 'room_prepare' || event.ctrlKey || event.metaKey || event.altKey
+            || event.key.length !== 1 || event.key === ' ') return;
+        // Let a keyboard scanner start from the focused scan tile and continue in the existing input.
+        event.preventDefault();
+        if ($('pda-manual-controls').hidden) $('pda-manual-toggle').click();
+        const barcode = $('barcode');
+        barcode.value = event.key;
+        barcode.focus();
+    });
     $('capture-partial-toggle').onclick = () => {partialCapture=!partialCapture;$('capture-partial-toggle').setAttribute('aria-pressed',String(partialCapture));$('capture-partial-toggle').textContent=partialCapture?'Ambil sebagian aktif · Isi jumlah setelah scan':'Ambil sebagian';};
     $('capture-next').onclick = () => handlers.scan?.();
     $('capture-review').onclick = () => handlers.review?.();
@@ -443,14 +507,22 @@ export function init(root) {
         state(value) { activity = value; notificationTime = value.now ?? Date.parse(notificationSnapshot?.server_time); updateActivity(); },
         enterCapture(task) {
             captureTask = task; editing = true; partialCapture = false;
+            const room = task.finalization === 'room_prepare';
             const dock=task.finalization==='dock_exit';
-            const legacy=!dock&&!task.zoned, compact=dock||legacy;
+            const legacy=!dock&&!task.zoned, compact=room||dock||legacy;
             $('capture').dataset.loadingCompact=String(compact);
+            $('capture').dataset.roomPreparation=String(room);
+            $('capture-form').hidden = false;
+            $('capture-report').hidden = false;
+            handoffResult.hidden = true;
+            roomHandoff = null;
             $('capture-scan-label').textContent=task.weighed?'Barcode / QR order':'Barcode / QR cage';
             $('barcode').placeholder=task.weighed?'Scan nomor order':'Pindai atau ketik kode';
             $('pda-manual-controls').hidden=compact;
             $('pda-manual-toggle').setAttribute('aria-expanded',String(!compact));
             $('pda-gallery-open').hidden=compact;
+            $('pda-camera').querySelector('strong').textContent = room ? 'Scan cage' : 'Pindai barcode / QR cage';
+            $('pda-camera').querySelector('small').textContent = room ? 'Barcode atau label penerimaan' : 'Ketuk untuk langsung mulai scan';
             const manualLabel=[...$('pda-manual-toggle').childNodes].find(node=>node.nodeType===3&&node.textContent.trim());
             if(manualLabel)manualLabel.textContent=compact?'Ketik kode':'Ketik kode manual';
             $('capture-report').lastChild.textContent=compact?'Lapor kendala':'Lapor kendala · Barang belum diambil';
@@ -462,8 +534,8 @@ export function init(root) {
             $('dock-inline-confirm').hidden=!dock;$('save-dock').hidden=!dock;$('capture-review').hidden=dock;
             if(task.zoned){
                 $('capture-dock-hint').hidden=false;
-                $('capture-dock-hint').textContent=task.finalization==='room_prepare'?'Scan cage setelah diambil dari petak dan siap dibawa ke bawah. Stok belum dicatat keluar.':task.weighed?'Scan nomor order saat barang tanpa cage dimuat ke truk.':'Scan cage utuh saat dimuat ke truk. Stok keluar setelah sinkronisasi berhasil.';
-                $('capture-heading').textContent=task.finalization==='room_prepare'?'Ambil dari kamar':'Pemuatan dock';
+                $('capture-dock-hint').textContent=room?'Pindai cage saat siap dibawa ke transit.':task.weighed?'Scan nomor order saat barang tanpa cage dimuat ke truk.':'Scan cage utuh saat dimuat ke truk. Stok keluar setelah sinkronisasi berhasil.';
+                $('capture-heading').textContent=room?'Ambil dari Kamar':'Pemuatan dock';
             }
             if(legacy){
                 $('capture-heading').replaceChildren(document.createTextNode('Pengambilan'),el('small','Transaksi lama','pd-capture-legacy-label'));
@@ -471,6 +543,11 @@ export function init(root) {
                 $('capture-dock-hint').textContent=task.unit==='kg'?'Scan cage, lalu isi berat aktual yang diambil.':Number(task.planned)<Number(task.remaining)?'Scan cage, lalu isi jumlah aktual dan timbang sisa.':'Scan cage, lalu isi jumlah aktual yang diambil.';
             }
             $('capture-quantity-label').textContent = task.unit === 'kg' ? 'Berat aktual keluar (kg)' : 'Jumlah dus aktual';
+            if (room) {
+                $('capture-title').replaceChildren(taskHeader(task), ...roomCaptureDetails(task));
+                showPane('capture', true); showStep(0);
+                return;
+            }
             const details=taskDetails(task);
             if(compact){
                 // Shipping below supplies the order once; retain the separate remaining quantity.
@@ -490,6 +567,21 @@ export function init(root) {
             $('capture-title').append(shipping);
             $('capture-remaining').textContent = `Rencana ${task.planned} ${task.unit||'dus'} · Sisa cage ${task.remaining} ${task.unit||'dus'}`;
             showPane('capture', true); showStep(0); updateGross();
+        },
+        roomHandoffQueued(eventId) {
+            roomHandoff = {eventId, description: Number(captureTask.planned) < Number(captureTask.remaining)
+                ? 'Cage di transit. Menunggu timbang Admin.' : 'Cage di transit. Siap dimuat di Dock.'};
+            captureTask = null;
+            editing = false;
+            $('capture-form').hidden = true;
+            $('capture-report').hidden = true;
+            showRoomHandoff(false);
+        },
+        roomHandoffConfirmed(eventId) {
+            if (roomHandoff?.eventId !== eventId || root.dataset.activePane !== 'capture') return false;
+            showRoomHandoff(true);
+            roomHandoff = null;
+            return true;
         },
         enterReport() { captureTask = null; editing = true; updateIssueFields(); showPane('issue', true); },
         partialRequested() { return partialCapture; },

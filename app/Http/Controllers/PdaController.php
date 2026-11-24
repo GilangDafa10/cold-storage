@@ -176,7 +176,10 @@ class PdaController extends Controller
                         }
                     }
                     $pick = Pick::findOrFail($request->integer('pick_id'));
-                    if ($pick->outboundOrder->dock_finalization && $request->user()->role !== UserRole::FORKLIFT_DRIVER && in_array($action, ['claim', 'report-claim', 'sync', 'report'], true)) {
+                    $legacyReplay = $action === 'sync' && $pick->gateout_at && ! $pick->room_prepared_at
+                        && $pick->pda_event_id !== null && $pick->pda_event_id === $request->input('event_id');
+                    if ($pick->outboundOrder->dock_finalization && $request->user()->role !== UserRole::FORKLIFT_DRIVER
+                        && in_array($action, ['claim', 'report-claim', 'sync', 'report'], true) && ! $legacyReplay) {
                         abort(403);
                     }
                     $result = match ($action) {
