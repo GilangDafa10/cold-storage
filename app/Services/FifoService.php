@@ -14,9 +14,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Mengurutkan stok eligible per customer dan produk berdasarkan kelompok
- * umur. Kelompok tertua selalu didahulukan; di dalam kelompok, cage yang
- * paling akhir diletakkan dianggap paling mudah diambil.
+ * Dahulukan kedaluwarsa terdekat, lalu kelompok FIFO per customer dan SKU.
+ * Di dalam kelompok, periksa akses fisik dan pengaman cage tertimbun.
  */
 class FifoService
 {
@@ -137,21 +136,19 @@ class FifoService
             }
         }
         $groupMetadata = $grouping->metadataFor($eligible, $mode);
-        $candidates = $eligible
-            ->sort(function (Cage $a, Cage $b) use ($groupMetadata): int {
-                $groupA = $groupMetadata[$a->id];
-                $groupB = $groupMetadata[$b->id];
+        // On regeneration, keep a mandatory pick that was already promised to this order.
+        $groupsByPriority = $eligible->groupBy(function (Cage $cage) use ($requiredCages, $groupMetadata) {
+            $reservationPriority = isset($requiredCages[$cage->id]) ? '0:' : '1:';
 
-                return ($groupA['order'] <=> $groupB['order']) ?: ($a->id <=> $b->id);
-            })
-            ->values();
+            return $reservationPriority.$groupMetadata[$cage->id]['order'];
+        })->sortKeys();
 
-        $stacks = $accessibility->buildStacks($candidates);
+        $stacks = $accessibility->buildStacks($eligible);
         $overdue = $accessibility->overdueBurials($stacks, $onDate, Setting::maxBuriedDays());
         $requiredCages += $overdue;
         // Keep the physical snapshot for the order's explanation and legacy picks.
         // Zoned tasks can reserve the rear after this same order clears the front.
-        $initiallyAccessible = $candidates->filter(fn (Cage $cage) => $accessibility->isSideAccessible($cage, $stacks))->keyBy('id');
+        $initiallyAccessible = $eligible->filter(fn (Cage $cage) => $accessibility->isSideAccessible($cage, $stacks))->keyBy('id');
         $ownReservations = [];
         if ($allowBlocked && $orderId) {
             $ownReservations = Pick::where('outbound_id', $orderId)->whereNull('picked_at')
@@ -169,8 +166,7 @@ class FifoService
         $blocked = null;
         $removedAtLocation = [];
 
-        $groups = $candidates->groupBy(fn (Cage $cage) => $groupMetadata[$cage->id]['key'])
-            ->flatMap(fn (Collection $group) => $this->guardedBatches($group, $requiredCages));
+        $groups = $groupsByPriority->flatMap(fn (Collection $group) => $this->guardedBatches($group, $requiredCages));
 
         foreach ($groups as $groupCages) {
             $remaining = $groupCages->keyBy('id');
@@ -201,9 +197,12 @@ class FifoService
                 $reasons[$next->id] = match (true) {
                     isset($overdue[$next->id]) => "Pengaman FIFO: cage tertimbun {$overdue[$next->id]} hari. Dahulukan cage ini dan bongkar penghalangnya.",
                     isset($requiredCages[$next->id]) => 'Pengaman FIFO: cage tertua tetap wajib diambil untuk order ini.',
-                    $needsUnstack => 'Kelompok tertua; seluruh sisa cage terhalang. Perlu bongkar tumpukan di lokasi '.$next->location->kode.' sebagai pilihan terakhir.',
+                    $needsUnstack => 'Seluruh sisa cage pada kelompok ini terhalang. Perlu bongkar tumpukan di lokasi '.$next->location->kode.' sebagai pilihan terakhir.',
                     default => $accessibility->selectionReason($next, ($removedAtLocation[$next->location_id] ?? 0) > 0),
                 };
+                if ($next->expiry_date && ! isset($requiredCages[$next->id])) {
+                    $reasons[$next->id] = 'Prioritas kedaluwarsa '.$next->expiry_date->format('d/m/Y').'. '.$reasons[$next->id];
+                }
 
                 if (! $initiallyAccessible->has($next->id)) {
                     $reasons[$next->id] .= ' Ambil setelah petak depan pada lajur ini kosong.';
@@ -220,10 +219,11 @@ class FifoService
             }
 
             if ($remaining->isNotEmpty()) {
-                $metadata = $groupMetadata[$remaining->first()->id];
+                $firstBlocked = $remaining->first();
+                $metadata = $groupMetadata[$firstBlocked->id];
                 $blocked = [
                     'group_key' => $metadata['key'],
-                    'group_label' => $metadata['label'],
+                    'group_label' => $firstBlocked->expiry_date ? 'kedaluwarsa '.$firstBlocked->expiry_date->format('d/m/Y') : $metadata['label'],
                     "blocked_{$unit}" => $remaining->sum('plan_available'),
                     'cage_ids' => $remaining->keys()->map(fn ($id) => (int) $id)->values()->all(),
                 ];
@@ -435,7 +435,7 @@ class FifoService
 
         $warning = null;
         if ($remaining > 0 && $plan['blocked']) {
-            $warning = "Kelompok {$plan['blocked']['group_label']} masih memiliki {$plan['blocked']['blocked_dus']} dus, tetapi cage yang tersisa terhalang. Kelompok yang lebih baru tidak dipilih.";
+            $warning = "Kelompok {$plan['blocked']['group_label']} masih memiliki {$plan['blocked']['blocked_dus']} dus, tetapi cage yang tersisa terhalang. Stok prioritas berikutnya menunggu.";
             $line->update(['fifo_warning' => $warning]);
         }
 
@@ -483,7 +483,7 @@ class FifoService
         }
         $warning = null;
         if ($remaining > 0 && $plan['blocked']) {
-            $warning = "Kelompok {$plan['blocked']['group_label']} masih terhalang tumpukan. Kelompok lebih baru tidak dipilih.";
+            $warning = "Kelompok {$plan['blocked']['group_label']} masih terhalang tumpukan. Stok prioritas berikutnya menunggu.";
             $line->update(['fifo_warning' => $warning]);
         }
 

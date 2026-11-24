@@ -97,7 +97,7 @@ class ExpiredStockPolicyTest extends StockAuditTestCase
     public function test_today_and_null_expiry_can_still_be_overridden_picked_and_gated_out(): void
     {
         foreach ([today(), null] as $expiry) {
-            $original = $this->cage();
+            $original = $this->cage(['expiry_date' => $expiry]);
             $candidate = $this->cage(['expiry_date' => $expiry]);
             $pick = $this->reserve($original, 10);
             app(PickOverrideService::class)->replace($pick, $candidate->id, 'Cage lebih mudah diakses');

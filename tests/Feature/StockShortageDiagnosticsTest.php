@@ -65,18 +65,18 @@ class StockShortageDiagnosticsTest extends StockAuditTestCase
         $this->assertShortageNotice($reserved, ['10 dus sudah direservasi'], ['Tidak ada saldo']);
     }
 
-    public function test_blocked_oldest_and_newer_deferred_groups_are_separate_causes(): void
+    public function test_blocked_nearest_expiry_and_deferred_older_stock_are_separate_causes(): void
     {
-        $old = $this->cage(['tgl_masuk' => today()->subDays(5)]);
-        $old->location->update(['status' => 'blocked']);
-        $this->cage(['tgl_masuk' => today()]);
+        $this->cage(['tgl_masuk' => today()->subDays(5)]);
+        $dated = $this->cage(['tgl_masuk' => today(), 'expiry_date' => today()->addDay()]);
+        $dated->location->update(['status' => 'blocked']);
         $order = $this->order(20);
         $line = app(FifoService::class)->generatePickList($order)['lines'][0];
         $this->assertSame(10, $line['diagnostics']['blocked_dus']);
         $this->assertSame(10, $line['diagnostics']['fifo_deferred_dus']);
         $this->assertSame(0, $line['allocated_dus']);
-        $this->assertNotNull($line['fifo_warning']);
-        $this->assertShortageNotice($order, ['10 dus memenuhi syarat dasar tetapi terhalang', '10 dus pada kelompok lebih baru ditahan']);
+        $this->assertStringContainsString('kedaluwarsa '.$dated->expiry_date->format('d/m/Y'), $line['fifo_warning']);
+        $this->assertShortageNotice($order, ['10 dus memenuhi syarat dasar tetapi terhalang', '10 dus menunggu sampai cage yang diprioritaskan']);
     }
 
     public function test_expired_cage_on_top_still_blocks_valid_stock_below(): void

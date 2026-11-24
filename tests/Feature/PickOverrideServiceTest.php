@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\InboundOrder;
+use App\Models\Location;
 use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\PalletType;
@@ -15,6 +17,7 @@ use App\Models\User;
 use App\Services\PickOverrideService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
@@ -104,6 +107,47 @@ class PickOverrideServiceTest extends TestCase
         $this->assertRejected($pick, $candidate, '   ');
         $pick->update(['picked_at' => now()]);
         $this->assertRejected($pick, $candidate);
+    }
+
+    public static function crossedPriorities(): array
+    {
+        return [
+            'same group but later expiry' => [0, 0, 2, 30],
+            'newer group despite nearer expiry' => [20, 0, 30, 2],
+            'older group but later expiry' => [0, 20, 2, 30],
+            'older group but unrecorded expiry' => [0, 20, 2, null],
+        ];
+    }
+
+    #[DataProvider('crossedPriorities')]
+    public function test_manual_override_checks_both_fifo_group_and_expiry_priority(
+        int $originalAge, int $candidateAge, int $originalExpiryDays, ?int $candidateExpiryDays,
+    ): void {
+        [$pick, $candidate] = $this->fixture();
+        $original = $pick->cage;
+        $original->update(['tgl_masuk' => today()->subDays($originalAge), 'expiry_date' => today()->addDays($originalExpiryDays)]);
+        $location = Location::create(['kode' => 'OVERRIDE-1', 'chamber' => 'OVERRIDE', 'level' => '1']);
+        $candidate->update([
+            'tgl_masuk' => today()->subDays($candidateAge),
+            'expiry_date' => $candidateExpiryDays === null ? null : today()->addDays($candidateExpiryDays),
+            'location_id' => $location->id,
+        ]);
+        $override = app(PickOverrideService::class);
+        $this->assertFalse($override->candidates($pick)->whereKey($candidate->id)->exists());
+        $this->assertRejected($pick, $candidate);
+
+        $this->actingAs($supervisor = User::factory()->supervisor()->create());
+        $this->assertTrue($override->candidates($pick)->whereKey($candidate->id)->exists());
+        $reason = 'Penggantian disetujui setelah memeriksa kondisi fisik.';
+        $override->replace($pick, $candidate->id, $reason);
+        $log = ActivityLog::where('aksi', 'outbound.override_cage')->sole();
+        $this->assertSame($supervisor->id, $log->user_id);
+        $this->assertTrue($log->metadata['fifo_exception']);
+        $this->assertSame($reason, $log->metadata['reason']);
+        $this->assertSame($original->expiry_date->toDateString(), $log->metadata['previous_expiry_date']);
+        $this->assertArrayHasKey('replacement_expiry_date', $log->metadata);
+        $this->assertSame($candidate->expiry_date?->toDateString(), $log->metadata['replacement_expiry_date']);
+        $this->assertSame($candidate->id, $pick->fresh()->cage_id);
     }
 
     public function test_scan_only_role_cannot_call_override_service(): void

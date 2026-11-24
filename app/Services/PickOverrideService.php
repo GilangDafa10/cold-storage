@@ -53,11 +53,16 @@ class PickOverrideService
         if (auth()->user()?->role !== UserRole::SUPERVISOR) {
             $candidates = (clone $query)->get();
             $groups = app(FifoGroupingService::class)->metadataFor($candidates->concat([$pick->cage]));
-            $originalOrder = $groups[$pick->cage_id]['order'];
-            $query->whereKey($candidates->filter(fn (Cage $cage) => $groups[$cage->id]['order'] <= $originalOrder)->modelKeys());
+            $originalGroup = $groups[$pick->cage_id];
+            $query->whereKey($candidates->reject(fn (Cage $cage) => $this->requiresSupervisorOverride($originalGroup, $groups[$cage->id]))->modelKeys());
         }
 
         return $query;
+    }
+
+    private function requiresSupervisorOverride(array $original, array $replacement): bool
+    {
+        return $replacement['group_order'] > $original['group_order'] || $replacement['order'] > $original['order'];
     }
 
     public function replace(Pick $pick, int $cageId, string $reason): Pick
@@ -136,9 +141,9 @@ class PickOverrideService
 
                 $grouping = app(FifoGroupingService::class);
                 $groups = $grouping->metadataFor(collect([$original, $candidate]));
-                $newer = $groups[$candidate->id]['order'] > $groups[$original->id]['order'];
-                if ($newer && auth()->user()->role !== UserRole::SUPERVISOR) {
-                    throw ValidationException::withMessages(['cage_id' => 'Pemilihan stok lebih baru dari FIFO harus dilakukan Supervisor dengan alasan.']);
+                $exception = $this->requiresSupervisorOverride($groups[$original->id], $groups[$candidate->id]);
+                if ($exception && auth()->user()->role !== UserRole::SUPERVISOR) {
+                    throw ValidationException::withMessages(['cage_id' => 'Hanya Supervisor yang dapat memilih kelompok FIFO lebih baru atau menurunkan prioritas kedaluwarsa. Alasan wajib diisi.']);
                 }
                 $freshPick->update([
                     'cage_id' => $candidate->id,
@@ -147,7 +152,7 @@ class PickOverrideService
                     ] : []),
                     'alasan_override' => $reason,
                     'fifo_buried_required' => false,
-                    'fifo_selection_reason' => ($newer ? 'Pengecualian FIFO oleh Supervisor: ' : 'Override manual: ').$reason,
+                    'fifo_selection_reason' => ($exception ? 'Pengecualian FIFO oleh Supervisor: ' : 'Override manual: ').$reason,
                     ...$grouping->snapshotFromMetadata($groups[$candidate->id]),
                 ]);
                 foreach ($freshPick->issues()->whereNull('resolved_at')->get() as $issue) {
@@ -158,7 +163,8 @@ class PickOverrideService
                     'previous_cage_id' => $original->id, 'previous_cage_code' => $original->cage_id, 'previous_entry_date' => $original->tgl_masuk->toDateString(),
                     'replacement_cage_id' => $candidate->id, 'replacement_cage_code' => $candidate->cage_id, 'replacement_entry_date' => $candidate->tgl_masuk->toDateString(),
                     'previous_fifo_group' => $groups[$original->id]['key'], 'replacement_fifo_group' => $groups[$candidate->id]['key'],
-                    'fifo_exception' => $newer, 'reason' => $reason,
+                    'previous_expiry_date' => $original->expiry_date?->toDateString(), 'replacement_expiry_date' => $candidate->expiry_date?->toDateString(),
+                    'fifo_exception' => $exception, 'reason' => $reason,
                 ]);
 
                 return $freshPick;

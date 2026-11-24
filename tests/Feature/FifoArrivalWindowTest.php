@@ -20,8 +20,8 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\FifoGroupingService;
 use App\Services\FifoService;
-use App\Services\OutboundOrderEditService;
 use App\Services\OutboundDispatchService;
+use App\Services\OutboundOrderEditService;
 use App\Services\PdaPickService;
 use App\Services\PickOverrideService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class FifoArrivalWindowTest extends TestCase
@@ -151,6 +152,7 @@ class FifoArrivalWindowTest extends TestCase
 
     public function test_top_cage_in_same_group_is_used_without_unstack_even_when_arriving_later(): void
     {
+        $this->cage('2026-11-09'); // Closer location, but a newer arrival window; all expiry dates are empty.
         $bottom = $this->cage('2026-11-01');
         $top = $this->cage('2026-11-07', ['location_id' => $bottom->location_id, 'stack_position' => 2]);
         $order = $this->order(zoned: true);
@@ -160,6 +162,83 @@ class FifoArrivalWindowTest extends TestCase
         $this->assertSame('arrival:2026-11-01:7', $pick->fifo_group_key);
         $this->assertStringContainsString('paling atas', $pick->fifo_selection_reason);
         $this->assertStringNotContainsString('bongkar', $pick->fifo_selection_reason);
+    }
+
+    public static function expiryOrderQuantities(): array
+    {
+        return [
+            'dus' => ['dus', 15, 10, 5],
+            'kg' => ['kg', 125, 100, 25],
+            'ton' => ['ton', 0.12, 100, 20],
+        ];
+    }
+
+    #[DataProvider('expiryOrderQuantities')]
+    public function test_process_order_exhausts_the_two_nearest_expiry_dates_across_arrival_groups(
+        string $unit, float $requested, int $firstAmount, int $secondAmount,
+    ): void {
+        $stock = $unit === 'dus' ? [] : ['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null];
+        $this->cage('2026-11-01', $stock + ['expiry_date' => '2026-11-29']);
+        $middle = $this->cage('2026-11-09', $stock + ['expiry_date' => '2026-11-24']);
+        $nearest = $this->cage('2026-11-04', $stock + ['expiry_date' => '2026-11-21']);
+        $this->cage('2026-11-01', $stock + ['expiry_date' => null]);
+        $this->cage('2026-11-01', $stock + ['expiry_date' => '2026-11-19']);
+
+        $this->withoutVite();
+        $page = Livewire::test(OutboundWork::class)->fillForm([
+            'customer_id' => $this->customer->id,
+            'lines' => [['product_id' => $this->product->id, 'qty_diminta' => $requested, 'uom' => $unit]],
+        ])->call('save')->assertHasNoFormErrors();
+        $order = OutboundOrder::findOrFail($page->get('orderId'));
+        $picks = $order->picks()->orderBy('id')->get();
+        $this->assertSame([$nearest->id, $middle->id], $picks->pluck('cage_id')->all());
+        $amount = $unit === 'dus' ? 'dus_rencana' : 'net_kg_rencana';
+        $this->assertEquals([$firstAmount, $secondAmount], $picks->pluck($amount)->all());
+        $this->assertSame(['arrival:2026-11-01:7', 'arrival:2026-11-09:7'], $picks->pluck('fifo_group_key')->all());
+        $this->assertStringContainsString('kedaluwarsa', mb_strtolower($picks->first()->fifo_selection_reason));
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_equal_expiries_use_fifo_groups_and_the_accessible_top_cage(): void
+    {
+        $expiry = ['expiry_date' => '2026-11-25'];
+        $this->cage('2026-11-09', $expiry);
+        $bottom = $this->cage('2026-11-01', $expiry);
+        $top = $this->cage('2026-11-07', $expiry + ['location_id' => $bottom->location_id, 'stack_position' => 2]);
+        $order = $this->order(zoned: true);
+        app(FifoService::class)->generatePickList($order);
+        $pick = $order->picks()->sole();
+
+        $this->assertSame($top->id, $pick->cage_id);
+        $this->assertSame('arrival:2026-11-01:7', $pick->fifo_group_key);
+        $this->assertFalse($pick->fifo_buried_required);
+    }
+
+    public function test_an_earlier_expiry_precedes_the_buried_guard_then_the_guard_survives_regeneration_for_equal_expiries(): void
+    {
+        $expiry = ['expiry_date' => '2026-12-01'];
+        $bottom = $this->cage('2026-10-01', $expiry);
+        $top = $this->cage('2026-10-03', $expiry + ['location_id' => $bottom->location_id, 'stack_position' => 2]);
+        $earliest = $this->cage('2026-11-19', ['expiry_date' => '2026-11-21']);
+        $fifo = app(FifoService::class);
+        $firstOrder = $this->order(10, zoned: true);
+        $fifo->generatePickList($firstOrder);
+        $this->assertSame($earliest->id, $firstOrder->picks()->sole()->cage_id);
+        $nextOrder = $this->order(zoned: true);
+        $fifo->generatePickList($nextOrder);
+        $pick = $nextOrder->picks()->sole();
+        $this->assertSame($bottom->id, $pick->cage_id);
+        $this->assertTrue($pick->fifo_buried_required);
+
+        $destination = Location::create(['kode' => 'A-FREE', 'chamber' => 'TEST', 'level' => '1']);
+        $top->update(['location_id' => $destination->id, 'stack_position' => 1, 'placed_at' => now()]);
+        $justReceived = $this->cage('2026-11-20', ['expiry_date' => '2026-11-20']);
+        $fifo->generatePickList($nextOrder);
+        $this->assertSame($bottom->id, $nextOrder->picks()->sole()->cage_id);
+        $this->assertTrue($nextOrder->picks()->sole()->fifo_buried_required);
+        $freshOrder = $this->order(zoned: true);
+        $fifo->generatePickList($freshOrder);
+        $this->assertSame($justReceived->id, $freshOrder->picks()->sole()->cage_id);
     }
 
     public function test_buried_guard_uses_days_under_the_current_blocker_and_keeps_the_pick_after_unstacking(): void

@@ -223,8 +223,8 @@ class StackAccessibilityService
         $location = $cage->location?->kode ?? 'tanpa lokasi';
 
         return $revealedAfterPlannedPick
-            ? "Kelompok tertua; menjadi paling atas di lokasi {$location} setelah cage sebelumnya diambil."
-            : "Kelompok tertua; cage paling atas di lokasi {$location}.";
+            ? "Cage menjadi paling atas di lokasi {$location} setelah cage sebelumnya diambil."
+            : "Cage paling atas di lokasi {$location}.";
     }
 
     /** @param  array<int, array<int, Cage>>  $stacks */
