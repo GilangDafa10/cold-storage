@@ -28,8 +28,12 @@ class LocationSuggestionService
         if ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at) {
             return $this->suggestReturn($cage);
         }
-        if ($cage->planned_location_id && $planned = Location::whereKey($cage->planned_location_id)->compatibleWith($cage)->accessibleFromAisle()->where('status', '!=', 'blocked')->hasRoom($cage->id)->first()) {
-            if ($planned->acceptsStorage($cage->id)) {
+        $lanes = app(FloorLaneService::class);
+        if ($cage->planned_location_id) {
+            $plannedQuery = Location::whereKey($cage->planned_location_id)->compatibleWith($cage)
+                ->accessibleFromAisle()->where('status', '!=', 'blocked')->hasRoom($cage->id);
+            $planned = $lanes->offlineFrontClearQuery($plannedQuery, $cage)->first();
+            if ($planned?->acceptsStorage($cage->id)) {
                 return $planned;
             }
         }
@@ -44,15 +48,13 @@ class LocationSuggestionService
         $query = Location::forReceiving()->where('status', '!=', 'blocked')
             ->when($storageType, fn ($q) => $q->where('location_type', $storageType))
             ->hasRoom($cage->id)->accessibleFromAisle()->compatibleWith($cage)
-            ->whereDoesntHave('pendingInboundCages', fn ($q) => $q->whereNotNull('putaway_device_id')
-                ->when($cage->id, fn ($q) => $q->whereKeyNot($cage->id)))
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->orderByRaw('LENGTH(chamber)')->orderBy('chamber')->orderBy('baris')
             ->orderByRaw('COALESCE(lane, kolom, 0)')->orderByRaw('COALESCE(depth, 0) DESC')->naturalOrder();
         if ($cage->product?->is_temporary) {
             $query->doesntHave('occupyingCages')->doesntHave('pendingInboundCages');
         }
-        $candidates = $query->get();
+        $candidates = $lanes->offlineFrontClearQuery($query, $cage)->get();
         if ($preferNewLocations) {
             $newLocations = $candidates->filter(fn (Location $location) => $location->usesBlockLayout() || $location->isRackSlot());
             if ($newLocations->isNotEmpty()) {
@@ -187,7 +189,11 @@ class LocationSuggestionService
             ->where('status', '!=', 'blocked')
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->hasRoom($exceptCageId)->accessibleFromAisle()
-            ->when($cage, fn ($query) => app(FloorLaneService::class)->compatibleQuery($query, $cage))
+            ->when($cage, function ($query) use ($cage) {
+                $lanes = app(FloorLaneService::class);
+                $lanes->compatibleQuery($query, $cage);
+                $lanes->offlineFrontClearQuery($query, $cage);
+            })
             ->when(filled($kamar), fn (Builder $q) => $q->where('chamber', $kamar))
             ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
             ->withCount(['pendingInboundCages as inbound_reservations_count' => fn ($q) => $q->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))])

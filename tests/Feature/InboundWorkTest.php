@@ -243,6 +243,7 @@ class InboundWorkTest extends TestCase
     {
         $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 4]);
         $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 4]);
+        $alternative = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 2, 'depth' => 1]);
         $this->freezeTime();
         $original = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
         $floors = app(FloorLocationService::class);
@@ -252,11 +253,73 @@ class InboundWorkTest extends TestCase
             ->call('chooseLocation', $front->id)->assertHasNoFormErrors()->assertSet('data.planned_location_id', $front->id);
         $floors->move($stored, $rear, $this->supervisor, 'Pemindahan cage lama');
 
-        $page->call('save')->assertHasErrors(['data.planned_location_id'])->assertSet('orderId', null);
+        $page->call('save')->assertHasErrors(['data.planned_location_id'])->assertSet('orderId', null)
+            ->assertSet('data.planned_location_id', $alternative->id)->assertSee('Selisih 8 hari')
+            ->assertSee('Periksa tujuan baru '.$alternative->kode)->assertNotDispatched('inbound-label-requested');
         $this->assertDatabaseCount('inbound_orders', 1);
         $this->assertDatabaseCount('cages', 1);
         $this->assertDatabaseCount('stock_movements', 1);
         $this->assertSame($rear->id, $original->fresh()->location_id);
+        $page->call('save')->assertHasNoFormErrors()->assertDispatched('inbound-label-requested');
+        $this->assertSame($alternative->kode, Cage::findOrFail($page->get('lastCageId'))->planned_location_code);
+    }
+
+    public function test_restoring_an_inbound_draft_rechecks_the_lane_when_its_fifo_span_reaches_eight_days(): void
+    {
+        $this->freezeTime();
+        $this->destination->update(['status' => 'blocked']);
+        $old = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $next = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 2, 'depth' => 1]);
+        app(InboundIntakeService::class)->store(null, $this->data(extra: ['planned_location_id' => $old->id]), $this->supervisor, (string) Str::uuid());
+        $this->travel(7)->days();
+        Livewire::test(InboundWork::class)->fillForm($this->data('W-0002'))
+            ->call('suggestDestination')->assertSet('data.planned_location_id', $old->id);
+
+        $this->travel(1)->day();
+        $restored = Livewire::test(InboundWork::class)->assertSet('data.planned_location_id', $next->id)
+            ->assertSee('Periksa tujuan baru '.$next->kode);
+        $this->assertSame($next->kode, $restored->instance()->labelPreview['location']);
+        $this->assertDatabaseCount('cages', 1);
+
+        // The second lane can also become unavailable while the draft is open.
+        $reservation = app(InboundIntakeService::class)->store(null, $this->data('W-0003', ['planned_location_id' => $next->id]), $this->supervisor, (string) Str::uuid());
+        $this->travel(8)->days();
+        $restored->call('save')->assertHasErrors(['data.planned_location_id'])
+            ->assertSet('data.planned_location_id', null)->assertSee('Belum ada lajur yang tersedia')
+            ->assertNotDispatched('inbound-label-requested');
+        $this->assertSame($next->id, $reservation->fresh()->planned_location_id);
+        $this->assertDatabaseCount('cages', 2);
+        $this->assertDatabaseCount('stock_movements', 2);
+    }
+
+    public function test_next_fifo_group_skips_a_lane_blocked_by_an_offline_front_reservation(): void
+    {
+        $this->freezeTime();
+        $layout = ['chamber' => '1', 'block' => 'A'];
+        Location::create($layout + ['lane' => 1, 'depth' => 1]);
+        $oldRear = Location::create($layout + ['lane' => 1, 'depth' => 2]);
+        $claimedFront = Location::create($layout + ['lane' => 2, 'depth' => 1]);
+        $blockedRear = Location::create($layout + ['lane' => 2, 'depth' => 2]);
+        Location::create($layout + ['lane' => 3, 'depth' => 1]);
+        $newRear = Location::create($layout + ['lane' => 3, 'depth' => 2]);
+        $intake = app(InboundIntakeService::class);
+        $old = $intake->store(null, $this->data(extra: ['planned_location_id' => $oldRear->id]), $this->supervisor, (string) Str::uuid());
+        app(FloorLocationService::class)->place($old->id, $oldRear->id, $this->supervisor);
+        $this->travel(8)->days();
+        $reserved = $intake->store(null, $this->data('W-0002', ['planned_location_id' => $claimedFront->id]), $this->supervisor, (string) Str::uuid());
+        $reserved->update(['putaway_device_id' => (string) Str::uuid(), 'putaway_claim_token' => (string) Str::uuid()]);
+
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0003'))
+            ->call('suggestDestination')->assertSet('data.planned_location_id', $newRear->id)
+            ->call('save')->assertHasNoFormErrors();
+        $incoming = Cage::findOrFail($page->get('lastCageId'));
+        $this->assertSame($newRear->kode, $incoming->planned_location_code);
+        $this->assertSame($oldRear->id, $old->fresh()->location_id);
+        $this->assertSame($claimedFront->id, $reserved->fresh()->planned_location_id);
+
+        // A previously planned, unclaimed putaway must also skip the inaccessible rear.
+        $incoming->update(['planned_location_id' => $blockedRear->id, 'planned_location_code' => $blockedRear->kode]);
+        $this->assertSame($newRear->id, app(LocationSuggestionService::class)->forPutaway($incoming)->id);
     }
 
     public function test_new_back_position_is_rejected_when_front_is_occupied(): void

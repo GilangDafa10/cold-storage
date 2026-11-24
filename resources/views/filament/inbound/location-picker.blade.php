@@ -3,7 +3,8 @@
     $formatLocations = $locations->where('format', $this->destinationFormat);
     $rooms = $formatLocations->groupBy(fn ($location) => (string) $location['room']);
     $selected = $locations->firstWhere('id', (int) ($this->data['planned_location_id'] ?? 0));
-    $suggested = $locations->firstWhere('id', $this->suggestedLocationId);
+    $canSuggest = filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null)
+        && ($this->storageDecision['effective_type'] !== 'rack' || (float) ($this->data['gross_kg'] ?? 0) > 0);
     $displayRoom = $rooms->has($this->destinationRoom) ? $this->destinationRoom : $rooms->keys()->first();
     $roomLocations = $formatLocations->filter(fn ($location) => (string) $location['room'] === (string) $displayRoom);
     $groups = $roomLocations->groupBy(fn ($location) => $location['kind'].'-'.($location['block'] ?? $location['rack'] ?? ''));
@@ -33,10 +34,11 @@
                 @if($selectedAvailable)
                     <span class="wms-intake-location-capacity" data-testid="inbound-location-capacity">{{ $selected['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.$selected['remaining'].' slot cage' }}</span>
                 @endif
-                <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$suggested) data-testid="inbound-use-suggestion">Pakai saran</button>
+                <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$canSuggest) data-testid="inbound-use-suggestion">Pakai saran</button>
             </div>
         @endif
     </div>
+    @error('data.planned_location_id')<p class="wms-intake-error" role="alert">{{ $message }}</p>@enderror
     @if(!$this->correctionCageId && config('app.rack_storage_enabled', false)
         && !empty($this->data['customer_id']) && !empty($this->data['product_id'])
         && $this->storageDecision['effective_type'] === 'rack' && (float) ($this->data['gross_kg'] ?? 0) <= 0)
@@ -137,7 +139,6 @@
         @if($selected && !$selectedAvailable)
             <p class="wms-intake-error" role="alert">Lokasi tidak tersedia. Pilih petak lain.</p>
         @endif
-        @error('data.planned_location_id')<p class="wms-intake-error" role="alert">{{ $message }}</p>@enderror
         @if($rooms->isNotEmpty())
             <div class="wms-intake-location-legend" aria-label="Keterangan status petak">
                 <span><i aria-hidden="true"></i>Tersedia</span><span><i data-state="selected" aria-hidden="true"></i>Dipilih</span><span><i data-state="full" aria-hidden="true"></i>Penuh</span><span><i data-state="blocked" aria-hidden="true"></i>Diblokir atau lajur tidak sesuai</span>

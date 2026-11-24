@@ -170,7 +170,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             $this->acceptedScanCodes = $asset ? array_unique([$asset->kode, $asset->barcode]) : [$this->acceptedCageCode];
         }
         $this->intakeToken = (string) Str::uuid();
-        $this->syncDestinationSelectors();
+        if ($orderId || ! $this->rerouteIncompatibleLane()) {
+            $this->syncDestinationSelectors();
+        }
     }
 
     public function getHeading(): string
@@ -424,6 +426,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                             $set('planned_location_id', null);
                             $this->destinationRoom = $this->destinationRow = $this->destinationGroup = null;
                             $this->suggestedLocationId = null;
+                            $this->resetErrorBag('data.planned_location_id');
                             $customer = $this->intakeCustomer($this->data['customer_id'] ?? null);
                             $set('handling_billing_timing', $customer?->handling_billing_timing ?? 'first_invoice');
                             $types = $this->intakeStorageTypes($customer);
@@ -774,7 +777,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
 
     public function suggestDestination(): void
     {
-        unset($this->storageDecision);
+        unset($this->storageDecision, $this->labelPreview, $this->locationData);
         if (empty($this->data['customer_id']) || empty($this->data['product_id'])) {
             return;
         }
@@ -786,6 +789,31 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->resetErrorBag('data.planned_location_id');
         $this->syncDestinationSelectors();
         $this->updatedData();
+    }
+
+    /** A restored draft or open form can outlive the lane's seven-day window. */
+    private function rerouteIncompatibleLane(): bool
+    {
+        if (empty($this->data['planned_location_id']) || empty($this->data['customer_id']) || empty($this->data['product_id'])) {
+            return false;
+        }
+        $previous = Location::find($this->data['planned_location_id']);
+        if (! $previous?->usesBlockLayout()) {
+            return false;
+        }
+        $cage = $this->destinationPreview();
+        $lanes = app(FloorLaneService::class);
+        if ($lanes->acceptsLaneContents($previous, $cage)) {
+            return false;
+        }
+
+        $reason = $lanes->conflictLabels([$previous->id], $cage)->get($previous->id);
+        $this->suggestDestination();
+        $next = $this->labelPreview['location'];
+        $message = $next ? "Periksa tujuan baru {$next} sebelum menyimpan." : 'Belum ada lajur yang tersedia untuk kiriman ini.';
+        $this->addError('data.planned_location_id', "{$previous->kode} · {$reason}. {$message}");
+
+        return true;
     }
 
     #[Computed]
@@ -900,6 +928,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         try {
             $cage = app(InboundIntakeService::class)->store($this->orderId, $state, auth()->user(), $this->intakeToken);
         } catch (ValidationException $error) {
+            if (isset($error->errors()['planned_location_id']) && $this->rerouteIncompatibleLane()) {
+                return;
+            }
             if (isset($error->errors()['cage_asset_kode'])) {
                 $this->failCageScan($error->errors()['cage_asset_kode'][0]);
                 $this->dispatch('inbound-scan-failed');
