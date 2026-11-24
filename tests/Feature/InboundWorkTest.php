@@ -225,7 +225,11 @@ class InboundWorkTest extends TestCase
         $this->freezeTime();
         app(InboundIntakeService::class)->store(null, $this->data(extra: ['planned_location_id' => $rear->id]), $this->supervisor, (string) Str::uuid());
         $this->travel(7)->days();
-        $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0002'))
+        // Filament's browser selects submit strings for the customer and SKU.
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0002', [
+            'customer_id' => (string) $this->customer->id,
+            'product_id' => (string) $this->product->id,
+        ]))->call('suggestDestination')->assertSet('data.planned_location_id', $rear->id)
             ->call('chooseLocation', $front->id)->assertHasNoFormErrors()->assertSet('data.planned_location_id', $front->id)
             ->assertSeeHtml('aria-label="1-A01, Tersedia, Sisa 8 slot cage"');
 

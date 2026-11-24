@@ -128,8 +128,8 @@ class FloorLaneService
         };
 
         return $stock->selectRaw('count(*)')
-            ->havingRaw('min(cargo.customer_id) <> ? or max(cargo.customer_id) <> ?', [$cage->customer_id, $cage->customer_id])
-            ->orHavingRaw('min(cargo.product_id) <> ? or max(cargo.product_id) <> ?', [$cage->product_id, $cage->product_id])
+            ->havingRaw('min(cargo.customer_id) <> ? or max(cargo.customer_id) <> ?', [(int) $cage->customer_id, (int) $cage->customer_id])
+            ->orHavingRaw('min(cargo.product_id) <> ? or max(cargo.product_id) <> ?', [(int) $cage->product_id, (int) $cage->product_id])
             ->orHavingRaw('date(min(cargo.tgl_masuk)) < ? or date(max(cargo.tgl_masuk)) > ?', [
                 $arrival->copy()->subDays($days)->toDateString(), $arrival->copy()->addDays($days)->toDateString(),
             ])->orHavingRaw("($span) > ?", [$days]);
