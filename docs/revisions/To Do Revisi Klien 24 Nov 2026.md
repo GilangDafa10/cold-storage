@@ -8,9 +8,9 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 
 ## Progres revisi
 
-`█████████████████████░░░░░░░░░` **70,6% selesai (12 dari 17 poin)**
+`███████████████████████░░░░░░░` **76,5% selesai (13 dari 17 poin)**
 
-2 terbuka · 1 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
+1 terbuka · 1 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
 
 ## Arti status
 
@@ -37,7 +37,7 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 | 11 | **Nomor order di halaman Admin.** | Saat Admin membuka **Konfirmasi muat** dari halaman order, kolom nomor order otomatis terisi dengan nomor order tersebut. | ✅ | Di Proses dan Daftar Transaksi, nomor order yang dipilih otomatis terisi. Dua order QA berhasil dikonfirmasi tanpa mengetik. Cage utuh tetap memerlukan scan. [Hasil uji dan screenshot](../../reports/2026-11-25-poin-11-nomor-order/laporan.md) |
 | 12 | **Akses timbang lewat scan cage.** Saat ini Admin harus membuka Daftar Transaksi → ikon pensil → Proses tugas untuk menemukan tombol timbang. | Saat Admin memindai cage berstatus **Menunggu timbang Admin**, langsung buka jendela **Timbang sisa cage** dengan cage dan jumlah dus sudah terisi. Scan ini juga berlaku dari halaman Inbound. | 🟡 | — |
 | 13 | **Daftar cage yang menunggu timbang.** | Tampilkan daftar **Menunggu timbang** di bagian atas halaman **Outbound > Proses** hanya jika ada cage yang menunggu. Sediakan tombol **Timbang** pada setiap baris untuk membuka jendela timbang cage tersebut. | ✅ | Uji setelah deploy lulus. Admin menimbang 3 dus dan 8 dus dari baris masing-masing. Daftar hilang saat habis dan muncul kembali saat cage baru siap. [Laporan dan screenshot](../../reports/2026-11-25-poin-13-menunggu-timbang/laporan.md) |
-| 14 | **Konfirmasi muat setelah timbang sebagian.** | Setelah Admin menekan **Kirim** pada jendela timbang, tampilkan tombol **Dus sudah naik truk** di jendela yang sama. Gunakan nomor order terkait agar Admin bisa mengonfirmasi muat tanpa mengetik nomor order. | 🟡 | — |
+| 14 | **Konfirmasi muat setelah timbang sebagian.** | Setelah Admin menekan **Kirim** pada jendela timbang, tampilkan tombol **Dus sudah naik truk** di jendela yang sama. Gunakan nomor order terkait agar Admin bisa mengonfirmasi muat tanpa mengetik nomor order. | ✅ | Dari jendela timbang, **Dus sudah naik truk** mencatat muat untuk order yang sesuai. **Nanti** membiarkan muat menunggu. [Hasil uji dan screenshot](../../reports/2026-11-25-poin-14-konfirmasi-muat/laporan.md) |
 | 15 | **Status dan lokasi pada detail cage P00255.** Menurut Ryan, detail masih menampilkan **Tersimpan** dengan lokasi “belum tersedia” meski cage sudah diambil dan berada di transit. | Periksa status dan lokasi yang tampil pada tahap ini. Detail cage perlu mencerminkan kondisi aktual. Ryan mengusulkan label **Di transit** atau **Menunggu timbang**. | 🔍 | — |
 | 16 | **Pilihan printer label timbangan.** Kak Ryan meminta rekomendasi sebelum membeli. | TE200 USB untuk satu komputer timbangan. TE210 jika perlu akses langsung lewat LAN. Keduanya bisa memakai profil cetak Chrome tanpa dialog. [Panduan cetak](../windows-label-printing.md) | ⏳ | PDF WMS berisi dua label 100 × 150 mm per cage. Barcode keduanya terbaca pada uji digital 203 dpi. Menunggu pilihan Kak Ryan. [Hasil uji dan screenshot](../../reports/2026-11-25-poin-16-printer/laporan.md) |
 | 17 | **Uji cetak label fisik.** Unit belum dibeli. Ryan akan mengabari saat printer tersedia. | Setelah unit tersedia, uji **Simpan & Cetak** dari komputer Admin timbangan dengan label **Yupo 100 × 150 mm** dan **ribbon full resin 110 mm**. Pastikan tercetak **2 label per cage** tanpa dialog. | ⚠️ | Uji aplikasi sebelumnya memverifikasi ukuran dan dua salinan. Uji fisik menunggu unit. |

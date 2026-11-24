@@ -1,0 +1,77 @@
+{
+  "alur": "Outbound > Proses > Menunggu timbang",
+  "fixture": [
+    {
+      "order": "OUT-261125-0001",
+      "cage": "P14001",
+      "qty": 8,
+      "gross": 340,
+      "pick": 1,
+      "order_id": 1
+    },
+    {
+      "order": "OUT-261125-0002",
+      "cage": "P14002",
+      "qty": 3,
+      "gross": 390,
+      "pick": 2,
+      "order_id": 2
+    },
+    {
+      "order": "OUT-261125-0003",
+      "cage": "P14003",
+      "qty": 40,
+      "gross": 20,
+      "pick": 3,
+      "order_id": 3
+    }
+  ],
+  "tombol_muat_setelah_kirim": false,
+  "hasil_timbang": [
+    {
+      "cage": "P14001",
+      "nomor_order": "OUT-261125-0001",
+      "status_order": "proses",
+      "ditimbang": 1,
+      "dimuat": 0,
+      "dus_sisa": 32,
+      "kg_sisa": 320,
+      "dus_diambil": 8,
+      "kg_diambil": 80,
+      "mutasi_keluar": 1,
+      "log_muat": 0
+    },
+    {
+      "cage": "P14002",
+      "nomor_order": "OUT-261125-0002",
+      "status_order": "proses",
+      "ditimbang": 0,
+      "dimuat": 0,
+      "dus_sisa": 40,
+      "kg_sisa": 400,
+      "dus_diambil": null,
+      "kg_diambil": null,
+      "mutasi_keluar": 0,
+      "log_muat": 0
+    },
+    {
+      "cage": "P14003",
+      "nomor_order": "OUT-261125-0003",
+      "status_order": "proses",
+      "ditimbang": 0,
+      "dimuat": 0,
+      "dus_sisa": 40,
+      "kg_sisa": 400,
+      "dus_diambil": null,
+      "kg_diambil": null,
+      "mutasi_keluar": 0,
+      "log_muat": 0
+    }
+  ],
+  "konfirmasi_terpisah": true,
+  "input_nomor_order": "",
+  "galat_js": 0,
+  "fase": "baseline",
+  "sha": "7ca8391cc7e40ecb58d168b23f78f7e03fc32bf1",
+  "lingkungan": "Kode dan aset WMS dengan SQLite QA terpisah, tiga order sintetis"
+}

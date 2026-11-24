@@ -1,0 +1,167 @@
+{
+  "alur": "Outbound > Proses > Menunggu timbang",
+  "fixture": [
+    {
+      "order": "OUT-261125-0001",
+      "cage": "P14001",
+      "qty": 8,
+      "gross": 340,
+      "pick": 1,
+      "order_id": 1
+    },
+    {
+      "order": "OUT-261125-0002",
+      "cage": "P14002",
+      "qty": 3,
+      "gross": 390,
+      "pick": 2,
+      "order_id": 2
+    },
+    {
+      "order": "OUT-261125-0003",
+      "cage": "P14003",
+      "qty": 40,
+      "gross": 20,
+      "pick": 3,
+      "order_id": 3
+    }
+  ],
+  "konfirmasi": {
+    "nama_tombol": "Dus sudah naik truk",
+    "jendela_sama": true,
+    "tanpa_navigasi": true,
+    "nomor_order_diketik": false
+  },
+  "sebelum_klik_muat": [
+    {
+      "cage": "P14001",
+      "nomor_order": "OUT-261125-0001",
+      "status_order": "proses",
+      "ditimbang": 1,
+      "dimuat": 0,
+      "dus_sisa": 32,
+      "kg_sisa": 320,
+      "dus_diambil": 8,
+      "kg_diambil": 80,
+      "mutasi_keluar": 1,
+      "log_muat": 0
+    },
+    {
+      "cage": "P14002",
+      "nomor_order": "OUT-261125-0002",
+      "status_order": "proses",
+      "ditimbang": 0,
+      "dimuat": 0,
+      "dus_sisa": 40,
+      "kg_sisa": 400,
+      "dus_diambil": null,
+      "kg_diambil": null,
+      "mutasi_keluar": 0,
+      "log_muat": 0
+    },
+    {
+      "cage": "P14003",
+      "nomor_order": "OUT-261125-0003",
+      "status_order": "proses",
+      "ditimbang": 0,
+      "dimuat": 0,
+      "dus_sisa": 40,
+      "kg_sisa": 400,
+      "dus_diambil": null,
+      "kg_diambil": null,
+      "mutasi_keluar": 0,
+      "log_muat": 0
+    }
+  ],
+  "sesudah_klik_muat": [
+    {
+      "cage": "P14001",
+      "nomor_order": "OUT-261125-0001",
+      "status_order": "selesai",
+      "ditimbang": 1,
+      "dimuat": 1,
+      "dus_sisa": 32,
+      "kg_sisa": 320,
+      "dus_diambil": 8,
+      "kg_diambil": 80,
+      "mutasi_keluar": 1,
+      "log_muat": 1
+    },
+    {
+      "cage": "P14002",
+      "nomor_order": "OUT-261125-0002",
+      "status_order": "proses",
+      "ditimbang": 0,
+      "dimuat": 0,
+      "dus_sisa": 40,
+      "kg_sisa": 400,
+      "dus_diambil": null,
+      "kg_diambil": null,
+      "mutasi_keluar": 0,
+      "log_muat": 0
+    },
+    {
+      "cage": "P14003",
+      "nomor_order": "OUT-261125-0003",
+      "status_order": "proses",
+      "ditimbang": 0,
+      "dimuat": 0,
+      "dus_sisa": 40,
+      "kg_sisa": 400,
+      "dus_diambil": null,
+      "kg_diambil": null,
+      "mutasi_keluar": 0,
+      "log_muat": 0
+    }
+  ],
+  "sesudah_tunda": [
+    {
+      "cage": "P14001",
+      "nomor_order": "OUT-261125-0001",
+      "status_order": "selesai",
+      "ditimbang": 1,
+      "dimuat": 1,
+      "dus_sisa": 32,
+      "kg_sisa": 320,
+      "dus_diambil": 8,
+      "kg_diambil": 80,
+      "mutasi_keluar": 1,
+      "log_muat": 1
+    },
+    {
+      "cage": "P14002",
+      "nomor_order": "OUT-261125-0002",
+      "status_order": "proses",
+      "ditimbang": 1,
+      "dimuat": 0,
+      "dus_sisa": 37,
+      "kg_sisa": 370,
+      "dus_diambil": 3,
+      "kg_diambil": 30,
+      "mutasi_keluar": 1,
+      "log_muat": 0
+    },
+    {
+      "cage": "P14003",
+      "nomor_order": "OUT-261125-0003",
+      "status_order": "proses",
+      "ditimbang": 0,
+      "dimuat": 0,
+      "dus_sisa": 40,
+      "kg_sisa": 400,
+      "dus_diambil": null,
+      "kg_diambil": null,
+      "mutasi_keluar": 0,
+      "log_muat": 0
+    }
+  ],
+  "tunda": {
+    "kembali_ke_halaman_asal": true,
+    "konfirmasi_muat_tersedia_di_order": true,
+    "order": "OUT-261125-0002"
+  },
+  "galat_js": 0,
+  "fase": "pascarilis",
+  "sha": "cef38c0f6286680918b0fcd693babe32d360944a",
+  "lingkungan": "Kode dan aset WMS dengan SQLite QA terpisah, tiga order sintetis"
+}

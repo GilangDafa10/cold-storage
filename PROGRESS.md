@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 14 · Konfirmasi muat dari jendela timbang, 25 November 2026
+
+- Setelah timbang sebagian, Admin bisa mencatat muat dengan nomor order yang sudah terhubung atau memilih **Nanti**. Konfirmasi hanya mencatat pemuatan, sehingga saldo hasil timbang tetap tersimpan. [Hasil uji dan screenshot](reports/2026-11-25-poin-14-konfirmasi-muat/laporan.md)
+
 ## Poin 11 · Nomor order otomatis di Konfirmasi muat, 25 November 2026
 
 - Admin bisa mengonfirmasi muat barang yang sudah ditimbang tanpa mengetik nomor order. Uji Chrome pascadeploy berhasil pada dua order berbeda lewat Proses dan Daftar Transaksi. [Laporan dan screenshot](reports/2026-11-25-poin-11-nomor-order/laporan.md)
