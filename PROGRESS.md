@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 3 · Urutan lajur, 24 November 2026
+
+- Rilis `7df80e1` memeriksa ruang belakang sebelum menerima peletakan atau perpindahan ke depan. Pengambilan belakang menunggu petak depan kosong secara fisik. Chrome memverifikasi urutan ini pada pasangan QA 5-A01 dan 5-A02. Master produksi belum memuat pasangan depan–belakang lengkap. [Hasil uji dan screenshot](reports/2026-11-24-poin-3-urutan-lajur/uji-fisik/hasil.md)
+
 ## Poin 4 · Kiriman di luar kelompok FIFO, 24 November 2026
 
 - Tepat 7 hari, lajur lama tetap bisa dipakai. Di atas 7 hari, Inbound mengarahkan kiriman ke lajur lain yang dapat dijangkau dan memperbarui tujuan pada draft serta pratinjau label.
