@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 1 — Tinggi tumpukan maksimal, 24 November 2026
+
+- Supervisor dapat mengatur batas per petak lantai di Pengaturan → Operasional. Sebanyak 124 petak berkapasitas 3 dan 81 petak berkapasitas 10 kini mengikuti nilai awal 8.
+- Setelah deploy, PostgreSQL mengonfirmasi 205/205 petak berkapasitas 8. Chrome pada data QA memverifikasi perubahan 8 → 6 → 8. Seluruh 102 tes integrasi alur lantai dan lajur lulus. [Laporan dan screenshot](reports/2026-11-24-tinggi-tumpukan/laporan.md)
+
 ## Poin 2 · Isi satu lajur — 24 November 2026
 
 - Penerimaan, peletakan, pengembalian, dan pindah lokasi memeriksa pelanggan, SKU, serta rentang tanggal masuk semua cage fisik dan reservasi satu lajur. Batas 7 hari inklusif. Lajur lama yang sudah bercampur dapat dikosongkan tanpa memindahkan stok otomatis.

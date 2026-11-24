@@ -81,14 +81,15 @@ class OperationalOverviewWidgetTest extends TestCase
         $this->assertSame(1, $stats['mendekati_expiry']);
         $this->assertSame(4, $stats['inbound']['current']);
         $this->assertSame(1, $stats['outbound']['current']);
-        $this->assertIsFloat($stats['okupansi_persen']);
+        $this->assertSame(32, $stats['occupancy']['capacity']);
+        $this->assertSame(9.4, $stats['okupansi_persen']);
 
         $html = $component->html();
         $this->assertStringContainsString('Cage tersimpan', $html);
         $this->assertStringNotContainsString('Mendekati expiry', $html);
         $this->assertStringContainsString('Inbound Hari Ini', $html);
         $this->assertStringContainsString('Outbound Hari Ini', $html);
-        $this->assertStringContainsString('Lokasi terisi', $html);
+        $this->assertStringContainsString('Kapasitas terpakai', $html);
         // Dua kartu berat (2026-09-04) -- berat masuk dari penimbangan
         // cage, berat keluar dari picks.
         $this->assertStringContainsString('Berat Masuk Hari Ini', $html);

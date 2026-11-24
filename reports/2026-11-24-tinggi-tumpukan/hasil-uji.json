@@ -83,5 +83,43 @@
       "pengaturan-8.png",
       "petak-6.png"
     ]
+  },
+  "pascarilis": {
+    "sha": "797211b78d050a08adc6c6c5387bb86a16af0702",
+    "waktu": "2026-11-24 23:15 WIB",
+    "produksi": {
+      "kapasitas": 8,
+      "petak_sesuai": 205,
+      "total_petak_lantai": 205,
+      "health_http": 200,
+      "login_http": 200,
+      "aset_peta_pda_http": 200
+    },
+    "chrome_sqlite_qa": {
+      "migration": {
+        "5-A17": 8,
+        "5-A19": 8,
+        "5-A21": 8
+      },
+      "save": 6,
+      "reload": 6,
+      "locationMaster": [
+        "5-A17\n\t\n5\n\t\nA\n\t\n17\n\t\nA\n\t\n17\n\t\n9\n\t\n1\n\t\n—\n\t\n—\n\t\n—\n\t\nBelum ditetapkan\n\t\nLantai\n\t\nBelum ditetapkan\n\t\nSemua customer\n\t\n1 cage\n\t\n6\n\t\nTerisi\n\t\n24/11/2026 08:09\n\t\n24/11/2026 23:15\n\t\nUbah\nCetak Label\nHapus",
+        "5-A19\n\t\n5\n\t\nA\n\t\n19\n\t\nA\n\t\n19\n\t\n10\n\t\n1\n\t\n—\n\t\n—\n\t\n—\n\t\nBelum ditetapkan\n\t\nLantai\n\t\nBelum ditetapkan\n\t\nSemua customer\n\t\n0 cage\n\t\n6\n\t\nKosong\n\t\n\t\n24/11/2026 23:15\n\t\nUbah\nCetak Label\nHapus",
+        "5-A21\n\t\n5\n\t\nA\n\t\n21\n\t\nA\n\t\n21\n\t\n11\n\t\n1\n\t\n—\n\t\n—\n\t\n—\n\t\nBelum ditetapkan\n\t\nLantai\n\t\nBelum ditetapkan\n\t\nSemua customer\n\t\n0 cage\n\t\n6\n\t\nKosong\n\t\n\t\n24/11/2026 23:15\n\t\nUbah\nCetak Label\nHapus"
+      ],
+      "reverted": 8
+    },
+    "php_integrasi": {
+      "tes_lulus": 102,
+      "asersi": 904
+    },
+    "frontend": {
+      "tes_lulus": 208
+    },
+    "blade": {
+      "lulus": 149
+    },
+    "uji_konkurensi_pg": "Petak baru dibuat bersamaan dengan perubahan batas pada restore QA. Seluruh 206 petak akhirnya berkapasitas 6."
   }
 }
