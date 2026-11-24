@@ -362,6 +362,35 @@ class BlockLaneWorkflowTest extends TestCase
         $this->assertCount(2, app(FloorLaneService::class)->lockLocations([$back->id]));
     }
 
+    public function test_a_single_front_cell_and_a_lane_with_a_blocked_rear_can_still_receive(): void
+    {
+        $single = $this->location(1, 'A', 1);
+        $front = $this->location(1, 'B', 1);
+        $this->location(2, 'B', 1)->update(['status' => 'blocked']);
+        foreach ([$single, $front] as $destination) {
+            $cage = $this->cage(null);
+            $placed = app(FloorLocationService::class)->place($cage->id, $destination->id, $this->user);
+            $this->assertSame($destination->id, $placed->location_id);
+        }
+    }
+
+    public function test_moving_the_rear_cage_cannot_close_access_to_the_slot_it_would_vacate(): void
+    {
+        Setting::current()->update(['max_stack_height' => 1]);
+        $front = $this->location(1);
+        $back = $this->location(2);
+        $cage = $this->cage($back);
+        $floor = app(FloorLocationService::class);
+        $this->assertSame('unavailable', $floor->destinationAvailability(collect([$front]), $cage)[$front->id]['state']);
+        try {
+            $floor->move($cage, $front, $this->user, 'Pindah dalam satu lajur');
+            $this->fail('Moving the rear cage to the front would leave a gap behind it.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('destinationId', $error->errors());
+        }
+        $this->assertSame($back->id, $cage->fresh()->location_id);
+    }
+
     public function test_unknown_front_geometry_is_not_assumed_to_be_empty(): void
     {
         $back = $this->location(2);

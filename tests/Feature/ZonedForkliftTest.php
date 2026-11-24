@@ -220,6 +220,21 @@ class ZonedForkliftTest extends TestCase
         $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
     }
 
+    public function test_return_after_partial_pick_reserves_the_available_rear_before_the_original_front(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2]);
+        $this->location->update(['status' => 'blocked']);
+        $this->cage->update(['location_id' => $front->id]);
+        $pick = $this->order(8)->picks()->sole();
+        $this->scan($pick, $this->room, (string) Str::uuid());
+        app(AdminDockService::class)->weigh($pick->fresh(), 8, 340, $this->cage->barcode, null, $this->admin);
+        $this->assertSame($front->kode, $pick->fresh()->source_location_code);
+        $this->assertSame($rear->id, $this->cage->fresh()->planned_location_id);
+        app(FloorLocationService::class)->place($this->cage->id, $rear->id, $this->admin);
+        $this->assertSame($rear->id, $this->cage->fresh()->location_id);
+    }
+
     public function test_room_scan_does_not_allow_wrong_barcode_or_wrong_quantity(): void
     {
         $pick = $this->order()->picks()->sole();
@@ -303,7 +318,8 @@ class ZonedForkliftTest extends TestCase
             $blocker->save();
             $blockers[$level] = $blocker;
         }
-        $firstDestination = Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 10]);
+        Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $firstDestination = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2]);
         $secondDestination = Location::create(['kode' => '1-01-03', 'chamber' => '1', 'baris' => '01', 'kolom' => 3, 'kapasitas' => 10]);
         $order = $this->order(5);
         $pick = $order->picks()->sole();
@@ -313,6 +329,7 @@ class ZonedForkliftTest extends TestCase
         $device = (string) Str::uuid();
         $task = fn () => $picker->snapshot($this->room, $device)['tasks'][0];
         $this->assertSame(['Z-1003', 'Z-1002'], array_column($task()['relocations'], 'code'));
+        $this->assertEqualsCanonicalizing([$firstDestination->kode, $secondDestination->kode], array_column($task()['relocations'], 'to'));
         $this->assertNotNull($task()['block_reason']);
 
         $floor = app(FloorLocationService::class);

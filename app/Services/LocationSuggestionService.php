@@ -179,6 +179,7 @@ class LocationSuggestionService
             ->hasRoom($exceptCageId)->accessibleFromAisle($cage)
             ->when($cage, fn ($query) => app(FloorLaneService::class)->compatibleQuery($query, $cage))
             ->when($cage, fn ($query) => $query->rearFirstFor($cage))
+            ->when($cage, fn ($query) => app(FloorLaneService::class)->pendingBackClearQuery($query, $cage))
             ->when(filled($kamar), fn (Builder $q) => $q->where('chamber', $kamar))
             ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
             ->withCount(['pendingInboundCages as inbound_reservations_count' => fn ($q) => $q->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))])

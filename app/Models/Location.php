@@ -342,13 +342,15 @@ class Location extends Model
         $query->withSpareCapacity($exceptCageId);
     }
 
-    public function scopeWithSpareCapacity(Builder $query, ?int $exceptCageId = null): void
+    public function scopeWithSpareCapacity(Builder $query, ?int $exceptCageId = null, ?int $leavingCageId = null): void
     {
         $pending = "(select count(*) from cages where cages.planned_location_id = locations.id and (cages.status = 'PENDING' or cages.return_pending_at is not null or cages.in_transit_at is not null)".($exceptCageId ? ' and cages.id <> ?' : '').')';
-        $height = "(select ".self::STACK_HEIGHT_SQL." from cages where cages.location_id = locations.id and cages.status IN ('STORED', 'PARTIAL'))";
-        $query->where(function ($q) use ($height, $pending, $exceptCageId) {
+        $height = '(select '.self::STACK_HEIGHT_SQL." from cages where cages.location_id = locations.id and cages.status IN ('STORED', 'PARTIAL')"
+            .($leavingCageId ? ' and cages.id <> ?' : '').')';
+        $bindings = array_values(array_filter([$leavingCageId, $exceptCageId]));
+        $query->where(function ($q) use ($height, $pending, $bindings) {
             $q->whereNull('locations.kapasitas')
-                ->orWhereRaw($height.' + '.$pending.' < locations.kapasitas', $exceptCageId ? [$exceptCageId] : []);
+                ->orWhereRaw($height.' + '.$pending.' < locations.kapasitas', $bindings);
         });
     }
 

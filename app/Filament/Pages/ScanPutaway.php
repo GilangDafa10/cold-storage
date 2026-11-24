@@ -454,7 +454,7 @@ class ScanPutaway extends Page
         }
         if ($this->scannedCage && $location->usesBlockLayout()) {
             try {
-                app(FloorLaneService::class)->assertDestination($location, $this->scannedCage, 'scannedLocationId');
+                app(FloorLaneService::class)->assertDestination($location, $this->scannedCage, 'scannedLocationId', physical: true);
             } catch (ValidationException $error) {
                 $this->feedback('error', $error->errors()['scannedLocationId'][0]);
 

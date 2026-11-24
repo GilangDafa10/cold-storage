@@ -85,10 +85,10 @@ class FloorLaneService
                     ->on('front_cell.depth', '<', 'locations.depth');
             })
             ->where('locations.location_type', 'floor')->where('locations.status', '!=', 'blocked')
-            ->withSpareCapacity($cage->id)->accessibleFromAisle();
+            ->withSpareCapacity($cage->id, $cage->location_id ? $cage->id : null)->accessibleFromAisle();
         if ($cage->product?->is_temporary) {
-            $frontsWithUsableRear->doesntHave('occupyingCages')->whereDoesntHave('pendingInboundCages',
-                fn ($pending) => $pending->whereKeyNot($cage->id ?? 0));
+            $otherCages = fn ($q) => $q->whereKeyNot($cage->id ?? 0);
+            $frontsWithUsableRear->whereDoesntHave('occupyingCages', $otherCages)->whereDoesntHave('pendingInboundCages', $otherCages);
         }
 
         return $query->where(function ($allowed) use ($frontsWithUsableRear, $cage) {
@@ -101,9 +101,9 @@ class FloorLaneService
     }
 
     /** After waiting for a lane lock, InnoDB's earlier snapshot may still show the rear as full. */
-    private function needsRearPlacement(Location $front, Cage $cage): bool
+    public function needsRearPlacement(Location $front, Cage $cage): bool
     {
-        if ($front->depth !== 1 || ($cage->putaway_claim_token && $cage->putaway_device_id && $front->id === $cage->planned_location_id)) {
+        if (! $front->usesBlockLayout() || $front->depth !== 1 || ($cage->putaway_claim_token && $cage->putaway_device_id && $front->id === $cage->planned_location_id)) {
             return false;
         }
         if (! DB::transactionLevel() || ! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
@@ -114,7 +114,7 @@ class FloorLaneService
         if (! $rear || $front->occupyingCages()->sharedLock()->first(['id'])) {
             return false;
         }
-        $stock = $rear->occupyingCages()->sharedLock()->get(['id', 'stack_position']);
+        $stock = $rear->occupyingCages()->whereKeyNot($cage->id ?? 0)->sharedLock()->get(['id', 'stack_position']);
         $pending = $rear->pendingInboundCages()->whereKeyNot($cage->id ?? 0)->sharedLock()->get(['id']);
         $rear->setRelation('occupyingCages', $stock);
 

@@ -70,9 +70,11 @@ class AdminDockService
                 'planned_location_code' => $sourceCode, 'location_id' => null, 'stack_position' => null]);
             $destination = app(LocationSuggestionService::class)->suggest($cage->fresh());
             if ($destination) {
-                app(FloorLaneService::class)->lockLocations([$destination->id]);
-                // A different customer may have reserved an empty slot while we waited for its lock.
-                if (! app(FloorLaneService::class)->acceptsLaneContents($destination, $cage)
+                $lanes = app(FloorLaneService::class);
+                $lanes->lockLocations([$destination->id]);
+                // A reservation or a newly freed rear level can invalidate the destination while waiting.
+                if (! $lanes->acceptsLaneContents($destination, $cage)
+                    || $lanes->needsRearPlacement($destination, $cage)
                     || app(LocationSuggestionService::class)->suggest($cage->fresh())?->id !== $destination->id) {
                     $destination = null;
                 }
