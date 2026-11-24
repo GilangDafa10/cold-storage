@@ -375,6 +375,9 @@ class ScanPutaway extends Page
                         if (! $refreshPlan || $destination?->id !== $destinationId) {
                             throw ValidationException::withMessages(['location_id' => 'Saran lokasi berubah. Pilih cage lagi untuk melihat tujuan terbaru.']);
                         }
+                        if ($destination && ! app(FloorLaneService::class)->acceptsLaneContents($destination, $locked)) {
+                            return 'Isi lajur tujuan berubah. Pindai ulang cage untuk mendapat tujuan yang sesuai.';
+                        }
                         if ($locked->planned_location_id !== $destinationId) {
                             $locked->fill(['planned_location_id' => $destinationId, 'planned_location_code' => $destination?->kode]);
                         }
@@ -446,6 +449,11 @@ class ScanPutaway extends Page
 
         if ($this->scannedCage && ! $location->allowsCustomer((int) $this->scannedCage->customer_id)) {
             $this->feedback('error', 'Lokasi ini khusus customer lain. Pilih petak lain.');
+
+            return;
+        }
+        if ($this->scannedCage && ! app(FloorLaneService::class)->acceptsLaneContents($location, $this->scannedCage)) {
+            $this->feedback('error', 'Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari. Pilih lajur lain.');
 
             return;
         }

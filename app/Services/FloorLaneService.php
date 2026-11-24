@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Cage;
 use App\Models\Location;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -12,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 /** Floor access uses persisted lane/depth, independently of barcode spelling. */
 class FloorLaneService
 {
+    private const FIFO_SPAN_DAYS = 7;
+
     /** Read-side snapshot shared by the map and stack inspection; never reserves a position. */
     public function sideAccessState(Location $location, Collection $front, callable $occupied): array
     {
@@ -100,25 +103,69 @@ class FloorLaneService
                 ->whereRaw('(select count(*) from locations as required_front where required_front.chamber = locations.chamber and required_front.block = locations.block and required_front.lane = locations.lane and required_front.depth < locations.depth) = locations.depth - 1')));
     }
 
+    /** Include occupied cells and live reservations at any depth in the lane. */
+    private function laneStock(Cage $cage): QueryBuilder
+    {
+        return DB::table('locations as peer')->join('cages as cargo', function ($join) {
+            $join->on(fn ($physical) => $physical->on('cargo.location_id', '=', 'peer.id')
+                ->whereIn('cargo.status', ['STORED', 'PARTIAL']))
+                ->orOn(fn ($planned) => $planned->on('cargo.planned_location_id', '=', 'peer.id')
+                    ->where(fn ($active) => $active->where('cargo.status', 'PENDING')
+                        ->orWhereNotNull('cargo.return_pending_at')->orWhereNotNull('cargo.in_transit_at')));
+        })->where('cargo.id', '!=', $cage->id ?? 0);
+    }
+
+    /** The complete span includes both the arriving cage and the existing extremes. */
+    private function conflictingStock(QueryBuilder $stock, Cage $cage): QueryBuilder
+    {
+        $days = self::FIFO_SPAN_DAYS;
+        $arrival = $cage->tgl_masuk ?? today();
+        $span = match (DB::connection()->getDriverName()) {
+            'sqlite' => 'julianday(max(cargo.tgl_masuk)) - julianday(min(cargo.tgl_masuk))',
+            'pgsql' => 'max(cargo.tgl_masuk) - min(cargo.tgl_masuk)',
+            default => 'datediff(max(cargo.tgl_masuk), min(cargo.tgl_masuk))',
+        };
+
+        return $stock->selectRaw('count(*)')
+            ->havingRaw('min(cargo.customer_id) <> ? or max(cargo.customer_id) <> ?', [$cage->customer_id, $cage->customer_id])
+            ->orHavingRaw('min(cargo.product_id) <> ? or max(cargo.product_id) <> ?', [$cage->product_id, $cage->product_id])
+            ->orHavingRaw('date(min(cargo.tgl_masuk)) < ? or date(max(cargo.tgl_masuk)) > ?', [
+                $arrival->copy()->subDays($days)->toDateString(), $arrival->copy()->addDays($days)->toDateString(),
+            ])->orHavingRaw("($span) > ?", [$days]);
+    }
+
     public function compatibleQuery(Builder $query, Cage $cage): Builder
     {
-        $conflicts = DB::table('locations as lane_peer')->selectRaw('1')
-            ->whereColumn('lane_peer.chamber', 'locations.chamber')->whereColumn('lane_peer.block', 'locations.block')
-            ->whereColumn('lane_peer.lane', 'locations.lane')
-            ->whereExists(function ($cargo) use ($cage) {
-                $cargo->selectRaw('1')->from('cages as lane_cargo')->where('lane_cargo.id', '!=', $cage->id ?? 0)
-                    ->where(fn ($different) => $different->where('lane_cargo.customer_id', '!=', $cage->customer_id)->orWhere('lane_cargo.product_id', '!=', $cage->product_id))
-                    ->where(fn ($positions) => $positions
-                        ->where(fn ($physical) => $physical->whereColumn('lane_cargo.location_id', 'lane_peer.id')->whereIn('lane_cargo.status', ['STORED', 'PARTIAL']))
-                        ->orWhere(fn ($pending) => $pending->whereColumn('lane_cargo.planned_location_id', 'lane_peer.id')
-                            ->where(fn ($active) => $active->where('lane_cargo.status', 'PENDING')->orWhereNotNull('lane_cargo.return_pending_at')->orWhereNotNull('lane_cargo.in_transit_at'))));
-            });
+        $stock = $this->laneStock($cage)
+            ->whereColumn('peer.chamber', 'locations.chamber')->whereColumn('peer.block', 'locations.block')
+            ->whereColumn('peer.lane', 'locations.lane');
         $assignedOther = DB::table('locations as assigned_peer')->selectRaw('1')->whereColumn('assigned_peer.chamber', 'locations.chamber')
             ->whereColumn('assigned_peer.block', 'locations.block')->whereColumn('assigned_peer.lane', 'locations.lane')
             ->whereNotNull('assigned_peer.assigned_customer_id')->where('assigned_peer.assigned_customer_id', '!=', $cage->customer_id);
 
-        return $query->where(fn ($where) => $where->whereNull('locations.block')
-            ->orWhere(fn ($floor) => $floor->whereNotExists($conflicts)->whereNotExists($assignedOther)));
+        return $query->where(fn ($where) => $where->whereNull('locations.block')->orWhere('locations.location_type', '!=', 'floor')
+            ->orWhere(fn ($floor) => $floor->whereNotExists($this->conflictingStock($stock, $cage))->whereNotExists($assignedOther)));
+    }
+
+    public function acceptsLaneContents(Location $location, Cage $cage): bool
+    {
+        if (! $location->usesBlockLayout()) {
+            return true;
+        }
+        if (DB::transactionLevel() && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            // On InnoDB the lane lock may have waited after an earlier snapshot.
+            // Use current reads for both assignments and the rows entering the aggregate.
+            $cells = $this->peers($location)->orderBy('id')->sharedLock()->get(['id', 'assigned_customer_id']);
+            if ($cells->contains(fn ($cell) => ! $cell->allowsCustomer((int) $cage->customer_id))) {
+                return false;
+            }
+            $stock = $this->laneStock($cage)->whereIntegerInRaw('peer.id', $cells->modelKeys())
+                ->select(['cargo.customer_id', 'cargo.product_id', 'cargo.tgl_masuk'])->sharedLock();
+
+            return ! $this->conflictingStock(DB::query()->fromSub($stock, 'cargo'), $cage)->exists();
+        }
+
+        return $this->compatibleQuery(Location::whereKey($location->id), $cage)->exists();
     }
 
     public function assertDestination(Location $location, Cage $cage, string $field, bool $physical = false): void
@@ -133,8 +180,8 @@ class FloorLaneService
         if (! $this->accessibleQuery(Location::whereKey($location->id))->exists()) {
             throw ValidationException::withMessages([$field => 'Petak belakang belum dapat dijangkau. Kosongkan cage di petak depan pada lajur yang sama dan pastikan semua petak depan terdaftar.']);
         }
-        if (! $this->compatibleQuery(Location::whereKey($location->id), $cage)->exists()) {
-            throw ValidationException::withMessages([$field => 'Satu lajur hanya boleh untuk satu customer dan satu SKU, termasuk antrean peletakan. Pilih lajur lain.']);
+        if (! $this->acceptsLaneContents($location, $cage)) {
+            throw ValidationException::withMessages([$field => 'Satu lajur hanya boleh untuk satu customer dan satu SKU. Selisih tanggal masuk seluruh cage (termasuk antrean peletakan) maksimal 7 hari. Pilih lajur lain.']);
         }
         if (! $this->offlineFrontClearQuery(Location::whereKey($location->id), $cage)->exists()) {
             throw ValidationException::withMessages([$field => 'Petak depan sedang dikunci untuk peletakan offline. Tunggu sinkronisasi sebelum menggunakan petak belakang.']);

@@ -14,7 +14,7 @@
         'rack' => 'Rak '.$items->first()['rack'],
         default => 'Baris–kolom',
     };
-    $selectedAvailable = $selected && !in_array($selected['tone'], ['blocked', 'full']);
+    $selectedAvailable = $selected && in_array($selected['tone'], ['empty', 'occupied']);
 @endphp
 <div class="wms-intake-location" data-testid="inbound-inline-location">
     <div class="wms-intake-location-summary" role="status" data-selected="{{ $selected ? 'true' : 'false' }}">
@@ -108,11 +108,16 @@
                                     @endphp
                                     @if($cell)
                                         @php
-                                            $unavailable = in_array($cell['tone'], ['blocked', 'full']);
-                                            $state = $cell['tone'] === 'blocked' ? 'blocked' : ($cell['tone'] === 'full' ? 'full' : 'available');
+                                            $unavailable = !in_array($cell['tone'], ['empty', 'occupied']);
+                                            $state = $unavailable ? ($cell['tone'] === 'full' ? 'full' : 'blocked') : 'available';
                                             $capacity = $cell['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.max(0, $cell['capacity'] - $cell['count']).' slot cage';
                                             if ($kind === 'rack') $capacity .= ' · Batas beban '.number_format((float) $cell['max_weight_kg'], 0, ',', '.').' kg';
-                                            $status = $state === 'blocked' ? 'Diblokir' : ($state === 'full' ? 'Penuh' : 'Tersedia, '.$capacity);
+                                            $status = match ($cell['tone']) {
+                                                'incompatible' => 'Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari',
+                                                'blocked' => 'Diblokir',
+                                                'full' => 'Penuh',
+                                                default => 'Tersedia, '.$capacity,
+                                            };
                                         @endphp
                                         <td wire:key="inbound-grid-cell-{{ $cell['id'] }}">
                                             <button type="button" class="wms-intake-cell" wire:click="chooseLocation({{ $cell['id'] }})" wire:loading.attr="disabled" @disabled($unavailable) aria-pressed="{{ ($selected['id'] ?? null) === $cell['id'] ? 'true' : 'false' }}" aria-label="{{ $cell['code'] }}, {{ $status }}" title="{{ $cell['code'] }} · {{ $status }}" data-location-id="{{ $cell['id'] }}" data-location-code="{{ $cell['code'] }}" data-state="{{ $state }}">{{ $kind === 'legacy' ? str_pad((string) $cell['row'], 2, '0', STR_PAD_LEFT).'-'.str_pad((string) $cell['column'], 2, '0', STR_PAD_LEFT) : $cell['code'] }}</button>
@@ -135,7 +140,7 @@
         @error('data.planned_location_id')<p class="wms-intake-error" role="alert">{{ $message }}</p>@enderror
         @if($rooms->isNotEmpty())
             <div class="wms-intake-location-legend" aria-label="Keterangan status petak">
-                <span><i aria-hidden="true"></i>Tersedia</span><span><i data-state="selected" aria-hidden="true"></i>Dipilih</span><span><i data-state="full" aria-hidden="true"></i>Penuh</span><span><i data-state="blocked" aria-hidden="true"></i>Diblokir</span>
+                <span><i aria-hidden="true"></i>Tersedia</span><span><i data-state="selected" aria-hidden="true"></i>Dipilih</span><span><i data-state="full" aria-hidden="true"></i>Penuh</span><span><i data-state="blocked" aria-hidden="true"></i>Diblokir atau lajur tidak sesuai</span>
             </div>
         @endif
     </div>

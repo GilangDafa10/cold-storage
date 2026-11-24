@@ -72,7 +72,8 @@ class AdminDockService
             if ($destination) {
                 app(FloorLaneService::class)->lockLocations([$destination->id]);
                 // A different customer may have reserved an empty slot while we waited for its lock.
-                if (app(LocationSuggestionService::class)->suggest($cage->fresh())?->id !== $destination->id) {
+                if (! app(FloorLaneService::class)->acceptsLaneContents($destination, $cage)
+                    || app(LocationSuggestionService::class)->suggest($cage->fresh())?->id !== $destination->id) {
                     $destination = null;
                 }
             }

@@ -98,7 +98,6 @@ class InboundIntakeService
             }
             $destination = app(FloorLaneService::class)->lockLocations([(int) $data['planned_location_id']])->get((int) $data['planned_location_id']);
             abort_unless($destination, 404);
-            app(FloorLaneService::class)->assertDestination($destination, new Cage(['customer_id' => $customerId, 'product_id' => $data['product_id']]), 'planned_location_id');
             if ($destination->kolom === null || ! $destination->canReceive()) {
                 throw ValidationException::withMessages(['planned_location_id' => 'Lokasi tujuan penuh, diblokir, atau belum dipetakan. Pilih tujuan lain.']);
             }
@@ -106,6 +105,7 @@ class InboundIntakeService
                 throw ValidationException::withMessages(['planned_location_id' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
             }
             $cage = app(CreateInboundCage::class)->handle($order, $data);
+            app(FloorLaneService::class)->assertDestination($destination, $cage, 'planned_location_id');
             $destination->assertCageWeight($cage, 'planned_location_id');
             $cage->update([
                 'planned_location_id' => $destination->id, 'planned_location_code' => $destination->kode,

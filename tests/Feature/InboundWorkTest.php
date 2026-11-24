@@ -216,6 +216,48 @@ class InboundWorkTest extends TestCase
         $this->assertDatabaseCount('cages', 0);
     }
 
+    public function test_lane_picker_accepts_seven_days_and_disables_both_cells_at_eight_days(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 4]);
+        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 4]);
+        $alternative = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 2, 'depth' => 1, 'kapasitas' => 4]);
+        $this->freezeTime();
+        app(InboundIntakeService::class)->store(null, $this->data(extra: ['planned_location_id' => $rear->id]), $this->supervisor, (string) Str::uuid());
+        $this->travel(7)->days();
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0002'))
+            ->call('chooseLocation', $front->id)->assertHasNoFormErrors()->assertSet('data.planned_location_id', $front->id)
+            ->assertSeeHtml('aria-label="1-A01, Tersedia, Sisa 4 slot cage"');
+
+        $this->travel(1)->day();
+        $page->call('suggestDestination')->assertSet('data.planned_location_id', $alternative->id);
+        foreach ([$front, $rear] as $cell) {
+            $this->assertSame('incompatible', collect($page->instance()->locationData)->firstWhere('id', $cell->id)['tone']);
+            $page->assertSeeHtml('aria-label="'.$cell->kode.', Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari"')
+                ->call('chooseLocation', $cell->id)->assertHasErrors(['data.planned_location_id'])
+                ->assertSet('data.planned_location_id', $alternative->id);
+        }
+    }
+
+    public function test_save_rolls_back_intake_after_an_incompatible_cage_moves_to_the_selected_lane(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 4]);
+        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 4]);
+        $this->freezeTime();
+        $original = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
+        $floors = app(FloorLocationService::class);
+        $stored = $floors->place($original->id, $this->destination->id, $this->supervisor);
+        $this->travel(8)->days();
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0002'))
+            ->call('chooseLocation', $front->id)->assertHasNoFormErrors()->assertSet('data.planned_location_id', $front->id);
+        $floors->move($stored, $rear, $this->supervisor, 'Pemindahan cage lama');
+
+        $page->call('save')->assertHasErrors(['data.planned_location_id'])->assertSet('orderId', null);
+        $this->assertDatabaseCount('inbound_orders', 1);
+        $this->assertDatabaseCount('cages', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertSame($rear->id, $original->fresh()->location_id);
+    }
+
     public function test_new_back_position_is_rejected_when_front_is_occupied(): void
     {
         $front = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'kapasitas' => 2]);

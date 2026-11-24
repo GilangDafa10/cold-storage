@@ -181,10 +181,13 @@ class LocationSuggestionService
      */
     public function availableLocations(?string $kamar = null, ?int $exceptCageId = null)
     {
+        $cage = $exceptCageId ? Cage::find($exceptCageId) : null;
+
         return Location::forReceiving()
             ->where('status', '!=', 'blocked')
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->hasRoom($exceptCageId)->accessibleFromAisle()
+            ->when($cage, fn ($query) => app(FloorLaneService::class)->compatibleQuery($query, $cage))
             ->when(filled($kamar), fn (Builder $q) => $q->where('chamber', $kamar))
             ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
             ->withCount(['pendingInboundCages as inbound_reservations_count' => fn ($q) => $q->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))])
