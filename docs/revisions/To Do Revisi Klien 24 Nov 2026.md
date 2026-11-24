@@ -8,9 +8,9 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 
 ## Progres revisi
 
-`░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **0% selesai (0 dari 17 poin)**
+`██░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **5,9% selesai (1 dari 17 poin)**
 
-10 terbuka · 4 perlu diperiksa · 1 menunggu deploy · 1 menunggu keputusan printer · 1 menunggu uji cetak
+10 terbuka · 4 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
 
 ## Arti status
 
@@ -25,7 +25,7 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 | No. | Temuan | Target revisi | Status | Hasil uji |
 | ---: | --- | --- | --- | ---: |
 | 1 | **Tinggi tumpukan maksimal.** Ryan melaporkan kapasitas petak masih bercampur antara 10 dan 3. | Tambahkan pengaturan **Tinggi tumpukan maksimal** dengan nilai awal 8. Kapasitas setiap petak mengikuti nilai pengaturan ini. | 🟡 | — |
-| 2 | **Isi satu lajur.** Ryan memberi contoh petak A01 dan A02 sebagai satu lajur. | Satu lajur hanya boleh berisi barang dari satu pelanggan, satu SKU, dan satu kelompok FIFO. Selisih tanggal masuk paling awal dan paling akhir dalam kelompok maksimal 7 hari. | ⏳ Menunggu deploy | QA lulus. Chrome menerima tepat 7 hari dan menolak 8 hari. PostgreSQL dan MySQL masing-masing lulus 26/26 tes lajur. [Laporan dan screenshot](../../reports/2026-11-24-poin-2-lajur/laporan.md) |
+| 2 | **Isi satu lajur.** Ryan memberi contoh petak A01 dan A02 sebagai satu lajur. | Satu lajur hanya boleh berisi barang dari satu pelanggan, satu SKU, dan satu kelompok FIFO. Selisih tanggal masuk paling awal dan paling akhir dalam kelompok maksimal 7 hari. | ✅ | **Lulus setelah deploy.** Server menerima selisih 7 hari dan menolak 8 hari, pelanggan berbeda, serta SKU berbeda. Chrome lulus 2/2 pada pasangan petak dengan data QA. [Laporan dan screenshot](../../reports/2026-11-24-poin-2-lajur/laporan.md) |
 | 3 | **Urutan pengisian dan pengambilan lajur.** | Saat peletakan, isi petak belakang lebih dulu. Saat pengambilan, ambil dari petak depan lebih dulu. | 🟡 | — |
 | 4 | **Kiriman SKU yang sama di luar kelompok FIFO.** Barang baru dapat menutup akses ke barang lama. | Arahkan kiriman ke lajur baru jika tanggal masuknya membuat rentang tanggal di lajur lama melebihi 7 hari. | 🟡 | — |
 | 5 | **Pengaman FIFO untuk cage yang lama tertimbun.** | Periksa apakah batas umur tertimbun tersedia di Pengaturan dengan nilai awal 30 hari. Setelah batas terlampaui, cage tertua wajib diambil meskipun tumpukan harus dibongkar. | 🔍 | — |

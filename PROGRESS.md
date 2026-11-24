@@ -3,7 +3,7 @@
 ## Poin 2 · Isi satu lajur — 24 November 2026
 
 - Penerimaan, peletakan, pengembalian, dan pindah lokasi memeriksa pelanggan, SKU, serta rentang tanggal masuk semua cage fisik dan reservasi satu lajur. Batas 7 hari inklusif. Lajur lama yang sudah bercampur dapat dikosongkan tanpa memindahkan stok otomatis.
-- QA lulus pada SQLite, PostgreSQL 16, MySQL 8 dan Chrome. Versi aplikasi `9522500` menunggu deploy. [Laporan dan screenshot](reports/2026-11-24-poin-2-lajur/laporan.md)
+- Batch poin 2 aktif pada rilis `17d53d8`. PostgreSQL produksi memverifikasi batas 7/8 hari serta penolakan pelanggan dan SKU berbeda dalam transaksi baca-saja. Chrome pascadeploy lulus 2/2 skenario pada data QA terpisah. [Laporan dan screenshot](reports/2026-11-24-poin-2-lajur/laporan.md)
 
 ## Feedback Ryan — 24 November 2026
 
