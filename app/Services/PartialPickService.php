@@ -97,7 +97,7 @@ class PartialPickService
                 throw new \RuntimeException('stock-not-pickable');
             }
             $cage->loadMissing('location');
-            if ($cage->location?->kolom !== null) {
+            if ($cage->location?->kolom !== null || ($freshPick->fifo_buried_required && $cage->location_id)) {
                 $access = app(StackAccessibilityService::class);
                 if (! $access->isAccessible($cage, $access->buildStacks(collect([$cage])))) {
                     throw new \RuntimeException('stock-inaccessible');

@@ -308,8 +308,11 @@ class ZonedForkliftTest extends TestCase
         $this->assertNotNull($receipt['gateout_at']);
     }
 
-    public function test_room_can_prepare_an_allocated_blocker_before_the_required_cage_on_the_same_order(): void
+    #[\PHPUnit\Framework\Attributes\TestWith([1])]
+    #[\PHPUnit\Framework\Attributes\TestWith([null])]
+    public function test_room_can_prepare_an_allocated_blocker_before_the_required_cage_on_the_same_order(?int $column): void
     {
+        $this->location->update(['kolom' => $column]);
         $this->cage->update(['tgl_masuk' => today()->subDays(32), 'placed_at' => now()->subDays(32)]);
         $asset = CageAsset::create(['kode' => 'Z-1002', 'barcode' => 'Z-1002', 'pallet_type_id' => $this->cage->pallet_type_id]);
         $top = $this->cage->replicate()->fill([

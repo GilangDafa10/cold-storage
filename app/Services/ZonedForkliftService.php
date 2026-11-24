@@ -42,7 +42,7 @@ class ZonedForkliftService
             if (Pick::where('cage_id', $cage->id)->whereKeyNot($pick->id)->whereNull('gateout_at')->whereNotNull('pda_device_id')->exists()) {
                 $block ??= 'Cage sedang dikunci tugas lain. Selesaikan dengan operator pemegang tugas.';
             }
-            $block ??= app(StockEligibilityService::class)->pickBlockReason($cage);
+            $block ??= app(StockEligibilityService::class)->pickBlockReason($cage, (bool) $pick->fifo_buried_required);
             if ($source = $cage->location) {
                 $above = $source->occupyingCages()->where('stack_position', '>', $cage->stack_position)
                     ->with(['cageAsset', 'product'])->orderByDesc('stack_position')->get();

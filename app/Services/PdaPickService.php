@@ -84,7 +84,7 @@ class PdaPickService
             'estimated_kg' => ! $pick->isWeightOnly() && $pick->net_kg_rencana !== null ? (float) $pick->net_kg_rencana : null,
             'remaining' => $pick->isWeightOnly() ? (float) $pick->cage->net_kg : (int) $pick->cage->jumlah_dus_sisa, 'net' => (float) $pick->cage->net_kg,
             'tare' => (float) $pick->cage->tare_kg, 'expiry' => $pick->cage->expiry_date?->toDateString(),
-            'block_reason' => $issuePending ? 'Kendala menunggu penanganan Admin.' : app(StockEligibilityService::class)->pickBlockReason($pick->cage),
+            'block_reason' => $issuePending ? 'Kendala menunggu penanganan Admin.' : app(StockEligibilityService::class)->pickBlockReason($pick->cage, (bool) $pick->fifo_buried_required),
             'issue_pending' => (bool) $issuePending,
             'claimed' => $pick->pda_device_id !== null, 'own' => $own,
             'claimed_by_name' => $pick->pda_device_id !== null ? ($pick->pdaUser?->name ?? 'Operator tidak tersedia') : null,
@@ -146,7 +146,7 @@ class PdaPickService
             if ($fresh->issues()->whereNull('resolved_at')->exists()) {
                 $this->reject('Kendala menunggu penanganan Admin.');
             }
-            if (! $forReport && ($reason = app(StockEligibilityService::class)->pickBlockReason($fresh->cage))) {
+            if (! $forReport && ($reason = app(StockEligibilityService::class)->pickBlockReason($fresh->cage, (bool) $fresh->fifo_buried_required))) {
                 $this->reject($reason);
             }
             if (! $fresh->pda_device_id) {
