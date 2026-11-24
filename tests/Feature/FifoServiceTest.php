@@ -35,6 +35,8 @@ class FifoServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // These fixtures exercise normal FIFO with stacks placed in October 2026.
+        $this->travelTo(now()->setDate(2026, 10, 20)->startOfDay());
 
         $this->customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $this->product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU1', 'deskripsi' => 'Produk Uji', 'uom' => 'dus', 'berat_per_dus' => 20]);

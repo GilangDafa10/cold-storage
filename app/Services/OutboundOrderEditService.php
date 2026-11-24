@@ -117,7 +117,8 @@ class OutboundOrderEditService
             }
 
             if ($fresh->dock_finalization && ($changed || $picks->isEmpty())) {
-                app(OutboundDispatchService::class)->allocate($fresh);
+                $requiredCages = $picks->whereNull('picked_at')->where('fifo_buried_required', true)->pluck('fifo_buried_required', 'cage_id')->all();
+                app(OutboundDispatchService::class)->allocate($fresh, $requiredCages);
                 $regenerate = false;
             }
 

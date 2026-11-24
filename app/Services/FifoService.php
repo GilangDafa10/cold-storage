@@ -61,7 +61,7 @@ class FifoService
         return round($unit === 'ton' ? $quantity / 1000 : $quantity, 2);
     }
 
-    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null, string $unit = 'dus', bool $includeCartons = false, bool $allowBlocked = false): array
+    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null, string $unit = 'dus', bool $includeCartons = false, bool $allowBlocked = false, array $requiredCages = []): array
     {
         if (! in_array($unit, ['dus', 'kg'], true)) {
             throw new \InvalidArgumentException('Satuan alokasi tidak valid.');
@@ -148,6 +148,7 @@ class FifoService
 
         $stacks = $accessibility->buildStacks($candidates);
         $overdue = $accessibility->overdueBurials($stacks, $onDate, Setting::maxBuriedDays());
+        $requiredCages += $overdue;
         // A planned front pick is not an empty entrance: rear cells remain blocked
         // until their front cages have physically left, including within one order.
         $sideAccessibleIds = $candidates->filter(fn (Cage $cage) => $accessibility->isSideAccessible($cage, $stacks))->keyBy('id');
@@ -157,7 +158,7 @@ class FifoService
         $removedAtLocation = [];
 
         $groups = $candidates->groupBy(fn (Cage $cage) => $groupMetadata[$cage->id]['key'])
-            ->flatMap(fn (Collection $group) => $this->guardedBatches($group, $overdue));
+            ->flatMap(fn (Collection $group) => $this->guardedBatches($group, $requiredCages));
 
         foreach ($groups as $groupCages) {
             $remaining = $groupCages->keyBy('id');
@@ -167,7 +168,7 @@ class FifoService
                 $accessible = $remaining->filter(fn (Cage $cage) => $sideAccessibleIds->has($cage->id) && $accessibility->isAccessible($cage, $stacks));
 
                 if ($accessible->isEmpty()) {
-                    if (! $allowBlocked && ! isset($overdue[$remaining->first()->id])) {
+                    if (! $allowBlocked && ! isset($requiredCages[$remaining->first()->id])) {
                         break;
                     }
                     // Vertical unstacking does not make a blocked aisle or offline claim accessible.
@@ -184,14 +185,12 @@ class FifoService
                 /** @var Cage $next */
                 $next = $accessibility->sortAccessible($accessible)->first();
                 $ordered->push($next);
-                $reasons[$next->id] = isset($overdue[$next->id])
-                    ? "Pengaman FIFO: cage tertimbun {$overdue[$next->id]} hari. Dahulukan cage ini dan bongkar penghalangnya."
-                    : ($needsUnstack
-                    ? 'Kelompok tertua; seluruh sisa cage terhalang. Perlu bongkar tumpukan di lokasi '.$next->location->kode.' sebagai pilihan terakhir.'
-                    : $accessibility->selectionReason(
-                        $next,
-                        ($removedAtLocation[$next->location_id] ?? 0) > 0,
-                    ));
+                $reasons[$next->id] = match (true) {
+                    isset($overdue[$next->id]) => "Pengaman FIFO: cage tertimbun {$overdue[$next->id]} hari. Dahulukan cage ini dan bongkar penghalangnya.",
+                    isset($requiredCages[$next->id]) => 'Pengaman FIFO: cage tertua tetap wajib diambil untuk order ini.',
+                    $needsUnstack => 'Kelompok tertua; seluruh sisa cage terhalang. Perlu bongkar tumpukan di lokasi '.$next->location->kode.' sebagai pilihan terakhir.',
+                    default => $accessibility->selectionReason($next, ($removedAtLocation[$next->location_id] ?? 0) > 0),
+                };
 
                 // Alokasi hanya stok bebas. Bagian yang dijanjikan ke pick
                 // lain masih berada di cage dan tetap menghalangi bawahnya.
@@ -225,26 +224,26 @@ class FifoService
             'blocked' => $blocked,
             'diagnostics' => $diagnostics,
             'snapshots' => collect($groupMetadata)->map(fn (array $metadata, int $id) => $grouping->snapshotFromMetadata($metadata)
-                + ['fifo_buried_required' => isset($overdue[$id])])->all(),
+                + ['fifo_buried_required' => isset($requiredCages[$id])])->all(),
         ];
     }
 
     /** Within an existing FIFO/FEFO group, exhaust older arrival dates before a guarded pick. */
-    private function guardedBatches(Collection $group, array $overdue): array
+    private function guardedBatches(Collection $group, array $requiredCages): array
     {
-        $lastRequiredDate = $group->filter(fn (Cage $cage) => isset($overdue[$cage->id]))->max('tgl_masuk');
+        $lastRequiredDate = $group->filter(fn (Cage $cage) => isset($requiredCages[$cage->id]))->max('tgl_masuk');
         if (! $lastRequiredDate) {
             return [$group];
         }
 
-        return $group->groupBy(function (Cage $cage) use ($overdue, $lastRequiredDate) {
+        return $group->groupBy(function (Cage $cage) use ($requiredCages, $lastRequiredDate) {
             if (! $cage->tgl_masuk || $cage->tgl_masuk->gt($lastRequiredDate)) {
                 return 'later';
             }
             // A protected cage gets its own turn, even when a cage above arrived the same day.
             $date = $cage->tgl_masuk->toDateString();
 
-            return isset($overdue[$cage->id])
+            return isset($requiredCages[$cage->id])
                 ? $date.'-0-'.str_pad((string) $cage->id, 20, '0', STR_PAD_LEFT)
                 : $date.'-1';
         })->sortKeys()->values()->all();
@@ -311,18 +310,19 @@ class FifoService
      *
      * @return array{lines: array<int, array{outbound_line_id: int, product_code: string, target_dus: int, allocated_dus: int, shortage_dus: int, fifo_warning: ?string, diagnostics: array<string, int>}>}
      */
-    public function generatePickList(OutboundOrder $order): array
+    public function generatePickList(OutboundOrder $order, array $requiredCages = []): array
     {
         $context = OutboundOrder::query()->findOrFail($order->id, ['id', 'customer_id']);
 
-        return app(StockReservationService::class)->run($context->customer_id, function () use ($context) {
+        return app(StockReservationService::class)->run($context->customer_id, function () use ($context, $requiredCages) {
             $freshOrder = OutboundOrder::query()->lockForUpdate()->findOrFail($context->id);
             if ($freshOrder->customer_id !== $context->customer_id) {
                 throw new \RuntimeException('stock-context-changed');
             }
 
             $lines = $freshOrder->lines()->with('product')->orderBy('id')->lockForUpdate()->get();
-            $freshOrder->picks()->orderBy('id')->lockForUpdate()->get();
+            $picks = $freshOrder->picks()->orderBy('id')->lockForUpdate()->get();
+            $requiredCages += $picks->whereNull('picked_at')->where('fifo_buried_required', true)->pluck('fifo_buried_required', 'cage_id')->all();
             if ($freshOrder->picks()->whereNotNull('room_prepared_at')->whereNull('gateout_at')->exists()) {
                 throw ValidationException::withMessages(['outboundOrderId' => 'Cage sudah disiapkan dari kamar. Selesaikan pemuatan sebelum mengubah alokasi.']);
             }
@@ -340,7 +340,7 @@ class FifoService
             $onDate = today()->toDateString();
             foreach ($lines as $line) {
                 $line->setRelation('outboundOrder', $freshOrder);
-                $summary[] = $this->generateForLine($line, $onDate);
+                $summary[] = $this->generateForLine($line, $onDate, $requiredCages);
             }
 
             if ($freshOrder->status === 'draft') {
@@ -354,7 +354,7 @@ class FifoService
     /**
      * @return array{outbound_line_id: int, product_code: string, target_dus: int, allocated_dus: int, shortage_dus: int, fifo_warning: ?string, diagnostics: array<string, int>}
      */
-    protected function generateForLine(OutboundLine $line, ?string $onDate = null): array
+    protected function generateForLine(OutboundLine $line, ?string $onDate = null, array $requiredCages = []): array
     {
         if (! in_array($line->uom, ['dus', 'kg', 'ton'], true) || ! is_finite((float) $line->qty_diminta) || (float) $line->qty_diminta <= 0) {
             throw ValidationException::withMessages(['outboundOrderId' => 'Jumlah permintaan harus positif dengan satuan dus, kg, atau ton.']);
@@ -362,7 +362,7 @@ class FifoService
         $line->update(['fifo_warning' => null]);
 
         if ($line->outboundOrder->dock_finalization && in_array($line->uom, ['kg', 'ton'], true)) {
-            return $this->generateWeightForLine($line, $onDate, includeCartons: true);
+            return $this->generateWeightForLine($line, $onDate, includeCartons: true, requiredCages: $requiredCages);
         }
 
         $active = Cage::where('customer_id', $line->outboundOrder->customer_id)->where('product_id', $line->product_id)
@@ -379,7 +379,7 @@ class FifoService
                 throw ValidationException::withMessages(['outboundOrderId' => 'SKU ini memiliki stok berdus dan tanpa dus. Pisahkan cara pencatatan stok sebelum alokasi kg agar urutan FIFO tidak dilewati.']);
             }
 
-            return $this->generateWeightForLine($line, $onDate);
+            return $this->generateWeightForLine($line, $onDate, requiredCages: $requiredCages);
         }
 
         $product = $line->product;
@@ -389,7 +389,7 @@ class FifoService
         $remaining = max(0, $targetDus - $alreadyPicked);
         $allocated = $alreadyPicked;
 
-        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $product->id, lock: true, onDate: $onDate, allowBlocked: (bool) $line->outboundOrder->zoned_workflow);
+        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $product->id, lock: true, onDate: $onDate, allowBlocked: (bool) $line->outboundOrder->zoned_workflow, requiredCages: $requiredCages);
 
         foreach ($plan['cages'] as $cage) {
             if ($remaining <= 0) {
@@ -432,13 +432,13 @@ class FifoService
         ];
     }
 
-    protected function generateWeightForLine(OutboundLine $line, ?string $onDate, bool $includeCartons = false): array
+    protected function generateWeightForLine(OutboundLine $line, ?string $onDate, bool $includeCartons = false, array $requiredCages = []): array
     {
         $target = round((float) $line->qty_diminta * ($line->uom === 'ton' ? 1000 : 1), 2);
         $alreadyPicked = round((float) $line->picks()->whereNotNull('picked_at')->lockForUpdate()->get()->sum('net_kg_keluar'), 2);
         $remaining = round(max(0, $target - $alreadyPicked), 2);
         $allocated = $alreadyPicked;
-        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $line->product_id, lock: true, onDate: $onDate, unit: 'kg', includeCartons: $includeCartons, allowBlocked: (bool) $line->outboundOrder->zoned_workflow);
+        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $line->product_id, lock: true, onDate: $onDate, unit: 'kg', includeCartons: $includeCartons, allowBlocked: (bool) $line->outboundOrder->zoned_workflow, requiredCages: $requiredCages);
         foreach ($plan['cages'] as $cage) {
             if ($remaining <= 0) {
                 break;

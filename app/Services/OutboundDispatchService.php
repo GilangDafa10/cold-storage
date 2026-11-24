@@ -90,9 +90,9 @@ class OutboundDispatchService
     }
 
     /** Caller holds the customer transaction; shortages roll back all allocations. */
-    public function allocate(OutboundOrder $order): void
+    public function allocate(OutboundOrder $order, array $requiredCages = []): void
     {
-        $summary = app(FifoService::class)->generatePickList($order);
+        $summary = app(FifoService::class)->generatePickList($order, $requiredCages);
         $errors = [];
         foreach ($summary['lines'] as $line) {
             $kg = ($line['allocation_uom'] ?? null) === 'kg';
