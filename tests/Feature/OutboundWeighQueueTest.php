@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\OutboundWork;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -109,7 +110,8 @@ class OutboundWeighQueueTest extends TestCase
         $page->mountAction('weighWaiting', ['pick' => $weight->id])->assertActionMounted('weighWaiting')
             ->assertActionDataSet(['barcode' => 'K-ANTRE', 'cartons' => 22.5])
             ->setActionData(['gross_remaining' => 97.5])->callMountedAction()->assertHasNoActionErrors()
-            ->assertSet('lastLabel.code', 'K-ANTRE')->assertSee('P-ANTRE');
+            ->assertSet('lastLabel.code', 'K-ANTRE')->assertActionMounted('loadWeighed')
+            ->assertSee('Barang sudah naik truk')->assertSee('Nanti')->unmountAction()->assertSee('P-ANTRE');
         $this->assertNotNull($weight->fresh()->admin_weighed_at);
         $this->assertNull($cartons->fresh()->picked_at);
         $this->assertSame('77.50', $weight->cage->fresh()->net_kg);
@@ -123,6 +125,61 @@ class OutboundWeighQueueTest extends TestCase
         $this->assertNull($cartons->fresh()->gateout_at);
         $this->assertNull($weight->fresh()->gateout_at);
         $this->assertSame(2, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_load_button_confirms_only_the_weighed_order_and_a_retried_weigh_submit_cannot_load_it(): void
+    {
+        $target = $this->preparedPick('P-TRUK');
+        $other = $this->preparedPick('P-LAIN');
+        app(AdminDockService::class)->weigh($other, 4, 80, 'P-LAIN', null, $this->admin);
+        $page = Livewire::withQueryParams(['order' => $other->outbound_id])->test(OutboundWork::class)
+            ->set('data.tujuan', 'Perubahan belum disimpan')
+            ->mountAction('weighWaiting', ['pick' => $target->id])->assertDontSee('Dus sudah naik truk')
+            ->setActionData(['gross_remaining' => 80])->callMountedAction()->assertHasNoActionErrors()
+            ->assertActionMounted('loadWeighed')->assertSee($target->outboundOrder->no)
+            ->assertDispatched('outbound-label-requested');
+
+        $dom = new DOMDocument;
+        $dom->loadHTML($page->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($dom);
+        $dialog = '//*[@data-fi-modal-id="'.$page->instance()->getId().'-action"]';
+        $buttons = $xpath->query($dialog.'//button[normalize-space(.)="Dus sudah naik truk"]');
+        $this->assertCount(1, $buttons);
+        $this->assertMatchesRegularExpression('/callMountedAction\(.*loaded/', $buttons->item(0)->getAttribute('wire:click'));
+        $this->assertCount(0, $xpath->query($dialog.'//input[not(@type="hidden")]'));
+        $this->assertNull($target->fresh()->gateout_at);
+
+        $page->call('callMountedAction')->assertActionMounted('loadWeighed')->assertNotDispatched('outbound-label-requested');
+        $this->assertNull($target->fresh()->gateout_at);
+
+        $page->call('callMountedAction', ['loaded' => true, 'pick' => $other->id, 'identifier' => $other->outboundOrder->no])
+            ->assertActionNotMounted('loadWeighed')->assertNotDispatched('outbound-label-requested')
+            ->assertSet('orderId', $other->outbound_id)->assertSet('data.tujuan', 'Perubahan belum disimpan');
+        $page->call('callMountedAction', ['loaded' => true]);
+        $this->assertSame($this->admin->id, $target->fresh()->gateout_by);
+        $this->assertSame('selesai', $target->outboundOrder->fresh()->status);
+        $this->assertNull($other->fresh()->gateout_at);
+        $this->assertSame('proses', $other->outboundOrder->fresh()->status);
+        $this->assertSame(6, $target->cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame(2, $target->cage->fresh()->label_revision);
+        $this->assertSame(1, StockMovement::where('cage_id', $target->cage_id)->where('tipe', 'OUT')->count());
+        $this->assertSame(1, ActivityLog::where('aksi', 'outbound.muat_admin')->where('record_id', $target->id)->count());
+    }
+
+    public function test_loading_recorded_by_another_admin_while_the_weighing_result_is_open_is_preserved(): void
+    {
+        $pick = $this->preparedPick('P-SUDAH');
+        $page = Livewire::test(OutboundWork::class)->mountAction('weighWaiting', ['pick' => $pick->id])
+            ->setActionData(['gross_remaining' => 80])->callMountedAction()->assertActionMounted('loadWeighed');
+        $colleague = User::factory()->admin()->create();
+        $this->actingAs($colleague);
+        $exited = app(AdminDockService::class)->load($pick, $pick->outboundOrder->no, $colleague);
+        $this->actingAs($this->admin);
+        $page->call('callMountedAction', ['loaded' => true])->assertNotDispatched('outbound-label-requested');
+        $this->assertSame($colleague->id, $pick->fresh()->gateout_by);
+        $this->assertEquals($exited->gateout_at, $pick->fresh()->gateout_at);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+        $this->assertSame(1, ActivityLog::where('aksi', 'outbound.muat_admin')->where('record_id', $pick->id)->count());
     }
 
     public function test_stale_queue_click_and_open_modal_cannot_repeat_a_completed_weighing(): void

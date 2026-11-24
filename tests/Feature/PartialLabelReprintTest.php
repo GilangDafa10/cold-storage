@@ -98,9 +98,10 @@ class PartialLabelReprintTest extends TestCase
             ->call('mountAction', 'weighPartial', ['pick' => $pick->id])
             ->set('mountedActionsData.1.barcode', $receipt)->set('mountedActionsData.1.cartons', 8)
             ->set('mountedActionsData.1.gross_remaining', 340)->call('callMountedAction')
-            ->assertSet('mountedActions', ['editDataOrder'])->assertSet('showOrderTasks', true)
+            ->assertSet('mountedActions', ['editDataOrder', 'loadWeighed'])->assertSee('Dus sudah naik truk')->assertSee('Nanti')
             ->assertSet('mountedActionsData.0.tujuan', 'Tujuan belum disimpan')
             ->assertDispatched('outbound-label-requested', url: route('inbound-cages.label', ['cage' => $this->cage, 'revision' => 2]))
+            ->unmountAction()->assertSet('mountedActions', ['editDataOrder'])->assertSet('showOrderTasks', true)
             ->assertSee('Cetak ulang label')->assertSee('Unduh label')->assertNoRedirect();
         $this->assertSame('320.00', $this->cage->fresh()->net_kg);
         $this->assertSame(32, $this->cage->fresh()->jumlah_dus_sisa);
@@ -146,7 +147,8 @@ class PartialLabelReprintTest extends TestCase
         Livewire::withQueryParams(['order' => $pick->outbound_id])->test(OutboundWork::class)
             ->mountAction('weighPartial', ['pick' => $pick->id])
             ->setActionData(['barcode' => 'WRONG', 'cartons' => 8, 'gross_remaining' => 340])
-            ->callMountedAction()->assertHasActionErrors(['barcode'])->assertNotDispatched('outbound-label-requested');
+            ->callMountedAction()->assertHasActionErrors(['barcode'])->assertNotDispatched('outbound-label-requested')
+            ->assertActionMounted('weighPartial')->assertDontSee('Dus sudah naik truk');
         $this->assertSame(1, $this->cage->fresh()->label_revision);
         $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
     }
@@ -254,5 +256,4 @@ class PartialLabelReprintTest extends TestCase
         $this->weigh($pick, 36, 62);
         $this->assertSame('42.00', $this->cage->fresh()->net_kg);
     }
-
 }

@@ -15,8 +15,8 @@ use App\Models\Location;
 use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
-use App\Models\Setting;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\AdminDockService;
@@ -187,7 +187,8 @@ class AdminRevisionTest extends TestCase
         $page = Livewire::withQueryParams(['order' => $order->id])->test(OutboundWork::class);
         $page->mountAction('weighPartial', ['pick' => $pick->id])->assertSee('Rentang: lebih dari 20.00 kg');
         $page->setActionData(['barcode' => $cage->barcode, 'cartons' => 8, 'gross_remaining' => 340])
-            ->callMountedAction()->assertHasNoActionErrors();
+            ->callMountedAction()->assertHasNoActionErrors()->assertActionMounted('loadWeighed')->unmountAction();
+        $this->assertNull($pick->fresh()->gateout_at);
         $page->mountAction('confirmLoading', ['pick' => $pick->id])->assertActionDataSet(['identifier' => $order->no])
             ->setActionData(['identifier' => $cage->barcode])
             ->callMountedAction()->assertHasActionErrors(['identifier']);

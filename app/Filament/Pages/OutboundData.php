@@ -96,7 +96,7 @@ class OutboundData extends Page implements HasTable
             ->before(fn () => abort_if($this->showOrderTasks, 403))
             ->registerModalActions([
                 $this->handleIssueAction(), $this->weighPartialAction(),
-                $this->confirmLoadingAction(), $this->releasePdaAction(),
+                $this->loadWeighedAction(), $this->confirmLoadingAction(), $this->releasePdaAction(),
             ])
             ->extraModalFooterActions([
                 StaticAction::make('processOrder')->button()

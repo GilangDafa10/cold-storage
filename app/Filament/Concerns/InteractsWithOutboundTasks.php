@@ -18,9 +18,19 @@ use Filament\Notifications\Notification;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 
 trait InteractsWithOutboundTasks
 {
+    #[Locked]
+    public ?int $weighedPickId = null;
+
+    #[Computed]
+    public function weighedPick(): ?Pick
+    {
+        return $this->weighedPickId ? Pick::with(['cage', 'outboundOrder'])->whereNotNull('admin_weighed_at')->find($this->weighedPickId) : null;
+    }
+
     #[Computed]
     public function currentOrder(): ?OutboundOrder
     {
@@ -117,8 +127,40 @@ trait InteractsWithOutboundTasks
                 $this->lastLabel = ['code' => $cage->cage_id, 'receipt_number' => $cage->receipt_number,
                     'url' => route('inbound-cages.label', $cage), 'pdf_url' => route('inbound-cages.label', ['cage' => $cage, 'download' => 1])];
                 $this->dispatch('outbound-label-requested', url: route('inbound-cages.label', ['cage' => $cage, 'revision' => $cage->label_revision]), componentId: $this->getId());
-                Notification::make()->success()->title('Timbang tersimpan; sisa cage masuk antrean peletakan kembali')
-                    ->body('Label sisa disiapkan untuk dicetak. Barang keluar belum dikonfirmasi muat; gunakan nomor order saat dimuat.')->send();
+                $this->weighedPickId = $pick->id;
+                unset($this->weighedPick);
+                // Replace only the weighing step so an open order drawer keeps its draft.
+                $this->popMountedAction();
+                $this->mountAction('loadWeighed');
+            });
+    }
+
+    public function loadWeighedAction(): Action
+    {
+        return Action::make('loadWeighed')->modalHeading('Timbang tersimpan')->modalWidth('md')
+            ->authorize(fn (): bool => $this->weighedPick !== null)
+            ->modalDescription(function (): string {
+                $pick = $this->weighedPick;
+                $quantity = str_replace('.', ',', (string) $pick->actualQuantity());
+
+                return "Order {$pick->outboundOrder->no} · {$pick->cage->cage_id} · {$quantity} {$pick->quantityUnit()}. Konfirmasi setelah barang naik truk.";
+            })
+            ->modalSubmitAction(false)->modalCloseButton(false)->modalCancelActionLabel('Nanti')
+            ->extraModalFooterActions(fn (Action $action): array => [
+                $action->makeModalSubmitAction('loaded', ['loaded' => true])->color('primary')
+                    ->label($this->weighedPick->isWeightOnly() ? 'Barang sudah naik truk' : 'Dus sudah naik truk'),
+            ])
+            ->action(function (array $arguments, Action $action): void {
+                if (($arguments['loaded'] ?? false) !== true) {
+                    $action->halt();
+                }
+
+                $pick = $this->weighedPick;
+                $this->performAdminDock($action, fn () => app(AdminDockService::class)->load($pick, $pick->outboundOrder->no, auth()->user()));
+
+                $this->weighedPickId = null;
+                unset($this->weighedPick);
+                Notification::make()->success()->title('Pemuatan tercatat')->send();
             });
     }
 
@@ -144,7 +186,12 @@ trait InteractsWithOutboundTasks
         try {
             $result = $operation();
         } catch (ValidationException $error) {
-            $prefix = $this->getMountedActionForm()->getStatePath().'.';
+            $form = $this->getMountedActionForm();
+            if (! $form) {
+                Notification::make()->warning()->title($error->getMessage())->send();
+                $action->halt();
+            }
+            $prefix = $form->getStatePath().'.';
             throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(fn ($messages, $key) => [$prefix.$key => $messages])->all());
         } catch (\RuntimeException $error) {
             Notification::make()->danger()->title(match ($error->getMessage()) {
