@@ -8,9 +8,9 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 
 ## Progres revisi
 
-`████████████░░░░░░░░░░░░░░░░░░` **41,2% selesai (7 dari 17 poin)**
+`██████████████░░░░░░░░░░░░░░░░` **47,1% selesai (8 dari 17 poin)**
 
-7 terbuka · 1 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
+6 terbuka · 1 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
 
 ## Arti status
 
@@ -31,7 +31,7 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 | 5 | **Pengaman FIFO untuk cage yang lama tertimbun.** | Periksa apakah batas umur tertimbun tersedia di Pengaturan dengan nilai awal 30 hari. Setelah batas terlampaui, cage tertua wajib diambil meskipun tumpukan harus dibongkar. | ✅ | **30 hari** di Pengaturan. Tepat 30 hari urutan biasa berlaku. Pada 31 hari cage tertua dipilih dan PDA meminta bongkar. Simulasi baca-saja di produksi mengonfirmasi batas ini. [Laporan dan screenshot](../../reports/2026-11-24-poin-5-fifo/laporan.md) |
 | 6 | **Prioritas kedaluwarsa.** | Periksa apakah cage dengan tanggal kedaluwarsa paling dekat didahulukan saat tanggal kedaluwarsa diisi. | ✅ | Lima rencana pengambilan produksi mendahulukan tanggal terdekat. Pada uji Chrome, Admin dan PDA memilih P06003 yang kedaluwarsa 28 November. [Laporan dan screenshot](../../reports/2026-11-25-poin-6-kedaluwarsa/laporan.md) |
 | 7 | **Peringatan untuk Supervisor.** | Periksa apakah peringatan “cage tertimbun lama” muncul di Home Supervisor saat batas umur tertimbun terlampaui. | ✅ | Tepat 30 hari belum ada peringatan. Pada hari ke-31, Home Supervisor menampilkan cage, lokasi, dan lama tertimbun. Peringatan hilang setelah penghalang dipindahkan. [Laporan dan screenshot](../../reports/2026-11-24-poin-7-home-fifo/laporan.md) |
-| 8 | **Satuan outbound.** | Satuan keluar mengikuti satuan SKU dan terkunci. SKU yang masuk per dus juga keluar per dus. Pilihan kg hanya tersedia untuk SKU yang ditandai di master. | 🟡 | — |
+| 8 | **Satuan outbound.** | Satuan keluar mengikuti satuan SKU dan terkunci. SKU yang masuk per dus juga keluar per dus. Pilihan kg hanya tersedia untuk SKU yang ditandai di master. | ✅ | Satuan terkunci sesuai SKU. Chrome pascadeploy menyimpan satu order QA berisi **6,5 kg dan 3 dus**. Server menolak satuan yang berbeda dari master. [Hasil uji dan screenshot](../../reports/2026-11-25-poin-8-satuan-outbound/laporan.md) |
 | 9 | **Jumlah dus saat inbound.** | Wajibkan pengisian jumlah dus pada penerimaan SKU yang bersatuan dus. | 🟡 | — |
 | 10 | **QR nomor order di surat jalan.** Saat ambil sebagian, Forklift Dock masih harus mengetik nomor order untuk konfirmasi muat. | Cantumkan QR berisi nomor order pada surat jalan agar Forklift Dock dapat memindainya saat konfirmasi muat. | 🟡 | — |
 | 11 | **Nomor order di halaman Admin.** | Saat Admin membuka **Konfirmasi muat** dari halaman order, kolom nomor order otomatis terisi dengan nomor order tersebut. | 🟡 | — |
