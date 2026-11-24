@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 8 · Satuan outbound mengikuti SKU, 25 November 2026
+
+- Setelah deploy, Chrome menyimpan dua SKU pada satu order QA dengan satuan terkunci, 6,5 kg dan 3 dus. Server memeriksa ulang master saat menyimpan. Produksi memakai 36 SKU dus dan 2 SKU kg definitif. [Laporan dan screenshot](reports/2026-11-25-poin-8-satuan-outbound/laporan.md)
+
 ## Poin 7 · Peringatan cage tertimbun di Home Supervisor, 25 November 2026
 
 - Home Supervisor menampilkan kode cage, lokasi, dan lama tertimbun setelah batas dari Pengaturan terlampaui. Uji Chrome pascadeploy menunjukkan peringatan muncul pada hari ke-31 dan hilang setelah penghalang dipindahkan. [Laporan dan screenshot](reports/2026-11-24-poin-7-home-fifo/laporan.md)

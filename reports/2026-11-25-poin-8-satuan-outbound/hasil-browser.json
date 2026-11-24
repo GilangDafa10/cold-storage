@@ -1,0 +1,39 @@
+{
+  "rilis": "cbe968074d633f0a22e8dd75253925fbd514ec27",
+  "browser": "Google Chrome 153.0.8010.36",
+  "viewport": [
+    1366,
+    900
+  ],
+  "sumber_aplikasi": "Checkout rilis aktif /home/coldstorage",
+  "database": "SQLite privat dengan data uji",
+  "sebelum": "SKU UDANG-DUS dapat diubah manual ke kg, dan pratinjau menampilkan 2 kg.",
+  "sesudah": [
+    "SKU UDANG-DUS terisi dus dan terkunci.",
+    "Mengganti SKU utama menjadi CUMI-KG mengubah satuan menjadi kg dan menguncinya.",
+    "Menambah UDANG-DUS pada baris kedua mengunci satuan dus. Pratinjau menampilkan 6,5 kg dan 3 dus.",
+    "Simpan membuat satu order dan dua tugas alokasi sesuai kedua baris.",
+    "Master Data Produk menampilkan satuan kedua SKU."
+  ],
+  "order_qa": "OUT-261125-0001",
+  "baris": [
+    {
+      "sku": "CUMI-KG",
+      "satuan": "kg",
+      "jumlah": 6.5
+    },
+    {
+      "sku": "UDANG-DUS",
+      "satuan": "dus",
+      "jumlah": 3
+    }
+  ],
+  "jumlah_pick_qa": 2,
+  "galat_javascript": [],
+  "screenshot_pascarilis": [
+    "01-sku-dus.png",
+    "02-sku-kg.png",
+    "03-dua-satuan.png",
+    "04-master-produk.png"
+  ]
+}
