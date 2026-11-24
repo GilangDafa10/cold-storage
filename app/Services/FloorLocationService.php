@@ -28,23 +28,24 @@ class FloorLocationService
         $accessible = $lanes->accessibleQuery($query())->pluck('id')->flip();
         $claims = $query()->whereHas('pendingInboundCages', fn ($query) => $query->whereNotNull('putaway_device_id'))->pluck('id')->flip();
         $compatible = $cage ? $lanes->compatibleQuery($query(), $cage)->pluck('id')->flip() : null;
+        $laneLabels = $cage ? $lanes->conflictLabels(array_diff($ids, $compatible->keys()->all()), $cage) : collect();
         $frontClear = $cage ? $lanes->offlineFrontClearQuery($query(), $cage)->pluck('id')->flip() : null;
         $backClear = $cage ? $lanes->pendingBackClearQuery($query(), $cage)->pluck('id')->flip() : null;
         $zones = app(StorageZoneService::class);
         $zoneAllowed = $cage ? $zones->compatibleQuery($query(), $cage, $zones->rules(true))->pluck('id')->flip() : null;
 
-        return $locations->mapWithKeys(function (Location $location) use ($cage, $accessible, $claims, $compatible, $frontClear, $backClear, $zoneAllowed): array {
-            [$state, $reason] = match (true) {
-                $cage && $location->id === $cage->location_id => ['source', 'Lokasi asal cage.'],
-                $location->status === 'blocked' => ['blocked', 'Lokasi diblokir.'],
-                $location->isFull($location->committedStackHeight()) => ['full', 'Kapasitas lokasi sudah penuh atau dipesan.'],
-                $claims->has($location->id) => ['unavailable', 'Lokasi sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.'],
-                ! $accessible->has($location->id) => ['unavailable', 'Akses belakang terhalang atau petak depan belum lengkap.'],
-                $frontClear && ! $frontClear->has($location->id) => ['unavailable', 'Petak depan sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.'],
-                $compatible && ! $compatible->has($location->id) => ['unavailable', 'Lajur harus berisi satu customer dan satu SKU dengan selisih tanggal masuk maksimal 7 hari, termasuk antrean peletakan.'],
-                $backClear && ! $backClear->has($location->id) => ['unavailable', 'Selesaikan peletakan petak belakang terlebih dahulu.'],
-                $zoneAllowed && ! $zoneAllowed->has($location->id) => ['unavailable', 'Kamar ini tidak sesuai zona penyimpanan barang.'],
-                default => ['available', null],
+        return $locations->mapWithKeys(function (Location $location) use ($cage, $accessible, $claims, $laneLabels, $frontClear, $backClear, $zoneAllowed): array {
+            [$state, $reason, $label] = match (true) {
+                $cage && $location->id === $cage->location_id => ['source', 'Lokasi asal cage.', null],
+                $location->status === 'blocked' => ['blocked', 'Lokasi diblokir.', null],
+                $location->isFull($location->committedStackHeight()) => ['full', 'Kapasitas lokasi sudah penuh atau dipesan.', null],
+                $claims->has($location->id) => ['unavailable', 'Lokasi sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.', 'Menunggu sinkronisasi PDA'],
+                ! $accessible->has($location->id) => ['unavailable', 'Akses belakang terhalang atau petak depan belum lengkap.', 'Akses depan belum tersedia'],
+                $frontClear && ! $frontClear->has($location->id) => ['unavailable', 'Petak depan sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.', 'Petak depan dikunci PDA'],
+                $laneLabels->has($location->id) => ['unavailable', 'Lajur harus berisi satu customer dan satu SKU dengan selisih tanggal masuk maksimal 7 hari, termasuk antrean peletakan.', $laneLabels[$location->id]],
+                $backClear && ! $backClear->has($location->id) => ['unavailable', 'Selesaikan peletakan petak belakang terlebih dahulu.', 'Petak belakang menunggu peletakan'],
+                $zoneAllowed && ! $zoneAllowed->has($location->id) => ['unavailable', 'Kamar ini tidak sesuai zona penyimpanan barang.', 'Zona penyimpanan berbeda'],
+                default => ['available', null, null],
             };
             if ($state === 'available' && $cage) {
                 try {
@@ -55,7 +56,7 @@ class FloorLocationService
                 }
             }
 
-            return [$location->id => compact('state', 'reason')];
+            return [$location->id => ['state' => $state, 'reason' => $reason, 'short_reason' => $label ?? $reason]];
         })->all();
     }
 

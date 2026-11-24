@@ -9,16 +9,16 @@ body.wms-cage-screen .fi-layout .kent-cage-list .fi-ta-ctn {
     box-shadow:none;
 }
 .fi-layout .wms-room-panel:fullscreen { border-radius:0; }
-.fi-layout .wms-room-layout,
-.fi-layout .wms-move-steps { gap:var(--wms-space-4); }
+.fi-layout .wms-room-layout { gap:var(--wms-space-4); }
+.fi-layout .wms-move-steps { gap:var(--wms-space-3); }
 .fi-layout .wms-room-map :is(.wms-room-controls,.wms-room-detail-header),
 .fi-layout .wms-move-history-section > .fi-section-header { padding:var(--wms-space-3) var(--wms-space-4); }
 .fi-layout .wms-room-detail-header h3 { font:500 22px/30px var(--wms-font-heading); }
 .fi-layout .wms-room-detail-header p { font:400 14px/20px var(--wms-font-body); }
 .fi-layout .wms-room-detail [data-detail-content] { padding:var(--wms-space-3) var(--wms-space-4) var(--wms-space-4); }
 .fi-layout .wms-room-map :is(.wms-room-map-footer,.wms-room-detail .wms-room-detail-links),
-.fi-layout .wms-move-step,
 .fi-layout .wms-movement-filters { padding:var(--wms-space-4); }
+.fi-layout .wms-move-step { padding:var(--wms-space-3); }
 .fi-layout .wms-room-map :is(.wms-room-action,.wms-room-back,.wms-room-detail-links a) {
     border-radius:var(--wms-radius-control);
     font:500 14px/20px var(--wms-font-body);
@@ -43,10 +43,9 @@ body.wms-cage-screen .fi-layout .kent-cage-list .fi-ta-ctn {
     padding-right:44px;
     background-position:right 14px center;
 }
-.fi-layout .wms-move-step h2 { margin-bottom:var(--wms-space-4); }
+.fi-layout .wms-move-step h2 { margin-bottom:var(--wms-space-3); }
 .fi-layout .wms-move-step :is(.wms-move-cage-result,.wms-move-cage-empty,.wms-move-suggestion) { border-radius:var(--wms-radius-md); }
-.fi-layout .wms-move-step :is(.wms-move-cage-result > strong,.wms-move-suggestion strong),
-.fi-layout .wms-move-summary > div:first-child strong {
+.fi-layout .wms-move-step :is(.wms-move-cage-result strong,.wms-move-suggestion strong,.wms-move-summary strong) {
     font:600 var(--wms-table-text-size)/20px var(--wms-font-mono);
 }
 .fi-layout .wms-move-step .wms-move-rooms button { border-radius:var(--wms-form-radius); }

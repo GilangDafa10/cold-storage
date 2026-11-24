@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Cage;
 use App\Models\Location;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
@@ -145,6 +146,40 @@ class FloorLaneService
 
         return $query->where(fn ($where) => $where->whereNull('locations.block')->orWhere('locations.location_type', '!=', 'floor')
             ->orWhere(fn ($floor) => $floor->whereNotExists($this->conflictingStock($stock, $cage))->whereNotExists($assignedOther)));
+    }
+
+    /** Describe lanes already rejected by compatibleQuery, including stock in the other cell. */
+    public function conflictLabels(array $destinationIds, Cage $cage): Collection
+    {
+        if (! $destinationIds) {
+            return collect();
+        }
+
+        $stock = $this->laneStock($cage)->join('locations as destination', function ($join) {
+            $join->on('destination.chamber', '=', 'peer.chamber')->on('destination.block', '=', 'peer.block')
+                ->on('destination.lane', '=', 'peer.lane');
+        })->whereIntegerInRaw('destination.id', $destinationIds)->groupBy('destination.id')
+            ->select('destination.id')
+            ->selectRaw('min(cargo.customer_id) as first_customer, max(cargo.customer_id) as last_customer')
+            ->selectRaw('min(cargo.product_id) as first_product, max(cargo.product_id) as last_product')
+            ->selectRaw('min(cargo.tgl_masuk) as earliest, max(cargo.tgl_masuk) as latest')->get();
+
+        $arrival = ($cage->tgl_masuk ?? today())->toImmutable()->startOfDay();
+        // An incompatible lane can also be dedicated to another customer, including when empty.
+        $labels = collect(array_fill_keys($destinationIds, 'Lajur khusus pelanggan lain'));
+        foreach ($stock as $row) {
+            $first = $arrival->min(CarbonImmutable::parse($row->earliest)->startOfDay());
+            $last = $arrival->max(CarbonImmutable::parse($row->latest)->startOfDay());
+            $days = (int) $first->diffInDays($last);
+            $labels[$row->id] = match (true) {
+                (int) $row->first_customer !== (int) $cage->customer_id || (int) $row->last_customer !== (int) $cage->customer_id => 'Pelanggan berbeda',
+                (int) $row->first_product !== (int) $cage->product_id || (int) $row->last_product !== (int) $cage->product_id => 'SKU berbeda',
+                $days > self::FIFO_SPAN_DAYS => "Selisih {$days} hari · maks. ".self::FIFO_SPAN_DAYS,
+                default => $labels[$row->id],
+            };
+        }
+
+        return $labels;
     }
 
     public function acceptsLaneContents(Location $location, Cage $cage): bool

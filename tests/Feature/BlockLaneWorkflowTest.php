@@ -69,7 +69,7 @@ class BlockLaneWorkflowTest extends TestCase
         $n = ++$this->sequence;
         $pallet = PalletType::firstOrCreate(['nama' => 'Palet Lajur'], ['tare_kg' => 20]);
         $asset = CageAsset::create(['kode' => 'L-'.$n, 'barcode' => 'L-'.$n, 'pallet_type_id' => $pallet->id]);
-        $order = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
+        $order = InboundOrder::create(['customer_id' => $extra['customer_id'] ?? $this->customer->id, 'tanggal' => today()]);
         $cage = Cage::create(array_merge(['cage_asset_id' => $asset->id, 'inbound_id' => $order->id,
             'customer_id' => $this->customer->id, 'product_id' => $this->product->id, 'pallet_type_id' => $pallet->id,
             'gross_kg' => 120, 'tare_kg' => 20, 'net_kg' => 100, 'jumlah_dus_awal' => 10, 'jumlah_dus_sisa' => 10,
@@ -164,6 +164,9 @@ class BlockLaneWorkflowTest extends TestCase
         $other = Customer::create(['kode' => 'OTHER', 'nama' => 'PT Customer Lain']);
         $front->update(['assigned_customer_id' => $other->id]);
         $candidate = $this->cage(null);
+        $availability = app(FloorLocationService::class)->destinationAvailability(collect([$back]), $candidate);
+        $this->assertSame('unavailable', $availability[$back->id]['state']);
+        $this->assertSame('Lajur khusus pelanggan lain', $availability[$back->id]['short_reason']);
         $this->assertNull(app(LocationSuggestionService::class)->suggest($candidate));
         try {
             app(FloorLaneService::class)->assertDestination($back, $candidate, 'destination');
@@ -407,6 +410,7 @@ class BlockLaneWorkflowTest extends TestCase
         $cage = $this->cage($source);
         $page = Livewire::test(MoveCage::class)->set('barcode', $cage->cage_id)->call('findCage');
         $this->assertSame('unavailable', $page->get('destinationAvailability')[$rear->id]['state']);
+        $this->assertSame('Akses depan belum tersedia', $page->get('destinationAvailability')[$rear->id]['short_reason']);
         $page->assertSee('Akses belakang terhalang');
         $document = new \DOMDocument;
         @$document->loadHTML($page->html());
@@ -421,6 +425,40 @@ class BlockLaneWorkflowTest extends TestCase
         $page->call('$refresh');
         $this->assertSame('available', $page->get('destinationAvailability')[$rear->id]['state']);
         $page->call('chooseDestination', $rear->id)->assertHasNoErrors()->assertSet('destinationId', $rear->id);
+    }
+
+    public function test_move_picker_short_reason_uses_the_actual_date_span_including_pending_peer_stock(): void
+    {
+        $front = $this->location(1, 'A', 1);
+        $back = $this->location(2, 'A', 1);
+        $candidate = $this->cage($this->location(1, 'B', 1), ['tgl_masuk' => '2026-11-09']);
+        $this->cage(null, ['planned_location_id' => $back->id, 'tgl_masuk' => '2026-11-01']);
+
+        $picker = app(FloorLocationService::class);
+        $availability = $picker->destinationAvailability(collect([$front, $back]), $candidate);
+        foreach ([$front, $back] as $cell) {
+            $this->assertSame('Selisih 8 hari · maks. 7', $availability[$cell->id]['short_reason']);
+        }
+
+        $this->cage($back, ['tgl_masuk' => '2026-11-15']);
+        $availability = $picker->destinationAvailability(collect([$front]), $candidate);
+        $this->assertSame('Selisih 14 hari · maks. 7', $availability[$front->id]['short_reason']);
+    }
+
+    public function test_move_picker_reports_customer_and_sku_mismatches_without_a_fifo_warning(): void
+    {
+        $skuLane = $this->location(1, 'A', 1);
+        $customerLane = $this->location(1, 'A', 2);
+        $candidate = $this->cage($this->location(1, 'B', 1));
+        $otherSku = Product::create(['customer_id' => $this->customer->id, 'kode' => 'L-OTHER', 'deskripsi' => 'SKU lain', 'uom' => 'dus']);
+        $this->cage($this->location(2, 'A', 1), ['product_id' => $otherSku->id]);
+        $otherCustomer = Customer::create(['kode' => 'OTHER', 'nama' => 'PT Customer Lain']);
+        $theirSku = Product::create(['customer_id' => $otherCustomer->id, 'kode' => 'C-OTHER', 'deskripsi' => 'Produk pelanggan lain', 'uom' => 'dus']);
+        $this->cage($this->location(2, 'A', 2), ['customer_id' => $otherCustomer->id, 'product_id' => $theirSku->id]);
+
+        $availability = app(FloorLocationService::class)->destinationAvailability(collect([$skuLane, $customerLane]), $candidate);
+        $this->assertSame('SKU berbeda', $availability[$skuLane->id]['short_reason']);
+        $this->assertSame('Pelanggan berbeda', $availability[$customerLane->id]['short_reason']);
     }
 
     public function test_map_and_stack_access_both_respect_offline_claims_and_recover_when_claim_clears(): void
