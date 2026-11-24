@@ -22,6 +22,7 @@ use Filament\Forms\Form;
 use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Enums\Alignment;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
@@ -264,17 +265,21 @@ class Pengaturan extends Page implements HasForms
                                             ->helperText('j/n/Y → 18/8/2026 · d/m/Y → 18/08/2026 · j/n/y → 18/8/26'),
                                     ])->columns(2),
                             ]),
-                        Tab::make('Operasional')->schema([
-                            Section::make('Prioritas Lokasi')->schema([
+                        Tab::make('Operasional')->extraAttributes(['class' => 'wms-operational-tab'])->schema([
+                            Section::make('Aturan penyimpanan')->schema([
                                 TextInput::make('max_stack_height')->label('Tinggi tumpukan maksimal')->suffix('cage per petak')
                                     ->required()->integer()->minValue(1)->maxValue(2147483647)->default(Setting::DEFAULT_MAX_STACK_HEIGHT)
-                                    ->helperText('Berlaku untuk semua petak lantai. Setiap posisi rak tetap menampung satu cage.'),
+                                    ->helperText('Berlaku per petak lantai. Satu posisi rak menampung satu cage.'),
                                 TextInput::make('large_lot_min_cages')->label('Batas kiriman besar')->integer()->minValue(1)->maxValue(100000)->nullable()
                                     ->suffix('cage / SKU / kedatangan')
-                                    ->helperText('Kosongkan sampai batas dari client tersedia. Setelah diisi, perkiraan mulai batas ini diprioritaskan ke kamar Besar; di bawahnya ke Sedang/kecil. Berbeda dari batas lantai/rak.'),
+                                    ->helperText('Opsional. Mulai dari batas ini, prioritaskan kamar besar. Di bawahnya, prioritaskan kamar sedang atau kecil.'),
+                                TextInput::make('floor_rack_threshold')->label('Batas lantai atau rak')->suffix('cage / SKU / kedatangan')
+                                    ->required()->integer()->minValue(1)->maxValue(10000)->default(3)
+                                    ->helperText('Mulai dari batas ini, sarankan lantai. Di bawahnya, sarankan rak jika ada rak aktif dengan batas beban.'),
                                 Repeater::make('room_storage_rules')->label('Zona dan ukuran kamar')
                                     ->defaultItems(0)->maxItems(100)->reorderable(false)->addActionLabel('Tambah aturan kamar')->columns(2)
-                                    ->helperText('Gunakan kode kamar dari master lokasi. Kamar tanpa aturan hanya menerima status halal Belum diklasifikasi dan bukan kategori babi. Lengkapi klasifikasi SKU sebelum mengubah zona kamar yang sudah berisi stok.')
+                                    ->addActionAlignment(Alignment::Start)
+                                    ->helperText('Kamar tanpa aturan menerima SKU berstatus Belum diklasifikasi selain kategori babi. Lengkapi klasifikasi SKU sebelum mengubah zona kamar yang berisi stok.')
                                     ->schema([
                                         Select::make('chamber')->label('Kamar')->required()->searchable()
                                             ->options(fn () => Location::select('chamber')->distinct()->orderBy('chamber')->pluck('chamber', 'chamber')->all())
@@ -289,18 +294,11 @@ class Pengaturan extends Page implements HasForms
                                         Select::make('categories')->label('Kategori yang diterima')->multiple()->options(StorageZoneService::CATEGORIES)->default([])
                                             ->helperText('Kosong berarti semua kategori yang sesuai zona halal kamar. Kategori babi tetap khusus kamar Khusus babi.'),
                                     ]),
-                            ]),
-                            Section::make('Saran Lantai atau Rak')->schema([
-                                TextInput::make('floor_rack_threshold')->label('Batas lantai atau rak')->suffix('cage / SKU / kedatangan')
-                                    ->required()->integer()->minValue(1)->maxValue(10000)->default(3)
-                                    ->helperText('Perkiraan di bawah batas disarankan ke rak; mulai dari batas ini ke lantai. Jika belum ada rak aktif dengan batas beban, saran tetap ke lantai.'),
-                            ]),
-                            Section::make('Pengelompokan FIFO')->schema([
                                 TextInput::make('fifo_tolerance_days')->label('Toleransi kedatangan FIFO')->suffix('hari')
                                     ->required()->integer()->minValue(1)->maxValue(365)->default(7)
-                                    ->helperText('Berlaku untuk mode Kelompok Kedatangan. Dihitung dari tanggal pertama tiap kelompok, termasuk hari pertama. Contoh 7 hari: tanggal 1–7 satu kelompok; tanggal 8 memulai kelompok berikutnya. Perubahan berlaku untuk alokasi baru.'),
+                                    ->helperText('Mode Kelompok Kedatangan menghitung sejak hari pertama. Dengan 7 hari, tanggal 1–7 satu kelompok. Berlaku untuk alokasi baru.'),
                             ]),
-                            Section::make('Saran Kecepatan Keluar')->columns(2)->schema([
+                            Section::make('Saran Kecepatan Keluar')->schema([
                                 TextInput::make('speed_history_days')->label('Periode riwayat')->suffix('hari')->required()->integer()->minValue(1)->maxValue(3650)->default(90),
                                 TextInput::make('speed_fast_monthly')->label('Cepat: minimal pengiriman / bulan')->required()->numeric()->minValue(0.01)->maxValue(100000)->default(4),
                                 TextInput::make('speed_slow_monthly')->label('Lambat: kurang dari pengiriman / bulan')->required()->numeric()->minValue(0)->lt('speed_fast_monthly')->default(1),
@@ -309,11 +307,11 @@ class Pengaturan extends Page implements HasForms
                                 Placeholder::make('speed_explanation')->label('Perhitungan')->content('Dihitung awal bulan dari pengiriman yang sudah dikonfirmasi keluar. Frekuensi dinormalisasi per 30 hari; lama simpan dibobot berat keluar. Kedua syarat Cepat/Lambat harus terpenuhi; selain itu Sedang. Tanpa riwayat keluar, kelas tetap manual. Supervisor menyetujui saran di Master Data → Pelanggan.')->columnSpanFull(),
                             ]),
                             Section::make('Identitas Penerimaan')->schema([
-                                Toggle::make('validate_container_numbers')->label('Validasi nomor kontainer (ISO 6346)')->default(true)
+                                Toggle::make('validate_container_numbers')->label('Validasi nomor kontainer (ISO 6346)')->inline(false)->default(true)
                                     ->helperText('Periksa format dan angka kontrol saat nomor kontainer baru diisi. Tidak berlaku untuk plat truk atau surat jalan customer.'),
                             ]),
                             Section::make('Pemeriksaan Berat Inbound')->schema([
-                                Toggle::make('auto_fill_tare')->label('Isi tare otomatis dari master')->default(false)
+                                Toggle::make('auto_fill_tare')->label('Isi tare otomatis dari master')->inline(false)->default(false)
                                     ->helperText('Tidak: tare diketik setiap penerimaan. Ya: isi dari tare individual, atau tare jenis palet jika belum ada. Operator tetap memeriksa hasil timbang.'),
                                 TextInput::make('inbound_weight_tolerance_percent')->label('Toleransi berat per dus')->suffix('%')
                                     ->numeric()->required()->minValue(0)->maxValue(100)->default(10)
