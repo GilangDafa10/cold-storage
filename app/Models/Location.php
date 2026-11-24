@@ -364,7 +364,7 @@ class Location extends Model
         $gross = (float) $cage->net_kg + (float) $cage->tare_kg;
         $query->where(fn ($q) => $q->whereNull('locations.rack_code')
             ->orWhere(fn ($rack) => $rack->whereNotNull('locations.rack_code')->whereNotNull('locations.max_weight_kg')
-                ->where('locations.max_weight_kg', '>=', max(.01, $gross))->whereRaw('CAST(? AS NUMERIC) > 0', [$gross])));
+                ->where('locations.max_weight_kg', '>=', max(.01, $gross))->whereRaw('CAST(? AS DECIMAL(11, 2)) > 0', [$gross])));
     }
 
     public function allowsCustomer(int $customerId): bool

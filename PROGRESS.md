@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 2 · Isi satu lajur — 24 November 2026
+
+- Penerimaan, peletakan, pengembalian, dan pindah lokasi memeriksa pelanggan, SKU, serta rentang tanggal masuk semua cage fisik dan reservasi satu lajur. Batas 7 hari inklusif. Lajur lama yang sudah bercampur dapat dikosongkan tanpa memindahkan stok otomatis.
+- QA lulus pada SQLite, PostgreSQL 16, MySQL 8 dan Chrome. Versi aplikasi `9522500` menunggu deploy. [Laporan dan screenshot](reports/2026-11-24-poin-2-lajur/laporan.md)
+
 ## Feedback Ryan — 24 November 2026
 
 - Mencatat 11 poin dari feedback pertama Ryan di [daftar revisi 24 November](docs/revisions/To%20Do%20Revisi%20Klien%2024%20Nov%202026.md). Delapan poin terbuka dan tiga pengaman FIFO perlu diperiksa.

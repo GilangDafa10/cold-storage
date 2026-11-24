@@ -41,7 +41,7 @@ class FloorLocationService
                 $claims->has($location->id) => ['unavailable', 'Lokasi sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.'],
                 ! $accessible->has($location->id) => ['unavailable', 'Akses belakang terhalang atau petak depan belum lengkap.'],
                 $frontClear && ! $frontClear->has($location->id) => ['unavailable', 'Petak depan sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.'],
-                $compatible && ! $compatible->has($location->id) => ['unavailable', 'Lajur sudah dipakai atau dipesan untuk customer/SKU lain.'],
+                $compatible && ! $compatible->has($location->id) => ['unavailable', 'Lajur harus berisi satu customer dan satu SKU dengan selisih tanggal masuk maksimal 7 hari, termasuk antrean peletakan.'],
                 $backClear && ! $backClear->has($location->id) => ['unavailable', 'Selesaikan peletakan petak belakang terlebih dahulu.'],
                 $zoneAllowed && ! $zoneAllowed->has($location->id) => ['unavailable', 'Kamar ini tidak sesuai zona penyimpanan barang.'],
                 default => ['available', null],

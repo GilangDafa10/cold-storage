@@ -173,6 +173,87 @@ class BlockLaneWorkflowTest extends TestCase
         }
     }
 
+    public function test_lane_accepts_an_arrival_exactly_seven_days_either_side_of_existing_stock(): void
+    {
+        $front = $this->location(1, 'A', 1);
+        $back = $this->location(2, 'A', 1);
+        $this->assertSame('5-A01', $front->kode);
+        $this->assertSame('5-A02', $back->kode);
+        $this->cage($back, ['tgl_masuk' => '2026-11-12']);
+
+        $candidate = $this->cage(null);
+        foreach (['2026-11-04' => false, '2026-11-05' => true, '2026-11-19' => true, '2026-11-20' => false] as $date => $accepted) {
+            $candidate->tgl_masuk = $date;
+            $this->assertSame($accepted, Location::whereKey($front->id)->compatibleWith($candidate)->exists(), $date);
+        }
+        $candidate->update(['tgl_masuk' => '2026-11-05']);
+        app(FloorLocationService::class)->place($candidate->id, $front->id, $this->user);
+        $this->assertSame($front->id, $candidate->fresh()->location_id);
+    }
+
+    public function test_active_reservations_keep_an_incompatible_arrival_out_of_the_other_cell_until_released(): void
+    {
+        $front = $this->location(1);
+        $back = $this->location(2);
+        $candidate = $this->cage(null, ['tgl_masuk' => '2026-11-17']);
+        $reserved = $this->cage(null, ['planned_location_id' => $front->id, 'tgl_masuk' => '2026-11-09']);
+        foreach ([
+            ['status' => CageStatus::PENDING],
+            ['status' => CageStatus::PARTIAL, 'return_pending_at' => now()],
+            ['status' => CageStatus::STORED, 'return_pending_at' => null, 'in_transit_at' => now()],
+        ] as $state) {
+            $reserved->update($state);
+            $this->assertNull(app(LocationSuggestionService::class)->suggest($candidate));
+            try {
+                app(FloorLocationService::class)->place($candidate->id, $back->id, $this->user, 'Lokasi alternatif dari operator');
+                $this->fail('An incompatible arrival was placed over an active reservation');
+            } catch (ValidationException $error) {
+                $this->assertArrayHasKey('scannedLocationId', $error->errors());
+            }
+            $this->assertNull($candidate->fresh()->location_id);
+            $this->assertSame(CageStatus::PENDING, $candidate->fresh()->status);
+        }
+        $reserved->update(['status' => CageStatus::OUT, 'in_transit_at' => null]);
+        $this->assertSame($back->id, app(LocationSuggestionService::class)->suggest($candidate)?->id);
+        app(FloorLocationService::class)->place($candidate->id, $back->id, $this->user);
+        $this->assertSame($back->id, $candidate->fresh()->location_id);
+    }
+
+    public function test_a_middle_date_cannot_extend_a_legacy_mixed_lane_and_stock_can_still_leave_it(): void
+    {
+        $front = $this->location(1, 'A', 1);
+        $back = $this->location(2, 'A', 1);
+        $alternative = $this->location(1, 'A', 2);
+        $this->cage($back, ['tgl_masuk' => '2026-11-01']);
+        $top = $this->cage($back, ['tgl_masuk' => '2026-11-15', 'stack_position' => 2]);
+        $candidate = $this->cage(null, ['tgl_masuk' => '2026-11-08', 'planned_location_id' => $front->id]);
+
+        $this->assertFalse(Location::whereKey($front->id)->compatibleWith($candidate)->exists());
+        $this->assertSame($alternative->id, app(LocationSuggestionService::class)->suggest($candidate)?->id);
+        app(FloorLocationService::class)->move($top, $alternative, $this->user, 'Pisahkan kelompok tanggal masuk lama');
+        $this->assertSame($alternative->id, $top->fresh()->location_id);
+        app(FloorLocationService::class)->place($candidate->id, $front->id, $this->user);
+        $this->assertSame($front->id, $candidate->fresh()->location_id);
+    }
+
+    public function test_arrival_date_conflicts_stay_within_the_same_floor_lane(): void
+    {
+        $front = $this->location(1, 'A', 1);
+        $back = $this->location(2, 'A', 1);
+        $this->cage($back, ['tgl_masuk' => today()->subDays(8)]);
+        $nextLane = $this->location(1, 'A', 2);
+        $otherBlock = $this->location(1, 'B', 1);
+        $otherRoom = Location::create(['chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 2]);
+        $legacy = Location::create(['kode' => '5-03-01', 'chamber' => '5', 'baris' => '03', 'kolom' => 1, 'kapasitas' => 2]);
+        $this->cage($legacy, ['tgl_masuk' => today()->subDays(20)]);
+
+        $preview = new Cage(['customer_id' => $this->customer->id, 'product_id' => $this->product->id]);
+        $ids = Location::compatibleWith($preview)->pluck('id')->all();
+        $this->assertNotContains($front->id, $ids);
+        $this->assertNotContains($back->id, $ids);
+        $this->assertEqualsCanonicalizing([$nextLane->id, $otherBlock->id, $otherRoom->id, $legacy->id], $ids);
+    }
+
     public function test_physical_front_blocks_suggestion_pick_and_move_of_back_cage(): void
     {
         $front = $this->location(1);

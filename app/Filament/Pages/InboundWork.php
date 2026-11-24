@@ -711,7 +711,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->destinationRow = null;
         $this->destinationGroup = null;
         $this->data['planned_location_id'] = null;
-        $candidate = collect($this->locationData)->first(fn ($location) => (string) $location['room'] === (string) $room && ! in_array($location['tone'], ['blocked', 'full']));
+        $candidate = collect($this->locationData)->first(fn ($location) => (string) $location['room'] === (string) $room && in_array($location['tone'], ['empty', 'occupied']));
         if ($candidate) {
             $this->chooseLocation($candidate['id']);
         } else {
@@ -722,7 +722,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     public function updatedDestinationRow(): void
     {
         $this->data['planned_location_id'] = null;
-        $candidate = collect($this->locationData)->first(fn ($location) => (string) $location['room'] === (string) $this->destinationRoom && (string) $location['row'] === (string) $this->destinationRow && ! in_array($location['tone'], ['blocked', 'full']));
+        $candidate = collect($this->locationData)->first(fn ($location) => (string) $location['room'] === (string) $this->destinationRoom && (string) $location['row'] === (string) $this->destinationRow && in_array($location['tone'], ['empty', 'occupied']));
         if ($candidate) {
             $this->chooseLocation($candidate['id']);
         } else {
@@ -767,6 +767,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $tare = (float) ($this->data['tare_kg'] ?? 0);
         return new Cage([
             'customer_id' => $this->data['customer_id'] ?? null, 'product_id' => $this->data['product_id'] ?? null,
+            'tgl_masuk' => $this->correctionCage?->tgl_masuk ?? today(),
             'gross_kg' => $gross, 'net_kg' => max(0, $gross - $tare), 'tare_kg' => $tare,
         ]);
     }
@@ -831,6 +832,10 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             ? Location::whereKey($this->correctionCage?->location_id ?? $this->correctionCage?->planned_location_id)
             : Location::forReceiving()->whereNotNull('kolom')->when(filled($this->data['customer_id'] ?? null), fn ($q) => $q->forCustomer((int) $this->data['customer_id']));
 
+        $eligible = ! $this->correctionCageId && filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null)
+            ? app(FloorLaneService::class)->compatibleQuery(clone $query, $this->destinationPreview())->pluck('id')->flip()
+            : null;
+
         return $query->withCount(['occupyingCages', 'pendingInboundCages'])->withMax('occupyingCages', 'stack_position')->naturalOrder()->get()->map(fn ($location) => [
             'id' => $location->id, 'code' => $location->kode, 'room' => $location->chamber,
             'row' => (string) $location->baris, 'column' => (int) $location->kolom,
@@ -841,7 +846,13 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'max_weight_kg' => $location->max_weight_kg,
             'count' => $location->occupying_cages_count + $location->pending_inbound_cages_count,
             'capacity' => $location->kapasitas,
-            'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->committedStackHeight()) ? 'full' : (($location->occupying_cages_count + $location->pending_inbound_cages_count) > 0 ? 'occupied' : 'empty')),
+            'tone' => match (true) {
+                $location->status === 'blocked' => 'blocked',
+                $location->isFull($location->committedStackHeight()) => 'full',
+                $eligible !== null && ! $eligible->has($location->id) => 'incompatible',
+                $location->occupying_cages_count + $location->pending_inbound_cages_count > 0 => 'occupied',
+                default => 'empty',
+            },
         ])->all();
     }
 
