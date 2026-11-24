@@ -81,6 +81,7 @@ class Pick extends Model
         'fifo_group_key',
         'fifo_group_label',
         'fifo_selection_reason',
+        'fifo_buried_required',
     ];
 
     protected function casts(): array
@@ -98,6 +99,7 @@ class Pick extends Model
             'gateout_at' => 'datetime',
             'gateout_recorded_at' => 'datetime',
             'gateout_invoice_review' => 'boolean',
+            'fifo_buried_required' => 'boolean',
             'gateout_invoice_reviewed_at' => 'datetime',
         ];
     }

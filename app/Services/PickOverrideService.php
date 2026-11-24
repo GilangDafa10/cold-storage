@@ -7,14 +7,37 @@ use App\Models\Cage;
 use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
+use App\Models\Setting;
 use App\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 class PickOverrideService
 {
+    /** A required pick stays required after its blockers are relocated. */
+    public function requiresBuriedCage(Pick $pick): bool
+    {
+        $cage = $pick->cage;
+        if (! $cage || ! $cage->location_id || ! in_array($cage->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
+            || $cage->stock_status !== 'Normal' || $cage->in_transit_at || $cage->return_pending_at
+            || $cage->product?->is_temporary || app(StockEligibilityService::class)->isExpired($cage)
+            || ($pick->isWeightOnly() ? (float) $cage->net_kg : (float) $cage->jumlah_dus_sisa) < $pick->plannedQuantity()) {
+            return false;
+        }
+        if ($pick->fifo_buried_required) {
+            return true;
+        }
+        $access = app(StackAccessibilityService::class);
+        $overdue = $access->overdueBurials($access->buildStacks(collect([$cage])), today()->toDateString(), Setting::maxBuriedDays());
+
+        return isset($overdue[$cage->id]);
+    }
+
     public function candidates(Pick $pick): Builder
     {
+        if ($this->requiresBuriedCage($pick)) {
+            return Cage::query()->whereRaw('1 = 0');
+        }
         $query = app(StockEligibilityService::class)->excludeExpired(Cage::query())
             ->where('customer_id', $pick->outboundOrder->customer_id)
             ->where('product_id', $pick->outboundLine->product_id)
@@ -72,8 +95,12 @@ class PickOverrideService
                 // Hitung reservasi setelah lock cage diperoleh, agar tidak memakai
                 // hasil subquery lama saat request lain selesai sambil menunggu lock.
                 $candidateContext = Cage::find($cageId);
-                if ($candidateContext?->location_id) {
-                    app(FloorLaneService::class)->lockLocations([$candidateContext->location_id]);
+                $original = Cage::findOrFail($freshPick->cage_id);
+                app(FloorLaneService::class)->lockLocations([$candidateContext?->location_id, $original->location_id]);
+                $original = Cage::query()->lockForUpdate()->findOrFail($freshPick->cage_id);
+                $freshPick->setRelation('cage', $original);
+                if ($this->requiresBuriedCage($freshPick)) {
+                    throw ValidationException::withMessages(['cage_id' => 'Pengaman FIFO mewajibkan cage ini diambil. Pindahkan penghalangnya terlebih dahulu.']);
                 }
                 $candidate = Cage::query()->lockForUpdate()->find($cageId);
                 if ($candidate && $candidate->location_id !== $candidateContext?->location_id) {
@@ -107,7 +134,6 @@ class PickOverrideService
                     throw ValidationException::withMessages(['cage_id' => 'Cage di petak belakang masih terhalang petak depan. Kosongkan jalurnya dahulu.']);
                 }
 
-                $original = Cage::findOrFail($freshPick->cage_id);
                 $grouping = app(FifoGroupingService::class);
                 $groups = $grouping->metadataFor(collect([$original, $candidate]));
                 $newer = $groups[$candidate->id]['order'] > $groups[$original->id]['order'];
@@ -120,6 +146,7 @@ class PickOverrideService
                         'net_kg_rencana' => round((float) $candidate->net_kg * $freshPick->dus_rencana / $candidate->jumlah_dus_sisa, 2),
                     ] : []),
                     'alasan_override' => $reason,
+                    'fifo_buried_required' => false,
                     'fifo_selection_reason' => ($newer ? 'Pengecualian FIFO oleh Supervisor: ' : 'Override manual: ').$reason,
                     ...$grouping->snapshotFromMetadata($groups[$candidate->id]),
                 ]);

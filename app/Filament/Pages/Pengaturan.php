@@ -23,6 +23,7 @@ use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Alignment;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
@@ -88,14 +89,18 @@ class Pengaturan extends Page implements HasForms
     #[Locked]
     public int $initialMaxStackHeight;
 
+    #[Locked]
+    public int $initialMaxBuriedDays = 30;
+
     public function mount(): void
     {
         $setting = Setting::current();
         $this->initialMaxStackHeight = $setting->max_stack_height;
+        $this->initialMaxBuriedDays = $setting->max_buried_days;
         $this->form->fill($setting->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
             'partial_weight_tolerance_percent', 'sku_completion_hours', 'default_payment_terms_days', 'pph23_rate', 'coretax_code',
-            'max_stack_height',
+            'max_stack_height', 'max_buried_days',
             'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'auto_fill_tare', 'validate_container_numbers', 'fifo_tolerance_days', 'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days', 'floor_rack_threshold', 'large_lot_min_cages', 'room_storage_rules',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
@@ -297,6 +302,9 @@ class Pengaturan extends Page implements HasForms
                                 TextInput::make('fifo_tolerance_days')->label('Toleransi kedatangan FIFO')->suffix('hari')
                                     ->required()->integer()->minValue(1)->maxValue(365)->default(7)
                                     ->helperText('Mode Kelompok Kedatangan menghitung sejak hari pertama. Dengan 7 hari, tanggal 1–7 satu kelompok. Berlaku untuk alokasi baru.'),
+                                TextInput::make('max_buried_days')->label('Batas umur tertimbun')->suffix('hari')
+                                    ->required()->integer()->minValue(1)->maxValue(32767)
+                                    ->helperText('Dihitung sejak cage tertutup. Setelah lewat batas, cage tertua wajib diambil meski harus membongkar tumpukan.'),
                             ]),
                             Section::make('Saran Kecepatan Keluar')->schema([
                                 TextInput::make('speed_history_days')->label('Periode riwayat')->suffix('hari')->required()->integer()->minValue(1)->maxValue(3650)->default(90),
@@ -369,14 +377,22 @@ class Pengaturan extends Page implements HasForms
         abort_unless(auth()->user()?->is_active && static::canAccess(), 403);
         $state = $this->form->getState();
         try {
-            $setting = Setting::current();
-            if ((int) $state['max_stack_height'] === $this->initialMaxStackHeight) {
-                unset($state['max_stack_height']);
-            } elseif ($setting->max_stack_height !== $this->initialMaxStackHeight) {
-                throw ValidationException::withMessages(['max_stack_height' => 'Tinggi tumpukan sudah berubah. Muat ulang pengaturan sebelum menyimpan.']);
-            }
-            $setting->update($state);
+            $setting = DB::transaction(function () use ($state) {
+                $setting = Setting::whereKey(1)->lockForUpdate()->first() ?? Setting::current();
+                foreach (['max_stack_height' => $this->initialMaxStackHeight, 'max_buried_days' => $this->initialMaxBuriedDays] as $field => $initial) {
+                    if ((int) $state[$field] === $initial) {
+                        unset($state[$field]);
+                    } elseif ($setting->$field !== $initial) {
+                        $label = $field === 'max_stack_height' ? 'Tinggi tumpukan' : 'Batas umur tertimbun';
+                        throw ValidationException::withMessages([$field => $label.' sudah berubah. Muat ulang pengaturan sebelum menyimpan.']);
+                    }
+                }
+                $setting->update($state);
+
+                return $setting;
+            }, 3);
             $this->data['max_stack_height'] = $this->initialMaxStackHeight = $setting->max_stack_height;
+            $this->data['max_buried_days'] = $this->initialMaxBuriedDays = $setting->max_buried_days;
         } catch (ValidationException $error) {
             $keys = array_keys($this->data['room_storage_rules'] ?? []);
             throw ValidationException::withMessages(collect($error->errors())

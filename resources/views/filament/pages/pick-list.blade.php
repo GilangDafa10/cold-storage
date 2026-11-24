@@ -55,7 +55,16 @@
                         @if($pick->cage?->expiry_date?->lt(today()))<p class="wms-outbound-notice" role="alert">Cage sudah expired dan tidak dapat diambil.</p>@endif
                         @if($alternative = $this->expiryAlternatives[$pick->id] ?? null)<p class="wms-outbound-notice">Cage {{ $alternative->cage_id }} expiry lebih dekat ({{ $alternative->expiry_date->format('d/m/Y') }}).</p>@endif
                         @if($pick->latestIssue)<div class="wms-outbound-notice"><strong>Kendala PDA · {{ $pick->latestIssue->resolved_at ? 'Selesai' : 'Menunggu penanganan' }}</strong><p>{{ $pick->latestIssue->reason }}</p></div>@endif
-                        @if(!$pick->picked_at)<div class="kent-pick-cage-actions"><button type="button" class="kent-pick-change-cage" wire:click="mountTableAction('override', '{{ $pick->id }}')"><x-heroicon-o-arrows-right-left />Ubah pilihan cage</button>@if($pick->latestIssue && !$pick->latestIssue->resolved_at)<x-filament::button size="sm" color="gray" outlined wire:click="mountTableAction('resolveIssue', '{{ $pick->id }}')">Selesaikan Kendala</x-filament::button>@endif</div>@endif
+                        @if(!$pick->picked_at)
+                            <div class="kent-pick-cage-actions">
+                                @if(!$pick->fifo_buried_required || !app(\App\Services\PickOverrideService::class)->requiresBuriedCage($pick))
+                                    <button type="button" class="kent-pick-change-cage" wire:click="mountTableAction('override', '{{ $pick->id }}')"><x-heroicon-o-arrows-right-left />Ubah pilihan cage</button>
+                                @endif
+                                @if($pick->latestIssue && !$pick->latestIssue->resolved_at)
+                                    <x-filament::button size="sm" color="gray" outlined wire:click="mountTableAction('resolveIssue', '{{ $pick->id }}')">Selesaikan Kendala</x-filament::button>
+                                @endif
+                            </div>
+                        @endif
                     </article>
                 @empty
                     <p class="kent-pick-allocation-empty">Belum ada alokasi. Generate Pick List untuk memilih cage sesuai FIFO.</p>

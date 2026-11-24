@@ -462,7 +462,7 @@ class PickList extends Page implements HasTable
                 Tables\Actions\Action::make('resolveIssue')
                     ->label('Selesaikan Kendala')->modalHeading('Selesaikan kendala PDA')
                     ->modalSubmitActionLabel('Simpan penanganan')
-                    ->modalDescription('Pastikan kondisi fisik sudah diperiksa. Tugas dengan cage yang sama dapat disiapkan kembali setelah laporan diselesaikan. Gunakan Ganti Cage untuk mengganti alokasi.')
+                    ->modalDescription('Pastikan kondisi fisik sudah diperiksa. Tugas dengan cage yang sama dapat disiapkan kembali setelah laporan diselesaikan.')
                     ->visible(fn (Pick $record): bool => ! $record->picked_at && $record->issues()->whereNull('resolved_at')->exists())
                     ->form([Forms\Components\Textarea::make('resolution')->label('Catatan penanganan')->required()->minLength(5)->maxLength(1000)])
                     ->action(function (Pick $record, array $data): void {
@@ -477,7 +477,8 @@ class PickList extends Page implements HasTable
                     ->stickyModalHeader()
                     ->stickyModalFooter()
                     ->icon('heroicon-o-arrow-path')
-                    ->visible(fn (Pick $record) => $record->picked_at === null && ! $record->room_prepared_at)
+                    ->visible(fn (Pick $record) => $record->picked_at === null && ! $record->room_prepared_at
+                        && (! $record->fifo_buried_required || ! app(PickOverrideService::class)->requiresBuriedCage($record)))
                     ->form([
                         Forms\Components\Select::make('cage_id')
                             ->label('Ganti ke Cage')

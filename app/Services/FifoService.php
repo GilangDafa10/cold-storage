@@ -9,6 +9,7 @@ use App\Models\OutboundLine;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Models\Product;
+use App\Models\Setting;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -146,6 +147,7 @@ class FifoService
             ->values();
 
         $stacks = $accessibility->buildStacks($candidates);
+        $overdue = $accessibility->overdueBurials($stacks, $onDate, Setting::maxBuriedDays());
         // A planned front pick is not an empty entrance: rear cells remain blocked
         // until their front cages have physically left, including within one order.
         $sideAccessibleIds = $candidates->filter(fn (Cage $cage) => $accessibility->isSideAccessible($cage, $stacks))->keyBy('id');
@@ -154,7 +156,8 @@ class FifoService
         $blocked = null;
         $removedAtLocation = [];
 
-        $groups = $candidates->groupBy(fn (Cage $cage) => $groupMetadata[$cage->id]['key']);
+        $groups = $candidates->groupBy(fn (Cage $cage) => $groupMetadata[$cage->id]['key'])
+            ->flatMap(fn (Collection $group) => $this->guardedBatches($group, $overdue));
 
         foreach ($groups as $groupCages) {
             $remaining = $groupCages->keyBy('id');
@@ -164,10 +167,10 @@ class FifoService
                 $accessible = $remaining->filter(fn (Cage $cage) => $sideAccessibleIds->has($cage->id) && $accessibility->isAccessible($cage, $stacks));
 
                 if ($accessible->isEmpty()) {
-                    if (! $allowBlocked) {
+                    if (! $allowBlocked && ! isset($overdue[$remaining->first()->id])) {
                         break;
                     }
-                    // Zoned orders may plan vertical unstacking, never bypass a blocked lane entrance.
+                    // Vertical unstacking does not make a blocked aisle or offline claim accessible.
                     $accessible = $remaining->filter(fn (Cage $cage) => $sideAccessibleIds->has($cage->id)
                         && $cage->location_id && $cage->location?->status !== 'blocked'
                         && ! $cage->location?->hasOfflinePutaway()
@@ -181,16 +184,18 @@ class FifoService
                 /** @var Cage $next */
                 $next = $accessibility->sortAccessible($accessible)->first();
                 $ordered->push($next);
-                $reasons[$next->id] = $needsUnstack
+                $reasons[$next->id] = isset($overdue[$next->id])
+                    ? "Pengaman FIFO: cage tertimbun {$overdue[$next->id]} hari. Dahulukan cage ini dan bongkar penghalangnya."
+                    : ($needsUnstack
                     ? 'Kelompok tertua; seluruh sisa cage terhalang. Perlu bongkar tumpukan di lokasi '.$next->location->kode.' sebagai pilihan terakhir.'
                     : $accessibility->selectionReason(
                         $next,
                         ($removedAtLocation[$next->location_id] ?? 0) > 0,
-                    );
+                    ));
 
                 // Alokasi hanya stok bebas. Bagian yang dijanjikan ke pick
                 // lain masih berada di cage dan tetap menghalangi bawahnya.
-                if ((float) ($unit === 'kg' ? $next->allocated_kg : $next->allocated_dus) === 0.0) {
+                if ((float) ($unit === 'kg' ? $next->allocated_kg : $next->allocated_dus) === 0.0 && $accessibility->isTop($next, $stacks)) {
                     $accessibility->removeTop($next, $stacks);
                     $removedAtLocation[$next->location_id] = ($removedAtLocation[$next->location_id] ?? 0) + 1;
                 }
@@ -219,8 +224,30 @@ class FifoService
             'reasons' => $reasons,
             'blocked' => $blocked,
             'diagnostics' => $diagnostics,
-            'snapshots' => collect($groupMetadata)->map(fn (array $metadata) => $grouping->snapshotFromMetadata($metadata))->all(),
+            'snapshots' => collect($groupMetadata)->map(fn (array $metadata, int $id) => $grouping->snapshotFromMetadata($metadata)
+                + ['fifo_buried_required' => isset($overdue[$id])])->all(),
         ];
+    }
+
+    /** Within an existing FIFO/FEFO group, exhaust older arrival dates before a guarded pick. */
+    private function guardedBatches(Collection $group, array $overdue): array
+    {
+        $lastRequiredDate = $group->filter(fn (Cage $cage) => isset($overdue[$cage->id]))->max('tgl_masuk');
+        if (! $lastRequiredDate) {
+            return [$group];
+        }
+
+        return $group->groupBy(function (Cage $cage) use ($overdue, $lastRequiredDate) {
+            if (! $cage->tgl_masuk || $cage->tgl_masuk->gt($lastRequiredDate)) {
+                return 'later';
+            }
+            // A protected cage gets its own turn, even when a cage above arrived the same day.
+            $date = $cage->tgl_masuk->toDateString();
+
+            return isset($overdue[$cage->id])
+                ? $date.'-0-'.str_pad((string) $cage->id, 20, '0', STR_PAD_LEFT)
+                : $date.'-1';
+        })->sortKeys()->values()->all();
     }
 
     /**

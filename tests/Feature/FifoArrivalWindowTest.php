@@ -157,6 +157,57 @@ class FifoArrivalWindowTest extends TestCase
         $this->assertStringNotContainsString('bongkar', $pick->fifo_selection_reason);
     }
 
+    public function test_buried_guard_uses_days_under_the_current_blocker_and_keeps_the_pick_after_unstacking(): void
+    {
+        $bottom = $this->cage('2026-10-01');
+        $top = $this->cage('2026-10-02', [
+            'location_id' => $bottom->location_id, 'stack_position' => 2, 'placed_at' => '2026-10-21 16:00:00',
+        ]);
+        $fifo = app(FifoService::class);
+        $order = $this->order(zoned: true);
+        $fifo->generatePickList($order);
+        $this->assertSame($top->id, $order->picks()->sole()->cage_id, 'At exactly 30 calendar days, the top is still preferred.');
+        $this->travel(1)->day();
+        $fifo->generatePickList($order);
+        $pick = $order->picks()->sole();
+        $this->assertSame($bottom->id, $pick->cage_id);
+        $this->assertTrue($pick->fifo_buried_required);
+        $this->assertStringContainsString('31 hari', $pick->fifo_selection_reason);
+        $this->assertSame($bottom->id, $fifo->pickPlan($this->customer->id, $this->product->id)['cages']->first()->id);
+
+        $this->actingAs(User::factory()->supervisor()->create());
+        $top->update(['location_id' => Location::whereKeyNot($bottom->location_id)->value('id'), 'stack_position' => 1, 'placed_at' => now()]);
+        $override = app(PickOverrideService::class);
+        $this->assertFalse($override->candidates($pick)->exists());
+        try {
+            $override->replace($pick, $top->id, 'Lebih dekat untuk diambil');
+            $this->fail('An eligible mandatory pick cannot be replaced after unstacking.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('cage_id', $error->errors());
+        }
+        $this->assertSame($bottom->id, $pick->fresh()->cage_id);
+        $bottom->update(['stock_status' => 'Hold']);
+        $override->replace($pick, $top->id, 'Cage semula ditahan karena rusak');
+        $this->assertFalse($pick->fresh()->fifo_buried_required);
+    }
+
+    public function test_weight_order_uses_only_unreserved_overdue_stock_before_unprotected_stock(): void
+    {
+        $weight = ['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null];
+        $bottom = $this->cage('2026-10-01', $weight);
+        $top = $this->cage('2026-10-03', $weight + ['location_id' => $bottom->location_id, 'stack_position' => 2]);
+        $fifo = app(FifoService::class);
+        $first = $this->order(.08, 'ton', true);
+        $fifo->generatePickList($first);
+        $this->assertSame($bottom->id, $first->picks()->sole()->cage_id);
+        $second = $this->order(30, 'kg', true);
+        $fifo->generatePickList($second);
+        $picks = $second->picks()->orderBy('id')->get();
+        $this->assertSame([$bottom->id, $top->id], $picks->pluck('cage_id')->all());
+        $this->assertEquals([20, 10], $picks->pluck('net_kg_rencana')->all());
+        $this->assertSame([true, false], $picks->pluck('fifo_buried_required')->all());
+    }
+
     public function test_accessible_cage_in_oldest_group_is_chosen_before_unstack_or_a_newer_group(): void
     {
         $blocked = $this->cage('2026-11-01');

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\CageStatus;
 use App\Models\Cage;
 use App\Models\Location;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 class StackAccessibilityService
@@ -79,6 +80,31 @@ class StackAccessibilityService
         }
 
         return ($stacks[$cage->location_id][0]->id ?? null) === $cage->id;
+    }
+
+    /** Calendar days continuously covered by a cage still in the same stack, keyed by cage ID. */
+    public function overdueBurials(array $stacks, string $onDate, int $limit): array
+    {
+        $today = CarbonImmutable::parse($onDate)->startOfDay();
+        $overdue = [];
+        foreach ($stacks as $stack) {
+            $firstCover = null;
+            foreach ($stack as $cage) {
+                $placed = $cage->placed_at?->toImmutable()->startOfDay();
+                if ($firstCover !== null) {
+                    $since = $placed ? $firstCover->max($placed) : $firstCover;
+                    $days = (int) $since->diffInDays($today);
+                    if ($days > $limit) {
+                        $overdue[$cage->id] = $days;
+                    }
+                }
+                if ($placed && ($firstCover === null || $placed->lt($firstCover))) {
+                    $firstCover = $placed;
+                }
+            }
+        }
+
+        return $overdue;
     }
 
     /** @param  array<int, array<int, Cage>>  $stacks */

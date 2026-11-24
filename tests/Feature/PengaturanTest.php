@@ -50,6 +50,26 @@ class PengaturanTest extends TestCase
         $this->assertSame(6, $floor->fresh()->kapasitas);
     }
 
+    public function test_supervisor_can_set_a_positive_burial_limit_in_days(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $page = Livewire::test(Pengaturan::class)->assertSee('Batas umur tertimbun')
+            ->assertFormSet(['max_buried_days' => 30]);
+        $this->assertSame(30, Setting::maxBuriedDays());
+
+        $otherForm = Livewire::test(Pengaturan::class);
+        $page->fillForm(['max_buried_days' => 14])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(14, Setting::maxBuriedDays());
+        $otherForm->set('data.max_buried_days', 20)->call('save')->assertHasFormErrors(['max_buried_days'])
+            ->set('data.max_buried_days', 30)->set('data.company_name', 'PT Uji')->call('save')->assertHasNoFormErrors()
+            ->assertFormSet(['max_buried_days' => 14]);
+        Livewire::test(Pengaturan::class)->assertFormSet(['max_buried_days' => 14]);
+        foreach ([null, 0, -1, 1.5, 32768] as $invalid) {
+            $page->fillForm(['max_buried_days' => $invalid])->call('save')->assertHasFormErrors(['max_buried_days']);
+        }
+        $this->assertSame(14, Setting::current()->max_buried_days);
+    }
+
     public function test_only_the_singleton_settings_row_can_change_floor_capacity(): void
     {
         $floor = Location::create(['kode' => 'TEST-HEIGHT', 'chamber' => '1']);

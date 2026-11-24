@@ -48,9 +48,16 @@ trait InteractsWithOutboundTasks
             ->form(function (array $arguments): array {
                 $pick = $this->actionPick($arguments);
                 $hasIssue = $pick->issues()->whereNull('resolved_at')->exists();
+                $actions = [];
+                if ($hasIssue || $pick->room_prepared_at) {
+                    $actions['resolve'] = $pick->room_prepared_at ? 'Kendala selesai, lanjut pengiriman' : 'Kendala selesai, lanjut cage yang sama';
+                }
+                if (! $pick->room_prepared_at && ! app(PickOverrideService::class)->requiresBuriedCage($pick)) {
+                    $actions['replace'] = 'Ganti cage dengan alasan';
+                }
 
                 return [
-                    Forms\Components\Select::make('mode')->label('Tindakan')->options($pick->room_prepared_at ? ['resolve' => 'Kendala selesai, lanjut pengiriman'] : ($hasIssue ? ['resolve' => 'Kendala selesai, lanjut cage yang sama', 'replace' => 'Ganti cage dengan alasan'] : ['replace' => 'Ganti cage dengan alasan']))->default($hasIssue ? 'resolve' : 'replace')->live()->required(),
+                    Forms\Components\Select::make('mode')->label('Tindakan')->options($actions)->default(array_key_first($actions))->live()->required(),
                     Forms\Components\Select::make('cage_id')->label('Cage pengganti')->searchable()
                         ->options(app(PickOverrideService::class)->candidates($pick)->get()->filter(fn ($c) => ! app(StockEligibilityService::class)->pickBlockReason($c))->mapWithKeys(fn ($c) => [$c->id => $c->cage_id.' · '.$c->location?->kode.' · Masuk '.$c->tgl_masuk?->format('d/m/Y')])->all())
                         ->helperText('Kelompok FIFO lebih baru hanya dapat dipilih Supervisor. Alasan perubahan wajib dicatat.')->visible(fn (Get $get) => $get('mode') === 'replace')->required(fn (Get $get) => $get('mode') === 'replace'),

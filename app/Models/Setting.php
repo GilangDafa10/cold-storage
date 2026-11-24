@@ -46,6 +46,7 @@ class Setting extends Model
                 'auto_fill_tare' => 'sometimes|boolean',
                 'partial_weight_tolerance_percent' => 'sometimes|numeric|between:0,100',
                 'sku_completion_hours' => 'sometimes|integer|min:1|max:8760',
+                'max_buried_days' => 'sometimes|required|integer|min:1|max:32767',
                 'max_stack_height' => 'sometimes|required|integer|min:1|max:2147483647',
                 'default_payment_terms_days' => 'sometimes|integer|min:0|max:3650',
                 'pph23_rate' => 'sometimes|numeric|between:0,100',
@@ -129,6 +130,7 @@ class Setting extends Model
         'inbound_weight_tolerance_percent', 'auto_fill_tare',
         'validate_container_numbers',
         'fifo_tolerance_days',
+        'max_buried_days',
         'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days',
         'floor_rack_threshold',
         'max_stack_height',
@@ -173,6 +175,7 @@ class Setting extends Model
             'pph23_rate' => 'decimal:2',
             'validate_container_numbers' => 'boolean',
             'fifo_tolerance_days' => 'integer',
+            'max_buried_days' => 'integer',
             'speed_history_days' => 'integer', 'speed_fast_monthly' => 'float', 'speed_slow_monthly' => 'float',
             'speed_fast_days' => 'integer', 'speed_slow_days' => 'integer',
             'floor_rack_threshold' => 'integer',
@@ -230,6 +233,11 @@ class Setting extends Model
     public static function fifoToleranceDays(): int
     {
         return max(1, min(365, (int) (static::forPrintConfig()?->fifo_tolerance_days ?? 7)));
+    }
+
+    public static function maxBuriedDays(): int
+    {
+        return static::forPrintConfig()?->max_buried_days ?? 30;
     }
 
     public static function floorRackThreshold(): int

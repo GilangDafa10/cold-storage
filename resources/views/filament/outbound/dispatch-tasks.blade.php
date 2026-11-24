@@ -31,7 +31,21 @@
                             @endif
                         </div>
                     @endif
-                    @if(!$pick->gateout_at)<div class="wms-outbound-actions">@if(!$pick->pda_device_id)<x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('handleIssue', {pick: {{ $pick->id }}})">Tangani tugas</x-filament::button>@elseif(auth()->user()->role===\App\UserRole::SUPERVISOR)<x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('releasePda', {pick: {{ $pick->id }}})">Lepaskan kunci PDA</x-filament::button>@endif</div>@endif
+                    @if(!$pick->gateout_at)
+                        @php($protected = $pick->fifo_buried_required && app(\App\Services\PickOverrideService::class)->requiresBuriedCage($pick))
+                        @if($protected && !$pick->room_prepared_at)
+                            <p class="wms-outbound-note">{{ $pick->fifo_selection_reason }}</p>
+                        @endif
+                        <div class="wms-outbound-actions">
+                            @if($pick->pda_device_id)
+                                @if(auth()->user()->role === \App\UserRole::SUPERVISOR)
+                                    <x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('releasePda', {pick: {{ $pick->id }}})">Lepaskan kunci PDA</x-filament::button>
+                                @endif
+                            @elseif(!$protected || ($pick->latestIssue && !$pick->latestIssue->resolved_at))
+                                <x-filament::button type="button" size="sm" color="gray" outlined wire:click="mountAction('handleIssue', {pick: {{ $pick->id }}})">Tangani tugas</x-filament::button>
+                            @endif
+                        </div>
+                    @endif
                 </article>
             @empty
                 <p class="wms-outbound-empty">Belum ada tugas. Periksa permintaan lalu simpan.</p>
