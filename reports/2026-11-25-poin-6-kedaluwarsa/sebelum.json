@@ -1,0 +1,39 @@
+{
+  "mode_master": "strict",
+  "sku": "QA-FIL-06",
+  "permintaan_dus": 1,
+  "order": "OUT-261125-0001",
+  "admin_cage": "P06001",
+  "admin_tugas": "P06001\nMenunggu Forklift Kamar\n\nQA-FIL-06 · 5-B01\n\nRencana\n1 dus\nAktual keluar\n—\nWaktu keluar\nBelum keluar\nOperator\n—\nTangani tugas",
+  "pda_cage": "P06001",
+  "pda_scan_http": 200,
+  "tujuan": "Transit",
+  "galat_js": 0,
+  "fase": "baseline",
+  "sha": "8524c59e2e1f6c7cf32354f97252e8367ec72d05",
+  "database": "SQLite QA privat",
+  "stok_keluar": 0,
+  "grup_alokasi": "18 November 2026",
+  "alasan": "Kelompok tertua; cage paling atas di lokasi 5-B01.",
+  "kedaluwarsa_cage_terpilih": null,
+  "data_uji": [
+    {
+      "cage": "P06001",
+      "tanggal_masuk": "2026-11-18",
+      "kedaluwarsa": null,
+      "petak": "5-B01"
+    },
+    {
+      "cage": "P06002",
+      "tanggal_masuk": "2026-11-20",
+      "kedaluwarsa": "2026-12-20",
+      "petak": "5-B03"
+    },
+    {
+      "cage": "P06003",
+      "tanggal_masuk": "2026-11-24",
+      "kedaluwarsa": "2026-11-28",
+      "petak": "5-B05"
+    }
+  ]
+}

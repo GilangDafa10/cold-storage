@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 6 · Prioritas kedaluwarsa, 25 November 2026
+
+- Outbound mendahulukan tanggal kedaluwarsa terdekat pada semua mode FIFO. Lima rencana alokasi produksi dan uji Chrome dari Admin sampai scan PDA memverifikasi urutannya. [Laporan dan screenshot](reports/2026-11-25-poin-6-kedaluwarsa/laporan.md)
+
 ## Poin 5 · Batas umur tertimbun, 25 November 2026
 
 - Supervisor dapat mengatur batas umur tertimbun pada tab Operasional. Nilai awalnya 30 hari, dihitung sejak cage tertutup di tumpukan saat ini.
