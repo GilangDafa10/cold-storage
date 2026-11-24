@@ -45,6 +45,83 @@ body.wms-settings-screen .fi-layout .kent-settings-tabs > .fi-fo-tabs-tab.fi-act
     border-radius: var(--wms-radius-control);
     background: var(--wms-panel);
 }
+
+/* Use separators between rules only. Keep Filament's normal controls inside each row. */
+body.wms-settings-screen .fi-layout .kent-settings-tabs > .wms-operational-tab.fi-active {
+    border-bottom: 0;
+}
+.wms-settings-screen .kent-settings-tabs > .wms-operational-tab {
+    & > .fi-fo-component-ctn {
+        padding: var(--wms-space-4);
+        gap: var(--wms-space-6);
+    }
+    & .fi-section > .fi-section-header {
+        display: flex;
+        padding: 0 0 var(--wms-space-2);
+    }
+    & .fi-section-content-ctn > .fi-section-content {
+        padding: 0;
+    }
+    & .fi-section-content > .fi-fo-component-ctn {
+        gap: 0;
+
+        & > * {
+            padding-block: var(--wms-form-gap);
+        }
+        & > * + * {
+            border-top: 1px solid var(--wms-line);
+        }
+        & > :last-child {
+            padding-bottom: 0;
+        }
+        /* Only the outer field wrapper participates; room editor fields keep their native grid. */
+        & > * > .fi-fo-field-wrp > .grid {
+            grid-template-areas: "label" "help" "control" "error";
+            grid-template-rows: auto;
+            column-gap: var(--wms-form-column-gap);
+            row-gap: 0;
+
+            & > .flex { grid-area: label; align-self: end; }
+            & > .grid { display: contents; }
+            & > .grid > * { grid-area: control; min-width: 0; align-self: center; }
+            & > .grid > .fi-fo-field-wrp-helper-text {
+                grid-area: help;
+                margin-top: var(--wms-space-1);
+            }
+            & > .grid > .fi-fo-field-wrp-error-message {
+                grid-area: error;
+                margin-top: var(--wms-space-1);
+            }
+            & > .grid > .fi-fo-text-input {
+                width: fit-content;
+                max-width: 100%;
+            }
+            & > .grid > .fi-fo-text-input > .fi-input-wrp-input {
+                flex: 0 1 auto;
+                width: 8ch;
+                & input { text-align: center; font-variant-numeric: tabular-nums; }
+            }
+            @media (min-width: 768px) {
+                grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
+                grid-template-areas: "label control" "help control" ". error";
+
+                &:not(:has(> .grid > .fi-fo-field-wrp-helper-text)) > .flex {
+                    grid-row: 1 / 3;
+                    align-self: center;
+                }
+                &:has(> .grid > .fi-fo-repeater > ul) {
+                    grid-template-areas: "label label" "help help" "control control" "error error";
+                    & .fi-fo-repeater { margin-top: var(--wms-space-2); }
+                }
+            }
+            @media (max-width: 767px) {
+                & > .grid > :not(.fi-fo-field-wrp-helper-text, .fi-fo-field-wrp-error-message) {
+                    margin-top: 6px;
+                }
+            }
+        }
+    }
+}
 body.kent-users-screen .fi-layout .fi-ta-ctn {
     border: 1px solid var(--wms-line);
     border-radius: var(--wms-radius-control);
