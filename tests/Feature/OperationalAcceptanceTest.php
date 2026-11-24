@@ -94,8 +94,8 @@ class OperationalAcceptanceTest extends TestCase
         $this->postJson(url('cold-storage/pda/api/sync'), array_replace($event, ['barcode' => 'WRONG']))->assertStatus(409);
         $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
 
-        // An offline scan on September 30 is sent after midnight on October 1.
-        $this->travelTo(Carbon::parse('2026-10-01 08:00:00'));
+        // Sync after midnight while the PDA claim is still active.
+        $this->travelTo(Carbon::parse('2026-10-01 00:15:00'));
         $billing = app(InvoiceGenerationService::class);
         $this->assertNotNull($billing->previewForCustomer($customer, Carbon::parse('2026-09-01'))['blocked']);
         $receipt = $this->postJson(url('cold-storage/pda/api/sync'), $event)->assertOk()->json('data');

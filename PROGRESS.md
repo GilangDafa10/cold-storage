@@ -102,6 +102,7 @@
 
 - Uji ulang 23 November 2026 lulus 15 tes PHP (135 asersi) dan 2 tes JavaScript tentang aktivitas operator dan pembaruan antrean. Kunci bertahan pada 29:59, kedaluwarsa pada 30:00, dan hanya aktivitas operator yang memperpanjangnya. Setelah pelepasan, tugas pengambilan dan peletakan yang belum selesai bisa diklaim lagi. Tahap transaksi, stok, dan bukti sinkronisasi yang sudah diterima tetap tercatat.
 - Konfigurasi aktif menggunakan 30 menit. Cron berjalan tiap menit dan log memuat pelepasan kunci oleh jadwal. Bukti di `/tmp/coldstorage-point7-20261123/`. Hasil dicatat di checklist poin 7.
+- Uji lintas tengah malam menyinkronkan transaksi pukul 00:15 agar masih berada dalam masa aktif kunci yang diklaim pukul 23:58. Kedua skenario lintas tanggal dan uji kedaluwarsa kunci lulus dalam 17 tes (249 asersi).
 
 ## Poin 5 — Lepas kunci PDA di Outbound
 
