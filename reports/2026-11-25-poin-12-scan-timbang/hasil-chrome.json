@@ -1,0 +1,89 @@
+{
+  "lingkungan": "Chrome 1440 × 1000. Kode dan aset dari checkout WMS aktif. Admin dan stok QA berada di SQLite terpisah. Pemindaian mengirim ketukan keyboard cepat diikuti Enter.",
+  "persiapan": "Cage berisi 40 dus diterima dan ditempatkan lewat layanan WMS. Order meminta 8 dus. Proses Forklift Kamar membawa cage ke transit sebelum pengujian timbang.",
+  "rilis": "1c6852c8b5586e2ae53e754f62f5e168ee065370",
+  "sha256_manifest": "a9a824f4404af4141360e17487b8ef4506a2771f81dfbe92a6def3d883b82dc3",
+  "data_uji": {
+    "order": "OUT-261125-0001",
+    "receipt": "R00000001",
+    "cage": "P00912",
+    "inbound": 1,
+    "dus": 8
+  },
+  "sebelum": {
+    "rilis": "7ca8391cc7e40ecb58d168b23f78f7e03fc32bf1",
+    "status": "Menunggu timbang Admin",
+    "pesan": "Cage P00912 sedang terisi — tidak bisa dipakai untuk inbound baru.",
+    "jendela_timbang": false,
+    "halaman": "/cold-storage/admin/inbound-work"
+  },
+  "pascarilis": {
+    "awal": {
+      "status": "Menunggu timbang Admin",
+      "cage": "P00912",
+      "dus_diambil_rencana": 8,
+      "dus_diambil_aktual": null,
+      "dus_sisa": 40,
+      "kg_sisa": 400,
+      "ditimbang": false,
+      "dimuat": false,
+      "mutasi_keluar": 0,
+      "jumlah_cage_terisi": 1
+    },
+    "cage_biasa": "P00913",
+    "scan_inbound": {
+      "halaman_asal": "/cold-storage/admin/inbound-work",
+      "halaman_saat_timbang": "/cold-storage/admin/inbound-work",
+      "kode_dipindai": "P00912",
+      "judul": "Timbang sisa cage di bawah",
+      "kode_terisi": "P00912",
+      "dus_terisi": 8
+    },
+    "draft_inbound": {
+      "cage": "P00913",
+      "gross_kg": 212
+    },
+    "scan_saat_input_berat": {
+      "halaman_asal": "/cold-storage/admin/inbound-work",
+      "halaman_saat_timbang": "/cold-storage/admin/inbound-work",
+      "kode_dipindai": "P00912",
+      "judul": "Timbang sisa cage di bawah",
+      "kode_terisi": "P00912",
+      "dus_terisi": 8
+    },
+    "scan_home": {
+      "halaman_asal": "/cold-storage/admin/home",
+      "halaman_saat_timbang": "/cold-storage/admin/home",
+      "kode_dipindai": "R00000001",
+      "judul": "Timbang sisa cage di bawah",
+      "kode_terisi": "P00912",
+      "dus_terisi": 8
+    },
+    "scan_di_kolom": {
+      "halaman_asal": "/cold-storage/admin/inbound-work",
+      "halaman_saat_timbang": "/cold-storage/admin/inbound-work",
+      "kode_dipindai": "P00912",
+      "judul": "Timbang sisa cage di bawah",
+      "kode_terisi": "P00912",
+      "dus_terisi": 8
+    },
+    "setelah_kirim": {
+      "status": "Sudah ditimbang · menunggu muat",
+      "cage": "P00912",
+      "dus_diambil_rencana": 8,
+      "dus_diambil_aktual": 8,
+      "dus_sisa": 32,
+      "kg_sisa": 320,
+      "ditimbang": true,
+      "dimuat": false,
+      "mutasi_keluar": 1,
+      "jumlah_cage_terisi": 1,
+      "tombol_dipilih": "Nanti"
+    },
+    "scan_sesudah_timbang": {
+      "dibuka_ulang": false,
+      "mutasi_keluar": 1
+    },
+    "galat_js": []
+  }
+}

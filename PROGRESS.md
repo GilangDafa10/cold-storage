@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 12 · Scan langsung untuk timbang sebagian, 25 November 2026
+
+- Admin memindai cage dari Inbound atau Home dan langsung melihat cage serta jumlah dus yang perlu diambil. Uji Chrome pada rilis aktif memverifikasi draf Inbound tetap utuh dan timbang hanya tercatat sekali. [Hasil uji dan screenshot](reports/2026-11-25-poin-12-scan-timbang/laporan.md)
+
 ## Poin 14 · Konfirmasi muat dari jendela timbang, 25 November 2026
 
 - Setelah timbang sebagian, Admin bisa mencatat muat dengan nomor order yang sudah terhubung atau memilih **Nanti**. Konfirmasi hanya mencatat pemuatan, sehingga saldo hasil timbang tetap tersimpan. [Hasil uji dan screenshot](reports/2026-11-25-poin-14-konfirmasi-muat/laporan.md)
