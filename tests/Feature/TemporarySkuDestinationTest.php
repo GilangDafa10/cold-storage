@@ -188,4 +188,25 @@ class TemporarySkuDestinationTest extends TestCase
         $this->assertStringContainsString('1-01-01', $notice['body']);
         $this->assertSame(route('inbound-cages.label', $cage), $notice['actions'][0]['url']);
     }
+
+    public function test_completing_an_unknown_sku_as_cartons_records_the_count_on_the_original_receipt(): void
+    {
+        $cage = $this->cage();
+        $this->real->update(['uom' => 'dus']);
+        $page = Livewire::withQueryParams(['order' => $cage->inbound_id])->test(InboundWork::class);
+        $page->mountAction('completeSku', ['cage' => $cage->id])
+            ->setActionData(['product_id' => $this->real->id])
+            ->callMountedAction()->assertHasActionErrors(['jumlah_dus']);
+        $this->assertSame($this->temporary->id, $cage->fresh()->product_id);
+        $this->assertNull($cage->stockMovements()->sole()->dus);
+
+        $page->setActionData(['product_id' => $this->real->id, 'jumlah_dus' => 5])
+            ->callMountedAction()->assertHasNoActionErrors();
+        $cage->refresh();
+        $this->assertSame($this->real->id, $cage->product_id);
+        $this->assertEquals(5, $cage->jumlah_dus_awal);
+        $this->assertEquals(5, $cage->jumlah_dus_sisa);
+        $this->assertEquals(5, $cage->stockMovements()->sole()->dus);
+        $this->assertSame('65.00', $cage->net_kg);
+    }
 }

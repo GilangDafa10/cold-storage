@@ -34,7 +34,6 @@ class CreateInboundCage
             'untagged_pallet_type_id' => [Rule::requiredIf((bool) ($data['untagged_pallet'] ?? false)), 'nullable', 'integer', 'exists:pallet_types,id'],
             'untagged_owner' => ['sometimes', 'nullable', 'in:customer,kent'],
             'cage_asset_kode' => ($data['untagged_pallet'] ?? false) ? ['prohibited'] : ['required', 'string'],
-            'jumlah_dus' => ['nullable', 'integer', 'min:1'],
             'gross_kg' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
             'tare_kg' => ['required', 'numeric', 'min:0', 'max:999999.99', 'decimal:0,2'],
             'weight_variance_reason' => ['nullable', 'string', 'max:1000'],
@@ -46,9 +45,7 @@ class CreateInboundCage
             && ($data['stock_status'] ?? 'Normal') === 'Normal') {
             $data['stock_status'] = 'Hold';
         }
-        $data['jumlah_dus'] = filled($data['jumlah_dus'] ?? null) ? (int) $data['jumlah_dus'] : null;
         $order->loadMissing('customer');
-        $product = Product::findOrFail($data['product_id']);
 
         $storageTypeIds = $order->customer->storagePricingTypes()->pluck('id');
         $pricingTypeId = $data['pricing_type_id'] ?? null;
@@ -57,12 +54,6 @@ class CreateInboundCage
             || (filled($pricingTypeId) && ! $storageTypeIds->contains((int) $pricingTypeId))) {
             throw ValidationException::withMessages([
                 'pricing_type_id' => 'Pilih pricing type storage yang sudah punya tarif untuk customer ini.',
-            ]);
-        }
-
-        if ($product->customer_id !== $order->customer_id) {
-            throw ValidationException::withMessages([
-                'product_id' => 'SKU yang dipilih bukan milik customer yang sama dengan Inbound Order ini.',
             ]);
         }
 
@@ -77,7 +68,13 @@ class CreateInboundCage
 
         $palletType = $untagged ? PalletType::findOrFail($data['untagged_pallet_type_id']) : $asset->palletType;
 
-        return DB::transaction(function () use ($order, $product, $asset, $untagged, $palletType, $data): Cage {
+        return DB::transaction(function () use ($order, $asset, $untagged, $palletType, $data): Cage {
+            $product = Product::query()->sharedLock()->findOrFail($data['product_id']);
+            if ($product->customer_id !== $order->customer_id) {
+                throw ValidationException::withMessages(['product_id' => 'SKU yang dipilih bukan milik customer yang sama dengan Inbound Order ini.']);
+            }
+            $weights = app(InboundWeightCheckService::class);
+            $cartons = $weights->cartonCount($product, $data['jumlah_dus'] ?? null);
             $lockedAsset = $untagged
                 ? app(CageAssetIdGenerator::class)->generateUntaggedPallet($palletType, ($data['untagged_owner'] ?? 'kent') === 'kent' ? null : (int) $order->customer_id)
                 : CageAsset::query()->whereKey($asset->id)->lockForUpdate()->firstOrFail();
@@ -108,7 +105,7 @@ class CreateInboundCage
                 throw ValidationException::withMessages(['gross_kg' => 'Berat bersih harus lebih dari 0 kg pada presisi 0,01 kg.']);
             }
 
-            $weightCheck = app(InboundWeightCheckService::class)->validate($product, $data['jumlah_dus'], $netKg, $data['weight_variance_reason'] ?? null);
+            $weightCheck = $weights->validate($product, $cartons, $netKg, $data['weight_variance_reason'] ?? null);
 
             $warnings = $this->tareCalculator->warnings($lockedAsset, $lockedAsset->palletType, $tare);
             $this->tareCalculator->rememberFirstMeasurement($lockedAsset, $tare);
@@ -117,8 +114,8 @@ class CreateInboundCage
                 'inbound_id' => $order->id,
                 'product_id' => $product->id,
                 'customer_id' => $order->customer_id,
-                'jumlah_dus_awal' => $data['jumlah_dus'],
-                'jumlah_dus_sisa' => $data['jumlah_dus'],
+                'jumlah_dus_awal' => $cartons,
+                'jumlah_dus_sisa' => $cartons,
                 'pallet_type_id' => $lockedAsset->pallet_type_id,
                 'pricing_type_id' => $data['pricing_type_id'] ?? null,
                 'gross_kg' => $data['gross_kg'],
@@ -136,7 +133,7 @@ class CreateInboundCage
             StockMovement::create([
                 'cage_id' => $cage->id,
                 'tipe' => 'IN',
-                'dus' => $data['jumlah_dus'],
+                'dus' => $cartons,
                 'net_kg' => $netKg,
                 'tanggal' => now()->toDateString(),
                 'ref_type' => InboundOrder::class,

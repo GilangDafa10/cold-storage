@@ -63,6 +63,7 @@ class InboundCageForm
                                 ->get()
                                 ->mapWithKeys(fn (Product $product) => [$product->id => "{$product->kode} — {$product->deskripsi}"]))
                             ->searchable()
+                            ->live()
                             ->required()
                             ->helperText('Hanya menampilkan SKU milik customer order ini.'),
                     ] : []),
@@ -76,10 +77,7 @@ class InboundCageForm
                             ? 'Default dari customer; ganti bila cage ini memakai tipe lain.'
                             : '⚠ Customer ini belum punya tarif storage — cage belum dapat ditagih.'),
 
-                    TextInput::make('jumlah_dus')->live(onBlur: true)
-                        ->label('Jumlah Dus')
-                        ->numeric()->integer()->minValue(1)->nullable()
-                        ->helperText('Kosongkan jika barang tanpa dus; stok dan pengambilan menggunakan kg.'),
+                    self::cartonCountField()->live(onBlur: true),
 
                     TextInput::make('cage_asset_kode')
                         ->columnSpanFull()
@@ -201,6 +199,15 @@ class InboundCageForm
                         ->default('Normal')->required(),
                 ]),
         ];
+    }
+
+    public static function cartonCountField(): TextInput
+    {
+        return TextInput::make('jumlah_dus')->label('Jumlah Dus')->integer()->minValue(1)->maxValue(2147483647)
+            ->required(fn (Get $get): bool => filled($get('product_id'))
+                && Product::find((int) $get('product_id'))?->outboundUnit() === 'dus')
+            ->validationMessages(['required' => 'Isi jumlah dus untuk SKU satuan dus.'])
+            ->helperText('Untuk SKU dus, isi jumlah dus yang diterima. Untuk SKU kg atau ton, kolom ini opsional.');
     }
 
     public static function tareWarnings(Get $get): array

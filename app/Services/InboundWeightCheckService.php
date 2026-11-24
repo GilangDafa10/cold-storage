@@ -4,10 +4,20 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Models\Setting;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 class InboundWeightCheckService
 {
+    public function cartonCount(Product $product, mixed $value, string $field = 'jumlah_dus'): ?int
+    {
+        validator(Arr::undot([$field => $value]), [
+            $field => ['bail', $product->outboundUnit() === 'dus' ? 'required' : 'nullable', 'numeric', 'integer', 'min:1', 'max:2147483647'],
+        ], [$field.'.required' => 'Isi jumlah dus untuk SKU satuan dus.'])->validate();
+
+        return filled($value) ? (int) $value : null;
+    }
+
     public function assess(?Product $product, ?int $cartons, float $netKg): array
     {
         $reference = (float) ($product?->berat_per_dus ?? 0);

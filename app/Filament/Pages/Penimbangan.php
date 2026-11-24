@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\CageStatus;
+use App\Filament\Support\InboundCageForm;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\InboundOrder;
@@ -10,6 +11,7 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use App\Services\ActivityLogger;
 use App\Services\CageLookupService;
+use App\Services\InboundWeightCheckService;
 use App\Services\TareCalculatorService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
@@ -159,6 +161,7 @@ class Penimbangan extends Page implements HasForms
                     ->searchable()
                     ->required()
                     ->disabled(fn (Get $get) => blank($get('inbound_id')))
+                    ->live()
                     ->helperText('Terkunci ke SKU milik customer yang sama dengan Inbound Order — satu cage hanya boleh satu SKU.'),
 
                 // Billing C5 (KB3): pricing type dipilih PER CAGE, default dari customer
@@ -190,13 +193,7 @@ class Penimbangan extends Page implements HasForms
                             : 'Default dari customer; ganti bila cage ini ditagih dengan tipe lain.';
                     }),
 
-                TextInput::make('jumlah_dus')
-                    ->label('Jumlah Dus')
-                    ->numeric()
-                    ->integer()
-                    ->minValue(1)
-                    ->nullable()
-                    ->helperText('Kosongkan jika barang tanpa dus; stok dan pengambilan menggunakan kg.'),
+                InboundCageForm::cartonCountField(),
 
                 // Revisi P0 Item 1 (2026-09-22, disetujui user): Cage ID
                 // jadi identitas ASET PERMANEN (huruf = kode jenis palet,
@@ -360,10 +357,8 @@ class Penimbangan extends Page implements HasForms
     public function create(): void
     {
         $state = $this->form->getState();
-        $state['jumlah_dus'] = filled($state['jumlah_dus'] ?? null) ? (int) $state['jumlah_dus'] : null;
 
         $order = InboundOrder::findOrFail($state['inbound_id']);
-        $product = Product::findOrFail($state['product_id']);
 
         // Billing C5: pricing type WAJIB salah satu tipe storage yang punya tarif
         // untuk customer order ini (dicek ulang di sisi simpan, bukan hanya opsi form).
@@ -374,18 +369,6 @@ class Penimbangan extends Page implements HasForms
             throw ValidationException::withMessages([
                 'data.pricing_type_id' => 'Pilih pricing type storage yang sudah punya tarif untuk customer ini.',
             ]);
-        }
-
-        // Defensif — form sudah filter opsi produk by customer, tapi cek
-        // ulang di server, jangan percaya state dari client begitu saja.
-        if ($product->customer_id !== $order->customer_id) {
-            Notification::make()
-                ->danger()
-                ->title('SKU tidak valid')
-                ->body('SKU yang dipilih bukan milik customer yang sama dengan Inbound Order ini.')
-                ->send();
-
-            return;
         }
 
         // Revisi P0 Item 1 (2026-09-22): Cage ID sekarang identitas ASET
@@ -408,7 +391,12 @@ class Penimbangan extends Page implements HasForms
         $palletType = $asset->palletType;
 
         try {
-            $cage = DB::transaction(function () use ($state, $order, $product, $asset, $palletType, $lookup) {
+            $cage = DB::transaction(function () use ($state, $order, $asset, $palletType, $lookup) {
+                $product = Product::query()->sharedLock()->findOrFail($state['product_id']);
+                if ($product->customer_id !== $order->customer_id) {
+                    throw ValidationException::withMessages(['data.product_id' => 'SKU yang dipilih bukan milik customer yang sama dengan Inbound Order ini.']);
+                }
+                $cartons = app(InboundWeightCheckService::class)->cartonCount($product, $state['jumlah_dus'] ?? null, 'data.jumlah_dus');
                 // Lock baris asset di dalam transaksi supaya dua submit
                 // Penimbangan bersamaan untuk cage fisik yang sama tidak
                 // bisa lolos dua-duanya (race condition antara cek
@@ -446,8 +434,8 @@ class Penimbangan extends Page implements HasForms
                     'inbound_id' => $order->id,
                     'product_id' => $product->id,
                     'customer_id' => $order->customer_id,
-                    'jumlah_dus_awal' => $state['jumlah_dus'],
-                    'jumlah_dus_sisa' => $state['jumlah_dus'],
+                    'jumlah_dus_awal' => $cartons,
+                    'jumlah_dus_sisa' => $cartons,
                     'pallet_type_id' => $palletType->id,
                     'pricing_type_id' => $state['pricing_type_id'] ?? null,
                     'gross_kg' => $state['gross_kg'],
@@ -468,7 +456,7 @@ class Penimbangan extends Page implements HasForms
                 StockMovement::create([
                     'cage_id' => $newCage->id,
                     'tipe' => 'IN',
-                    'dus' => $state['jumlah_dus'],
+                    'dus' => $cartons,
                     'net_kg' => $netKg,
                     'tanggal' => now()->toDateString(),
                     'ref_type' => InboundOrder::class,

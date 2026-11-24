@@ -35,9 +35,9 @@ class TemporarySkuService
         });
     }
 
-    public function complete(Cage $context, int $productId, User $user): Cage
+    public function complete(Cage $context, int $productId, User $user, mixed $cartons = null): Cage
     {
-        return $this->updateDestination($context, $productId, $user);
+        return $this->updateDestination($context, $productId, $user, $cartons);
     }
 
     /** Repair a pending destination after an earlier SKU completion; never move physical stock. */
@@ -46,15 +46,15 @@ class TemporarySkuService
         return $this->updateDestination($context, null, $user);
     }
 
-    private function updateDestination(Cage $context, ?int $productId, User $user): Cage
+    private function updateDestination(Cage $context, ?int $productId, User $user, mixed $cartons = null): Cage
     {
         $user = $user->fresh();
         abort_unless($user?->is_active && $user->role?->canAccessBackOffice(), 403);
 
-        return app(StockReservationService::class)->run($context->customer_id, function () use ($context, $productId) {
+        return app(StockReservationService::class)->run($context->customer_id, function () use ($context, $productId, $cartons) {
             $preview = Cage::with(['product', 'location'])->findOrFail($context->id);
             $before = $preview->only(['product_id', 'planned_location_id', 'location_id', 'status']);
-            $product = $productId === null ? $preview->product : Product::findOrFail($productId);
+            $product = $productId === null ? $preview->product : Product::query()->sharedLock()->findOrFail($productId);
             if ($preview->customer_id !== $context->customer_id || $product->customer_id !== $preview->customer_id
                 || $product->is_temporary || ($productId !== null && ! $preview->product->is_temporary)
                 || ! in_array($preview->status, [CageStatus::PENDING, CageStatus::STORED, CageStatus::PARTIAL], true)
@@ -95,10 +95,26 @@ class TemporarySkuService
                 throw ValidationException::withMessages(['product_id' => 'SKU/tujuan belum diubah. '.collect($error->errors())->flatten()->first()]);
             }
             $previousCode = $cage->getOriginal('planned_location_code');
+            if ($productId !== null && $product->outboundUnit() === 'dus' && $cage->jumlah_dus_awal === null) {
+                $received = app(InboundWeightCheckService::class)->cartonCount($product, $cartons);
+                // A temporary SKU cannot be picked. Preserve physical history on imported cages too.
+                if ($cage->stockMovements()->where('tipe', 'OUT')->exists()) {
+                    throw ValidationException::withMessages(['product_id' => 'Cage sudah memiliki riwayat keluar. Periksa stok sebelum mengubah SKU.']);
+                }
+                $receipts = $cage->stockMovements()->where('tipe', 'IN')->limit(2)->lockForUpdate()->get();
+                $receipt = $receipts->first();
+                if ($receipts->count() > 1 || ($receipt?->dus !== null && (int) $receipt->dus !== $received)
+                    || ($cage->jumlah_dus_sisa !== null && (int) $cage->jumlah_dus_sisa !== $received)) {
+                    throw ValidationException::withMessages(['jumlah_dus' => 'Jumlah dus harus sesuai dengan catatan penerimaan cage ini.']);
+                }
+                $cage->fill(['jumlah_dus_awal' => $received, 'jumlah_dus_sisa' => $received]);
+                $receipt?->update(['dus' => $received]);
+            }
             $cage->save();
             if ($productId !== null) {
                 ActivityLogger::record('inbound.lengkapi_sku', 'cages', $cage->id, [
                     'product_id_before' => $before['product_id'], 'product_id_after' => $product->id,
+                    'jumlah_dus' => $cage->jumlah_dus_awal,
                     'location_before' => $previousCode, 'location_after' => $cage->planned_location_code,
                 ]);
             }

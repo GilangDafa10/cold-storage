@@ -541,6 +541,33 @@ class InboundWorkTest extends TestCase
         $this->assertSame(0, Cage::count());
     }
 
+    public function test_carton_count_is_required_for_carton_skus_on_the_work_page_and_when_saving_directly(): void
+    {
+        $this->product->update(['uom' => 'dus']);
+        $data = $this->data();
+        unset($data['jumlah_dus']);
+        try {
+            app(InboundIntakeService::class)->store(null, $data, $this->supervisor, (string) Str::uuid());
+            $this->fail('Penerimaan SKU dus tanpa jumlah berhasil disimpan.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('jumlah_dus', $error->errors());
+        }
+        $page = Livewire::test(InboundWork::class)->fillForm($data)
+            ->call('save')->assertHasFormErrors(['jumlah_dus' => 'required'])
+            ->assertSet('data.cage_asset_kode', 'W-0001');
+        foreach ([0, 1.5] as $invalid) {
+            $page->set('data.jumlah_dus', $invalid)->call('save')->assertHasFormErrors(['jumlah_dus']);
+        }
+        $this->assertDatabaseCount('inbound_orders', 0);
+        $this->assertDatabaseCount('cages', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $page->set('data.jumlah_dus', 12)->call('save')->assertHasNoFormErrors();
+        $cage = Cage::sole();
+        $this->assertEquals(12, $cage->jumlah_dus_awal);
+        $this->assertEquals(12, $cage->jumlah_dus_sisa);
+        $this->assertEquals(12, $cage->stockMovements()->sole()->dus);
+    }
+
     public function test_regular_admin_cannot_bypass_quick_add_method(): void
     {
         $this->actingAs(User::factory()->admin()->create());

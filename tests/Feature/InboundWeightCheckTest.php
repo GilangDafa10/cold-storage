@@ -108,7 +108,7 @@ class InboundWeightCheckTest extends TestCase
         $this->assertFalse($service->assess($this->product, 20, 200)['outside']);
         $this->product->update(['is_temporary' => true, 'berat_per_dus' => 10]);
         $this->assertFalse($service->assess($this->product, 20, 1000)['checkable']);
-        $this->product->update(['is_temporary' => false]);
+        $this->product->update(['is_temporary' => false, 'uom' => 'kg']);
         $cage = app(CreateInboundCage::class)->handle($this->order, $this->data(['jumlah_dus' => null]));
         $this->assertNull($cage->jumlah_dus_sisa);
     }

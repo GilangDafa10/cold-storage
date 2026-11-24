@@ -631,9 +631,10 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                             ->content(fn () => view('filament.inbound.weight-value', ['kind' => 'net'])),
                     ]),
                 $fields['tare_warning'],
-                $fields['jumlah_dus']->label('Jumlah dus')->hint('Opsional')->live(debounce: 500)->placeholder('Tanpa dus')
+                $fields['jumlah_dus']->label('Jumlah dus')->live(debounce: 500)->placeholder('Contoh 12')
+                    ->hint(fn (Forms\Components\TextInput $component, Get $get): ?string => filled($get('product_id')) && ! $component->isRequired() ? 'Opsional' : null)
                     ->helperText(null)->extraFieldWrapperAttributes(['class' => 'wms-intake-info-field'])
-                    ->hintAction($info('carton-count-info', 'Informasi jumlah dus', 'Kosongkan jika barang tanpa dus. Stok dan pengambilan dihitung dalam kg.')),
+                    ->hintAction($info('carton-count-info', 'Informasi jumlah dus', 'Untuk SKU dus, isi jumlah dus yang diterima. Untuk SKU kg atau ton, kolom ini opsional.')),
                 $fields['weight_check']->visible(fn (Get $get): bool => filled($get('jumlah_dus'))),
                 $fields['weight_variance_reason'],
             ]),
@@ -1033,13 +1034,17 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             ->form(function (array $arguments) {
                 $cage = Cage::findOrFail($arguments['cage'] ?? 0);
 
-                return [Forms\Components\Select::make('product_id')->label('SKU / Produk')->required()->searchable()
-                    ->options(Product::where('customer_id', $cage->customer_id)->where('is_temporary', false)->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))];
+                return [
+                    Forms\Components\Select::make('product_id')->label('SKU / Produk')->required()->searchable()->live()
+                        ->options(Product::where('customer_id', $cage->customer_id)->where('is_temporary', false)->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi])),
+                    InboundCageForm::cartonCountField()->helperText(null)
+                        ->visible(fn (Forms\Components\TextInput $component): bool => $cage->jumlah_dus_awal === null && $component->isRequired()),
+                ];
             })->action(function (array $arguments, array $data) {
                 try {
                     $context = Cage::findOrFail($arguments['cage'] ?? 0);
                     $previousDestination = $context->planned_location_id;
-                    $completed = app(TemporarySkuService::class)->complete($context, (int) $data['product_id'], auth()->user());
+                    $completed = app(TemporarySkuService::class)->complete($context, (int) $data['product_id'], auth()->user(), $data['jumlah_dus'] ?? null);
                 } catch (ValidationException $error) {
                     $prefix = $this->getMountedActionForm()->getStatePath().'.';
                     throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(fn ($messages, $key) => [$prefix.$key => $messages])->all());
