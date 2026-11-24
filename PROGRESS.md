@@ -1,5 +1,12 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Feedback Ryan — 24 November 2026
+
+- Mencatat 11 poin dari feedback pertama Ryan di [daftar revisi 24 November](docs/revisions/To%20Do%20Revisi%20Klien%2024%20Nov%202026.md). Delapan poin terbuka dan tiga pengaman FIFO perlu diperiksa.
+- Menambahkan poin 12–15 tentang akses timbang melalui scan, daftar tunggu di Outbound, konfirmasi muat setelah timbang, dan temuan status cage P00255 di transit.
+- Menambahkan poin 16–17 tentang pilihan printer TSC TE200 USB atau TE210 LAN dan uji cetak dua label Yupo per cage setelah unit tersedia.
+- Meringkas pembuka daftar revisi dan menambahkan bar progres sesuai jumlah poin selesai.
+
 ## Poin 58 Tampilan Ambil dari Kamar sesuai mockup — 24 November 2026
 
 - PDA Kamar memakai tata letak ringkas Muat & Keluar, dengan petak asal → Transit, nomor order, SKU, jumlah rencana, dan isi cage. Aksi kamera, input kode/keyboard scanner, dan laporan kendala memakai kontrol PDA yang sama. Scan parsial menampilkan **Menunggu timbang Admin** setelah diterima server. Saat pengiriman gagal, layar menunjukkan bahwa scan tersimpan di PDA dan menunggu sinkronisasi.

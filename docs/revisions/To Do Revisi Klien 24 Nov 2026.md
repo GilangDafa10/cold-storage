@@ -1,0 +1,43 @@
+# Revisi Klien WMS Cold Storage
+
+**24 November 2026**
+
+## Ringkasan
+
+Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagian, konfirmasi muat, serta printer label.
+
+## Progres revisi
+
+`░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **0% selesai (0 dari 17 poin)**
+
+11 terbuka · 4 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
+
+## Arti status
+
+- ✅ **Selesai.** Target revisi sudah terpenuhi.
+- 🟡 **Terbuka.** Revisi masih perlu dikerjakan.
+- 🔍 **Perlu diperiksa.** Temuan perlu dicek, direproduksi, atau diuji ulang.
+- ⚠️ **Menunggu pengujian.** Uji masih menunggu klien atau perangkat yang diperlukan.
+- ⏳ **Menunggu tindak lanjut.** Poin masih menunggu data, keputusan, atau tindakan pendukung.
+
+## Daftar revisi
+
+| No. | Temuan | Target revisi | Status | Hasil uji |
+| ---: | --- | --- | --- | ---: |
+| 1 | **Tinggi tumpukan maksimal.** Ryan melaporkan kapasitas petak masih bercampur antara 10 dan 3. | Tambahkan pengaturan **Tinggi tumpukan maksimal** dengan nilai awal 8. Kapasitas setiap petak mengikuti nilai pengaturan ini. | 🟡 | — |
+| 2 | **Isi satu lajur.** Ryan memberi contoh petak A01 dan A02 sebagai satu lajur. | Satu lajur hanya boleh berisi barang dari satu pelanggan, satu SKU, dan satu kelompok FIFO. Selisih tanggal masuk paling awal dan paling akhir dalam kelompok maksimal 7 hari. | 🟡 | — |
+| 3 | **Urutan pengisian dan pengambilan lajur.** | Saat peletakan, isi petak belakang lebih dulu. Saat pengambilan, ambil dari petak depan lebih dulu. | 🟡 | — |
+| 4 | **Kiriman SKU yang sama di luar kelompok FIFO.** Barang baru dapat menutup akses ke barang lama. | Arahkan kiriman ke lajur baru jika tanggal masuknya membuat rentang tanggal di lajur lama melebihi 7 hari. | 🟡 | — |
+| 5 | **Pengaman FIFO untuk cage yang lama tertimbun.** | Periksa apakah batas umur tertimbun tersedia di Pengaturan dengan nilai awal 30 hari. Setelah batas terlampaui, cage tertua wajib diambil meskipun tumpukan harus dibongkar. | 🔍 | — |
+| 6 | **Prioritas kedaluwarsa.** | Periksa apakah cage dengan tanggal kedaluwarsa paling dekat didahulukan saat tanggal kedaluwarsa diisi. | 🔍 | — |
+| 7 | **Peringatan untuk Supervisor.** | Periksa apakah peringatan “cage tertimbun lama” muncul di Home Supervisor saat batas umur tertimbun terlampaui. | 🔍 | — |
+| 8 | **Satuan outbound.** | Satuan keluar mengikuti satuan SKU dan terkunci. SKU yang masuk per dus juga keluar per dus. Pilihan kg hanya tersedia untuk SKU yang ditandai di master. | 🟡 | — |
+| 9 | **Jumlah dus saat inbound.** | Wajibkan pengisian jumlah dus pada penerimaan SKU yang bersatuan dus. | 🟡 | — |
+| 10 | **QR nomor order di surat jalan.** Saat ambil sebagian, Forklift Dock masih harus mengetik nomor order untuk konfirmasi muat. | Cantumkan QR berisi nomor order pada surat jalan agar Forklift Dock dapat memindainya saat konfirmasi muat. | 🟡 | — |
+| 11 | **Nomor order di halaman Admin.** | Saat Admin membuka **Konfirmasi muat** dari halaman order, kolom nomor order otomatis terisi dengan nomor order tersebut. | 🟡 | — |
+| 12 | **Akses timbang lewat scan cage.** Saat ini Admin harus membuka Daftar Transaksi → ikon pensil → Proses tugas untuk menemukan tombol timbang. | Saat Admin memindai cage berstatus **Menunggu timbang Admin**, langsung buka jendela **Timbang sisa cage** dengan cage dan jumlah dus sudah terisi. Scan ini juga berlaku dari halaman Inbound. | 🟡 | — |
+| 13 | **Daftar cage yang menunggu timbang.** | Tampilkan daftar **Menunggu timbang** di bagian atas halaman **Outbound > Proses** hanya jika ada cage yang menunggu. Sediakan tombol **Timbang** pada setiap baris untuk membuka jendela timbang cage tersebut. | 🟡 | — |
+| 14 | **Konfirmasi muat setelah timbang sebagian.** | Setelah Admin menekan **Kirim** pada jendela timbang, tampilkan tombol **Dus sudah naik truk** di jendela yang sama. Gunakan nomor order terkait agar Admin bisa mengonfirmasi muat tanpa mengetik nomor order. | 🟡 | — |
+| 15 | **Status dan lokasi pada detail cage P00255.** Menurut Ryan, detail masih menampilkan **Tersimpan** dengan lokasi “belum tersedia” meski cage sudah diambil dan berada di transit. | Periksa status dan lokasi yang tampil pada tahap ini. Detail cage perlu mencerminkan kondisi aktual. Ryan mengusulkan label **Di transit** atau **Menunggu timbang**. | 🔍 | — |
+| 16 | **Pilihan printer label timbangan.** Rencana awal Kak Ryan adalah TSC TE200 (*thermal transfer*, 203 dpi). | TE200 USB cukup untuk satu komputer timbangan. Pilih TE210 jika perlu akses LAN. Cetak tanpa dialog memakai mode cetak Chrome. [Panduan cetak](../windows-label-printing.md) · [Spesifikasi TSC](https://fs.tscprinters.com/system/files/te_series_en_web_20261016.pdf) | ⏳ | Menunggu pilihan Kak Ryan. |
+| 17 | **Uji cetak label fisik.** Unit belum dibeli. Ryan akan mengabari saat printer tersedia. | Setelah unit tersedia, uji **Simpan & Cetak** dari komputer Admin timbangan dengan label **Yupo 100 × 150 mm** dan **ribbon full resin 110 mm**. Pastikan tercetak **2 label per cage** tanpa dialog. | ⚠️ | Uji aplikasi sebelumnya memverifikasi ukuran dan dua salinan. Uji fisik menunggu unit. |
