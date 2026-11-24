@@ -66,7 +66,7 @@ body.wms-settings-screen .fi-layout .kent-settings-tabs > .wms-operational-tab.f
         gap: 0;
 
         & > * {
-            padding-block: var(--wms-space-3);
+            padding-block: var(--wms-form-gap);
         }
         & > * + * {
             border-top: 1px solid var(--wms-line);
@@ -78,7 +78,7 @@ body.wms-settings-screen .fi-layout .kent-settings-tabs > .wms-operational-tab.f
         & > * > .fi-fo-field-wrp > .grid {
             grid-template-areas: "label" "help" "control" "error";
             grid-template-rows: auto;
-            column-gap: var(--wms-space-6);
+            column-gap: var(--wms-form-column-gap);
             row-gap: 0;
 
             & > .flex { grid-area: label; align-self: end; }
@@ -98,7 +98,8 @@ body.wms-settings-screen .fi-layout .kent-settings-tabs > .wms-operational-tab.f
             }
             & > .grid > .fi-fo-text-input > .fi-input-wrp-input {
                 flex: 0 1 auto;
-                width: 10ch;
+                width: 8ch;
+                & input { text-align: center; font-variant-numeric: tabular-nums; }
             }
             @media (min-width: 768px) {
                 grid-template-columns: minmax(0, 32rem) minmax(0, 1fr);
@@ -115,7 +116,7 @@ body.wms-settings-screen .fi-layout .kent-settings-tabs > .wms-operational-tab.f
             }
             @media (max-width: 767px) {
                 & > .grid > :not(.fi-fo-field-wrp-helper-text, .fi-fo-field-wrp-error-message) {
-                    margin-top: var(--wms-space-2);
+                    margin-top: 6px;
                 }
             }
         }
