@@ -6,8 +6,10 @@ use App\Filament\Concerns\InteractsWithOutboundTasks;
 use App\Filament\Concerns\ManagesOrderSundries;
 use App\Models\Customer;
 use App\Models\OutboundOrder;
+use App\Models\Pick;
 use App\Models\Product;
 use App\Services\FifoService;
+use App\Services\OperationalDataQuery;
 use App\Services\OutboundDispatchService;
 use App\Services\SundryChargeService;
 use Filament\Actions\Action;
@@ -17,6 +19,7 @@ use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Alignment;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -72,6 +75,33 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
     public static function canAccess(): bool
     {
         return auth()->user()?->is_active && (auth()->user()?->role?->canAccessBackOffice() ?? false);
+    }
+
+    #[Computed]
+    public function waitingWeighRows(): Collection
+    {
+        return OperationalDataQuery::awaitingAdminWeigh()->orderBy('room_prepared_at')->orderBy('pick_id')
+            ->get(['pick_id', 'cage_code', 'order_no', 'sku', 'planned_cartons', 'planned_kg']);
+    }
+
+    private function waitingWeighPick(array $arguments): ?Pick
+    {
+        return Pick::with('cage.cageAsset')
+            ->whereIn('id', OperationalDataQuery::awaitingAdminWeigh()->select('pick_id'))
+            ->find((int) ($arguments['pick'] ?? 0));
+    }
+
+    public function weighWaitingAction(): Action
+    {
+        return $this->configureWeighAction(Action::make('weighWaiting')->label('Timbang'), $this->waitingWeighPick(...))
+            ->mountUsing(function (array $arguments, Form $form, Action $action): void {
+                $pick = $this->waitingWeighPick($arguments);
+                if (! $pick) {
+                    Notification::make()->warning()->title('Cage sudah tidak menunggu timbang')->send();
+                    $action->cancel();
+                }
+                $form->fill(['barcode' => $pick->cage->cage_id, 'cartons' => $pick->plannedQuantity()]);
+            });
     }
 
     public function boot(): void

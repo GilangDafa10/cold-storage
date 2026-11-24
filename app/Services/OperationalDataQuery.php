@@ -92,7 +92,7 @@ class OperationalDataQuery
                 'outbound_lines.qty_diminta as requested_qty', 'outbound_lines.uom as requested_unit',
                 'picks.id as pick_id', 'picks.dus_rencana as planned_cartons', 'picks.net_kg_rencana as planned_kg',
                 'picks.dus_aktual as actual_cartons', 'picks.net_kg_keluar as actual_kg',
-                'picks.gross_kg_sisa as remaining_gross_kg', 'picks.picked_at', 'picks.gateout_at',
+                'picks.gross_kg_sisa as remaining_gross_kg', 'picks.room_prepared_at', 'picks.picked_at', 'picks.gateout_at',
                 'picks.gateout_recorded_at as recorded_at', 'users.name as operator_name', 'picks.pda_device_id',
                 'cages.id as cage_id', 'cage_assets.kode as cage_code', 'cages.lot_no', 'cages.expiry_date',
                 'cages.stock_status',
@@ -102,6 +102,13 @@ class OperationalDataQuery
             ->selectRaw(OutboundTaskStatus::sql().' as task_status');
 
         return self::rows($query);
+    }
+
+    public static function awaitingAdminWeigh(): Builder
+    {
+        return self::outbound()->where('task_status', OutboundTaskStatus::WEIGH)
+            ->where('order_status', 'proses')->where('dock_finalization', true)
+            ->whereNull('picked_at')->whereNull('pda_device_id');
     }
 
     public static function stock(): Builder

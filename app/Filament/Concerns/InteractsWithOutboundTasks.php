@@ -77,9 +77,17 @@ trait InteractsWithOutboundTasks
 
     public function weighPartialAction(): Action
     {
-        return Action::make('weighPartial')->label('Timbang sebagian')->modalHeading('Timbang sisa cage di bawah')
-            ->form(function (array $arguments) {
-                $pick = $this->actionPick($arguments);
+        return $this->configureWeighAction(Action::make('weighPartial')->label('Timbang sebagian'), $this->actionPick(...));
+    }
+
+    protected function configureWeighAction(Action $action, \Closure $resolvePick): Action
+    {
+        return $action->modalHeading('Timbang sisa cage di bawah')
+            ->form(function (array $arguments) use ($resolvePick) {
+                $pick = $resolvePick($arguments);
+                if (! $pick) {
+                    return [Forms\Components\Placeholder::make('status')->content('Cage sudah tidak menunggu timbang.')];
+                }
 
                 return [
                     Forms\Components\TextInput::make('barcode')->label('Scan cage')->required()->autofocus(),
@@ -97,8 +105,14 @@ trait InteractsWithOutboundTasks
                     Forms\Components\Textarea::make('reason')->label('Alasan selisih berat')->maxLength(1000)
                         ->helperText(fn () => 'Wajib minimal 5 karakter jika berat sisa menyimpang lebih dari '.number_format(Setting::partialWeightTolerancePercent(), 2, ',', '.').'% dari proporsi dus sisa.'),
                 ];
-            })->action(function (array $arguments, array $data, Action $action) {
-                $pick = $this->performAdminDock($action, fn () => app(AdminDockService::class)->weigh($this->actionPick($arguments), (float) $data['cartons'], (float) $data['gross_remaining'], $data['barcode'], $data['reason'] ?? null, auth()->user()));
+            })->action(function (array $arguments, array $data, Action $action) use ($resolvePick) {
+                $pick = $resolvePick($arguments);
+                if (! $pick) {
+                    Notification::make()->warning()->title('Cage sudah tidak menunggu timbang')->send();
+
+                    return;
+                }
+                $pick = $this->performAdminDock($action, fn () => app(AdminDockService::class)->weigh($pick, (float) $data['cartons'], (float) $data['gross_remaining'], $data['barcode'], $data['reason'] ?? null, auth()->user()));
                 $cage = $pick->cage;
                 $this->lastLabel = ['code' => $cage->cage_id, 'receipt_number' => $cage->receipt_number,
                     'url' => route('inbound-cages.label', $cage), 'pdf_url' => route('inbound-cages.label', ['cage' => $cage, 'download' => 1])];
