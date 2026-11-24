@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 11 · Nomor order otomatis di Konfirmasi muat, 25 November 2026
+
+- Admin bisa mengonfirmasi muat barang yang sudah ditimbang tanpa mengetik nomor order. Uji Chrome pascadeploy berhasil pada dua order berbeda lewat Proses dan Daftar Transaksi. [Laporan dan screenshot](reports/2026-11-25-poin-11-nomor-order/laporan.md)
+
 ## Poin 16 · Pilihan printer timbangan, 25 November 2026
 
 - TE200 USB direkomendasikan untuk satu komputer Admin. Pengaturan WMS aktif memakai dua label 100 × 150 mm per cage. Pilihan unit menunggu Kak Ryan. [Hasil uji dan screenshot](reports/2026-11-25-poin-16-printer/laporan.md)

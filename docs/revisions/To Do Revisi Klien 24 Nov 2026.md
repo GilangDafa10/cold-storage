@@ -8,9 +8,9 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 
 ## Progres revisi
 
-`███████████████████░░░░░░░░░░░` **64,7% selesai (11 dari 17 poin)**
+`█████████████████████░░░░░░░░░` **70,6% selesai (12 dari 17 poin)**
 
-3 terbuka · 1 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
+2 terbuka · 1 perlu diperiksa · 1 menunggu keputusan printer · 1 menunggu uji cetak
 
 ## Arti status
 
@@ -34,7 +34,7 @@ Masukan Kak Ryan mencakup penataan cage dan FIFO, satuan barang, timbang sebagia
 | 8 | **Satuan outbound.** | Satuan keluar mengikuti satuan SKU dan terkunci. SKU yang masuk per dus juga keluar per dus. Pilihan kg hanya tersedia untuk SKU yang ditandai di master. | ✅ | Satuan terkunci sesuai SKU. Chrome pascadeploy menyimpan satu order QA berisi **6,5 kg dan 3 dus**. Server menolak satuan yang berbeda dari master. [Hasil uji dan screenshot](../../reports/2026-11-25-poin-8-satuan-outbound/laporan.md) · [Uji gabungan inbound–outbound](../../reports/2026-11-25-poin-8-9-satuan/laporan.md) |
 | 9 | **Jumlah dus saat inbound.** | Wajibkan pengisian jumlah dus pada penerimaan SKU yang bersatuan dus. | ✅ | Chrome pascadeploy menolak SKU dus dengan jumlah kosong atau 0. Penerimaan 10 dus dan penerimaan 100 kg tanpa dus berhasil. Order berikutnya menyimpan 3 dus dan 6,5 kg sesuai master. [Laporan dan screenshot](../../reports/2026-11-25-poin-8-9-satuan/laporan.md) |
 | 10 | **QR nomor order di surat jalan.** Saat ambil sebagian, Forklift Dock masih harus mengetik nomor order untuk konfirmasi muat. | Cantumkan QR berisi nomor order pada surat jalan agar Forklift Dock dapat memindainya saat konfirmasi muat. | ✅ | QR terbaca pada kedua salinan. Dalam uji PDA setelah deploy, Dock memindai surat jalan dan mengonfirmasi muat 8 dus tanpa mengetik. [Laporan dan screenshot](../../reports/2026-11-25-poin-10-qr-surat-jalan/laporan.md) |
-| 11 | **Nomor order di halaman Admin.** | Saat Admin membuka **Konfirmasi muat** dari halaman order, kolom nomor order otomatis terisi dengan nomor order tersebut. | 🟡 | — |
+| 11 | **Nomor order di halaman Admin.** | Saat Admin membuka **Konfirmasi muat** dari halaman order, kolom nomor order otomatis terisi dengan nomor order tersebut. | ✅ | Di Proses dan Daftar Transaksi, nomor order yang dipilih otomatis terisi. Dua order QA berhasil dikonfirmasi tanpa mengetik. Cage utuh tetap memerlukan scan. [Hasil uji dan screenshot](../../reports/2026-11-25-poin-11-nomor-order/laporan.md) |
 | 12 | **Akses timbang lewat scan cage.** Saat ini Admin harus membuka Daftar Transaksi → ikon pensil → Proses tugas untuk menemukan tombol timbang. | Saat Admin memindai cage berstatus **Menunggu timbang Admin**, langsung buka jendela **Timbang sisa cage** dengan cage dan jumlah dus sudah terisi. Scan ini juga berlaku dari halaman Inbound. | 🟡 | — |
 | 13 | **Daftar cage yang menunggu timbang.** | Tampilkan daftar **Menunggu timbang** di bagian atas halaman **Outbound > Proses** hanya jika ada cage yang menunggu. Sediakan tombol **Timbang** pada setiap baris untuk membuka jendela timbang cage tersebut. | ✅ | Uji setelah deploy lulus. Admin menimbang 3 dus dan 8 dus dari baris masing-masing. Daftar hilang saat habis dan muncul kembali saat cage baru siap. [Laporan dan screenshot](../../reports/2026-11-25-poin-13-menunggu-timbang/laporan.md) |
 | 14 | **Konfirmasi muat setelah timbang sebagian.** | Setelah Admin menekan **Kirim** pada jendela timbang, tampilkan tombol **Dus sudah naik truk** di jendela yang sama. Gunakan nomor order terkait agar Admin bisa mengonfirmasi muat tanpa mengetik nomor order. | 🟡 | — |

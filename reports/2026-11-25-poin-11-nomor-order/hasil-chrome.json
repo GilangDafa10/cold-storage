@@ -1,0 +1,50 @@
+{
+  "lingkungan": "Kode dan aset rilis aktif dengan database SQLite QA terpisah",
+  "sebelum": {
+    "mode": "baseline",
+    "role": "Admin",
+    "order_pertama": "OUT-261125-0001",
+    "order_kedua": "OUT-261125-0002",
+    "nilai_awal": "",
+    "galat_javascript": [],
+    "browser": "153.0.8010.36",
+    "commit": "7ca8391cc7e40ecb58d168b23f78f7e03fc32bf1"
+  },
+  "pascarilis": {
+    "mode": "pascarilis",
+    "role": "Admin",
+    "order_pertama": "OUT-261125-0001",
+    "order_kedua": "OUT-261125-0002",
+    "nilai_awal": "OUT-261125-0001",
+    "order_pertama_terkonfirmasi_tanpa_ketik": true,
+    "pindah_drawer": [
+      "OUT-261125-0001",
+      "OUT-261125-0002"
+    ],
+    "nilai_dari_daftar": "OUT-261125-0002",
+    "nilai_awal_cage_utuh": "",
+    "saldo_dan_status_uji": [
+      {
+        "order": "OUT-261125-0001",
+        "gateout": true,
+        "balance": 32,
+        "movements": 1
+      },
+      {
+        "order": "OUT-261125-0002",
+        "gateout": true,
+        "balance": 37,
+        "movements": 1
+      },
+      {
+        "order": "OUT-261125-0003",
+        "gateout": false,
+        "balance": 40,
+        "movements": 0
+      }
+    ],
+    "galat_javascript": [],
+    "browser": "153.0.8010.36",
+    "commit": "b7eac5b1d5c36750c6f1c7b542e86e272969df90"
+  }
+}
