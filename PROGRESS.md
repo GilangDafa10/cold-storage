@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 16 · Pilihan printer timbangan, 25 November 2026
+
+- TE200 USB direkomendasikan untuk satu komputer Admin. Pengaturan WMS aktif memakai dua label 100 × 150 mm per cage. Pilihan unit menunggu Kak Ryan. [Hasil uji dan screenshot](reports/2026-11-25-poin-16-printer/laporan.md)
+
 ## Poin 13 · Antrean timbang di Outbound, 25 November 2026
 
 - Admin bisa menimbang cage langsung dari daftar **Menunggu timbang** di atas formulir Proses. Chrome memverifikasi pemilihan lintas order, draf tetap tersimpan, dan kedatangan tugas baru di layar ponsel. [Laporan dan screenshot](reports/2026-11-25-poin-13-menunggu-timbang/laporan.md)

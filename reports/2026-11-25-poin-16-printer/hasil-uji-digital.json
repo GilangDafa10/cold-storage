@@ -1,0 +1,68 @@
+{
+  "chrome": "153.0.8010.36",
+  "copies": [
+    {
+      "salinan": 1,
+      "ukuran_pratinjau_mm": [
+        100.01,
+        150.02
+      ],
+      "cage": "P06003",
+      "barcode": "Barcode penerimaan R00000003",
+      "barcode_termuat": true
+    },
+    {
+      "salinan": 2,
+      "ukuran_pratinjau_mm": [
+        100.01,
+        150.02
+      ],
+      "cage": "P06003",
+      "barcode": "Barcode penerimaan R00000003",
+      "barcode_termuat": true
+    }
+  ],
+  "sha": "1dc74381dce4526e09c0b02e51ef7d2901fe831e",
+  "data": "Cage sintetis pada salinan SQLite QA, kode dan aset dari checkout produksi",
+  "pdf": {
+    "wms": {
+      "halaman": 2,
+      "ukuran_halaman_mm": [
+        [
+          100.0,
+          150.0
+        ],
+        [
+          100.0,
+          150.0
+        ]
+      ],
+      "isi_kedua_salinan_identik": true
+    },
+    "chrome": {
+      "halaman": 2,
+      "ukuran_halaman_mm": [
+        [
+          99.82,
+          149.94
+        ],
+        [
+          99.82,
+          149.94
+        ]
+      ],
+      "isi_kedua_salinan_identik": true
+    }
+  },
+  "uji_fisik": "Menunggu printer, driver, media Yupo, ribbon dan scanner di lokasi.",
+  "barcode_pdf_203_dpi": {
+    "format": "Code 128",
+    "metode": "Raster PDF 203 dpi dibaca ZXing secara digital",
+    "hasil_per_halaman": {
+      "chrome-1.pgm": "R00000003",
+      "chrome-2.pgm": "R00000003",
+      "wms-1.pgm": "R00000003",
+      "wms-2.pgm": "R00000003"
+    }
+  }
+}
