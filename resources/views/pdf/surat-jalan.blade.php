@@ -3,7 +3,10 @@
 @section('title', 'Surat Jalan')
 
 @section('content')
-    @php($lembar ??= \App\Models\Setting::current()->lembarFor('surat_jalan'))
+    @php
+        $lembar ??= \App\Models\Setting::current()->lembarFor('surat_jalan');
+        $orderQr = app(\App\Services\BarcodeService::class)->toQrPngDataUri($order->no);
+    @endphp
     @foreach ($lembar as $nomor => $label)
         <div @if (! $loop->first) style="page-break-before: always;" @endif>
             @unless ($loop->first)
@@ -12,15 +15,19 @@
             <div style="text-align: right; font-size: 10px; font-weight: bold; margin-bottom: 6px;">Lembar {{ $nomor }} / {{ $label }}</div>
     <table style="width: 100%; font-size: 11px; margin-bottom: 12px;">
         <tr>
-            <td style="width: 50%; vertical-align: top;">
+            <td style="vertical-align: top;">
                 <strong>No. Surat Jalan:</strong> SJ-{{ $order->no }}<br>
                 <strong>No. Outbound Order:</strong> {{ $order->no }}<br>
                 <strong>Tanggal:</strong> {{ $order->tanggal->format('d/m/Y') }}
             </td>
-            <td style="width: 50%; vertical-align: top;">
+            <td style="vertical-align: top;">
                 <strong>Kepada:</strong> {{ $order->customer->nama }}<br>
                 <strong>Tujuan:</strong> {{ $order->tujuan ?? '-' }}<br>
                 <strong>No. Kendaraan:</strong> {{ $order->no_kendaraan ?? '-' }}
+            </td>
+            <td style="width: 34mm; vertical-align: top; text-align: center;">
+                <img src="{{ $orderQr }}" alt="QR nomor order" style="width: 22mm; height: 22mm; padding: 5mm; background: #fff;"><br>
+                <strong>Scan nomor order</strong>
             </td>
         </tr>
     </table>
