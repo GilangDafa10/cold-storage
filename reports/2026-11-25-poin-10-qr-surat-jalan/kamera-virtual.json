@@ -1,0 +1,44 @@
+{
+  "order": "OUT-261125-0001",
+  "order_id": 1,
+  "pdf_path": "/outbound-orders/1/delivery-note",
+  "cage": "P10001",
+  "dus_ditimbang": 8,
+  "dus_sisa_sebelum_scan": 32,
+  "mutasi_keluar_sebelum_scan": 1,
+  "keluar_sebelum_scan": false,
+  "surat-jalan-sebelum-muat": {
+    "lembar": 2,
+    "nomor_hasil_decode": [
+      "OUT-261125-0001",
+      "OUT-261125-0001"
+    ]
+  },
+  "label_pemindai": "Pindai QR surat jalan",
+  "kamera_virtual_membaca_qr": true,
+  "surat-jalan-sesudah-muat": {
+    "lembar": 2,
+    "nomor_hasil_decode": [
+      "OUT-261125-0001",
+      "OUT-261125-0001"
+    ]
+  },
+  "scan": {
+    "sumber": "Kamera virtual Chrome membidik area QR raster dari PDF QA",
+    "isi": "OUT-261125-0001",
+    "operasi": "dock_exit",
+    "dus": 8,
+    "http": 200,
+    "gateout": "2026-11-24T17:37:39.000000Z"
+  },
+  "galat_js": 0,
+  "fase": "kamera",
+  "sha": "13439727d302b95d34ef4411e1fca9675f1eb6a7",
+  "lingkungan": "SQLite QA privat dan Chrome pada loopback",
+  "saldo_dus_sisa": 32,
+  "berat_bersih_sisa_kg": 320,
+  "mutasi_keluar": 1,
+  "jumlah_dus_keluar": 8,
+  "berat_keluar_kg": 80,
+  "gate_out_tercatat": true
+}

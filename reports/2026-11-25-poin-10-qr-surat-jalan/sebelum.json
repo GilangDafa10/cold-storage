@@ -1,0 +1,28 @@
+{
+  "order": "OUT-261125-0001",
+  "order_id": 1,
+  "pdf_path": "/outbound-orders/1/delivery-note",
+  "cage": "P10001",
+  "dus_ditimbang": 8,
+  "dus_sisa_sebelum_scan": 32,
+  "mutasi_keluar_sebelum_scan": 1,
+  "keluar_sebelum_scan": false,
+  "surat-jalan-sebelum-muat": {
+    "lembar": 2,
+    "nomor_hasil_decode": [
+      null,
+      null
+    ]
+  },
+  "galeri_membaca_qr": false,
+  "galat_js": 0,
+  "fase": "baseline",
+  "sha": "2795d6f519746b86b4fab004ccfdc19722b92923",
+  "lingkungan": "SQLite QA privat dan Chrome pada loopback",
+  "saldo_dus_sisa": 32,
+  "berat_bersih_sisa_kg": 320,
+  "mutasi_keluar": 1,
+  "jumlah_dus_keluar": 8,
+  "berat_keluar_kg": 80,
+  "gate_out_tercatat": false
+}

@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 10 · QR nomor order di surat jalan, 25 November 2026
+
+- Setiap salinan surat jalan memuat QR nomor outbound sebelum dan sesudah muat. Pada uji Chrome, Forklift Dock membaca QR dari gambar A4 utuh dan mengonfirmasi muat 8 dus tanpa mengetik. [Laporan dan screenshot](reports/2026-11-25-poin-10-qr-surat-jalan/laporan.md)
+
 ## Poin 8 dan 9 · Satuan SKU dari inbound sampai outbound, 25 November 2026
 
 - Jumlah dus wajib untuk penerimaan SKU dus. Chrome pascadeploy menyimpan 10 dus dan 100 kg di dua cage, lalu membuat order 3 dus dan 6,5 kg dengan satuan terkunci sesuai master. [Laporan dan screenshot](reports/2026-11-25-poin-8-9-satuan/laporan.md)
