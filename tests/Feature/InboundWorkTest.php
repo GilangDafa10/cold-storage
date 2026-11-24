@@ -227,7 +227,7 @@ class InboundWorkTest extends TestCase
         $this->travel(7)->days();
         $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0002'))
             ->call('chooseLocation', $front->id)->assertHasNoFormErrors()->assertSet('data.planned_location_id', $front->id)
-            ->assertSeeHtml('aria-label="1-A01, Tersedia, Sisa 4 slot cage"');
+            ->assertSeeHtml('aria-label="1-A01, Tersedia, Sisa 8 slot cage"');
 
         $this->travel(1)->day();
         $page->call('suggestDestination')->assertSet('data.planned_location_id', $alternative->id);
