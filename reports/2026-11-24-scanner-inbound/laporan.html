@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hasil uji scanner Inbound · 24 November 2026</title>
+<style>
+  :root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #182921; background: #fff; }
+  body { max-width: 56rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.55; }
+  h1, h2 { line-height: 1.2; }
+  h1 { font-size: 2rem; margin: .3rem 0 1rem; }
+  h2 { font-size: 1.3rem; margin-top: 2rem; }
+  time, figcaption { color: #475c51; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: .6rem; border-bottom: 1px solid #d6ded8; }
+  th { background: #f1f5f2; }
+  figure { margin: 1.25rem 0; }
+  img { width: 100%; height: auto; display: block; border: 1px solid #d6ded8; }
+  figcaption { margin-top: .4rem; }
+  @media print { body { margin: 0; } figure { break-inside: avoid; } }
+</style>
+<main>
+  <time datetime="2026-11-24">24 November 2026</time>
+  <h1>Hasil uji scanner pada form timbang Inbound</h1>
+  <p>Admin perlu bisa menyimpan satu cage dan langsung memindai cage berikutnya. Saat kursor berada di kolom berat, hasil scan harus masuk ke Barcode cage dan angka yang sudah diketik harus tetap utuh.</p>
+  <h2>Perbaikan</h2>
+  <p>Sebelumnya, meninggalkan kolom barcode kosong dapat memulai pemeriksaan ke server. Pelat yang dipindai saat pemeriksaan itu berlangsung bisa ditolak dengan pesan “Cage sebelumnya belum disimpan”. Sekarang form melewati pemeriksaan kosong tersebut. Jika admin menghapus barcode cage yang sudah dipilih, form tetap memproses penghapusan itu.</p>
+  <h2>Pengujian otomatis</h2>
+  <table>
+    <thead><tr><th scope="col">Cakupan</th><th scope="col">Hasil</th></tr></thead>
+    <tbody>
+      <tr><td>Pembacaan barcode, Enter, kolom berat, hapus barcode, dan percobaan ulang</td><td>17 dari 17 lulus</td></tr>
+      <tr><td>Alur cetak label di aplikasi</td><td>11 dari 11 lulus</td></tr>
+      <tr><td>Validasi dan penyimpanan Inbound pada SQLite terisolasi, termasuk lima cage berturut-turut</td><td>12 dari 12 lulus, 152 asersi</td></tr>
+    </tbody>
+  </table>
+  <h2>Hasil di Chrome</h2>
+  <p>Pengujian memakai form Inbound → Kerja, akun Admin uji, dan database QA terpisah. Input pemindai disimulasikan sebagai ketukan tombol cepat diakhiri Enter. Browser memuat label asli dan pengujian mengirim event <code>afterprint</code> untuk menyimulasikan penutupan dialog cetak.</p>
+  <figure>
+    <img src="01-simpan-fokus-barcode.png" alt="Form setelah cage C00001 disimpan. Customer dan SKU masih terpilih, dan kolom Barcode cage yang kosong mendapat fokus.">
+    <figcaption>Setelah C00001 disimpan, fokus kembali ke Barcode cage yang kosong. Customer PT Uji Scanner dan produk SKU-SCAN tetap terpilih. Database mencatat satu cage.</figcaption>
+  </figure>
+  <figure>
+    <img src="02a-sebelum-scan.png" alt="Sebelum pemindaian, kolom berat sedang aktif dan berisi 120 kg, sedangkan kolom Barcode cage kosong.">
+    <figcaption>Sebelum memindai cage kedua, admin mengetik 120 kg secara manual. Nilai di kolom berat dan di form server sama.</figcaption>
+  </figure>
+  <figure>
+    <img src="02-scan-dari-kolom-berat.png" alt="Form menerima C00002 pada Barcode cage saat berat gross bernilai 120 kilogram.">
+    <figcaption>Admin mengetik 120 kg, kemudian memindai C00002 saat fokus ada di kolom berat. Aplikasi menerima satu permintaan scan, mempertahankan 120 kg, dan jumlah cage tersimpan tetap satu sampai admin menekan Simpan.</figcaption>
+  </figure>
+  <p>Setelah Simpan kedua, database QA mencatat satu penerimaan, dua cage, dan dua pergerakan stok masuk. Browser tidak melaporkan galat JavaScript maupun respons HTTP gagal. <a href="browser-results.json">Rincian hasil browser</a>.</p>
+  <p>Uji dengan DS9308 fisik dan printer di meja timbang masih diperlukan untuk mengonfirmasi pembacaan pelat, pengiriman Enter, serta fokus sesudah dialog cetak pada komputer gudang.</p>
+</main>
+</html>

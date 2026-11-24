@@ -38,6 +38,20 @@ test('scanner burst in a weight field preserves its value and never delivers sca
  assert.equal(e.prevented,true);assert.equal(f.gross.value,'120');assert.deepEqual(f.scans,['C00002']);
  assert.ok(f.updates.every(row=>row.value==='120'));
 });
+test('leaving the empty barcode field sends only the next plate, including after Save', () => {
+ const f = fixture();
+ f.fire('blur', f.cage);
+ f.scan(f.gross, 'C00001');
+
+ f.capture.reset();
+ f.gross.value = '120';
+ f.fire('blur', f.cage);
+ const enter = f.scan(f.gross, 'C00002');
+
+ assert.deepEqual(f.scans, ['C00001', 'C00002']);
+ assert.equal(f.gross.value, '120');
+ assert.equal(enter.prevented, true);
+});
 test('a slower prefixed scanner in the weight field is captured without changing weight or submitting the form',()=>{
  const f=fixture();f.gross.value='120';const e=f.scan(f.gross,'C00002',100);
  assert.equal(e.prevented,true);assert.equal(f.gross.value,'120');assert.deepEqual(f.scans,['C00002']);
@@ -64,7 +78,7 @@ test('manual cage typing and paste submit the complete value rather than the las
  assert.deepEqual(f.scans,['C00001','PLATE-2']);assert.equal(f.updates.length,0);
 });
 test('reset after validation failure allows the same invalid barcode to be tried again',()=>{
- const f=fixture();f.scan(f.cage,'UNKNOWN');f.cage.value='';f.capture.reset();f.scan(f.cage,'UNKNOWN');
+ const f=fixture();f.scan(f.cage,'UNKNOWN');f.cage.value='';f.capture.reset();f.fire('blur',f.cage);f.scan(f.cage,'UNKNOWN');
  assert.deepEqual(f.scans,['UNKNOWN','UNKNOWN']);
 });
 test('disconnect cancels pending binding changes and stops handling scans from the old form',()=>{
@@ -75,6 +89,15 @@ test('disconnect cancels pending binding changes and stops handling scans from t
 test('clearing the cage explicitly emits an empty scan so the server can release its guard',()=>{
  const f=fixture();f.scan(f.cage,'C00001');f.cage.value='';f.fire('blur',f.cage);
  assert.deepEqual(f.scans,['C00001','']);
+});
+test('deleting a cage restored from a draft still sends an explicit clear once', () => {
+ const f = fixture();
+ f.cage.value = 'C00001';
+ f.cage.value = '';
+ f.fire('input', f.cage);
+ f.fire('blur', f.cage);
+ f.fire('blur', f.cage);
+ assert.deepEqual(f.scans, ['']);
 });
 
 const controllerSource=readFileSync(new URL('../../resources/js/inbound-work.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');

@@ -1,0 +1,95 @@
+{
+  "afterSave": {
+    "focus": "data.cage_asset_kode",
+    "barcode": "",
+    "gross": "",
+    "customer": "PT Uji Scanner",
+    "sku": "SKU-SCAN — Produk Uji Timbang",
+    "accepted": null,
+    "confirmedGross": null,
+    "last": "C00001 tersimpan",
+    "print": "Proses cetak browser selesai. Periksa label pada printer; jika belum keluar, gunakan Cetak ulang label.",
+    "warning": "",
+    "stock": {
+      "cage": 1,
+      "in": 1,
+      "order": 1
+    },
+    "printEvent": "afterprint disimulasikan pada iframe label asli"
+  },
+  "beforeScan": {
+    "focus": "data.gross_kg",
+    "barcode": "",
+    "gross": "120",
+    "customer": "PT Uji Scanner",
+    "sku": "SKU-SCAN — Produk Uji Timbang",
+    "accepted": null,
+    "confirmedGross": "120",
+    "last": "C00001 tersimpan",
+    "print": "Proses cetak browser selesai. Periksa label pada printer; jika belum keluar, gunakan Cetak ulang label.",
+    "warning": "",
+    "stock": {
+      "cage": 1,
+      "in": 1,
+      "order": 1
+    }
+  },
+  "offField": {
+    "focus": "data.gross_kg",
+    "barcode": "C00002",
+    "gross": "120",
+    "customer": "PT Uji Scanner",
+    "sku": "SKU-SCAN — Produk Uji Timbang",
+    "accepted": "C00002",
+    "confirmedGross": "120",
+    "last": "C00001 tersimpan",
+    "print": "Proses cetak browser selesai. Periksa label pada printer; jika belum keluar, gunakan Cetak ulang label.",
+    "warning": "",
+    "stock": {
+      "cage": 1,
+      "in": 1,
+      "order": 1
+    },
+    "calls": [
+      [
+        "scanCage",
+        "C00002"
+      ]
+    ]
+  },
+  "secondSave": {
+    "focus": "data.cage_asset_kode",
+    "barcode": "",
+    "gross": "",
+    "customer": "PT Uji Scanner",
+    "sku": "SKU-SCAN — Produk Uji Timbang",
+    "accepted": null,
+    "confirmedGross": null,
+    "last": "C00002 tersimpan",
+    "print": "Transaksi tersimpan. Menyiapkan cetak label…",
+    "warning": "",
+    "stock": {
+      "cage": 2,
+      "in": 2,
+      "order": 1
+    }
+  },
+  "scans": [
+    [
+      "scanCage",
+      "C00001"
+    ],
+    [
+      "save"
+    ],
+    [
+      "scanCage",
+      "C00002"
+    ],
+    [
+      "save"
+    ]
+  ],
+  "errors": [],
+  "httpErrors": []
+}

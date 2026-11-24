@@ -1,7 +1,7 @@
 // Shared keyboard-wedge capture used by the presentation mode of barcode-scan-input.
 // Hold input notifications briefly so scanner characters cannot reach weight bindings.
 export function createPresentationCapture(host, field, emit, {now = () => performance.now(), delay = 50, maxGap = 35} = {}) {
-    let burst = null, timer = null, replaying = false, lastSubmitted = null;
+    let burst = null, timer = null, replaying = false, lastSubmitted = '';
     const abort = new AbortController();
     const stop = () => { clearTimeout(timer); timer = null; };
     const replay = target => {
@@ -31,6 +31,8 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
     host.addEventListener('input', event => {
         if (replaying || !ready()) return;
         if (event.target === field()) {
+            // A user can delete a draft restored by Livewire before this capture has seen its code.
+            if (event.target.value === '') lastSubmitted = null;
             event.stopImmediatePropagation();
         } else if (burst?.target === event.target) {
             burst.buffered = true;
@@ -70,7 +72,7 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
         }
     }, {capture: true, signal: abort.signal});
     return {
-        reset() { stop(); burst = null; lastSubmitted = null; },
+        reset() { stop(); burst = null; lastSubmitted = ''; },
         destroy() { stop(); burst = null; abort.abort(); },
     };
 }
