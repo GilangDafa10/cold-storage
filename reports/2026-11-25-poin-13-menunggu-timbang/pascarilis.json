@@ -1,0 +1,99 @@
+{
+  "halaman": "Outbound > Proses",
+  "fixture": [
+    {
+      "order": "OUT-261125-0001",
+      "cage": "P13001",
+      "qty": 8,
+      "gross": 340,
+      "pick": 1
+    },
+    {
+      "order": "OUT-261125-0002",
+      "cage": "P13002",
+      "qty": 3,
+      "gross": 390,
+      "pick": 2
+    },
+    {
+      "order": "OUT-261125-0003",
+      "cage": "P13003",
+      "qty": 40,
+      "gross": 20,
+      "pick": 3
+    },
+    {
+      "order": "OUT-261125-0004",
+      "cage": "P13004",
+      "qty": 5,
+      "gross": 370,
+      "pick": 4
+    }
+  ],
+  "daftarnya_tampil": true,
+  "daftar_sebelum": "Menunggu timbang\nP13001\n\nOUT-261125-0001 · SKU-P13001 · 8 dus\n\nTimbang\nP13002\n\nOUT-261125-0002 · SKU-P13002 · 3 dus\n\nTimbang",
+  "kirim": [
+    {
+      "cage": "P13002",
+      "jumlah": 3,
+      "berat_kotor_sisa": 390
+    },
+    {
+      "cage": "P13001",
+      "jumlah": 8,
+      "berat_kotor_sisa": 340
+    }
+  ],
+  "daftar_setelah_satu": "Menunggu timbang\nP13001\n\nOUT-261125-0001 · SKU-P13001 · 8 dus\n\nTimbang",
+  "draf_tujuan_tetap_setelah_dua_kirim": true,
+  "daftar_hilang_setelah_semua_selesai": true,
+  "kedatangan_pertama": {
+    "cage": "P13004",
+    "waktu_tampil_ms": 14430,
+    "navigasi_halaman": 0,
+    "layar": {
+      "viewport": 390,
+      "lebar_halaman": 390,
+      "lebar_daftar": 356,
+      "isi_daftar": 356,
+      "tombol_kiri": 266,
+      "tombol_kanan": 357
+    }
+  },
+  "galat_js": 0,
+  "fase": "pascarilis",
+  "sha": "f362e6fe93c7d9c23afa5fb789a62c7605d26206",
+  "lingkungan": "Chrome, data sintetis SQLite QA privat",
+  "mutasi_keluar": 2,
+  "dus_keluar": 11,
+  "saldo_akhir": [
+    {
+      "cage": "P13001",
+      "dus": 32,
+      "net_kg": 320,
+      "ditimbang_admin": true,
+      "gateout": false
+    },
+    {
+      "cage": "P13002",
+      "dus": 37,
+      "net_kg": 370,
+      "ditimbang_admin": true,
+      "gateout": false
+    },
+    {
+      "cage": "P13003",
+      "dus": 40,
+      "net_kg": 400,
+      "ditimbang_admin": false,
+      "gateout": false
+    },
+    {
+      "cage": "P13004",
+      "dus": 40,
+      "net_kg": 400,
+      "ditimbang_admin": false,
+      "gateout": false
+    }
+  ]
+}

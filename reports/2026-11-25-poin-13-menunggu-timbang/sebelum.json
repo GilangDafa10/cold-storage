@@ -1,0 +1,56 @@
+{
+  "halaman": "Outbound > Proses",
+  "fixture": [
+    {
+      "order": "OUT-261125-0001",
+      "cage": "P13001",
+      "qty": 8,
+      "gross": 340,
+      "pick": 1
+    },
+    {
+      "order": "OUT-261125-0002",
+      "cage": "P13002",
+      "qty": 3,
+      "gross": 390,
+      "pick": 2
+    },
+    {
+      "order": "OUT-261125-0003",
+      "cage": "P13003",
+      "qty": 40,
+      "gross": 20,
+      "pick": 3
+    }
+  ],
+  "daftarnya_tampil": false,
+  "galat_js": 0,
+  "fase": "baseline",
+  "sha": "c58c0225fdbfd1a2e1ced62022f64f4aa81eefd7",
+  "lingkungan": "Chrome, data sintetis SQLite QA privat",
+  "mutasi_keluar": 0,
+  "dus_keluar": 0,
+  "saldo_akhir": [
+    {
+      "cage": "P13001",
+      "dus": 40,
+      "net_kg": 400,
+      "ditimbang_admin": false,
+      "gateout": false
+    },
+    {
+      "cage": "P13002",
+      "dus": 40,
+      "net_kg": 400,
+      "ditimbang_admin": false,
+      "gateout": false
+    },
+    {
+      "cage": "P13003",
+      "dus": 40,
+      "net_kg": 400,
+      "ditimbang_admin": false,
+      "gateout": false
+    }
+  ]
+}

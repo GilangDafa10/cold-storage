@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 13 · Antrean timbang di Outbound, 25 November 2026
+
+- Admin bisa menimbang cage langsung dari daftar **Menunggu timbang** di atas formulir Proses. Chrome memverifikasi pemilihan lintas order, draf tetap tersimpan, dan kedatangan tugas baru di layar ponsel. [Laporan dan screenshot](reports/2026-11-25-poin-13-menunggu-timbang/laporan.md)
+
 ## Poin 10 · QR nomor order di surat jalan, 25 November 2026
 
 - Setiap salinan surat jalan memuat QR nomor outbound sebelum dan sesudah muat. Pada uji Chrome, Forklift Dock membaca QR dari gambar A4 utuh dan mengonfirmasi muat 8 dus tanpa mengetik. [Laporan dan screenshot](reports/2026-11-25-poin-10-qr-surat-jalan/laporan.md)
