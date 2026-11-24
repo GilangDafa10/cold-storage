@@ -27,9 +27,10 @@ class LocationSuggestionService
         if ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at) {
             return $this->suggestReturn($cage);
         }
-        if ($cage->planned_location_id && $planned = Location::whereKey($cage->planned_location_id)
-            ->compatibleWith($cage)->accessibleFromAisle($cage)->rearFirstFor($cage)->where('status', '!=', 'blocked')->hasRoom($cage->id)->first()) {
-            if ($planned->acceptsStorage($cage->id)) {
+        if ($cage->planned_location_id) {
+            $planned = Location::whereKey($cage->planned_location_id)->compatibleWith($cage)
+                ->accessibleFromAisle($cage)->rearFirstFor($cage)->where('status', '!=', 'blocked')->hasRoom($cage->id)->first();
+            if ($planned?->acceptsStorage($cage->id)) {
                 return $planned;
             }
         }
@@ -44,8 +45,6 @@ class LocationSuggestionService
         $query = Location::forReceiving()->where('status', '!=', 'blocked')
             ->when($storageType, fn ($q) => $q->where('location_type', $storageType))
             ->hasRoom($cage->id)->accessibleFromAisle($cage)->compatibleWith($cage)->rearFirstFor($cage)
-            ->whereDoesntHave('pendingInboundCages', fn ($q) => $q->whereNotNull('putaway_device_id')
-                ->when($cage->id, fn ($q) => $q->whereKeyNot($cage->id)))
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
             ->orderByRaw('LENGTH(chamber)')->orderBy('chamber')->orderBy('baris')
             ->orderByRaw('COALESCE(lane, kolom, 0)')->orderByRaw('COALESCE(depth, 0) DESC')->naturalOrder();

@@ -1,0 +1,128 @@
+{
+  "lingkungan": "Chrome, kode dan aset dari checkout rilis di /home/coldstorage. Sesi dan stok berada di database SQLite QA terpisah. Jam QA berpindah dari 24 November 23:59:50 ke 25 November 00:00:10, zona Asia/Jakarta.",
+  "baseline": {
+    "sha": "485006a4543680e97dfe684d39783029e4c0ade3",
+    "temuan_dropdown_sqlite": "ID SKU bertipe string dari dropdown membuat lajur lama diblokir pada selisih 7 hari. Dengan ID numerik, saran hari ke-7 memilih 5-A02.",
+    "draf_saat_dibuka_ulang": {
+      "tanggal": "2026-11-25",
+      "tujuan": "5-A02",
+      "status_tujuan": {
+        "status": "blocked",
+        "aktif": false,
+        "dipilih": true,
+        "keterangan": "5-A02 · Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari"
+      },
+      "alternatif": {
+        "status": "available",
+        "aktif": true,
+        "dipilih": false,
+        "keterangan": "5-A04 · Tersedia, Sisa 8 slot cage"
+      }
+    }
+  },
+  "sha_rilis": "f3f77b52437d6275d192975cdc2338c86c7e5b9c",
+  "sha256_manifest": "0dd848f7dd62a8e77d68a4c3ad3596bbe13d87eefdf6f2bd865988fa912054d7",
+  "sku": "SKU-IKAN",
+  "pelanggan": "PT Uji Lajur",
+  "draf_dibuka_ulang": {
+    "tujuh_hari": {
+      "tanggal": "2026-11-24",
+      "selisih_hari": 7,
+      "tujuan": "5-A02",
+      "status_petak": {
+        "5-A01": {
+          "status": "available",
+          "aktif": true,
+          "dipilih": false,
+          "keterangan": "5-A01 · Tersedia, Sisa 8 slot cage"
+        },
+        "5-A02": {
+          "status": "available",
+          "aktif": true,
+          "dipilih": true,
+          "keterangan": "5-A02 · Tersedia, Sisa 7 slot cage"
+        },
+        "5-A03": {
+          "status": "available",
+          "aktif": true,
+          "dipilih": false,
+          "keterangan": "5-A03 · Tersedia, Sisa 8 slot cage"
+        },
+        "5-A04": {
+          "status": "available",
+          "aktif": true,
+          "dipilih": false,
+          "keterangan": "5-A04 · Tersedia, Sisa 8 slot cage"
+        }
+      },
+      "ringkasan": "4. Lokasi tujuan\nBuka atau tutup 4. Lokasi tujuan\nTujuan pada label\n5-A02\n\nKamar 5 · Blok A · Lajur 1 · Belakang\n\nSisa 7 slot cage\nPakai saran\nKamar\nKamar 5\nBlok\nBlok A\nLajur\tDepan\tBelakang\n01\t\n5-A01\n\t\n5-A02\n\n02\t\n5-A03\n\t\n5-A04\nTersedia\nDipilih\nPenuh\nDiblokir atau lajur tidak sesuai"
+    },
+    "delapan_hari": {
+      "tanggal": "2026-11-25",
+      "selisih_hari": 8,
+      "tujuan": "5-A04",
+      "status_petak": {
+        "5-A01": {
+          "status": "blocked",
+          "aktif": false,
+          "dipilih": false,
+          "keterangan": "5-A01 · Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari"
+        },
+        "5-A02": {
+          "status": "blocked",
+          "aktif": false,
+          "dipilih": false,
+          "keterangan": "5-A02 · Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari"
+        },
+        "5-A03": {
+          "status": "available",
+          "aktif": true,
+          "dipilih": false,
+          "keterangan": "5-A03 · Tersedia, Sisa 8 slot cage"
+        },
+        "5-A04": {
+          "status": "available",
+          "aktif": true,
+          "dipilih": true,
+          "keterangan": "5-A04 · Tersedia, Sisa 8 slot cage"
+        }
+      },
+      "ringkasan": "4. Lokasi tujuan\nBuka atau tutup 4. Lokasi tujuan\nTujuan pada label\n5-A04\n\nKamar 5 · Blok A · Lajur 2 · Belakang\n\nSisa 8 slot cage\nPakai saran\n\n5-A02 · Selisih 8 hari · maks. 7. Periksa tujuan baru 5-A04 sebelum menyimpan.\n\nKamar\nKamar 5\nBlok\nBlok A\nLajur\tDepan\tBelakang\n01\t\n5-A01\n\t\n5-A02\n\n02\t\n5-A03\n\t\n5-A04\nTersedia\nDipilih\nPenuh\nDiblokir atau lajur tidak sesuai"
+    },
+    "galat_js": []
+  },
+  "form_tetap_terbuka": {
+    "saran_sebelum": "5-A02",
+    "tujuan_sesudah_simpan_pertama": "5-A04",
+    "pesan_simpan_pertama": [
+      "5-A02 · Selisih 8 hari · maks. 7. Periksa tujuan baru 5-A04 sebelum menyimpan.",
+      "Belum tersimpan\n\n5-A02 · Selisih 8 hari · maks. 7. Periksa tujuan baru 5-A04 sebelum menyimpan."
+    ],
+    "penerimaan_setelah_diperiksa": "P00219 tersimpan\n\nPenerimaan R00000002 · Tujuan 5-A04 · Menunggu peletakan",
+    "label_browser": {
+      "tujuan": [
+        "5-A04",
+        "5-A04"
+      ],
+      "cage": "P00219",
+      "sku": "SKU-IKAN"
+    },
+    "hasil_db_qa": [
+      {
+        "cage": "P00211",
+        "status": "STORED",
+        "lokasi_fisik": "5-A02",
+        "lokasi_rencana": null,
+        "tanggal_masuk": "2026-11-17"
+      },
+      {
+        "cage": "P00219",
+        "status": "PENDING",
+        "lokasi_fisik": null,
+        "lokasi_rencana": "5-A04",
+        "tanggal_masuk": "2026-11-25"
+      }
+    ],
+    "galat_js": []
+  }
+}
