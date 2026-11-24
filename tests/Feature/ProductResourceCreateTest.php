@@ -6,6 +6,7 @@ use App\FifoMode;
 use App\Filament\Pages\InboundWork;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
+use App\Filament\Resources\ProductResource\Pages\ListProducts;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\User;
@@ -72,6 +73,30 @@ class ProductResourceCreateTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('products', ['kode' => 'SKU1', 'pallet_denomination' => 40]);
+    }
+
+    public function test_master_selects_the_outbound_unit_and_preserves_existing_custom_units(): void
+    {
+        $customer = Customer::create(['kode' => 'C1', 'nama' => 'PT Uji']);
+        $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU', 'deskripsi' => 'Produk Lama', 'uom' => 'ikat']);
+        $this->assertNull($product->outboundUnit());
+
+        $list = Livewire::test(ListProducts::class);
+        $list->callTableAction('edit', $product, data: ['deskripsi' => 'Produk Uji'])->assertHasNoTableActionErrors();
+        $this->assertSame('ikat', $product->fresh()->uom);
+        $list->callTableAction('edit', $product, data: ['uom' => 'typo'])->assertHasTableActionErrors(['uom' => 'in']);
+        $list->callTableAction('edit', $product, data: ['uom' => 'kg'])->assertHasNoTableActionErrors();
+        $this->assertSame('kg', $product->fresh()->outboundUnit());
+    }
+
+    public function test_outbound_unit_handles_legacy_spelling_and_requires_a_completed_sku(): void
+    {
+        foreach (array_keys(Product::OUTBOUND_UNITS) as $unit) {
+            $product = new Product(['uom' => ' '.strtoupper($unit).' ']);
+            $this->assertSame($unit, $product->outboundUnit());
+        }
+        $temporary = new Product(['uom' => 'kg', 'is_temporary' => true]);
+        $this->assertNull($temporary->outboundUnit());
     }
 
     public function test_optional_fifo_override_is_saved_via_resource_form(): void

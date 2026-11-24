@@ -123,9 +123,24 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                 Gate::authorize('update', $order);
                 $this->loadOrder($order);
             } else {
-                $this->form->fill($draft['data'] ?? []);
+                $this->fillDraft($draft['data'] ?? []);
             }
         }
+    }
+
+    private function fillDraft(array $data): void
+    {
+        if (! empty($data['lines'])) {
+            $products = Product::whereIn('id', array_column($data['lines'], 'product_id'))->get()->keyBy('id');
+            foreach ($data['lines'] as $key => $line) {
+                $unit = $products->get($line['product_id'] ?? null)?->outboundUnit();
+                if ($unit !== ($line['uom'] ?? null)) {
+                    $data['lines'][$key]['qty_diminta'] = null;
+                }
+                $data['lines'][$key]['uom'] = $unit;
+            }
+        }
+        $this->form->fill($data);
     }
 
     private function draftKey(): string
@@ -252,7 +267,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                             ->action(fn () => $this->repeatLastOrder()))
                         ->afterStateUpdated(function (Forms\Set $set) {
                             $set('primary_product_id', null);
-                            $set('lines', [(string) Str::uuid() => ['product_id' => null, 'qty_diminta' => null, 'uom' => 'dus']]);
+                            $set('lines', [(string) Str::uuid() => ['product_id' => null, 'qty_diminta' => null, 'uom' => null]]);
                         }),
                     Forms\Components\Select::make('primary_product_id')->label('SKU / Produk')->markAsRequired()->searchable()->live()
                         ->columnSpan(['default' => 1, 'sm' => 7])->prefixIcon('heroicon-o-cube', isInline: true)
@@ -264,8 +279,11 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                             $lines = $get('lines') ?: [(string) Str::uuid() => ['qty_diminta' => null]];
                             $key = array_key_first($lines);
                             $lines[$key]['product_id'] = $state;
-                            $unit = Product::find($state)?->uom;
-                            $lines[$key]['uom'] = in_array($unit, ['kg', 'ton'], true) ? $unit : 'dus';
+                            $unit = Product::find($state)?->outboundUnit();
+                            if ($unit !== ($lines[$key]['uom'] ?? null)) {
+                                $lines[$key]['qty_diminta'] = null;
+                            }
+                            $lines[$key]['uom'] = $unit;
                             $set('lines', $lines);
                         }),
                 ]),
@@ -288,14 +306,19 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                             Forms\Components\Select::make('product_id')->label('SKU / Produk tambahan')->required()->searchable()->live()->columnSpanFull()
                                 ->hidden(fn (Forms\Components\Select $component) => $this->isPrimaryLine($component))->dehydratedWhenHidden()
                                 ->options(fn (Get $get) => Product::where('customer_id', $get('../../customer_id'))->get()->mapWithKeys(fn ($p) => [$p->id => $p->kode.' — '.$p->deskripsi]))
-                                ->afterStateUpdated(function ($state, Forms\Set $set) {
-                                    $set('uom', in_array(Product::find($state)?->uom, ['kg', 'ton'], true) ? Product::find($state)->uom : 'dus');
+                                ->afterStateUpdated(function ($state, Get $get, Forms\Set $set) {
+                                    $unit = Product::find($state)?->outboundUnit();
+                                    if ($unit !== $get('uom')) {
+                                        $set('qty_diminta', null);
+                                    }
+                                    $set('uom', $unit);
                                 }),
                             // Keep input state current; Livewire's default debounce only delays the request.
                             Forms\Components\TextInput::make('qty_diminta')->label('Jumlah diminta')->helperText(fn (Get $get) => $this->stockPreview($get('product_id'), $get('../../customer_id'), $get('uom')))->numeric()->minValue(.01)->required()->live()
                                 ->extraInputAttributes(fn (Forms\Components\TextInput $component) => ['wire:loading.attr' => 'readonly', 'wire:target' => 'data.primary_product_id,data.customer_id,'.$component->getContainer()->getStatePath().'.product_id'])
                                 ->columnSpan(['default' => 1, 'sm' => 5]),
-                            Forms\Components\Select::make('uom')->label('Satuan')->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])->default('dus')->required()->live()
+                            Forms\Components\TextInput::make('uom')->label('Satuan')->disabled()->dehydrated()
+                                ->suffixIcon('heroicon-o-lock-closed')->placeholder('—')
                                 ->columnSpan(['default' => 1, 'sm' => 3]),
                             Forms\Components\Placeholder::make('quantity_preview')->label('Total permintaan')
                                 ->columnSpan(['default' => 1, 'sm' => 4])->extraAttributes(['class' => 'wms-dispatch-quantity-preview'])
@@ -329,8 +352,11 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
             $order = app(OutboundDispatchService::class)->save($this->orderId, $state, auth()->user(), $this->dispatchToken);
         } catch (ValidationException $e) {
             Notification::make()->danger()->title('Outbound belum tersimpan')->body(collect($e->errors())->flatten()->first())->send();
-            throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(function ($messages, $key) {
+            $lineKeys = array_keys($this->data['lines'] ?? []);
+            throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(function ($messages, $key) use ($lineKeys) {
                 $key = preg_replace('/^data\./', '', $key);
+                // Filament dehydrates repeater rows as a list but renders fields under their UUIDs.
+                $key = preg_replace_callback('/^lines\.(\d+)\./', fn ($match) => 'lines.'.($lineKeys[$match[1]] ?? $match[1]).'.', $key);
 
                 return ['data.'.($key === 'outboundOrderId' ? 'lines' : $key) => $messages];
             })->all());
@@ -375,6 +401,9 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
 
     public function stockPreview($productId, $customerId, $unit): string
     {
+        if ($productId && ! $unit) {
+            return 'Lengkapi satuan SKU di Master Data Produk.';
+        }
         if (! $productId || ! $customerId || ! in_array($unit, ['dus', 'kg', 'ton'], true)
             || ! Product::whereKey($productId)->where('customer_id', $customerId)->where('is_temporary', false)->exists()) {
             return 'Pilih SKU untuk melihat stok tersedia.';
@@ -404,7 +433,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
 
             return;
         }
-        $this->form->fill(['customer_id' => $customerId, 'tujuan' => $last->tujuan, 'no_kendaraan' => $last->no_kendaraan,
+        $this->fillDraft(['customer_id' => $customerId, 'tujuan' => $last->tujuan, 'no_kendaraan' => $last->no_kendaraan,
             'primary_product_id' => $lines->first()->product_id, 'plugin_jam' => 0, 'overtime_jam' => 0,
             'lines' => $lines->mapWithKeys(fn ($line) => [(string) Str::uuid() => $line->only(['product_id', 'qty_diminta', 'uom'])])->all()]);
         $this->dispatchToken = (string) Str::uuid();

@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
 use App\UserRole;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -27,17 +28,14 @@ class OutboundDispatchService
             'tujuan' => 'nullable|string|max:255', 'no_kendaraan' => 'nullable|string|max:255',
             'plugin_jam' => 'nullable|numeric|min:0', 'overtime_jam' => 'nullable|numeric|min:0',
             'lines' => 'required|array|min:1', 'lines.*' => 'array',
-            'lines.*.product_id' => 'required|integer|exists:products,id',
+            'lines.*.product_id' => 'required|integer',
             'lines.*.qty_diminta' => 'required|numeric|min:0.01|max:9999999999.99|decimal:0,2',
-            'lines.*.uom' => 'required|in:dus,kg,ton',
+            'lines.*.uom' => 'nullable|string|in:dus,kg,ton',
         ])->validate();
         $data['plugin_jam'] = $data['plugin_jam'] ?? 0;
         $data['overtime_jam'] = $data['overtime_jam'] ?? 0;
         foreach ($data['lines'] as $key => $line) {
-            if (! Product::whereKey($line['product_id'])->where('customer_id', $data['customer_id'])->where('is_temporary', false)->exists()) {
-                throw ValidationException::withMessages(["lines.{$key}.product_id" => 'SKU harus milik pelanggan yang dipilih.']);
-            }
-            if ($line['uom'] === 'dus' && (float) $line['qty_diminta'] !== (float) (int) $line['qty_diminta']) {
+            if (($line['uom'] ?? null) === 'dus' && (float) $line['qty_diminta'] !== (float) (int) $line['qty_diminta']) {
                 throw ValidationException::withMessages(["lines.{$key}.qty_diminta" => 'Jumlah dus harus berupa bilangan bulat.']);
             }
         }
@@ -78,6 +76,7 @@ class OutboundDispatchService
 
                 return $existing;
             }
+            self::validateLineProducts((int) $data['customer_id'], $data['lines'], 'lines');
             Setting::whereKey(Setting::current()->id)->lockForUpdate()->firstOrFail();
             $order = OutboundOrder::create(Arr::only($data, ['customer_id', 'tujuan', 'no_kendaraan', 'plugin_jam', 'overtime_jam']) + [
                 'tanggal' => today(), 'status' => 'draft', 'dock_finalization' => true,
@@ -92,6 +91,32 @@ class OutboundDispatchService
 
             return $order->fresh();
         });
+    }
+
+    /** Check the current master in the same transaction as the order and its reservations. */
+    public static function validateLineProducts(int $customerId, array $lines, string $path, ?Collection $existing = null): void
+    {
+        $products = Product::where('customer_id', $customerId)->whereIn('id', array_column($lines, 'product_id'))
+            ->orderBy('id')->sharedLock()->get()->keyBy('id');
+        foreach ($lines as $key => $line) {
+            $product = $products->get($line['product_id']);
+            if (! $product) {
+                throw ValidationException::withMessages(["{$path}.{$key}.product_id" => 'SKU harus milik pelanggan yang dipilih.']);
+            }
+            // A shipping-detail correction can include an untouched historical line.
+            $previous = $existing?->get($line['id'] ?? null);
+            if ($previous && (int) $previous->product_id === (int) $line['product_id']
+                && $previous->qty_diminta === $line['qty_diminta'] && $previous->uom === ($line['uom'] ?? null)) {
+                continue;
+            }
+            $unit = $product->outboundUnit();
+            if ($unit === null) {
+                throw ValidationException::withMessages(["{$path}.{$key}.product_id" => "Lengkapi satuan SKU {$product->kode} di Master Data Produk."]);
+            }
+            if (($line['uom'] ?? null) !== $unit) {
+                throw ValidationException::withMessages(["{$path}.{$key}.uom" => "Satuan SKU {$product->kode} adalah {$unit}. Pilih ulang SKU dan periksa jumlahnya."]);
+            }
+        }
     }
 
     /** Caller holds the customer transaction; shortages roll back all allocations. */

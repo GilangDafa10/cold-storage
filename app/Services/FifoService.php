@@ -389,7 +389,7 @@ class FifoService
         $hasCartonStock = (clone $active)->whereNotNull('jumlah_dus_sisa')->exists();
         $hasWeightHistory = $line->picks()->whereNotNull('net_kg_rencana')->exists();
         if ($hasWeightStock && $line->uom === 'dus' && ! $hasCartonStock) {
-            throw ValidationException::withMessages(['outboundOrderId' => 'Barang tanpa dus harus diminta dalam kg atau ton.']);
+            throw ValidationException::withMessages(['outboundOrderId' => 'Stok SKU ini hanya tercatat dalam berat. Periksa jumlah dus pada stok dan satuan SKU di master sebelum melanjutkan.']);
         }
         if (in_array($line->uom, ['kg', 'ton'], true)
             && ($hasWeightStock || $hasWeightHistory || (! $hasCartonStock && in_array($line->product->uom, ['kg', 'ton'], true)))) {

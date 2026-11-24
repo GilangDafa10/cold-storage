@@ -222,6 +222,7 @@ class AdminRevisionTest extends TestCase
 
     public function test_weight_only_partial_and_full_loading_are_supported(): void
     {
+        $this->product->update(['uom' => 'kg']);
         foreach ([80, 400] as $quantity) {
             $cage = $this->intake(['jumlah_dus' => null]);
             app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);

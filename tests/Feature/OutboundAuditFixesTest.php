@@ -114,6 +114,7 @@ class OutboundAuditFixesTest extends TestCase
     {
         $order = $this->order();
         $line = $order->lines()->firstOrFail();
+        $line->product->update(['uom' => 'kg']);
         $input = ['lines' => ['record-'.$line->id => ['id' => $line->id, 'product_id' => $line->product_id, 'uom' => 'kg', 'qty_diminta' => 12.25]]];
         app(OutboundOrderEditService::class)->save($order, $input);
         $this->assertSame('12.25', $line->fresh()->qty_diminta);

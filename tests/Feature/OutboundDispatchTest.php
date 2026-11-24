@@ -255,7 +255,7 @@ class OutboundDispatchTest extends TestCase
         $this->cage->update(['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);
         Livewire::test(OutboundWork::class)->fillForm($this->data(5))->call('save')
             ->assertHasFormErrors(['lines'])->assertSet('orderId', null)->assertSet('saveMessage', null)
-            ->assertSee('Outbound belum tersimpan')->assertSee('Barang tanpa dus harus diminta dalam kg atau ton.')
+            ->assertSee('Outbound belum tersimpan')->assertSee('Stok SKU ini hanya tercatat dalam berat. Periksa jumlah dus pada stok dan satuan SKU di master sebelum melanjutkan.')
             ->assertSeeHtml('data-testid="outbound-save-errors"')->assertDontSeeHtml('data-testid="outbound-save-success"');
         $this->assertSame(0, OutboundOrder::count());
         $this->assertSame(0, Pick::count());
@@ -285,9 +285,9 @@ class OutboundDispatchTest extends TestCase
         $this->assertSame(1, Pick::count());
     }
 
-    private function mixedStock(): Cage
+    private function mixedStock(string $unit = 'kg'): Cage
     {
-        $this->product->update(['berat_per_dus' => 25]); // Nominal differs from weighed cage: never use it for new kg allocation.
+        $this->product->update(['uom' => $unit, 'berat_per_dus' => 25]); // Nominal differs from weighed cage: never use it for new kg allocation.
         $this->cage->update(['jumlah_dus_awal' => 5, 'jumlah_dus_sisa' => 5, 'net_kg' => 35, 'gross_kg' => 55, 'tgl_masuk' => today()->subDays(5)]);
         $asset = CageAsset::create(['kode' => 'D-0002', 'barcode' => 'D-0002', 'pallet_type_id' => $this->cage->pallet_type_id]);
         $location = Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 12]);
@@ -336,9 +336,10 @@ class OutboundDispatchTest extends TestCase
 
     public function test_mixed_allocation_respects_carton_and_kg_reservations_across_units(): void
     {
-        $loose = $this->mixedStock();
+        $loose = $this->mixedStock('dus');
         $service = app(OutboundDispatchService::class);
         $service->save(null, $this->data(3), $this->admin, (string) Str::uuid());
+        $this->product->update(['uom' => 'kg']);
         $data = $this->data(30);
         $data['lines'][0]['uom'] = 'kg';
         $order = $service->save(null, $data, $this->admin, (string) Str::uuid());
@@ -446,9 +447,9 @@ class OutboundDispatchTest extends TestCase
         $this->assertSame(0, Pick::count());
     }
 
-    public function test_weight_only_kg_and_ton_do_not_require_cartons(): void
+    public function test_weight_only_ton_order_does_not_require_cartons(): void
     {
-        $this->product->update(['uom' => 'kg', 'berat_per_dus' => null]);
+        $this->product->update(['uom' => 'ton', 'berat_per_dus' => null]);
         $this->cage->update(['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);
         $data = $this->data();
         $data['lines'][0]['qty_diminta'] = .05;

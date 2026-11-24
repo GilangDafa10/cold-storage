@@ -44,7 +44,7 @@ class OutboundOrderResourceTest extends TestCase
     {
         $customer = Customer::create(['kode' => 'CUST1', 'nama' => 'PT Uji']);
         $productA = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-A', 'deskripsi' => 'Produk A', 'uom' => 'dus']);
-        $productB = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-B', 'deskripsi' => 'Produk B', 'uom' => 'dus']);
+        $productB = Product::create(['customer_id' => $customer->id, 'kode' => 'SKU-B', 'deskripsi' => 'Produk B', 'uom' => 'ton']);
 
         $this->seedStock($productA, 50);
         $productB->update(['berat_per_dus' => 10]);

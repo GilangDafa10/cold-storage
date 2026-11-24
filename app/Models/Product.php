@@ -15,6 +15,8 @@ class Product extends Model
 {
     use HasFactory;
 
+    public const OUTBOUND_UNITS = ['dus' => 'Dus', 'kg' => 'kg', 'ton' => 'Ton'];
+
     protected static function booted(): void
     {
         static::saving(function (Product $product): void {
@@ -69,6 +71,13 @@ class Product extends Model
             'pallet_denomination' => 'integer',
             'fifo_mode' => FifoMode::class,
         ];
+    }
+
+    public function outboundUnit(): ?string
+    {
+        $unit = strtolower(trim((string) $this->uom));
+
+        return ! $this->is_temporary && isset(self::OUTBOUND_UNITS[$unit]) ? $unit : null;
     }
 
     public function hasReferences(): bool

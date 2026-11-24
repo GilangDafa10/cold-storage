@@ -197,17 +197,23 @@ class OutboundOrderResource extends Resource
                                 // Render label server-side saat terkunci, tanpa
                                 // menunggu Choices/permintaan label Livewire.
                                 ->searchable(fn (Forms\Components\Select $component): bool => ! $component->isDisabled())
+                                ->live()
+                                ->afterStateUpdated(function ($state, Forms\Get $get, Forms\Set $set) {
+                                    $unit = Product::find($state)?->outboundUnit();
+                                    if ($unit !== $get('uom')) {
+                                        $set('qty_diminta', null);
+                                    }
+                                    $set('uom', $unit);
+                                })
                                 ->required(),
                             Forms\Components\TextInput::make('qty_diminta')
                                 ->label('Jumlah')
                                 ->numeric()
                                 ->minValue(0.01)
                                 ->required(),
-                            Forms\Components\Select::make('uom')
-                                ->label('Satuan')
-                                ->options(['dus' => 'Dus', 'kg' => 'Kg', 'ton' => 'Ton'])
-                                ->default('dus')
-                                ->required(),
+                            Forms\Components\TextInput::make('uom')
+                                ->label('Satuan')->disabled()->dehydrated()
+                                ->suffixIcon('heroicon-o-lock-closed')->placeholder('—'),
                         ])
                         ->columns(['default' => 1, 'md' => 4])
                         ->minItems(1)

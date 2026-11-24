@@ -436,11 +436,11 @@ class ScenarioCoverageSeeder extends Seeder
         $pick = $this->scan($kgOrder->picks()->sole(), $this->room);
         app(AdminDockService::class)->weigh($pick, 75.25, 295.25, $bulkCage->receipt_number, null, $this->actor);
         $this->note('OUT-KG', 'Outbound', 'Partial kg tanpa dus dan return', $kgOrder, 'Periksa 75,25 kg keluar; kembalikan sisa 275,25 kg lalu konfirmasi muat.', 'Dus tetap kosong, saldo kg benar dan tidak dikonversi menjadi dus.', [$bulkCage]);
-        $ton = $this->product($this->customers[3], 'Udang Kupas Curah', 'UDC', true);
+        $ton = $this->product($this->customers[3], 'Udang Kupas Curah', 'UDC', true, ['uom' => 'ton']);
         $tonCage = $this->receive($ton, cartons: null, kg: 800);
         $tonOrder = $this->dispatch($ton, .25, 'ton');
         $this->note('OUT-TON', 'Outbound', 'Permintaan ton', $tonOrder, 'Buka alokasi dan proses 0,25 ton melalui Kamar, timbang Admin dan Dock.', 'Rencana 250 kg, stok tetap dihitung dalam kg.', [$tonCage]);
-        $mix = $this->product($this->customers[3], 'Cumi Beku Campuran', 'CMC');
+        $mix = $this->product($this->customers[3], 'Cumi Beku Campuran', 'CMC', extra: ['uom' => 'kg']);
         $boxed = $this->receive($mix, days: 2, cartons: 20, kg: 200);
         $loose = $this->receive($mix, days: 1, cartons: null, kg: 150);
         $mixedOrder = $this->dispatch($mix, 250, 'kg');
@@ -449,7 +449,7 @@ class ScenarioCoverageSeeder extends Seeder
         $multi = $this->dispatch($bulk, 20, 'kg', [['product_id' => $ton->id, 'qty_diminta' => .1, 'uom' => 'ton']]);
         $this->note('OUT-MULTI', 'Outbound', 'Multi-SKU dan multi-satuan', $multi, 'Buka rincian order dan ekspor data; proses tiap baris.', 'Permintaan tidak dijumlahkan ganda saat baris terpecah menjadi beberapa pick.');
         $emptyProduct = $this->product($this->customers[3], 'Lobster Beku Utuh', 'LBS');
-        $this->note('OUT-NOSTOCK', 'Outbound', 'SKU tanpa stok', $emptyProduct, 'Buat outbound SKU ini sejumlah 1 kg.', 'Simpan ditolak dengan alasan tidak ada stok; tidak menyisakan order/alokasi.', trigger: true);
+        $this->note('OUT-NOSTOCK', 'Outbound', 'SKU tanpa stok', $emptyProduct, 'Buat outbound SKU ini sejumlah 1 dus.', 'Simpan ditolak dengan alasan tidak ada stok; tidak menyisakan order/alokasi.', trigger: true);
         $held = $this->product($this->customers[3], 'Kerapu Beku 10 kg', 'KRP');
         foreach (['Hold', 'Damaged', 'Expired'] as $status) {
             $cage = $this->receive($held, extra: ['stock_status' => $status === 'Expired' ? 'Normal' : $status,

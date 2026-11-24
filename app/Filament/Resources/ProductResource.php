@@ -102,10 +102,13 @@ class ProductResource extends Resource
                             ->label('Berat / Dus (kg)')
                             ->numeric()->minValue(0)->maxValue(99999999.99)->rules(['decimal:0,2'])
                             ->suffix('kg'),
-                        Forms\Components\TextInput::make('uom')
-                            ->label('UOM')
+                        Forms\Components\Select::make('uom')
+                            ->label('Satuan SKU')
+                            ->options(fn (?Product $record): array => Product::OUTBOUND_UNITS
+                                + (filled($record?->uom) ? [$record->uom => $record->uom] : []))
+                            ->in(fn (Forms\Components\Select $component) => array_keys($component->getOptions()))
                             ->required()
-                            ->maxLength(255)
+                            ->helperText('Satuan ini otomatis terkunci di order outbound. Pilih kg untuk SKU yang dipesan per kilogram.')
                             ->default('dus'),
                         // Review 2 O3 (2026-09-07): helper text dulu mengutip
                         // "prd.md §8.1" (referensi dokumen internal) -- dipindah ke
@@ -180,7 +183,7 @@ class ProductResource extends Resource
                     ->numeric(2)->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('uom')
-                    ->label('UOM')
+                    ->label('Satuan SKU')
                     ->searchable(),
                 Tables\Columns\TextColumn::make('pallet_denomination')
                     ->label('Pallet Denomination')

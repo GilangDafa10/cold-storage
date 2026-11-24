@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\OutboundOrder;
-use App\Models\Product;
 use Closure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
@@ -49,12 +48,12 @@ class OutboundOrderEditService
                 'data.lines.*' => ['array'],
                 'data.lines.*.product_id' => ['required', 'integer'],
                 'data.lines.*.qty_diminta' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99', 'decimal:0,2'],
-                'data.lines.*.uom' => ['required', 'in:dus,kg,ton'],
+                'data.lines.*.uom' => ['nullable', 'string', 'in:dus,kg,ton'],
             ])->validate();
             $normalized = [];
             $seen = [];
             foreach ($rows as $key => $row) {
-                if ($row['uom'] === 'dus' && (float) $row['qty_diminta'] !== floor((float) $row['qty_diminta'])) {
+                if (($row['uom'] ?? null) === 'dus' && (float) $row['qty_diminta'] !== floor((float) $row['qty_diminta'])) {
                     throw ValidationException::withMessages(["data.lines.{$key}.qty_diminta" => 'Jumlah dus harus berupa bilangan bulat.']);
                 }
                 $keyId = is_string($key) && str_starts_with($key, 'record-') ? substr($key, 7) : null;
@@ -66,8 +65,8 @@ class OutboundOrderEditService
                 if ($id !== null) {
                     $seen[(int) $id] = true;
                 }
-                $normalized[] = ['id' => $id === null ? null : (int) $id, 'product_id' => (int) $row['product_id'],
-                    'qty_diminta' => number_format((float) $row['qty_diminta'], 2, '.', ''), 'uom' => $row['uom']];
+                $normalized[$key] = ['id' => $id === null ? null : (int) $id, 'product_id' => (int) $row['product_id'],
+                    'qty_diminta' => number_format((float) $row['qty_diminta'], 2, '.', ''), 'uom' => $row['uom'] ?? null];
             }
             $before = $existing->map(fn ($line) => ['id' => $line->id, 'product_id' => (int) $line->product_id,
                 'qty_diminta' => number_format((float) $line->qty_diminta, 2, '.', ''), 'uom' => $line->uom])->values()->all();
@@ -77,12 +76,7 @@ class OutboundOrderEditService
             if ($changed && $picks->contains(fn ($pick) => $pick->picked_at !== null || $pick->room_prepared_at !== null)) {
                 throw ValidationException::withMessages(['data.lines' => OutboundOrder::STOCK_LOCK_MESSAGE]);
             }
-            $validProducts = Product::where('customer_id', $header['customer_id'])->whereIn('id', array_column($normalized, 'product_id'))->pluck('id')->all();
-            foreach ($normalized as $row) {
-                if (! in_array($row['product_id'], $validProducts, true)) {
-                    throw ValidationException::withMessages(['data.lines' => 'Produk pada setiap baris harus milik customer order.']);
-                }
-            }
+            OutboundDispatchService::validateLineProducts((int) $header['customer_id'], $normalized, 'data.lines', $existing);
 
             if ($changed && $picks->contains(fn ($pick) => $pick->picked_at === null && $pick->pda_device_id !== null)) {
                 throw ValidationException::withMessages(['data.lines' => 'Tugas masih dikunci ke PDA. Selesaikan atau lepaskan kunci sebelum mengubah permintaan.']);

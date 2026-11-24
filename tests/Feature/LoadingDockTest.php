@@ -106,6 +106,7 @@ class LoadingDockTest extends TestCase
 
     public function test_weight_loading_rejects_carton_unit_without_deducting_stock(): void
     {
+        $this->cage->product->update(['uom' => 'kg']);
         $this->cage->update(['jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);
         [$pick, $event] = $this->task(40, 'kg');
         $this->postJson(url('cold-storage/pda/api/sync'), array_replace($event, ['unit' => 'dus']) + ['pick_id' => $pick->id])->assertStatus(422);
@@ -157,7 +158,7 @@ class LoadingDockTest extends TestCase
     public function test_mixed_stock_can_be_loaded_as_cartons_and_kg_with_actual_weight_accounting(): void
     {
         $this->cage->update(['jumlah_dus_awal' => 5, 'jumlah_dus_sisa' => 5, 'net_kg' => 35, 'gross_kg' => 55]);
-        $this->cage->product->update(['berat_per_dus' => 25]);
+        $this->cage->product->update(['uom' => 'kg', 'berat_per_dus' => 25]);
         $asset = CageAsset::create(['kode' => 'L-0002', 'barcode' => 'L-0002', 'pallet_type_id' => $this->cage->pallet_type_id]);
         $location = Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 12]);
         $loose = $this->cage->replicate();
@@ -185,7 +186,7 @@ class LoadingDockTest extends TestCase
     public function test_kg_request_from_cartons_uses_reweighed_actual_instead_of_estimate_for_completion(): void
     {
         $this->cage->update(['jumlah_dus_awal' => 5, 'jumlah_dus_sisa' => 5, 'net_kg' => 35, 'gross_kg' => 55]);
-        $this->cage->product->update(['berat_per_dus' => null]);
+        $this->cage->product->update(['uom' => 'kg', 'berat_per_dus' => null]);
         $order = app(OutboundDispatchService::class)->save(null, ['customer_id' => $this->cage->customer_id, 'lines' => [['product_id' => $this->cage->product_id, 'qty_diminta' => 10, 'uom' => 'kg']]], $this->admin, (string) Str::uuid());
         $pick = $order->picks()->sole();
         $this->assertSame(2, $pick->dus_rencana);
