@@ -1,0 +1,63 @@
+{
+  "lingkungan": "Chrome, data QA terisolasi. Satu lajur 5-A01 depan dan 5-A02 belakang. Tinggi tumpukan QA 2 cage per petak.",
+  "skenario": [
+    {
+      "belakang_kosong": "Isi petak belakang terlebih dahulu."
+    },
+    {
+      "belakang_satu_dari_dua": "Isi petak belakang terlebih dahulu."
+    },
+    {
+      "saat_depan_berisi": "Cage terhalang petak depan 5-A01. Kosongkan petak depan pada lajur ini terlebih dahulu."
+    },
+    {
+      "diambil": "P00313",
+      "lokasi_asal": "5-A01"
+    },
+    {
+      "diambil": "P00312",
+      "lokasi_asal": "5-A02"
+    }
+  ],
+  "sesudah_peletakan": {
+    "P00311": {
+      "status": "STORED",
+      "lokasi": "5-A02",
+      "tingkat": 1,
+      "sudah_diambil": false
+    },
+    "P00312": {
+      "status": "STORED",
+      "lokasi": "5-A02",
+      "tingkat": 2,
+      "sudah_diambil": false
+    },
+    "P00313": {
+      "status": "STORED",
+      "lokasi": "5-A01",
+      "tingkat": 1,
+      "sudah_diambil": false
+    }
+  },
+  "sesudah_pengambilan": {
+    "P00311": {
+      "status": "STORED",
+      "lokasi": "5-A02",
+      "tingkat": 1,
+      "sudah_diambil": false
+    },
+    "P00312": {
+      "status": "PICKED",
+      "lokasi": "5-A02",
+      "tingkat": 2,
+      "sudah_diambil": true
+    },
+    "P00313": {
+      "status": "PICKED",
+      "lokasi": "5-A01",
+      "tingkat": 1,
+      "sudah_diambil": true
+    }
+  },
+  "galat_browser": []
+}
