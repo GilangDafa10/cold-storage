@@ -4,7 +4,7 @@
 
 Kandidat rilis menggabungkan revisi Git sampai `81d422e` dan penanganan PDA yang telah aktif di server. Regresi lokasi, idle/perangkat, scanner, pembatasan seeder, pratinjau inbound, dependency, deploy dan backup ditindaklanjuti. Uji PostgreSQL mencatat 192 tes lulus, Chrome mencakup empat role dan pemulihan offline, serta 18 tes reservasi serentak MySQL lulus setelah pembetulan urutan indeks pada dua migrasi historis. Simulasi gagal deploy memulihkan kode dan dependency lama. Restore cadangan ke cluster privat cocok pada jumlah baris 11 tabel. Dua belas pemeriksaan integritas baca-saja pada database operasional menghasilkan nol selisih.
 
-Hasil ini mendukung pemasangan kandidat setelah suite penuh lulus. Persetujuan operasional masih memerlukan bukti perangkat dan jaringan fisik, keputusan Kent untuk aturan tarif dan tata gudang, serta bukti eksternal untuk saldo sebelum reset. Arsip backup pertama dan uji restore berada pada host yang sama. Bagian berikut menyimpan keadaan awal sebagai jejak audit.
+Suite akhir kode `f0433f1` lulus 2.167/2.167 tes PHP dengan 19.611 asersi dan nol skip, termasuk 18 tes konkurensi MySQL. Instalasi baru PostgreSQL dan MySQL selesai tanpa migrasi tertunda. Perbandingan hash seluruh baris pada 11 tabel hasil restore cocok dengan 11 tabel sumber. Simulasi rollback dan aktivasi ulang SHA ini lulus. Hasil ini mendukung pemasangan kandidat rilis. Persetujuan operasional masih memerlukan bukti perangkat dan jaringan fisik, keputusan Kent untuk aturan tarif dan tata gudang, serta bukti eksternal untuk saldo sebelum reset. Arsip backup pertama dan uji restore berada pada host yang sama. Bagian berikut menyimpan keadaan awal sebagai jejak audit.
 
 ## Snapshot audit awal
 
