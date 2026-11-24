@@ -20,6 +20,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\FifoGroupingService;
 use App\Services\FifoService;
+use App\Services\OutboundOrderEditService;
 use App\Services\OutboundDispatchService;
 use App\Services\PdaPickService;
 use App\Services\PickOverrideService;
@@ -181,6 +182,18 @@ class FifoArrivalWindowTest extends TestCase
 
         $this->actingAs(User::factory()->supervisor()->create());
         $top->update(['location_id' => Location::whereKeyNot($bottom->location_id)->value('id'), 'stack_position' => 1, 'placed_at' => now()]);
+        // A newly accessible stock in the same group would normally win by location order.
+        $top->location->update(['kode' => 'A-001']);
+        $fifo->generatePickList($order);
+        $this->assertSame($bottom->id, $order->picks()->sole()->cage_id);
+        $order->update(['dock_finalization' => true]);
+        app(OutboundOrderEditService::class)->save($order, ['lines' => [[
+            'id' => $order->lines()->sole()->id, 'product_id' => $this->product->id, 'qty_diminta' => 3, 'uom' => 'dus',
+        ]]]);
+        $pick = $order->picks()->sole();
+        $this->assertSame($bottom->id, $pick->cage_id);
+        $this->assertSame(3, $pick->dus_rencana);
+        $this->assertTrue($pick->fifo_buried_required);
         $override = app(PickOverrideService::class);
         $this->assertFalse($override->candidates($pick)->exists());
         try {
@@ -210,6 +223,39 @@ class FifoArrivalWindowTest extends TestCase
         $this->assertSame([$bottom->id, $top->id], $picks->pluck('cage_id')->all());
         $this->assertEquals([20, 10], $picks->pluck('net_kg_rencana')->all());
         $this->assertSame([true, false], $picks->pluck('fifo_buried_required')->all());
+    }
+
+    public function test_raised_limit_is_applied_to_continuous_cover_and_oldest_arrival_wins(): void
+    {
+        $younger = $this->cage('2026-10-02');
+        $this->cage('2026-10-04', ['location_id' => $younger->location_id, 'stack_position' => 2, 'placed_at' => '2026-10-20 07:00:00']);
+        $oldest = $this->cage('2026-10-01');
+        $this->cage('2026-10-03', ['location_id' => $oldest->location_id, 'stack_position' => 2, 'placed_at' => '2026-10-20 07:00:00']);
+        $this->cage('2026-10-05', ['location_id' => $oldest->location_id, 'stack_position' => 3, 'placed_at' => today()]);
+        $fifo = app(FifoService::class);
+        Setting::current()->update(['max_buried_days' => 31]);
+        $this->assertNotContains($fifo->pickPlan($this->customer->id, $this->product->id)['cages']->first()->id, [$oldest->id, $younger->id]);
+        Setting::current()->update(['max_buried_days' => 30]);
+        $plan = $fifo->pickPlan($this->customer->id, $this->product->id);
+        $this->assertSame([$oldest->id, $younger->id], $plan['cages']->take(2)->pluck('id')->all());
+        $this->assertStringContainsString('31 hari', $plan['reasons'][$oldest->id]);
+    }
+
+    public function test_overdue_vertical_stock_does_not_bypass_an_occupied_lane_entrance(): void
+    {
+        $floor = ['chamber' => '5', 'block' => 'A', 'lane' => 1];
+        $front = Location::create($floor + ['depth' => 1]);
+        $rear = Location::create($floor + ['depth' => 2]);
+        $this->cage('2026-10-06', ['location_id' => $front->id, 'stock_status' => 'Hold']);
+        $buried = $this->cage('2026-10-01', ['location_id' => $rear->id]);
+        $this->cage('2026-10-03', ['location_id' => $rear->id, 'stack_position' => 2]);
+        $this->cage('2026-10-02');
+        $order = $this->order(zoned: true);
+        $result = app(FifoService::class)->generatePickList($order);
+        $this->assertSame(0, $order->picks()->count());
+        $this->assertSame(5, $result['lines'][0]['shortage_dus']);
+        $this->assertGreaterThan(0, $result['lines'][0]['diagnostics']['blocked_dus']);
+        $this->assertSame($rear->id, $buried->fresh()->location_id);
     }
 
     public function test_accessible_cage_in_oldest_group_is_chosen_before_unstack_or_a_newer_group(): void
