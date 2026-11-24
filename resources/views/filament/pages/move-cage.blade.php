@@ -6,7 +6,7 @@
         $displayedRoom = $destinationRoom ?? $cage?->location?->chamber ?? $locations->first()?->chamber;
         $roomLocations = $locations->filter(fn ($location) => (string) $location->chamber === (string) $displayedRoom);
         $selected = $this->selectedDestination;
-        $committed = $selected ? $selected->occupying_cages_count + $selected->pending_inbound_cages_count : 0;
+        $committed = $selected?->committedStackHeight() ?? 0;
         $selectedAvailable = $selected && $selected->id !== $sourceLocationId && $selected->status !== 'blocked' && ! $selected->isFull($committed);
         $nextPosition = $selected ? max((int) $selected->occupying_cages_max_stack_position, $selected->occupying_cages_count) + 1 : null;
     @endphp
@@ -64,7 +64,7 @@
                             <div class="wms-move-petaks">
                                 @foreach($rowLocations as $location)
                                     @php
-                                        $count = $location->occupying_cages_count + $location->pending_inbound_cages_count;
+                                        $count = $location->committedStackHeight();
                                         $availability = $this->destinationAvailability[$location->id];
                                         $state = $availability['state'];
                                         $description = $availability['reason'] ?? ($location->isUnlimited() ? 'kapasitas tidak dibatasi' : 'sisa '.$location->sisaKapasitas($count).' slot');

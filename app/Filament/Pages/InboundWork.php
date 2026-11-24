@@ -846,6 +846,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'max_weight_kg' => $location->max_weight_kg,
             'count' => $location->occupying_cages_count + $location->pending_inbound_cages_count,
             'capacity' => $location->kapasitas,
+            'remaining' => $location->sisaKapasitas($location->committedStackHeight()),
             'tone' => match (true) {
                 $location->status === 'blocked' => 'blocked',
                 $location->isFull($location->committedStackHeight()) => 'full',

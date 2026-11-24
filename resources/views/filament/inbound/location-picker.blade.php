@@ -31,7 +31,7 @@
         @if(!$this->correctionCageId)
             <div class="wms-intake-location-actions">
                 @if($selectedAvailable)
-                    <span class="wms-intake-location-capacity" data-testid="inbound-location-capacity">{{ $selected['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.max(0, $selected['capacity'] - $selected['count']).' slot cage' }}</span>
+                    <span class="wms-intake-location-capacity" data-testid="inbound-location-capacity">{{ $selected['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.$selected['remaining'].' slot cage' }}</span>
                 @endif
                 <button type="button" class="wms-intake-use-suggestion" wire:click="suggestDestination" wire:loading.attr="disabled" @disabled(!$suggested) data-testid="inbound-use-suggestion">Pakai saran</button>
             </div>
@@ -110,7 +110,7 @@
                                         @php
                                             $unavailable = !in_array($cell['tone'], ['empty', 'occupied']);
                                             $state = $unavailable ? ($cell['tone'] === 'full' ? 'full' : 'blocked') : 'available';
-                                            $capacity = $cell['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.max(0, $cell['capacity'] - $cell['count']).' slot cage';
+                                            $capacity = $cell['capacity'] === null ? 'Kapasitas tidak dibatasi' : 'Sisa '.$cell['remaining'].' slot cage';
                                             if ($kind === 'rack') $capacity .= ' · Batas beban '.number_format((float) $cell['max_weight_kg'], 0, ',', '.').' kg';
                                             $status = match ($cell['tone']) {
                                                 'incompatible' => 'Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari',
