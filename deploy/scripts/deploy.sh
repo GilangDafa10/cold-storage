@@ -63,7 +63,8 @@ rollback() {
 }
 trap rollback EXIT
 mkdir -p "$stage/new" "$stage/old/public"
-git archive "$target" | tar -x -C "$stage/new"
+GIT_INDEX_FILE="$stage/build-index" git read-tree "$target"
+GIT_INDEX_FILE="$stage/build-index" git checkout-index --all --prefix="$stage/new/"
 (
     cd "$stage/new"
     composer install --no-interaction --prefer-dist --optimize-autoloader --no-scripts

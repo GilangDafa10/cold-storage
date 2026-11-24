@@ -249,6 +249,8 @@
 - Menambahkan tiga poin dari uji D-0072 (CS-OUT-0128) tentang scan dan antar ke transit oleh Forklift Kamar, ambil sebagian dan timbang sisa oleh Admin di bawah, pembuatan tugas peletakan cage sisa, serta verifikasi alur order baru. Total menjadi 60 poin.
 - Menambahkan judul, ringkasan, dan indikator progres untuk persiapan ekspor PDF. Progres keseluruhan 28,3% berdasarkan 17 dari 60 poin berstatus ✅.
 - Merapikan judul kolom dan penjelasan hasil uji untuk pembaca klien.
+- Menyeragamkan 60 status dengan emoji dan mempertahankan keterangan status dalam kurung.
+- Menambahkan keterangan arti emoji di antara progres dan daftar revisi.
 
 ## Pembaruan runtime dan model Codex GPT-6.2 — 23 November 2026
 
@@ -7031,6 +7033,12 @@ Cakupan kategori (status hanya berlaku pada pemeriksaan yang disebutkan):
 - Payload menambahkan source_location dari relasi lokasi cage dengan eager loading; asal kosong/cache lama ditampilkan Asal belum tersedia. Tidak memakai kode contoh mockup atau mengubah alokasi/stok.
 - LintPHP/buildVite/diffcheck,18tesJS peletakan, payload asal tersedia/kosong dengan model tanpa simpan, serta browser320/390/768px lulus: warna, spacing, ukuran/alignment, teks panjang, keadaan terkunci/kendala dan Lanjutkan. Tanpa API transaksi/data operasional. Bukti /tmp/pda-putaway-route-20261123/.
 - Deploy atomik5sumber/tes terkait dan graf asetPDA; entri modul lain/aset lama dipertahankan.6aset publikHTTP200 identik build, worker terbaru dan login200. Tanpa commit/push.
+
+### 2026-11-24 — QA dan audit project berbasis checklist
+
+- Memetakan 16 item QA dan 17 audit pada working tree berbasis `6fa67fd5`. Hasil dan tindak lanjut ada di [Laporan QA dan Audit 24 November](Laporan-QA-Audit-24-11.md).
+- SQLite 2.157 tes, 9 error, 15 kegagalan dan 18 skip. PostgreSQL terisolasi 96/98, kontrol sinkronisasi sebelum idle 2/2, reservasi bersamaan 8 + 2 dari 10 dus. Frontend 205/205, Blade 149/149. Chrome menguji empat role dan reload PDA offline.
+- Rekomendasi menahan go-live sampai regresi kandidat, advisory dependency, kesiapan pemulihan dan UAT gudang/billing ditindaklanjuti. Hanya laporan dan catatan progres yang ditulis di repository.
 
 ### 2026-11-24 — Kandidat perbaikan QA, keamanan dan pemulihan rilis
 
