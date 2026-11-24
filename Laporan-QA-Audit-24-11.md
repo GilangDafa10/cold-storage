@@ -1,5 +1,13 @@
 # Laporan QA dan audit WMS Cold Storage
 
+## Tindak lanjut revisi 24 November
+
+Kandidat rilis menggabungkan revisi Git sampai `81d422e` dan penanganan PDA yang telah aktif di server. Regresi lokasi, idle/perangkat, scanner, pembatasan seeder, pratinjau inbound, dependency, deploy dan backup ditindaklanjuti. Uji PostgreSQL mencatat 192 tes lulus, Chrome mencakup empat role dan pemulihan offline, serta 18 tes reservasi serentak MySQL lulus setelah pembetulan urutan indeks pada dua migrasi historis. Simulasi gagal deploy memulihkan kode dan dependency lama. Restore cadangan ke cluster privat cocok pada jumlah baris 11 tabel. Dua belas pemeriksaan integritas baca-saja pada database operasional menghasilkan nol selisih.
+
+Hasil ini mendukung pemasangan kandidat setelah suite penuh lulus. Persetujuan operasional masih memerlukan bukti perangkat dan jaringan fisik, keputusan Kent untuk aturan tarif dan tata gudang, serta bukti eksternal untuk saldo sebelum reset. Arsip backup pertama dan uji restore berada pada host yang sama. Bagian berikut menyimpan keadaan awal sebagai jejak audit.
+
+## Snapshot audit awal
+
 **24 November 2026 WIB · Pemeriksa: Codex · Rekomendasi: tahan persetujuan go-live untuk snapshot ini.**
 
 Alur penerimaan, peletakan, alokasi, pengambilan sebagian, pencatatan keluar, dan pembuatan draft invoice berhasil diselesaikan pada PostgreSQL dengan dua jenis stok ketika kiriman PDA masuk sebelum kunci kedaluwarsa. Saat dua order masing-masing meminta 8 dus dari persediaan 10 dus, PostgreSQL menghasilkan reservasi 8 dan 2. Keempat role berhasil login melalui Chrome dan masuk ke halaman tugasnya.

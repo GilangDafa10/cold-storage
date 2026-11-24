@@ -17,9 +17,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('rate_cards', function (Blueprint $table) {
-            $table->foreignId('pricing_type_id')->nullable()->after('product_id')->constrained()->restrictOnDelete();
-        });
+        // MySQL commits DDL independently; allow retry after the old index swap failed.
+        if (! Schema::hasColumn('rate_cards', 'pricing_type_id')) {
+            Schema::table('rate_cards', function (Blueprint $table) {
+                $table->foreignId('pricing_type_id')->nullable()->after('product_id')->constrained()->restrictOnDelete();
+            });
+        }
 
         $mapping = [
             'per_palet_periode' => DB::table('pricing_types')->where('nama', 'Per Palet / Periode 30 Hari')->value('id'),
@@ -37,9 +40,10 @@ return new class extends Migration
             // sebelum kolomnya sendiri bisa dihapus (SQLite menolak DROP
             // COLUMN kalau masih dipakai index, MySQL/Postgres lebih
             // longgar tapi tetap lebih bersih didrop eksplisit di sini).
+            // Keep a customer-leading index available for InnoDB's foreign key.
+            $table->index(['customer_id', 'product_id', 'pricing_type_id']);
             $table->dropIndex('rate_cards_customer_id_product_id_metode_index');
             $table->dropColumn('metode');
-            $table->index(['customer_id', 'product_id', 'pricing_type_id']);
         });
     }
 
@@ -62,9 +66,9 @@ return new class extends Migration
 
         Schema::table('rate_cards', function (Blueprint $table) {
             $table->string('metode')->nullable(false)->change();
+            $table->index(['customer_id', 'product_id', 'metode']);
             $table->dropIndex(['customer_id', 'product_id', 'pricing_type_id']);
             $table->dropConstrainedForeignId('pricing_type_id');
-            $table->index(['customer_id', 'product_id', 'metode']);
         });
     }
 };

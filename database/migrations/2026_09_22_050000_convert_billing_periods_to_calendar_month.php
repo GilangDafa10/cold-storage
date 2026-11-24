@@ -21,18 +21,18 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('billing_periods', function (Blueprint $table) {
+            $table->unique(['cage_id', 'tgl_mulai']);
             $table->dropUnique(['cage_id', 'periode_ke']);
             $table->dropColumn('periode_ke');
-            $table->unique(['cage_id', 'tgl_mulai']);
         });
     }
 
     public function down(): void
     {
         Schema::table('billing_periods', function (Blueprint $table) {
-            $table->dropUnique(['cage_id', 'tgl_mulai']);
             $table->unsignedInteger('periode_ke')->default(1)->after('cage_id');
             $table->unique(['cage_id', 'periode_ke']);
+            $table->dropUnique(['cage_id', 'tgl_mulai']);
         });
     }
 };
