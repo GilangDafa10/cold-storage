@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\LocationResource\Pages;
 use App\Filament\Support\GuardedDelete;
 use App\Models\Location;
+use App\Models\Setting;
 use App\Services\FloorLocationService;
 use App\Support\LocationCode;
 use App\UserRole;
@@ -61,7 +62,6 @@ class LocationResource extends Resource
                                     $set($field, null);
                                 }
                                 $set('location_type', $state === 'rack' ? 'rack' : 'floor');
-                                $set('kapasitas', $state === 'rack' ? 1 : 10);
                                 if ($state === 'rack') {
                                     $set('status', 'blocked');
                                 }
@@ -147,6 +147,7 @@ class LocationResource extends Resource
                                 : null)),
                         Forms\Components\Select::make('location_type')->label('Tipe lokasi')
                             ->options(fn (Get $get): array => $get('layout_format') === 'rack' ? ['rack' => 'Rak'] : ($get('layout_format') === 'block' ? ['floor' => 'Lantai'] : ['floor' => 'Lantai', 'rack' => 'Rak']))->default('floor')->required()
+                            ->live()
                             ->disabled(fn () => auth()->user()?->role !== UserRole::SUPERVISOR),
                         Forms\Components\TextInput::make('storage_zone')->label('Zona penyimpanan')->maxLength(50)
                             ->placeholder('Contoh: Halal atau Ikan')->helperText('Isi sesuai pembagian fisik gudang.')
@@ -155,17 +156,15 @@ class LocationResource extends Resource
                             ->relationship('assignedCustomer', 'nama')->searchable()->preload()->placeholder('Semua customer')
                             ->helperText('Jika diisi, lokasi hanya dapat dipakai customer ini.')
                             ->disabled(fn () => auth()->user()?->role !== UserRole::SUPERVISOR),
-                        Forms\Components\TextInput::make('kapasitas')
-                            ->label('Kapasitas (cage)')->default(10)->readOnly(fn (Get $get): bool => $get('layout_format') === 'rack')
-                            ->helperText(fn (Get $get, ?Location $record): string => $get('layout_format') === 'rack' ? 'Satu posisi rak untuk satu cage; level mengikuti posisi fisik rak.' : 'Batas cage per titik lantai, contoh 10 atau 12. '.($record ? 'Saat ini terisi '.$record->occupyingCages()->count().' cage. ' : '').'Kosongkan = tidak dibatasi.')
-                            ->placeholder('Tidak dibatasi')
-                            ->numeric()
-                            ->integer()
-                            ->minValue(fn (?Location $record): int => max(1, $record?->occupyingCages()->count() ?? 0))
-                            ->validationMessages([
-                                'integer' => 'Kapasitas harus berupa jumlah cage bulat.',
-                                'min' => 'Kapasitas minimal 1 cage dan tidak boleh kurang dari jumlah cage yang sedang menempati lokasi ini.',
-                            ]),
+                        Forms\Components\Placeholder::make('capacity_preview')
+                            ->label('Kapasitas (cage)')
+                            ->visible(fn (Get $get): bool => $get('layout_format') !== 'legacy' || $get('location_type') !== 'rack')
+                            ->content(fn (Get $get): string => $get('layout_format') === 'rack'
+                                ? '1 cage per posisi rak'
+                                : Setting::maxStackHeight().' cage per petak · mengikuti Tinggi tumpukan maksimal di Pengaturan.'),
+                        Forms\Components\TextInput::make('kapasitas')->label('Kapasitas lokasi lama (cage)')
+                            ->visible(fn (Get $get): bool => $get('layout_format') === 'legacy' && $get('location_type') === 'rack')
+                            ->placeholder('Tidak dibatasi')->integer()->minValue(fn (?Location $record): int => max(1, $record?->committedCageCount() ?? 0)),
                         Forms\Components\Select::make('status')
                             ->label('Ketersediaan Lokasi')
                             ->helperText(fn (Get $get): string => $get('layout_format') === 'rack' ? 'Aktifkan setelah posisi dan batas beban dari vendor dikonfirmasi.' : 'Status Kosong/Terisi dihitung otomatis. Pilih Tidak Dapat Digunakan untuk lokasi rusak atau dalam perbaikan.')

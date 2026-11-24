@@ -18,6 +18,7 @@ use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\FifoService;
@@ -129,8 +130,9 @@ class BlockLaneWorkflowTest extends TestCase
 
     public function test_suggestion_fills_back_first_and_counts_pending_reservations(): void
     {
-        $front = $this->location(1, capacity: 1);
-        $back = $this->location(2, capacity: 1);
+        Setting::current()->update(['max_stack_height' => 1]);
+        $front = $this->location(1);
+        $back = $this->location(2);
         $candidate = $this->cage(null);
         $this->assertSame($back->id, app(LocationSuggestionService::class)->suggest($candidate)->id);
         $candidate->update(['planned_location_id' => $back->id]);
@@ -265,7 +267,7 @@ class BlockLaneWorkflowTest extends TestCase
         $this->assertSame('B', $location->baris);
         $importer(['kode' => '5-B18', 'chamber' => '5', 'block' => 'B', 'lane' => 9, 'depth' => 2, 'kapasitas' => 3, 'status' => 'normal']);
         $this->assertDatabaseCount('locations', 1);
-        $this->assertSame(3, $location->fresh()->kapasitas);
+        $this->assertSame(8, $location->fresh()->kapasitas);
         try {
             $importer(['kode' => '5-B18', 'chamber' => '5', 'block' => 'B', 'lane' => 10, 'depth' => 2, 'kapasitas' => 3]);
             $this->fail('Wrong import geometry accepted');

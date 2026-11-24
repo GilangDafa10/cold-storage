@@ -8,6 +8,7 @@ use App\Filament\Pages\RoomMap;
 use App\Filament\Resources\LocationResource;
 use App\Filament\Resources\Pages\MasterDataListRecords;
 use App\Models\Location;
+use App\Models\Setting;
 use App\Services\LocationBatchGenerator;
 use App\UserRole;
 use Filament\Actions;
@@ -43,7 +44,7 @@ class ListLocations extends MasterDataListRecords
                 ->label('Import')
                 ->color('warning')
                 ->modalHeading('Import CSV — Lokasi')
-                ->modalDescription('Unggah CSV lokasi lantai atau rak dan cocokkan kolomnya. Ekspor sheet Excel tanpa baris catatan/contoh sebagai CSV terlebih dahulu. Koordinat existing tidak dipindahkan; kapasitas kosong mempertahankan nilai lama. Konfigurasi rak hanya Supervisor.')
+                ->modalDescription('Unggah CSV lokasi lantai atau rak dan cocokkan kolomnya. Kapasitas petak lantai mengikuti Pengaturan. Konfigurasi rak hanya Supervisor.')
                 ->modalWidth('3xl')
                 ->stickyModalHeader()
                 ->stickyModalFooter()
@@ -88,19 +89,17 @@ class ListLocations extends MasterDataListRecords
                 Forms\Components\TextInput::make('jumlah_kolom')
                     ->label('Jumlah kolom rak')->numeric()->integer()->minValue(1)->maxValue(99)
                     ->visible(fn (Forms\Get $get) => $get('format') === 'rack')->required(fn (Forms\Get $get) => $get('format') === 'rack'),
-                Forms\Components\TextInput::make('kapasitas')
-                    ->label('Kapasitas default (cage per lokasi)')->default(10)->numeric()->integer()->minValue(1)
-                    ->placeholder('Tidak dibatasi')
-                    ->helperText('Kosongkan = tidak dibatasi.')
+                Forms\Components\Placeholder::make('capacity_preview')
+                    ->label('Kapasitas petak')
+                    ->content(fn (): string => Setting::maxStackHeight().' cage per petak · mengikuti Tinggi tumpukan maksimal di Pengaturan.')
                     ->visible(fn (Forms\Get $get) => $get('format') !== 'rack'),
             ])
             ->action(function (array $data): void {
                 $format = $data['format'];
                 abort_if($format === 'rack' && auth()->user()?->role !== UserRole::SUPERVISOR, 403);
                 $generator = app(LocationBatchGenerator::class);
-                $capacity = filled($data['kapasitas'] ?? null) ? (int) $data['kapasitas'] : null;
                 $hasil = match ($format) {
-                    'block' => $generator->generateBlock($data['kamar'], $data['blok'], (int) $data['nomor_awal'], (int) $data['nomor_akhir'], $capacity),
+                    'block' => $generator->generateBlock($data['kamar'], $data['blok'], (int) $data['nomor_awal'], (int) $data['nomor_akhir']),
                     'rack' => $generator->generateRack($data['kamar'], $data['rak'], (int) $data['jumlah_kolom'], (int) $data['jumlah_level'], filled($data['batas_beban'] ?? null) ? (float) $data['batas_beban'] : null),
                 };
 

@@ -6,7 +6,9 @@ use App\Services\StorageZoneService;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Pengaturan aplikasi — single-row (selalu id=1), lihat migration
@@ -14,6 +16,29 @@ use Illuminate\Support\Facades\Schema;
  */
 class Setting extends Model
 {
+    public const DEFAULT_MAX_STACK_HEIGHT = 8;
+
+    public function save(array $options = []): bool
+    {
+        if (! $this->isDirty('max_stack_height')) {
+            return parent::save($options);
+        }
+
+        $this->id ??= 1;
+        if ((int) $this->getKey() !== 1) {
+            throw ValidationException::withMessages(['max_stack_height' => 'Batas tumpukan hanya dapat diubah pada pengaturan utama.']);
+        }
+
+        return $this->getConnection()->transaction(function () use ($options): bool {
+            $current = static::query()->whereKey(1)->lockForUpdate()->first();
+            if ($this->exists && $current?->max_stack_height !== $this->getOriginal('max_stack_height')) {
+                throw ValidationException::withMessages(['max_stack_height' => 'Tinggi tumpukan sudah berubah. Muat ulang pengaturan sebelum menyimpan.']);
+            }
+
+            return parent::save($options);
+        }, 3);
+    }
+
     protected static function booted(): void
     {
         static::saving(function (self $setting): void {
@@ -21,6 +46,7 @@ class Setting extends Model
                 'auto_fill_tare' => 'sometimes|boolean',
                 'partial_weight_tolerance_percent' => 'sometimes|numeric|between:0,100',
                 'sku_completion_hours' => 'sometimes|integer|min:1|max:8760',
+                'max_stack_height' => 'sometimes|required|integer|min:1|max:2147483647',
                 'default_payment_terms_days' => 'sometimes|integer|min:0|max:3650',
                 'pph23_rate' => 'sometimes|numeric|between:0,100',
                 'coretax_code' => ['sometimes', 'regex:/^[0-9]{2}$/D'],
@@ -42,6 +68,9 @@ class Setting extends Model
             }
             if ($setting->isDirty('large_lot_min_cages')) {
                 validator($setting->getAttributes(), ['large_lot_min_cages' => 'nullable|integer|min:1|max:100000'])->validate();
+            }
+            if ($setting->isDirty('max_stack_height')) {
+                static::syncFloorCapacity($setting->max_stack_height);
             }
         });
         $invalidate = function (self $setting): void {
@@ -86,7 +115,7 @@ class Setting extends Model
     {
         // Cache the wrapper too, so an empty settings table does not cause repeated queries.
         $cached = static::printCacheStore()->remember(static::printCacheKey(), 300, function () {
-            return ['setting' => Schema::hasTable('settings') ? static::query()->first() : null];
+            return ['setting' => Schema::hasTable('settings') ? static::query()->find(1) : null];
         });
 
         return $cached['setting'];
@@ -102,6 +131,7 @@ class Setting extends Model
         'fifo_tolerance_days',
         'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days',
         'floor_rack_threshold',
+        'max_stack_height',
         'large_lot_min_cages',
         'room_storage_rules',
         'company_address',
@@ -146,6 +176,7 @@ class Setting extends Model
             'speed_history_days' => 'integer', 'speed_fast_monthly' => 'float', 'speed_slow_monthly' => 'float',
             'speed_fast_days' => 'integer', 'speed_slow_days' => 'integer',
             'floor_rack_threshold' => 'integer',
+            'max_stack_height' => 'integer',
             'large_lot_min_cages' => 'integer',
             'room_storage_rules' => 'array',
             'margin_right_mm' => 'integer',
@@ -169,7 +200,7 @@ class Setting extends Model
     /** Selalu ambil/bikin baris id=1; Pengaturan mengedit satu baris ini. */
     public static function current(): self
     {
-        $setting = static::firstOrCreate(['id' => 1]);
+        $setting = static::unguarded(fn () => static::firstOrCreate(['id' => 1]));
 
         // Baris yang baru dibuat belum membawa default kolom DB di memori
         // (ppn_rate dll) -- muat ulang supaya form/perhitungan tidak dapat null.
@@ -204,6 +235,45 @@ class Setting extends Model
     public static function floorRackThreshold(): int
     {
         return max(1, min(10000, (int) (static::forPrintConfig()?->floor_rack_threshold ?? 3)));
+    }
+
+    public static function maxStackHeight(): int
+    {
+        return static::forPrintConfig()?->max_stack_height ?? static::DEFAULT_MAX_STACK_HEIGHT;
+    }
+
+    /** Read inside a transaction, before taking any location locks. */
+    public static function lockedMaxStackHeight(): int
+    {
+        $singleton = static::whereKey(1)->sharedLock();
+        $height = $singleton->value('max_stack_height');
+        if ($height === null) {
+            static::current();
+            $height = $singleton->firstOrFail(['max_stack_height'])->max_stack_height;
+        }
+
+        return (int) $height;
+    }
+
+    /** Caller holds the singleton settings row lock before these floor locks. */
+    public static function syncFloorCapacity(int $height): void
+    {
+        $floor = Location::query()->where('location_type', 'floor');
+        (clone $floor)->orderBy('id')->lockForUpdate()->pluck('id');
+
+        $occupancy = (clone $floor)->select('kode')
+            ->withCount(['occupyingCages as occupied_count', 'pendingInboundCages as pending_count'])
+            ->withMax('occupyingCages as top_level', 'stack_position');
+        $conflict = DB::query()->fromSub($occupancy, 'floor_occupancy')
+            ->whereRaw('occupied_count + pending_count > ? OR COALESCE(top_level, 0) + pending_count > ?', [$height, $height])
+            ->orderBy('kode')->first();
+        if ($conflict) {
+            $required = max($conflict->occupied_count, $conflict->top_level ?? 0) + $conflict->pending_count;
+            throw ValidationException::withMessages(['max_stack_height' => "Petak {$conflict->kode} membutuhkan minimal {$required} tingkat untuk tumpukan dan antrean peletakannya."]);
+        }
+
+        $floor->where(fn ($query) => $query->whereNull('kapasitas')->orWhere('kapasitas', '!=', $height))
+            ->update(['kapasitas' => $height]);
     }
 
     public static function transitWarningMinutes(): int

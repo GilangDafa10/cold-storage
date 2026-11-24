@@ -117,7 +117,7 @@ class RoomMap extends Page
                 'location_type' => $location->location_type === 'rack' ? 'Rak' : 'Lantai',
                 'storage_zone' => $location->storage_zone,
                 'assigned_customer' => $location->assignedCustomer?->nama,
-                'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->occupying_cages_count) ? 'full' : ($location->occupying_cages_count ? 'occupied' : 'empty')),
+                'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->occupiedStackHeight()) ? 'full' : ($location->occupying_cages_count ? 'occupied' : 'empty')),
                 'levels' => $location->occupyingCages->pluck('stack_position')->filter(fn ($level) => $level > 0)->map(fn ($level) => (int) $level)->values()->all(),
                 'cages' => $location->occupyingCages->map(fn ($cage): array => [
                     'id' => $cage->id,

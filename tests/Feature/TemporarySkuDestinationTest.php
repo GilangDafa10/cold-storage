@@ -150,7 +150,7 @@ class TemporarySkuDestinationTest extends TestCase
     public function test_compatible_stored_stock_can_be_completed_even_when_its_position_is_full(): void
     {
         $this->real->update(['storage_category' => null, 'halal_status' => 'unknown']);
-        $this->old->update(['kapasitas' => 1]);
+        Setting::current()->update(['max_stack_height' => 1]);
         $cage = $this->cage();
         $cage->update(['status' => CageStatus::STORED, 'location_id' => $this->old->id, 'stack_position' => 1]);
         $result = app(TemporarySkuService::class)->complete($cage, $this->real->id, $this->admin);

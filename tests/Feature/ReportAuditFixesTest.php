@@ -16,6 +16,8 @@ use App\Models\Cage;
 use App\Models\CageLocationMovement;
 use App\Models\InboundOrder;
 use App\Models\Invoice;
+use App\Models\Location;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use Livewire\Livewire;
 use Tests\Feature\Support\StockAuditTestCase;
@@ -66,7 +68,7 @@ class ReportAuditFixesTest extends StockAuditTestCase
     public function test_unlimited_and_mixed_occupancy_keep_real_usage(): void
     {
         $cage = $this->cage();
-        $cage->location->update(['kapasitas' => null]);
+        Location::whereKey($cage->location_id)->update(['location_type' => 'rack', 'kapasitas' => null]);
         $page = Livewire::test(LaporanOkupansi::class)->assertSee('Lokasi terisi');
         $analytics = $page->instance()->getReportAnalytics();
         $this->assertEquals(1, $analytics['metrics'][0]['value']);
@@ -74,8 +76,8 @@ class ReportAuditFixesTest extends StockAuditTestCase
         $this->assertSame('cage', $analytics['barUnit']);
         Livewire::test(WarehouseSummaryWidget::class)->assertSee('1 lokasi terisi')->assertSee('1 cage tersimpan');
         Livewire::test(OperationalOverviewWidget::class)->assertSee('Lokasi terisi')->assertDontSeeHtml('aria-label="Okupansi Keseluruhan"');
-        $bounded = $this->cage();
-        $bounded->location->update(['kapasitas' => 4]);
+        $this->cage();
+        Setting::current()->update(['max_stack_height' => 4]);
         $summary = Livewire::test(LaporanOkupansi::class)->instance()->getOccupancySummary();
         $this->assertSame(25.0, $summary['persen']);
         $this->assertSame(1, $summary['unlimited']);

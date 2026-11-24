@@ -12,6 +12,7 @@ use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\Location;
 use App\Models\PalletType;
+use App\Models\Setting;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -209,7 +210,8 @@ class AdminRevisionTest extends TestCase
     public function test_return_task_reserves_its_slot_until_placed(): void
     {
         [$cage, $order, $pick] = $this->task();
-        $this->location->update(['kapasitas' => 1]);
+        Setting::current()->update(['max_stack_height' => 1]);
+        $this->location->refresh();
         app(AdminDockService::class)->weigh($pick, 8, 340, $cage->barcode, null, $this->admin);
         $this->assertSame(0, $this->location->occupyingCages()->count());
         $this->assertSame(1, $this->location->committedCageCount());

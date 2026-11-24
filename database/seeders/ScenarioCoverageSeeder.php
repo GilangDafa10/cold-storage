@@ -209,7 +209,7 @@ class ScenarioCoverageSeeder extends Seeder
         $n = ++$this->locationSequence;
 
         return Location::create($extra + ['chamber' => $this->chamber, 'block' => str_split('ABCDEFGHJKLMNPQRSTUVWXY')[intdiv($n - 1, 40)], 'lane' => (($n - 1) % 40) + 1, 'depth' => 1,
-            'kapasitas' => 3, 'status' => 'normal']);
+            'status' => 'normal']);
     }
 
     private function at(Carbon $time, Closure $work): mixed
@@ -337,17 +337,17 @@ class ScenarioCoverageSeeder extends Seeder
     private function warehouseCases(): void
     {
         $product = $this->product($this->customers[1], 'Ikan Kembung Beku 10 kg', 'KMB');
-        $stack = $this->location(['kapasitas' => 3]);
+        $stack = $this->location();
         $bottom = $this->receive($product, location: $stack, days: 20);
         $middle = $this->receive($product, location: $stack, days: 12);
         $top = $this->receive($product, location: $stack, days: 1);
         $empty = $this->location();
         $blocked = $this->location(['status' => 'blocked']);
-        $this->note('WH-01', 'Warehouse', 'Tumpukan penuh dan pemindahan atas', $top, 'Pindahkan cage teratas ke lokasi kosong; coba cage terbawah lebih dahulu.', 'Cage atas dapat pindah dengan alasan; cage tertutup tumpukan ditolak.', [$bottom, $middle, $stack, $empty]);
-        $this->note('WH-02', 'Warehouse', 'Lokasi penuh, kosong dan diblokir', $blocked, 'Coba tujuan diblokir atau tumpukan penuh pada peletakan.', 'Tujuan tidak tersedia ditolak.', [$stack, $empty], true);
+        $this->note('WH-01', 'Warehouse', 'Pemindahan cage teratas dari tumpukan tiga cage', $top, 'Pindahkan cage teratas ke lokasi kosong; coba cage terbawah lebih dahulu.', 'Cage atas dapat pindah dengan alasan; cage tertutup tumpukan ditolak.', [$bottom, $middle, $stack, $empty]);
+        $this->note('WH-02', 'Warehouse', 'Lokasi penuh, kosong dan diblokir', $blocked, 'Isi petak sampai mencapai batas tumpukan. Coba peletakan tambahan ke petak penuh dan ke petak yang diblokir.', 'Tujuan tidak tersedia ditolak.', [$stack, $empty], true);
         if (! $this->useExistingWarehouse) {
-            $front = Location::create(['chamber' => $this->chamber, 'block' => 'Z', 'lane' => 1, 'depth' => 1, 'kapasitas' => 3, 'status' => 'normal']);
-            $rear = Location::create(['chamber' => $this->chamber, 'block' => 'Z', 'lane' => 1, 'depth' => 2, 'kapasitas' => 3, 'status' => 'normal']);
+            $front = Location::create(['chamber' => $this->chamber, 'block' => 'Z', 'lane' => 1, 'depth' => 1, 'status' => 'normal']);
+            $rear = Location::create(['chamber' => $this->chamber, 'block' => 'Z', 'lane' => 1, 'depth' => 2, 'status' => 'normal']);
             $back = $this->receive($product, location: $rear, days: 2);
             $ahead = $this->receive($product, location: $front, days: 1);
             $this->note('WH-03', 'Warehouse', 'Petak belakang terhalang petak depan', $back, 'Coba ambil/pindah cage belakang; kosongkan depan dan ulangi.', 'Petak belakang baru dapat diakses setelah petak depan kosong.', [$ahead, $front, $rear]);
@@ -367,8 +367,8 @@ class ScenarioCoverageSeeder extends Seeder
                 $loc = $this->location(['chamber' => $room]);
                 $free = $this->location(['chamber' => $room]);
             } else {
-                $loc = Location::create(['chamber' => $room, 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 3, 'status' => 'normal']);
-                $free = Location::create(['chamber' => $room, 'block' => 'A', 'lane' => 2, 'depth' => 1, 'kapasitas' => 3, 'status' => 'normal']);
+                $loc = Location::create(['chamber' => $room, 'block' => 'A', 'lane' => 1, 'depth' => 1, 'status' => 'normal']);
+                $free = Location::create(['chamber' => $room, 'block' => 'A', 'lane' => 2, 'depth' => 1, 'status' => 'normal']);
                 $rules[] = ['chamber' => $room, 'categories' => [$category], 'halal_policy' => $policy, 'size' => $i === 0 ? 'large' : 'medium'];
                 Setting::current()->update(['room_storage_rules' => $rules]);
             }
@@ -589,7 +589,7 @@ class ScenarioCoverageSeeder extends Seeder
         $customer = $this->customers[1];
         foreach ([[[6, 3, 1], 'FIFO-STACK'], [[16, 5, 2], 'FIFO-UNSTACK']] as $index => [$ages, $key]) {
             $product = $this->product($customer, ['Fillet Kakap Merah 10 kg', 'Tenggiri Potong 10 kg'][$index], ['KKP', 'TGR'][$index]);
-            $stack = $this->location(['chamber' => '5', 'kapasitas' => 3]);
+            $stack = $this->location(['chamber' => '5']);
             $empty = $this->location(['chamber' => '5']);
             $cages = array_map(fn (int $age) => $this->receive($product, location: $stack, days: $age, cartons: 24, kg: 240), $ages);
             $order = $this->dispatch($product, 1);
@@ -614,13 +614,13 @@ class ScenarioCoverageSeeder extends Seeder
             'Periksa di Pantauan Keluar dan lakukan Koreksi Keluar dengan alasan.', 'Hanya pengguna berwenang bisa mengonfirmasi keluar, dengan satu pergerakan stok.', [$cage]);
 
         $product = $this->product($customer, 'Cumi Tube Bersih 10 kg', 'CTB');
-        $slot = $this->location(['chamber' => '5', 'kapasitas' => 3]);
+        $slot = $this->location(['chamber' => '5']);
         $this->receive($product, location: $slot, days: 4, cartons: 30, kg: 300);
         $this->receive($product, location: $slot, days: 3, cartons: 28, kg: 280);
         $first = $this->receive($product, placed: false, cartons: 26, kg: 260);
         $second = $this->receive($product, placed: false, cartons: 24, kg: 240);
         $this->note('PDA-ONE-SLOT', 'Forklift', 'Dua cage berebut sisa satu posisi tumpukan', $slot,
-            'Dari dua PDA, pilih petak yang sama untuk dua cage ini. Putuskan jaringan salah satu perangkat, lalu sambungkan kembali dan coba kirim ulang.',
+            'Isi petak sampai tersisa satu slot. Dari dua PDA, pilih petak yang sama untuk dua cage ini. Putuskan jaringan salah satu perangkat, lalu sambungkan kembali dan coba kirim ulang.',
             'Maksimal satu tambahan diterima, kiriman yang bentrok ditolak dengan alasan, dan tidak ada pergerakan ganda.', [$first, $second, $this->room, $this->peer], true);
     }
 

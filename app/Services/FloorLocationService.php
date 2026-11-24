@@ -34,11 +34,10 @@ class FloorLocationService
         $zoneAllowed = $cage ? $zones->compatibleQuery($query(), $cage, $zones->rules(true))->pluck('id')->flip() : null;
 
         return $locations->mapWithKeys(function (Location $location) use ($cage, $accessible, $claims, $compatible, $frontClear, $backClear, $zoneAllowed): array {
-            $count = (int) $location->occupying_cages_count + (int) $location->pending_inbound_cages_count;
             [$state, $reason] = match (true) {
                 $cage && $location->id === $cage->location_id => ['source', 'Lokasi asal cage.'],
                 $location->status === 'blocked' => ['blocked', 'Lokasi diblokir.'],
-                $location->isFull($count) => ['full', 'Kapasitas lokasi sudah penuh atau dipesan.'],
+                $location->isFull($location->committedStackHeight()) => ['full', 'Kapasitas lokasi sudah penuh atau dipesan.'],
                 $claims->has($location->id) => ['unavailable', 'Lokasi sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.'],
                 ! $accessible->has($location->id) => ['unavailable', 'Akses belakang terhalang atau petak depan belum lengkap.'],
                 $frontClear && ! $frontClear->has($location->id) => ['unavailable', 'Petak depan sedang dikunci untuk peletakan offline. Tunggu sinkronisasi.'],
@@ -77,9 +76,7 @@ class FloorLocationService
         if ($location->isRackSlot()) {
             return 1;
         }
-        $cages = $location->occupyingCages()->get(['stack_position']);
-
-        return max((int) $cages->max('stack_position'), $cages->count()) + 1;
+        return $location->occupiedStackHeight() + 1;
     }
 
     public function placementInProgressMessage(Cage $cage): string

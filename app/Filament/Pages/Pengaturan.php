@@ -23,6 +23,7 @@ use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 
 /**
  * Halaman Pengaturan (Review #1 T-5, 2026-08-31) — identitas perusahaan &
@@ -83,11 +84,17 @@ class Pengaturan extends Page implements HasForms
 
     public ?array $data = [];
 
+    #[Locked]
+    public int $initialMaxStackHeight;
+
     public function mount(): void
     {
-        $this->form->fill(Setting::current()->only([
+        $setting = Setting::current();
+        $this->initialMaxStackHeight = $setting->max_stack_height;
+        $this->form->fill($setting->only([
             'company_name', 'company_address', 'company_npwp', 'company_phone', 'company_logo_path',
             'partial_weight_tolerance_percent', 'sku_completion_hours', 'default_payment_terms_days', 'pph23_rate', 'coretax_code',
+            'max_stack_height',
             'gateout_warning_minutes', 'transit_warning_minutes', 'inbound_weight_tolerance_percent', 'auto_fill_tare', 'validate_container_numbers', 'fifo_tolerance_days', 'speed_history_days', 'speed_fast_monthly', 'speed_slow_monthly', 'speed_fast_days', 'speed_slow_days', 'floor_rack_threshold', 'large_lot_min_cages', 'room_storage_rules',
             'margin_top_mm', 'margin_right_mm', 'margin_bottom_mm', 'margin_left_mm',
             'doc_prefix_inbound_order', 'doc_prefix_outbound_order', 'doc_prefix_invoice',
@@ -259,6 +266,9 @@ class Pengaturan extends Page implements HasForms
                             ]),
                         Tab::make('Operasional')->schema([
                             Section::make('Prioritas Lokasi')->schema([
+                                TextInput::make('max_stack_height')->label('Tinggi tumpukan maksimal')->suffix('cage per petak')
+                                    ->required()->integer()->minValue(1)->maxValue(2147483647)->default(Setting::DEFAULT_MAX_STACK_HEIGHT)
+                                    ->helperText('Berlaku untuk semua petak lantai. Setiap posisi rak tetap menampung satu cage.'),
                                 TextInput::make('large_lot_min_cages')->label('Batas kiriman besar')->integer()->minValue(1)->maxValue(100000)->nullable()
                                     ->suffix('cage / SKU / kedatangan')
                                     ->helperText('Kosongkan sampai batas dari client tersedia. Setelah diisi, perkiraan mulai batas ini diprioritaskan ke kamar Besar; di bawahnya ke Sedang/kecil. Berbeda dari batas lantai/rak.'),
@@ -361,7 +371,14 @@ class Pengaturan extends Page implements HasForms
         abort_unless(auth()->user()?->is_active && static::canAccess(), 403);
         $state = $this->form->getState();
         try {
-            Setting::current()->update($state);
+            $setting = Setting::current();
+            if ((int) $state['max_stack_height'] === $this->initialMaxStackHeight) {
+                unset($state['max_stack_height']);
+            } elseif ($setting->max_stack_height !== $this->initialMaxStackHeight) {
+                throw ValidationException::withMessages(['max_stack_height' => 'Tinggi tumpukan sudah berubah. Muat ulang pengaturan sebelum menyimpan.']);
+            }
+            $setting->update($state);
+            $this->data['max_stack_height'] = $this->initialMaxStackHeight = $setting->max_stack_height;
         } catch (ValidationException $error) {
             $keys = array_keys($this->data['room_storage_rules'] ?? []);
             throw ValidationException::withMessages(collect($error->errors())

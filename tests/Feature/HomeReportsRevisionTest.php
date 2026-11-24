@@ -23,6 +23,7 @@ use App\Models\Location;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\HomeSummaryService;
 use Illuminate\Support\Facades\DB;
@@ -172,9 +173,11 @@ class HomeReportsRevisionTest extends StockAuditTestCase
 
     public function test_occupancy_aggregate_preserves_empty_blocked_unlimited_and_over_capacity_cases(): void
     {
+        $this->actingAs(User::factory()->supervisor()->create());
+        Setting::current()->update(['max_stack_height' => 3]);
         $this->assertSame(['total' => 0, 'kosong' => 0, 'penuh' => 0, 'sebagian' => 0, 'persen' => 0.0, 'unlimited' => 0, 'capacity' => 0], Location::occupancySummary());
-        $limited = Location::create(['kode' => 'CAP', 'chamber' => '1', 'kapasitas' => 1]);
-        $unlimited = Location::create(['kode' => 'FREE', 'chamber' => '1', 'kapasitas' => null]);
+        $limited = Location::create(['kode' => 'CAP', 'chamber' => '1', 'location_type' => 'rack', 'kapasitas' => 1]);
+        $unlimited = Location::create(['kode' => 'FREE', 'chamber' => '1', 'location_type' => 'rack', 'kapasitas' => null]);
         $empty = Location::create(['kode' => 'EMPTY', 'chamber' => '1', 'kapasitas' => 3]);
         $blocked = Location::create(['kode' => 'BLOCK', 'chamber' => '1', 'kapasitas' => 100, 'status' => 'blocked']);
         $this->cage(['location_id' => $limited->id, 'status' => 'STORED']);
@@ -286,6 +289,8 @@ class HomeReportsRevisionTest extends StockAuditTestCase
     {
         $cage = $this->cage();
         $this->cage(['location_id' => $cage->location_id]); // Two cages in one location, one empty fixture location.
+        // Legacy rack locations may have no capacity until the warehouse maps them.
+        Location::where('chamber', 'AUDIT')->update(['location_type' => 'rack', 'kapasitas' => null]);
         Location::create(['kode' => 'BLOCKED', 'chamber' => '1', 'kapasitas' => 100, 'status' => 'blocked']);
         $widget = Livewire::test(HomeOperationalWidget::class)
             ->assertSee('lokasi terisi')->assertSee('1 terisi · 1 kosong')
@@ -306,9 +311,10 @@ class HomeReportsRevisionTest extends StockAuditTestCase
 
     public function test_home_occupancy_has_no_misleading_percentage_when_no_locations_or_capacity_exist(): void
     {
+        $this->actingAs(User::factory()->supervisor()->create());
         $widget = Livewire::test(HomeOperationalWidget::class)->assertSee('Belum ada lokasi aktif')
             ->assertDontSeeHtml('role="progressbar"');
-        $location = Location::create(['kode' => 'EMPTY', 'chamber' => '1', 'kapasitas' => null]);
+        $location = Location::create(['kode' => 'EMPTY', 'chamber' => '1', 'location_type' => 'rack', 'kapasitas' => null]);
         $widget->call('$refresh')->assertSee('0 terisi · 1 kosong')->assertSeeHtml('aria-valuetext="0 dari 1 lokasi terisi"');
         Location::whereKey($location->id)->update(['kapasitas' => 0]);
         $widget->call('$refresh')->assertSee('Kapasitas belum tersedia')->assertDontSeeHtml('role="progressbar"');
@@ -318,11 +324,12 @@ class HomeReportsRevisionTest extends StockAuditTestCase
 
     public function test_occupancy_uses_the_same_physical_capacity_as_reports(): void
     {
-        $location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'kapasitas' => 4]);
+        $location = Location::create(['kode' => '1-01-01', 'chamber' => '1']);
         $this->cage(['location_id' => $location->id]);
         $this->cage(['location_id' => $location->id]);
-        $this->assertSame(50.0, app(HomeSummaryService::class)->snapshot()['occupancy']);
-        Livewire::test(HomeOperationalWidget::class)->assertSeeHtml('aria-valuenow="50"');
+        Location::where('chamber', 'AUDIT')->update(['status' => 'blocked']);
+        $this->assertSame(25.0, app(HomeSummaryService::class)->snapshot()['occupancy']);
+        Livewire::test(HomeOperationalWidget::class)->assertSeeHtml('aria-valuenow="25"');
     }
 
     public function test_attention_combines_cases_in_pages_of_five_without_expiry_or_duplicate_banners(): void

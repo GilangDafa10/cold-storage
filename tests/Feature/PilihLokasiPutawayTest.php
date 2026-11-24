@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\PalletType;
+use App\Models\Setting;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\LocationSuggestionService;
@@ -66,11 +67,13 @@ class PilihLokasiPutawayTest extends TestCase
         ]);
     }
 
-    public function test_list_excludes_blocked_and_full_and_includes_unlimited(): void
+    public function test_list_excludes_blocked_and_full_and_includes_stacks_with_room(): void
     {
         $ok = $this->lokasi('4K-L1');
         $penuh = $this->lokasi('4K-L2');
-        $this->cage(CageStatus::STORED, $penuh);
+        foreach (range(1, Setting::maxStackHeight()) as $level) {
+            $this->cage(CageStatus::STORED, $penuh);
+        }
         $blocked = $this->lokasi('4K-L3', 1, 'blocked');
         $bebas = $this->lokasi('4K-L4', null);
         $this->cage(CageStatus::STORED, $bebas);
@@ -110,6 +113,7 @@ class PilihLokasiPutawayTest extends TestCase
 
     public function test_suggestion_is_first_in_the_list(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         $this->lokasi('4K-L1');
         $this->lokasi('4K-L2');
         $cage = $this->cage();
@@ -165,6 +169,7 @@ class PilihLokasiPutawayTest extends TestCase
 
     public function test_pick_of_blocked_or_full_location_is_rejected_by_the_same_validation(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         $this->lokasi('4K-L1');
         $blocked = $this->lokasi('4K-L2', 1, 'blocked');
         $penuh = $this->lokasi('4K-L3');
@@ -181,7 +186,7 @@ class PilihLokasiPutawayTest extends TestCase
         $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
     }
 
-    public function test_unlimited_location_can_be_picked_even_with_many_cages(): void
+    public function test_location_below_global_capacity_can_be_picked_even_with_many_cages(): void
     {
         $bebas = $this->lokasi('4K-L1', null);
         foreach (range(1, 5) as $i) {

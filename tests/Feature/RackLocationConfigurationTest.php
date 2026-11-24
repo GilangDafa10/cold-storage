@@ -124,10 +124,10 @@ class RackLocationConfigurationTest extends TestCase
     public function test_batch_generation_supports_block_and_rack_without_overwriting_existing_slots(): void
     {
         $generator = app(LocationBatchGenerator::class);
-        $this->assertSame(6, $generator->generateBlock('1', 'B', 1, 6, 3)['created']);
-        $this->assertDatabaseHas('locations', ['kode' => '1-B04', 'lane' => 2, 'depth' => 2, 'kapasitas' => 3]);
-        $this->assertSame(6, $generator->generateBlock('1', 'B', 1, 6, 10)['skipped']);
-        $this->assertSame(3, Location::where('kode', '1-B04')->value('kapasitas'));
+        $this->assertSame(6, $generator->generateBlock('1', 'B', 1, 6)['created']);
+        $this->assertDatabaseHas('locations', ['kode' => '1-B04', 'lane' => 2, 'depth' => 2, 'kapasitas' => 8]);
+        $this->assertSame(6, $generator->generateBlock('1', 'B', 1, 6)['skipped']);
+        $this->assertSame(8, Location::where('kode', '1-B04')->value('kapasitas'));
         $this->assertSame(4, $generator->generateRack('3', 'A', 2, 2)['created']);
         $rack = Location::where('kode', '3-A02-2')->firstOrFail();
         $this->assertSame('blocked', $rack->status);

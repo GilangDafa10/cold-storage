@@ -40,8 +40,7 @@ class LocationImporter extends Importer
             ImportColumn::make('baris')
                 ->rules(['max:255']),
             ImportColumn::make('kolom')->numeric()->rules(['nullable', 'integer', 'min:1', 'max:99']),
-            // Revisi A2 (K1): kosong = tidak dibatasi (lokasi baru). Untuk baris
-            // yang SUDAH ada, sel kosong tidak menimpa kapasitas yang ada.
+            // Preserve the old CSV mapping. Floor capacity is assigned from Settings on save.
             ImportColumn::make('kapasitas')
                 ->label('Kapasitas (cage)')->guess(['kapasitas', 'Kapasitas (cage)'])
                 ->numeric()
@@ -113,7 +112,7 @@ class LocationImporter extends Importer
         }
         $existing = filled($kode) ? Location::where(fn ($q) => $q->where('kode', $kode)->orWhere('legacy_kode', $kode))->first() : null;
         if ($existing) {
-            // An import may update capacity/status, never relocate existing stock or its barcode.
+            // An import may update metadata, never relocate existing stock or its barcode.
             foreach (['kode', 'chamber', 'baris', 'kolom', 'block', 'lane', 'depth', 'position_number', 'rack_code', 'rack_column', 'rack_level', 'location_type'] as $key) {
                 $same = $key === 'baris' && is_numeric($this->data[$key] ?? null) && is_numeric($existing->$key) ? (int) $this->data[$key] === (int) $existing->$key : (string) ($this->data[$key] ?? '') === (string) $existing->$key;
                 if (filled($this->data[$key] ?? null) && ! $same && ! ($key === 'kode' && $this->data[$key] === $existing->legacy_kode)) {

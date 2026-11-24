@@ -17,14 +17,11 @@ use App\Models\User;
 use App\Services\LocationBatchGenerator;
 use App\Services\LocationSuggestionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/**
- * Bagian A / A2 (K1): kapasitas lokasi NULL = tidak dibatasi. Satu test per
- * titik perbandingan -- bug jenis ini gagal DIAM-DIAM (PHP `3 >= null` true,
- * SQL `count < NULL` null).
- */
+/** Kapasitas kosong atau angka dari master lama mengikuti tinggi tumpukan untuk petak lantai. */
 class KapasitasLokasiNullTest extends TestCase
 {
     use RefreshDatabase;
@@ -79,141 +76,155 @@ class KapasitasLokasiNullTest extends TestCase
         }
     }
 
-    public function test_model_helpers(): void
+    public function test_upgrade_normalizes_mixed_legacy_capacities_without_moving_stock_or_reservations(): void
     {
-        $bebas = $this->lokasi('4K-01-01', null);
-        $terbatas = $this->lokasi('4K-L2', 2);
+        $small = $this->lokasi('4K-01-01', 3);
+        $large = $this->lokasi('4K-01-02', 10);
+        $unbounded = $this->lokasi('4K-01-03', null);
+        $stored = $this->cage(CageStatus::STORED, $small);
+        $pending = $this->cage();
+        $pending->update(['planned_location_id' => $large->id]);
+        // Reconstruct the stored values exactly as they existed before this migration.
+        foreach ([[$small, 3], [$large, 10], [$unbounded, null]] as [$location, $previous]) {
+            DB::table('locations')->where('id', $location->id)->update(['kapasitas' => $previous]);
+        }
+        $migration = require database_path('migrations/2026_11_24_225619_add_max_stack_height_to_settings_table.php');
+        $migration->up();
+        $migration->up();
 
-        $this->assertTrue($bebas->isUnlimited());
-        $this->assertFalse($bebas->isFull(99));
-        $this->assertNull($bebas->sisaKapasitas(99));
-        $this->assertNull($bebas->persenOkupansi(99));
-
-        $this->assertFalse($terbatas->isFull(1));
-        $this->assertTrue($terbatas->isFull(2));
-        $this->assertSame(0, $terbatas->sisaKapasitas(5));
-        $this->assertSame(50, $terbatas->persenOkupansi(1));
+        $this->assertSame([8, 8, 8], Location::orderBy('id')->pluck('kapasitas')->all());
+        $this->assertSame($small->id, $stored->fresh()->location_id);
+        $this->assertSame(CageStatus::STORED, $stored->fresh()->status);
+        $this->assertSame($large->id, $pending->fresh()->planned_location_id);
+        $this->assertSame(CageStatus::PENDING, $pending->fresh()->status);
     }
 
-    public function test_putaway_to_unlimited_location_succeeds_even_with_5_cages_already_inside(): void
+    public function test_floor_model_helpers_apply_the_same_height_to_blank_and_numeric_input(): void
     {
-        $bebas = $this->lokasi('4K-01-01', null);
-        $this->isi($bebas, 5);
+        foreach ([$this->lokasi('4K-01-01', null), $this->lokasi('4K-L2', 2)] as $location) {
+            $this->assertFalse($location->isUnlimited());
+            $this->assertFalse($location->isFull(7));
+            $this->assertTrue($location->isFull(8));
+            $this->assertSame(1, $location->sisaKapasitas(7));
+            $this->assertSame(0, $location->sisaKapasitas(9));
+            $this->assertSame(50, $location->persenOkupansi(4));
+        }
+    }
+
+    public function test_scan_can_put_away_the_eighth_cage_when_old_capacity_was_blank(): void
+    {
+        $lantai = $this->lokasi('4K-01-01', null);
+        $this->isi($lantai, 7);
         $cage = $this->cage();
 
         Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)
-            ->call('scan', $bebas->kode)->call('savePutaway');
+            ->call('scan', $lantai->kode)->call('savePutaway');
 
         $this->assertSame(CageStatus::STORED, $cage->fresh()->status);
-        $this->assertSame($bebas->id, $cage->fresh()->location_id);
+        $this->assertSame($lantai->id, $cage->fresh()->location_id);
     }
 
-    public function test_putaway_to_numeric_location_still_rejects_when_full(): void
+    public function test_scan_cannot_put_away_a_ninth_cage(): void
     {
         $penuh = $this->lokasi('4K-01-01', 1);
-        $this->isi($penuh, 1);
+        $this->isi($penuh, 8);
         $cage = $this->cage();
 
         Livewire::test(ScanPutaway::class)
             ->call('scan', $cage->cage_id)
-            ->call('scan', $penuh->kode);
+            ->call('scan', $penuh->kode)->call('savePutaway');
 
         $this->assertSame(CageStatus::PENDING, $cage->fresh()->status);
     }
 
-    public function test_suggestion_still_suggests_unlimited_location(): void
+    public function test_suggestion_accepts_floor_with_room_when_old_capacity_was_blank(): void
     {
-        $bebas = $this->lokasi('4K-01-01', null);
-        $this->isi($bebas, 4);
+        $lantai = $this->lokasi('4K-01-01', null);
+        $this->isi($lantai, 4);
 
         $this->assertSame('4K-01-01', app(LocationSuggestionService::class)->suggest($this->cage())->kode);
     }
 
-    public function test_suggestion_skips_full_numeric_location_and_falls_to_unlimited(): void
+    public function test_suggestion_skips_full_floor_and_falls_back_to_empty_floor(): void
     {
         $penuh = $this->lokasi('4K-01-01', 1);
-        $this->isi($penuh, 1);
+        $this->isi($penuh, 8);
         $this->lokasi('4K-L2', null);
 
         $this->assertSame('4K-L2', app(LocationSuggestionService::class)->suggest($this->cage())->kode);
     }
 
-    public function test_table_filters_follow_actual_cage_presence_including_unlimited_locations(): void
+    public function test_table_filters_follow_actual_cage_presence(): void
     {
-        $bebas = $this->lokasi('4K-01-01', null);
-        $this->isi($bebas, 3);
+        $lantai = $this->lokasi('4K-01-01', null);
+        $this->isi($lantai, 3);
         $penuh = $this->lokasi('4K-L2', 1);
-        $this->isi($penuh, 1);
+        $this->isi($penuh, 8);
         $kosong = $this->lokasi('4K-L3', 2);
 
         Livewire::test(ListLocations::class)
             ->filterTable('occupancy_status', 'kosong')
             ->assertCanSeeTableRecords([$kosong])
-            ->assertCanNotSeeTableRecords([$bebas, $penuh]);
+            ->assertCanNotSeeTableRecords([$lantai, $penuh]);
 
         Livewire::test(ListLocations::class)
             ->filterTable('occupancy_status', 'terisi')
-            ->assertCanSeeTableRecords([$bebas, $penuh])
+            ->assertCanSeeTableRecords([$lantai, $penuh])
             ->assertCanNotSeeTableRecords([$kosong]);
     }
 
-    public function test_unlimited_location_with_stock_is_terisi(): void
+    public function test_occupied_location_with_blank_input_is_terisi(): void
     {
-        $bebas = $this->lokasi('4K-01-01', null);
-        $this->isi($bebas, 10);
+        $lantai = $this->lokasi('4K-01-01', null);
+        $this->isi($lantai, 10);
 
-        $this->assertSame('terisi', $bebas->occupancyStatus());
+        $this->assertSame('terisi', $lantai->occupancyStatus());
     }
 
-    public function test_summary_excludes_unlimited_from_percent_no_over_100_and_no_division_by_zero(): void
+    public function test_summary_uses_the_global_capacity_of_all_floor_cells(): void
     {
-        $bebas = $this->lokasi('4K-01-01', null);
-        $this->isi($bebas, 5);
-        $terbatas = $this->lokasi('4K-L2', 2);
-        $this->isi($terbatas, 1);
+        $lantai = $this->lokasi('4K-01-01', null);
+        $this->isi($lantai, 5);
+        $lokasiLain = $this->lokasi('4K-L2', 2);
+        $this->isi($lokasiLain, 1);
 
         $summary = Location::occupancySummary();
 
-        $this->assertSame(50.0, $summary['persen'], 'hanya 1/2 dari lokasi berkapasitas angka');
+        $this->assertSame(37.5, $summary['persen'], 'Enam cage tersebar di dua petak berkapasitas delapan.');
         $this->assertSame(0, $summary['penuh']);
         $this->assertSame(2, $summary['sebagian']);
 
-        Location::query()->where('kapasitas', '!=', null)->delete();
-        $this->assertSame(0.0, Location::occupancySummary()['persen'], 'semua tanpa batas: tidak ada pembagian nol');
+        Location::query()->delete();
+        $this->assertSame(0.0, Location::occupancySummary()['persen'], 'Tidak ada petak.');
     }
 
-    public function test_okupansi_report_renders_unlimited_and_numeric_locations(): void
+    public function test_occupancy_report_uses_global_capacity_for_floor_cells(): void
     {
-        $bebas = $this->lokasi('4K-01-01', null);
-        $this->isi($bebas, 5);
-        $terbatas = $this->lokasi('4K-L2', 2);
+        $lantai = $this->lokasi('4K-01-01', null);
+        $this->isi($lantai, 5);
+        $lokasiLain = $this->lokasi('4K-L2', 2);
 
         Livewire::test(LaporanOkupansi::class)
             ->assertSuccessful()
-            ->assertTableColumnStateSet('kosong', 'Tidak dibatasi', $bebas)
-            ->assertTableColumnStateSet('okupansi_persen', '-', $bebas)
-            ->assertTableColumnStateSet('kosong', 2, $terbatas)
-            ->assertTableColumnStateSet('okupansi_persen', '0%', $terbatas);
+            ->assertTableColumnStateSet('kosong', 3, $lantai)
+            ->assertTableColumnStateSet('okupansi_persen', '63%', $lantai)
+            ->assertTableColumnStateSet('kosong', 8, $lokasiLain)
+            ->assertTableColumnStateSet('okupansi_persen', '0%', $lokasiLain);
     }
 
-    public function test_generator_without_capacity_creates_unlimited_locations_and_numeric_still_works(): void
+    public function test_generator_uses_the_configured_height_for_every_floor_cell(): void
     {
         app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 2);
-        app(LocationBatchGenerator::class)->generateBlock('5', 'A', 1, 1, 3);
-
-        $this->assertNull(Location::where('kode', '4-A01')->value('kapasitas'));
-        $this->assertSame(3, (int) Location::where('kode', '5-A01')->value('kapasitas'));
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
-        app(LocationBatchGenerator::class)->generateBlock('6', 'A', 1, 1, 0);
+        $this->assertSame(2, Location::where('kapasitas', 8)->count());
     }
 
-    public function test_generate_massal_action_with_blank_capacity(): void
+    public function test_generate_massal_action_uses_height_from_settings(): void
     {
         Livewire::test(ListLocations::class)
-            ->callAction(['create', 'generateMassal'], data: ['format' => 'block', 'kamar' => '2', 'blok' => 'A', 'nomor_awal' => 1, 'nomor_akhir' => 2, 'kapasitas' => null])
+            ->callAction(['create', 'generateMassal'], data: ['format' => 'block', 'kamar' => '2', 'blok' => 'A', 'nomor_awal' => 1, 'nomor_akhir' => 2])
             ->assertHasNoTableActionErrors();
 
-        $this->assertSame(2, Location::whereNull('kapasitas')->count());
+        $this->assertSame(2, Location::where('kapasitas', 8)->count());
     }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Pengaturan;
+use App\Models\Location;
 use App\Models\Setting;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
@@ -11,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -30,6 +32,36 @@ class PengaturanTest extends TestCase
 
         $this->actingAs(User::factory()->admin()->create())
             ->get(Pengaturan::getUrl())->assertForbidden();
+    }
+
+    public function test_an_older_form_preserves_a_new_stack_height_and_flags_a_conflicting_edit(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $unrelatedEdit = Livewire::test(Pengaturan::class);
+        $conflictingEdit = Livewire::test(Pengaturan::class);
+        $floor = Location::create(['kode' => 'TEST-HEIGHT', 'chamber' => '1']);
+
+        Setting::current()->update(['max_stack_height' => 6]);
+        $unrelatedEdit->set('data.company_name', 'PT Uji')
+            ->call('save')->assertHasNoFormErrors()->assertSet('data.max_stack_height', 6);
+        $conflictingEdit->set('data.max_stack_height', 7)
+            ->call('save')->assertHasFormErrors(['max_stack_height']);
+        $this->assertSame(6, Setting::current()->max_stack_height);
+        $this->assertSame(6, $floor->fresh()->kapasitas);
+    }
+
+    public function test_only_the_singleton_settings_row_can_change_floor_capacity(): void
+    {
+        $floor = Location::create(['kode' => 'TEST-HEIGHT', 'chamber' => '1']);
+        DB::table('settings')->insert(['id' => 2]);
+        try {
+            Setting::findOrFail(2)->update(['max_stack_height' => 4]);
+            $this->fail('Setting di luar baris utama mengubah kapasitas.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('max_stack_height', $error->errors());
+        }
+        $this->assertSame(8, $floor->fresh()->kapasitas);
+        $this->assertSame(8, Setting::current()->max_stack_height);
     }
 
     /**

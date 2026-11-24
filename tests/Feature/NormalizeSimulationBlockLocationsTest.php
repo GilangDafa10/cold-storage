@@ -28,7 +28,7 @@ class NormalizeSimulationBlockLocationsTest extends TestCase
         $this->actingAs(User::factory()->supervisor()->create());
         $existing = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 3, 'status' => 'normal']);
         $old = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 12, 'status' => 'normal']);
-        $alias = Location::create(['kode' => '1-01-02', 'legacy_kode' => 'A-L2', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 3, 'status' => 'blocked']);
+        $alias = Location::create(['kode' => '1-01-02', 'legacy_kode' => 'A-L2', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'location_type' => 'rack', 'kapasitas' => 3, 'status' => 'blocked']);
         $customer = Customer::create(['kode' => 'SIM', 'nama' => 'PT Simulasi']);
         $product = Product::create(['customer_id' => $customer->id, 'kode' => 'SIM', 'deskripsi' => 'Barang simulasi', 'uom' => 'kg']);
         $pallet = PalletType::create(['nama' => 'Simulasi', 'tare_kg' => 10]);
@@ -43,7 +43,9 @@ class NormalizeSimulationBlockLocationsTest extends TestCase
         app(NormalizeSimulationBlockLocationsSeeder::class)->run();
         $this->assertSame('1-B01', $old->fresh()->kode);
         $this->assertSame('1-B03', $alias->fresh()->kode);
-        $this->assertSame(12, $old->fresh()->kapasitas);
+        $this->assertSame(8, $old->fresh()->kapasitas);
+        $this->assertSame('floor', $alias->fresh()->location_type);
+        $this->assertSame(8, $alias->fresh()->kapasitas);
         $this->assertSame('blocked', $alias->fresh()->status);
         $this->assertSame($old->id, Location::findByBarcode('1-01-01')->id);
         $this->assertSame($alias->id, Location::findByBarcode('A-L2')->id);

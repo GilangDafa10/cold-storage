@@ -75,16 +75,16 @@ class Location extends Model
                     }
                 }
             }
-            if (! $location->isDirty('kapasitas')) {
+            if (! $location->isDirty('kapasitas') && ! ($location->location_type === 'floor' && $location->isDirty('location_type'))) {
                 return;
             }
-            $occupied = $location->exists ? $location->committedCageCount() : 0;
+            $occupied = $location->exists ? $location->committedStackHeight() : 0;
             validator(['kapasitas' => $location->getAttributes()['kapasitas'] ?? null], [
                 'kapasitas' => ['nullable', 'integer', 'min:'.max(1, $occupied)],
             ], [
                 'kapasitas.integer' => 'Kapasitas harus berupa jumlah cage bulat.',
                 'kapasitas.min' => $occupied > 0
-                    ? "Kapasitas tidak boleh kurang dari {$occupied} cage yang menempati atau menunggu peletakan di lokasi ini."
+                    ? "Petak membutuhkan minimal {$occupied} tingkat untuk tumpukan dan antrean peletakannya."
                     : 'Kapasitas minimal 1 cage.',
             ])->validate();
         });
@@ -101,14 +101,22 @@ class Location extends Model
 
     public function save(array $options = []): bool
     {
-        if (! filled($this->block) && ! filled($this->getRawOriginal('block')) && ! filled($this->rack_code) && ! filled($this->getRawOriginal('rack_code'))) {
+        $usesGeometry = filled($this->block) || filled($this->getRawOriginal('block'))
+            || filled($this->rack_code) || filled($this->getRawOriginal('rack_code'));
+        $syncFloorCapacity = ! filled($this->rack_code) && ($this->location_type ?? 'floor') === 'floor'
+            && (! $this->exists || $this->isDirty(['kapasitas', 'location_type']));
+        if (! $usesGeometry && ! $syncFloorCapacity) {
             return parent::save($options);
         }
-        if (! $this->exists) {
+        if (! $this->exists && $usesGeometry) {
             $this->forceFill(filled($this->rack_code) ? static::normalizeRackData($this->getAttributes()) : static::normalizeBlockData($this->getAttributes()));
         }
 
-        return DB::transaction(function () use ($options) {
+        return DB::transaction(function () use ($options, $syncFloorCapacity) {
+            if ($syncFloorCapacity) {
+                // Serialize new floor points and imports with changes to the warehouse-wide limit.
+                $this->kapasitas = Setting::lockedMaxStackHeight();
+            }
             // Same lock order as stock operations; metadata cannot race a placement in the lane.
             if ($this->isDirty('assigned_customer_id') && $this->assigned_customer_id) {
                 Customer::whereKey($this->assigned_customer_id)->lockForUpdate()->firstOrFail();
@@ -302,14 +310,31 @@ class Location extends Model
         return "(select count(*) from cages where cages.location_id = locations.id and cages.status IN ('STORED', 'PARTIAL'))";
     }
 
+    // A legacy stack may have missing positions. New cages go above its highest level.
+    private const STACK_HEIGHT_SQL = 'CASE WHEN MAX(stack_position) > COUNT(*) THEN MAX(stack_position) ELSE COUNT(*) END';
+
+    public function occupiedStackHeight(): int
+    {
+        if ($this->relationLoaded('occupyingCages')) {
+            return max((int) $this->occupyingCages->max('stack_position'), $this->occupyingCages->count());
+        }
+
+        if (array_key_exists('occupying_cages_max_stack_position', $this->getAttributes()) && isset($this->occupying_cages_count)) {
+            return max((int) $this->occupying_cages_max_stack_position, (int) $this->occupying_cages_count);
+        }
+
+        return (int) $this->occupyingCages()->selectRaw(self::STACK_HEIGHT_SQL.' as height')->toBase()->value('height');
+    }
+
     /** Lokasi yang masih bisa menerima cage: tanpa batas ATAU jumlah < kapasitas. */
     public function scopeHasRoom($query, ?int $exceptCageId = null): void
     {
         $query->whereDoesntHave('pendingInboundCages', fn ($q) => $q->whereNotNull('putaway_device_id')->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId)));
         $pending = "(select count(*) from cages where cages.planned_location_id = locations.id and (cages.status = 'PENDING' or cages.return_pending_at is not null or cages.in_transit_at is not null)".($exceptCageId ? ' and cages.id <> ?' : '').')';
-        $query->where(function ($q) use ($pending, $exceptCageId) {
+        $height = "(select ".self::STACK_HEIGHT_SQL." from cages where cages.location_id = locations.id and cages.status IN ('STORED', 'PARTIAL'))";
+        $query->where(function ($q) use ($height, $pending, $exceptCageId) {
             $q->whereNull('locations.kapasitas')
-                ->orWhereRaw(self::occupiedSql().' + '.$pending.' < locations.kapasitas', $exceptCageId ? [$exceptCageId] : []);
+                ->orWhereRaw($height.' + '.$pending.' < locations.kapasitas', $exceptCageId ? [$exceptCageId] : []);
         });
     }
 
@@ -383,6 +408,16 @@ class Location extends Model
             ->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))->count();
     }
 
+    public function committedStackHeight(?int $exceptCageId = null): int
+    {
+        if ($exceptCageId === null && isset($this->pending_inbound_cages_count)) {
+            return $this->occupiedStackHeight() + (int) $this->pending_inbound_cages_count;
+        }
+
+        return $this->occupiedStackHeight() + $this->pendingInboundCages()
+            ->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))->count();
+    }
+
     /** A prepared offline placement owns this physical stack until acknowledged or cancelled. */
     public function hasOfflinePutaway(?int $exceptCageId = null): bool
     {
@@ -409,7 +444,7 @@ class Location extends Model
 
     public function canReceive(?int $exceptCageId = null): bool
     {
-        return $this->acceptsStorage($exceptCageId) && ! $this->hasOfflinePutaway($exceptCageId) && $this->status !== 'blocked' && (! $this->isRackSlot() || (float) $this->max_weight_kg > 0) && ! $this->isFull($this->committedCageCount($exceptCageId))
+        return $this->acceptsStorage($exceptCageId) && ! $this->hasOfflinePutaway($exceptCageId) && $this->status !== 'blocked' && (! $this->isRackSlot() || (float) $this->max_weight_kg > 0) && ! $this->isFull($this->committedStackHeight($exceptCageId))
             && (! $this->usesBlockLayout() || static::whereKey($this->id)->accessibleFromAisle()->exists());
     }
 

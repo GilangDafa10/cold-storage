@@ -90,22 +90,22 @@ class DashboardCompositionTest extends TestCase
         $this->assertStringContainsString('bukan saldo stok', $widget->getDescription());
     }
 
-    public function test_capacity_excludes_blocked_and_unlimited_slots_and_invoice_counts_are_snapshots(): void
+    public function test_capacity_includes_every_active_floor_cell_and_invoice_counts_are_snapshots(): void
     {
         $bounded = Location::create(['kode' => 'A-01-01', 'chamber' => 'A', 'kapasitas' => 2]);
-        $unlimited = Location::create(['kode' => 'A-01-02', 'chamber' => 'A', 'kapasitas' => null]);
+        $formerlyUnbounded = Location::create(['kode' => 'A-01-02', 'chamber' => 'A', 'kapasitas' => null]);
         $blocked = Location::create(['kode' => 'A-01-03', 'chamber' => 'A', 'kapasitas' => 10, 'status' => 'blocked']);
-        foreach ([$bounded, $unlimited, $blocked] as $location) {
+        foreach ([$bounded, $formerlyUnbounded, $blocked] as $location) {
             $this->cage(['location_id' => $location->id]);
         }
         foreach (['draft', 'terbit', 'lunas'] as $status) {
             Invoice::create(['customer_id' => Customer::first()->id, 'metode' => 'Storage - Pallet', 'periode_awal' => today()->subMonths(2), 'periode_akhir' => today()->subMonth(), 'subtotal' => 100000, 'ppn' => 0, 'total' => 100000, 'status' => $status]);
         }
         $summary = Livewire::test(WarehouseSummaryWidget::class)->instance()->computeSummary();
-        $this->assertSame(2, $summary['capacity']);
-        $this->assertSame(1, $summary['used']);
-        $this->assertSame(1, $summary['available']);
-        $this->assertSame(50.0, $summary['occupancy']['persen']);
+        $this->assertSame(16, $summary['capacity']);
+        $this->assertSame(2, $summary['used']);
+        $this->assertSame(14, $summary['available']);
+        $this->assertSame(12.5, $summary['occupancy']['persen']);
         $this->assertSame(2, $summary['occupancy']['total']);
         $this->assertSame(['draft' => 1, 'terbit' => 1, 'lunas' => 1], $summary['invoices']);
         $this->assertSame(3, $summary['invoiceTotal']);

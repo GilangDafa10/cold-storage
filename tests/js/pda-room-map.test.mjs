@@ -11,6 +11,7 @@ test('blocked status takes precedence and unbounded capacity is not full',()=>{
  assert.equal(locationState(loc('1','01',1,'A')),'empty');
  assert.equal(locationState(loc('1','01',1,'A',{cages:[{}],capacity:null})),'filled');
  assert.equal(locationState(loc('1','01',1,'A',{cages:[{}],capacity:1})),'full');
+ assert.equal(locationState(loc('1','01',1,'A',{cages:[{level:8}],capacity:8})),'full');
 });
 
 test('block and rack labels use saved geometry; old snapshots never infer coordinates from a code',()=>{

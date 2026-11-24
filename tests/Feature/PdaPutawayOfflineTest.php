@@ -372,7 +372,7 @@ class PdaPutawayOfflineTest extends TestCase
 
     public function test_unplanned_destination_is_reserved_and_not_shared_beyond_capacity(): void
     {
-        $this->location->update(['kapasitas' => 1]);
+        Setting::current()->update(['max_stack_height' => 1]);
         $this->cage->update(['planned_location_id' => null, 'planned_location_code' => null]);
         $this->assertSame($this->location->id, $this->claim()['location_id']);
         $this->assertFalse($this->location->fresh()->canReceive());

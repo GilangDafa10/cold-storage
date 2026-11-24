@@ -13,6 +13,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\PalletType;
+use App\Models\Setting;
 use App\Models\PricingType;
 use App\Models\Product;
 use App\Models\RateCard;
@@ -138,7 +139,7 @@ class InboundWorkTest extends TestCase
 
     public function test_location_selectors_skip_pending_reservations_and_reject_blocked_cells(): void
     {
-        $this->destination->update(['kapasitas' => 1]);
+        Setting::current()->update(['max_stack_height' => 1]);
         app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
         $blocked = Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 2, 'status' => 'blocked']);
         $free = Location::create(['kode' => '1-01-03', 'chamber' => '1', 'baris' => '01', 'kolom' => 3, 'kapasitas' => 2, 'status' => 'normal']);
@@ -295,7 +296,7 @@ class InboundWorkTest extends TestCase
 
     public function test_destination_reservation_prevents_overbooking_and_failed_save_rolls_back_order(): void
     {
-        $this->destination->update(['kapasitas' => 1]);
+        Setting::current()->update(['max_stack_height' => 1]);
         app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
         $this->assertFalse($this->destination->fresh()->canReceive());
         $this->assertCount(0, app(LocationSuggestionService::class)->availableLocations());
@@ -420,7 +421,7 @@ class InboundWorkTest extends TestCase
 
     public function test_driver_confirms_label_destination_with_one_scan_and_ok(): void
     {
-        $this->destination->update(['kapasitas' => 1]);
+        Setting::current()->update(['max_stack_height' => 1]);
         $cage = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
         $this->actingAs(User::factory()->forkliftDriver()->create());
         Livewire::test(Putaway::class)->call('scan', $cage->barcode)->assertSet('step', 'confirm')

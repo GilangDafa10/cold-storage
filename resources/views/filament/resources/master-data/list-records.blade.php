@@ -13,7 +13,7 @@
             $guidance = [
         \App\Filament\Resources\CustomerResource::class => 'Aturan pelanggan menjadi acuan produk yang tidak memiliki override sendiri. Tarif layanan dikelola melalui Master Tarif.',
         \App\Filament\Resources\ProductResource::class => 'Setiap produk dimiliki satu pelanggan. Aturan pengambilan produk dapat mengikuti pelanggan atau menggunakan override.',
-        \App\Filament\Resources\LocationResource::class => 'Kode lokasi lantai memakai format seperti 5-B17, dan kode posisi rak seperti 3-A05-2. Kapasitas kosong berarti tidak dibatasi. Lokasi yang diblokir tidak dipakai untuk peletakan.',
+        \App\Filament\Resources\LocationResource::class => 'Kode lokasi lantai memakai format seperti 5-B17, dan kode posisi rak seperti 3-A05-2. Kapasitas petak lantai mengikuti Tinggi tumpukan maksimal di Pengaturan. Lokasi yang diblokir tidak dipakai untuk peletakan.',
         \App\Filament\Resources\CageAssetResource::class => 'Kode dan barcode dibuat sekali lalu dipakai ulang. Hanya aset berkondisi Baik dan tersedia yang dapat dipakai untuk inbound baru.',
         \App\Filament\Resources\PalletTypeResource::class => 'Berat tare digunakan saat penimbangan. Kode huruf menjadi awalan identitas Cage Asset yang dibuat dari jenis palet ini.',
         \App\Filament\Resources\PricingTypeResource::class => 'Jenis tarif menentukan cara menghitung layanan. Nominal tarif per pelanggan dan produk diatur melalui Master Tarif.',

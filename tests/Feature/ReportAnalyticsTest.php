@@ -59,13 +59,14 @@ class ReportAnalyticsTest extends StockAuditTestCase
             $location = Location::create(['kode' => 'ROOM-'.$room, 'chamber' => (string) $room, 'kapasitas' => 2, 'status' => 'normal']);
             $this->cage(['location_id' => $location->id]);
         }
+        Location::where('chamber', 'AUDIT')->update(['status' => 'blocked']);
         $page = Livewire::test(LaporanOkupansi::class);
         $analytics = $page->instance()->getReportAnalytics();
-        $this->assertEquals(50, $analytics['metrics'][0]['value']);
+        $this->assertEquals(12.5, $analytics['metrics'][0]['value']);
         $this->assertCount(4, $analytics['bars']);
-        $this->assertEquals(50, $analytics['bars'][3]['value']);
+        $this->assertEquals(12.5, $analytics['bars'][3]['value']);
         $this->assertEquals(5, array_sum(array_column($analytics['line'], 'value')));
-        $this->assertEquals(10, array_sum(array_column($analytics['secondary'], 'value')));
+        $this->assertEquals(40, array_sum(array_column($analytics['secondary'], 'value')));
         $this->assertStringContainsString('per kamar', $analytics['lineTitle']);
     }
 }

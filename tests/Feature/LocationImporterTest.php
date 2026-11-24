@@ -142,7 +142,7 @@ class LocationImporterTest extends TestCase
 
         $existing->refresh();
         $this->assertEquals('A', $existing->chamber, 'Field lain harus ter-update dari CSV');
-        $this->assertEquals(2, $existing->kapasitas);
+        $this->assertEquals(8, $existing->kapasitas);
     }
 
     public function test_new_kode_creates_new_location(): void
@@ -168,20 +168,20 @@ class LocationImporterTest extends TestCase
     {
         Location::create(['kode' => 'A-01-1', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);
         $this->makeImporter()(['kode' => 'A-01-1', 'chamber' => 'A', 'kapasitas' => '2']);
-        $this->assertEquals(2, Location::where('kode', 'A-01-1')->value('kapasitas'));
+        $this->assertEquals(8, Location::where('kode', 'A-01-1')->value('kapasitas'));
 
         $this->expectException(ValidationException::class);
         $this->makeImporter()(['kode' => 'C-09-1', 'chamber' => 'C', 'kapasitas' => '1']);
     }
 
-    public function test_blank_kapasitas_creates_unlimited_location_and_does_not_overwrite_existing(): void
+    public function test_blank_capacity_on_new_and_existing_floor_locations_uses_global_height(): void
     {
         $this->makeImporter()(['chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => '']);
-        $this->assertNull(Location::where('kode', '4-A01')->value('kapasitas'));
+        $this->assertSame(8, Location::where('kode', '4-A01')->value('kapasitas'));
 
         Location::create(['kode' => '4-A02', 'chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 3, 'status' => 'normal']);
         $this->makeImporter()(['chamber' => '4', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => '']);
-        $this->assertSame(3, (int) Location::where('kode', '4-A02')->value('kapasitas'));
+        $this->assertSame(8, (int) Location::where('kode', '4-A02')->value('kapasitas'));
     }
 
     public function test_new_locations_reject_demo_room_prefix_missing_coordinates_and_mismatched_codes(): void

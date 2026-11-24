@@ -9,14 +9,14 @@ use Illuminate\Validation\ValidationException;
 /** Buat petak blok atau posisi rak tanpa mengubah lokasi yang sudah ada. */
 class LocationBatchGenerator
 {
-    public function generateBlock(string $room, string $block, int $first, int $last, ?int $capacity = null): array
+    public function generateBlock(string $room, string $block, int $first, int $last): array
     {
         validator(compact('first', 'last'), ['first' => 'required|integer|min:1|max:99', 'last' => 'required|integer|min:'.$first.'|max:99'])->validate();
         $rows = [];
         foreach (range($first, $last) as $number) {
             $rows[] = Location::normalizeBlockData(['chamber' => trim($room), 'block' => $block,
                 'lane' => (int) ceil($number / 2), 'depth' => $number % 2 ? 1 : 2,
-                'kapasitas' => $capacity, 'status' => 'normal']);
+                'status' => 'normal']);
         }
 
         return $this->createMissing($rows);

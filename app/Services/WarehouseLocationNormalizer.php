@@ -9,11 +9,9 @@ use Illuminate\Validation\ValidationException;
 class WarehouseLocationNormalizer
 {
     /** Keep location IDs, cage references and existing numbered coordinates intact. */
-    public function run(bool $apply = false, int $capacity = 10): array
+    public function run(bool $apply = false): array
     {
-        validator(['capacity' => $capacity], ['capacity' => 'required|integer|between:10,12'])->validate();
-
-        return DB::transaction(function () use ($apply, $capacity) {
+        return DB::transaction(function () use ($apply) {
             $all = Location::orderBy('id')->lockForUpdate()->get();
             $used = [];
             $codeOwners = [];
@@ -72,14 +70,8 @@ class WarehouseLocationNormalizer
                 if ($code !== $location->kode && filled($location->legacy_kode) && $location->legacy_kode !== $location->kode) {
                     throw ValidationException::withMessages(['locations' => 'Lokasi memiliki lebih dari satu barcode lama: '.$location->kode]);
                 }
-                $occupied = $location->occupyingCages()->count();
-                $targetCapacity = max($capacity, $occupied, min(12, (int) $location->kapasitas));
-                if ($targetCapacity > 12) {
-                    throw ValidationException::withMessages(['locations' => 'Lokasi berisi lebih dari 12 cage: '.$location->kode]);
-                }
                 $before = $location->only(['kode', 'chamber', 'baris', 'kolom', 'kapasitas', 'legacy_kode']);
                 $location->fill(['kode' => $code, 'chamber' => $room, 'baris' => sprintf('%02d', $row), 'kolom' => $column,
-                    'kapasitas' => $targetCapacity,
                     'legacy_kode' => $code === $before['kode'] ? $location->legacy_kode : $before['kode']]);
                 $used[$room.':'.$row.':'.$column] = true;
                 $codeOwners[$code] = $location->id;

@@ -831,7 +831,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             ? Location::whereKey($this->correctionCage?->location_id ?? $this->correctionCage?->planned_location_id)
             : Location::forReceiving()->whereNotNull('kolom')->when(filled($this->data['customer_id'] ?? null), fn ($q) => $q->forCustomer((int) $this->data['customer_id']));
 
-        return $query->withCount(['occupyingCages', 'pendingInboundCages'])->naturalOrder()->get()->map(fn ($location) => [
+        return $query->withCount(['occupyingCages', 'pendingInboundCages'])->withMax('occupyingCages', 'stack_position')->naturalOrder()->get()->map(fn ($location) => [
             'id' => $location->id, 'code' => $location->kode, 'room' => $location->chamber,
             'row' => (string) $location->baris, 'column' => (int) $location->kolom,
             'format' => $location->usesBlockLayout() || $location->isRackSlot() ? 'new' : 'legacy',
@@ -841,7 +841,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'max_weight_kg' => $location->max_weight_kg,
             'count' => $location->occupying_cages_count + $location->pending_inbound_cages_count,
             'capacity' => $location->kapasitas,
-            'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->occupying_cages_count + $location->pending_inbound_cages_count) ? 'full' : (($location->occupying_cages_count + $location->pending_inbound_cages_count) > 0 ? 'occupied' : 'empty')),
+            'tone' => $location->status === 'blocked' ? 'blocked' : ($location->isFull($location->committedStackHeight()) ? 'full' : (($location->occupying_cages_count + $location->pending_inbound_cages_count) > 0 ? 'occupied' : 'empty')),
         ])->all();
     }
 

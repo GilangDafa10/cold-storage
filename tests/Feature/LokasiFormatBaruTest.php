@@ -12,6 +12,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\PalletType;
+use App\Models\Setting;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\LocationBatchGenerator;
@@ -77,22 +78,23 @@ class LokasiFormatBaruTest extends TestCase
         Livewire::test(EditLocation::class, ['record' => $legacy->getRouteKey()])
             ->assertFormFieldIsDisabled('kode')
             ->assertFormFieldIsDisabled('chamber')
-            ->fillForm(['kapasitas' => 3])
+            ->fillForm(['status' => 'blocked'])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $this->assertSame('A-01-1', $legacy->fresh()->kode);
-        $this->assertEquals(3, $legacy->fresh()->kapasitas);
+        $this->assertSame('blocked', $legacy->fresh()->status);
+        $this->assertEquals(8, $legacy->fresh()->kapasitas);
     }
 
     public function test_generate_massal_creates_all_positions_and_is_idempotent(): void
     {
-        $r1 = app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 5, 2);
+        $r1 = app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 5);
         $this->assertSame(5, $r1['created']);
         $this->assertSame(['4-A01', '4-A02', '4-A03', '4-A04', '4-A05'], Location::orderBy('kode')->pluck('kode')->all());
-        $this->assertTrue(Location::pluck('kapasitas')->every(fn ($k) => (int) $k === 2));
+        $this->assertTrue(Location::pluck('kapasitas')->every(fn ($k) => (int) $k === 8));
 
-        $r2 = app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 7, 2);
+        $r2 = app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 7);
         $this->assertSame(2, $r2['created']);
         $this->assertSame(5, $r2['skipped']);
         $this->assertSame(7, Location::count(), 'tidak duplikat, tidak error');
@@ -104,7 +106,7 @@ class LokasiFormatBaruTest extends TestCase
 
         app(LocationBatchGenerator::class)->generateBlock('4', 'A', 1, 3);
 
-        $this->assertEquals(9, Location::where('kode', '4-A02')->value('kapasitas'));
+        $this->assertEquals(8, Location::where('kode', '4-A02')->value('kapasitas'));
         $this->assertSame('blocked', Location::where('kode', '4-A02')->value('status'));
     }
 
@@ -136,6 +138,7 @@ class LokasiFormatBaruTest extends TestCase
 
     public function test_suggestion_orders_levels_naturally_not_alphabetically(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         // Tanpa urutan alami, L10 akan muncul SEBELUM L2 (string).
         foreach (range(1, 12) as $row) {
             Location::create(['kode' => Location::composeKode('4', $row, 1), 'chamber' => '4',

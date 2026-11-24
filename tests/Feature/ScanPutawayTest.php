@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\PalletType;
+use App\Models\Setting;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\CageLookupService;
@@ -237,7 +238,7 @@ class ScanPutawayTest extends TestCase
 
     public function test_full_location_is_rejected(): void
     {
-        $this->suggested->update(['kapasitas' => 1]);
+        Setting::current()->update(['max_stack_height' => 1]);
 
         // Isi lokasi disarankan dengan cage lain yang sudah STORED di sana.
         $otherCageAsset = CageAsset::create(['kode' => 'CG-TEST-0002', 'barcode' => 'CG-TEST-0002', 'pallet_type_id' => $this->cage->pallet_type_id]);

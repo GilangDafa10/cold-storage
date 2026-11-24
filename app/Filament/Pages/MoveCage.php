@@ -179,8 +179,7 @@ class MoveCage extends Page
     {
         abort_unless(static::canAccess(), 403);
         $location = $this->locationOptions->firstWhere('id', $id);
-        $committed = $location ? $location->occupying_cages_count + $location->pending_inbound_cages_count : 0;
-        if (! $location || $location->id === $this->sourceLocationId || $location->status === 'blocked' || $location->isFull($committed)) {
+        if (! $location || $location->id === $this->sourceLocationId || $location->status === 'blocked' || $location->isFull($location->committedStackHeight())) {
             $this->addError('destinationId', 'Pilih petak yang tersedia dan berbeda dari lokasi asal.');
 
             return;

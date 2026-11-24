@@ -10,6 +10,7 @@ use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -64,6 +65,7 @@ class LaporanOkupansiTest extends TestCase
 
     public function test_full_location_counts_as_full_not_partial(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         $location = Location::create(['kode' => 'FULL-01', 'chamber' => 'A', 'kapasitas' => 1, 'status' => 'normal']);
         $this->makeCage($location);
 
@@ -84,7 +86,7 @@ class LaporanOkupansiTest extends TestCase
 
         $this->assertSame(0, $summary['penuh']);
         $this->assertSame(1, $summary['sebagian']);
-        $this->assertSame(50.0, $summary['persen']);
+        $this->assertSame(12.5, $summary['persen']);
     }
 
     /**

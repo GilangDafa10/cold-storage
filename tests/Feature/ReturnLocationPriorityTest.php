@@ -117,11 +117,12 @@ class ReturnLocationPriorityTest extends TestCase
 
     public function test_full_original_stack_falls_back_to_same_customer_sku_lane_before_empty_slot(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         $this->location('1');
-        $source = $this->location('2', extra: ['kapasitas' => 1]);
+        $source = $this->location('2');
         $this->cage($source);
         $front = $this->location('3');
-        $rear = $this->location('3', depth: 2, extra: ['kapasitas' => 1]);
+        $rear = $this->location('3', depth: 2);
         $this->cage($rear);
         $this->assertSame($front->id, $this->suggest($this->returning($source))->id);
     }
@@ -161,15 +162,16 @@ class ReturnLocationPriorityTest extends TestCase
 
     public function test_blocked_access_full_reservations_and_offline_front_lock_are_skipped(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         $source = $this->location('1', extra: ['status' => 'blocked']);
-        $front = $this->location('2', extra: ['kapasitas' => 1]);
+        $front = $this->location('2');
         $this->location('2', depth: 2);
         $this->cage($front);
         $locked = $this->location('3');
         $this->location('3', depth: 2);
         $this->cage(extra: ['status' => CageStatus::PENDING, 'return_pending_at' => null, 'planned_location_id' => $locked->id,
             'putaway_device_id' => (string) Str::uuid()]);
-        $reserved = $this->location('4', extra: ['kapasitas' => 1]);
+        $reserved = $this->location('4');
         $this->cage(extra: ['status' => CageStatus::PENDING, 'return_pending_at' => null, 'planned_location_id' => $reserved->id]);
         $safe = $this->location('5');
         $this->assertSame($safe->id, $this->suggest($this->returning($source))->id);
@@ -189,8 +191,10 @@ class ReturnLocationPriorityTest extends TestCase
 
     public function test_admin_weigh_reserves_fallback_and_offline_return_records_stock_only_once(): void
     {
-        $source = $this->location('1', extra: ['kapasitas' => 1]);
+        Setting::current()->update(['max_stack_height' => 2]);
+        $source = $this->location('1');
         $this->cage($source);
+        $this->cage($source, ['stack_position' => 2]);
         $target = $this->location('2');
         $this->cage($target);
         $cage = $this->cage();

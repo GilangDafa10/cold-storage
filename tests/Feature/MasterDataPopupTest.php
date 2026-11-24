@@ -88,7 +88,7 @@ class MasterDataPopupTest extends TestCase
         $data = ['chamber' => '8', 'block' => 'C', 'lane' => 3, 'depth' => 1, 'kapasitas' => 12, 'status' => 'normal'];
         Livewire::test(ListLocations::class)->callAction('create', data: $data)
             ->assertHasNoActionErrors()->assertNoRedirect();
-        $this->assertDatabaseHas('locations', ['kode' => '8-C05', 'block' => 'C', 'kapasitas' => 12]);
+        $this->assertDatabaseHas('locations', ['kode' => '8-C05', 'block' => 'C', 'kapasitas' => 8]);
         Livewire::test(ListLocations::class)->callAction('create', data: $data)->assertHasActionErrors(['depth']);
         $this->assertSame(1, Location::count());
     }

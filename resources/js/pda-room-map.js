@@ -12,7 +12,8 @@ export function rowLocations(locations, room, row) {
 export function locationState(location) {
     if (location.blocked) return 'blocked';
     if (!location.cages.length) return 'empty';
-    return location.capacity != null && location.cages.length >= location.capacity ? 'full' : 'filled';
+    const stackHeight = location.cages.reduce((height, cage) => Math.max(height, Number(cage.level) || 0), location.cages.length);
+    return location.capacity != null && stackHeight >= location.capacity ? 'full' : 'filled';
 }
 export function findCages(locations, query) {
     const code = query.trim().toLocaleUpperCase('id-ID');

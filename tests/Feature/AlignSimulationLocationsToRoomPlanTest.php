@@ -61,7 +61,7 @@ class AlignSimulationLocationsToRoomPlanTest extends TestCase
         app(AlignSimulationLocationsToRoomPlanSeeder::class)->run($plan);
         $this->assertSame('1-C01', $source->fresh()->kode);
         $this->assertSame('3-A01', $source->fresh()->legacy_kode);
-        $this->assertSame(4, $source->fresh()->kapasitas);
+        $this->assertSame(8, $source->fresh()->kapasitas);
         $this->assertSame($source->id, $cages[0]->fresh()->location_id);
         $this->assertSame($source->id, $cages[1]->fresh()->planned_location_id);
         $this->assertSame('1-C01', $cages[1]->fresh()->planned_location_code);
@@ -83,7 +83,7 @@ class AlignSimulationLocationsToRoomPlanTest extends TestCase
     public function test_stale_snapshot_aborts_the_entire_batch(): void
     {
         [$plan, $source] = $this->fixture();
-        $source->update(['kapasitas' => 5]);
+        $source->update(['status' => 'blocked']);
         $before = $this->snapshot();
         try {
             app(AlignSimulationLocationsToRoomPlanSeeder::class)->run($plan);

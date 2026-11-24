@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\MoveCage;
+use App\Filament\Pages\Pengaturan;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\LocationResource\Pages\EditLocation;
@@ -19,6 +20,7 @@ use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\FloorLocationService;
@@ -53,54 +55,73 @@ class FloorLocationWorkflowTest extends TestCase
     public function test_block_generation_is_idempotent_and_never_uses_manual_levels(): void
     {
         $g = app(LocationBatchGenerator::class);
-        $this->assertSame(6, $g->generateBlock('4', 'A', 1, 6, 4)['created']);
-        $this->assertSame(6, $g->generateBlock('4', 'A', 1, 6, 4)['skipped']);
+        $this->assertSame(6, $g->generateBlock('4', 'A', 1, 6)['created']);
+        $this->assertSame(6, $g->generateBlock('4', 'A', 1, 6)['skipped']);
         $this->assertDatabaseHas('locations', ['kode' => '4-A06', 'block' => 'A', 'lane' => 3, 'depth' => 2, 'level' => null]);
         $this->assertSame(6, Location::count());
     }
 
-    public function test_capacity_can_be_edited_to_ten_or_twelve_but_not_below_occupancy(): void
+    public function test_supervisor_changes_height_for_all_floor_cells_from_settings(): void
     {
-        $user = User::factory()->supervisor()->create();
-        $this->actingAs($user);
-        $location = $this->location(1, 12);
-        $service = app(FloorLocationService::class);
-        foreach (range(1, 3) as $i) {
-            $service->place($this->cage('QA-CAP-'.$i)->id, $location->id, $user);
+        $this->actingAs(User::factory()->supervisor()->create());
+        $first = $this->location(1, 10);
+        $second = $this->location(2, 3);
+        $rack = Location::create(['chamber' => '4', 'rack_code' => 'R', 'rack_column' => 1,
+            'rack_level' => 1, 'max_weight_kg' => 500, 'status' => 'normal']);
+        $page = Livewire::test(Pengaturan::class)->assertFormSet(['max_stack_height' => 8]);
+        foreach ([8, 10, 6] as $height) {
+            $page->fillForm(['max_stack_height' => $height])->call('save')->assertHasNoFormErrors();
+            $this->assertSame($height, Setting::maxStackHeight());
+            $this->assertSame($height, $first->fresh()->kapasitas);
+            $this->assertSame($height, $second->fresh()->kapasitas);
+            $this->assertSame(1, $rack->fresh()->kapasitas);
         }
+        foreach ([0, -1, 2.5, null] as $invalid) {
+            $page->fillForm(['max_stack_height' => $invalid])->call('save')->assertHasFormErrors(['max_stack_height']);
+            $this->assertSame(6, Setting::maxStackHeight());
+        }
+        Livewire::test(EditLocation::class, ['record' => $first->id])->call('save')->assertHasNoFormErrors();
+        $first->update(['kapasitas' => 10]);
+        $this->assertSame(6, $first->fresh()->kapasitas);
 
-        $page = Livewire::test(EditLocation::class, ['record' => $location->id]);
-        foreach ([10, 12] as $capacity) {
-            $page->fillForm(['kapasitas' => $capacity])->call('save')->assertHasNoFormErrors();
-            $this->assertSame($capacity, $location->fresh()->kapasitas);
-        }
-        foreach ([2, 0, 10.5] as $capacity) {
-            $page->fillForm(['kapasitas' => $capacity])->call('save')->assertHasFormErrors(['kapasitas']);
-            $this->assertSame(12, $location->fresh()->kapasitas);
-        }
-        try {
-            $location->fresh()->update(['kapasitas' => 2]);
-            $this->fail('Capacity below occupancy must be rejected outside the form too');
-        } catch (ValidationException $e) {
-            $this->assertArrayHasKey('kapasitas', $e->errors());
-        }
-        $this->assertSame(12, $location->fresh()->kapasitas);
+        $page->fillForm(['max_stack_height' => 7]);
+        $this->actingAs(User::factory()->admin()->create());
+        $page->call('save')->assertForbidden();
+        $this->assertSame(6, Setting::maxStackHeight());
     }
 
-    public function test_twelve_cage_capacity_rejects_thirteenth_putaway_and_move(): void
+    public function test_setting_cannot_go_below_physical_stack_height_plus_pending_reservation(): void
+    {
+        $this->actingAs($user = User::factory()->supervisor()->create());
+        $location = $this->location(1);
+        $top = $this->cage('QA-STACK-TOP');
+        app(FloorLocationService::class)->place($top->id, $location->id, $user);
+        $top->update(['stack_position' => 3]);
+        $this->cage('QA-STACK-RESERVED')->update(['planned_location_id' => $location->id]);
+        $page = Livewire::test(Pengaturan::class);
+        $page->fillForm(['max_stack_height' => 3])->call('save')->assertHasFormErrors(['max_stack_height']);
+        $this->assertSame(8, Setting::maxStackHeight());
+        $this->assertSame(8, $location->fresh()->kapasitas);
+        $page->fillForm(['max_stack_height' => 4])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(4, $location->fresh()->kapasitas);
+        $this->assertFalse(Location::whereKey($location->id)->hasRoom()->exists());
+        $this->assertSame(1, $location->occupyingCages()->count());
+    }
+
+    public function test_default_eight_cage_capacity_rejects_ninth_putaway_and_move(): void
     {
         $user = User::factory()->supervisor()->create();
         $this->actingAs($user);
         $location = $this->location(1, 12);
         $source = $this->location(2, 10);
         $service = app(FloorLocationService::class);
-        foreach (range(1, 12) as $i) {
+        foreach (range(1, 8) as $i) {
             $service->place($this->cage('QA-FULL-'.$i)->id, $location->id, $user);
         }
-        $pending = $this->cage('QA-THIRTEENTH');
+        $pending = $this->cage('QA-NINTH');
         try {
             $service->place($pending->id, $location->id, $user);
-            $this->fail('Thirteenth cage must not fit');
+            $this->fail('Ninth cage must not fit');
         } catch (\RuntimeException $e) {
             $this->assertSame('location-full', $e->getMessage());
         }
@@ -111,9 +132,9 @@ class FloorLocationWorkflowTest extends TestCase
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('destinationId', $e->errors());
         }
-        $this->assertSame(12, $location->occupyingCages()->count());
+        $this->assertSame(8, $location->occupyingCages()->count());
         $this->assertSame($source->id, $pending->fresh()->location_id);
-        $this->assertSame(12, $location->occupyingCages()->max('stack_position'));
+        $this->assertSame(8, $location->occupyingCages()->max('stack_position'));
     }
 
     public function test_putaway_assigns_levels_and_move_preserves_stock_and_identity(): void
@@ -244,6 +265,7 @@ class FloorLocationWorkflowTest extends TestCase
     public function test_unavailable_destinations_are_hidden_and_stale_blocked_selection_cannot_save(): void
     {
         $this->actingAs($user = User::factory()->supervisor()->create());
+        Setting::current()->update(['max_stack_height' => 1]);
         $from = $this->location(1);
         $to = $this->location(2);
         $full = $this->location(3, 1);
@@ -282,6 +304,7 @@ class FloorLocationWorkflowTest extends TestCase
     public function test_move_workspace_is_visible_before_lookup_and_tile_guards_include_reservations(): void
     {
         $this->actingAs($user = User::factory()->supervisor()->create());
+        Setting::current()->update(['max_stack_height' => 1]);
         $from = $this->location(1);
         $to = $this->location(2);
         $reserved = $this->location(3, 1);
@@ -324,7 +347,7 @@ class FloorLocationWorkflowTest extends TestCase
         Livewire::test(MoveCage::class)->set('barcode', 'QA-TILE-SAVE')->call('findCage')
             ->call('chooseDestination', $to->id)->assertSee('Level 6')
             ->call('chooseDestinationRoom', '5')->assertSet('destinationId', null)->assertSet('destinationRow', null)
-            ->call('chooseDestination', $other->id)->assertSee('Kapasitas tidak dibatasi')
+            ->call('chooseDestination', $other->id)->assertSee('Sisa 8 slot')
             ->call('chooseDestination', $to->id)->set('reason', 'Penataan ulang')
             ->call('move')->assertHasNoErrors()->assertSet('resolvedBarcode', null)->assertSet('cageId', null);
         $this->assertSame($to->id, $cage->fresh()->location_id);
@@ -418,6 +441,7 @@ class FloorLocationWorkflowTest extends TestCase
     {
         $user = User::factory()->supervisor()->create();
         $this->actingAs($user);
+        Setting::current()->update(['max_stack_height' => 1]);
         $from = $this->location(1);
         $to = $this->location(2, 1);
         $service = app(FloorLocationService::class);
@@ -526,6 +550,7 @@ class FloorLocationWorkflowTest extends TestCase
         $this->assertSame(3, $mapped['row']);
         $this->assertSame(5, $mapped['column']);
         $this->assertSame(1, $mapped['count']);
+        $this->assertSame(8, $mapped['capacity']);
         $this->assertSame('occupied', $mapped['tone']);
         $this->assertSame(0, collect($data)->firstWhere('id', $legacy->id)['column']);
         $this->assertArrayNotHasKey('price', $mapped);

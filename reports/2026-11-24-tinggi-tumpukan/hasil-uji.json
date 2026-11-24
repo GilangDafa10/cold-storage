@@ -1,0 +1,87 @@
+{
+  "poin": 1,
+  "lingkungan": "Kandidat rilis, SQLite QA terisolasi dan Chrome. Seluruh perubahan nilai uji dilakukan pada salinan data QA.",
+  "uji_otomatis": {
+    "lulus": 127,
+    "asersi": 970,
+    "rangkaian": [
+      {
+        "name": "Tests\\Feature\\BlockLaneWorkflowTest",
+        "tests": "22",
+        "assertions": "115",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "Tests\\Feature\\FloorLocationWorkflowTest",
+        "tests": "33",
+        "assertions": "335",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "Tests\\Feature\\KapasitasLokasiNullTest",
+        "tests": "12",
+        "assertions": "51",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "Tests\\Feature\\LocationImporterTest",
+        "tests": "11",
+        "assertions": "42",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "Tests\\Feature\\MasterDataPopupTest",
+        "tests": "8",
+        "assertions": "151",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "Tests\\Feature\\LokasiFormatBaruTest",
+        "tests": "11",
+        "assertions": "62",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "Tests\\Feature\\MasterDataResourceCreateTest",
+        "tests": "3",
+        "assertions": "12",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "Tests\\Feature\\RackLocationConfigurationTest",
+        "tests": "15",
+        "assertions": "137",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "Tests\\Feature\\ReturnLocationPriorityTest",
+        "tests": "12",
+        "assertions": "65",
+        "failures": "0",
+        "errors": "0"
+      }
+    ]
+  },
+  "uji_browser": {
+    "hasil": "lulus",
+    "alur": [
+      "Migrasi menyamakan kapasitas 5-A17 (3), 5-A19 (10), dan 5-A21 (kosong) menjadi 8.",
+      "Halaman Pengaturan > Operasional menampilkan nilai awal 8.",
+      "Supervisor menyimpan nilai 6 dan membukanya kembali. Nilai tetap 6.",
+      "Master Data > Lokasi menampilkan kapasitas 6 pada ketiga petak.",
+      "Sesudah pengujian nilai dikembalikan ke 8 di database QA."
+    ],
+    "screenshot": [
+      "pengaturan-8.png",
+      "petak-6.png"
+    ]
+  }
+}
