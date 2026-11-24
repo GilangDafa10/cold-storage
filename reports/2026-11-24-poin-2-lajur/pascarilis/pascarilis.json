@@ -1,0 +1,63 @@
+{
+  "fixture": {
+    "pelanggan": "PT Uji Lajur",
+    "sku": "SKU-IKAN",
+    "cage": "P00219",
+    "tanggal_masuk": "2026-11-09",
+    "asal": "5-A05",
+    "isi_lajur": [
+      {
+        "petak": "5-A02",
+        "tanggal": "2026-11-01",
+        "selisih_hari": 8
+      },
+      {
+        "petak": "5-A04",
+        "tanggal": "2026-11-02",
+        "selisih_hari": 7
+      }
+    ]
+  },
+  "tujuan": {
+    "5-A01": {
+      "state": "unavailable",
+      "description": "Lajur harus berisi satu customer dan satu SKU dengan selisih tanggal masuk maksimal 7 hari, termasuk antrean peletakan.",
+      "disabled": true
+    },
+    "5-A02": {
+      "state": "unavailable",
+      "description": "Lajur harus berisi satu customer dan satu SKU dengan selisih tanggal masuk maksimal 7 hari, termasuk antrean peletakan.",
+      "disabled": true
+    },
+    "5-A03": {
+      "state": "available",
+      "description": "sisa 8 slot",
+      "disabled": false
+    },
+    "5-A04": {
+      "state": "available",
+      "description": "sisa 7 slot",
+      "disabled": false
+    },
+    "5-A05": {
+      "state": "source",
+      "description": "Lokasi asal cage.",
+      "disabled": true
+    },
+    "5-A06": {
+      "state": "unavailable",
+      "description": "Akses belakang terhalang atau petak depan belum lengkap.",
+      "disabled": true
+    }
+  },
+  "galat_browser": [],
+  "sha_aktif": "17d53d8c358cfabef12486f249658428b85f8ddc",
+  "lingkungan": "Kode dan aset checkout aktif disajikan khusus di loopback menggunakan database SQLite QA.",
+  "hasil": {
+    "skenario_lulus": 2,
+    "skenario_total": 2,
+    "asal": "5-A05",
+    "tujuan": "5-A03",
+    "jumlah_mutasi_cage": 1
+  }
+}
