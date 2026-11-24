@@ -1,0 +1,104 @@
+{
+  "pengujian": "Chrome desktop 1440 × 1000. Kode dan aset diambil dari checkout produksi, akun Admin dan SQLite QA terpisah. Penerimaan dan pembuatan order melalui UI. Peletakan stok QA memakai layanan WMS sebelum order dibuat.",
+  "rilis": "5c653b5f35118f94a7cca79c8a8bd34d1a397f1d",
+  "sha256_manifest": "0dd848f7dd62a8e77d68a4c3ad3596bbe13d87eefdf6f2bd865988fa912054d7",
+  "sebelum": {
+    "rilis": "2795d6f519746b86b4fab004ccfdc19722b92923",
+    "label": "Jumlah dus\nOpsional",
+    "jumlah_dus": "",
+    "hasil": {
+      "cages": [
+        {
+          "kode": "P00901",
+          "sku": "UDANG-DUS",
+          "satuan": "dus",
+          "dus": null,
+          "kg": 100,
+          "status": "PENDING"
+        }
+      ],
+      "orders": [],
+      "movements": 1
+    }
+  },
+  "sesudah": {
+    "field_dus": "Jumlah dus*",
+    "kosong": {
+      "pesan": "Isi jumlah dus untuk SKU satuan dus.",
+      "cages": [],
+      "orders": [],
+      "movements": 0
+    },
+    "nol": {
+      "pesan": "jumlah dus minimal 1.",
+      "cages": [],
+      "orders": [],
+      "movements": 0
+    },
+    "dus_tersimpan": {
+      "kode": "P00901",
+      "sku": "UDANG-DUS",
+      "satuan": "dus",
+      "dus": 10,
+      "kg": 100,
+      "status": "PENDING"
+    },
+    "field_kg": "Jumlah dus\nOpsional",
+    "kg_tersimpan": {
+      "kode": "P00902",
+      "sku": "CUMI-KG",
+      "satuan": "kg",
+      "dus": null,
+      "kg": 100,
+      "status": "PENDING"
+    },
+    "outbound_dus": {
+      "satuan": "dus",
+      "terkunci": true
+    },
+    "outbound_kg": {
+      "satuan": "kg",
+      "terkunci": true
+    },
+    "hasil_akhir": {
+      "cages": [
+        {
+          "kode": "P00901",
+          "sku": "UDANG-DUS",
+          "satuan": "dus",
+          "dus": 10,
+          "kg": 100,
+          "status": "STORED"
+        },
+        {
+          "kode": "P00902",
+          "sku": "CUMI-KG",
+          "satuan": "kg",
+          "dus": null,
+          "kg": 100,
+          "status": "STORED"
+        }
+      ],
+      "orders": [
+        {
+          "no": "OUT-261125-0001",
+          "lines": [
+            {
+              "sku": "UDANG-DUS",
+              "jumlah": 3,
+              "satuan": "dus"
+            },
+            {
+              "sku": "CUMI-KG",
+              "jumlah": 6.5,
+              "satuan": "kg"
+            }
+          ],
+          "picks": 2
+        }
+      ],
+      "movements": 2
+    },
+    "galat_js": []
+  }
+}

@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 8 dan 9 · Satuan SKU dari inbound sampai outbound, 25 November 2026
+
+- Jumlah dus wajib untuk penerimaan SKU dus. Chrome pascadeploy menyimpan 10 dus dan 100 kg di dua cage, lalu membuat order 3 dus dan 6,5 kg dengan satuan terkunci sesuai master. [Laporan dan screenshot](reports/2026-11-25-poin-8-9-satuan/laporan.md)
+
 ## Poin 8 · Satuan outbound mengikuti SKU, 25 November 2026
 
 - Setelah deploy, Chrome menyimpan dua SKU pada satu order QA dengan satuan terkunci, 6,5 kg dan 3 dus. Server memeriksa ulang master saat menyimpan. Produksi memakai 36 SKU dus dan 2 SKU kg definitif. [Laporan dan screenshot](reports/2026-11-25-poin-8-satuan-outbound/laporan.md)
