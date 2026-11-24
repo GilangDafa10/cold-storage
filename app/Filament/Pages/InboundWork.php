@@ -20,6 +20,7 @@ use App\Services\InboundIntakeService;
 use App\Services\InboundStoragePlanService;
 use App\Services\LocationSuggestionService;
 use App\Services\MasterDataIdentity;
+use App\Services\OperationalDataQuery;
 use App\Services\PdaPutawayService;
 use App\Services\SundryChargeService;
 use App\Services\TareCalculatorService;
@@ -1093,6 +1094,21 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             $this->resetCageScan();
             $this->resetValidation('data.cage_asset_kode');
             $this->updatedData();
+
+            return;
+        }
+        try {
+            $pickId = OperationalDataQuery::waitingPickForScan($value);
+        } catch (ValidationException $error) {
+            $this->data['cage_asset_kode'] = $this->acceptedCageCode;
+            $this->scanFeedback('weighing', $error->getMessage());
+
+            return;
+        }
+        if ($pickId !== null) {
+            $this->data['cage_asset_kode'] = $this->acceptedCageCode;
+            $this->scanFeedback('weighing');
+            $this->dispatch('open-scanned-weigh', pickId: $pickId);
 
             return;
         }

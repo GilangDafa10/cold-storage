@@ -27,6 +27,7 @@ class InboundWork extends HTMLElement {
             this.scanStatus=status;
             if(field)field.value=code??'';
             this.scanNotice(status==='accepted'&&this.blockedScan?'Cage sebelumnya belum disimpan':(message||''));
+            if(status==='weighing')this.querySelector('presentation-scan')?.reset(code??'');
             if(status==='error') {this.querySelector('presentation-scan')?.reset();this.focusCage();}
             if(status==='accepted')this.querySelector('input[id$=".gross_kg"]')?.focus();
         }, {signal:this.abort.signal});

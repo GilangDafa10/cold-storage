@@ -8,6 +8,7 @@ use App\Support\OutboundTaskStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OperationalDataQuery
 {
@@ -109,6 +110,24 @@ class OperationalDataQuery
         return self::outbound()->where('task_status', OutboundTaskStatus::WEIGH)
             ->where('order_status', 'proses')->where('dock_finalization', true)
             ->whereNull('picked_at')->whereNull('pda_device_id');
+    }
+
+    public static function waitingPickForScan(string $value): ?int
+    {
+        $value = trim($value);
+        if ($value === '' || strlen($value) > 255) {
+            return null;
+        }
+        $cage = app(CageLookupService::class)->resolveActiveCage($value);
+        if (! $cage) {
+            return null;
+        }
+        $picks = self::awaitingAdminWeigh()->where('cage_id', $cage->id)->limit(2)->pluck('pick_id');
+        if ($picks->count() > 1) {
+            throw ValidationException::withMessages(['barcode' => 'Ada lebih dari satu tugas timbang untuk cage ini. Pilih tugas di Outbound.']);
+        }
+
+        return $picks->isEmpty() ? null : (int) $picks->first();
     }
 
     public static function stock(): Builder

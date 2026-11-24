@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsurePdaDevice;
 use App\Http\Middleware\RedirectRecordPagesToDrawers;
 use App\Http\Middleware\RolePortalEntry;
 use App\Http\Middleware\TrackUserActivity;
+use App\Livewire\ScanWeighing;
 use App\UserRole;
 use Filament\Actions\MountableAction;
 use Filament\Enums\ThemeMode;
@@ -73,6 +74,7 @@ class AdminPanelProvider extends PanelProvider
             ->globalSearchFieldSuffix(fn (): string => str_contains(request()->userAgent() ?? '', 'Macintosh') ? '⌘ K' : 'Ctrl K')
             ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.partials.session-recovery'))
             ->renderHook(PanelsRenderHook::BODY_END, fn () => Blade::render('@auth @livewire(\'record-drawer\') @endauth'))
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => ScanWeighing::canAccess() ? Blade::render("@livewire('scan-weighing')") : '')
             ->path('cold-storage/admin')
             // UI redesign (2026-09-03): halaman login default Filament
             // (kartu putih terpusat) diganti custom split-screen sesuai

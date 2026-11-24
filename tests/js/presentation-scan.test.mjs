@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const captureSource=readFileSync(new URL('../../resources/js/presentation-scan.js',import.meta.url),'utf8').split('class PresentationScan')[0].replace('export function','function');
-function fixture(){
+const captureSource=readFileSync(new URL('../../resources/js/presentation-scan.js',import.meta.url),'utf8').replace('export function','function');
+function fixture({globalScanner=false}={}){
  let time=0, serial=0;const timers=new Map(),listeners=new Map(),scans=[],updates=[];
  class InputEvent{constructor(type){this.type=type;}stopImmediatePropagation(){this.stopped=true;}preventDefault(){this.prevented=true;}}
  const host={addEventListener(type,fn,options){const rows=listeners.get(type)||[];rows.push({fn,signal:options.signal});listeners.set(type,rows);}};
@@ -15,18 +15,47 @@ function fixture(){
  };
  const field=()=>({value:'',disabled:false,isConnected:true,getClientRects:()=>[{}],dispatchEvent(event){fire(event.type,this);}});
  const cage=field(),gross=field();gross.type='number';
- const context={Event:InputEvent,AbortController,performance:{now:()=>time},setTimeout(fn,ms){timers.set(++serial,{fn,at:time+ms});return serial;},clearTimeout(id){timers.delete(id);}};
+ const elements=new Map();
+ host.querySelector=()=>null;
+ const context={Event:InputEvent,AbortController,HTMLElement:class {},customElements:elements,
+  document:host,window:{Livewire:{dispatch(name,detail){assert.equal(name,'scan-weighing-barcode');scans.push(detail.value);}}},
+  performance:{now:()=>time},setTimeout(fn,ms){timers.set(++serial,{fn,at:time+ms});return serial;},clearTimeout(id){timers.delete(id);}};
+ elements.define=(name,component)=>elements.set(name,component);
  vm.runInNewContext(captureSource,context);
- const capture=context.createPresentationCapture(host,()=>cage,code=>scans.push(code));
+ const capture=globalScanner?new (elements.get('admin-weigh-scanner'))():context.createPresentationCapture(host,()=>cage,code=>scans.push(code));
+ if(globalScanner)capture.connectedCallback();
  const advance=ms=>{time+=ms;for(const [id,timer]of [...timers])if(timer.at<=time){timers.delete(id);timer.fn();}};
  const key=(target,key,ms=10)=>{
   advance(ms);const e=fire('keydown',target,{key});
-  if(!e.prevented&&key.length===1){target.value+=key;if(target.type==='number'&&!/^[0-9.\-]*$/.test(target.value))target.value='';fire('input',target);}
+  if(!e.prevented&&key.length===1&&'value' in target){target.value+=key;if(target.type==='number'&&!/^[0-9.\-]*$/.test(target.value))target.value='';fire('input',target);}
   return e;
  };
  const scan=(target,code,gap=10)=>{for(const char of code)key(target,char,gap);return key(target,'Enter',gap);};
- return{cage,gross,scans,updates,capture,advance,key,scan,fire,timers};
+ return{host,cage,gross,scans,updates,capture,advance,key,scan,fire,timers};
 }
+
+test('global scale scan listens for a hardware burst and Enter on the page background and rearms after each scan',()=>{
+ const f=fixture({globalScanner:true}), body={};
+ const enter=f.scan(body,'P00255');
+ assert.equal(enter.prevented,true);
+ f.scan(body,'P00255'); f.scan(body,'A1'); f.scan(body,'R00000123',100);
+ assert.deepEqual(f.scans,['P00255','P00255','A1']);
+ f.capture.disconnectedCallback();f.scan(body,'C00999');
+ assert.equal(f.scans.length,3);
+});
+
+test('global scan leaves active inputs, dedicated scanners and open modal forms alone',()=>{
+ const f=fixture({globalScanner:true});
+ for (const target of [
+  {closest:selector=>selector.includes('textarea')?{}:null},
+  {closest:selector=>selector.includes('password')?{}:null},
+  {isContentEditable:true},
+  {closest:selector=>selector==='inbound-work'?{querySelector:()=>({disabled:false,getClientRects:()=>[{}]})}:null},
+ ]) assert.equal(f.scan(target,'P00255').prevented,undefined);
+ f.host.querySelector=()=>({});
+ assert.equal(f.scan({},'P00255').prevented,undefined);
+ assert.deepEqual(f.scans,[]);
+});
 
 test('presentation scan submits once and repeats never append to the selected cage',()=>{
  const f=fixture();f.scan(f.cage,'C00001');assert.deepEqual(f.scans,['C00001']);

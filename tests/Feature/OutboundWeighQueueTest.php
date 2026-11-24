@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\OutboundWork;
+use App\Livewire\ScanWeighing;
 use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
@@ -46,10 +48,10 @@ class OutboundWeighQueueTest extends TestCase
         $this->location = Location::create(['kode' => '1-01-01', 'chamber' => '1', 'baris' => '01', 'kolom' => 1, 'kapasitas' => 8]);
     }
 
-    private function preparedPick(string $code, float $quantity = 4, string $unit = 'dus'): Pick
+    private function preparedPick(string $code, float $quantity = 4, string $unit = 'dus', ?string $barcode = null): Pick
     {
         $product = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU-'.$code, 'deskripsi' => 'Produk '.$code, 'uom' => $unit]);
-        $asset = CageAsset::create(['kode' => $code, 'barcode' => $code, 'pallet_type_id' => $this->pallet->id]);
+        $asset = CageAsset::create(['kode' => $code, 'barcode' => $barcode ?? $code, 'pallet_type_id' => $this->pallet->id]);
         $inbound = InboundOrder::create(['customer_id' => $this->customer->id, 'tanggal' => today()]);
         $cage = Cage::create([
             'cage_asset_id' => $asset->id, 'customer_id' => $this->customer->id, 'product_id' => $product->id,
@@ -198,5 +200,74 @@ class OutboundWeighQueueTest extends TestCase
         $this->assertSame(6, $pick->cage->fresh()->jumlah_dus_sisa);
         $this->assertSame(2, $pick->cage->fresh()->label_revision);
         $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_scanning_a_waiting_cage_from_inbound_keeps_the_unfinished_receipt(): void
+    {
+        $pick = $this->preparedPick('P12001');
+        $cage = $pick->cage;
+        $available = CageAsset::create(['kode' => 'P12002', 'barcode' => 'TAG-12002', 'pallet_type_id' => $this->pallet->id]);
+        $page = Livewire::test(InboundWork::class)->fillForm(['customer_id' => $this->customer->id, 'product_id' => $cage->product_id])
+            ->call('scanCage', $available->kode)->set('data.gross_kg', 118);
+        $page->call('scanCage', $cage->receipt_number)
+            ->assertDispatched('open-scanned-weigh', pickId: $pick->id)
+            ->assertSet('acceptedCageCode', $available->kode)->assertSet('data.cage_asset_kode', $available->kode)
+            ->assertSet('data.gross_kg', 118);
+        $this->assertNull($pick->fresh()->admin_weighed_at);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_global_scan_opens_the_right_pick_and_weighs_it_only_once(): void
+    {
+        $pick = $this->preparedPick('P12003', 3, barcode: 'TAG-12003');
+        $other = $this->preparedPick('P12004', 2);
+        $first = Livewire::test(ScanWeighing::class)->dispatch('scan-weighing-barcode', value: 'TAG-12003')
+            ->assertActionMounted('weighWaiting')->assertActionDataSet(['barcode' => 'P12003', 'cartons' => 3]);
+        $second = Livewire::test(ScanWeighing::class)->dispatch('open-scanned-weigh', pickId: $pick->id)
+            ->assertActionMounted('weighWaiting')->setActionData(['gross_remaining' => 90]);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $first->setActionData(['gross_remaining' => 90])->callMountedAction()
+            ->assertHasNoActionErrors()->assertDispatched('outbound-label-requested')
+            ->assertActionMounted('loadWeighed')->assertSee('Dus sudah naik truk')->assertSee('Cetak ulang label sisa');
+        $second->call('callMountedAction')->assertNotDispatched('outbound-label-requested');
+        $this->assertSame(7, $pick->cage->fresh()->jumlah_dus_sisa);
+        $this->assertNull($pick->fresh()->gateout_at);
+        $this->assertNull($other->fresh()->admin_weighed_at);
+        $first->call('callMountedAction', ['loaded' => true])->assertHasNoActionErrors()
+            ->assertActionNotMounted('loadWeighed')->assertNotDispatched('outbound-label-requested');
+        $this->assertNotNull($pick->fresh()->gateout_at);
+        $this->assertNull($other->fresh()->gateout_at);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_closed_receipt_does_not_open_the_new_cycle_and_roles_follow_weighing_permissions(): void
+    {
+        $pick = $this->preparedPick('P12005', 22.5, 'kg');
+        $old = $pick->cage->replicate();
+        $old->status = CageStatus::OUT;
+        $old->save();
+        $full = $this->preparedPick('P12006', 10);
+        $this->actingAs(User::factory()->supervisor()->create());
+        $modal = Livewire::test(ScanWeighing::class);
+        foreach ([$old->receipt_number, $full->cage->cage_id, 'UNKNOWN'] as $label) {
+            $modal->dispatch('scan-weighing-barcode', value: $label)->assertActionNotMounted('weighWaiting');
+        }
+        $modal->dispatch('scan-weighing-barcode', value: $pick->cage->receipt_number)
+            ->assertActionMounted('weighWaiting')->assertActionDataSet(['barcode' => 'P12005', 'cartons' => 22.5]);
+        $this->actingAs(User::factory()->forkliftDriver()->create());
+        Livewire::test(ScanWeighing::class)->assertForbidden();
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_scan_does_not_choose_an_order_when_two_waiting_tasks_share_a_cage(): void
+    {
+        $first = $this->preparedPick('P12007', 3);
+        $second = $this->preparedPick('P12008', 2);
+        $second->update(['cage_id' => $first->cage_id]);
+        Livewire::test(ScanWeighing::class)->dispatch('scan-weighing-barcode', value: 'P12007')
+            ->assertActionNotMounted('weighWaiting');
+        $this->assertNull($first->fresh()->admin_weighed_at);
+        $this->assertNull($second->fresh()->admin_weighed_at);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 }

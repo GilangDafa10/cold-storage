@@ -1,6 +1,6 @@
 // Shared keyboard-wedge capture used by the presentation mode of barcode-scan-input.
 // Hold input notifications briefly so scanner characters cannot reach weight bindings.
-export function createPresentationCapture(host, field, emit, {now = () => performance.now(), delay = 50, maxGap = 35} = {}) {
+export function createPresentationCapture(host, field, emit, {now = () => performance.now(), delay = 50, maxGap = 35, minLength = 4, backgroundTarget} = {}) {
     let burst = null, timer = null, replaying = false, lastSubmitted = '';
     const abort = new AbortController();
     const stop = () => { clearTimeout(timer); timer = null; };
@@ -24,12 +24,14 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
         lastSubmitted = value;
         emit(value);
     };
-    const ready = () => {
+    const ready = target => {
+        if (target.closest?.('input[type="password"], .fi-modal-open, dialog[open]')) return false;
+        if (backgroundTarget) return backgroundTarget(target);
         const input = field();
         return input && !input.disabled && (!input.getClientRects || input.getClientRects().length > 0);
     };
     host.addEventListener('input', event => {
-        if (replaying || !ready()) return;
+        if (replaying || !ready(event.target)) return;
         if (event.target === field()) {
             // A user can delete a draft restored by Livewire before this capture has seen its code.
             if (event.target.value === '') lastSubmitted = null;
@@ -42,13 +44,13 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
     }, {capture: true, signal: abort.signal});
     host.addEventListener('keydown', event => {
         if (event.key === 'Shift') return;
-        if (!ready() || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) { flush(); return; }
+        if (!ready(event.target) || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.repeat) { flush(); return; }
         const scanField = field(), target = event.target, stamp = now();
-        const fast = burst?.target === target && (burst.scanner || (stamp - burst.at <= maxGap && burst.text.length >= 4));
+        const fast = burst?.target === target && (burst.scanner || (stamp - burst.at <= maxGap && burst.text.length >= minLength));
         if (event.key === 'Enter' && (target === scanField || fast)) {
             event.preventDefault(); event.stopImmediatePropagation(); stop();
             const value = fast ? burst.text : scanField.value;
-            if (fast) {
+            if (fast && (target === scanField || burst.buffered || burst.scanner)) {
                 target.value = burst.before;
                 if (target !== scanField && burst.buffered) replay(target);
             }
@@ -67,12 +69,12 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
     }, {capture: true, signal: abort.signal});
     host.addEventListener('blur', event => {
         flush();
-        if (ready() && event.target === field()) {
+        if (ready(event.target) && event.target === field()) {
             event.stopImmediatePropagation(); submit(event.target.value);
         }
     }, {capture: true, signal: abort.signal});
     return {
-        reset() { stop(); burst = null; lastSubmitted = ''; },
+        reset(value = '') { stop(); burst = null; lastSubmitted = value; },
         destroy() { stop(); burst = null; abort.abort(); },
     };
 }
@@ -86,7 +88,27 @@ class PresentationScan extends HTMLElement {
             host.dispatchEvent(new CustomEvent('presentation-scan', {detail: {value}}));
         });
     }
-    reset() { this.capture?.reset(); }
+    reset(value) { this.capture?.reset(value); }
     disconnectedCallback() { this.capture?.destroy(); this.capture = null; }
 }
 if (!customElements.get('presentation-scan')) customElements.define('presentation-scan', PresentationScan);
+
+class AdminWeighScanner extends HTMLElement {
+    connectedCallback() {
+        if (this.capture) return;
+        this.capture = createPresentationCapture(document, () => null, value => {
+            this.capture.reset();
+            window.Livewire?.dispatch('scan-weighing-barcode', {value});
+        }, {minLength: 1, backgroundTarget: target => {
+            // Dedicated scanners and open dialogs keep ownership of every key, including Enter.
+            if (target.isContentEditable || target.closest?.('input, textarea, select, [role="textbox"], [role="combobox"]')) return false;
+            if (document.querySelector('[data-camera-tile], .fi-modal-open, dialog[open]')) return false;
+            const inbound = target.closest?.('inbound-work');
+            const field = inbound?.querySelector('presentation-scan') && inbound.querySelector('[data-scanner-cage]');
+            return !field || field.disabled || field.getClientRects().length === 0;
+        }});
+    }
+
+    disconnectedCallback() { this.capture?.destroy(); this.capture = null; }
+}
+if (!customElements.get('admin-weigh-scanner')) customElements.define('admin-weigh-scanner', AdminWeighScanner);
