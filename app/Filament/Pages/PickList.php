@@ -508,7 +508,7 @@ class PickList extends Page implements HasTable
                         Forms\Components\Textarea::make('alasan_override')
                             ->label('Alasan Override')
                             ->required()
-                            ->minLength(5)->maxLength(1000)->helperText('Kelompok FIFO lebih baru hanya dapat dipilih Supervisor. Catat alasan pengecualian FIFO.'),
+                            ->minLength(5)->maxLength(1000)->helperText('Hanya Supervisor yang bisa memilih kelompok FIFO lebih baru atau melewati prioritas kedaluwarsa. Catat alasannya.'),
                     ])
                     ->action(function (Pick $record, array $data): void {
                         try {
@@ -541,7 +541,7 @@ class PickList extends Page implements HasTable
             'other_ineligible_dus' => 'dus bebas reservasi tidak berstatus Normal.',
             'expired_dus' => 'dus bebas reservasi kedaluwarsa sehingga tidak boleh dialokasikan.',
             'blocked_dus' => 'dus memenuhi syarat dasar tetapi terhalang tumpukan, tanpa lokasi, atau lokasi tidak dapat digunakan.',
-            'fifo_deferred_dus' => 'dus pada kelompok lebih baru ditahan sampai kelompok tertua dapat diselesaikan.',
+            'fifo_deferred_dus' => 'dus menunggu sampai cage yang diprioritaskan dapat diambil.',
         ] as $key => $message) {
             if ($d[$key] > 0) {
                 $parts[] = "{$d[$key]} {$message}";

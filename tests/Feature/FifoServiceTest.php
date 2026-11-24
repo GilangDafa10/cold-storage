@@ -333,11 +333,6 @@ class FifoServiceTest extends TestCase
         $this->assertNull($alternative);
     }
 
-    /**
-     * Revisi lanjutan #4 (2026-09-23, acceptance checklist §18): opsi
-     * FEFO per customer harus eksplisit dipilih; default baru memakai
-     * kelompok minggu kalender.
-     */
     public function test_fefo_mode_orders_by_nearest_expiry_instead_of_tgl_masuk(): void
     {
         $this->customer->update(['fifo_mode' => 'fefo']);
@@ -353,17 +348,16 @@ class FifoServiceTest extends TestCase
         $this->assertSame($olderButFarExpiry->id, $cages->last()->id);
     }
 
-    public function test_default_fifo_mode_is_unaffected_by_expiry_date(): void
+    public function test_default_fifo_prioritizes_known_expiry_before_older_arrivals_without_expiry(): void
     {
-        // Customer tidak di-set FEFO. Kedua cage berada di minggu yang
-        // berbeda, sehingga kelompok minggu lama tetap dipilih dahulu.
+        $undated = $this->makeCage(['tgl_masuk' => now()->subDays(30), 'expiry_date' => null]);
         $older = $this->makeCage(['tgl_masuk' => now()->subDays(20), 'expiry_date' => now()->addDays(60)]);
-        $newerButNearExpiry = $this->makeCage(['tgl_masuk' => now()->subDays(1), 'expiry_date' => now()->addDays(5)]);
+        $expiresToday = $this->makeCage(['tgl_masuk' => now()->subDay(), 'expiry_date' => today()]);
+        $this->makeCage(['tgl_masuk' => now()->subDays(40), 'expiry_date' => today()->subDay()]);
 
         $cages = (new FifoService)->availableCagesFifoOrder($this->customer->id, $this->product->id);
 
-        $this->assertSame($older->id, $cages->first()->id);
-        $this->assertSame($newerButNearExpiry->id, $cages->last()->id);
+        $this->assertSame([$expiresToday->id, $older->id, $undated->id], $cages->pluck('id')->all());
     }
 
     public function test_fefo_mode_does_not_allow_partial_cage_to_jump_nearer_expiry_group(): void

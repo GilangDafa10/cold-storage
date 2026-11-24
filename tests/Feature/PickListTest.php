@@ -155,13 +155,13 @@ class PickListTest extends TestCase
 
         Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
             ->call('generate')
-            ->assertSee('Kelompok yang lebih baru tidak dipilih');
+            ->assertSee('Stok prioritas berikutnya menunggu');
 
         $this->assertDatabaseCount('picks', 0);
         $this->assertNotNull(OutboundLine::firstOrFail()->fifo_warning);
 
         Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
-            ->assertSee('Kelompok yang lebih baru tidak dipilih');
+            ->assertSee('Stok prioritas berikutnya menunggu');
     }
 
     public function test_berat_column_shows_estimate_before_pick_and_actual_after(): void
@@ -257,26 +257,18 @@ class PickListTest extends TestCase
             ->assertSee('25/12/2026');
     }
 
-    /**
-     * Revisi lanjutan #2 (2026-09-23, acceptance checklist §18): FIFO
-     * pilih cage TERTUA (tgl_masuk), tapi ada cage lain (customer+SKU
-     * sama) dengan expiry lebih dekat -- harus tampil peringatan kuning
-     * di baris pick itu, admin boleh lanjut apa adanya atau ganti lewat
-     * action Override Cage yang sudah ada.
-     */
-    public function test_warning_shown_when_another_cage_has_a_nearer_expiry_than_the_one_fifo_picked(): void
+    public function test_existing_pick_warns_when_a_nearer_expiry_arrives_and_regeneration_selects_it(): void
     {
-        // Cage bawaan setUp() (CG-TEST-1, tgl_masuk 5 hari lalu) yang akan
-        // dipilih FIFO -- expiry-nya JAUH.
         Cage::where('lot_no', 'LOT1')->update(['expiry_date' => now()->addDays(60)]);
+        Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])->call('generate');
 
-        // Cage lain masuk lebih BARU (jadi bukan giliran FIFO), tapi
-        // expiry-nya jauh lebih DEKAT -- ini yang harus memicu peringatan.
-        $this->makeCage(['cage_id' => 'CG-NEAR-EXPIRY', 'tgl_masuk' => now()->subDay(), 'expiry_date' => now()->addDays(3)]);
+        $nearest = $this->makeCage(['cage_id' => 'CG-NEAR-EXPIRY', 'tgl_masuk' => now()->subDay(), 'expiry_date' => now()->addDays(3)]);
 
         Livewire::test(PickList::class, ['outboundOrderId' => $this->order->id])
+            ->assertSee('CG-NEAR-EXPIRY expiry lebih dekat')
             ->call('generate')
-            ->assertSee('CG-NEAR-EXPIRY expiry lebih dekat');
+            ->assertDontSee('CG-NEAR-EXPIRY expiry lebih dekat');
+        $this->assertSame($nearest->id, $this->order->picks()->sole()->cage_id);
     }
 
     public function test_no_warning_when_fifo_already_picked_the_nearest_expiry_cage(): void

@@ -17,13 +17,13 @@ class FifoGroupingService
         return $product->fifo_mode ?? $customer->fifo_mode ?? FifoMode::ARRIVAL_WINDOW;
     }
 
-    /** @return array{mode: FifoMode, key: string, label: string, order: string} */
+    /** @return array{mode: FifoMode, key: string, label: string, group_order: string, order: string} */
     public function metadata(Cage $cage, ?FifoMode $mode = null): array
     {
         return $this->metadataFor(collect([$cage]), $mode)[$cage->id];
     }
 
-    /** Resolve each customer/SKU once, independent of expiry, reservations and stock balance. */
+    /** Resolve the configured groups once per customer/SKU, then rank by expiry for picking. */
     public function metadataFor(Collection $cages, ?FifoMode $mode = null): array
     {
         $windows = [];
@@ -38,6 +38,12 @@ class FifoGroupingService
             } else {
                 $metadata[$cage->id] = $this->fixedMetadata($cage, $effectiveMode);
             }
+
+            // Manual overrides also check the original group so an earlier expiry
+            // cannot bypass the Supervisor permission for a newer FIFO group.
+            $expiry = $cage->expiry_date;
+            $metadata[$cage->id]['group_order'] = $metadata[$cage->id]['order'];
+            $metadata[$cage->id]['order'] = ($expiry ? '0:'.$expiry->toDateString() : '1').':'.$metadata[$cage->id]['order'];
         }
 
         return $metadata;
