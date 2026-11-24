@@ -423,8 +423,6 @@ export function init(root) {
     });
     let scanInput = $('barcode'), scanComplete = () => handlers.scan?.();
     const scanningOrder = () => scanInput.id === 'barcode' && captureTask?.weighed;
-    // A delivery note can fill the camera frame while its QR occupies only a small corner.
-    const createReader = () => new BrowserMultiFormatReader(scanningOrder() ? new Map([[DecodeHintType.TRY_HARDER, true]]) : undefined);
     const openScanner = async (input = $('barcode'), complete = () => handlers.scan?.()) => {
         scanInput = input; scanComplete = complete;
         stopCamera();
@@ -434,7 +432,7 @@ export function init(root) {
         $('pda-camera-heading').textContent = $('pda-camera-title').textContent;
         $('pda-camera-status').hidden = true;
         $('pda-camera-close').focus();
-        reader = createReader();
+        reader = new BrowserMultiFormatReader();
         try {
             await reader.decodeFromVideoDevice(undefined, $('pda-video'), result => {
                 if (!result || generation !== cameraGeneration) return;
@@ -485,7 +483,10 @@ export function init(root) {
     $('pda-gallery').onchange = async event => {
         const file = event.target.files?.[0];
         if (!file) return;
-        const url = URL.createObjectURL(file), decoder = createReader();
+        const url = URL.createObjectURL(file);
+        // Search the whole A4 photo. The live camera uses the reader's normal frame retries.
+        const hints = scanningOrder() ? new Map([[DecodeHintType.TRY_HARDER, true]]) : undefined;
+        const decoder = new BrowserMultiFormatReader(hints);
         try { const result = await decoder.decodeFromImageUrl(url); scanInput.value = result.getText(); scanComplete(); }
         catch { notify(scanningOrder() ? 'QR surat jalan tidak terbaca. Coba foto lebih dekat atau ketik nomor order.' : 'QR / barcode tidak terbaca. Gunakan gambar lebih jelas atau ketik kode cage.'); }
         finally { decoder.reset(); URL.revokeObjectURL(url); event.target.value = ''; }
