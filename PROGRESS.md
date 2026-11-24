@@ -7,6 +7,7 @@
 
 ## Poin 1 — Tinggi tumpukan maksimal, 24 November 2026
 
+- Tab Operasional memakai form sebaris dan jarak form standar. Garis hanya muncul di antara baris. Chrome lulus pada 1440, 390, dan 320 px, termasuk membuka editor kamar dan menyimpan tinggi tumpukan di QA. [Laporan UI dan screenshot](reports/2026-11-24-tinggi-tumpukan/laporan.md#tampilan-pengaturan-operasional)
 - Supervisor dapat mengatur batas per petak lantai di Pengaturan → Operasional. Sebanyak 124 petak berkapasitas 3 dan 81 petak berkapasitas 10 kini mengikuti nilai awal 8.
 - Setelah deploy, PostgreSQL mengonfirmasi 205/205 petak berkapasitas 8. Chrome pada data QA memverifikasi perubahan 8 → 6 → 8. Seluruh 102 tes integrasi alur lantai dan lajur lulus. [Laporan dan screenshot](reports/2026-11-24-tinggi-tumpukan/laporan.md)
 

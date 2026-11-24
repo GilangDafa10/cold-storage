@@ -1,0 +1,46 @@
+{
+  "lingkungan": "Chrome lokal pada salinan SQLite QA terpisah",
+  "ukuran": [
+    {
+      "lebar": 1440,
+      "tinggi": 1000,
+      "garisBawah": "0px",
+      "garisFooter": "0px",
+      "lebarKontrol": 207,
+      "celahAntarkolomDesktop": "16px",
+      "jarakSebelumInputPonsel": null,
+      "paddingBaris": "14px / 14px",
+      "aturanKamar": "Empat field dapat dibuka",
+      "overflow": false
+    },
+    {
+      "lebar": 390,
+      "tinggi": 900,
+      "garisBawah": "0px",
+      "garisFooter": "0px",
+      "lebarKontrol": 207,
+      "celahAntarkolomDesktop": null,
+      "jarakSebelumInputPonsel": "6px",
+      "paddingBaris": "12px / 12px",
+      "aturanKamar": "Empat field dapat dibuka",
+      "overflow": false
+    },
+    {
+      "lebar": 320,
+      "tinggi": 800,
+      "garisBawah": "0px",
+      "garisFooter": "0px",
+      "lebarKontrol": 207,
+      "celahAntarkolomDesktop": null,
+      "jarakSebelumInputPonsel": "6px",
+      "paddingBaris": "12px / 12px",
+      "aturanKamar": "Empat field dapat dibuka",
+      "overflow": false
+    }
+  ],
+  "simpan": [
+    7,
+    8
+  ],
+  "errorBrowser": []
+}

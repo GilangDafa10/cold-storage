@@ -4,7 +4,23 @@
 
 Supervisor dapat mengubah **Tinggi tumpukan maksimal** di **Pengaturan → Operasional**. Petak lama dan baru mengikuti angka yang sama, termasuk petak yang dibuat lewat impor atau pembuatan massal. Pengaturan menolak batas yang lebih rendah daripada tinggi tumpukan yang ada ditambah antrean peletakannya. Posisi rak fisik tetap satu cage per posisi.
 
-## Hasil pengujian
+## Tampilan Pengaturan Operasional
+
+Konsep 1 memakai satu baris per aturan. Di desktop, input dan satuan sejajar dengan label. Di ponsel, kontrol berada di bawah keterangan. Garis pemisah hanya tampil di antara baris.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Jarak form | Padding baris 14 px di desktop dan 12 px di ponsel. Jarak antarkolom 16 px. Jarak ke kontrol di ponsel 6 px. |
+| Tampilan Chrome | Lulus pada lebar 1440, 390, dan 320 px. Garis bawah dan garis footer 0 px. Seluruh kontrol muat pada lebar layar. |
+| Interaksi | Editor aturan kamar membuka keempat field. Pada salinan data QA, Supervisor menyimpan 8 → 7 → 8 dan memeriksa nilai setelah memuat ulang. |
+| Regresi | 17 tes terkait Pengaturan lulus dengan 164 asersi. |
+| Produksi | Pengaturan dan Pindah Lokasi aktif bersama pada rilis `c8315d9`. Health, login, dan CSS admin merespons HTTP 200. CSS yang disajikan server cocok dengan aset rilis. |
+
+![Form operasional di desktop](operasional-desktop.png)
+
+[Screenshot ponsel](operasional-ponsel.png) · [Hasil uji tampilan](hasil-ui.json)
+
+## Hasil pengujian kapasitas petak
 
 | Pemeriksaan | Hasil |
 | --- | --- |
@@ -18,7 +34,7 @@ Supervisor dapat mengubah **Tinggi tumpukan maksimal** di **Pengaturan → Opera
 
 Pemeriksaan regresi awal berjalan saat kandidat masih berubah. Kasus yang saat itu gagal sudah lulus pada uji ulang versi akhir, termasuk tes server HTTP lokal dan hitungan okupansi. Ada 18 tes konkurensi khusus MySQL yang dilewati dalam suite SQLite. Untuk poin ini, pengujian konkurensi memakai PostgreSQL seperti server produksi.
 
-## Screenshot uji Chrome
+## Screenshot uji kapasitas awal
 
 **Pengaturan Supervisor dengan nilai awal 8**
 
