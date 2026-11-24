@@ -379,7 +379,8 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
             || ! Product::whereKey($productId)->where('customer_id', $customerId)->where('is_temporary', false)->exists()) {
             return 'Pilih SKU untuk melihat stok tersedia.';
         }
-        $quantity = app(FifoService::class)->availableQuantity((int) $customerId, (int) $productId, $unit);
+        $zoned = $this->currentOrder?->zoned_workflow ?? OutboundDispatchService::usesZonedWorkflowForNewOrder();
+        $quantity = app(FifoService::class)->availableQuantity((int) $customerId, (int) $productId, $unit, $zoned);
 
         return 'Stok siap dialokasikan: '.($quantity > 0 ? self::requestedQuantity($quantity, $unit) : '0 '.$unit).'.';
     }

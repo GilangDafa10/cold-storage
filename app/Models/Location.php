@@ -233,9 +233,18 @@ class Location extends Model
         return $data;
     }
 
-    public function scopeAccessibleFromAisle($query): void
+    public function scopeAccessibleFromAisle($query, ?Cage $placing = null): void
     {
-        app(FloorLaneService::class)->accessibleQuery($query);
+        $lanes = app(FloorLaneService::class);
+        $lanes->accessibleQuery($query);
+        if ($placing) {
+            $lanes->offlineFrontClearQuery($query, $placing);
+        }
+    }
+
+    public function scopeRearFirstFor(Builder $query, Cage $cage): void
+    {
+        app(FloorLaneService::class)->rearFirstQuery($query, $cage);
     }
 
     /** Barcode label lama tetap valid setelah kamar A/B/C dinomori 1/2/3. */
@@ -330,11 +339,18 @@ class Location extends Model
     public function scopeHasRoom($query, ?int $exceptCageId = null): void
     {
         $query->whereDoesntHave('pendingInboundCages', fn ($q) => $q->whereNotNull('putaway_device_id')->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId)));
+        $query->withSpareCapacity($exceptCageId);
+    }
+
+    public function scopeWithSpareCapacity(Builder $query, ?int $exceptCageId = null, ?int $leavingCageId = null): void
+    {
         $pending = "(select count(*) from cages where cages.planned_location_id = locations.id and (cages.status = 'PENDING' or cages.return_pending_at is not null or cages.in_transit_at is not null)".($exceptCageId ? ' and cages.id <> ?' : '').')';
-        $height = "(select ".self::STACK_HEIGHT_SQL." from cages where cages.location_id = locations.id and cages.status IN ('STORED', 'PARTIAL'))";
-        $query->where(function ($q) use ($height, $pending, $exceptCageId) {
+        $height = '(select '.self::STACK_HEIGHT_SQL." from cages where cages.location_id = locations.id and cages.status IN ('STORED', 'PARTIAL')"
+            .($leavingCageId ? ' and cages.id <> ?' : '').')';
+        $bindings = array_values(array_filter([$leavingCageId, $exceptCageId]));
+        $query->where(function ($q) use ($height, $pending, $bindings) {
             $q->whereNull('locations.kapasitas')
-                ->orWhereRaw($height.' + '.$pending.' < locations.kapasitas', $exceptCageId ? [$exceptCageId] : []);
+                ->orWhereRaw($height.' + '.$pending.' < locations.kapasitas', $bindings);
         });
     }
 

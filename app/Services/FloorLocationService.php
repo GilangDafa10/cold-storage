@@ -31,10 +31,11 @@ class FloorLocationService
         $laneLabels = $cage ? $lanes->conflictLabels(array_diff($ids, $compatible->keys()->all()), $cage) : collect();
         $frontClear = $cage ? $lanes->offlineFrontClearQuery($query(), $cage)->pluck('id')->flip() : null;
         $backClear = $cage ? $lanes->pendingBackClearQuery($query(), $cage)->pluck('id')->flip() : null;
+        $rearFirst = $cage ? $lanes->rearFirstQuery($query(), $cage)->pluck('id')->flip() : null;
         $zones = app(StorageZoneService::class);
         $zoneAllowed = $cage ? $zones->compatibleQuery($query(), $cage, $zones->rules(true))->pluck('id')->flip() : null;
 
-        return $locations->mapWithKeys(function (Location $location) use ($cage, $accessible, $claims, $laneLabels, $frontClear, $backClear, $zoneAllowed): array {
+        return $locations->mapWithKeys(function (Location $location) use ($cage, $accessible, $claims, $laneLabels, $frontClear, $backClear, $rearFirst, $zoneAllowed): array {
             [$state, $reason, $label] = match (true) {
                 $cage && $location->id === $cage->location_id => ['source', 'Lokasi asal cage.', null],
                 $location->status === 'blocked' => ['blocked', 'Lokasi diblokir.', null],
@@ -45,6 +46,7 @@ class FloorLocationService
                 $laneLabels->has($location->id) => ['unavailable', 'Lajur harus berisi satu customer dan satu SKU dengan selisih tanggal masuk maksimal 7 hari, termasuk antrean peletakan.', $laneLabels[$location->id]],
                 $backClear && ! $backClear->has($location->id) => ['unavailable', 'Selesaikan peletakan petak belakang terlebih dahulu.', 'Petak belakang menunggu peletakan'],
                 $zoneAllowed && ! $zoneAllowed->has($location->id) => ['unavailable', 'Kamar ini tidak sesuai zona penyimpanan barang.', 'Zona penyimpanan berbeda'],
+                $rearFirst && ! $rearFirst->has($location->id) => ['unavailable', 'Isi petak belakang terlebih dahulu.', 'Isi petak belakang dulu'],
                 default => ['available', null, null],
             };
             if ($state === 'available' && $cage) {

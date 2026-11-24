@@ -791,7 +791,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $this->updatedData();
     }
 
-    /** A restored draft or open form can outlive the lane's seven-day window. */
+    /** A saved destination may no longer match the lane contents or the filling order. */
     private function rerouteIncompatibleLane(): bool
     {
         if (empty($this->data['planned_location_id']) || empty($this->data['customer_id']) || empty($this->data['product_id'])) {
@@ -804,10 +804,14 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         $cage = $this->destinationPreview();
         $lanes = app(FloorLaneService::class);
         if ($lanes->acceptsLaneContents($previous, $cage)) {
-            return false;
+            if (Location::whereKey($previous->id)->rearFirstFor($cage)->exists()) {
+                return false;
+            }
+            $reason = 'Isi petak belakang terlebih dahulu';
+        } else {
+            $reason = $lanes->conflictLabels([$previous->id], $cage)->get($previous->id);
         }
 
-        $reason = $lanes->conflictLabels([$previous->id], $cage)->get($previous->id);
         $this->suggestDestination();
         $next = $this->labelPreview['location'];
         $message = $next ? "Periksa tujuan baru {$next} sebelum menyimpan." : 'Belum ada lajur yang tersedia untuk kiriman ini.';
@@ -860,11 +864,18 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             ? Location::whereKey($this->correctionCage?->location_id ?? $this->correctionCage?->planned_location_id)
             : Location::forReceiving()->whereNotNull('kolom')->when(filled($this->data['customer_id'] ?? null), fn ($q) => $q->forCustomer((int) $this->data['customer_id']));
 
-        $eligible = ! $this->correctionCageId && filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null)
-            ? app(FloorLaneService::class)->compatibleQuery(clone $query, $this->destinationPreview())->pluck('id')->flip()
+        $preview = ! $this->correctionCageId && filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null)
+            ? $this->destinationPreview()
             : null;
+        $eligible = $preview ? app(FloorLaneService::class)->compatibleQuery(clone $query, $preview)->pluck('id')->flip() : null;
+        $rearFirst = $preview ? (clone $query)->rearFirstFor($preview)->pluck('id')->flip() : null;
+        $reachable = $preview ? (clone $query)->accessibleFromAisle($preview)->pluck('id')->flip() : null;
 
-        return $query->withCount(['occupyingCages', 'pendingInboundCages'])->withMax('occupyingCages', 'stack_position')->naturalOrder()->get()->map(fn ($location) => [
+        $locations = $query->withCount(['occupyingCages', 'pendingInboundCages'])->withMax('occupyingCages', 'stack_position')
+            ->withExists(['pendingInboundCages as has_offline_putaway' => fn ($pending) => $pending->whereNotNull('putaway_device_id')])
+            ->naturalOrder()->get();
+
+        return $locations->map(fn ($location) => [
             'id' => $location->id, 'code' => $location->kode, 'room' => $location->chamber,
             'row' => (string) $location->baris, 'column' => (int) $location->kolom,
             'format' => $location->usesBlockLayout() || $location->isRackSlot() ? 'new' : 'legacy',
@@ -878,7 +889,10 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'tone' => match (true) {
                 $location->status === 'blocked' => 'blocked',
                 $location->isFull($location->committedStackHeight()) => 'full',
+                $location->has_offline_putaway => 'offline-claim',
                 $eligible !== null && ! $eligible->has($location->id) => 'incompatible',
+                $reachable !== null && ! $reachable->has($location->id) => 'access-blocked',
+                $rearFirst !== null && ! $rearFirst->has($location->id) => 'rear-first',
                 $location->occupying_cages_count + $location->pending_inbound_cages_count > 0 => 'occupied',
                 default => 'empty',
             },

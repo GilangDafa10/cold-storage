@@ -64,7 +64,13 @@ class StockEligibilityService
         $cage->loadMissing('location');
         if ($cage->location?->kolom !== null) {
             $access = app(StackAccessibilityService::class);
-            if (! $access->isAccessible($cage, $access->buildStacks(collect([$cage])))) {
+            $stacks = $access->buildStacks(collect([$cage]));
+            if (! $access->isAccessible($cage, $stacks)) {
+                $blocker = $access->blocker($cage, $stacks);
+                if ($blocker && $blocker->location_id !== $cage->location_id) {
+                    return "Cage terhalang petak depan {$blocker->location->kode}. Kosongkan petak depan pada lajur ini terlebih dahulu.";
+                }
+
                 return 'Cage terhalang tumpukan atau petak depan. Kosongkan jalur dan pindahkan cage penghalang melalui Pindah Lokasi.';
             }
         }

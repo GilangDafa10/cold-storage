@@ -92,6 +92,7 @@ class ZonedForkliftService
         $lanes = app(FloorLaneService::class);
         $lanes->offlineFrontClearQuery($query, $blocker);
         $lanes->pendingBackClearQuery($query, $blocker);
+        $lanes->rearFirstQuery($query, $blocker);
 
         // Keep the source lane open and avoid suggesting dependent spots in the same lane.
         return $query->naturalOrder()->get()->reject(fn (Location $candidate) => $usedLocations->contains(

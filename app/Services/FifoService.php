@@ -52,16 +52,16 @@ class FifoService
         return $this->buildPickPlan($customerId, $productId, unit: $unit);
     }
 
-    public function availableQuantity(int $customerId, int $productId, string $unit): float
+    public function availableQuantity(int $customerId, int $productId, string $unit, bool $zoned = false): float
     {
         $weight = in_array($unit, ['kg', 'ton'], true);
-        $plan = $this->buildPickPlan($customerId, $productId, unit: $weight ? 'kg' : 'dus', includeCartons: $weight);
+        $plan = $this->buildPickPlan($customerId, $productId, unit: $weight ? 'kg' : 'dus', includeCartons: $weight, allowBlocked: $zoned);
         $quantity = (float) $plan['cages']->sum('plan_available');
 
         return round($unit === 'ton' ? $quantity / 1000 : $quantity, 2);
     }
 
-    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null, string $unit = 'dus', bool $includeCartons = false, bool $allowBlocked = false, array $requiredCages = []): array
+    protected function buildPickPlan(int $customerId, int $productId, bool $lock = false, ?string $onDate = null, string $unit = 'dus', bool $includeCartons = false, bool $allowBlocked = false, ?int $orderId = null, array $requiredCages = []): array
     {
         if (! in_array($unit, ['dus', 'kg'], true)) {
             throw new \InvalidArgumentException('Satuan alokasi tidak valid.');
@@ -149,9 +149,21 @@ class FifoService
         $stacks = $accessibility->buildStacks($candidates);
         $overdue = $accessibility->overdueBurials($stacks, $onDate, Setting::maxBuriedDays());
         $requiredCages += $overdue;
-        // A planned front pick is not an empty entrance: rear cells remain blocked
-        // until their front cages have physically left, including within one order.
-        $sideAccessibleIds = $candidates->filter(fn (Cage $cage) => $accessibility->isSideAccessible($cage, $stacks))->keyBy('id');
+        // Keep the physical snapshot for the order's explanation and legacy picks.
+        // Zoned tasks can reserve the rear after this same order clears the front.
+        $initiallyAccessible = $candidates->filter(fn (Cage $cage) => $accessibility->isSideAccessible($cage, $stacks))->keyBy('id');
+        $ownReservations = [];
+        if ($allowBlocked && $orderId) {
+            $ownReservations = Pick::where('outbound_id', $orderId)->whereNull('picked_at')
+                ->get(['cage_id', 'dus_rencana', 'net_kg_rencana'])->groupBy('cage_id')
+                ->map(fn ($picks) => round($picks->sum(fn (Pick $pick) => $pick->dus_rencana ?? $pick->net_kg_rencana), 2))->all();
+            if ($ownReservations) {
+                foreach ($stacks as $locationId => $stack) {
+                    $stacks[$locationId] = array_values(array_filter($stack, fn (Cage $cage) => ! isset($ownReservations[$cage->id])
+                        || $ownReservations[$cage->id] < (float) ($cage->jumlah_dus_sisa ?? $cage->net_kg)));
+                }
+            }
+        }
         $ordered = collect();
         $reasons = [];
         $blocked = null;
@@ -165,14 +177,15 @@ class FifoService
 
             while ($remaining->isNotEmpty()) {
                 $needsUnstack = false;
-                $accessible = $remaining->filter(fn (Cage $cage) => $sideAccessibleIds->has($cage->id) && $accessibility->isAccessible($cage, $stacks));
+                $accessible = $remaining->filter(fn (Cage $cage) => ($allowBlocked || $initiallyAccessible->has($cage->id)) && $accessibility->isAccessible($cage, $stacks));
 
                 if ($accessible->isEmpty()) {
                     if (! $allowBlocked && ! isset($requiredCages[$remaining->first()->id])) {
                         break;
                     }
                     // Vertical unstacking does not make a blocked aisle or offline claim accessible.
-                    $accessible = $remaining->filter(fn (Cage $cage) => $sideAccessibleIds->has($cage->id)
+                    $accessible = $remaining->filter(fn (Cage $cage) => ($allowBlocked || $initiallyAccessible->has($cage->id))
+                        && $accessibility->isSideAccessible($cage, $stacks)
                         && $cage->location_id && $cage->location?->status !== 'blocked'
                         && ! $cage->location?->hasOfflinePutaway()
                         && ! $accessibility->isTop($cage, $stacks));
@@ -192,9 +205,14 @@ class FifoService
                     default => $accessibility->selectionReason($next, ($removedAtLocation[$next->location_id] ?? 0) > 0),
                 };
 
+                if (! $initiallyAccessible->has($next->id)) {
+                    $reasons[$next->id] .= ' Ambil setelah petak depan pada lajur ini kosong.';
+                }
+
                 // Alokasi hanya stok bebas. Bagian yang dijanjikan ke pick
                 // lain masih berada di cage dan tetap menghalangi bawahnya.
-                if ((float) ($unit === 'kg' ? $next->allocated_kg : $next->allocated_dus) === 0.0 && $accessibility->isTop($next, $stacks)) {
+                $allocated = $next->jumlah_dus_sisa === null ? $next->allocated_kg : $next->allocated_dus;
+                if ((float) $allocated <= ($ownReservations[$next->id] ?? 0) && $accessibility->isTop($next, $stacks)) {
                     $accessibility->removeTop($next, $stacks);
                     $removedAtLocation[$next->location_id] = ($removedAtLocation[$next->location_id] ?? 0) + 1;
                 }
@@ -389,7 +407,7 @@ class FifoService
         $remaining = max(0, $targetDus - $alreadyPicked);
         $allocated = $alreadyPicked;
 
-        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $product->id, lock: true, onDate: $onDate, allowBlocked: (bool) $line->outboundOrder->zoned_workflow, requiredCages: $requiredCages);
+        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $product->id, lock: true, onDate: $onDate, allowBlocked: (bool) $line->outboundOrder->zoned_workflow, orderId: $line->outbound_id, requiredCages: $requiredCages);
 
         foreach ($plan['cages'] as $cage) {
             if ($remaining <= 0) {
@@ -438,7 +456,7 @@ class FifoService
         $alreadyPicked = round((float) $line->picks()->whereNotNull('picked_at')->lockForUpdate()->get()->sum('net_kg_keluar'), 2);
         $remaining = round(max(0, $target - $alreadyPicked), 2);
         $allocated = $alreadyPicked;
-        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $line->product_id, lock: true, onDate: $onDate, unit: 'kg', includeCartons: $includeCartons, allowBlocked: (bool) $line->outboundOrder->zoned_workflow, requiredCages: $requiredCages);
+        $plan = $this->buildPickPlan($line->outboundOrder->customer_id, $line->product_id, lock: true, onDate: $onDate, unit: 'kg', includeCartons: $includeCartons, allowBlocked: (bool) $line->outboundOrder->zoned_workflow, orderId: $line->outbound_id, requiredCages: $requiredCages);
         foreach ($plan['cages'] as $cage) {
             if ($remaining <= 0) {
                 break;
