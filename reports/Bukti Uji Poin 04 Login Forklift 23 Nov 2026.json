@@ -1,0 +1,43 @@
+{
+  "poin": 4,
+  "tanggal": "2026-11-23",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "pemeriksaan_lulus": 140,
+  "pemeriksaan_total": 140,
+  "backend": {
+    "lulus": 67,
+    "asersi": 530,
+    "suite": [
+      "PdaDeviceBindingTest",
+      "PdaSessionTest",
+      "PdaIdleLockTest",
+      "RolePortalTest"
+    ]
+  },
+  "javascript": {
+    "pda-ui": 28,
+    "session-ui": 38
+  },
+  "chrome_dua_profil": {
+    "chrome": "Chrome/153.0.8010.36",
+    "sqlite_terisolasi": true,
+    "checks": {
+      "sesi_kedaluwarsa_ditolak": true,
+      "perangkat_asal_dibaca_dari_indexeddb": true,
+      "perangkat_lain_ditolak_saat_kunci_aktif": true,
+      "perangkat_asal_bisa_login_ulang_dengan_pin": true,
+      "logout_bersih_melepas_ikatan": true,
+      "perangkat_lain_bisa_login_setelah_ikatan_lepas": true
+    }
+  },
+  "halaman_aktif_baca_saja": {
+    "login_http_200": true,
+    "form_passes_indexeddb_identity": true,
+    "login_asset": "assets/role-login-YE54j66A.js",
+    "login_asset_sha256": "a982d63d0c2158bc1e5b0e5178dd581c1957d2edf766fb7493f1861d9b211990",
+    "session_driver": "database",
+    "pda_cookie_minutes": 960
+  },
+  "deploy_diperlukan": false
+}

@@ -1,0 +1,73 @@
+{
+  "poin": 58,
+  "cakupan": "Tampilan Ambil dari Kamar sesuai mockup yang disetujui.",
+  "tanggal_wib": "2026-11-24",
+  "hasil_uji_ui": {
+    "persentase": 100,
+    "lulus": 5,
+    "total": 5,
+    "chrome": [
+      {
+        "skenario": "Tata letak PDA",
+        "lebar": [
+          {
+            "viewport": 320,
+            "screen": 320,
+            "scanBottom": 568.78125,
+            "navTop": 750
+          },
+          {
+            "viewport": 390,
+            "screen": 390,
+            "scanBottom": 576.78125,
+            "navTop": 749.71875
+          }
+        ]
+      },
+      {
+        "skenario": "Kode salah ditolak tanpa meninggalkan tugas"
+      },
+      {
+        "skenario": "Scan keyboard dan konfirmasi transaksi lama",
+        "order": "CS-OUT-0128",
+        "status_http": 200
+      },
+      {
+        "skenario": "Scan cage utuh gagal kirim, tersimpan, lalu sinkron sekali",
+        "order": "OUT-261124-0001"
+      },
+      {
+        "skenario": "Tampilan Muat & Keluar masih memakai kontrol Dock"
+      }
+    ],
+    "rangkaian_javascript_lulus": 5
+  },
+  "tangkapan_layar": [
+    "Bukti UI Poin 58 Ambil dari Kamar 24 Nov 2026.png",
+    "Bukti UI Poin 58 Konfirmasi Transit 24 Nov 2026.png"
+  ],
+  "deploy": {
+    "sources": [
+      "resources/js/pda-workspace-ui.js",
+      "resources/js/pda-offline.js",
+      "resources/css/pda-workspace.css"
+    ],
+    "manifest_entries": [
+      "resources/js/pda-offline.js",
+      "resources/js/pda-putaway.js",
+      "resources/js/pda-workspace-ui.js"
+    ],
+    "asset_sha256": {
+      "assets/pda-putaway-DRt3AJ_C.js": "08efa46a139c51215f2431d78a5e5e7f3c582089e55666a94c34bdb11d549d97",
+      "assets/pda-offline-CswySNo_.js": "df4674bc86af95ed3787c8c83497357ee5fe29cc5820e32093e6bf53aa282448",
+      "assets/pda-workspace-ui-CDq-JJ4C.css": "c3a329f693511d1bb425678fbb0208f7f8179aea650b9be7e48332f3d322186f",
+      "assets/pda-workspace-ui-DzMiAfbM.js": "231cb5ecefb9bf886fab8335e77aa5f1cc3cd1d3806639da42c7ee2c6a5fab4e"
+    },
+    "health_and_login": {
+      "/up": 200,
+      "/cold-storage/login": 200
+    },
+    "worker_updated": true,
+    "unchanged_manifest_entries": 21
+  }
+}

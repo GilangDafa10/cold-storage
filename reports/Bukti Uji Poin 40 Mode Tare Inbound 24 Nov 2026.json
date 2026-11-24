@@ -1,0 +1,30 @@
+{
+  "poin": 40,
+  "tanggal": "2026-11-24",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "uji_sqlite_terisolasi": {
+    "lulus": 21,
+    "total": 21,
+    "asersi": 170,
+    "suite": {
+      "InboundManualTareWorkflowTest": 8,
+      "IndividualAssetTareTest": 11,
+      "Poin40TareModeProbeTest": 2
+    }
+  },
+  "skenario": {
+    "manual_default": "Setelah scan aset dengan tare individual 150,50 kg, kolom tare tetap kosong. Simpan ditolak hingga tare diisi.",
+    "otomatis_individual": "Supervisor menyimpan mode Ya. Scan mengisi 150,50 kg dari master individual, bukan nilai jenis 147 kg.",
+    "koreksi_tare_otomatis": "Mengosongkan tare memblokir simpan. Koreksi jadi 152 kg pada berat kotor 247 kg menghasilkan berat bersih 95 kg, satu movement, dan master tetap 150,50 kg.",
+    "otomatis_jenis_palet": "Aset tanpa tare individual memakai tare jenis 147 kg. Berat kotor 247 kg menghasilkan berat bersih 100 kg.",
+    "kembali_ke_manual": "Setelah mode Tidak disimpan kembali, penimbangan baru mulai dengan kolom tare kosong."
+  },
+  "server_aktif": {
+    "database": "pgsql",
+    "transaksi_baca_saja": true,
+    "nilai_tersimpan": false,
+    "mode_dipakai_form": "Tidak"
+  },
+  "kode_baru_atau_deploy": false
+}

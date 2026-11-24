@@ -1,0 +1,82 @@
+{
+  "poin": 44,
+  "tanggal": "2026-11-24",
+  "status": "⏳ Pemetaan aset fisik ditunda",
+  "uji_teknis": {
+    "hasil": "100%",
+    "lulus": 4,
+    "total": 4,
+    "asersi": 25,
+    "kasus": [
+      "test_batch_preparation_is_idempotent_and_leaves_existing_assets_alone",
+      "test_sequences_are_shared_by_asset_kind_and_untagged_pallet_uses_the_same_p_sequence",
+      "test_pallet_type_form_accepts_repeated_c_prefixes_and_rejects_other_letters",
+      "test_scanning_cage_asset_kode_shows_pallet_type_and_tare"
+    ]
+  },
+  "server_aktif": {
+    "database": "pgsql",
+    "transaksi_baca_saja": true,
+    "batch": [
+      {
+        "kode": "CG-B1",
+        "nama": "Cage besi batch 1",
+        "tare_acuan_kg": "147.00",
+        "awalan": "C",
+        "tare_sementara": false,
+        "aset": [
+          {
+            "kode": "C00002",
+            "tare_individual_kg": null,
+            "tare_acuan_efektif_kg": 147
+          },
+          {
+            "kode": "C00003",
+            "tare_individual_kg": "147.00",
+            "tare_acuan_efektif_kg": 147
+          },
+          {
+            "kode": "C00004",
+            "tare_individual_kg": "149.00",
+            "tare_acuan_efektif_kg": 149
+          }
+        ]
+      },
+      {
+        "kode": "CG-B2",
+        "nama": "Cage besi batch 2 (sementara)",
+        "tare_acuan_kg": "161.00",
+        "awalan": "C",
+        "tare_sementara": true,
+        "aset": [
+          {
+            "kode": "C00005",
+            "tare_individual_kg": null,
+            "tare_acuan_efektif_kg": 161
+          },
+          {
+            "kode": "C00006",
+            "tare_individual_kg": "161.00",
+            "tare_acuan_efektif_kg": 161
+          },
+          {
+            "kode": "C00007",
+            "tare_individual_kg": "163.00",
+            "tare_acuan_efektif_kg": 163
+          }
+        ]
+      }
+    ],
+    "kode_cg_std_masih_terdaftar": false
+  },
+  "rujukan_aset_uji": {
+    "file": "reports/Referensi Skenario WMS 23 Nov 2026.csv",
+    "skenario": "IN-TARE-CAGE"
+  },
+  "master_kent": {
+    "file": "docs/revisions/18 Nov 26/Master_Data_WMS_Kent.xlsx",
+    "hasil": "Jenis_Palet masih mencantumkan contoh CG-STD. Cage_Asset belum memuat pemetaan batch aset fisik."
+  },
+  "pemetaan_fisik": "Ditunda sesuai arahan pemilik. Untuk melanjutkan, diperlukan daftar kode fisik dan batch tiap cage dari Kent.",
+  "perubahan_kode_atau_data_aktif": false
+}

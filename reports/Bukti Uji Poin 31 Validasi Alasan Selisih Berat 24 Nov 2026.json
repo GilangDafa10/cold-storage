@@ -1,0 +1,68 @@
+{
+  "poin": 31,
+  "tanggal": "2026-11-24",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "lingkungan": "Livewire dan layanan Inbound pada SQLite terisolasi",
+  "uji": {
+    "suite": "InboundWeightCheckTest",
+    "lulus": 9,
+    "total": 9,
+    "asersi": 91,
+    "hasil": [
+      {
+        "tes": "test_normal_weight_is_saved_without_reason_and_actual_weight_is_unchanged",
+        "asersi": 3,
+        "lulus": true
+      },
+      {
+        "tes": "test_deviation_is_rejected_before_stock_or_cage_is_written",
+        "asersi": 4,
+        "lulus": true
+      },
+      {
+        "tes": "test_explained_deviation_preserves_measurement_and_audits_reference_tolerance_and_actor",
+        "asersi": 8,
+        "lulus": true
+      },
+      {
+        "tes": "test_tolerance_bounds_and_setting_are_used_without_rounding_the_ratio_early",
+        "asersi": 7,
+        "lulus": true
+      },
+      {
+        "tes": "test_weight_only_missing_reference_and_temporary_sku_do_not_block_intake",
+        "asersi": 5,
+        "lulus": true
+      },
+      {
+        "tes": "test_intake_screen_shows_ratio_and_requires_reason_without_losing_form_values",
+        "asersi": 13,
+        "lulus": true
+      },
+      {
+        "tes": "test_reason_error_clears_after_a_valid_reason_without_saving_stock",
+        "asersi": 23,
+        "lulus": true
+      },
+      {
+        "tes": "test_correcting_weight_or_cartons_clears_only_the_obsolete_reason_error",
+        "asersi": 27,
+        "lulus": true
+      },
+      {
+        "tes": "test_server_uses_changed_reference_instead_of_a_stale_form_preview",
+        "asersi": 1,
+        "lulus": true
+      }
+    ]
+  },
+  "skenario_utama": [
+    "Koreksi alasan yang valid membersihkan pesan. Alasan kosong, terlalu pendek, atau terlalu panjang masih ditolak saat selisih membutuhkan alasan.",
+    "Koreksi berat kotor atau jumlah dus hingga kembali dalam toleransi menghapus pesan alasan dan tetap menampilkan kesalahan kolom lain.",
+    "Perbaikan isian tidak menyimpan cage sebelum tombol Simpan ditekan."
+  ],
+  "perubahan_kode": false,
+  "deploy": false,
+  "perubahan_database_aktif": false
+}

@@ -1,0 +1,61 @@
+{
+  "poin": 1,
+  "tanggal": "2026-11-23",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "pemeriksaan_lulus": 40,
+  "pemeriksaan_total": 40,
+  "antrean_aktif_postgresql": {
+    "admin_total": 11,
+    "pda_total": 11,
+    "inbound_pending": 9,
+    "pda_access": true,
+    "same_ids_and_order": true,
+    "read_only": true
+  },
+  "alur_uji_sqlite_dan_chrome": {
+    "sebelum": {
+      "status_before": "PENDING",
+      "admin_queue": 1,
+      "pda_queue": 1,
+      "cage": "P00041",
+      "location": "5-A37",
+      "inbound_stock_movements": 1
+    },
+    "aksi_browser": {
+      "pass": true,
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.0.0 Safari/537.36",
+      "clicks": 1,
+      "sync_calls": 1,
+      "claims": 1,
+      "empty_scan": true
+    },
+    "sesudah": {
+      "status_after": "STORED",
+      "admin_queue": 0,
+      "pda_queue": 0,
+      "cage": "P00041",
+      "location": "5-A37",
+      "level": 1,
+      "confirmed_receipts": 1,
+      "retry_same_receipt": true,
+      "stock_kg": 260,
+      "cartons": 26
+    }
+  },
+  "regresi_backend": {
+    "sumber": "tests/Feature/PdaPutawayOfflineTest.php",
+    "lulus": 20,
+    "asersi": 162
+  },
+  "regresi_antarmuka": {
+    "sumber": "tests/js/pda-putaway-ui.test.mjs",
+    "lulus": 18
+  },
+  "aset_aktif_sha256": {
+    "assets/pda-putaway-D76h5c5m.js": "d0734ed327dc4d9bf4b1b4533472a021e83e30407005fdcf09923d5de1f2a586",
+    "assets/pda-offline-CKZTOdjC.js": "078fbf12cbc6c21ecf43e4224b0596738328b1a93e87a40a02ea538358a130fd",
+    "assets/location-code-CPFqp6vz.js": "aab0373b3a2c7d455ad0c52d312269f2d1c49268d5fdcd92e8ce578488674d9f"
+  },
+  "deploy_diperlukan": false
+}

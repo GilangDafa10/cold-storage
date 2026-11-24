@@ -1,0 +1,170 @@
+{
+  "poin": 34,
+  "tanggal": "2026-11-24",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "lulus": 79,
+  "total": 79,
+  "uji_postgresql_terisolasi": {
+    "skenario": {
+      "dua_pda_siapkan_sisa_satu_slot": {
+        "dua_koneksi_overlap": true,
+        "jenis_tunggu": [
+          "transactionid",
+          "transactionid"
+        ],
+        "respons": [
+          {
+            "status": "accepted",
+            "location": "5-A01",
+            "cage": "C00002"
+          },
+          {
+            "status": "rejected",
+            "reason": "Tujuan belum tersedia. Pilih atau koreksi lokasi melalui peletakan online.",
+            "cage": "C00003"
+          }
+        ],
+        "sinkron_dan_retry": true,
+        "kapasitas": 2,
+        "terisi_awal": 1,
+        "terisi_akhir": 2,
+        "petak": "5-A01"
+      },
+      "dua_pda_siapkan_satu_slot_beda_pelanggan": {
+        "dua_koneksi_overlap": true,
+        "jenis_tunggu": [
+          "tuple",
+          "transactionid"
+        ],
+        "respons": [
+          {
+            "status": "rejected",
+            "reason": "Tujuan belum tersedia. Pilih atau koreksi lokasi melalui peletakan online.",
+            "cage": "C00004"
+          },
+          {
+            "status": "accepted",
+            "location": "5-A03",
+            "cage": "C00005"
+          }
+        ],
+        "sinkron_dan_retry": true,
+        "kapasitas": 1,
+        "terisi_awal": 0,
+        "terisi_akhir": 1,
+        "petak": "5-A03"
+      },
+      "dua_konfirmasi_sisa_satu_slot": {
+        "dua_koneksi_overlap": true,
+        "jenis_tunggu": [
+          "transactionid",
+          "transactionid"
+        ],
+        "respons": [
+          {
+            "status": "accepted",
+            "location": "5-A05",
+            "level": 2,
+            "cage": "C00007"
+          },
+          {
+            "status": "rejected",
+            "reason": "location-full",
+            "cage": "C00008"
+          }
+        ],
+        "kapasitas": 2,
+        "terisi_awal": 1,
+        "terisi_akhir": 2,
+        "petak": "5-A05"
+      },
+      "dua_konfirmasi_sku_berbeda_masih_ada_slot": {
+        "dua_koneksi_overlap": true,
+        "jenis_tunggu": [
+          "transactionid",
+          "transactionid"
+        ],
+        "respons": [
+          {
+            "status": "accepted",
+            "location": "5-A07",
+            "level": 1,
+            "cage": "C00009"
+          },
+          {
+            "status": "rejected",
+            "reason": "Satu lajur hanya boleh untuk satu customer dan satu SKU, termasuk antrean peletakan. Pilih lajur lain.",
+            "cage": "C00010"
+          }
+        ],
+        "kapasitas": 3,
+        "terisi_awal": 0,
+        "terisi_akhir": 1,
+        "petak": "5-A07"
+      },
+      "dua_konfirmasi_pelanggan_berbeda_masih_ada_slot": {
+        "dua_koneksi_overlap": true,
+        "jenis_tunggu": [
+          "transactionid",
+          "tuple"
+        ],
+        "respons": [
+          {
+            "status": "accepted",
+            "location": "5-A09",
+            "level": 1,
+            "cage": "C00011"
+          },
+          {
+            "status": "rejected",
+            "reason": "Satu lajur hanya boleh untuk satu customer dan satu SKU, termasuk antrean peletakan. Pilih lajur lain.",
+            "cage": "C00012"
+          }
+        ],
+        "kapasitas": 3,
+        "terisi_awal": 0,
+        "terisi_akhir": 1,
+        "petak": "5-A09"
+      }
+    },
+    "sinkron_ulang_tanpa_duplikasi": 2,
+    "peletakan_per_skenario": 1,
+    "pergerakan_stok_tambahan": 0,
+    "cluster_qa_dihentikan": true
+  },
+  "regresi_sqlite_terisolasi": {
+    "lulus": 74,
+    "asersi": 468,
+    "suite": {
+      "PdaPutawayOfflineTest": 20,
+      "PdaIdleLockTest": 15,
+      "BlockLaneWorkflowTest": 22,
+      "ScanPutawayTest": 17
+    }
+  },
+  "verifikasi_server_aktif": {
+    "transaksi_baca_saja": true,
+    "petak_aktif_untuk_peletakan": 192,
+    "petak_aktif_format_lajur": 192,
+    "waktu_tidak_aktif_menit": 30,
+    "skenario_aktif": {
+      "petak": "5-A09",
+      "kapasitas": 3,
+      "terisi": 2,
+      "reservasi": 0,
+      "cages": [
+        {
+          "kode": "P00320",
+          "status": "PENDING"
+        },
+        {
+          "kode": "P00321",
+          "status": "PENDING"
+        }
+      ]
+    }
+  },
+  "uji_ulang_klien_sebelumnya": "Petak 2-B13 tidak muncul di pilihan PDA lain selama ditahan.",
+  "kode_baru_atau_deploy": false
+}

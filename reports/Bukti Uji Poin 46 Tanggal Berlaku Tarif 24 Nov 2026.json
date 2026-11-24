@@ -1,0 +1,94 @@
+{
+  "poin": 46,
+  "tanggal": "2026-11-24",
+  "status": "⏳ Menunggu persetujuan Kent",
+  "kesesuaian_versi_aktif": {
+    "persen": 25,
+    "sesuai": 1,
+    "total": 4,
+    "aturan": [
+      {
+        "aturan": "Harian berdasarkan tanggal pemakaian",
+        "sesuai": false,
+        "skenario": "100 kg, 10–30 September. Dari 15 September tarif berubah dari Rp20 ke Rp30 per kg per hari.",
+        "versi_aktif_rp": 63000,
+        "usulan_kent_rp": 58000
+      },
+      {
+        "aturan": "Bulanan berdasarkan awal bulan sewa",
+        "sesuai": false,
+        "skenario": "Satu siklus 10 September–9 Oktober. Tarif naik dari Rp150.000 menjadi Rp180.000 pada 15 September.",
+        "versi_aktif_rp": 180000,
+        "usulan_kent_rp": 150000
+      },
+      {
+        "aturan": "Bongkar muat, Plug In, dan lembur berdasarkan tanggal transaksi",
+        "sesuai": false,
+        "skenario": "Transaksi identik pada 14 dan 15 September. Tarif naik mulai tanggal 15.",
+        "tarif_versi_aktif": {
+          "bongkar_muat_rp_per_kg": [
+            200,
+            200
+          ],
+          "plug_in_rp_per_jam": [
+            30000,
+            30000
+          ],
+          "lembur_rp_per_jam": [
+            60000,
+            60000
+          ]
+        },
+        "tarif_menurut_usulan": {
+          "bongkar_muat_rp_per_kg": [
+            100,
+            200
+          ],
+          "plug_in_rp_per_jam": [
+            20000,
+            30000
+          ],
+          "lembur_rp_per_jam": [
+            50000,
+            60000
+          ]
+        }
+      },
+      {
+        "aturan": "Invoice Terbit dan Lunas mempertahankan nominal lama",
+        "sesuai": true,
+        "skenario": "Tarif master berubah dari Rp20 ke Rp30 lalu Rp40. Header, total, dan seluruh baris tetap sama setelah diproses ulang."
+      }
+    ]
+  },
+  "verifikasi_sqlite_terisolasi": {
+    "lulus": 9,
+    "asersi": 63,
+    "probe": [
+      "test_current_daily_rate_is_not_split_by_the_usage_date",
+      "test_current_monthly_rate_is_not_frozen_at_the_start_of_the_rental_cycle",
+      "test_current_transaction_rates_are_applied_to_both_sides_of_the_change_date",
+      "test_issued_and_paid_invoices_hold_their_lines_and_amounts_after_master_rate_changes"
+    ],
+    "regresi": [
+      "test_generation_recalculates_rates_changed_after_preview",
+      "test_terbit_or_lunas_invoice_is_never_changed_and_generation_is_refused_with_warning",
+      "test_product_rate_takes_precedence_and_tariff_changes_cannot_rebill",
+      "test_transaction_date_cutoff_includes_same_day_but_not_next_day",
+      "test_terbit_and_lunas_lines_are_locked_and_direct_calls_are_rejected"
+    ]
+  },
+  "masukan_teknis": {
+    "versi_tarif": "Simpan versi tarif per pelanggan, jenis tarif, dan produk bila khusus produk. Tarif baru mulai pada tanggal efektif yang inklusif. Versi sebelumnya tetap dipakai untuk tanggal yang lebih awal. Pertahankan prioritas tarif produk yang berlaku pada tanggal tersebut.",
+    "harian": "Bagi pemakaian pada batas perubahan tarif dan tampilkan periode serta nominal tiap segmen. Sepakati perlakuan hari atau nominal minimum apabila periode melintasi perubahan agar minimum tidak diterapkan berulang.",
+    "bulanan": "Ambil tarif pada hari pertama setiap siklus sewa dari tanggal masuk. Waktu penagihan bulan penuh dan tarif sisa hari mengikuti keputusan poin 45.",
+    "transaksi": "Untuk bongkar muat, rujuk penerimaan atau keluar aktual sesuai perjanjian. Untuk Plug In dan lembur, gunakan tanggal layanan. Sepakati sumber tanggal dan perlakuan layanan lintas hari ketika tarif berganti.",
+    "invoice": "Simpan versi dan nominal yang dipakai pada baris invoice. Pertahankan angka Terbit dan Lunas. Tinjau Draft yang sudah terbentuk sebelum menghitung ulang dan pertahankan perlindungan terhadap tagihan ganda."
+  },
+  "keputusan_dibutuhkan": [
+    "Tanggal pertama efektif untuk tarif lama dan tarif baru, termasuk apakah ada berlaku surut.",
+    "Dasar tanggal Plug In/lembur untuk order berbeda hari dan perlakuan minimum harian saat tarif berganti.",
+    "Perlakuan Draft yang sudah ada saat versi tarif mulai dipakai. Waktu tagih bulanan dan tarif sisa hari mengikuti poin 45."
+  ],
+  "perubahan_kode_data_atau_deploy": false
+}

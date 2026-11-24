@@ -1,0 +1,98 @@
+{
+  "poin": 58,
+  "tanggal_pemeriksaan_wib": "2026-11-24",
+  "status": "✅ Selesai",
+  "hasil": {
+    "persentase": 100,
+    "lulus": 158,
+    "total": 158,
+    "php": {
+      "lulus": 155,
+      "asersi": 1099,
+      "regresi": [
+        "test_room_pda_brings_an_unstarted_legacy_partial_to_transit_without_weighing",
+        "test_existing_legacy_claim_and_offline_receipt_are_preserved_during_room_handoff",
+        "test_remaining_legacy_pick_uses_room_handoff_after_reconciliation_and_preserves_the_old_receipt"
+      ]
+    },
+    "javascript": {
+      "rangkaian_lulus": 1,
+      "file": "tests/js/pda-offline.test.mjs"
+    },
+    "chrome": {
+      "viewport": "390×844",
+      "pick_id": 1,
+      "order_no": "CS-OUT-0128",
+      "cage": "D-0072",
+      "layar": "Ambil dari kamar",
+      "kolom_jumlah_tampil": false,
+      "kolom_berat_tampil": false,
+      "operasi": "room_prepare",
+      "bruto_sisa": null,
+      "scan_diterima": true,
+      "antrean_tersinkron": true,
+      "kesalahan_js": 0,
+      "data_setelah_scan": {
+        "room_prepared": true,
+        "in_transit": true,
+        "net_kg": 400,
+        "cartons": 40,
+        "stock_out": 0,
+        "status": "Menunggu timbang Admin"
+      },
+      "tangkapan_layar": "Bukti Uji Poin 58 Layar PDA Kamar 24 Nov 2026.png"
+    },
+    "server": {
+      "sebelum": {
+        "database": "pgsql",
+        "transaksi_baca_saja": true,
+        "data_historis": {
+          "order_tersedia": false,
+          "cage_tersedia": false
+        },
+        "skenario_aktif": {
+          "order": "OUT-261123-0024",
+          "cage": "P00316",
+          "jumlah_dus_rencana": 10,
+          "jumlah_dus_stok": 32,
+          "saldo_kg": 320,
+          "tahap_pda_kamar": "pick_only",
+          "terhalang": null,
+          "order_sudah_beralih": false,
+          "sudah_diklaim": false,
+          "mutasi_out": 0
+        }
+      },
+      "sesudah": {
+        "database": "pgsql",
+        "transaksi_baca_saja": true,
+        "data_historis": {
+          "order_tersedia": false,
+          "cage_tersedia": false
+        },
+        "skenario_aktif": {
+          "order": "OUT-261123-0024",
+          "cage": "P00316",
+          "jumlah_dus_rencana": 10,
+          "jumlah_dus_stok": 32,
+          "saldo_kg": 320,
+          "tahap_pda_kamar": "room_prepare",
+          "terhalang": null,
+          "order_sudah_beralih": false,
+          "sudah_diklaim": false,
+          "mutasi_out": 0
+        }
+      }
+    }
+  },
+  "kompatibilitas": "Klaim yang masih berjalan dan transaksi yang menunggu rekonsiliasi diselesaikan dengan pengawasan Supervisor. Retry hasil lama yang sudah diterima memakai bukti asal dan tidak mencatat stok keluar ulang.",
+  "deploy": {
+    "file_runtime_sha256": {
+      "app/Http/Controllers/PdaController.php": "c911a8c6cc5827b7a07e8357f4bd522d5eee573679921421fdebae54a3493f3d",
+      "app/Services/PdaPickService.php": "2930d7a9fa7ce1b711d4a2f99ce8f6cde16e9fc2d58c53e7a1aef44fad7a0626"
+    },
+    "health_http": 200,
+    "login_http": 200,
+    "pda_worker_http": 200
+  }
+}

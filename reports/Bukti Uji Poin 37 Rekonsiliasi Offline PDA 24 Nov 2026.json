@@ -1,0 +1,64 @@
+{
+  "poin": 37,
+  "tanggal": "2026-11-24",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "lulus": 94,
+  "total": 94,
+  "regresi_awal_gagal": 2,
+  "regresi_sqlite_terisolasi": {
+    "lulus": 89,
+    "asersi": 730
+  },
+  "uji_ulang_regresi_postgresql_terisolasi": {
+    "lulus": 2,
+    "asersi": 37
+  },
+  "chrome": {
+    "chrome": "Chrome/153.0.8010.36",
+    "db": "SQLite terisolasi",
+    "viewport": [
+      390,
+      320
+    ],
+    "checks": {
+      "pda_a_merekam_hasil_saat_offline": true,
+      "pda_b_menyelesaikan_cage_yang_sama": true,
+      "sinkron_ulang_ditolak_alasan_terlihat_antrean_asli_utuh": true,
+      "retry_mencatat_satu_rekonsiliasi_dan_hasil_pda_b_utuh": true,
+      "alasan_bentrok_terlihat_di_kartu_antrean": true
+    },
+    "final": {
+      "status": "STORED",
+      "loc": "5-A01",
+      "level": 1,
+      "net": "100.00",
+      "dus": 10,
+      "stock_movements": 0,
+      "receipts": 1,
+      "cases": 1,
+      "case_operator": "arif.uji",
+      "accepted_operator": "yusuf.uji"
+    },
+    "percobaan_kirim_pda_a": 2,
+    "tangkapan_layar": "Bukti Uji Poin 37 Antrean Offline PDA 24 Nov 2026.png"
+  },
+  "admin": {
+    "halaman": "Log Aktivitas",
+    "filter_jenis_aktivitas": "Rekonsiliasi PDA"
+  },
+  "deploy": {
+    "waktu": "2026-11-24T06:59:34+07:00",
+    "file": {
+      "app/Services/ActivityLogger.php": "d90b552f8e34ed5846b8c17aa276d3a59ca1bc24947e7961c5bf81431fc0b093",
+      "app/Http/Controllers/PdaController.php": "78e54a9b7de41b7f0e8ce1719b3dfd47fbfeb4fa075792301b274a4395b235fa"
+    },
+    "https": {
+      "/up": 200,
+      "/cold-storage/login": 200,
+      "/cold-storage/pda/api": 401,
+      "/cold-storage/admin/activity-log": 302
+    },
+    "transaksi_uji_di_db_aktif": false
+  }
+}

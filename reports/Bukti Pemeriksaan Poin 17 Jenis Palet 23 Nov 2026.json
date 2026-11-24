@@ -1,0 +1,268 @@
+{
+  "poin": 17,
+  "tanggal": "2026-11-23",
+  "status": "✅",
+  "regresi_backend": {
+    "lulus": 46,
+    "asersi": 319
+  },
+  "database_aktif": {
+    "baca_saja": true,
+    "jumlah_jenis_aktif": 10,
+    "kandidat_penghapusan": [
+      {
+        "id": 1,
+        "nama": "Pallet Kayu Standar",
+        "kode": null,
+        "tare_kg": "20.00",
+        "asset_code_prefix": null,
+        "aset": 0,
+        "siklus": 0
+      },
+      {
+        "id": 2,
+        "nama": "Pallet Plastik Food Grade",
+        "kode": null,
+        "tare_kg": "15.00",
+        "asset_code_prefix": null,
+        "aset": 0,
+        "siklus": 0
+      },
+      {
+        "id": 31,
+        "nama": "Palet Standar",
+        "kode": null,
+        "tare_kg": "20.00",
+        "asset_code_prefix": null,
+        "aset": 0,
+        "siklus": 0
+      },
+      {
+        "id": 32,
+        "nama": "Palet Kayu",
+        "kode": null,
+        "tare_kg": "20.00",
+        "asset_code_prefix": null,
+        "aset": 0,
+        "siklus": 0
+      },
+      {
+        "id": 33,
+        "nama": "Palet Plastik",
+        "kode": null,
+        "tare_kg": "15.00",
+        "asset_code_prefix": null,
+        "aset": 0,
+        "siklus": 0
+      },
+      {
+        "id": 34,
+        "nama": "Cage Besi",
+        "kode": null,
+        "tare_kg": "60.00",
+        "asset_code_prefix": null,
+        "aset": 0,
+        "siklus": 0
+      },
+      {
+        "id": 37,
+        "nama": "Palet Plastik Heavy Duty",
+        "kode": null,
+        "tare_kg": "20.00",
+        "asset_code_prefix": "P",
+        "aset": 0,
+        "siklus": 0
+      }
+    ],
+    "dipertahankan": [
+      {
+        "id": 40,
+        "nama": "Palet Plastik Distribusi",
+        "kode": null,
+        "tare_kg": "20.00",
+        "asset_code_prefix": "P",
+        "aset": 67,
+        "siklus": 63
+      },
+      {
+        "id": 41,
+        "nama": "Cage besi batch 1",
+        "kode": "CG-B1",
+        "tare_kg": "147.00",
+        "asset_code_prefix": "C",
+        "aset": 3,
+        "siklus": 0
+      },
+      {
+        "id": 42,
+        "nama": "Cage besi batch 2 (sementara)",
+        "kode": "CG-B2",
+        "tare_kg": "161.00",
+        "asset_code_prefix": "C",
+        "aset": 3,
+        "siklus": 0
+      }
+    ]
+  },
+  "diterapkan": true,
+  "pemeriksaan_persetujuan_awal": "Penghapusan permanen tujuh baris di database aktif ditolak karena persetujuan belum menyebutkan penghapusan tersebut secara eksplisit.",
+  "hasil_uji": "100%",
+  "pemeriksaan_lulus": 48,
+  "pemeriksaan_total": 48,
+  "persetujuan_akhir": "Pemilik mengizinkan penghapusan ketujuh jenis contoh.",
+  "transaksi": {
+    "mode": "apply",
+    "catalog_start": 10,
+    "catalog_end": 3,
+    "dihapus": [
+      {
+        "id": 1,
+        "nama": "Pallet Kayu Standar",
+        "tare_kg": "20.00",
+        "asset_code_prefix": null,
+        "aset_rujukan": 0,
+        "siklus_rujukan": 0
+      },
+      {
+        "id": 2,
+        "nama": "Pallet Plastik Food Grade",
+        "tare_kg": "15.00",
+        "asset_code_prefix": null,
+        "aset_rujukan": 0,
+        "siklus_rujukan": 0
+      },
+      {
+        "id": 31,
+        "nama": "Palet Standar",
+        "tare_kg": "20.00",
+        "asset_code_prefix": null,
+        "aset_rujukan": 0,
+        "siklus_rujukan": 0
+      },
+      {
+        "id": 32,
+        "nama": "Palet Kayu",
+        "tare_kg": "20.00",
+        "asset_code_prefix": null,
+        "aset_rujukan": 0,
+        "siklus_rujukan": 0
+      },
+      {
+        "id": 33,
+        "nama": "Palet Plastik",
+        "tare_kg": "15.00",
+        "asset_code_prefix": null,
+        "aset_rujukan": 0,
+        "siklus_rujukan": 0
+      },
+      {
+        "id": 34,
+        "nama": "Cage Besi",
+        "tare_kg": "60.00",
+        "asset_code_prefix": null,
+        "aset_rujukan": 0,
+        "siklus_rujukan": 0
+      },
+      {
+        "id": 37,
+        "nama": "Palet Plastik Heavy Duty",
+        "tare_kg": "20.00",
+        "asset_code_prefix": "P",
+        "aset_rujukan": 0,
+        "siklus_rujukan": 0
+      }
+    ],
+    "dipertahankan": [
+      {
+        "id": 40,
+        "nama": "Palet Plastik Distribusi",
+        "kode": null,
+        "prefix": "P",
+        "tare_kg": "20.00",
+        "tare_min_kg": null,
+        "tare_max_kg": null,
+        "aset": 67,
+        "siklus": 63
+      },
+      {
+        "id": 41,
+        "nama": "Cage besi batch 1",
+        "kode": "CG-B1",
+        "prefix": "C",
+        "tare_kg": "147.00",
+        "tare_min_kg": "140.00",
+        "tare_max_kg": "170.00",
+        "aset": 3,
+        "siklus": 0
+      },
+      {
+        "id": 42,
+        "nama": "Cage besi batch 2 (sementara)",
+        "kode": "CG-B2",
+        "prefix": "C",
+        "tare_kg": "161.00",
+        "tare_min_kg": "140.00",
+        "tare_max_kg": "170.00",
+        "aset": 3,
+        "siklus": 0
+      }
+    ],
+    "tabel_terkait": {
+      "users": 9,
+      "locations": 205,
+      "settings": 1,
+      "cage_assets": 73,
+      "cages": 63,
+      "stock_movements": 73
+    }
+  },
+  "verifikasi_baca_saja": {
+    "mode": "verify",
+    "catalog_start": 3,
+    "catalog_end": 3,
+    "dihapus": [],
+    "dipertahankan": [
+      {
+        "id": 40,
+        "nama": "Palet Plastik Distribusi",
+        "kode": null,
+        "prefix": "P",
+        "tare_kg": "20.00",
+        "tare_min_kg": null,
+        "tare_max_kg": null,
+        "aset": 67,
+        "siklus": 63
+      },
+      {
+        "id": 41,
+        "nama": "Cage besi batch 1",
+        "kode": "CG-B1",
+        "prefix": "C",
+        "tare_kg": "147.00",
+        "tare_min_kg": "140.00",
+        "tare_max_kg": "170.00",
+        "aset": 3,
+        "siklus": 0
+      },
+      {
+        "id": 42,
+        "nama": "Cage besi batch 2 (sementara)",
+        "kode": "CG-B2",
+        "prefix": "C",
+        "tare_kg": "161.00",
+        "tare_min_kg": "140.00",
+        "tare_max_kg": "170.00",
+        "aset": 3,
+        "siklus": 0
+      }
+    ],
+    "tabel_terkait": {
+      "users": 9,
+      "locations": 205,
+      "settings": 1,
+      "cage_assets": 73,
+      "cages": 63,
+      "stock_movements": 73
+    }
+  }
+}

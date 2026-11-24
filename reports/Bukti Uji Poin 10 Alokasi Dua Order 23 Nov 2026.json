@@ -1,0 +1,159 @@
+{
+  "poin": 10,
+  "tanggal": "2026-11-23",
+  "status": "🔍 (Saldo historis belum terverifikasi)",
+  "hasil_uji": "100%",
+  "pemeriksaan_lulus": 65,
+  "pemeriksaan_total": 65,
+  "riwayat_sebelum_reset": {
+    "kode": "D-0153",
+    "tugas": [
+      {
+        "pick_id": 112,
+        "order": "CS-OUT-0266",
+        "dus": 8
+      },
+      {
+        "pick_id": 114,
+        "order": "CS-OUT-0268",
+        "dus": 5
+      }
+    ],
+    "sumber": "PROGRESS.md, pemeriksaan PostgreSQL baca-saja 22 November 2026",
+    "saldo_asli_terverifikasi": false,
+    "catatan": "Stok awal 40 dus dipakai untuk simulasi pada SQLite. Saldo awal D-0153 yang asli tidak tersedia pada data aktif atau catatan yang ditemukan."
+  },
+  "regresi_backend": {
+    "lulus": 59,
+    "asersi": 338,
+    "suite": [
+      "StockReservationTest",
+      "OutboundDispatchTest",
+      "ZonedForkliftTest"
+    ]
+  },
+  "regresi_antarmuka": {
+    "dedup": 1,
+    "cards": 1
+  },
+  "skenario_sqlite_terisolasi": {
+    "transaksi_lama": {
+      "stok_awal_dus": 40,
+      "kode_cage": "D-0153",
+      "dua_tugas": [
+        {
+          "id": 1,
+          "order": "CS-OUT-0266",
+          "dus": 8
+        },
+        {
+          "id": 2,
+          "order": "CS-OUT-0268",
+          "dus": 5
+        }
+      ],
+      "sesudah_masing_masing": [
+        {
+          "order": "CS-OUT-0266",
+          "sisa_dus": 32,
+          "sisa_kg": 320,
+          "reservasi_dus": 5,
+          "tugas_masih_aktif": [
+            "CS-OUT-0268"
+          ]
+        },
+        {
+          "order": "CS-OUT-0268",
+          "sisa_dus": 27,
+          "sisa_kg": 270,
+          "reservasi_dus": 0,
+          "tugas_masih_aktif": []
+        }
+      ],
+      "movement_keluar": 2,
+      "total_keluar_dus": 13,
+      "total_keluar_kg": 130
+    },
+    "klaim_cage_sama_diblokir": "Cage sedang dikunci tugas lain. Selesaikan dengan operator pemegang tugas.",
+    "kamar_dock": {
+      "stok_awal_dus": 40,
+      "kode_cage": "P00325",
+      "dua_tugas": [
+        {
+          "id": 3,
+          "order": "OUT-261123-0003",
+          "dus": 8
+        },
+        {
+          "id": 4,
+          "order": "OUT-261123-0004",
+          "dus": 5
+        }
+      ],
+      "sesudah_masing_masing": [
+        {
+          "order": "OUT-261123-0003",
+          "sisa_dus": 32,
+          "sisa_kg": 320,
+          "reservasi_dus": 5,
+          "tugas_masih_aktif": [
+            "OUT-261123-0004"
+          ]
+        },
+        {
+          "order": "OUT-261123-0004",
+          "sisa_dus": 27,
+          "sisa_kg": 270,
+          "reservasi_dus": 0,
+          "tugas_masih_aktif": []
+        }
+      ],
+      "movement_keluar": 2,
+      "total_keluar_dus": 13,
+      "total_keluar_kg": 130
+    },
+    "stok_kurang": {
+      "stok_dus": 12,
+      "order_pertama": "OUT-261123-0005",
+      "reservasi_pertama_dus": 8,
+      "permintaan_kedua_dus": 5,
+      "stok_bebas_dus": 4,
+      "pesan": "FLT-3: kurang 1 dus. Periksa stok, reservasi, kondisi, expiry, dan akses tumpukan.",
+      "order_gagal_tidak_tersimpan": true
+    }
+  },
+  "database_aktif_postgresql": {
+    "read_only": true,
+    "original_data": {
+      "asset_present": false,
+      "orders_present": []
+    },
+    "cages_with_open_reservations": 18,
+    "valid_multi_order_groups": [
+      {
+        "id": 846,
+        "cage": "P00295",
+        "stock_dus": null,
+        "stock_kg": "800.00",
+        "open_picks": 2,
+        "open_orders": 2,
+        "reserved_dus": 0,
+        "reserved_kg": "350.00"
+      }
+    ],
+    "overallocated_groups": [],
+    "pda": {
+      "room": {
+        "tasks": 17,
+        "duplicate_ids": 0,
+        "tasks_without_order_no": 0
+      },
+      "dock": {
+        "tasks": 6,
+        "duplicate_ids": 0,
+        "tasks_without_order_no": 0
+      }
+    }
+  },
+  "deploy_diperlukan": false
+}

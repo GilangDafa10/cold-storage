@@ -1,0 +1,64 @@
+{
+  "poin": 22,
+  "tanggal": "2026-11-23",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "backend_sqlite_terisolasi": {
+    "lulus": 71,
+    "asersi": 523,
+    "suite": [
+      "PdaDeviceBindingTest",
+      "PdaPutawayOfflineTest",
+      "ScanPutawayTest",
+      "RackLocationConfigurationTest"
+    ],
+    "skenario_regresi": [
+      "Petak lama 4-01-01 terblokir. Antrean PDA dan peletakan online menampilkan 4-01-02, lalu peletakan online memesan 4-01-02.",
+      "Untuk cage yang sama, Siapkan di PDA memesan 4-01-02 dan peletakan online menampilkan tujuan yang telah dipesan.",
+      "Jika petak 4-01-01 diblokir setelah tugas dipesan, kedua layar tetap menunjukkan 4-01-01. Memilih petak lain secara online membutuhkan alasan."
+    ],
+    "regresi_gagal_sebelum_perbaikan": 3,
+    "regresi_lulus_sesudah_perbaikan": 3
+  },
+  "antrean_aktif_baca_saja": {
+    "database": "pgsql",
+    "transaksi_baca_saja": true,
+    "cage_d0001_tersedia": false,
+    "antrean_pda": 11,
+    "antrean_online": 11,
+    "saran_cocok": 11,
+    "saran_cocok_ada_lokasi": 11,
+    "contoh": [
+      {
+        "cage": "P00271",
+        "lokasi_pda": "1-B13",
+        "lokasi_online": "1-B13"
+      },
+      {
+        "cage": "P00267",
+        "lokasi_pda": "1-B05",
+        "lokasi_online": "1-B05"
+      },
+      {
+        "cage": "P00268",
+        "lokasi_pda": "1-B07",
+        "lokasi_online": "1-B07"
+      }
+    ],
+    "perbedaan": []
+  },
+  "deploy": {
+    "waktu": "2026-11-23T23:44:22+07:00",
+    "file": {
+      "app/Services/LocationSuggestionService.php": "472367af9c5ab4b0e51fbf9fefe333a4281e0eb3ed85beafe8fead238be11dbf",
+      "app/Services/PdaPutawayService.php": "784892b0b9dcc773a8d5b1a78ff968a9d85bd052fad84fd48c8dbacf6fb19639",
+      "app/Filament/Pages/ScanPutaway.php": "be65edd9b1a8ba8b3fa86dfa283088d0d829becbdee3bbc7e07acf138d6cee11"
+    },
+    "https": {
+      "/up": 200,
+      "/cold-storage/pda/login": 302,
+      "/cold-storage/pda/menus/putaway": 302,
+      "/cold-storage/login": 200
+    }
+  }
+}

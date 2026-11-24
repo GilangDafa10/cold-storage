@@ -1,0 +1,59 @@
+{
+  "poin": 52,
+  "tanggal_pemeriksaan_wib": "2026-11-24",
+  "status": "✅ Selesai",
+  "hasil": {
+    "persentase": 100,
+    "lulus": 4,
+    "total": 4,
+    "pemeriksaan": [
+      "A-0002, order uji, tugas pengambilan/koreksi, dan mutasi OUT terkait tidak ditemukan di database aktif.",
+      "D-0045, order uji, tugas koreksi, dan mutasi OUT terkait tidak ditemukan di database aktif.",
+      "Alasan pelepasan lama tidak ditemukan pada tugas aktif atau Log Aktivitas aktif.",
+      "Alasan pelepasan A-0002 diidentifikasi dari laporan Kent. Arsip uji ulang internal menguatkan kedua tugas lama telah dikoreksi keluar."
+    ]
+  },
+  "server_aktif": {
+    "database": "pgsql",
+    "transaksi_baca_saja": true,
+    "kode_cage_dicari": [
+      "A-0002",
+      "D-0045"
+    ],
+    "nomor_outbound_dicari": [
+      "OUT-260926-0002",
+      "CS-OUT-0082",
+      "CS-OUT-0084"
+    ],
+    "aset_cage": [],
+    "siklus_cage": [],
+    "outbound": [],
+    "tugas_pick_dan_koreksi_keluar": [],
+    "mutasi_OUT_terkait": [],
+    "tugas_dengan_alasan_lepas_kunci_lama": [],
+    "log_cocok_kode_nomor_atau_alasan": [],
+    "pembanding_outbound_aktif": 28,
+    "pembanding_tugas_pick": 29
+  },
+  "rujukan_historis": {
+    "sumber_alasan": "Hasil Uji WMS Cold Storage 23 Nov 2026, halaman 10",
+    "alasan_pelepasan_kunci_a_0002": "Uji sistem: lepas kunci PDA lama dari data demo",
+    "sumber_riwayat_transaksi": "Hasil Uji WMS Cold Storage 23 Nov 2026, halaman 9–10",
+    "arsip_uji_ulang": "docs/output/handover-retest-20261122/bukti/hasil-terverifikasi.json",
+    "kasus": [
+      {
+        "cage": "A-0002",
+        "id_tugas_lama": 2,
+        "sudah_keluar_saat_uji_ulang": true
+      },
+      {
+        "cage": "D-0045",
+        "id_tugas_lama": 40,
+        "sudah_keluar_saat_uji_ulang": true
+      }
+    ],
+    "reset_database": "PROGRESS.md, Pembersihan data dummy — 23 November 2026"
+  },
+  "perubahan_database_pada_pemeriksaan_ini": false,
+  "deploy": false
+}

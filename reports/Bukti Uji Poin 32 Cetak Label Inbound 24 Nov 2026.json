@@ -1,0 +1,50 @@
+{
+  "poin": 32,
+  "tanggal": "2026-11-24",
+  "status": "⚠️ Menunggu uji di PC inbound",
+  "uji_aplikasi": {
+    "hasil": "100%",
+    "lulus": 19,
+    "total": 19,
+    "backend_sqlite_terisolasi": {
+      "lulus": 10,
+      "asersi": 81,
+      "suite": "Tests\\Feature\\InboundThermalLabelTest"
+    },
+    "javascript_inbound": {
+      "lulus": 9,
+      "skenario": [
+        "automatic save event prints once; pending repeats coalesce and explicit reprint works",
+        "different cages print serially and retain their own label URL",
+        "label load/print failure preserves recovery and allows retry {\"valid\":false}",
+        "label load/print failure preserves recovery and allows retry {\"throws\":true}",
+        "timed-out fonts cannot print late or overwrite status after retry",
+        "late iframe load after timeout cannot print",
+        "navigation cancels pending jobs and disconnect/reconnect supports printing again",
+        "unknown print outcome prompts checking printer rather than claiming success",
+        "cross-origin and malformed targets are never printed"
+      ]
+    }
+  },
+  "konfigurasi_aktif": {
+    "transaksi_baca_saja": true,
+    "ukuran_label_timbang": {
+      "width_mm": 100,
+      "height_mm": 150,
+      "margin_mm": 3
+    },
+    "jumlah_label_per_cage_bertag": 2,
+    "jumlah_label_palet_tanpa_tag": 2
+  },
+  "uji_chrome_kiosk_dengan_pdf_virtual_sebelumnya": {
+    "tanggal": "2026-10-29",
+    "sumber": "docs/pdf-compliance-2026-10-29.md",
+    "hasil": "Dua Simpan & Cetak dan satu cetak ulang tanpa klik konfirmasi."
+  },
+  "pendukung": {
+    "launcher_windows": "deploy/windows/Open-ColdStoragePrint.ps1",
+    "panduan_ukuran_label_dikoreksi": "docs/windows-label-printing.md"
+  },
+  "uji_fisik": "Menunggu uji pada PC Inbound dan printer label gudang.",
+  "deploy_aplikasi": false
+}

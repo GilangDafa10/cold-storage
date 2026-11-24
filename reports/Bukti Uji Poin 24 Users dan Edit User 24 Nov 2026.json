@@ -1,0 +1,57 @@
+{
+  "poin": 24,
+  "tanggal": "2026-11-24",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "lulus": 61,
+  "total": 61,
+  "phpunit": {
+    "lulus": 19,
+    "asersi": 163,
+    "suite": [
+      "SupervisorUsersTest",
+      "UserResourceTest",
+      "AdminUsersAccessTest"
+    ]
+  },
+  "javascript": {
+    "lulus": 38,
+    "suite": "session-recovery.test.mjs",
+    "gangguan_buka_edit_yang_diuji": [
+      "koneksi terputus",
+      "500",
+      "503"
+    ]
+  },
+  "chrome": {
+    "chrome": "Chrome/153.0.8010.36",
+    "database": "SQLite terisolasi",
+    "viewport": [
+      1440,
+      1000
+    ],
+    "skenario": {
+      "navigasi_pengaturan_users_berulang": true,
+      "edit_user_menampilkan_akun_yang_dipilih": true,
+      "gangguan_503_menampilkan_pesan_tanpa_kirim_ulang": true,
+      "klik_ulang_membuka_form_dan_menghapus_pesan": true
+    },
+    "permintaan_buka_form": 3,
+    "simulasi_503": 1,
+    "permintaan_simpan": 0,
+    "galat_javascript": 0,
+    "tangkapan_layar": "Bukti Uji Poin 24 Form Edit User 24 Nov 2026.png"
+  },
+  "server_aktif": {
+    "https": {
+      "/up": 200,
+      "/cold-storage/login": 200,
+      "/cold-storage/admin/users": 302,
+      "/cold-storage/admin/settings": 302
+    },
+    "akun_produksi_digunakan": false,
+    "aset_pemulihan": "assets/session-recovery-CfSh-eyh.js",
+    "sha256": "d6bedc841b48709a0b7baa41c8ae59e0c949bb020632b65ff5e505809d9b4617"
+  },
+  "kode_dan_deploy_baru": false
+}

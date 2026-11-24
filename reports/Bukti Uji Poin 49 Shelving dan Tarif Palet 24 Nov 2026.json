@@ -1,0 +1,89 @@
+{
+  "poin": 49,
+  "tanggal": "2026-11-24",
+  "status": "⏳ Menunggu keputusan Kent",
+  "acuan": [
+    "Hasil Uji WMS Cold Storage, 23 November 2026, halaman 10",
+    "Add on WMS, bagian 1 Billing shelving per posisi"
+  ],
+  "cakupan": "Penundaan lokasi rak dan perlakuan tarif Storage - Pallet yang sama untuk palet di rak dan lantai.",
+  "hasil_uji_teknis": {
+    "persentase": 100,
+    "lulus": 10,
+    "total": 10,
+    "asersi": 73,
+    "regresi": [
+      {
+        "nama": "test_monthly_per_pallet_flat_and_cursor_are_respected",
+        "asersi": 4
+      },
+      {
+        "nama": "test_deferred_racks_force_floor_and_reject_new_rack_intake_even_with_a_manual_request",
+        "asersi": 20
+      },
+      {
+        "nama": "test_without_operational_racks_all_recommendations_fall_back_to_floor",
+        "asersi": 4
+      },
+      {
+        "nama": "test_period_based_bills_current_calendar_month",
+        "asersi": 7
+      },
+      {
+        "nama": "test_regenerating_same_month_does_not_duplicate_billing",
+        "asersi": 2
+      },
+      {
+        "nama": "test_two_period_based_pricing_types_consolidate_into_one_monthly_invoice",
+        "asersi": 3
+      },
+      {
+        "nama": "test_deferring_racks_preserves_stored_stock_and_allows_moving_it_to_floor",
+        "asersi": 9
+      },
+      {
+        "nama": "test_unprepared_online_rack_destination_is_replaced_with_floor_before_claiming",
+        "asersi": 6
+      },
+      {
+        "nama": "test_prepared_offline_rack_task_can_sync_after_deferral_without_retargeting",
+        "asersi": 6
+      }
+    ],
+    "simulasi_invoice": {
+      "database": "sqlite :memory:",
+      "skenario": "Pratinjau, generate, dan generate ulang untuk stok rak lama dan stok lantai saat shelving ditunda",
+      "asersi": 12,
+      "periode": "17–30 September 2026",
+      "tarif_per_palet_per_bulan": 300000,
+      "berat_palet_lantai_kg": 240,
+      "berat_palet_rak_kg": 100,
+      "subtotal_palet_lantai": 140000,
+      "subtotal_palet_rak": 140000,
+      "subtotal_invoice": 280000,
+      "baris_invoice": 2,
+      "tagihan_ganda": false
+    }
+  },
+  "server_aktif": {
+    "database": "pgsql",
+    "transaksi_baca_saja": true,
+    "konfigurasi_tersimpan": true,
+    "peletakan_rak_aktif": false,
+    "tujuan_inbound_jika_memilih_rak": "floor",
+    "posisi_rak_tersimpan": 0,
+    "posisi_rak_untuk_peletakan_baru": 0,
+    "tipe_tarif_rak_khusus_aktif": 0,
+    "tarif_palet": {
+      "kode": "ST-PLT",
+      "nama": "Storage - Pallet",
+      "unit": "Pallet",
+      "billing_basis": "period_based",
+      "qty_basis": "flat",
+      "jumlah_tarif_pelanggan": 1
+    }
+  },
+  "menunggu": "Keputusan Kent mengenai operasional shelving. Rumus periode sewa dan tarif harian dibahas di poin 45.",
+  "perubahan_kode": false,
+  "deploy": false
+}

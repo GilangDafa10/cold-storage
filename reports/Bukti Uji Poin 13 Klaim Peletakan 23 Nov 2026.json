@@ -1,0 +1,74 @@
+{
+  "poin": 13,
+  "tanggal": "2026-11-23",
+  "status": "✅",
+  "hasil_uji": "100%",
+  "pemeriksaan_lulus": 91,
+  "pemeriksaan_total": 91,
+  "regresi_awal_terbukti": "Membuka antrean online memicu satu klaim sebelum operator memilih.",
+  "backend": {
+    "lulus": 36,
+    "asersi": 297,
+    "suite": [
+      "PdaPutawayOfflineTest",
+      "PdaDeviceBindingTest"
+    ]
+  },
+  "javascript": {
+    "putaway": 18,
+    "offline": 28
+  },
+  "chrome_dua_profil": {
+    "chrome": "Chrome/153.0.8010.36",
+    "sqlite_terisolasi": true,
+    "viewport": [
+      390,
+      320
+    ],
+    "checks": {
+      "dua_pda_buka_antrean_tanpa_klaim": true,
+      "buka_ulang_dan_refresh_tidak_mengunci": true,
+      "siapkan_hanya_mengunci_cage_yang_dipilih": true,
+      "pda_lain_melihat_klaim_hanya_pada_cage_terpilih": true,
+      "kembali_ke_antrean_tetap_mempertahankan_klaim": true,
+      "lanjutkan_tidak_membuat_klaim_baru": true,
+      "selesai_kembali_ke_antrean_tanpa_klaim_berikutnya": true
+    },
+    "claims": [
+      1,
+      0
+    ],
+    "syncs": [
+      1,
+      0
+    ]
+  },
+  "hasil_database_sqlite": {
+    "cage_disarankan": "P00131",
+    "status": "PENDING",
+    "kunci_cage_disarankan": false,
+    "cage_diselesaikan": "P00132",
+    "lokasi": "5-A03",
+    "jumlah_bukti_peletakan": 1
+  },
+  "deploy": {
+    "entri_manifest_diubah": [
+      "resources/js/pda-offline.js",
+      "resources/js/pda-putaway.js",
+      "resources/js/pda-workspace-ui.js"
+    ],
+    "entri_lain_identik": true,
+    "css_dan_font_identik": true,
+    "workspace_hanya_ubah_referensi_bundle": true,
+    "aset_https_cocok_sha256": {
+      "assets/pda-offline-B-dQufKh.js": "88ffbe5a0b05576b1ec9b362aed77813858d29e1e66c2a537eac141b0ebdab36",
+      "assets/pda-putaway-Dbyub_Ps.js": "d2035630896c12d72d461043c8f0848ca7362597220d4de840735700f0b5db91",
+      "assets/pda-workspace-ui-CucHUS6u.js": "2aa9ba212e215d1eb449550ab52597465bdda9fb62e866e9cbd205d949346699"
+    },
+    "worker_sebelum": "cbfab5aee16ff7d6d3e57f42c1333aab0901f03f49a51db16465d21c8776d922",
+    "worker_sesudah": "33959544af18262b86ffd20434536f005f7eabfc81bf69806db7eb72d695529b",
+    "worker_memuat_aset_baru": true,
+    "health_login_https_200": true,
+    "deploy_atomik": true
+  }
+}

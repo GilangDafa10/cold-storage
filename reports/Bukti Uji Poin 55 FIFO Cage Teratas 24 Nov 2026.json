@@ -1,0 +1,135 @@
+{
+  "poin": 55,
+  "tanggal_pemeriksaan_wib": "2026-11-24",
+  "status": "✅ Selesai",
+  "hasil": {
+    "persentase": 100,
+    "lulus": 124,
+    "total": 124,
+    "regresi_sqlite": {
+      "lulus": 121,
+      "asersi": 562,
+      "cakupan": {
+        "BlockLaneWorkflowTest": 2,
+        "FifoArrivalWindowTest": 13,
+        "FifoServiceTest": 47,
+        "OutboundDispatchTest": 28,
+        "StockReservationTest": 21,
+        "ZonedForkliftTest": 10
+      }
+    },
+    "rekonstruksi_sqlite": {
+      "database": "sqlite :memory:",
+      "asersi": 10,
+      "outbound": "OUT-261123-0001",
+      "sku": "FLT-017",
+      "tumpukan_bawah_ke_atas": [
+        "P00211",
+        "P00221",
+        "P00225"
+      ],
+      "kelompok_fifo": "arrival:2026-11-20:7",
+      "cage_outbound": "P00225",
+      "cage_pda": "P00225",
+      "lokasi": "5-A17",
+      "level": 3,
+      "jumlah_dus": 1,
+      "relokasi": [],
+      "bisa_disiapkan": true,
+      "stok_tetap_setelah_alokasi_dan_siapkan": true
+    },
+    "server_aktif": {
+      "database": "pgsql",
+      "transaksi_baca_saja": true,
+      "kelompok_fifo_hari": 7,
+      "kode_cage_asli_masih_ada": [],
+      "outbound_nomor_asli": null,
+      "fixture_tes_aktif": {
+        "OUT-261123-0022": {
+          "outbound": "OUT-261123-0022",
+          "sku": "KKP-103",
+          "mode": "arrival_window",
+          "kelompok_pick": "arrival:2026-11-17:7",
+          "lokasi": "5-A01",
+          "cage_dipilih": "P00312",
+          "jumlah_dus": 1,
+          "alasan_pemilihan": "Kelompok tertua; cage paling atas di lokasi 5-A01.",
+          "tumpukan": [
+            {
+              "cage": "P00312",
+              "level": 3,
+              "dus": 24,
+              "tanggal_masuk": "2026-11-22",
+              "kelompok": "arrival:2026-11-17:7"
+            },
+            {
+              "cage": "P00311",
+              "level": 2,
+              "dus": 24,
+              "tanggal_masuk": "2026-11-20",
+              "kelompok": "arrival:2026-11-17:7"
+            },
+            {
+              "cage": "P00310",
+              "level": 1,
+              "dus": 24,
+              "tanggal_masuk": "2026-11-17",
+              "kelompok": "arrival:2026-11-17:7"
+            }
+          ],
+          "tugas_pda": {
+            "cage": "P00312",
+            "tahap": "room_prepare",
+            "alasan_terhalang": null,
+            "cage_penghalang": []
+          }
+        },
+        "OUT-261123-0023": {
+          "outbound": "OUT-261123-0023",
+          "sku": "TGR-108",
+          "mode": "arrival_window",
+          "kelompok_pick": "arrival:2026-11-07:7",
+          "lokasi": "5-A05",
+          "cage_dipilih": "P00313",
+          "jumlah_dus": 1,
+          "alasan_pemilihan": "Kelompok tertua; seluruh sisa cage terhalang. Perlu bongkar tumpukan di lokasi 5-A05 sebagai pilihan terakhir.",
+          "tumpukan": [
+            {
+              "cage": "P00315",
+              "level": 3,
+              "dus": 24,
+              "tanggal_masuk": "2026-11-21",
+              "kelompok": "arrival:2026-11-18:7"
+            },
+            {
+              "cage": "P00314",
+              "level": 2,
+              "dus": 24,
+              "tanggal_masuk": "2026-11-18",
+              "kelompok": "arrival:2026-11-18:7"
+            },
+            {
+              "cage": "P00313",
+              "level": 1,
+              "dus": 24,
+              "tanggal_masuk": "2026-11-07",
+              "kelompok": "arrival:2026-11-07:7"
+            }
+          ],
+          "tugas_pda": {
+            "cage": "P00313",
+            "tahap": "room_prepare",
+            "alasan_terhalang": "Cage terhalang tumpukan atau petak depan. Kosongkan jalur dan pindahkan cage penghalang melalui Pindah Lokasi.",
+            "cage_penghalang": [
+              "P00315",
+              "P00314"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "batas_verifikasi": "Kasus asli diuji ulang dengan rekonstruksi SQLite karena order dan cage asli sudah tidak ada di database aktif. Verifikasi server memakai dua order setara dari referensi skenario.",
+  "perubahan_kode": false,
+  "deploy": false
+}

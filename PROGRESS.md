@@ -1,5 +1,118 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 58 Tampilan Ambil dari Kamar sesuai mockup — 24 November 2026
+
+- PDA Kamar memakai tata letak ringkas Muat & Keluar, dengan petak asal → Transit, nomor order, SKU, jumlah rencana, dan isi cage. Aksi kamera, input kode/keyboard scanner, dan laporan kendala memakai kontrol PDA yang sama. Scan parsial menampilkan **Menunggu timbang Admin** setelah diterima server. Saat pengiriman gagal, layar menunjukkan bahwa scan tersimpan di PDA dan menunggu sinkronisasi.
+- **100% (5/5 skenario Chrome).** Tampilan 320/390 px, kode salah, scan keyboard transaksi lama, pemulihan sinkronisasi cage utuh, dan kontrol Dock lulus. Lima rangkaian regresi JavaScript PDA dan build Vite lulus. Deploy terbatas pada tiga sumber frontend dan empat aset. Semua aset yang disajikan cocok hash, pekerja PDA sudah merujuk versi baru, dan health/login merespons 200. [Bukti uji dan deploy](reports/Bukti%20Uji%20UI%20Poin%2058%20Ambil%20dari%20Kamar%2024%20Nov%202026.json)
+
+## Poin 58 Scan cage transaksi lama ke transit — 24 November 2026
+
+- PDA Forklift Kamar menampilkan **Ambil dari kamar** dan cukup memindai cage lama untuk mencatat transit. Saat operator menyiapkan tugas, order beralih secara atomik ke alur Kamar–Dock. Klaim lama atau pengambilan yang masih perlu rekonsiliasi menunggu penanganan Supervisor. Bukti lama tetap dapat diterima kembali tanpa mengulang mutasi. Setelah scan Kamar, status **Menunggu timbang Admin** tampil dan saldo belum berkurang.
+- **100% (158/158).** 155 tes PHP/1.099 asersi, satu rangkaian JavaScript offline, satu uji Chrome 390 px, dan satu pemeriksaan server. Order asli sudah tidak tersedia setelah reset. Simulasi CS-OUT-0128/D-0072 memakai input kode di Chrome dan menyisakan 40 dus/400 kg dengan 0 mutasi keluar saat masuk transit. PostgreSQL baca-saja mengonfirmasi skenario P00316/OUT-261123-0024 beralih dari **Pengambilan lama** ke tahap scan Kamar tanpa mengubah transaksi atau stok.
+- Deploy terbatas pada PdaPickService dan PdaController dengan health, login, dan aset pekerja PDA HTTP 200. [Bukti uji](reports/Bukti%20Uji%20Poin%2058%20Scan%20Cage%20ke%20Transit%2024%20Nov%202026.json) dan [tangkapan layar PDA](reports/Bukti%20Uji%20Poin%2058%20Layar%20PDA%20Kamar%2024%20Nov%202026.png)
+
+## Poin 55 Alokasi FIFO cage teratas — 24 November 2026
+
+- **100% (124/124 uji).** Rekonstruksi OUT-261123-0001 di SQLite memilih P00225 pada level 3 petak 5-A17 untuk 1 dus FLT-017. PDA Kamar menampilkan satu tugas siap diambil tanpa langkah pindah. Operator dapat menyiapkannya dan saldo stok tetap utuh pada tahap itu. Order dan kode cage asli sudah tidak ada setelah reset.
+- Dua pemeriksaan PostgreSQL baca-saja mengonfirmasi OUT-261123-0022 memilih P00312 teratas tanpa bongkar ketika tiga palet satu kelompok, sedangkan OUT-261123-0023 tetap memilih P00313 ketika stoknya masuk kelompok yang lebih tua. 121 tes regresi (562 asersi) mencakup batas 7 hari, cadangan stok, dan akses fisik. Versi aktif memenuhi target. [Bukti uji](reports/Bukti%20Uji%20Poin%2055%20FIFO%20Cage%20Teratas%2024%20Nov%202026.json)
+
+## Poin 52 Verifikasi pembersihan data uji Outbound — 24 November 2026
+
+- **100% (4/4 pemeriksaan).** PostgreSQL baca-saja mengonfirmasi aset, siklus, tugas, dan mutasi keluar A-0002/D-0045 sudah tidak ada sejak reset. Nomor lama OUT-260926-0002, CS-OUT-0082, dan CS-OUT-0084 juga tidak ditemukan. Alasan lama tidak muncul pada tugas atau Log Aktivitas aktif.
+- Alasan pelepasan kunci A-0002 diidentifikasi dari laporan Kent halaman 10. Arsip uji ulang 22 November menguatkan bahwa tugas lama A-0002 dan D-0045 sudah dikoreksi keluar sebelum reset. Batch ini mencatat hasil pemeriksaan baca-saja. [Bukti pemeriksaan](reports/Bukti%20Pemeriksaan%20Poin%2052%20Data%20Uji%20Outbound%2024%20Nov%202026.json)
+
+## Poin 49 Penundaan shelving dan tarif per palet — 24 November 2026
+
+- **100% (10/10 uji teknis, 73 asersi).** Sembilan tes regresi dan satu simulasi invoice lulus. Pada tarif contoh Rp300.000 per bulan, palet di rak (100 kg) dan di lantai (240 kg) masing-masing menghasilkan Rp140.000 untuk 17–30 September. Pratinjau dan invoice cocok. Generate ulang tidak menggandakan tagihan.
+- Pemeriksaan PostgreSQL baca-saja mengonfirmasi penerimaan baru diarahkan ke lantai, master aktif memuat **Storage - Pallet (ST-PLT)**, dan tarif khusus rak belum dibuat. Poin tetap ⏳ sampai Kent memutuskan penggunaan rak. Periode sewa dan tarif harian mengikuti pembahasan poin 45. Batch ini terdiri dari pengujian dan dokumentasi. [Bukti uji](reports/Bukti%20Uji%20Poin%2049%20Shelving%20dan%20Tarif%20Palet%2024%20Nov%202026.json)
+
+## Poin 46 Analisis tanggal mulai berlaku tarif — 24 November 2026
+
+- **25% (1/4 aturan usulan terpenuhi).** Tarif master saat proses tagihan dipakai untuk baris harian, bulanan, dan transaksi yang belum tercatat. Contoh 100 kg pada 10–30 September dengan perubahan Rp20 ke Rp30 pada tanggal 15 menghasilkan Rp63.000 pada versi aktif dan Rp58.000 menurut usulan Kent. Invoice Terbit/Lunas mempertahankan baris, tarif, dan total setelah tarif master berubah.
+- Masukan teknis untuk Kent mencakup versi tarif per pelanggan, jenis, dan produk, pemilihan tarif per hari pemakaian, awal siklus sewa, atau tanggal transaksi, serta rekam versi yang dipakai pada setiap baris. Tanggal pra-efektif, dasar tanggal Plug In/lembur, minimum harian lintas tarif, dan perlakuan Draft memerlukan kesepakatan. Sisa hari dan waktu penagihan sewa bulanan tetap mengikuti keputusan poin 45.
+- 9 pemeriksaan SQLite terisolasi (63 asersi) membuktikan perilaku saat ini dan perlindungan invoice terbit. Poin tetap ⏳ sampai Kent menyetujui aturan. [Bukti uji dan masukan teknis](reports/Bukti%20Uji%20Poin%2046%20Tanggal%20Berlaku%20Tarif%2024%20Nov%202026.json)
+
+## Poin 44 Verifikasi master cage besi — 24 November 2026
+
+- Pemeriksaan PostgreSQL baca-saja mengonfirmasi dua jenis cage besi aktif, CG-B1 (147 kg) dan CG-B2 (161 kg sementara). Enam aset terhubung ke skenario uji IN-TARE-CAGE, tiga per batch. Aset tanpa tare individual memakai acuan jenis yang sesuai. CG-STD sudah tidak tercatat di katalog aktif.
+- **100% (4/4 tes teknis, 25 asersi).** Pengujian mencakup penyiapan batch tanpa duplikasi dan tanpa pemindahan aset lama, penggunaan awalan C yang sama untuk dua batch, serta pembacaan jenis dan tare saat scan. Master Kent masih berupa contoh tanpa pemetaan batch fisik. Poin tetap ⏳ sesuai penundaan aset fisik. [Bukti uji](reports/Bukti%20Uji%20Poin%2044%20Master%20Cage%20Besi%2024%20Nov%202026.json)
+
+## Uji ulang poin 40 Mode tare manual dan otomatis — 24 November 2026
+
+- **100% (21/21 tes, 170 asersi).** Supervisor dapat menyimpan Tidak → Ya → Tidak. Pada mode Tidak, form baru tetap kosong setelah cage dipindai dan tare wajib diisi. Pada mode Ya, scan mengisi tare individual 150,50 kg atau tare jenis 147 kg ketika tare individual belum ada. Menghapus nilai tetap memblokir simpan. Operator dapat mengoreksi nilai dan berat bersih memakai tare yang disimpan pada penerimaan.
+- Pemeriksaan PostgreSQL baca-saja mengonfirmasi mode aktif **Tidak** sesuai pilihan bawaan klien. Peralihan mode dan penerimaan diuji pada SQLite terisolasi. Versi aktif sudah memenuhi target. [Bukti uji](reports/Bukti%20Uji%20Poin%2040%20Mode%20Tare%20Inbound%2024%20Nov%202026.json)
+
+## Poin 37 Rekonsiliasi bentrok sinkronisasi PDA — 24 November 2026
+
+- Kiriman pengambilan atau peletakan yang bentrok tetap disimpan di PDA dengan alasan penolakan. Jenis aktivitas **Rekonsiliasi PDA** menampilkan kejadian yang sama untuk Admin/Supervisor di Log Aktivitas. Percobaan ulang mencatat satu kejadian per kiriman operator. Catatan menyimpan identitas cage/order, alasan, dan pelaku tanpa token akses atau ID perangkat.
+- **100% (94/94).** 89 tes SQLite (730 asersi) dan lima pemeriksaan Chrome dengan dua profil lulus. Dua regresi yang awalnya gagal juga lulus di PostgreSQL terisolasi (37 asersi). Saat PDA B menyelesaikan cage, server mempertahankan lokasinya dan satu bukti peletakan. Kiriman A tetap utuh di IndexedDB setelah dua kali ditolak dan hanya membuat satu catatan rekonsiliasi.
+- Deploy terbatas pada controller PDA dan ActivityLogger. Health, login, dan pengalihan akses tanpa sesi telah diperiksa. Pengujian transaksi memakai data sintetis terisolasi. [Bukti uji](reports/Bukti%20Uji%20Poin%2037%20Rekonsiliasi%20Offline%20PDA%2024%20Nov%202026.json)
+
+## Uji ulang poin 34 Bentrok petak dua PDA — 24 November 2026
+
+- **100% (79/79).** Lima skenario PostgreSQL terisolasi memakai dua proses transaksi yang terbukti menunggu kunci bersama. Saat dua PDA menyiapkan atau mengonfirmasi slot terakhir, satu diterima dan satu ditolak. Pelanggan atau SKU berbeda ditolak walaupun kapasitas masih tersisa. Sinkron dan kirim ulang menghasilkan satu bukti peletakan, tanpa pergerakan stok tambahan.
+- 74 tes regresi SQLite (468 asersi) lulus, mencakup reservasi petak offline, pemeriksaan ulang saat konfirmasi, dan pelepasan kunci setelah tidak aktif. Pemeriksaan server baca-saja menunjukkan 192 petak aktif memakai format lajur, waktu tidak aktif 30 menit, dan 5-A09 masih terisi 2 dari kapasitas 3. Versi aktif memenuhi target tanpa deploy ulang. [Bukti uji](reports/Bukti%20Uji%20Poin%2034%20Bentrok%20Petak%20Dua%20PDA%2024%20Nov%202026.json)
+
+## Poin 32 Uji aplikasi cetak langsung Inbound — 24 November 2026
+
+- **100% (19/19 tes aplikasi)**. 10 tes PHP/81 asersi memverifikasi PDF 100 × 150 mm, jumlah halaman, dan cetak ulang tanpa perubahan stok. 9 tes JavaScript Inbound memverifikasi permintaan cetak otomatis, antrean, duplikasi, kegagalan, dan percobaan ulang. PostgreSQL aktif dikonfirmasi baca-saja memakai label 100 × 150 mm dan dua halaman per cage/palet.
+- Panduan Windows dikoreksi dari ukuran label aset 100 × 60 mm ke ukuran label Penimbangan Inbound 100 × 150 mm. Pilih satu salinan di Chrome karena WMS sudah membuat jumlah halaman yang sesuai. Bukti uji kiosk sebelumnya memakai tujuan PDF virtual. Launcher dan hasil cetak fisik tetap menunggu PC Inbound dan printer gudang. Tidak ada deploy aplikasi. [Bukti uji](reports/Bukti%20Uji%20Poin%2032%20Cetak%20Label%20Inbound%2024%20Nov%202026.json)
+
+## Uji ulang poin 31 Validasi alasan selisih berat — 24 November 2026
+
+- **100% (9/9 tes, 91 asersi).** Pada form Penimbangan Inbound, pesan alasan selisih hilang ketika alasan sudah valid atau saat berat kotor maupun jumlah dus dikoreksi hingga kembali dalam toleransi. Alasan kosong, terlalu pendek, atau terlalu panjang tetap ditolak saat diperlukan. Kesalahan kolom lain tetap terlihat dan stok baru tersimpan setelah operator menekan Simpan.
+- Uji ulang memakai komponen Livewire dan SQLite terisolasi. Kode aktif sudah sesuai target, sehingga batch ini hanya mencatat hasil. [Bukti uji](reports/Bukti%20Uji%20Poin%2031%20Validasi%20Alasan%20Selisih%20Berat%2024%20Nov%202026.json)
+
+## Poin 28 Verifikasi format kode aset uji — 24 November 2026
+
+- Cakupan poin 28 mengikuti klarifikasi pemilik: cocokkan format aset uji dengan master Kent. Pencocokan inventaris fisik asli ditunda. Lampiran yang dikirim ulang identik dengan workbook versi 11 November. Sheet Cage_Asset memuat tiga contoh dan panduan agar nomor fisik yang sudah ada tetap dipakai.
+- **100% (73/73 aset uji)** pada PostgreSQL aktif dalam transaksi baca-saja. 6 cage besi memakai C dan 67 palet plastik memakai P, masing-masing diikuti lima digit. Barcode cocok dengan kode aset dan tidak ada duplikat. Kode yang dilaporkan pada uji lama sudah tidak muncul di data aktif.
+- Pemeriksaan teknis sebelumnya lulus 29/29 tes dengan 153 asersi. Versi dan data aktif memenuhi target revisi sehingga batch ini mencatat hasil uji di checklist dan [bukti pemeriksaan](reports/Bukti%20Pemeriksaan%20Poin%2028%20Master%20Cage%20Kent%2024%20Nov%202026.json).
+
+## Uji ulang poin 24 Tab Users dan Edit User — 24 November 2026
+
+- **100% (61/61)**. Chrome dengan akun sintetis membuka Pengaturan → Users, kembali, lalu membuka form Edit User untuk akun yang dipilih. Saat simulasi 503, pesan tampil dan klik ulang membuka form tanpa mengirim penyimpanan. Akses Admin ditolak pada tes backend.
+- Validasi mencakup 19 tes PHP (163 asersi), 38 tes JavaScript pemulihan, dan 4 skenario Chrome. Pada server aktif, Users dan Pengaturan mengarahkan pengunjung tanpa sesi ke login, dan aset pemulihan cocok dengan build yang diuji. Versi aktif sudah memenuhi target. Cakupan batch ini adalah pengujian ulang dan dokumentasi. [Bukti uji](reports/Bukti%20Uji%20Poin%2024%20Users%20dan%20Edit%20User%2024%20Nov%202026.json)
+
+## Poin 22 Saran lokasi Peletakan PDA dan online — 23 November 2026
+
+- Menyamakan saran lokasi pada antrean PDA dan Peletakan Online. Jika petak lama sudah tidak layak, kedua layar menampilkan petak pengganti yang sama dan memvalidasi tujuan saat tugas disiapkan. Tugas yang sudah disiapkan tetap menampilkan tujuan yang tercatat. Operator bisa memilih petak lain secara online dengan alasan.
+- **100% (71/71 tes otomatis, 523 asersi).** Tiga uji mereproduksi selisih pada kode lama dan lulus setelah revisi. Pemeriksaan PostgreSQL baca-saja menemukan kecocokan pada 11/11 cage antrean aktif. D-0001 sudah tidak tersedia setelah reset sehingga kasusnya diuji dengan data pengganti.
+- Deploy terbatas pada tiga berkas PHP layanan dan halaman peletakan. Health dan halaman login merespons HTTP 200. [Bukti uji dan deploy](reports/Bukti%20Uji%20Poin%2022%20Saran%20Lokasi%20PDA%2023%20Nov%202026.json)
+
+## Poin 17 Pembersihan Jenis Palet — 23 November 2026
+
+- Atas izin eksplisit pemilik, menghapus tujuh jenis contoh yang tidak dirujuk, termasuk Cage Besi 60 kg dan Palet Plastik Heavy Duty. Katalog aktif kini berisi Palet Plastik Distribusi (20 kg), Cage besi batch 1 (147 kg), dan Cage besi batch 2 (161 kg, sementara). Pemetaan fisik batch mengikuti poin 44.
+- **100% (48/48)**. 46 tes regresi (319 asersi), 1 verifikasi dalam transaksi, dan 1 verifikasi PostgreSQL baca-saja setelah commit lulus. Fingerprint 73 aset, 63 siklus cage, dan 73 pergerakan stok identik sebelum dan sesudah. Pembersihan terbatas pada data Jenis Palet. [Bukti pemeriksaan dan penghapusan](reports/Bukti%20Pemeriksaan%20Poin%2017%20Jenis%20Palet%2023%20Nov%202026.json)
+
+## Poin 13 Peletakan PDA tanpa klaim otomatis — 23 November 2026
+
+- Membuka, menyegarkan, dan kembali ke menu Peletakan menampilkan antrean dengan label **Disarankan** pada cage pertama yang dapat disiapkan. **Siapkan** mengunci cage yang dipilih. **Lanjutkan** membuka klaim milik operator. Setelah **SELESAI**, layar kembali ke antrean dan cage berikutnya tersedia.
+- **100% (91/91)**. Regresi awal membuktikan menu lama mengirim klaim saat dibuka. Kandidat lulus 46 tes JavaScript, 36 tes backend (297 asersi), 7 pemeriksaan Chrome pada dua profil 390/320 px, 1 verifikasi SQLite, dan 1 verifikasi deploy. Dua profil membuka antrean tanpa POST klaim. Cage yang dipilih menghasilkan satu klaim dan satu bukti peletakan. Cage yang disarankan tetap PENDING dan bebas dari klaim.
+- Deploy atomik terbatas pada tiga bundle JavaScript PDA. Entri manifest lain, CSS, dan font cocok dengan baseline aktif. Ketiga aset HTTPS cocok hash kandidat dan service worker memakai versi baru. Pengujian transaksi memakai SQLite terisolasi. [Bukti uji dan deploy](reports/Bukti%20Uji%20Poin%2013%20Klaim%20Peletakan%2023%20Nov%202026.json)
+
+## Uji ulang poin 10 Alokasi dua order pada satu cage — 23 November 2026
+
+- **100% (65/65)** untuk alur yang diuji. Pada transaksi lama dan alur Kamar–Dock, dua order 8 dan 5 dus dari satu cage berisi 40 dus tampil sebagai dua tugas dengan nomor order masing-masing. Penyelesaian order pertama menyisakan reservasi 5 dus untuk order kedua. Keduanya menghasilkan tepat dua pergerakan keluar, menyisakan 27 dus/270 kg, dan kiriman ulang tidak mengurangi stok lagi. Skenario stok 12 dus menolak permintaan kedua karena kurang 1 dus tanpa menyimpan order gagal.
+- Pemeriksaan baca-saja PostgreSQL aktif atas 18 cage dengan reservasi terbuka mendapati 0 alokasi melebihi saldo dan 0 ID tugas ganda pada snapshot PDA Kamar dan Dock. Cage P00295 memiliki dua order dengan total reservasi 350 kg dari stok 800 kg. Regresi 59 tes PHP (338 asersi), 2 tes JavaScript, 3 skenario SQLite terisolasi, dan 1 pemeriksaan aktif lulus.
+- Catatan sebelum reset menunjukkan D-0153 memiliki dua tugas berbeda dengan total 13 dus. Saldo asli cage itu sudah tidak tersedia pada database aktif dan tidak tercatat di bukti historis yang ditemukan. Status checklist mencerminkan batas verifikasi tersebut. Versi aktif memenuhi alur yang diuji sehingga tidak ada deploy. [Bukti uji](reports/Bukti%20Uji%20Poin%2010%20Alokasi%20Dua%20Order%2023%20Nov%202026.json)
+
+## Uji ulang poin 8 PPN invoice — 23 November 2026
+
+- **100% (38/38)**. Pemeriksaan baca-saja pada 8 invoice aktif (2 Draft, 3 Terbit, 3 Lunas) menemukan DPP, PPN, dan total sesuai perhitungan ulang dari baris tagihan dan diskon. Pengaturan aktif memakai tarif 12% dan faktor DPP 11/12.
+- Mereproduksi nominal INV-261120-0003 di SQLite terisolasi karena invoice awal sudah dihapus saat reset data. Subtotal Rp1.830.000 dikurangi diskon Rp10.000 menghasilkan DPP Rp1.668.333, PPN Rp200.200, dan total Rp2.020.200. Percobaan menyimpan PPN Rp50.000 diabaikan. Pratinjau, nilai tersimpan, dan PDF cocok.
+- 29 tes backend (271 asersi), 8 pemeriksaan invoice aktif, dan 1 reproduksi lulus. Hasil dicatat di checklist dan [bukti uji](reports/Bukti%20Uji%20Poin%2008%20PPN%20Invoice%2023%20Nov%202026.json). Versi aktif memenuhi target sehingga tidak ada perubahan kode atau deploy di batch ini.
+
+## Uji ulang poin 4 Login Forklift — 23 November 2026
+
+- **100% (140/140)**. Pada HTTP lokal dengan SQLite terisolasi dan dua profil Chrome, sesi yang kedaluwarsa ditolak oleh API. Perangkat asal mengambil identitas dari IndexedDB dan berhasil login ulang dengan PIN. Perangkat kedua ditolak saat ikatan aktif, lalu berhasil login dan mengakses antrean setelah logout dari perangkat asal melepas ikatan. Pemeriksaan halaman HTTPS aktif mengonfirmasi formulir memakai aset login yang meneruskan identitas PDA.
+- 67 tes backend (530 asersi), 66 tes JavaScript, enam pemeriksaan Chrome, dan satu pemeriksaan halaman aktif lulus. Hasil dicatat di checklist dan [bukti uji](reports/Bukti%20Uji%20Poin%2004%20Login%20Forklift%2023%20Nov%202026.json). Versi aktif memenuhi target sehingga tidak ada perubahan kode atau deploy di batch ini.
+
+## Uji ulang poin 1 Peletakan PDA — 23 November 2026
+
+- **100% (40/40)**. Pemeriksaan baca-saja PostgreSQL aktif menemukan 11 cage yang sama dan berurutan di Admin serta PDA Kamar, termasuk 9 cage inbound. Uji terisolasi memakai layanan Inbound asli dan salinan aset aktif di Chrome. Satu klik **SELESAI** menempatkan P00041 di 5-A37 level 1, mengosongkan kedua antrean, mempertahankan saldo 26 dus/260 kg, dan mengembalikan bukti yang sama saat kiriman diulang. Tambahan 20 tes backend (162 asersi) dan 18 tes JavaScript lulus.
+- Status poin 1 tetap ✅ dan hasil uji dicatat di checklist. Versi aktif sudah memenuhi target sehingga batch ini hanya menghasilkan pembaruan dokumentasi dan [bukti uji](reports/Bukti%20Uji%20Poin%2001%20Peletakan%20PDA%2023%20Nov%202026.json), tanpa perubahan kode atau deploy.
+
 ## Poin 60 — Ambil sebagian untuk order baru, 24 November 2026
 
 - Uji browser pada kode terpasang memakai order QA baru OUT-261124-0001 dan cage P00600. PDA Kamar menerima input barcode tanpa meminta berat sisa. Sinkronisasi menandai cage di transit dengan saldo awal 40 dus dan belum mencatat stok keluar.

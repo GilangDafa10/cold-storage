@@ -1,0 +1,69 @@
+{
+  "poin": 28,
+  "tanggal": "2026-11-24",
+  "status": "✅ Pola kode aset uji sesuai master Kent",
+  "sumber": {
+    "file": "docs/revisions/18 Nov 26/Master_Data_WMS_Kent.xlsx",
+    "sha256": "ba3d6538a6f04d2e243919266e4b3f56a67ec3da6d52831369c0e854f752a17a",
+    "sheet": "Cage_Asset",
+    "baris_aset_contoh": 3,
+    "kode_contoh": [
+      "C00001",
+      "C00002",
+      "P00001"
+    ],
+    "baris_master_fisik_final": 0,
+    "aturan": "Nomor fisik lama tetap dipakai. Aset baru memakai C/P diikuti lima digit sesuai jenis."
+  },
+  "uji_teknis": {
+    "hasil": "100%",
+    "lulus": 29,
+    "jumlah_asersi": 153,
+    "suite": [
+      "AssetCodeFormatTest",
+      "CageAssetImporterTest",
+      "StockReceiptIdentityTest"
+    ],
+    "database": "SQLite terisolasi"
+  },
+  "pencocokan_fisik": "Ditunda sesuai arahan pemilik",
+  "impor_atau_perubahan_database_aktif": false,
+  "deploy": false,
+  "verifikasi_lampiran": {
+    "file": "Master_Data_WMS_Kent.xlsx",
+    "sha256": "ba3d6538a6f04d2e243919266e4b3f56a67ec3da6d52831369c0e854f752a17a",
+    "identik_dengan_sumber_sebelumnya": true
+  },
+  "dibutuhkan_saat_pencocokan_fisik": "Daftar aset fisik final Kent, satu baris per cage atau palet, dengan kode di label dan jenis aset. Sertakan barcode yang terbaca bila berbeda dari kode label, serta padanan kode baru bila Kent menetapkan penggantian label.",
+  "verifikasi_aset_uji_aktif": {
+    "database": "pgsql",
+    "transaksi_baca_saja": true,
+    "jumlah_aset": 73,
+    "cocok_kode_barcode_dan_jenis": 73,
+    "per_jenis": {
+      "Cage besi batch 1": {
+        "awalan": "C",
+        "jumlah": 3,
+        "contoh": "C00002"
+      },
+      "Cage besi batch 2 (sementara)": {
+        "awalan": "C",
+        "jumlah": 3,
+        "contoh": "C00005"
+      },
+      "Palet Plastik Distribusi": {
+        "awalan": "P",
+        "jumlah": 67,
+        "contoh": "P00255"
+      }
+    },
+    "ketidaksesuaian": [],
+    "kode_atau_barcode_ganda": [],
+    "contoh_temuannya_ada_di_data_aktif": {
+      "D-0128": false,
+      "A-0002": false,
+      "P00213": false
+    }
+  },
+  "cakupan_disepakati": "Verifikasi kesesuaian format kode pada data uji aktif dengan panduan workbook Kent."
+}
