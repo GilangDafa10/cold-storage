@@ -6,9 +6,13 @@ use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\ScanGateOut;
 use App\Filament\Pages\ScanPutaway;
+use App\Filament\Resources\CageResource;
 use App\Models\Cage;
+use App\Models\Setting;
 use App\Services\HomeSummaryService;
 use App\Services\PendingGateOutService;
+use App\Services\StackAccessibilityService;
+use App\UserRole;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Livewire\Attributes\Computed;
@@ -47,22 +51,32 @@ class HomeOperationalWidget extends StatsOverviewWidget
         abort_unless(static::canView(), 403);
         $service = app(PendingGateOutService::class);
         $sku = Cage::awaitingSkuCompletion()->with(['cageAsset', 'customer'])->orderBy('created_at')->orderBy('id');
-        $cutoff = now()->subHours(\App\Models\Setting::skuCompletionHours());
-        // Unconfirmed departures have their own reminder above the Home summary.
-        // Overdue SKUs first, invoice reviews next, then SKUs still within the deadline.
+        $cutoff = now()->subHours(Setting::skuCompletionHours());
+        $buried = auth()->user()->role === UserRole::SUPERVISOR
+            ? app(StackAccessibilityService::class)->overdueBuriedCages(today()->toDateString(), Setting::maxBuriedDays())
+            : collect();
         $sources = [
             'sku_overdue' => (clone $sku)->where('created_at', '<=', $cutoff),
             'review' => $service->outstandingReviews()->with(['cage.cageAsset', 'outboundOrder.customer'])->orderBy('gateout_recorded_at')->orderBy('id'),
             'sku_pending' => (clone $sku)->where(fn ($query) => $query->where('created_at', '>', $cutoff)->orWhereNull('created_at')),
         ];
         $counts = array_map(fn ($query) => (clone $query)->count(), $sources);
-        $total = array_sum($counts);
+        $total = $buried->count() + array_sum($counts);
         $lastPage = max(1, (int) ceil($total / 5));
         $page = min(max(1, $this->attentionPage), $lastPage);
         $skip = ($page - 1) * 5;
-        $items = collect();
+        $items = $buried->slice($skip, 5)->values()->map(fn (array $cage) => [
+            'key' => 'buried-'.$cage['id'], 'kind' => 'buried', 'title' => 'Cage tertimbun lama',
+            'reference' => ($cage['code'] ?? 'Cage #'.$cage['id']).' · '.$cage['location'],
+            'status' => $cage['days'].' hari', 'tone' => 'danger',
+            'url' => CageResource::getUrl('view', ['record' => $cage['id']]), 'action' => 'Lihat detail cage',
+        ]);
+        $skip = max(0, $skip - $buried->count());
 
         foreach ($sources as $kind => $query) {
+            if ($items->count() === 5) {
+                break;
+            }
             if ($skip >= $counts[$kind]) {
                 $skip -= $counts[$kind];
 
@@ -77,7 +91,7 @@ class HomeOperationalWidget extends StatsOverviewWidget
                         'key' => 'sku-'.$record->id, 'kind' => 'sku', 'title' => 'SKU belum lengkap',
                         'reference' => $record->cage_id.' · '.($record->customer?->nama ?? 'Pelanggan tidak tersedia'),
                         'description' => $ageLabel.($received ? ' Diterima '.$received.' WIB.' : '').' Lengkapi sebelum dialokasikan ke outbound.',
-                        'status' => $record->skuCompletionOverdue() ? 'Lewat '.\App\Models\Setting::skuCompletionHours().' jam' : 'Dalam '.\App\Models\Setting::skuCompletionHours().' jam',
+                        'status' => $record->skuCompletionOverdue() ? 'Lewat '.Setting::skuCompletionHours().' jam' : 'Dalam '.Setting::skuCompletionHours().' jam',
                         'tone' => $record->skuCompletionOverdue() ? 'danger' : 'warning',
                         'url' => InboundWork::getUrl(['cage' => $record->id]), 'action' => 'Lengkapi SKU',
                     ]);
@@ -95,9 +109,6 @@ class HomeOperationalWidget extends StatsOverviewWidget
                 }
             }
             $skip = 0;
-            if ($items->count() === 5) {
-                break;
-            }
         }
 
         return ['total' => $total, 'items' => $items, 'page' => $page, 'last_page' => $lastPage];
@@ -133,7 +144,9 @@ class HomeOperationalWidget extends StatsOverviewWidget
             Stat::make('Menunggu pemuatan', $stats['waiting_loading'])->icon('heroicon-o-truck')
                 ->description('Tugas outbound yang belum selesai dimuat')->url(OutboundWork::getUrl())->color('warning'),
             Stat::make('Peringatan operasional', $attentionTotal)->icon('heroicon-o-exclamation-triangle')
-                ->description('SKU belum lengkap dan peninjauan tagihan')
+                ->description(auth()->user()->role === UserRole::SUPERVISOR
+                    ? 'Cage tertimbun, SKU belum lengkap, dan tagihan'
+                    : 'SKU belum lengkap dan peninjauan tagihan')
                 ->url('#home-warnings')->color($attentionTotal ? 'danger' : 'success'),
         ];
     }

@@ -54,22 +54,26 @@ class StackAccessibilityService
             ->whereIn('location_id', $locationIds)
             ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])
             ->with('cageAsset')
+            ->orderBy('id')
             ->get()
             ->each(fn ($cage) => $cage->setRelation('location', $allLocations->get($cage->location_id)))
             ->groupBy('location_id')
-            ->map(fn (Collection $cages) => $cages
-                ->sort(function (Cage $a, Cage $b): int {
-                    if ($a->stack_position !== null && $b->stack_position !== null && $a->stack_position !== $b->stack_position) {
-                        return $b->stack_position <=> $a->stack_position;
-                    }
-                    $placedA = $a->placed_at?->getTimestamp() ?? PHP_INT_MIN;
-                    $placedB = $b->placed_at?->getTimestamp() ?? PHP_INT_MIN;
-
-                    return ($placedB <=> $placedA) ?: ($b->id <=> $a->id);
-                })
-                ->values()
-                ->all())
+            ->map(fn (Collection $cages) => $this->topFirst($cages))
             ->all();
+    }
+
+    /** @return list<Cage> */
+    private function topFirst(Collection $cages): array
+    {
+        return $cages->sort(function (Cage $a, Cage $b): int {
+            if ($a->stack_position !== null && $b->stack_position !== null && $a->stack_position !== $b->stack_position) {
+                return $b->stack_position <=> $a->stack_position;
+            }
+            $placedA = $a->placed_at?->getTimestamp() ?? PHP_INT_MIN;
+            $placedB = $b->placed_at?->getTimestamp() ?? PHP_INT_MIN;
+
+            return ($placedB <=> $placedA) ?: ($b->id <=> $a->id);
+        })->values()->all();
     }
 
     /** @param  array<int, array<int, Cage>>  $stacks */
@@ -105,6 +109,38 @@ class StackAccessibilityService
         }
 
         return $overdue;
+    }
+
+    /** @return Collection<int, array{id: int, code: ?string, location: string, days: int}> */
+    public function overdueBuriedCages(string $onDate, int $limit): Collection
+    {
+        $active = Cage::whereIn('cages.status', [CageStatus::STORED, CageStatus::PARTIAL]);
+        $cutoff = CarbonImmutable::parse($onDate)->startOfDay()->subDays($limit);
+        // Filter entire stacks so recent covers and legacy rows without placement dates still participate.
+        $locations = (clone $active)->select('location_id')->whereNotNull('location_id')->groupBy('location_id')
+            ->havingRaw('COUNT(*) > 1 AND MIN(placed_at) < ?', [$cutoff]);
+        $rows = $active->whereIn('cages.location_id', $locations)
+            ->join('locations', 'locations.id', '=', 'cages.location_id')
+            ->leftJoin('cage_assets', 'cage_assets.id', '=', 'cages.cage_asset_id')
+            ->select('cages.id', 'cages.location_id', 'cages.stack_position', 'cages.placed_at', 'cages.receipt_number',
+                'locations.kode as location_code', 'cage_assets.kode as asset_code')
+            ->orderBy('cages.location_id')->orderBy('cages.id')->cursor();
+
+        $alerts = collect();
+        foreach ($rows->chunkWhile(fn (Cage $cage, $key, $group) => $cage->location_id === $group->last()->location_id) as $group) {
+            $stack = $this->topFirst($group->collect());
+            $days = $this->overdueBurials([$stack], $onDate, $limit);
+            foreach ($stack as $cage) {
+                if (isset($days[$cage->id])) {
+                    $alerts->push([
+                        'id' => $cage->id, 'code' => $cage->asset_code ?? $cage->receipt_number,
+                        'location' => $cage->location_code, 'days' => $days[$cage->id],
+                    ]);
+                }
+            }
+        }
+
+        return $alerts->sortBy([['days', 'desc'], ['id', 'asc']])->values();
     }
 
     /** @param  array<int, array<int, Cage>>  $stacks */

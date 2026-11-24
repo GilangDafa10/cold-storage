@@ -9,6 +9,7 @@ use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanStockByLocation;
 use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanGateOut;
+use App\Filament\Resources\CageResource;
 use App\Filament\Widgets\ActivityTimelineWidget;
 use App\Filament\Widgets\AttentionWidget;
 use App\Filament\Widgets\GoodsFlowChartWidget;
@@ -400,6 +401,68 @@ class HomeReportsRevisionTest extends StockAuditTestCase
         $widget->call('$refresh');
         $this->assertSame(['sku-'.$sku->id, 'review-'.$review->id, 'sku-'.$unknownDate->id], $widget->instance()->attentionSummary['items']->pluck('key')->all());
         $this->assertSame('Lewat 24 jam', $widget->instance()->attentionSummary['items']->first()['status']);
+    }
+
+    public function test_supervisor_home_warns_after_the_configured_calendar_limit_and_clears_after_unstacking(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $cell = Location::create(['kode' => 'UJI-A01', 'chamber' => 'UJI']);
+        $oldStock = ['location_id' => $cell->id, 'tgl_masuk' => today()->subDays(100)];
+        $bottom = $this->cage($oldStock + ['stack_position' => 1, 'placed_at' => today()->subDays(80), 'status' => 'PARTIAL']);
+        $blocker = $this->cage($oldStock + ['stack_position' => 2, 'placed_at' => today()->subDays(30)->setTime(22, 0)]);
+        $widget = Livewire::test(HomeOperationalWidget::class)->assertDontSee('Cage tertimbun lama');
+        $this->assertSame(0, $widget->instance()->attentionSummary['total']);
+
+        $this->travel(1)->day();
+        $before = $this->stockSnapshot();
+        $widget->call('$refresh')->assertSee('Cage tertimbun lama')->assertSee($bottom->cage_id)
+            ->assertSee($cell->kode)->assertSee('31 hari')->assertDontSee($blocker->cage_id)
+            ->assertSeeHtml('href="'.CageResource::getUrl('view', ['record' => $bottom->id]).'"')
+            ->assertSee('Menampilkan 1 dari 1 kasus');
+        $this->get(Dashboard::getUrl())->assertOk()->assertSee('Cage tertimbun lama');
+        $this->followingRedirects()->get(CageResource::getUrl('view', ['record' => $bottom->id]))->assertOk()->assertSee($bottom->cage_id);
+        $this->assertSame($before, $this->stockSnapshot());
+
+        Setting::current()->update(['max_buried_days' => 31]);
+        $widget->call('$refresh')->assertDontSee('Cage tertimbun lama');
+        Setting::current()->update(['max_buried_days' => 30]);
+        $widget->call('$refresh')->assertSee('Cage tertimbun lama');
+
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::test(HomeOperationalWidget::class)->assertDontSee('Cage tertimbun lama')
+            ->assertSeeHtml('aria-label="0 kasus perlu perhatian"');
+        $this->get(Dashboard::getUrl())->assertOk()->assertDontSee('Cage tertimbun lama');
+
+        $this->actingAs(User::factory()->supervisor()->create());
+        $blocker->update(['status' => 'PICKED', 'location_id' => null]);
+        $this->cage($oldStock + ['stack_position' => 2, 'placed_at' => now()]);
+        $widget->call('$refresh')->assertDontSee('Cage tertimbun lama')->assertSee('Tidak ada kasus yang perlu ditindaklanjuti');
+    }
+
+    public function test_buried_warnings_count_each_physical_cage_once_and_paginate_legacy_stacks(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $cell = Location::create(['kode' => 'UJI-A02', 'chamber' => 'UJI']);
+        $legacy = ['location_id' => $cell->id, 'stack_position' => null, 'tgl_masuk' => today()->subDays(90)];
+        $stack = collect(range(47, 41))->map(fn ($days) => $this->cage($legacy + ['placed_at' => today()->subDays($days)]));
+        $departed = $this->cage($legacy + ['placed_at' => today()->subDays(40), 'status' => 'OUT']);
+        $review = $this->reserve($this->cage(), 1, ['gateout_at' => now()->subDay(), 'gateout_recorded_at' => now(), 'gateout_invoice_review' => true]);
+        $widget = Livewire::test(HomeOperationalWidget::class)->assertSee('Menampilkan 5 dari 7 kasus')
+            ->assertSeeHtml('aria-label="7 kasus perlu perhatian"')->assertDontSee($departed->cage_id)
+            ->assertDontSee('Tagihan lama perlu ditinjau');
+        $links = $widget->instance()->attentionSummary['items']->pluck('url');
+        $widget->call('showAttentionPage', 2)->assertSee('Menampilkan 2 dari 7 kasus')
+            ->assertSeeInOrder(['Cage tertimbun lama', 'Tagihan lama perlu ditinjau']);
+        $links->push($widget->instance()->attentionSummary['items']->first()['url']);
+        $this->assertEqualsCanonicalizing(
+            $stack->take(6)->map(fn ($cage) => CageResource::getUrl('view', ['record' => $cage->id]))->all(),
+            $links->all(),
+        );
+
+        $stack->last()->update(['status' => 'PICKED']);
+        $review->update(['gateout_invoice_reviewed_at' => now()]);
+        $widget->call('$refresh')->assertSee('Menampilkan 5 dari 5 kasus')->assertDontSee('Kasus berikutnya');
+        $this->assertSame(1, $widget->instance()->attentionSummary['page']);
     }
 
     public function test_stock_report_defaults_to_all_active_stock_and_can_still_filter_dates(): void
