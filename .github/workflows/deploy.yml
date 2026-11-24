@@ -89,7 +89,7 @@ jobs:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           ssh "$DEPLOY_USER@$DEPLOY_HOST" \
-            "APP_DIR='$DEPLOY_PATH' DEPLOY_BRANCH=main /tmp/cold-storage-deploy.sh; status=\$?; rm -f /tmp/cold-storage-deploy.sh; exit \$status"
+            "APP_DIR='$DEPLOY_PATH' DEPLOY_BRANCH=main DEPLOY_SHA='${{ github.sha }}' /tmp/cold-storage-deploy.sh; status=\$?; rm -f /tmp/cold-storage-deploy.sh; exit \$status"
 
       - name: Remove temporary deployment script
         if: always()

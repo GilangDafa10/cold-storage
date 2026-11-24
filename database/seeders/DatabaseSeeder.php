@@ -15,6 +15,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \LogicException('Seeder akun demo hanya tersedia di lingkungan local dan testing.');
+        }
+
         // User::factory(10)->create();
 
         User::factory()->create([

@@ -7031,3 +7031,9 @@ Cakupan kategori (status hanya berlaku pada pemeriksaan yang disebutkan):
 - Payload menambahkan source_location dari relasi lokasi cage dengan eager loading; asal kosong/cache lama ditampilkan Asal belum tersedia. Tidak memakai kode contoh mockup atau mengubah alokasi/stok.
 - LintPHP/buildVite/diffcheck,18tesJS peletakan, payload asal tersedia/kosong dengan model tanpa simpan, serta browser320/390/768px lulus: warna, spacing, ukuran/alignment, teks panjang, keadaan terkunci/kendala dan Lanjutkan. Tanpa API transaksi/data operasional. Bukti /tmp/pda-putaway-route-20261123/.
 - Deploy atomik5sumber/tes terkait dan graf asetPDA; entri modul lain/aset lama dipertahankan.6aset publikHTTP200 identik build, worker terbaru dan login200. Tanpa commit/push.
+
+### 2026-11-24 — Kandidat perbaikan QA, keamanan dan pemulihan rilis
+
+- Merekonsiliasi branch rilis 81d422e dengan penanganan scan bertahap dan aturan tugas/perangkat yang sudah tersedia di server. Memakai kontrak lokasi blok/rak dan batas idle PDA 30 menit.
+- Membatasi seeder akun demo ke local/testing, menyatukan perhitungan preview lokasi inbound, memperbaiki pengujian scanner dan log, menyelaraskan versi framework serta memperbarui lockfile terdampak advisory. Audit registry Composer dan npm pada kandidat kembali bersih.
+- Deploy menerima SHA yang telah diuji, memeriksa skema sebelum aktivasi dan menyimpan versi vendor, aset, serta instalasi JS untuk rollback bersama kode dan worker. Backup PostgreSQL memakai arsip privat dan timer 02.00 WIB. Drill backup 24 November memulihkan 11 jumlah tabel operasional yang diperiksa ke cluster privat. Delapan pemeriksaan agregat awal tidak menemukan anomali. Keputusan Kent dan UAT lapangan mengikuti pelacak revisi.

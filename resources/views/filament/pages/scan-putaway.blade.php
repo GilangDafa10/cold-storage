@@ -67,13 +67,13 @@
 
                 @if ($step !== 'confirm')
                     <section class="wms-putaway-panel wms-putaway-scanner" aria-label="Pemindaian peletakan">
-                        {{-- The shared HID/camera component and its Livewire lifecycle stay unchanged. --}}
                         <div wire:key="putaway-scanner-{{ $step }}"><x-barcode-scan-input
                             :label="$step === 'cage' ? 'Pindai barcode/QR cage' : 'Pindai / ketik barcode/QR lokasi'"
                             :status="$status"
                             :message="$message"
                             :fallback-expanded="true"
                             :capture-first="false"
+                            :scan-step="$step"
                         /></div>
                         @if ($step === 'location')
                             <p class="wms-putaway-save-hint">Memilih lokasi belum menyimpan peletakan. Periksa kembali pada langkah konfirmasi.</p>

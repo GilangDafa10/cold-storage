@@ -19,6 +19,39 @@
 > merupakan catatan lingkungan terdahulu, bukan target deploy sekarang.
 
 
+## Prosedur rilis dan backup host aktif — 24 November 2026
+
+Deploy memakai SHA penuh kandidat yang sudah lulus QA. Jalankan salinan skrip deploy
+dari SHA tersebut di luar checkout aktif dengan `APP_DIR`, `DEPLOY_BRANCH` dan
+`DEPLOY_SHA` yang sesuai. Skrip membangun vendor dan aset di direktori sementara,
+menyimpan graf aset lama untuk PDA, menunggu pekerjaan reservasi antrean selesai
+saat maintenance, lalu mengaktifkan kode dan worker. Checkout aktif menunjukkan
+SHA rilis. Pemeriksaan HTTP mencakup health dan login. Kegagalan mengembalikan
+checkout, vendor, instalasi JS, aset dan cache runtime sebelum worker dilanjutkan.
+Jika pemulihan itu sendiri gagal, periksa direktori `.wms-release-*` di root
+aplikasi dan status maintenance sebelum membuka layanan.
+
+Periksa migrasi pending terlebih dahulu. Bila ada perubahan skema, uji migrasi
+pada restore privat, siapkan backup pra-migrasi dan rencana pemulihan yang
+kompatibel dengan versi lama. Jalankan fase skema tersendiri dalam jendela
+maintenance yang disetujui. Aktivasi kode memeriksa status migrasi dan tidak
+menimpa data dengan snapshot saat rollback.
+
+Timer systemd `coldstorage-db-backup.timer` menjadwalkan backup **02.00 WIB**.
+Unit dan pembungkus berasal dari `deploy/systemd/coldstorage-db-backup.*` dan
+`deploy/scripts/backup-db.sh`. Pasang pembungkus root-owned ke
+`/usr/local/sbin/cold-storage-db-backup` dan kedua unit ke `/etc/systemd/system/`,
+kemudian jalankan `systemctl daemon-reload` dan `systemctl enable --now coldstorage-db-backup.timer`.
+`systemctl start coldstorage-db-backup.service` menjalankan job yang sama secara
+manual. Periksa `journalctl -u coldstorage-db-backup.service`, jadwal timer dan
+umur arsip terbaru. Dump memakai koneksi aplikasi lewat akun OS web. Arsip final
+hanya tersedia bagi root di `/var/backups/cold-storage-db` setelah pemeriksaan
+`pg_restore --list`; retensi file penuh mengikuti `find -mtime +7`. Uji restore
+penuh dilakukan ke database baru yang terisolasi dan dicocokkan dengan jumlah
+data sumber. Pemulihan dari kehilangan host memerlukan salinan off-host tersendiri.
+
+## Catatan lingkungan terdahulu
+
 Status diverifikasi pada 19 Oktober 2026 (WIB). Dokumentasi ini mencatat
 konfigurasi yang sudah diterapkan, bukan instruksi untuk mengulang migrasi
 pada setiap deploy.

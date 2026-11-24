@@ -1,6 +1,6 @@
 # RULES.md — Aturan Kerja untuk AI Agent
 
-Proyek: WMS Cold Storage · Stack: **Laravel 11 + Filament + PostgreSQL/MySQL**
+Proyek: WMS Cold Storage · Stack: **Laravel 12 + Filament + PostgreSQL/MySQL**
 Acuan lain di repo ini: `docs/product/prd.md`, `docs/product/system-flow.md`, `docs/development/pembagian-tugas.md`
 
 AI Agent (Claude Code, Cursor, Copilot Agent, dsb.) yang mengerjakan repo ini **wajib** mengikuti aturan di bawah ini sebelum menulis kode.

@@ -42,6 +42,10 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \LogicException('Seeder akun demo hanya tersedia di lingkungan local dan testing.');
+        }
+
         // Dibungkus satu transaksi -- kalau ada langkah gagal di tengah
         // (mis. FIFO/PartialPickService melempar exception), semua rollback
         // bersih, tidak menyisakan data demo setengah jadi di production.

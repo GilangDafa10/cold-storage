@@ -126,7 +126,7 @@ class PdaController extends Controller
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
                 $message = $deviceState['retained']
-                    ? 'Anda sudah logout. Akun tetap terikat ke PDA asal. Gunakan PDA tersebut untuk melanjutkan, atau logout setelah tugas dan antreannya selesai agar dapat pindah perangkat.'
+                    ? 'Anda sudah logout. Akun tetap terikat ke PDA asal. Untuk pindah perangkat, login kembali dari PDA asal, selesaikan tugas, sinkronkan antrean, lalu logout. '.PdaDeviceService::RELEASE_HELP
                     : 'Anda sudah logout. Akun dapat digunakan pada PDA lain.';
                 $request->session()->flash('pda_logout_notice', $message);
 

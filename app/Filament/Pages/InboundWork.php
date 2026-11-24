@@ -761,18 +761,25 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         ];
     }
 
+    private function destinationPreview(): Cage
+    {
+        $gross = (float) ($this->data['gross_kg'] ?? 0);
+        $tare = (float) ($this->data['tare_kg'] ?? 0);
+        return new Cage([
+            'customer_id' => $this->data['customer_id'] ?? null, 'product_id' => $this->data['product_id'] ?? null,
+            'gross_kg' => $gross, 'net_kg' => max(0, $gross - $tare), 'tare_kg' => $tare,
+        ]);
+    }
+
     public function suggestDestination(): void
     {
         unset($this->storageDecision);
         if (empty($this->data['customer_id']) || empty($this->data['product_id'])) {
             return;
         }
-        $gross = (float) ($this->data['gross_kg'] ?? 0);
-        $tare = (float) ($this->data['tare_kg'] ?? 0);
-        $cage = new Cage(['customer_id' => $this->data['customer_id'], 'product_id' => $this->data['product_id'],
-            'net_kg' => max(0, $gross - $tare), 'tare_kg' => $tare]);
+        $cage = $this->destinationPreview();
         $type = $this->storageDecision['effective_type'];
-        $suggestion = $type === 'rack' && $gross <= 0 ? null : app(LocationSuggestionService::class)->suggest($cage, $type, $this->storageDecision['expected_cages'], preferNewLocations: true);
+        $suggestion = $type === 'rack' && $cage->gross_kg <= 0 ? null : app(LocationSuggestionService::class)->suggest($cage, $type, $this->storageDecision['expected_cages'], preferNewLocations: true);
         $this->suggestedLocationId = $suggestion?->kolom !== null ? $suggestion?->id : null;
         $this->data['planned_location_id'] = $this->suggestedLocationId;
         $this->resetErrorBag('data.planned_location_id');
@@ -808,12 +815,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         if (! $location->allowsCustomer((int) ($this->data['customer_id'] ?? 0))) {
             throw ValidationException::withMessages(['data.planned_location_id' => 'Lokasi ini khusus customer lain. Pilih petak lain.']);
         }
-        $gross = (float) ($this->data['gross_kg'] ?? 0);
-        $tare = (float) ($this->data['tare_kg'] ?? 0);
-        $preview = new Cage([
-            'customer_id' => $this->data['customer_id'] ?? null, 'product_id' => $this->data['product_id'] ?? null,
-            'net_kg' => max(0, $gross - $tare), 'tare_kg' => $tare,
-        ]);
+        $preview = $this->destinationPreview();
         app(FloorLaneService::class)->assertDestination($location, $preview, 'data.planned_location_id');
         $location->assertCageWeight($preview, 'data.planned_location_id');
         $this->data['planned_location_id'] = $location->id;

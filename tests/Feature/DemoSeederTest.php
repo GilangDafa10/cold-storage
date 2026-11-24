@@ -31,6 +31,20 @@ class DemoSeederTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_account_seeders_reject_production_before_writing(): void
+    {
+        $this->app->instance('env', 'production');
+        foreach ([new \Database\Seeders\DatabaseSeeder, new DemoSeeder] as $seeder) {
+            try {
+                $seeder->run();
+                $this->fail('Seeder akun demo berjalan pada production.');
+            } catch (\LogicException $error) {
+                $this->assertStringContainsString('hanya tersedia', $error->getMessage());
+            }
+        }
+        $this->assertDatabaseCount('users', 0);
+    }
+
     public function test_seeded_cages_and_orders_have_container_asn_and_expiry_filled(): void
     {
         // Prasyarat produksi (lihat komentar DemoSeeder::run() soal $actor):

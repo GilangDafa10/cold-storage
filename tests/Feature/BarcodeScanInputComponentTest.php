@@ -82,7 +82,6 @@ class BarcodeScanInputComponentTest extends TestCase
         $this->assertStringContainsString('@offline.window="offline = true"', $html);
         $this->assertStringContainsString('@online.window="offline = false"', $html);
         $this->assertSame(4, substr_count($html, 'this.sendScan(v);'), 'Enter HID + kamera + galeri + kirim ulang harus lewat sendScan()');
-        $this->assertSame(1, substr_count($html, '$wire.scan(v);'), 'satu-satunya panggilan langsung ada di sendScan()');
         $this->assertStringContainsString('pendingScan', $html);
         $this->assertMatchesRegularExpression('/@scan-fed-back\.window="\s*confirmed\(\);/', $html, 'konfirmasi server membersihkan scan tertunda');
     }

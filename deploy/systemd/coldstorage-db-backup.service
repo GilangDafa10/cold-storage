@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup PostgreSQL WMS Cold Storage
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/cold-storage-db-backup
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true

@@ -196,7 +196,7 @@ class ActivityLogFixesTest extends TestCase
         Livewire::test(LogAktivitas::class)->call('applyActivityPeriod', 'invalid')->assertStatus(422);
     }
 
-    public function test_capture_browser_fixture_for_network_failure_audit(): void
+    public function test_activity_read_feedback_renders_and_role_filter_can_return_an_empty_table(): void
     {
         $this->viewer();
         ActivityLogger::record('cage_asset.tare', 'cage_assets', 11, [
@@ -205,14 +205,10 @@ class ActivityLogFixesTest extends TestCase
         ]);
         $response = $this->get(LogAktivitas::getUrl())->assertOk();
         $response->assertSee('Rincian Perubahan')->assertSee('activity-read-feedback', false);
-        file_put_contents('/tmp/activity-fixes/full.html', $response->getContent());
-        $page = Livewire::test(LogAktivitas::class);
-        file_put_contents('/tmp/activity-fixes/normal.html', $page->html());
-        $page->filterTable('role', 'admin')->assertCountTableRecords(0);
-        file_put_contents('/tmp/activity-fixes/success.json', json_encode([
-            'components' => [['snapshot' => json_encode($page->snapshot), 'effects' => $page->effects]],
-            'assets' => [],
-        ]));
+        Livewire::test(LogAktivitas::class)
+            ->assertSee('Rincian Perubahan')
+            ->filterTable('role', 'admin')
+            ->assertCountTableRecords(0);
     }
 
     public function test_account_audit_failure_rolls_back_create_update_and_delete(): void

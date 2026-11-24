@@ -14,7 +14,7 @@ function deferred() {
     return { promise, resolve };
 }
 
-function fixture() {
+function fixture(onScan) {
     const timers = new Map();
     const frames = new Map();
     const listeners = new Set();
@@ -31,7 +31,7 @@ function fixture() {
     const context = {
         Set, Map, Date, document, navigator: { onLine: true, mediaDevices: media },
         window: { AudioContext: class { state = 'running'; close() { audioClosed++; return Promise.resolve(); } } },
-        $wire: { scan: value => { scans.push(value); return Promise.resolve(); } },
+        $wire: { scan: (...args) => { scans.push(args[0]); onScan?.(...args); return Promise.resolve(); } },
         setTimeout: callback => { const id = ++serial; timers.set(id, callback); return id; },
         clearTimeout: id => timers.delete(id),
         requestAnimationFrame: callback => { const id = ++serial; frames.set(id, callback); return id; },
@@ -53,6 +53,16 @@ function stream() {
     let stopped = 0;
     return { getTracks: () => [{ stop: () => stopped++ }], stopped: () => stopped };
 }
+
+test('one scan sends one Livewire call with the step captured by the putaway form', () => {
+    const calls = [];
+    const { component } = fixture((...args) => calls.push(args));
+    component.sendScan('CAGE-1');
+    component.scanStep = 'location';
+    component.sendScan('1-B05');
+    assert.deepEqual(calls, [['CAGE-1'], ['1-B05', 'location']]);
+    component.destroy();
+});
 
 test('destroy removes owned listeners, timers, frame, media and audio without focusing stale input', async () => {
     const f = fixture();

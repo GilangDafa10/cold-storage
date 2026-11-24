@@ -85,8 +85,7 @@ class ScanPutaway extends Page
             return;
         }
         unset($this->pendingCages);
-        $next = $this->pendingCages->first(fn ($row) => ! $row['cage']->putaway_claim_token
-            || ($row['cage']->putaway_claim_token === $this->putawayToken && (int) $row['cage']->putaway_user_id === auth()->id()));
+        $next = $this->pendingCages->firstWhere('selectable', true);
         if ($next) {
             $this->selectCage($next['cage']->cage_id);
         }
@@ -171,16 +170,21 @@ class ScanPutaway extends Page
     #[Computed]
     public function pendingCages(): Collection
     {
+        $operator = auth()->user();
+        $device = $operator?->forklift_zone === 'room' ? app(PdaDeviceService::class)->sessionDevice() : null;
+
         return Cage::where(fn ($q) => $q->where('status', CageStatus::PENDING)->orWhereNotNull('return_pending_at'))
             ->with(['product', 'customer', 'plannedLocation', 'putawayUser'])
             ->orderByRaw('COALESCE(return_pending_at, created_at)')->orderBy('id')
             ->get()
-            ->map(function (Cage $cage) {
+            ->map(function (Cage $cage) use ($operator, $device) {
                 $suggestion = app(LocationSuggestionService::class)->forPutaway($cage);
 
                 return [
                     'cage' => $cage,
                     'suggested' => $suggestion,
+                    'selectable' => ! $cage->putaway_claim_token || ($device !== null
+                        && $cage->putaway_device_id === $device && (int) $cage->putaway_user_id === $operator->id),
                 ];
             });
     }
@@ -287,9 +291,13 @@ class ScanPutaway extends Page
         unset($this->pendingCages);
     }
 
-    public function scan(string $value): void
+    public function scan(string $value, ?string $expectedStep = null): void
     {
         abort_unless(static::canAccess(), 403);
+        if ($expectedStep !== null && $expectedStep !== $this->step) {
+            return;
+        }
+
         $value = trim($value);
 
         if ($value === '') {

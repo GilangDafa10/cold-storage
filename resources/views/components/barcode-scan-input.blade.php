@@ -36,6 +36,7 @@
     'mobileCaptureFirst' => false,
     'cameraTile' => false,
     'presentation' => false,
+    'scanStep' => null,
 ])
 
 @if($presentation)
@@ -57,6 +58,7 @@
 
 <div
     data-camera-tile="{{ $cameraTile ? 'true' : 'false' }}"
+    @if ($scanStep) data-scan-step="{{ $scanStep }}" @endif
     x-data="{
         destroyed: false,
         cameraTile: false,
@@ -195,6 +197,7 @@
         },
         init() {
             this.cameraTile = this.$el?.dataset.cameraTile === 'true';
+            this.scanStep = this.$el?.dataset.scanStep || null;
             this.offline = !navigator.onLine;
             this.startEarlyKeyCapture();
         },
@@ -206,7 +209,9 @@
         // server. Server tetap penjaga idempotensi (scan ulang yang sudah
         // tersimpan ditolak 'sudah diproses'), banner ini hanya memberi tahu.
         offline: false,
+        scanStep: null,
         pendingScan: null,
+        get waitingForScan() { return this.scanStep !== null && this.pendingScan !== null; },
         noResponse: false,
         responseTimer: null,
         sendScan(v) {
@@ -222,7 +227,8 @@
             this.responseTimer = this.later(() => {
                 if (this.pendingScan === v) this.noResponse = true;
             }, 10000);
-            const p = $wire.scan(v);
+            const parameters = this.scanStep === null ? [v] : [v, this.scanStep];
+            const p = $wire.scan(...parameters);
             if (p && p.catch) p.catch(() => this.failScan(v));
         },
         failScan(v) {
@@ -317,7 +323,7 @@
             if (this.destroyed) return;
             const v = el.value.trim();
             el.value = '';
-            if (!v) return;
+            if (!v || this.waitingForScan) return;
             const now = Date.now();
             // Guard sisi klien: cegah value sama terkirim dobel dalam 1.5
             // detik (mis. trigger scanner nge-bounce / Enter kepencet 2x).
@@ -547,7 +553,7 @@
 
                 const decoded = await this.decodeCanvas(canvas);
 
-                if (this.destroyed) return;
+                if (this.destroyed || this.waitingForScan) return;
 
                 if (decoded) {
                     const v = decoded.trim();
@@ -598,7 +604,7 @@
                 const v = decoded ? decoded.trim() : '';
                 const now = Date.now();
 
-                if (v && (v !== this.lastScanned || (now - this.lastScannedAt) >= 1500)) {
+                if (!this.waitingForScan && v && (v !== this.lastScanned || (now - this.lastScannedAt) >= 1500)) {
                     this.lastScanned = v;
                     this.lastScannedAt = now;
                     this.detectedValue = v;
@@ -764,7 +770,11 @@
         >
         <button type="button" class="wms-scan-submit" @click="submit($refs.scanInput)" :disabled="offline || !!pendingScan">
             <x-heroicon-o-arrow-right />
-            <span>Lanjut</span>
+            @if ($scanStep)
+                <span aria-live="polite" x-text="waitingForScan && !noResponse && !offline ? 'Memeriksa…' : 'Lanjut'">Lanjut</span>
+            @else
+                <span>Lanjut</span>
+            @endif
         </button>
         </div>
         <p id="barcode-scan-help" class="text-sm text-gray-600" style="margin-top: 0.75rem;">Gunakan scanner. Untuk input manual, ketik kode lalu tekan Enter.</p>

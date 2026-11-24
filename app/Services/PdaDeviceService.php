@@ -17,6 +17,8 @@ class PdaDeviceService
 {
     public const COOKIE = 'kent_pda_device';
 
+    public const RELEASE_HELP = 'Jika PDA asal tidak bisa diakses, minta Supervisor memeriksa tugas dan hasil offline. Jika PDA tercantum di akun, Supervisor dapat melepasnya melalui Users → Tindakan User → Lepaskan PDA aktif.';
+
     public function idleMinutes(): int
     {
         return max(1, (int) config('session.pda_lock_idle_minutes', 30));
@@ -30,7 +32,7 @@ class PdaDeviceService
             if ($locked->role !== UserRole::FORKLIFT_DRIVER) {
                 return false;
             }
-            $picks = Pick::where('pda_user_id', $locked->id)->whereNotNull('pda_device_id')->whereNull('gateout_at');
+            $picks = Pick::where('pda_user_id', $locked->id)->whereNotNull('pda_device_id')->pendingPdaWork();
             $cages = Cage::where('putaway_user_id', $locked->id)->whereNotNull('putaway_claim_token');
             if (! $locked->pda_device_id && ! (clone $picks)->exists() && ! (clone $cages)->exists()) {
                 return false;
@@ -75,7 +77,7 @@ class PdaDeviceService
         $count = 0;
         User::where('role', UserRole::FORKLIFT_DRIVER)->where(function ($query) {
             $query->whereNotNull('pda_device_id')
-                ->orWhereIn('id', Pick::select('pda_user_id')->whereNotNull('pda_device_id')->whereNull('gateout_at'))
+                ->orWhereIn('id', Pick::select('pda_user_id')->whereNotNull('pda_device_id')->pendingPdaWork())
                 ->orWhereIn('id', Cage::select('putaway_user_id')->whereNotNull('putaway_claim_token'));
         })->chunkById(100, function ($users) use (&$count) {
             foreach ($users as $user) {
@@ -96,7 +98,7 @@ class PdaDeviceService
             ->merge(Cage::where('putaway_user_id', $user->id)->whereNotNull('putaway_claim_token')->whereNotNull('putaway_device_id')->pluck('putaway_device_id'))
             ->unique()->values();
         if ($devices->count() > 1) {
-            $this->reject('Akun ini masih memiliki tugas di beberapa PDA lama. Sinkronkan dan tangani kunci bersama Supervisor sebelum memakai satu PDA aktif.');
+            $this->reject('Akun ini masih memiliki tugas di beberapa PDA lama. Sinkronkan hasil dari PDA asal. Minta Supervisor memeriksa kunci tugas di Inbound atau Outbound.');
         }
 
         return $devices->first();
@@ -213,7 +215,7 @@ class PdaDeviceService
 
     private function conflictMessage(string $device): string
     {
-        return 'Akun ini sedang digunakan di PDA '.substr($device, 0, 8).'. Login kembali dari PDA asal. Untuk pindah perangkat, selesaikan tugas dan sinkronkan antrean lalu logout, atau minta Supervisor membuka Users → Lepaskan PDA aktif.';
+        return 'Akun ini sedang digunakan di PDA '.substr($device, 0, 8).'. Login kembali dari PDA asal. Untuk pindah perangkat, selesaikan tugas, sinkronkan antrean, lalu logout. '.self::RELEASE_HELP;
     }
 
     private function reject(string $message): never

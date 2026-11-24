@@ -9,6 +9,7 @@ use App\Models\Pick;
 use App\Models\User;
 use App\UserRole;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -42,12 +43,19 @@ class ZonedForkliftService
                 $block ??= 'Cage sedang dikunci tugas lain. Selesaikan dengan operator pemegang tugas.';
             }
             $block ??= app(StockEligibilityService::class)->pickBlockReason($cage);
-            if ($cage->location_id) {
-                $above = $cage->location->occupyingCages()->where('stack_position', '>', $cage->stack_position)->with(['cageAsset'])->orderByDesc('stack_position')->get();
+            if ($source = $cage->location) {
+                $above = $source->occupyingCages()->where('stack_position', '>', $cage->stack_position)
+                    ->with(['cageAsset', 'product'])->orderByDesc('stack_position')->get();
+                $usedLocations = collect([$source]);
                 foreach ($above as $item) {
-                    $destination = Location::whereKeyNot($cage->location_id)->forCustomer((int) $item->customer_id)->where('status', '!=', 'blocked')->whereNotNull('kolom')
-                        ->doesntHave('occupyingCages')->doesntHave('pendingInboundCages')->compatibleWith($item)->accessibleFromAisle()->hasRoom()->orderByDesc('depth')->naturalOrder()->first();
+                    $destination = $this->relocationDestination($item, $source, $usedLocations);
+                    if ($destination) {
+                        $usedLocations->push($destination);
+                    }
                     $relocations[] = ['code' => $item->cage_id, 'to' => $destination?->kode];
+                }
+                if (in_array(null, array_column($relocations, 'to'), true)) {
+                    $block = trim($block." Belum ada petak kosong yang sesuai di Kamar {$source->chamber}.");
                 }
             }
         } elseif (! $partial && ! $full) {
@@ -72,6 +80,37 @@ class ZonedForkliftService
             'claimed_by_name' => $pick->pdaUser?->name, 'claim_token' => $own ? $pick->pda_claim_token : null,
             'relocations' => $relocations,
         ];
+    }
+
+    /** @param Collection<int, Location> $usedLocations */
+    private function relocationDestination(Cage $blocker, Location $source, Collection $usedLocations): ?Location
+    {
+        $query = Location::forReceiving()->where('chamber', $source->chamber)
+            ->where('status', '!=', 'blocked')->whereNotNull('baris')->whereNotNull('kolom')
+            ->doesntHave('occupyingCages')->doesntHave('pendingInboundCages')
+            ->compatibleWith($blocker)->accessibleFromAisle()->hasRoom();
+        $lanes = app(FloorLaneService::class);
+        $lanes->offlineFrontClearQuery($query, $blocker);
+        $lanes->pendingBackClearQuery($query, $blocker);
+
+        // Keep the source lane open and avoid suggesting dependent spots in the same lane.
+        return $query->naturalOrder()->get()->reject(fn (Location $candidate) => $usedLocations->contains(
+            fn (Location $used) => $candidate->is($used) || ($candidate->usesBlockLayout() && $used->usesBlockLayout()
+                && $candidate->block === $used->block && $candidate->lane === $used->lane)
+        ))->sortBy(fn (Location $candidate) => $this->relocationProximity($source, $candidate))->first();
+    }
+
+    /** Prefer comparable addresses, then rank by the registered aisle or grid. */
+    private function relocationProximity(Location $source, Location $candidate): array
+    {
+        if ($source->usesBlockLayout() && $candidate->usesBlockLayout()) {
+            return [0, abs(ord($source->block) - ord($candidate->block)), abs($source->lane - $candidate->lane) + abs($source->depth - $candidate->depth)];
+        }
+        if (ctype_digit((string) $source->baris) && ctype_digit((string) $candidate->baris)) {
+            return [0, 0, abs((int) $source->baris - (int) $candidate->baris) + abs($source->kolom - $candidate->kolom)];
+        }
+
+        return [1, 0, 0];
     }
 
     public function claim(Pick $context, User $user, string $device, bool $forReport = false): array
