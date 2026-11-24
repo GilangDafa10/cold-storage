@@ -1,0 +1,205 @@
+{
+  "desktop": {
+    "kolom": 3,
+    "jumlah_kartu": 3,
+    "judul": [
+      "1Pilih cage",
+      "2Pilih tujuan",
+      "3Konfirmasi"
+    ],
+    "card": [
+      {
+        "x": 148,
+        "y": 283,
+        "w": 444,
+        "h": 320
+      },
+      {
+        "x": 604,
+        "y": 283,
+        "w": 444,
+        "h": 320
+      },
+      {
+        "x": 1060,
+        "y": 283,
+        "w": 444,
+        "h": 320
+      }
+    ],
+    "kartu_hijau": {
+      "x": 161,
+      "y": 413,
+      "w": 418,
+      "h": 59
+    },
+    "kartu_konfirmasi": {
+      "x": 1073,
+      "y": 333,
+      "w": 418,
+      "h": 90
+    },
+    "overflow": 0
+  },
+  "petak": {
+    "5-A01": {
+      "tersedia": false,
+      "alasan": "Lajur harus berisi satu customer dan satu SKU dengan selisih tanggal masuk maksimal 7 hari, termasuk antrean peletakan."
+    },
+    "5-A02": {
+      "tersedia": false,
+      "alasan": "Lajur harus berisi satu customer dan satu SKU dengan selisih tanggal masuk maksimal 7 hari, termasuk antrean peletakan."
+    },
+    "5-A03": {
+      "tersedia": true,
+      "alasan": "sisa 8 slot"
+    },
+    "5-A04": {
+      "tersedia": true,
+      "alasan": "sisa 7 slot"
+    },
+    "5-A05": {
+      "tersedia": false,
+      "alasan": "Lokasi asal cage."
+    },
+    "5-A06": {
+      "tersedia": false,
+      "alasan": "Akses belakang terhalang atau petak depan belum lengkap."
+    }
+  },
+  "langkah": [
+    "Tiga kolom sejajar, kartu hijau ringkas dan dua kelompok alasan terbaca.",
+    "Memilih 5-A04 lalu 5-A03 memperbarui rute dan perkiraan level; alasan 4 karakter menahan dan 5 karakter mengaktifkan konfirmasi.",
+    "Alur dan kedua kartu muat di layar 390 dan 320 px.",
+    "Klik Konfirmasi Pindah mencatat tepat satu gerakan; riwayat menampilkan 5-A05 ke 5-A03."
+  ],
+  "panel_awal": {
+    "scroll": 0,
+    "excess": 0,
+    "roomVisible": true,
+    "reasonVisible": true,
+    "fieldHeight": 42
+  },
+  "baris_alasan": [
+    {
+      "code": "5-A01, 5-A02",
+      "reason": "Selisih 8 hari · maks. 7",
+      "keyX": 617,
+      "valueX": 711,
+      "rowY": 464,
+      "reasonY": 463
+    },
+    {
+      "code": "5-A06",
+      "reason": "Akses depan belum tersedia",
+      "keyX": 617,
+      "valueX": 711,
+      "rowY": 486,
+      "reasonY": 485
+    }
+  ],
+  "alasan_terlihat": "5-A01, 5-A02\nSelisih 8 hari · maks. 7\n5-A06\nAkses depan belum tersedia",
+  "panel_sesudah_pilih": {
+    "scroll": 0,
+    "excess": 0,
+    "roomVisible": true,
+    "reasonVisible": true,
+    "fieldHeight": 42
+  },
+  "mobile_390": {
+    "kolom": 1,
+    "jumlah_kartu": 3,
+    "judul": [
+      "1Pilih cage",
+      "2Pilih tujuan",
+      "3Konfirmasi"
+    ],
+    "card": [
+      {
+        "x": 16,
+        "y": 303,
+        "w": 358,
+        "h": 204
+      },
+      {
+        "x": 16,
+        "y": 519,
+        "w": 358,
+        "h": 362
+      },
+      {
+        "x": 16,
+        "y": 893,
+        "w": 358,
+        "h": 229
+      }
+    ],
+    "kartu_hijau": {
+      "x": 29,
+      "y": 435,
+      "w": 332,
+      "h": 59
+    },
+    "kartu_konfirmasi": {
+      "x": 29,
+      "y": 943,
+      "w": 332,
+      "h": 106
+    },
+    "overflow": 0
+  },
+  "mobile_320": {
+    "kolom": 1,
+    "jumlah_kartu": 3,
+    "judul": [
+      "1Pilih cage",
+      "2Pilih tujuan",
+      "3Konfirmasi"
+    ],
+    "card": [
+      {
+        "x": 16,
+        "y": 25,
+        "w": 288,
+        "h": 204
+      },
+      {
+        "x": 16,
+        "y": 241,
+        "w": 288,
+        "h": 408
+      },
+      {
+        "x": 16,
+        "y": 661,
+        "w": 288,
+        "h": 229
+      }
+    ],
+    "kartu_hijau": {
+      "x": 29,
+      "y": 157,
+      "w": 262,
+      "h": 59
+    },
+    "kartu_konfirmasi": {
+      "x": 29,
+      "y": 711,
+      "w": 262,
+      "h": 106
+    },
+    "overflow": 0
+  },
+  "galat_js": [],
+  "lingkungan": "Kode dan aset dari checkout pada server QA loopback; seluruh data, sesi, dan transaksi di SQLite terisolasi.",
+  "mutasi_fixture": [
+    [
+      "5-A05",
+      "5-A03",
+      "Pindah untuk penataan stok"
+    ]
+  ],
+  "hash_manifest_aktif": "0dd848f7dd62a8e77d68a4c3ad3596bbe13d87eefdf6f2bd865988fa912054d7",
+  "hash_tampilan": "e6c981989a5c62a19aabc6e090aff8669aa5dfee4cbb42749774ca10b1582411",
+  "sha_rilis": "c8315d9f49a406f0606cd1109f03d123eb702812"
+}

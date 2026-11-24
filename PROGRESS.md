@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 2 · Tampilan Pindah Lokasi, 24 November 2026
+
+- Konsep 1 mempertahankan tiga kolom di desktop. Kartu cage menyusut dari 140 ke 59 px. Di bawah pilihan kamar, setiap kelompok petak kini sejajar dengan alasan singkatnya.
+- Chrome memverifikasi pemilihan tujuan, validasi alasan, dan satu perpindahan pada data QA. Pada layar 320 dan 390 px, ketiga panel tersusun vertikal dan seluruh isinya terbaca. [Laporan dan screenshot](reports/2026-11-24-pindah-lokasi-ringkas/laporan.md)
+
 ## Poin 1 — Tinggi tumpukan maksimal, 24 November 2026
 
 - Supervisor dapat mengatur batas per petak lantai di Pengaturan → Operasional. Sebanyak 124 petak berkapasitas 3 dan 81 petak berkapasitas 10 kini mengikuti nilai awal 8.
