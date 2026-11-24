@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\InboundWork;
+use App\Filament\Pages\LogAktivitas;
 use App\Filament\Pages\ScanPutaway;
 use App\Models\ActivityLog;
 use App\Models\Cage;
@@ -146,7 +147,8 @@ class PdaPutawayOfflineTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('message', $message);
         $this->postJson('/cold-storage/pda/api/putaway-sync', array_replace($event, [
             'event_id' => (string) Str::uuid(), 'device_id' => $device,
-        ]))->assertUnprocessable()->assertJsonPath('message', $message);
+        ]))->assertUnprocessable()->assertJsonPath('message', $message.' Kiriman dicatat untuk rekonsiliasi Admin.')
+            ->assertJsonPath('data.reconciliation_required', true);
         Livewire::test(ScanPutaway::class)->call('scan', $this->cage->barcode)
             ->assertSet('step', 'cage')->assertSee($message)
             ->assertDispatched('scan-fed-back', status: 'error', message: $message);
@@ -214,6 +216,43 @@ class PdaPutawayOfflineTest extends TestCase
         $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->assertJsonPath('data.event_id', $receipt['event_id']);
         $this->assertSame($next['claim_token'], $this->cage->fresh()->putaway_claim_token);
         $this->assertNotNull($this->cage->fresh()->return_pending_at);
+    }
+
+    public function test_late_offline_putaway_is_listed_for_review_after_another_pda_places_the_cage(): void
+    {
+        $firstClaim = $this->claim();
+        $late = $this->event($firstClaim);
+        $supervisor = User::factory()->supervisor()->create();
+        app(PdaPutawayService::class)->release($this->cage, $supervisor, 'Cage diperiksa dan tugas dialihkan', $firstClaim['claim_token']);
+
+        $other = User::factory()->forkliftDriver()->create(['forklift_zone' => 'room']);
+        $device = (string) Str::uuid();
+        $this->actingAs($other);
+        $claim = $this->postJson('/cold-storage/pda/api/putaway-claim', ['cage_id' => $this->cage->id, 'device_id' => $device])->assertOk()->json('data');
+        $accepted = array_replace($this->event($claim), ['device_id' => $device]);
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $accepted)->assertOk();
+        $placed = $this->cage->fresh()->getAttributes();
+        $reason = "Cage {$this->cage->cage_id} sudah diproses oleh {$other->name}.";
+
+        $this->actingAs($this->driver);
+        foreach ([1, 2] as $attempt) {
+            $this->postJson('/cold-storage/pda/api/putaway-sync', $late)->assertUnprocessable()
+                ->assertJsonPath('data.reconciliation_required', true)
+                ->assertJsonPath('message', $reason.' Kiriman dicatat untuk rekonsiliasi Admin.');
+        }
+        $entry = ActivityLog::where('aksi', 'pda.sync_conflict')->sole();
+        $this->assertSame($late['event_id'], $entry->metadata['event_id']);
+        $this->assertSame($this->driver->id, $entry->user_id);
+        $this->assertSame($this->cage->id, $entry->record_id);
+        $this->assertArrayNotHasKey('claim_token', $entry->metadata);
+        $this->assertArrayNotHasKey('device_id', $entry->metadata);
+        $this->assertSame($placed, $this->cage->fresh()->getAttributes());
+        $this->assertSame($accepted['event_id'], PutawayEvent::sole()->event_id);
+        $this->assertDatabaseCount('stock_movements', 0);
+
+        $this->actingAs($supervisor);
+        Livewire::test(LogAktivitas::class)->filterTable('aksi', 'pda.sync_conflict')
+            ->assertCanSeeTableRecords([$entry])->assertSee('Rekonsiliasi PDA')->assertSee($reason);
     }
 
     public function test_sync_rejects_changed_stock_and_retains_claim_without_a_receipt(): void

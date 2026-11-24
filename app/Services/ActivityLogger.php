@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\ActivityLog;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Satu titik masuk untuk menulis ke `activity_logs` (prd.md §2/§3.1/§7).
@@ -30,6 +32,8 @@ use App\Models\ActivityLog;
  */
 class ActivityLogger
 {
+    private const PDA_SYNC_CONFLICT = 'pda.sync_conflict';
+
     public static function record(string $aksi, string $tabel, int $recordId, ?array $metadata = null, bool $system = false): ActivityLog
     {
         $user = $system ? null : auth()->user();
@@ -45,6 +49,19 @@ class ActivityLogger
             'waktu' => now(),
             'metadata' => $metadata,
         ]);
+    }
+
+    public static function recordPdaSyncConflict(User $operator, string $table, int $recordId, array $metadata): void
+    {
+        DB::transaction(function () use ($operator, $table, $recordId, $metadata): void {
+            // Serialize retries, including back-office sessions without a PDA binding.
+            User::lockForUpdate()->findOrFail($operator->id);
+            $logged = ActivityLog::where('aksi', self::PDA_SYNC_CONFLICT)->where('user_id', $operator->id)
+                ->where('tabel', $table)->where('record_id', $recordId)->where('metadata->event_id', $metadata['event_id'])->exists();
+            if (! $logged) {
+                self::record(self::PDA_SYNC_CONFLICT, $table, $recordId, array_filter($metadata, fn ($value) => $value !== null));
+            }
+        }, 3);
     }
 
     /**
@@ -65,6 +82,7 @@ class ActivityLogger
     {
         return match ($aksi) {
             'pda.device_expired' => 'Lepaskan Kunci PDA karena Tidak Aktif',
+            self::PDA_SYNC_CONFLICT => 'Rekonsiliasi PDA',
             'pda.device_bound' => 'Hubungkan PDA Aktif Operator',
             'pda.device_released' => 'Lepaskan PDA Aktif Operator',
             'sundries.add' => 'Tambah Sundries pada Order',

@@ -7,6 +7,8 @@ use App\Filament\Pages\ScanGateOut;
 use App\Http\Resources\PdaResource;
 use App\Models\Cage;
 use App\Models\Pick;
+use App\Models\User;
+use App\Services\ActivityLogger;
 use App\Services\CageLookupService;
 use App\Services\PdaDeviceService;
 use App\Services\PdaPickService;
@@ -14,6 +16,7 @@ use App\Services\PdaPutawayService;
 use App\UserRole;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -179,7 +182,7 @@ class PdaController extends Controller
                     $result = match ($action) {
                         'claim' => $service->claim($pick, $request->user(), $data['device_id']),
                         'report-claim' => $service->claim($pick, $request->user(), $data['device_id'], true),
-                        'sync' => $service->synchronize($pick, $request->user(), $request->validate([
+                        'sync' => $this->synchronize($pick, $request->user(), $request->validate([
                             'device_id' => 'required|uuid', 'event_id' => 'required|uuid', 'claim_token' => 'required|uuid',
                             'operation' => 'sometimes|in:dock_exit,room_prepare', 'barcode' => 'sometimes|string|max:255',
                             'quantity' => 'required|numeric|min:0.01|decimal:0,2', 'unit' => 'sometimes|in:dus,kg', 'gross_remaining' => 'nullable|numeric|min:0',
@@ -191,7 +194,8 @@ class PdaController extends Controller
                     };
                 }
 
-                return (new PdaResource($result))->response()->header('Cache-Control', 'no-store');
+                return ($result instanceof JsonResponse ? $result : (new PdaResource($result))->response())
+                    ->header('Cache-Control', 'no-store');
             }, activity: ! $request->isMethod('GET') || $request->header('X-PDA-Activity') === '1');
         } catch (ValidationException $e) {
             if (isset($e->errors()['pda_device'])) {
@@ -226,7 +230,7 @@ class PdaController extends Controller
         }
     }
 
-    private function putaway(Request $request, string $action): array
+    private function putaway(Request $request, string $action): array|JsonResponse
     {
         $data = $request->validate(['cage_id' => 'required|integer|min:1', 'device_id' => 'required|uuid']);
         $cage = Cage::findOrFail($data['cage_id']);
@@ -240,11 +244,48 @@ class PdaController extends Controller
             return $service->cancel($cage, $request->user(), $data['device_id'], $cancel['claim_token']);
         }
 
-        return $service->synchronize($cage, $request->user(), $request->validate([
+        return $this->synchronize($cage, $request->user(), $request->validate([
             'event_id' => 'required|uuid', 'device_id' => 'required|uuid', 'claim_token' => 'required|uuid',
             'location_id' => 'required|integer|min:1', 'barcode' => 'required|string|max:255',
             'location_code' => 'required|string|max:255', 'occurred_at' => 'required|date',
         ]));
+    }
+
+    private function synchronize(Cage|Pick $target, User $operator, array $event): array|JsonResponse
+    {
+        try {
+            return $target instanceof Cage
+                ? app(PdaPutawayService::class)->synchronize($target, $operator, $event)
+                : app(PdaPickService::class)->synchronize($target, $operator, $event);
+        } catch (ValidationException $error) {
+            $errors = $error->errors();
+            $reason = collect($errors)->flatten()->first();
+            $status = 422;
+        } catch (\RuntimeException $error) {
+            $reason = match ($error->getMessage()) {
+                'location-full' => 'Petak tujuan sudah penuh, diblokir, atau sedang dikunci.',
+                'putaway-claimed', 'pick-claimed' => 'Tugas sudah dipegang PDA lain.',
+                'already-picked', 'already-processed' => 'Tugas sudah diproses.',
+                'stock-inaccessible' => 'Cage terhalang tumpukan atau petak depan.',
+                'stock-not-pickable', 'stock-expired' => 'Kondisi stok atau kedaluwarsa cage tidak memenuhi syarat.',
+                default => throw $error,
+            };
+            $errors = [];
+            $status = 409;
+        }
+
+        $cage = $target instanceof Cage ? $target : $target->cage;
+        ActivityLogger::recordPdaSyncConflict($operator, $target->getTable(), $target->id, [
+            'event_id' => strtolower($event['event_id']),
+            'reason' => $reason,
+            'cage_code' => $cage?->cage_id,
+            'receipt_number' => $cage?->receipt_number,
+            'order' => $target instanceof Pick ? $target->outboundOrder?->no : $cage?->inboundOrder?->no,
+            'location_code' => $event['location_code'] ?? null,
+        ]);
+
+        return response()->json(['status' => 'error', 'message' => $reason.' Kiriman dicatat untuk rekonsiliasi Admin.',
+            'data' => ['reconciliation_required' => true, 'errors' => $errors]], $status);
     }
 
     private function release(Request $request, Pick $pick, PdaPickService $service): array

@@ -7,6 +7,7 @@ use App\Filament\Pages\RoomMap;
 use App\Filament\Pages\ScanGateOut;
 use App\Livewire\Pda\Move;
 use App\Livewire\Pda\Putaway;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -384,6 +385,37 @@ class PdaOfflineTest extends TestCase
         $this->travel(20)->minutes();
         $this->postJson('/cold-storage/pda/api/sync', $event)->assertOk();
         $this->assertSame(1, StockMovement::count());
+    }
+
+    public function test_late_offline_pick_is_listed_for_review_without_overwriting_another_pdas_result(): void
+    {
+        $firstClaim = $this->claim();
+        $late = $this->event($firstClaim);
+        app(PdaPickService::class)->release($this->pick, User::factory()->supervisor()->create(), 'Tugas dialihkan setelah kondisi fisik diperiksa');
+
+        $other = User::factory()->forkliftDriver()->create();
+        $device = (string) Str::uuid();
+        $this->actingAs($other);
+        $claim = $this->postJson('/cold-storage/pda/api/claim', ['pick_id' => $this->pick->id, 'device_id' => $device])->assertOk()->json('data');
+        $accepted = array_replace($this->event($claim), ['device_id' => $device]);
+        $receipt = $this->postJson('/cold-storage/pda/api/sync', $accepted)->assertOk()->json('data');
+        $before = $this->pick->fresh()->getAttributes();
+
+        $this->actingAs($this->driver);
+        $this->postJson('/cold-storage/pda/api/sync', [...$late, 'event_id' => 'invalid'])->assertUnprocessable()
+            ->assertJsonMissingPath('data.reconciliation_required');
+        $this->assertDatabaseMissing('activity_logs', ['aksi' => 'pda.sync_conflict']);
+        $this->postJson('/cold-storage/pda/api/sync', $late)->assertUnprocessable()
+            ->assertJsonPath('data.reconciliation_required', true);
+        $this->postJson('/cold-storage/pda/api/sync', $late)->assertUnprocessable();
+        $entry = ActivityLog::where('aksi', 'pda.sync_conflict')->sole();
+        $this->assertSame($late['event_id'], $entry->metadata['event_id']);
+        $this->assertSame($this->pick->outboundOrder->no, $entry->metadata['order']);
+        $this->assertSame($this->driver->id, $entry->user_id);
+        $this->assertSame($before, $this->pick->fresh()->getAttributes());
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+        $this->assertSame(0, $this->pick->cage->fresh()->jumlah_dus_sisa);
+        $this->actingAs($other)->postJson('/cold-storage/pda/api/sync', $accepted)->assertOk()->assertJsonPath('data', $receipt);
     }
 
     public function test_stale_cage_snapshot_is_rejected_without_discarding_server_claim(): void
