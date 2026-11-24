@@ -8,7 +8,6 @@ use App\Models\Location;
 use App\Models\Setting;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 
 /** Rekomendasi: zona wajib, ukuran kamar, kecepatan keluar, lalu blok customer. */
 class LocationSuggestionService
@@ -28,7 +27,8 @@ class LocationSuggestionService
         if ($cage->status === CageStatus::PARTIAL && $cage->return_pending_at) {
             return $this->suggestReturn($cage);
         }
-        if ($cage->planned_location_id && $planned = Location::whereKey($cage->planned_location_id)->compatibleWith($cage)->accessibleFromAisle()->where('status', '!=', 'blocked')->hasRoom($cage->id)->first()) {
+        if ($cage->planned_location_id && $planned = Location::whereKey($cage->planned_location_id)
+            ->compatibleWith($cage)->accessibleFromAisle($cage)->rearFirstFor($cage)->where('status', '!=', 'blocked')->hasRoom($cage->id)->first()) {
             if ($planned->acceptsStorage($cage->id)) {
                 return $planned;
             }
@@ -43,7 +43,7 @@ class LocationSuggestionService
         }
         $query = Location::forReceiving()->where('status', '!=', 'blocked')
             ->when($storageType, fn ($q) => $q->where('location_type', $storageType))
-            ->hasRoom($cage->id)->accessibleFromAisle()->compatibleWith($cage)
+            ->hasRoom($cage->id)->accessibleFromAisle($cage)->compatibleWith($cage)->rearFirstFor($cage)
             ->whereDoesntHave('pendingInboundCages', fn ($q) => $q->whereNotNull('putaway_device_id')
                 ->when($cage->id, fn ($q) => $q->whereKeyNot($cage->id)))
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
@@ -122,17 +122,8 @@ class LocationSuggestionService
             return Location::find($cage->planned_location_id);
         }
 
-        $offlineFront = DB::table('locations as return_front')->selectRaw('1')
-            ->whereColumn('return_front.chamber', 'locations.chamber')->whereColumn('return_front.block', 'locations.block')
-            ->whereColumn('return_front.lane', 'locations.lane')->whereColumn('return_front.depth', '<', 'locations.depth')
-            ->whereExists(function ($pending) {
-                $pending->selectRaw('1')->from('cages as return_claim')->whereColumn('return_claim.planned_location_id', 'return_front.id')
-                    ->whereNotNull('return_claim.putaway_device_id')
-                    ->where(fn ($q) => $q->where('return_claim.status', 'PENDING')->orWhereNotNull('return_claim.return_pending_at')->orWhereNotNull('return_claim.in_transit_at'));
-            });
         $candidates = Location::forReceiving()->whereNotNull('kolom')->where('status', '!=', 'blocked')
-            ->hasRoom($cage->id)->accessibleFromAisle()->compatibleWith($cage)
-            ->where(fn ($q) => $q->whereNull('locations.block')->orWhere('locations.location_type', '!=', 'floor')->orWhereNotExists($offlineFront))
+            ->hasRoom($cage->id)->accessibleFromAisle($cage)->compatibleWith($cage)->rearFirstFor($cage)
             ->withCount('occupyingCages')
             ->withCount(['pendingInboundCages as other_reservations_count' => fn ($q) => $q->whereKeyNot($cage->id)])
             ->orderByRaw('COALESCE(depth, 0) DESC')->naturalOrder()->get();
@@ -186,8 +177,9 @@ class LocationSuggestionService
         return Location::forReceiving()
             ->where('status', '!=', 'blocked')
             ->orderByRaw('CASE WHEN kolom IS NULL THEN 1 ELSE 0 END')
-            ->hasRoom($exceptCageId)->accessibleFromAisle()
+            ->hasRoom($exceptCageId)->accessibleFromAisle($cage)
             ->when($cage, fn ($query) => app(FloorLaneService::class)->compatibleQuery($query, $cage))
+            ->when($cage, fn ($query) => $query->rearFirstFor($cage))
             ->when(filled($kamar), fn (Builder $q) => $q->where('chamber', $kamar))
             ->withCount(['cages' => fn (Builder $q) => $q->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])])
             ->withCount(['pendingInboundCages as inbound_reservations_count' => fn ($q) => $q->when($exceptCageId, fn ($q) => $q->whereKeyNot($exceptCageId))])

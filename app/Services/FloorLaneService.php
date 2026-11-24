@@ -46,9 +46,6 @@ class FloorLaneService
 
     public function offlineFrontClearQuery(Builder $query, Cage $cage): Builder
     {
-        if ($cage->putaway_device_id) {
-            return $query;
-        }
         $claim = DB::table('locations as claim_front')->selectRaw('1')
             ->whereColumn('claim_front.chamber', 'locations.chamber')->whereColumn('claim_front.block', 'locations.block')
             ->whereColumn('claim_front.lane', 'locations.lane')->whereColumn('claim_front.depth', '<', 'locations.depth')
@@ -56,7 +53,12 @@ class FloorLaneService
                 ->whereColumn('offline_cargo.planned_location_id', 'claim_front.id')->whereNotNull('offline_cargo.putaway_device_id')
                 ->where(fn ($active) => $active->where('offline_cargo.status', 'PENDING')->orWhereNotNull('offline_cargo.return_pending_at')->orWhereNotNull('offline_cargo.in_transit_at')));
 
-        return $query->whereNotExists($claim);
+        return $query->where(function ($allowed) use ($claim, $cage) {
+            $allowed->whereNotExists($claim);
+            if ($cage->putaway_claim_token && $cage->putaway_device_id && $cage->planned_location_id) {
+                $allowed->orWhere('locations.id', $cage->planned_location_id);
+            }
+        });
     }
 
     public function pendingBackClearQuery(Builder $query, Cage $cage): Builder
@@ -69,6 +71,55 @@ class FloorLaneService
                 ->where(fn ($active) => $active->where('queued_cargo.status', 'PENDING')->orWhereNotNull('queued_cargo.return_pending_at')->orWhereNotNull('queued_cargo.in_transit_at')));
 
         return $query->whereNotExists($pending);
+    }
+
+    /** Leave the approach clear while a usable rear cell still has space for this cage. */
+    public function rearFirstQuery(Builder $query, Cage $cage): Builder
+    {
+        // The paired cells share the same customer, SKU, FIFO, and room zoning rules.
+        $frontsWithUsableRear = Location::query()->select('front_cell.id')
+            ->join('locations as front_cell', function ($join) {
+                $join->on('front_cell.chamber', '=', 'locations.chamber')
+                    ->on('front_cell.block', '=', 'locations.block')
+                    ->on('front_cell.lane', '=', 'locations.lane')
+                    ->on('front_cell.depth', '<', 'locations.depth');
+            })
+            ->where('locations.location_type', 'floor')->where('locations.status', '!=', 'blocked')
+            ->withSpareCapacity($cage->id)->accessibleFromAisle();
+        if ($cage->product?->is_temporary) {
+            $frontsWithUsableRear->doesntHave('occupyingCages')->whereDoesntHave('pendingInboundCages',
+                fn ($pending) => $pending->whereKeyNot($cage->id ?? 0));
+        }
+
+        return $query->where(function ($allowed) use ($frontsWithUsableRear, $cage) {
+            $allowed->whereNotIn('locations.id', $frontsWithUsableRear);
+            // A prepared device may already have physically placed its cage offline.
+            if ($cage->putaway_claim_token && $cage->putaway_device_id && $cage->planned_location_id) {
+                $allowed->orWhere('locations.id', $cage->planned_location_id);
+            }
+        });
+    }
+
+    /** After waiting for a lane lock, InnoDB's earlier snapshot may still show the rear as full. */
+    private function needsRearPlacement(Location $front, Cage $cage): bool
+    {
+        if ($front->depth !== 1 || ($cage->putaway_claim_token && $cage->putaway_device_id && $front->id === $cage->planned_location_id)) {
+            return false;
+        }
+        if (! DB::transactionLevel() || ! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return ! $this->rearFirstQuery(Location::whereKey($front->id), $cage)->exists();
+        }
+
+        $rear = $this->peers($front)->where('depth', 2)->where('status', '!=', 'blocked')->sharedLock()->first();
+        if (! $rear || $front->occupyingCages()->sharedLock()->first(['id'])) {
+            return false;
+        }
+        $stock = $rear->occupyingCages()->sharedLock()->get(['id', 'stack_position']);
+        $pending = $rear->pendingInboundCages()->whereKeyNot($cage->id ?? 0)->sharedLock()->get(['id']);
+        $rear->setRelation('occupyingCages', $stock);
+
+        return ! $rear->isFull($rear->occupiedStackHeight() + $pending->count())
+            && (! $cage->product?->is_temporary || ($stock->isEmpty() && $pending->isEmpty()));
     }
 
     public function peers(Location $location): Builder
@@ -223,6 +274,9 @@ class FloorLaneService
         }
         if ($physical && ! $this->pendingBackClearQuery(Location::whereKey($location->id), $cage)->exists()) {
             throw ValidationException::withMessages([$field => 'Masih ada cage yang menunggu ditaruh di belakang. Selesaikan peletakan petak belakang sebelum menutup petak depan.']);
+        }
+        if ($this->needsRearPlacement($location, $cage)) {
+            throw ValidationException::withMessages([$field => 'Isi petak belakang terlebih dahulu.']);
         }
     }
 }

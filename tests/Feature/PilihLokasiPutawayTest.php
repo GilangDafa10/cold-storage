@@ -111,6 +111,21 @@ class PilihLokasiPutawayTest extends TestCase
             ->assertSee('Baris')->assertSee('Kolom')->assertSee('Periksa peletakan');
     }
 
+    public function test_scan_of_front_cell_waits_while_the_back_can_receive_the_cage(): void
+    {
+        $front = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $back = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 2]);
+        $cage = $this->cage();
+
+        Livewire::test(ScanPutaway::class)->call('scan', $cage->barcode)
+            ->assertSet('suggestedLocationId', $back->id)
+            ->call('scan', $front->kode)->assertSet('step', 'location')
+            ->assertSet('message', 'Isi petak belakang terlebih dahulu.')->assertSet('scannedLocationId', null)
+            ->call('scan', $back->kode)->assertSet('step', 'confirm')
+            ->call('savePutaway')->assertSet('status', 'success');
+        $this->assertSame($back->id, $cage->fresh()->location_id);
+    }
+
     public function test_suggestion_is_first_in_the_list(): void
     {
         Setting::current()->update(['max_stack_height' => 1]);

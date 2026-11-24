@@ -179,7 +179,9 @@ class InboundWorkTest extends TestCase
             ->call('suggestDestination')->assertSet('destinationFormat', 'new')
             ->assertSet('data.planned_location_id', $rear->id)
             ->assertSee('Blok B')->assertSee('Lajur')->assertSee('Depan')->assertSee('Belakang')
-            ->assertSee('1-B01')->assertSee('1-B02');
+            ->assertSeeHtml('aria-label="1-B01, Isi petak belakang terlebih dahulu"')->assertSee('1-B02')
+            ->call('chooseLocation', $front->id)->assertHasErrors(['data.planned_location_id'])
+            ->assertSet('data.planned_location_id', $rear->id);
         $this->assertSame('1-B02', $page->instance()->labelPreview['location']);
         $page->call('browseDestinationFormat', 'legacy')->assertSet('data.planned_location_id', null)
             ->call('chooseLocation', $this->destination->id)->assertSet('destinationFormat', 'legacy');
@@ -226,8 +228,8 @@ class InboundWorkTest extends TestCase
         app(InboundIntakeService::class)->store(null, $this->data(extra: ['planned_location_id' => $rear->id]), $this->supervisor, (string) Str::uuid());
         $this->travel(7)->days();
         $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0002'))
-            ->call('chooseLocation', $front->id)->assertHasNoFormErrors()->assertSet('data.planned_location_id', $front->id)
-            ->assertSeeHtml('aria-label="1-A01, Tersedia, Sisa 8 slot cage"');
+            ->call('chooseLocation', $rear->id)->assertHasNoFormErrors()->assertSet('data.planned_location_id', $rear->id)
+            ->assertSeeHtml('aria-label="1-A02, Tersedia, Sisa 7 slot cage"');
 
         $this->travel(1)->day();
         $page->call('suggestDestination')->assertSet('data.planned_location_id', $alternative->id);
@@ -242,7 +244,6 @@ class InboundWorkTest extends TestCase
     public function test_save_rolls_back_intake_after_an_incompatible_cage_moves_to_the_selected_lane(): void
     {
         $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 4]);
-        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 4]);
         $this->freezeTime();
         $original = app(InboundIntakeService::class)->store(null, $this->data(), $this->supervisor, (string) Str::uuid());
         $floors = app(FloorLocationService::class);
@@ -250,6 +251,7 @@ class InboundWorkTest extends TestCase
         $this->travel(8)->days();
         $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0002'))
             ->call('chooseLocation', $front->id)->assertHasNoFormErrors()->assertSet('data.planned_location_id', $front->id);
+        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 4]);
         $floors->move($stored, $rear, $this->supervisor, 'Pemindahan cage lama');
 
         $page->call('save')->assertHasErrors(['data.planned_location_id'])->assertSet('orderId', null);
@@ -262,13 +264,26 @@ class InboundWorkTest extends TestCase
     public function test_new_back_position_is_rejected_when_front_is_occupied(): void
     {
         $front = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 1, 'kapasitas' => 2]);
-        $rear = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 2, 'kapasitas' => 2]);
         $cage = app(InboundIntakeService::class)->store(null, $this->data(extra: ['planned_location_id' => $front->id]), $this->supervisor, (string) Str::uuid());
         app(FloorLocationService::class)->place($cage->id, $front->id, $this->supervisor);
+        $rear = Location::create(['chamber' => '1', 'block' => 'B', 'lane' => 1, 'depth' => 2, 'kapasitas' => 2]);
         Livewire::test(InboundWork::class)->fillForm($this->data('W-0002', ['planned_location_id' => null]))
             ->call('chooseLocation', $rear->id)->assertHasErrors(['data.planned_location_id'])
             ->assertSet('data.planned_location_id', null);
         $this->assertSame(1, Cage::count());
+    }
+
+    public function test_front_offline_placement_closes_both_cells_in_the_inbound_picker(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $cage = app(InboundIntakeService::class)->store(null, $this->data(extra: ['planned_location_id' => $front->id]), $this->supervisor, (string) Str::uuid());
+        $cage->update(['putaway_device_id' => (string) Str::uuid(), 'putaway_claim_token' => (string) Str::uuid()]);
+        $back = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2]);
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data('W-0002'));
+        $cells = collect($page->instance()->locationData)->keyBy('id');
+
+        $this->assertSame('offline-claim', $cells[$front->id]['tone']);
+        $this->assertSame('access-blocked', $cells[$back->id]['tone']);
     }
 
     public function test_legacy_draft_is_preserved_and_legacy_suggestion_remains_a_fallback(): void

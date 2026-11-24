@@ -13,6 +13,11 @@ use Illuminate\Validation\ValidationException;
 
 class OutboundDispatchService
 {
+    public static function usesZonedWorkflowForNewOrder(): bool
+    {
+        return User::where('role', UserRole::FORKLIFT_DRIVER->value)->where('is_active', true)->whereIn('forklift_zone', ['room', 'dock'])->exists();
+    }
+
     public function save(?int $orderId, array $data, User $user, string $token): OutboundOrder
     {
         abort_unless($user->is_active && $user->role?->canAccessBackOffice(), 403);
@@ -76,7 +81,7 @@ class OutboundDispatchService
             Setting::whereKey(Setting::current()->id)->lockForUpdate()->firstOrFail();
             $order = OutboundOrder::create(Arr::only($data, ['customer_id', 'tujuan', 'no_kendaraan', 'plugin_jam', 'overtime_jam']) + [
                 'tanggal' => today(), 'status' => 'draft', 'dock_finalization' => true,
-                'zoned_workflow' => User::where('role', UserRole::FORKLIFT_DRIVER->value)->where('is_active', true)->whereIn('forklift_zone', ['room', 'dock'])->exists(),
+                'zoned_workflow' => self::usesZonedWorkflowForNewOrder(),
                 'dispatch_token' => $token, 'dispatch_payload_hash' => $hash, 'dispatch_user_id' => $user->id,
             ]);
             foreach ($data['lines'] as $line) {

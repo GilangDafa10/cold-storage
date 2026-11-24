@@ -127,6 +127,13 @@ class ReturnLocationPriorityTest extends TestCase
         $this->assertSame($front->id, $this->suggest($this->returning($source))->id);
     }
 
+    public function test_return_to_an_empty_front_prefers_the_back_of_the_lane(): void
+    {
+        $front = $this->location();
+        $rear = $this->location(depth: 2);
+        $this->assertSame($rear->id, $this->suggest($this->returning($front))?->id);
+    }
+
     public function test_pending_same_sku_lane_is_grouped_before_empty_lane(): void
     {
         $this->location('1');

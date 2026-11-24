@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\FifoMode;
+use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\Pengaturan;
 use App\Models\ActivityLog;
 use App\Models\Cage;
@@ -19,10 +20,13 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\FifoGroupingService;
 use App\Services\FifoService;
+use App\Services\OutboundDispatchService;
+use App\Services\PdaPickService;
 use App\Services\PickOverrideService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -243,6 +247,92 @@ class FifoArrivalWindowTest extends TestCase
             $this->assertSame('arrival:2026-11-01:7', $pick->fifo_group_key);
         }
         $this->assertEquals(40, Cage::whereKey($top->id)->withAllocatedKg()->firstOrFail()->allocated_kg);
+    }
+
+    public function test_zoned_order_reserves_both_cells_but_rear_claim_waits_until_front_physically_leaves(): void
+    {
+        $front = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $rear = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 2]);
+        $backCage = $this->cage('2026-11-01', ['location_id' => $rear->id]);
+        $frontCage = $this->cage('2026-11-07', ['location_id' => $front->id]);
+        $room = User::factory()->forkliftDriver()->create(['forklift_zone' => 'room']);
+        $this->assertSame('Stok siap dialokasikan: 20 dus.', (new OutboundWork)->stockPreview($this->product->id, $this->customer->id, 'dus'));
+        $order = app(OutboundDispatchService::class)->save(null, [
+            'customer_id' => $this->customer->id, 'lines' => [['product_id' => $this->product->id, 'uom' => 'dus', 'qty_diminta' => 13]],
+        ], auth()->user(), (string) Str::uuid());
+        $picks = $order->picks()->orderBy('id')->get();
+        $this->assertSame([$frontCage->id, $backCage->id], $picks->pluck('cage_id')->all());
+        $this->assertSame([10, 3], $picks->pluck('dus_rencana')->all());
+        $this->assertStringContainsString('setelah petak depan', $picks[1]->fifo_selection_reason);
+        $pda = app(PdaPickService::class);
+        $device = (string) Str::uuid();
+        try {
+            $pda->claim($picks[1], $room, $device);
+            $this->fail('Rear claim must wait for the physical front pick.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('petak depan '.$front->kode, $e->getMessage());
+        }
+        $this->assertNull($picks[1]->fresh()->pda_device_id);
+        $this->assertNull($picks[1]->fresh()->room_prepared_at);
+        $this->assertSame($rear->id, $backCage->fresh()->location_id);
+        $this->assertDatabaseCount('forklift_events', 0);
+        $this->assertDatabaseMissing('stock_movements', ['cage_id' => $backCage->id, 'tipe' => 'OUT']);
+        $task = $pda->claim($picks[0], $room, $device);
+        $event = ['event_id' => (string) Str::uuid(), 'device_id' => $device, 'claim_token' => $task['claim_token'],
+            'operation' => 'room_prepare', 'barcode' => $task['scan_code'], 'quantity' => 10, 'unit' => 'dus', 'occurred_at' => now()->toISOString()];
+        $receipt = $pda->synchronize($picks[0], $room, $event);
+        $this->assertEquals($receipt, $pda->synchronize($picks[0]->fresh(), $room, $event));
+        $this->assertDatabaseCount('forklift_events', 1);
+        $this->assertNull($frontCage->fresh()->location_id);
+        $this->assertNotNull($frontCage->fresh()->in_transit_at);
+        $this->assertNull($pda->claim($picks[1], $room, $device)['block_reason']);
+    }
+
+    public function test_only_front_stock_fully_reserved_by_the_same_order_unlocks_sequential_lane_planning(): void
+    {
+        $front = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $rear = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 2]);
+        $frontCage = $this->cage('2026-11-01', ['location_id' => $front->id, 'jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);
+        $backCage = $this->cage('2026-11-01', ['location_id' => $rear->id, 'jumlah_dus_awal' => null, 'jumlah_dus_sisa' => null]);
+        $fifo = app(FifoService::class);
+        $other = $this->order(10, 'kg', true);
+        $fifo->generatePickList($other);
+        $order = $this->order(100, 'kg', true);
+        $summary = $fifo->generatePickList($order);
+        $this->assertSame(10.0, $summary['lines'][0]['shortage_kg']);
+        $this->assertSame($frontCage->id, $order->picks()->sole()->cage_id);
+        $other->picks()->delete();
+        $order->lines()->create(['product_id' => $this->product->id, 'qty_diminta' => .025, 'uom' => 'ton']);
+        $summary = $fifo->generatePickList($order);
+        $this->assertSame([0.0, 0.0], array_column($summary['lines'], 'shortage_kg'));
+        $this->assertSame([$frontCage->id, $backCage->id], $order->picks()->orderBy('id')->pluck('cage_id')->all());
+    }
+
+    public function test_split_kg_and_carton_lines_only_clear_the_cartons_reserved_by_this_order(): void
+    {
+        $front = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $rear = Location::create(['chamber' => '5', 'block' => 'A', 'lane' => 1, 'depth' => 2]);
+        $frontCage = $this->cage('2026-11-01', ['location_id' => $front->id]);
+        $backCage = $this->cage('2026-11-01', ['location_id' => $rear->id]);
+        $fifo = app(FifoService::class);
+        $other = $this->order(1, zoned: true);
+        $fifo->generatePickList($other);
+        $order = $this->order(25, 'kg', true);
+        $order->update(['dock_finalization' => true]);
+        $order->lines()->create(['product_id' => $this->product->id, 'qty_diminta' => 8, 'uom' => 'dus']);
+        $summary = $fifo->generatePickList($order);
+        $picks = $order->picks()->orderBy('id')->get();
+        $this->assertSame([$frontCage->id, $frontCage->id], $picks->pluck('cage_id')->all());
+        $this->assertSame([3, 6], $picks->pluck('dus_rencana')->all());
+        $this->assertEquals(30, $picks->first()->net_kg_rencana);
+        $this->assertSame(2, $summary['lines'][1]['shortage_dus']);
+
+        $other->picks()->delete();
+        $summary = $fifo->generatePickList($order);
+        $picks = $order->picks()->orderBy('id')->get();
+        $this->assertSame([$frontCage->id, $frontCage->id, $backCage->id], $picks->pluck('cage_id')->all());
+        $this->assertSame([3, 7, 1], $picks->pluck('dus_rencana')->all());
+        $this->assertSame(0, $summary['lines'][1]['shortage_dus']);
     }
 
     public function test_admin_can_replace_with_later_arrival_in_same_group_but_not_newer_group(): void

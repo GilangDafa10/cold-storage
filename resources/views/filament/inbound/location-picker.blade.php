@@ -114,6 +114,9 @@
                                             if ($kind === 'rack') $capacity .= ' · Batas beban '.number_format((float) $cell['max_weight_kg'], 0, ',', '.').' kg';
                                             $status = match ($cell['tone']) {
                                                 'incompatible' => 'Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari',
+                                                'access-blocked' => 'Akses melalui petak depan belum tersedia',
+                                                'rear-first' => 'Isi petak belakang terlebih dahulu',
+                                                'offline-claim' => 'Petak menunggu sinkronisasi peletakan PDA',
                                                 'blocked' => 'Diblokir',
                                                 'full' => 'Penuh',
                                                 default => 'Tersedia, '.$capacity,

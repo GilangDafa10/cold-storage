@@ -19,6 +19,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\FloorLaneService;
 use App\Services\FloorLocationService;
+use App\Services\LocationSuggestionService;
 use App\Services\PdaPutawayService;
 use App\Services\StackAccessibilityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -435,17 +436,46 @@ class PdaPutawayOfflineTest extends TestCase
     public function test_front_offline_claim_prevents_new_reservations_behind_it(): void
     {
         $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'kapasitas' => 1]);
-        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 1]);
         $this->cage->update(['planned_location_id' => $front->id, 'planned_location_code' => $front->kode]);
-        $this->claim();
-        $this->expectException(ValidationException::class);
-        app(FloorLaneService::class)->assertDestination($rear, new Cage([
-            'customer_id' => $this->cage->customer_id, 'product_id' => $this->cage->product_id,
-        ]), 'planned_location_id');
+        $event = $this->event($this->claim());
+        $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'kapasitas' => 1]);
+        // A device prepared for a different lane cannot redirect its cage behind this claim.
+        $other = new Cage(['customer_id' => $this->cage->customer_id, 'product_id' => $this->cage->product_id,
+            'planned_location_id' => $this->location->id, 'putaway_claim_token' => (string) Str::uuid(), 'putaway_device_id' => (string) Str::uuid()]);
+        $this->assertFalse(Location::whereKey($rear->id)->accessibleFromAisle($other)->exists());
+        try {
+            app(FloorLaneService::class)->assertDestination($rear, $other, 'planned_location_id');
+            $this->fail('Petak belakang menerima reservasi setelah petak depan dikunci PDA.');
+        } catch (ValidationException $error) {
+            $this->assertStringContainsString('offline', $error->getMessage());
+        }
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk();
+        $this->assertSame($front->id, $this->cage->fresh()->location_id);
+    }
+
+    public function test_pda_retargets_an_unclaimed_front_label_and_syncs_at_the_back(): void
+    {
+        $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1]);
+        $back = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2]);
+        $this->cage->update(['planned_location_id' => $front->id, 'planned_location_code' => $front->kode]);
+
+        $this->getJson('/cold-storage/pda/api?device_id='.$this->device)
+            ->assertOk()->assertJsonPath('data.putaway_tasks.0.location', $back->kode);
+        $claim = $this->claim();
+        $this->assertSame($back->kode, $claim['location']);
+        $this->assertSame($back->id, $this->cage->fresh()->planned_location_id);
+        $event = $this->event($claim);
+        $candidate = new Cage(['customer_id' => $this->cage->customer_id, 'product_id' => $this->cage->product_id]);
+        $this->assertNotSame($front->id, app(LocationSuggestionService::class)->suggest($candidate)?->id);
+        $this->assertFalse(Location::whereKey($front->id)->rearFirstFor($candidate)->exists());
+        $this->postJson('/cold-storage/pda/api/putaway-sync', $event)->assertOk()->assertJsonPath('data.location_id', $back->id);
+        $this->assertSame($back->id, $this->cage->fresh()->location_id);
+        $this->assertSame($back->id, app(LocationSuggestionService::class)->suggest($candidate)?->id);
     }
 
     public function test_front_placement_waits_for_pending_rear_and_then_retries_successfully(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         $front = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 1, 'position_number' => 1, 'kapasitas' => 1]);
         $rear = Location::create(['chamber' => '1', 'block' => 'A', 'lane' => 1, 'depth' => 2, 'position_number' => 2, 'kapasitas' => 1]);
         $this->cage->update(['planned_location_id' => $front->id, 'planned_location_code' => $front->kode]);

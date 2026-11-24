@@ -452,10 +452,14 @@ class ScanPutaway extends Page
 
             return;
         }
-        if ($this->scannedCage && ! app(FloorLaneService::class)->acceptsLaneContents($location, $this->scannedCage)) {
-            $this->feedback('error', 'Lajur tidak sesuai pelanggan, SKU, atau rentang FIFO 7 hari. Pilih lajur lain.');
+        if ($this->scannedCage && $location->usesBlockLayout()) {
+            try {
+                app(FloorLaneService::class)->assertDestination($location, $this->scannedCage, 'scannedLocationId');
+            } catch (ValidationException $error) {
+                $this->feedback('error', $error->errors()['scannedLocationId'][0]);
 
-            return;
+                return;
+            }
         }
         $this->scannedLocationId = $location->id;
 

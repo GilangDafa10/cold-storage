@@ -140,6 +140,33 @@ class BlockLaneWorkflowTest extends TestCase
         $this->assertSame($front->id, app(LocationSuggestionService::class)->suggest($next)->id);
     }
 
+    public function test_rear_first_rechecks_a_saved_front_plan_and_rejects_a_manual_override_until_the_back_is_full(): void
+    {
+        Setting::current()->update(['max_stack_height' => 2]);
+        $front = $this->location(1, 'A', 1);
+        $back = $this->location(2, 'A', 1);
+        $candidate = $this->cage(null, ['planned_location_id' => $front->id]);
+        $locations = app(LocationSuggestionService::class);
+        $floors = app(FloorLocationService::class);
+
+        $this->assertSame($back->id, $locations->forPutaway($candidate)?->id);
+        $this->assertSame([$back->id], $locations->availableLocations('5', $candidate->id)->modelKeys());
+        $this->cage($back);
+        try {
+            $floors->place($candidate->id, $front->id, $this->user, 'Pilih lokasi secara manual');
+            $this->fail('Petak depan diterima saat petak belakang masih dapat diisi.');
+        } catch (ValidationException $error) {
+            $this->assertStringContainsString('petak belakang', $error->errors()['scannedLocationId'][0]);
+        }
+        $this->assertNull($candidate->fresh()->location_id);
+        $floors->place($candidate->id, $back->id, $this->user, 'Isi belakang sesuai urutan');
+        $this->assertSame(2, $candidate->fresh()->stack_position);
+        $next = $this->cage(null);
+        $this->assertSame($front->id, $locations->forPutaway($next)?->id);
+        $floors->place($next->id, $front->id, $this->user);
+        $this->assertSame($front->id, $next->fresh()->location_id);
+    }
+
     public function test_lane_homogeneity_includes_other_cell_pending_reservations_and_cannot_be_overridden_by_reason(): void
     {
         $front = $this->location(1);
@@ -178,6 +205,7 @@ class BlockLaneWorkflowTest extends TestCase
 
     public function test_lane_accepts_an_arrival_exactly_seven_days_either_side_of_existing_stock(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         $front = $this->location(1, 'A', 1);
         $back = $this->location(2, 'A', 1);
         $this->assertSame('5-A01', $front->kode);
@@ -235,8 +263,9 @@ class BlockLaneWorkflowTest extends TestCase
         $this->assertSame($alternative->id, app(LocationSuggestionService::class)->suggest($candidate)?->id);
         app(FloorLocationService::class)->move($top, $alternative, $this->user, 'Pisahkan kelompok tanggal masuk lama');
         $this->assertSame($alternative->id, $top->fresh()->location_id);
-        app(FloorLocationService::class)->place($candidate->id, $front->id, $this->user);
-        $this->assertSame($front->id, $candidate->fresh()->location_id);
+        $this->assertTrue(Location::whereKey($front->id)->compatibleWith($candidate)->exists());
+        app(FloorLocationService::class)->place($candidate->id, $back->id, $this->user, 'Isi petak belakang yang masih tersedia');
+        $this->assertSame($back->id, $candidate->fresh()->location_id);
     }
 
     public function test_arrival_date_conflicts_stay_within_the_same_floor_lane(): void
@@ -315,6 +344,7 @@ class BlockLaneWorkflowTest extends TestCase
 
     public function test_front_placement_waits_for_pending_back_placement_then_both_can_complete(): void
     {
+        Setting::current()->update(['max_stack_height' => 1]);
         $front = $this->location(1);
         $back = $this->location(2);
         $rear = $this->cage(null, ['planned_location_id' => $back->id]);
