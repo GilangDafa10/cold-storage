@@ -9,8 +9,8 @@
     <aside class="wms-inspection-notice" aria-label="Status cage">
         <x-heroicon-o-archive-box aria-hidden="true" />
         <div>
-            <h2>{{ $record->cage_id }} · {{ $record->status->label() }}</h2>
-            <p>{{ match ($record->status) {
+            <h2>{{ $record->cage_id }} · {{ $record->operationalStatusLabel() }}</h2>
+            <p>{{ $record->isInTransit() ? 'Cage sudah diambil dari petak dan berada di area transit.' : match ($record->status) {
                 \App\CageStatus::PENDING => 'Cage sudah diterima dan menunggu konfirmasi peletakan di lokasi gudang.',
                 \App\CageStatus::STORED => 'Cage tersimpan di gudang. Kelayakan pengambilan tetap mengikuti kondisi stok, kedaluwarsa, dan reservasi.',
                 \App\CageStatus::PARTIAL => 'Sebagian isi sudah diambil. Identitas cage dan tanggal masuk tetap mengikuti penerimaan awal.',

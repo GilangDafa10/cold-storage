@@ -43,10 +43,10 @@ class RecordDrawerContent
                 return $infolist->schema([
                     Section::make('Informasi cage')->columns(2)->schema([
                         TextEntry::make('cage_id')->label('Cage'),
-                        TextEntry::make('status')->formatStateUsing(fn ($state) => $state->label())->badge(),
+                        TextEntry::make('status')->label('Status operasional')->formatStateUsing(fn (Cage $record) => $record->operationalStatusLabel())->badge(),
                         TextEntry::make('customer.nama')->label('Pelanggan')->columnSpanFull(),
                         TextEntry::make('product.kode')->label('SKU'),
-                        TextEntry::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi')->placeholder('—'),
+                        TextEntry::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi')->placeholder(fn (Cage $record) => $record->isInTransit() ? 'Area transit' : '—'),
                         TextEntry::make('stack_position')->label('Level')->placeholder('—'),
                         TextEntry::make('jumlah_dus_sisa')->label('Dus sisa'),
                         TextEntry::make('net_kg')->label('Berat bersih (kg)')->numeric(2),

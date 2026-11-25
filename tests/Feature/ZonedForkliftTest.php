@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\ScanPutaway;
+use App\Filament\Resources\CageResource;
+use App\Filament\Resources\CageResource\Pages\ListCages;
+use App\Livewire\RecordDrawer;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -74,6 +77,55 @@ class ZonedForkliftTest extends TestCase
             'gross_remaining' => null, 'occurred_at' => now()->toISOString()];
 
         return [$service->synchronize($pick, $user, $event), $event];
+    }
+
+    public function test_cage_detail_tracks_partial_weighing_and_return_to_storage(): void
+    {
+        $this->withoutVite();
+        $url = CageResource::getUrl('view', ['record' => $this->cage, 'fullPage' => 1]);
+        $pick = $this->order(8)->picks()->sole();
+        $this->get($url)->assertOk()->assertSee('Z-1001 · Tersimpan')->assertSee('data-location-code="'.$this->location->kode.'"', false);
+
+        $this->scan($pick, $this->room, (string) Str::uuid());
+        $this->get($url)->assertOk()->assertSee('Z-1001 · Menunggu timbang Admin')->assertSee('Area transit')
+            ->assertDontSee('Lokasi belum tersedia')->assertDontSee('Cage tersimpan di gudang');
+        $list = Livewire::test(ListCages::class)->searchTable('Z-1001')->assertCanSeeTableRecords([$this->cage])
+            ->assertSee('Menunggu timbang Admin')->assertSee('Area transit');
+        $list->mountTableAction('view', $this->cage)->assertTableActionMounted('view')
+            ->assertSeeInOrder(['Identitas', 'Menunggu timbang Admin', 'Lokasi Tercatat', 'Area transit'])
+            ->assertDontSee('Lokasi belum tersedia');
+        Livewire::actingAs($this->room)->test(RecordDrawer::class)->call('open', 'cage', $this->cage->id)
+            ->assertActionMounted('details')->assertSee('Menunggu timbang Admin')->assertSee('Area transit')
+            ->assertDontSee('Jenis Tarif')->assertDontSee('Baris tagihan');
+        $this->actingAs($this->admin);
+        $this->assertSame(CageStatus::STORED, $this->cage->fresh()->status);
+        $this->assertSame(40, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
+
+        app(AdminDockService::class)->weigh($pick->fresh(), 8, 340, $this->cage->barcode, null, $this->admin);
+        $this->get($url)->assertOk()->assertSee('Z-1001 · Menunggu peletakan kembali')->assertSee('Area transit')
+            ->assertDontSee('Menunggu timbang Admin')->assertDontSee('Lokasi belum tersedia');
+        app(FloorLocationService::class)->place($this->cage->id, $this->location->id, $this->admin);
+        $this->get($url)->assertOk()->assertSee('Z-1001 · Sebagian Diambil')->assertSee('data-location-code="'.$this->location->kode.'"', false)
+            ->assertDontSee('Menunggu peletakan kembali')->assertDontSee('Area transit');
+        $this->assertSame(32, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_cage_detail_shows_transit_for_a_full_pick_until_it_leaves(): void
+    {
+        $this->withoutVite();
+        $url = CageResource::getUrl('view', ['record' => $this->cage, 'fullPage' => 1]);
+        $pick = $this->order()->picks()->sole();
+        $this->scan($pick, $this->room, (string) Str::uuid());
+        $this->get($url)->assertOk()->assertSee('Z-1001 · Di transit')->assertSee('Area transit')
+            ->assertDontSee('Menunggu timbang Admin')->assertDontSee('Lokasi belum tersedia');
+        $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
+
+        $this->scan($pick->fresh(), $this->dock, (string) Str::uuid());
+        $this->get($url)->assertOk()->assertSee('Z-1001 · Keluar')->assertDontSee('Area transit')->assertDontSee('Menunggu timbang Admin');
+        $this->assertSame(CageStatus::OUT, $this->cage->fresh()->status);
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
     }
 
     public function test_room_then_dock_scans_deduct_stock_once_and_preserve_both_receipts(): void

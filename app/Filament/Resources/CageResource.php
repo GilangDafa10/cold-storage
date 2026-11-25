@@ -110,14 +110,9 @@ class CageResource extends Resource
                     ->schema([
                         TextEntry::make('cage_id')->label('Cage ID')->fontFamily('mono'),
                         TextEntry::make('status')
-                            ->badge()
-                            ->formatStateUsing(fn (CageStatus $state) => $state->label())
-                            ->color(fn (CageStatus $state) => match ($state) {
-                                CageStatus::PENDING => 'gray',
-                                CageStatus::STORED => 'success',
-                                CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
-                                CageStatus::OUT => 'danger',
-                            }),
+                            ->label('Status operasional')->badge()
+                            ->formatStateUsing(fn (Cage $record) => $record->operationalStatusLabel())
+                            ->color(static::statusColor(...)),
                         TextEntry::make('stock_status')->label('Kondisi Stok')->badge()->color(fn (string $state) => match ($state) {
                             'Normal' => 'success', 'Hold' => 'warning', 'Damaged' => 'danger', default => 'gray'
                         }),
@@ -155,7 +150,7 @@ class CageResource extends Resource
                                 'x-on:keydown.enter.prevent' => "\$dispatch('open-record-drawer', { kind: 'inbound', id: ".(int) $record->inbound_id.' })',
                                 'role' => 'button', 'tabindex' => 0,
                             ] : []),
-                        TextEntry::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi Tercatat')->placeholder(fn (Cage $record) => match ($record->status) {
+                        TextEntry::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))->label('Lokasi Tercatat')->placeholder(fn (Cage $record) => $record->isInTransit() ? 'Area transit' : match ($record->status) {
                             CageStatus::PENDING => '— (menunggu peletakan)',
                             CageStatus::OUT => '— (sudah keluar)',
                             default => 'Lokasi belum tersedia',
@@ -180,7 +175,7 @@ class CageResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->withAllocatedDus()->withAllocatedKg())
+            ->modifyQueryUsing(fn (Builder $query) => $query->withAllocatedDus()->withAllocatedKg()->with('awaitingAdminWeighPicks:id,cage_id'))
             ->header(fn () => view('filament.tables.cage-filters'))
             ->searchable(false)
             ->deferFilters(false)
@@ -224,7 +219,7 @@ class CageResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('location.kode')->formatStateUsing(fn (?string $state) => LocationCode::html($state))
                     ->label('Lokasi')
-                    ->placeholder('—'),
+                    ->placeholder(fn (Cage $record) => $record->isInTransit() ? 'Area transit' : '—'),
                 Tables\Columns\TextColumn::make('stack_position')
                     ->label('Level')
                     ->placeholder('—'),
@@ -239,14 +234,9 @@ class CageResource extends Resource
                     ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('status')
-                    ->badge()
-                    ->formatStateUsing(fn (CageStatus $state) => $state->label())
-                    ->color(fn (CageStatus $state) => match ($state) {
-                        CageStatus::PENDING => 'gray',
-                        CageStatus::STORED => 'success',
-                        CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
-                        CageStatus::OUT => 'danger',
-                    }),
+                    ->label('Status operasional')->badge()
+                    ->formatStateUsing(fn (Cage $record) => $record->operationalStatusLabel())
+                    ->color(static::statusColor(...)),
                 Tables\Columns\TextColumn::make('net_kg')
                     ->label('Berat Bersih')
                     ->suffix(' kg')
@@ -331,6 +321,20 @@ class CageResource extends Resource
             ])
             ->recordUrl(null)->recordAction('view')
             ->defaultSort('tgl_masuk', 'desc');
+    }
+
+    private static function statusColor(Cage $record): string
+    {
+        if ($record->isInTransit()) {
+            return 'warning';
+        }
+
+        return match ($record->status) {
+            CageStatus::PENDING => 'gray',
+            CageStatus::STORED => 'success',
+            CageStatus::PARTIAL, CageStatus::PICKED => 'warning',
+            CageStatus::OUT => 'danger',
+        };
     }
 
     private static function detailSection(string $title, string $key, string $description): InfolistSection

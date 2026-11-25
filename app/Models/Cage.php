@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\CageStatus;
+use App\Services\OperationalDataQuery;
 use App\Services\ReceiptNumberGenerator;
+use App\Support\OutboundTaskStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -225,6 +227,31 @@ class Cage extends Model
     public function plannedLocation(): BelongsTo
     {
         return $this->belongsTo(Location::class, 'planned_location_id');
+    }
+
+    public function isInTransit(): bool
+    {
+        return $this->location_id === null
+            && in_array($this->status, [CageStatus::STORED, CageStatus::PARTIAL], true)
+            && ($this->in_transit_at !== null || $this->return_pending_at !== null);
+    }
+
+    public function operationalStatusLabel(): string
+    {
+        if (! $this->isInTransit()) {
+            return $this->status->label();
+        }
+
+        if ($this->return_pending_at !== null) {
+            return 'Menunggu peletakan kembali';
+        }
+
+        return $this->awaitingAdminWeighPicks->isNotEmpty() ? OutboundTaskStatus::WEIGH : 'Di transit';
+    }
+
+    public function awaitingAdminWeighPicks(): HasMany
+    {
+        return $this->picks()->whereIn('picks.id', OperationalDataQuery::awaitingAdminWeigh()->select('pick_id'));
     }
 
     /**

@@ -142,6 +142,18 @@ class CageResourceTest extends TestCase
         ]));
     }
 
+    public function test_cage_detail_does_not_infer_transit_from_a_missing_location(): void
+    {
+        $this->withoutVite();
+        $this->actingAs(User::factory()->admin()->create());
+        foreach (['STORED' => 'Lokasi belum tersedia', 'PENDING' => '— (menunggu peletakan)'] as $status => $expectedLocation) {
+            $cage = $this->makeCage(['status' => CageStatus::from($status)]);
+            $this->get(CageResource::getUrl('view', ['record' => $cage, 'fullPage' => 1]))
+                ->assertOk()->assertSee($cage->cage_id.' · '.$cage->status->label())->assertSee($expectedLocation)
+                ->assertDontSee('Area transit')->assertDontSee('Menunggu timbang Admin');
+        }
+    }
+
     public function test_full_page_picked_cage_explains_released_capacity_and_historical_location(): void
     {
         $this->withoutVite();
