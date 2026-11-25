@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 15 · Status dan lokasi di Detail Cage, 25 November 2026
+
+- P00255 di produksi kini tampil sebagai Menunggu timbang Admin di Area transit. Chrome memverifikasi tampilan cage utuh, sisa setelah timbang, dan lokasi setelah penempatan kembali. [Laporan dan screenshot](reports/2026-11-25-poin-15-detail-cage/laporan.md)
+
 ## Poin 12 · Scan langsung untuk timbang sebagian, 25 November 2026
 
 - Admin memindai cage dari Inbound atau Home dan langsung melihat cage serta jumlah dus yang perlu diambil. Uji Chrome pada rilis aktif memverifikasi draf Inbound tetap utuh dan timbang hanya tercatat sekali. [Hasil uji dan screenshot](reports/2026-11-25-poin-12-scan-timbang/laporan.md)

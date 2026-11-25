@@ -1,0 +1,75 @@
+{
+  "lingkungan": "Kode dan aset rilis aktif, basis data SQLite QA privat. Barcode P00255 pada bukti ini merupakan cage uji terpisah.",
+  "sebelum": {
+    "mode": "baseline",
+    "role": "Admin",
+    "data": "QA privat",
+    "cage": "P00255",
+    "order": "OUT-261125-0001",
+    "sebelum_timbang": {
+      "status": "Tersimpan",
+      "lokasi": "Lokasi belum tersedia",
+      "stok": {
+        "status": "STORED",
+        "saldo_dus": 40,
+        "movement_out": 0,
+        "lokasi": null,
+        "transit": true,
+        "menunggu_kembali": false
+      }
+    },
+    "galat_javascript": [],
+    "browser": "153.0.8010.36",
+    "commit": "d467fcc6f462a1f1e7171ebaaa2c9c382e57910d"
+  },
+  "sesudah": {
+    "mode": "pascarilis",
+    "role": "Admin",
+    "data": "QA privat",
+    "cage": "P00255",
+    "order": "OUT-261125-0001",
+    "sebelum_timbang": {
+      "status": "Menunggu timbang Admin",
+      "lokasi": "Area transit",
+      "stok": {
+        "status": "STORED",
+        "saldo_dus": 40,
+        "movement_out": 0,
+        "lokasi": null,
+        "transit": true,
+        "menunggu_kembali": false
+      }
+    },
+    "cage_utuh": {
+      "status": "Di transit",
+      "lokasi": "Area transit"
+    },
+    "sesudah_timbang": {
+      "status": "Menunggu peletakan kembali",
+      "lokasi": "Area transit",
+      "stok": {
+        "status": "PARTIAL",
+        "saldo_dus": 32,
+        "movement_out": 1,
+        "lokasi": null,
+        "transit": false,
+        "menunggu_kembali": true
+      }
+    },
+    "sesudah_kembali": {
+      "status": "Sebagian Diambil",
+      "lokasi": "5-B01",
+      "stok": {
+        "status": "PARTIAL",
+        "saldo_dus": 32,
+        "movement_out": 1,
+        "lokasi": "5-B01",
+        "transit": false,
+        "menunggu_kembali": false
+      }
+    },
+    "galat_javascript": [],
+    "browser": "153.0.8010.36",
+    "commit": "eae5de1b083a8ae2cfc212e84005bc252a397cfb"
+  }
+}
