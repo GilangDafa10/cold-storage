@@ -14,7 +14,7 @@
 
 ## Poin 16 · Pilihan printer timbangan, 25 November 2026
 
-- TE200 USB direkomendasikan untuk satu komputer Admin. Pengaturan WMS aktif memakai dua label 100 × 150 mm per cage. Pilihan unit menunggu Kak Ryan. [Hasil uji dan screenshot](reports/2026-11-25-poin-16-printer/laporan.md)
+- TE200 USB direkomendasikan untuk satu komputer Admin. Pada versi `453b25c`, dua label 100 × 150 mm untuk cage QA P06003 lolos uji baca barcode digital pada 203 dpi. Pilihan unit menunggu Kak Ryan. [Hasil uji dan screenshot](reports/2026-11-25-poin-16-printer/laporan.md)
 
 ## Poin 13 · Antrean timbang di Outbound, 25 November 2026
 
