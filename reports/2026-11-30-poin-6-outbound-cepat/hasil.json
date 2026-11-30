@@ -1,0 +1,254 @@
+{
+  "browser": "Google Chrome",
+  "data": "SQLite QA terisolasi",
+  "perangkat": [
+    {
+      "profil": "Desktop · 1440 × 980 CSS px",
+      "urutan_tab": [
+        "Proses",
+        "Outbound Cepat",
+        "Daftar Transaksi"
+      ],
+      "mode_awal": "Meja timbang",
+      "cek": [
+        "Proses → Outbound Cepat → Daftar Transaksi → Proses",
+        "Switch di atas, dua sisi sama lebar",
+        "Kartu cage dan pengambilan pada Meja timbang",
+        "Kartu truk dan daftar cage pada Per truk",
+        "Lima isian Data pengiriman selalu terbuka dan dapat diedit",
+        "Semua isian utuh saat pindah dua arah; kartu truk merespons perubahan tujuan",
+        "Kedua mode tanpa overflow horizontal",
+        "Scanner timbang reguler tidak terpasang di tab baru dan kembali terpasang saat kembali ke Proses lewat navigasi aplikasi"
+      ],
+      "input_teruji": [
+        "Plat truk",
+        "Tujuan",
+        "PO / surat jalan customer",
+        "Plug-in",
+        "Lembur"
+      ],
+      "ukuran": {
+        "meja-timbang": {
+          "viewport": 1440,
+          "documentWidth": 1440,
+          "tabs": {
+            "x": 148,
+            "y": 170,
+            "right": 1408,
+            "width": 1260,
+            "height": 51
+          },
+          "switch": {
+            "x": 148,
+            "y": 253,
+            "right": 1408,
+            "width": 1260,
+            "height": 54
+          },
+          "meja_timbang": {
+            "x": 153,
+            "y": 258,
+            "right": 776,
+            "width": 623,
+            "height": 44
+          },
+          "per_truk": {
+            "x": 780,
+            "y": 258,
+            "right": 1403,
+            "width": 623,
+            "height": 44
+          },
+          "pengiriman": {
+            "x": 169,
+            "y": 656,
+            "right": 1387,
+            "width": 1218,
+            "height": 27
+          },
+          "overflow": []
+        },
+        "per-truk": {
+          "viewport": 1440,
+          "documentWidth": 1440,
+          "tabs": {
+            "x": 148,
+            "y": 170,
+            "right": 1408,
+            "width": 1260,
+            "height": 51
+          },
+          "switch": {
+            "x": 148,
+            "y": 253,
+            "right": 1408,
+            "width": 1260,
+            "height": 54
+          },
+          "meja_timbang": {
+            "x": 153,
+            "y": 258,
+            "right": 776,
+            "width": 623,
+            "height": 44
+          },
+          "per_truk": {
+            "x": 780,
+            "y": 258,
+            "right": 1403,
+            "width": 623,
+            "height": 44
+          },
+          "pengiriman": {
+            "x": 169,
+            "y": 599,
+            "right": 1387,
+            "width": 1218,
+            "height": 27
+          },
+          "overflow": []
+        }
+      },
+      "tangkapan_layar": [
+        "desktop-meja-timbang.png",
+        "desktop-per-truk.png"
+      ],
+      "galat_javascript": [],
+      "galat_http_lokal": []
+    },
+    {
+      "profil": "HP Android · emulasi sentuh Chrome, 390 × 844 CSS px",
+      "urutan_tab": [
+        "Proses",
+        "Outbound Cepat",
+        "Daftar Transaksi"
+      ],
+      "mode_awal": "Meja timbang",
+      "cek": [
+        "Proses → Outbound Cepat → Daftar Transaksi → Proses",
+        "Switch di atas, dua sisi sama lebar",
+        "Kartu cage dan pengambilan pada Meja timbang",
+        "Kartu truk dan daftar cage pada Per truk",
+        "Lima isian Data pengiriman selalu terbuka dan dapat diedit",
+        "Semua isian utuh saat pindah dua arah; kartu truk merespons perubahan tujuan",
+        "Kedua mode tanpa overflow horizontal",
+        "Scanner timbang reguler tidak terpasang di tab baru dan kembali terpasang saat kembali ke Proses lewat navigasi aplikasi"
+      ],
+      "input_teruji": [
+        "Plat truk",
+        "Tujuan",
+        "PO / surat jalan customer",
+        "Plug-in",
+        "Lembur"
+      ],
+      "ukuran": {
+        "meja-timbang": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "tabs": {
+            "x": 16,
+            "y": 168,
+            "right": 374,
+            "width": 358,
+            "height": 51
+          },
+          "switch": {
+            "x": 16,
+            "y": 251,
+            "right": 374,
+            "width": 358,
+            "height": 54
+          },
+          "meja_timbang": {
+            "x": 21,
+            "y": 256,
+            "right": 193,
+            "width": 172,
+            "height": 44
+          },
+          "per_truk": {
+            "x": 197,
+            "y": 256,
+            "right": 369,
+            "width": 172,
+            "height": 44
+          },
+          "pengiriman": {
+            "x": 37,
+            "y": 836,
+            "right": 353,
+            "width": 316,
+            "height": 27
+          },
+          "overflow": [
+            "A.fi-tabs-item group flex items-center justify-center gap-x-2 whitespace-nowrap rounded-lg px-3 py-2 t"
+          ]
+        },
+        "per-truk": {
+          "viewport": 390,
+          "documentWidth": 390,
+          "tabs": {
+            "x": 16,
+            "y": 168,
+            "right": 374,
+            "width": 358,
+            "height": 51
+          },
+          "switch": {
+            "x": 16,
+            "y": 251,
+            "right": 374,
+            "width": 358,
+            "height": 54
+          },
+          "meja_timbang": {
+            "x": 21,
+            "y": 256,
+            "right": 193,
+            "width": 172,
+            "height": 44
+          },
+          "per_truk": {
+            "x": 197,
+            "y": 256,
+            "right": 369,
+            "width": 172,
+            "height": 44
+          },
+          "pengiriman": {
+            "x": 37,
+            "y": 767,
+            "right": 353,
+            "width": 316,
+            "height": 27
+          },
+          "overflow": [
+            "A.fi-tabs-item group flex items-center justify-center gap-x-2 whitespace-nowrap rounded-lg px-3 py-2 t"
+          ]
+        }
+      },
+      "tangkapan_layar": [
+        "hp-meja-timbang.png",
+        "hp-per-truk.png"
+      ],
+      "galat_javascript": [],
+      "galat_http_lokal": []
+    }
+  ],
+  "waktu": "2026-11-30T06:19:38.642Z",
+  "versi_chrome": "153.0.8010.36",
+  "sebelum": {
+    "cage": 0,
+    "order_outbound": 0,
+    "mutasi_stok": 0
+  },
+  "sesudah": {
+    "cage": 0,
+    "order_outbound": 0,
+    "mutasi_stok": 0
+  },
+  "status": "LULUS",
+  "fase": "pascarilis",
+  "sha": "ac0f17249f6193cd66f86cf8d1af0b4e493afe2c",
+  "sha256_manifest": "7391ce8501e6543106d75058c6cfd97b2405a02efdde2a81f80735c86c1e8140"
+}

@@ -3,7 +3,7 @@
 ## Poin 6 · Tab Outbound Cepat, 30 November 2026
 
 - **Outbound Cepat** berada di antara **Proses** dan **Daftar Transaksi**. Admin dapat berpindah antara **Meja timbang** dan **Per truk** sambil mengisi satu formulir pengiriman. Plat, tujuan, dan referensi customer langsung terlihat di ringkasan truk. Isian berlaku selama tab terbuka.
-- Chrome desktop dan emulasi HP memverifikasi kelima isian tetap utuh saat berganti tampilan. Pengujian akses dan navigasi memverifikasi Admin dan Supervisor dapat membuka tab, sementara menu Forklift Kamar tetap seperti sebelumnya.
+- Uji pascarilis `ac0f172` memakai Chrome desktop 1440 × 980 dan emulasi HP 390 × 844. Kelima isian tetap utuh saat berganti tampilan. Seluruh 15 tes terkait akses, sidebar, dan alur order lulus (48 asersi). [To Do dan bukti uji kedua tampilan](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
 
 ## Poin 5 · Barang lain pada truk yang sama, 30 November 2026
 
