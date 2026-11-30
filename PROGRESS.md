@@ -3,7 +3,7 @@
 ## Poin 11 · Timbang sisa di Outbound Cepat, 30 November 2026
 
 - **Sebagian** menampilkan timbang sisa di tab yang sama. Saat hasil timbang disimpan, stok keluar tercatat sekali dan cage sisa masuk Peletakan. Konfirmasi muat tetap tersedia setelah cage diletakkan kembali.
-- Chrome QA memverifikasi SKU dus, kg dan ton serta pemulihan data truk setelah memuat ulang halaman. Tes Livewire memeriksa pengiriman ulang permintaan dan SKU berat yang juga mencatat dus. [To Do dan bukti uji](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+- Uji Chrome pascarilis pada `b68fef2` dengan data QA memverifikasi SKU dus, kg dan ton serta pemulihan data truk setelah memuat ulang halaman. Tes Livewire memeriksa pengiriman ulang permintaan dan SKU berat yang juga mencatat dus. [To Do dan bukti uji](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
 
 ## Poin 10 · Cage utuh di Outbound Cepat, 30 November 2026
 
