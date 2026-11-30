@@ -1,5 +1,5 @@
 {
-  "phase": "candidate",
+  "phase": "pascarilis",
   "transaksi_awal": {
     "cage": [
       {
@@ -219,9 +219,9 @@
   ],
   "jsErrors": [],
   "httpErrors": [],
-  "fase": "candidate",
-  "sha": "candidate",
-  "sha256_manifest": "943e98dd3ad661361042bb9d7d3a0808c7d04641adbd6c14b6a664b7c8755e5a",
+  "fase": "pascarilis",
+  "sha": "e770534463989a2d31d073863ef6923513fc4ae8",
+  "sha256_manifest": "15573dd1b4e5719d7fecc1f6479d00851c4817b084d397c7ab4f4d6ddf044f4b",
   "scan_dari_kolom_jumlah": {
     "barcode": "P99999",
     "jeda_setelah_prefiks_ms": 120,
