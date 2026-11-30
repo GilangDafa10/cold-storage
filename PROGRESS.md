@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 12 · Beberapa cage untuk satu truk, 30 November 2026
+
+- Setiap **Simpan** mengeluarkan stok cage. Admin dapat menambah cage milik customer yang sama ke order terbuka. **Selesai & cetak SJ** menutup muatan dan mencetak seluruh isinya pada satu surat jalan ber-QR.
+- Pada rilis `963fdb1`, Chrome menguji truk berisi satu dan tiga cage, perpindahan tampilan, pemulihan muatan setelah refresh, scan ulang, customer berbeda, dan klik ganda. Pengiriman campuran menunggu konfirmasi barang sebagian naik truk. Keenam QR dari PDF awal dan cetak ulang terbaca sebagai nomor order masing-masing. Printer disimulasikan di Chrome. Uji paralel PostgreSQL menghasilkan satu mutasi per cage dan satu penutupan order. Pemeriksaan regresi meluluskan 143 tes PHP (2.006 asersi), 224 tes JavaScript, dan 152 templat Blade. [To Do dan bukti tes](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+
 ## Poin 11 · Timbang sisa di Outbound Cepat, 30 November 2026
 
 - **Sebagian** menampilkan timbang sisa di tab yang sama. Saat hasil timbang disimpan, stok keluar tercatat sekali dan cage sisa masuk Peletakan. Konfirmasi muat tetap tersedia setelah cage diletakkan kembali.

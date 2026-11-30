@@ -1,0 +1,534 @@
+{
+  "status": "LULUS",
+  "fase": "pascarilis",
+  "browser": "Google Chrome 153.0.8010.36",
+  "data": "SQLite QA terisolasi",
+  "cetak": "Chrome mendeteksi panggilan print dari iframe. Dialog dan printer fisik disimulasikan; QR dibaca dari raster PDF yang dihasilkan aplikasi.",
+  "tanggal": "2026-11-30T07:50:22.027Z",
+  "sebelum": {
+    "cage": {
+      "P00259": {
+        "penerimaan": "R00000001",
+        "sku": "KRP-QA",
+        "lot": "LOT-PESISIR",
+        "lokasi": "5-C01",
+        "level": 1,
+        "awal_dus": 3,
+        "dus": 3,
+        "kg": 30,
+        "status": "STORED",
+        "antrean_peletakan": false
+      },
+      "P00255": {
+        "penerimaan": "R00000002",
+        "sku": "UDG-031",
+        "lot": "LOT-3011",
+        "lokasi": "5-A01",
+        "level": 1,
+        "awal_dus": 40,
+        "dus": 32,
+        "kg": 320,
+        "status": "PARTIAL",
+        "antrean_peletakan": false
+      },
+      "P00257": {
+        "penerimaan": "R00000003",
+        "sku": "UDG-031",
+        "lot": "LOT-RETA-1",
+        "lokasi": "5-B01",
+        "level": 1,
+        "awal_dus": 6,
+        "dus": 6,
+        "kg": 60,
+        "status": "STORED",
+        "antrean_peletakan": false
+      },
+      "P00258": {
+        "penerimaan": "R00000004",
+        "sku": "UDG-031",
+        "lot": "LOT-RETA-2",
+        "lokasi": "5-B01",
+        "level": 2,
+        "awal_dus": 8,
+        "dus": 8,
+        "kg": 80,
+        "status": "STORED",
+        "antrean_peletakan": false
+      },
+      "P00256": {
+        "penerimaan": "R00000005",
+        "sku": "CMI-KG",
+        "lot": "LOT-3012",
+        "lokasi": "5-B01",
+        "level": 3,
+        "awal_dus": null,
+        "dus": null,
+        "kg": 87.5,
+        "status": "STORED",
+        "antrean_peletakan": false
+      }
+    },
+    "petak": {
+      "5-A01": {
+        "id": 1,
+        "jumlah": 1,
+        "cage": [
+          "P00255"
+        ]
+      },
+      "5-B01": {
+        "id": 2,
+        "jumlah": 3,
+        "cage": [
+          "P00257",
+          "P00258",
+          "P00256"
+        ]
+      },
+      "5-C01": {
+        "id": 3,
+        "jumlah": 1,
+        "cage": [
+          "P00259"
+        ]
+      }
+    },
+    "order": [],
+    "jumlah_baris_order": 0,
+    "pick": [],
+    "mutasi_keluar": [
+      {
+        "id": 3,
+        "cage": "P00255",
+        "dus": 8,
+        "kg": 80,
+        "ref": null
+      }
+    ]
+  },
+  "skenario": [
+    {
+      "jenis": "Beberapa cage untuk satu truk",
+      "nomor": "OUT-261130-0001",
+      "plat": "B 3012 QA",
+      "customer": "PT Laut Segar QA",
+      "cage": [
+        {
+          "cage": "P00255",
+          "order": "OUT-261130-0001",
+          "stock_keluar": {
+            "dus": 32,
+            "kg": 320
+          },
+          "status_order": "proses",
+          "permintaan_ui_setelah_klik_ganda": 1,
+          "ulang_http": 200,
+          "panggilan_print_saat_simpan": 0,
+          "petak": {
+            "id": 1,
+            "jumlah": 0,
+            "cage": []
+          }
+        },
+        {
+          "cage": "P00256",
+          "order": "OUT-261130-0001",
+          "stock_keluar": {
+            "dus": null,
+            "kg": 87.5
+          },
+          "status_order": "proses",
+          "permintaan_ui_setelah_klik_ganda": 1,
+          "ulang_http": 200,
+          "panggilan_print_saat_simpan": 0,
+          "petak": {
+            "id": 2,
+            "jumlah": 2,
+            "cage": [
+              "P00257",
+              "P00258"
+            ]
+          }
+        },
+        {
+          "cage": "P00258",
+          "order": "OUT-261130-0001",
+          "stock_keluar": {
+            "dus": 8,
+            "kg": 80
+          },
+          "status_order": "proses",
+          "permintaan_ui_setelah_klik_ganda": 1,
+          "ulang_http": 200,
+          "panggilan_print_saat_simpan": 0,
+          "petak": {
+            "id": 2,
+            "jumlah": 1,
+            "cage": [
+              "P00257"
+            ]
+          }
+        }
+      ],
+      "sj_sebelum_selesai_http": 409,
+      "setelah_refresh": {
+        "order": "OUT-261130-0001",
+        "plat": "B 3012 QA",
+        "data_pengiriman_utuh": true
+      },
+      "customer_berbeda": {
+        "scan": "P00259",
+        "pesan": "Customer cage berbeda dari customer order ini. Scan cage lain.",
+        "stok_tetap": true
+      },
+      "scan_ulang": {
+        "cage": "P00255",
+        "pesan": "Cage P00255 sudah dimuat di order OUT-261130-0001.",
+        "stok_tetap": true
+      },
+      "peta": [
+        {
+          "kode": "5-A01",
+          "jumlah": 0,
+          "status": "Kosong",
+          "cage": []
+        },
+        {
+          "kode": "5-B01",
+          "jumlah": 2,
+          "status": "Terisi",
+          "cage": [
+            "P00257",
+            "P00258"
+          ]
+        },
+        {
+          "kode": "5-B01",
+          "jumlah": 1,
+          "status": "Terisi",
+          "cage": [
+            "P00257"
+          ]
+        }
+      ],
+      "lebar_hp": 390,
+      "batalkan_penambahan_stok_tetap": true,
+      "per_truk": [
+        "P00255",
+        "P00256",
+        "P00258"
+      ],
+      "status": "selesai",
+      "klik_ganda_tutup": 2,
+      "permintaan_ui_tutup": 1,
+      "retry_tutup_http": 200,
+      "permintaan_cetak_saat_selesai": 1,
+      "permintaan_cetak_ulang": 1,
+      "mutasi_tambahan_saat_tutup_dan_cetak_ulang": 0,
+      "cetak": {
+        "nomor_sj": "SJ-OUT-261130-0001",
+        "isi_qr": "OUT-261130-0001",
+        "metode_qr": "Raster halaman pertama PDF melalui pdftoppm dan ZXing QRCodeReader",
+        "cage": [
+          "P00255",
+          "P00256",
+          "P00258"
+        ],
+        "berat_total_kg": 487.5
+      },
+      "cetak_ulang": {
+        "nomor_sj": "SJ-OUT-261130-0001",
+        "isi_qr": "OUT-261130-0001",
+        "metode_qr": "Raster halaman pertama PDF melalui pdftoppm dan ZXing QRCodeReader",
+        "cage": [
+          "P00255",
+          "P00256",
+          "P00258"
+        ],
+        "berat_total_kg": 487.5
+      }
+    },
+    {
+      "jenis": "Satu cage untuk satu truk",
+      "nomor": "OUT-261130-0002",
+      "cage": [
+        {
+          "cage": "P00257",
+          "order": "OUT-261130-0002",
+          "stock_keluar": {
+            "dus": 6,
+            "kg": 60
+          },
+          "status_order": "proses",
+          "permintaan_ui_setelah_klik_ganda": 1,
+          "ulang_http": 200,
+          "panggilan_print_saat_simpan": 0,
+          "petak": {
+            "id": 2,
+            "jumlah": 0,
+            "cage": []
+          }
+        }
+      ],
+      "per_truk": [
+        "P00257"
+      ],
+      "peta": {
+        "kode": "5-B01",
+        "jumlah": 0,
+        "status": "Kosong",
+        "cage": []
+      },
+      "status": "selesai",
+      "klik_ganda_tutup": 2,
+      "permintaan_ui_tutup": 1,
+      "retry_tutup_http": 200,
+      "permintaan_cetak_saat_selesai": 1,
+      "permintaan_cetak_ulang": 1,
+      "mutasi_tambahan_saat_tutup_dan_cetak_ulang": 0,
+      "cetak": {
+        "nomor_sj": "SJ-OUT-261130-0002",
+        "isi_qr": "OUT-261130-0002",
+        "metode_qr": "Raster halaman pertama PDF melalui pdftoppm dan ZXing QRCodeReader",
+        "cage": [
+          "P00257"
+        ],
+        "berat_total_kg": 60
+      },
+      "cetak_ulang": {
+        "nomor_sj": "SJ-OUT-261130-0002",
+        "isi_qr": "OUT-261130-0002",
+        "metode_qr": "Raster halaman pertama PDF melalui pdftoppm dan ZXing QRCodeReader",
+        "cage": [
+          "P00257"
+        ],
+        "berat_total_kg": 60
+      }
+    }
+  ],
+  "akhir": {
+    "cage": {
+      "P00259": {
+        "penerimaan": "R00000001",
+        "sku": "KRP-QA",
+        "lot": "LOT-PESISIR",
+        "lokasi": "5-C01",
+        "level": 1,
+        "awal_dus": 3,
+        "dus": 3,
+        "kg": 30,
+        "status": "STORED",
+        "antrean_peletakan": false
+      },
+      "P00255": {
+        "penerimaan": "R00000002",
+        "sku": "UDG-031",
+        "lot": "LOT-3011",
+        "lokasi": null,
+        "level": 1,
+        "awal_dus": 40,
+        "dus": 0,
+        "kg": 0,
+        "status": "OUT",
+        "antrean_peletakan": false
+      },
+      "P00257": {
+        "penerimaan": "R00000003",
+        "sku": "UDG-031",
+        "lot": "LOT-RETA-1",
+        "lokasi": null,
+        "level": 1,
+        "awal_dus": 6,
+        "dus": 0,
+        "kg": 0,
+        "status": "OUT",
+        "antrean_peletakan": false
+      },
+      "P00258": {
+        "penerimaan": "R00000004",
+        "sku": "UDG-031",
+        "lot": "LOT-RETA-2",
+        "lokasi": null,
+        "level": 2,
+        "awal_dus": 8,
+        "dus": 0,
+        "kg": 0,
+        "status": "OUT",
+        "antrean_peletakan": false
+      },
+      "P00256": {
+        "penerimaan": "R00000005",
+        "sku": "CMI-KG",
+        "lot": "LOT-3012",
+        "lokasi": null,
+        "level": 3,
+        "awal_dus": null,
+        "dus": null,
+        "kg": 0,
+        "status": "OUT",
+        "antrean_peletakan": false
+      }
+    },
+    "petak": {
+      "5-A01": {
+        "id": 1,
+        "jumlah": 0,
+        "cage": []
+      },
+      "5-B01": {
+        "id": 2,
+        "jumlah": 0,
+        "cage": []
+      },
+      "5-C01": {
+        "id": 3,
+        "jumlah": 1,
+        "cage": [
+          "P00259"
+        ]
+      }
+    },
+    "order": [
+      {
+        "id": 1,
+        "no": "OUT-261130-0001",
+        "plat": "B 3012 QA",
+        "tujuan": "Bekasi",
+        "status": "selesai",
+        "customer": "PT Laut Segar QA",
+        "po": "PO-3012-1",
+        "plugin": 0.5,
+        "lembur": 1,
+        "sj_url": "/cold-storage/outbound-orders/1/delivery-note"
+      },
+      {
+        "id": 2,
+        "no": "OUT-261130-0002",
+        "plat": "B 4012 QA",
+        "tujuan": "Bandung",
+        "status": "selesai",
+        "customer": "PT Laut Segar QA",
+        "po": "PO-3012-2",
+        "plugin": 0.5,
+        "lembur": 1,
+        "sj_url": "/cold-storage/outbound-orders/2/delivery-note"
+      }
+    ],
+    "jumlah_baris_order": 4,
+    "pick": [
+      {
+        "cage": "P00255",
+        "order": "OUT-261130-0001",
+        "dus": 32,
+        "kg": 320,
+        "lokasi_asal": "5-A01",
+        "level_asal": 1,
+        "keluar": true,
+        "muat": true
+      },
+      {
+        "cage": "P00256",
+        "order": "OUT-261130-0001",
+        "dus": null,
+        "kg": 87.5,
+        "lokasi_asal": "5-B01",
+        "level_asal": 3,
+        "keluar": true,
+        "muat": true
+      },
+      {
+        "cage": "P00258",
+        "order": "OUT-261130-0001",
+        "dus": 8,
+        "kg": 80,
+        "lokasi_asal": "5-B01",
+        "level_asal": 2,
+        "keluar": true,
+        "muat": true
+      },
+      {
+        "cage": "P00257",
+        "order": "OUT-261130-0002",
+        "dus": 6,
+        "kg": 60,
+        "lokasi_asal": "5-B01",
+        "level_asal": 1,
+        "keluar": true,
+        "muat": true
+      }
+    ],
+    "mutasi_keluar": [
+      {
+        "id": 3,
+        "cage": "P00255",
+        "dus": 8,
+        "kg": 80,
+        "ref": null
+      },
+      {
+        "id": 7,
+        "cage": "P00255",
+        "dus": 32,
+        "kg": 320,
+        "ref": "OUT-261130-0001"
+      },
+      {
+        "id": 8,
+        "cage": "P00256",
+        "dus": null,
+        "kg": 87.5,
+        "ref": "OUT-261130-0001"
+      },
+      {
+        "id": 9,
+        "cage": "P00258",
+        "dus": 8,
+        "kg": 80,
+        "ref": "OUT-261130-0001"
+      },
+      {
+        "id": 10,
+        "cage": "P00257",
+        "dus": 6,
+        "kg": 60,
+        "ref": "OUT-261130-0002"
+      }
+    ]
+  },
+  "scan": [
+    "P00255",
+    "P00259",
+    "P00255",
+    "P00256",
+    "P00258",
+    "P00257"
+  ],
+  "panggilan_print": [
+    "/cold-storage/outbound-orders/1/delivery-note?preview=1",
+    "/cold-storage/outbound-orders/1/delivery-note?preview=1",
+    "/cold-storage/outbound-orders/2/delivery-note?preview=1",
+    "/cold-storage/outbound-orders/2/delivery-note?preview=1"
+  ],
+  "error_javascript": [],
+  "error_http": [],
+  "tangkapan_layar": [
+    "01-cage-pertama.png",
+    "02-petak-cage-terakhir.png",
+    "03-customer-berbeda.png",
+    "04-tiga-cage-satu-order.png",
+    "04b-tiga-cage-lebar-hp.png",
+    "05-order-selesai.png"
+  ],
+  "berkas_cetak": [
+    "sj-tiga-cage.pdf",
+    "sj-tiga-cage.png",
+    "cetak-ulang-tiga-cage.pdf",
+    "cetak-ulang-tiga-cage.png",
+    "sj-satu-cage.pdf",
+    "sj-satu-cage.png",
+    "cetak-ulang-satu-cage.pdf",
+    "cetak-ulang-satu-cage.png"
+  ],
+  "sha": "963fdb114c16bd9013ae95142afd6f22a1fddd56",
+  "sha256_manifest": "2c8c34ebbb4f633d4f5638dad02180131d6fbfec6d5b0a828076cddad55c4ed2"
+}
