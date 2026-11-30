@@ -76,8 +76,8 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
             flush();
             burst = {target, before: target.value ?? '', text: '', at: stamp, buffered: false};
         }
-        // Letters cannot be a manual decimal weight. Keep slower prefixed scanners safe too.
-        burst.scanner ||= target.type === 'number' && /[A-Za-z]/.test(event.key);
+        // A letter cannot belong to a quantity. Keep the entire prefixed barcode across timing gaps.
+        burst.scanner ||= (target.type === 'number' || quantityField) && /[A-Za-z]/.test(event.key);
         if (burst.scanner) event.preventDefault();
         burst.text += event.key; burst.at = stamp;
         stop(); timer = setTimeout(flush, burst.scanner ? 1000 : delay);
