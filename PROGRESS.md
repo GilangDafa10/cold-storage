@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 3 · Persiapan cage berikutnya di Inbound, 30 November 2026
+
+- Klik **Lanjut** menyiapkan barcode dan berat baru serta menghitung ulang lokasi. Di Chrome QA, tujuan berubah dari 5-A01 ke 5-B01, tare manual menunggu input, dan tare otomatis baru terisi 42 kg setelah cage baru dipindai. Tiga penyimpanan menghasilkan tiga mutasi masuk. [Daftar revisi dan screenshot](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+
 ## Poin 2 · Data barang saat memilih Lanjut di Inbound, 30 November 2026
 
 - **Lanjut** membawa tujuh nilai dari cage terakhir ke draf berikutnya, termasuk lot dan kondisi stok yang ditetapkan saat simpan. Di Chrome QA, dua cage tersimpan dengan 12 dan 8 dus dalam satu order. Draf berikutnya berisi 8 dus. Seluruh 38 tes InboundWork lulus (461 asersi). Bukti pascarilis untuk versi `2bfb62b` tersedia di [baris poin 2](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md) beserta dua tangkapan layar dan hasil uji Chrome.

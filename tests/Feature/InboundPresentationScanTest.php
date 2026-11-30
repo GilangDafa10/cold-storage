@@ -10,11 +10,13 @@ use App\Models\Customer;
 use App\Models\Location;
 use App\Models\PalletType;
 use App\Models\Product;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\InboundIntakeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboundPresentationScanTest extends TestCase
@@ -133,6 +135,55 @@ class InboundPresentationScanTest extends TestCase
         $this->page()->call('scanCage', $this->first->kode)->call('save')->assertHasFormErrors(['gross_kg'])
             ->call('scanCage', $this->second->kode)->assertSet('data.cage_asset_kode', $this->first->kode);
         $this->assertDatabaseCount('cages', 0);
+    }
+
+    public static function tareModes(): array
+    {
+        return ['manual' => [false, null], 'otomatis' => [true, 24]];
+    }
+
+    #[DataProvider('tareModes')]
+    public function test_continue_uses_current_destination_and_next_asset_tare(bool $automatic, ?int $expectedTare): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        Setting::current()->update(['auto_fill_tare' => $automatic]);
+        $this->second->update(['individual_tare_kg' => 24]);
+        $this->actingAs($this->admin);
+        $page = $this->page()->fillForm(array_replace($this->data(), ['lot_no' => 'LOT-BERIKUT', 'jumlah_dus' => 4, 'stock_status' => 'Hold']))
+            ->call('save')->assertHasNoFormErrors()->assertSet('data.planned_location_id', $this->location->id);
+        $savedId = $page->get('lastCageId');
+        $alternative = Location::create(['kode' => '1-01-02', 'chamber' => '1', 'baris' => '01', 'kolom' => 2, 'kapasitas' => 3]);
+        $this->location->update(['status' => 'blocked']);
+
+        $page->call('scanCage', $this->second->kode)->set('data.tare_kg', 77)->set('data.gross_kg', 133)
+            ->call('continueSameGoods', $savedId + 1)->assertReturned(false)->assertSet('data.gross_kg', 133)
+            ->call('continueSameGoods', $savedId)->assertReturned(true)->assertSet('acceptedCageCode', null)
+            ->assertSet('data.cage_asset_kode', null)->assertSet('data.gross_kg', null)->assertSet('data.tare_kg', null)
+            ->assertSet('data.customer_id', $this->customer->id)->assertSet('data.product_id', $this->product->id)
+            ->assertSet('data.lot_no', 'LOT-BERIKUT')->assertSet('data.jumlah_dus', 4)->assertSet('data.stock_status', 'Hold')
+            ->assertSet('suggestedLocationId', $alternative->id)->assertSet('data.planned_location_id', $alternative->id)
+            ->assertDispatched('inbound-scan-reset')->assertNotDispatched('inbound-label-requested');
+        Livewire::test(InboundWork::class)->assertSet('data.planned_location_id', $alternative->id)
+            ->assertSet('data.tare_kg', null)->assertSet('data.lot_no', 'LOT-BERIKUT');
+        $page->call('scanCage', $this->second->barcode)->assertSet('data.tare_kg', $expectedTare)
+            ->call('continueSameGoods', $savedId)->assertSet('acceptedCageCode', $this->second->barcode)
+            ->set('data.gross_kg', 124);
+        if (! $automatic) {
+            $page->call('save')->assertHasFormErrors(['tare_kg'])->set('data.tare_kg', 24);
+        }
+        $page->call('save')->assertHasNoFormErrors();
+        $this->assertDatabaseHas('cages', ['cage_asset_id' => $this->second->id, 'tare_kg' => 24, 'net_kg' => 100]);
+        $this->assertDatabaseCount('stock_movements', 2);
+    }
+
+    public function test_continue_clears_a_destination_when_all_locations_are_unavailable(): void
+    {
+        $page = $this->page()->fillForm($this->data())->call('save')->assertHasNoFormErrors();
+        $this->location->update(['status' => 'blocked']);
+        $page->call('continueSameGoods', $page->get('lastCageId'))->assertReturned(true)
+            ->assertSet('data.planned_location_id', null)->assertSet('suggestedLocationId', null)
+            ->assertSet('destinationRoom', null);
+        $this->assertDatabaseCount('cages', 1);
     }
 
     public function test_explicit_clear_and_new_receipt_release_unsaved_cage_guard(): void

@@ -68,13 +68,17 @@ class InboundWork extends HTMLElement {
     }
     async chooseNextCage(button) {
         const dialog = button.closest('[data-next-cage-dialog]');
-        if (!dialog?.open) return;
+        if (!dialog?.open || dialog.inert) return;
         if (button.dataset.nextChoice === 'same') {
             const wire = window.Livewire.find(this.dataset.componentId);
-            await wire.continueSameGoods(this.promptCageId);
+            const prepared = await wire.continueSameGoods(this.promptCageId);
             if (!this.active || !dialog.open) return;
             dialog.close();
-            this.focusCage();
+            if (prepared) {
+                const field = this.scanField() ?? this.querySelector('input[id$=".gross_kg"]');
+                field?.closest('.wms-intake-foldable')?.dispatchEvent(new CustomEvent('expand'));
+                requestAnimationFrame(() => field?.focus());
+            }
             return;
         }
         dialog.close();

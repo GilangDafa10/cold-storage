@@ -210,12 +210,16 @@ class UntaggedPalletIntakeTest extends TestCase
 
     public function test_inbound_preview_does_not_reserve_a_number_and_save_keeps_mode_for_next_pallet(): void
     {
+        Setting::current()->update(['auto_fill_tare' => true]);
         $page = Livewire::test(InboundWork::class)->fillForm($this->data())
             ->assertSee('Nomor dibuat saat simpan')->assertSee('2 label per palet');
         $this->assertDatabaseCount('cage_assets', 0);
         $this->assertSame(0, (int) DB::table('asset_number_sequences')->where('prefix', 'P')->value('last_number'));
         $page->call('save')->assertHasNoFormErrors()->assertDispatched('inbound-label-requested')
             ->assertSet('data.untagged_pallet', true)->assertSet('data.untagged_pallet_type_id', $this->pallet->id);
+        $page->assertSet('data.tare_kg', 20)->call('continueSameGoods', $page->get('lastCageId'))->assertReturned(true)
+            ->assertSet('data.untagged_pallet', true)->assertSet('data.untagged_pallet_type_id', $this->pallet->id)
+            ->assertSet('data.untagged_owner', 'customer')->assertSet('data.tare_kg', null)->assertSet('data.gross_kg', null);
         $this->assertSame('P00001', Cage::sole()->cage_id);
         $page->fillForm(['gross_kg' => 120, 'tare_kg' => 20, 'jumlah_dus' => 10, 'lot_no' => 'PAL-LOT-2', 'planned_location_id' => $this->location->id])
             ->call('save')->assertHasNoFormErrors();

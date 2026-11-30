@@ -108,6 +108,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     public ?int $lastCageId = null;
 
     #[Locked]
+    public ?int $preparedNextAfterId = null;
+
+    #[Locked]
     public string $intakeToken = '';
 
     #[Locked]
@@ -913,15 +916,19 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         return $this->lastCageId ? Cage::with('cageAsset')->find($this->lastCageId) : null;
     }
 
-    public function continueSameGoods(int $savedCageId): void
+    public function continueSameGoods(int $savedCageId): bool
     {
         if ($this->correctionCageId !== null || $savedCageId !== $this->lastCageId) {
-            return;
+            return false;
         }
 
         $cage = $this->lastCage;
         if (! $cage || $cage->inbound_id !== $this->orderId) {
-            return;
+            return false;
+        }
+        // Repeating the same choice must not erase the next cage's scan or weight.
+        if ($this->preparedNextAfterId === $savedCageId) {
+            return true;
         }
 
         $this->data = array_replace($this->data, [
@@ -933,7 +940,13 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'stock_status' => $cage->stock_status,
             'pricing_type_id' => $cage->pricing_type_id,
         ]);
-        $this->updatedData();
+        $this->resetCageScan();
+        $this->data['gross_kg'] = null;
+        $this->resetValidation(['data.cage_asset_kode', 'data.gross_kg', 'data.tare_kg', 'data.tare_alasan']);
+        $this->suggestDestination();
+        $this->preparedNextAfterId = $savedCageId;
+
+        return true;
     }
 
     public function save(): void
