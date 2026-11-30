@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 2 · Data barang saat memilih Lanjut di Inbound, 30 November 2026
+
+- **Lanjut** membawa tujuh nilai dari cage terakhir ke draf berikutnya, termasuk lot dan kondisi stok yang ditetapkan saat simpan. Di Chrome QA, dua cage tersimpan dengan 12 dan 8 dus dalam satu order. Draf berikutnya berisi 8 dus. Seluruh 38 tes InboundWork lulus (461 asersi).
+
 ## Poin 1 · Popup Ringkasan lot di Inbound, 30 November 2026
 
 - Setelah Simpan & Cetak, Admin melihat ringkasan cage dan bisa memilih Lanjut, Barang lain, atau tutup. Chrome pada 1440 dan 320 px memverifikasi tiga penerimaan, validasi gagal, dan cetak ulang dengan data QA dan simulasi dialog cetak. Seluruh 58 tes PHP terkait (666 asersi) lulus. [Daftar revisi dan screenshot](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)

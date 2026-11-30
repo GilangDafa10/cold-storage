@@ -62,16 +62,23 @@ class InboundWork extends HTMLElement {
         for (const field of dialog.querySelectorAll('[data-next-cage]')) {
             field.textContent = summary[field.dataset.nextCage];
         }
+        this.promptCageId = Number(lastLabel.dataset.cageId);
         this.lastPromptUrl = url;
         if (!dialog.open) dialog.showModal();
     }
-    chooseNextCage(button) {
+    async chooseNextCage(button) {
         const dialog = button.closest('[data-next-cage-dialog]');
         if (!dialog?.open) return;
-        dialog.close();
         if (button.dataset.nextChoice === 'same') {
+            const wire = window.Livewire.find(this.dataset.componentId);
+            await wire.continueSameGoods(this.promptCageId);
+            if (!this.active || !dialog.open) return;
+            dialog.close();
             this.focusCage();
-        } else if (button.dataset.nextChoice === 'other') {
+            return;
+        }
+        dialog.close();
+        if (button.dataset.nextChoice === 'other') {
             const sku = this.querySelector('[id="data.product_id"]');
             sku?.closest('.wms-intake-foldable')?.dispatchEvent(new CustomEvent('expand'));
             requestAnimationFrame(() => {

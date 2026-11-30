@@ -31,7 +31,7 @@
             <section class="wms-inbound-last" aria-label="Penerimaan terakhir">
                 <div><strong>{{ $this->lastCage->cage_id }} tersimpan</strong><p>Penerimaan {{ $this->lastCage->receipt_number }} · Tujuan {{ $this->lastCage->planned_location_code }} · Menunggu peletakan</p></div>
                 <div class="wms-inbound-last-actions">
-                    <button type="button" class="fi-btn fi-color-primary" data-reprint-url="{{ route('inbound-cages.label', $this->lastCage) }}">Cetak ulang label</button>
+                    <button type="button" class="fi-btn fi-color-primary" data-cage-id="{{ $lastCageId }}" data-reprint-url="{{ route('inbound-cages.label', $this->lastCage) }}">Cetak ulang label</button>
                     <a href="{{ route('inbound-cages.label', ['cage' => $this->lastCage, 'download' => 1]) }}" target="_blank">Unduh label</a>
                     <a href="{{ route('inbound-orders.receipt', $this->lastCage->inbound_id) }}" target="_blank">Tanda Terima</a>
                 </div>
@@ -45,7 +45,7 @@
             @include('filament.inbound.label-preview')
         </form>
         <div wire:ignore data-label-frame></div>
-        <dialog wire:ignore data-next-cage-dialog class="wms-next-cage"
+        <dialog wire:ignore wire:loading.attr="inert" wire:target="continueSameGoods" data-next-cage-dialog class="wms-next-cage"
             aria-labelledby="next-cage-heading-{{ $this->getId() }}">
             <div class="wms-next-cage-layout">
                 <div class="wms-next-cage-summary">

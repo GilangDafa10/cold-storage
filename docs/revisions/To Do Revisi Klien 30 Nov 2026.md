@@ -8,9 +8,9 @@ Kak Ryan menyampaikan dua permintaan dari Kent. Di Inbound, Admin perlu bisa men
 
 ## Progres revisi
 
-`██░░░░░░░░░░░░░░░░░░░░░░░░░░░░` **7,7% selesai (1 dari 13 poin)**
+`█████░░░░░░░░░░░░░░░░░░░░░░░░░` **15,4% selesai (2 dari 13 poin)**
 
-4 poin Inbound terbuka · 8 poin Outbound Cepat terbuka
+3 poin Inbound terbuka · 8 poin Outbound Cepat terbuka
 
 ## Arti status
 
@@ -25,7 +25,7 @@ Kak Ryan menyampaikan dua permintaan dari Kent. Di Inbound, Admin perlu bisa men
 | No. | Temuan | Target revisi | Status | Hasil uji |
 | ---: | --- | --- | --- | ---: |
 | 1 | **Inbound · Pilihan setelah cetak.** Admin menerima beberapa cage dari satu truk. | Setelah **Simpan & Cetak** berhasil, tampilkan pertanyaan **“Cage berikutnya barang sama?”** dengan pilihan **Lanjut** dan **Barang lain**. | ✅ | Chrome memverifikasi data cage, SKU, lot, dan jumlah dari tiga penerimaan di QA. Lanjut, Barang lain, dan tutup berfungsi. Validasi gagal dan cetak ulang tidak membuka popup. [Desktop](../../reports/2026-11-30-poin-1-popup-inbound/desktop.png) · [Ponsel](../../reports/2026-11-30-poin-1-popup-inbound/ponsel.png) |
-| 2 | **Inbound · Data barang yang sama.** | Saat Admin memilih **Lanjut**, pertahankan customer, SKU, lot, kedaluwarsa, jumlah dus, kondisi stok, dan jenis tarif. Jumlah dus tetap bisa diubah untuk cage berikutnya. | 🟡 | Belum diuji. |
+| 2 | **Inbound · Data barang yang sama.** | Saat Admin memilih **Lanjut**, pertahankan customer, SKU, lot, kedaluwarsa, jumlah dus, kondisi stok, dan jenis tarif. Jumlah dus tetap bisa diubah untuk cage berikutnya. | ✅ | Chrome QA memverifikasi ketujuh isian, termasuk kondisi Hold dan tarif pilihan Admin. Cage pertama tersimpan 12 dus, cage kedua 8 dus, dan draf berikutnya berisi 8 dus. |
 | 3 | **Inbound · Persiapan cage berikutnya.** | Kosongkan hanya barcode cage, berat kotor, dan tare. Arahkan kursor ke **Barcode cage** dan hitung ulang lokasi tujuan untuk cage berikutnya. | 🟡 | Belum diuji. |
 | 4 | **Inbound · Timbang dan cetak per cage.** Tagihan dan timbang sisa membutuhkan berat asli setiap cage. | Admin bisa memindai barcode cage berikutnya, mengetik berat hasil timbang, lalu menekan **Enter** untuk menyimpan cage dan langsung mencetak labelnya. | 🟡 | Belum diuji. |
 | 5 | **Inbound · Ganti barang pada truk yang sama.** | Saat Admin memilih **Barang lain**, pertahankan data truk dan kosongkan SKU beserta detail barang agar Admin bisa menerima barang berikutnya. | 🟡 | Belum diuji. |

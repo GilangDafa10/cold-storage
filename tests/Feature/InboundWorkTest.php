@@ -464,6 +464,52 @@ class InboundWorkTest extends TestCase
         $this->assertSame(0, $this->destination->occupyingCages()->count());
     }
 
+    public function test_continue_same_goods_copies_saved_values_and_keeps_cartons_editable_per_cage(): void
+    {
+        $this->product->update(['uom' => 'dus']);
+        $defaultRate = PricingType::create(['nama' => 'Bulanan', 'unit' => 'Month', 'billing_basis' => 'period_based', 'qty_basis' => 'flat']);
+        $chosenRate = PricingType::create(['nama' => 'Harian', 'unit' => 'Day', 'billing_basis' => 'per_event_per_day', 'qty_basis' => 'net_kg']);
+        foreach ([$defaultRate, $chosenRate] as $type) {
+            RateCard::create(['customer_id' => $this->customer->id, 'pricing_type_id' => $type->id, 'tarif' => 1000]);
+        }
+        $this->customer->update(['default_pricing_type_id' => $defaultRate->id]);
+        $expiry = today()->subDay()->toDateString();
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data(extra: [
+            'lot_no' => null, 'customer_delivery_note_no' => 'SJ-12', 'expiry_date' => $expiry,
+            'stock_status' => 'Normal', 'jumlah_dus' => 12, 'pricing_type_id' => $chosenRate->id,
+        ]))->call('save')->assertHasNoFormErrors();
+        $firstId = $page->get('lastCageId');
+        $page->call('continueSameGoods', $firstId)
+            ->assertNotDispatched('inbound-label-requested')
+            ->assertSet('data.customer_id', $this->customer->id)->assertSet('data.product_id', $this->product->id)
+            ->assertSet('data.lot_no', 'SJ-12')->assertSet('data.expiry_date', $expiry)
+            ->assertSet('data.jumlah_dus', 12)->assertSet('data.stock_status', 'Hold')
+            ->assertSet('data.pricing_type_id', $chosenRate->id);
+        $this->assertDatabaseCount('cages', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+
+        $secondAsset = CageAsset::create(['kode' => 'W-0002', 'barcode' => 'W-0002', 'pallet_type_id' => $this->pallet->id]);
+        $page->call('scanCage', $secondAsset->barcode)
+            ->set('data.jumlah_dus', 8)->set('data.gross_kg', 220)->set('data.tare_kg', 20)
+            ->call('save')->assertHasNoFormErrors();
+        $secondId = $page->get('lastCageId');
+        $page->call('continueSameGoods', $secondId)->assertSet('data.jumlah_dus', 8)
+            ->assertNotDispatched('inbound-label-requested');
+        $this->assertDatabaseHas('cages', ['id' => $firstId, 'jumlah_dus_awal' => 12, 'net_kg' => 300]);
+        $this->assertDatabaseHas('cages', ['id' => $secondId, 'jumlah_dus_awal' => 8, 'net_kg' => 200]);
+        $this->assertDatabaseCount('inbound_orders', 1);
+        $this->assertDatabaseCount('cages', 2);
+        $this->assertDatabaseCount('stock_movements', 2);
+    }
+
+    public function test_continue_same_goods_keeps_optional_fields_empty_for_a_kg_sku(): void
+    {
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data())->call('save')->assertHasNoFormErrors();
+        $page->call('continueSameGoods', $page->get('lastCageId'))->assertSet('data.lot_no', 'LOT-WORK');
+        $this->assertNull($page->get('data.jumlah_dus'));
+        $this->assertNull($page->get('data.expiry_date'));
+    }
+
     public function test_quick_add_customer_preserves_draft_and_selects_created_customer(): void
     {
         $page = Livewire::test(InboundWork::class)->set('data.gross_kg', 320)

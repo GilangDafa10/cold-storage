@@ -913,6 +913,29 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         return $this->lastCageId ? Cage::with('cageAsset')->find($this->lastCageId) : null;
     }
 
+    public function continueSameGoods(int $savedCageId): void
+    {
+        if ($this->correctionCageId !== null || $savedCageId !== $this->lastCageId) {
+            return;
+        }
+
+        $cage = $this->lastCage;
+        if (! $cage || $cage->inbound_id !== $this->orderId) {
+            return;
+        }
+
+        $this->data = array_replace($this->data, [
+            'customer_id' => $cage->customer_id,
+            'product_id' => $cage->product_id,
+            'lot_no' => $cage->lot_no,
+            'expiry_date' => $cage->expiry_date?->toDateString(),
+            'jumlah_dus' => $cage->jumlah_dus_awal,
+            'stock_status' => $cage->stock_status,
+            'pricing_type_id' => $cage->pricing_type_id,
+        ]);
+        $this->updatedData();
+    }
+
     public function save(): void
     {
         abort_unless(static::canAccess(), 403);
