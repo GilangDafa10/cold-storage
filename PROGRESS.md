@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Persiapan feedback Ryan — 30 November 2026
+
+- Mencatat dua permintaan Kent dalam [daftar revisi 30 November](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md) dengan format tabel 24 November. Seluruh 13 poin masih terbuka, terdiri dari 5 poin Inbound dan 8 poin Outbound Cepat.
+- Menelusuri alur Inbound, Warehouse, Outbound, PDA, dan billing. Acuan awal untuk feedback berikutnya adalah [daftar revisi 24 November](docs/revisions/To%20Do%20Revisi%20Klien%2024%20Nov%202026.md), yang mencatat 15 dari 17 poin selesai. Dua poin tersisa menunggu pilihan printer dan uji cetak fisik.
+
 ## Poin 15 · Status dan lokasi di Detail Cage, 25 November 2026
 
 - P00255 di produksi kini tampil sebagai Menunggu timbang Admin di Area transit. Chrome memverifikasi tampilan cage utuh, sisa setelah timbang, dan lokasi setelah penempatan kembali. [Laporan dan screenshot](reports/2026-11-25-poin-15-detail-cage/laporan.md)
