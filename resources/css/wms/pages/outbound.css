@@ -455,3 +455,122 @@ body:has([data-testid="outbound-tabs"]) .wms-outbound-refresh-notice { display:f
 body:has([data-testid="outbound-tabs"]) .wms-outbound-refresh-notice[hidden] { display:none; }
 outbound-read-feedback[data-read-state="loading"] :is(.fi-ta-content,[data-outbound-task-list]),
 outbound-read-feedback[data-read-state="failed"] :is(.fi-ta-content,[data-outbound-task-list]) { opacity:.6; }
+
+/* Outbound Cepat shares one shipping form between the scale and truck views. */
+.wms-outbound-quick {
+    color: var(--wms-ink);
+}
+.wms-outbound-quick .quick-switch,
+.wms-outbound-quick .quick-card {
+    background: var(--wms-panel);
+    border: 1px solid var(--wms-line);
+    border-radius: var(--wms-radius-md);
+}
+.wms-outbound-quick .quick-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wms-space-1);
+    padding: var(--wms-space-1);
+}
+.wms-outbound-quick .quick-switch button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--wms-control-height);
+    gap: var(--wms-space-2);
+    border-radius: var(--wms-radius-sm);
+    color: var(--wms-text-soft);
+    font-weight: 600;
+}
+.wms-outbound-quick .quick-switch button[aria-pressed="true"] {
+    color: var(--wms-action-light-ink);
+    background: var(--wms-brand);
+}
+.wms-outbound-quick .quick-switch button:focus-visible {
+    outline: 2px solid var(--wms-brand);
+    outline-offset: 2px;
+}
+.wms-outbound-quick .quick-bench,
+.wms-outbound-quick .quick-shipping,
+.wms-outbound-quick .quick-hours,
+.wms-outbound-quick .quick-meta {
+    display: grid;
+    gap: var(--wms-space-3);
+    grid-template-columns: minmax(0, 1fr);
+}
+.wms-outbound-quick .quick-card {
+    min-width: 0;
+    padding: var(--wms-space-5);
+    overflow-wrap: anywhere;
+}
+.wms-outbound-quick h2 {
+    font-size: var(--wms-heading-sm);
+    font-weight: 600;
+}
+.wms-outbound-quick .quick-identity {
+    background: var(--wms-selected);
+}
+.wms-outbound-quick .quick-caption,
+.wms-outbound-quick .quick-pick {
+    display: flex;
+    align-items: center;
+    gap: var(--wms-space-2);
+}
+.wms-outbound-quick .quick-caption {
+    color: var(--wms-brand);
+    font-size: var(--wms-text-sm);
+}
+.wms-outbound-quick .quick-title {
+    margin-top: var(--wms-space-2);
+    font: 600 var(--wms-heading-md)/1.25 var(--wms-font-mono);
+}
+.wms-outbound-quick .quick-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-block: var(--wms-space-4);
+}
+.wms-outbound-quick dt,
+.wms-outbound-quick label span,
+.wms-outbound-quick .quick-note {
+    color: var(--wms-text-soft);
+}
+.wms-outbound-quick dt,
+.wms-outbound-quick label {
+    font-size: var(--wms-text-sm);
+}
+.wms-outbound-quick dd {
+    font-weight: 600;
+}
+.wms-outbound-quick .quick-balance {
+    border-top: 1px solid var(--wms-scrollbar);
+    padding-top: var(--wms-space-2);
+}
+.wms-outbound-quick .quick-balance dd {
+    color: var(--wms-brand-ink);
+    font-size: var(--wms-heading-md);
+}
+.wms-outbound-quick .quick-pick,
+.wms-outbound-quick .quick-shipping,
+.wms-outbound-quick .quick-hours {
+    margin-top: var(--wms-space-3);
+}
+.wms-outbound-quick .quick-note {
+    margin-block: var(--wms-space-3);
+    font-size: var(--wms-text-sm);
+}
+.wms-outbound-quick .quick-hours {
+    grid-template-columns: repeat(2, minmax(0, 8rem));
+}
+.wms-outbound-quick label {
+    display: block;
+    margin-bottom: var(--wms-space-1);
+    font-weight: 500;
+}
+@media (min-width: 640px) {
+    .wms-outbound-quick .quick-bench {
+        grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    }
+    .wms-outbound-quick .quick-shipping {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr);
+        align-items: end;
+    }
+}

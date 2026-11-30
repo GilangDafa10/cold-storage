@@ -11,6 +11,7 @@ use App\Filament\Pages\LaporanOkupansi;
 use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanPiutang;
 use App\Filament\Pages\MoveCage;
+use App\Filament\Pages\OutboundCepat;
 use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\PickList;
@@ -255,6 +256,7 @@ class SidebarStructureTest extends TestCase
             'Laporan Piutang' => [LaporanPiutang::class, 'Laporan', 'Laporan'],
             'Jatuh Tempo Periode' => [LaporanJatuhTempoPeriode::class, 'Invoicing', 'Invoice'],
             'Outbound Kerja' => [OutboundWork::class, 'Outbound', 'Outbound'],
+            'Outbound Cepat' => [OutboundCepat::class, 'Outbound', 'Outbound'],
             'Inbound Order & Penimbangan' => [ListInboundOrders::class, 'Inbound', 'Inbound'],
             'Konfirmasi Peletakan' => [ScanPutaway::class, 'Inbound', 'Inbound'],
             'Data Inbound' => [InboundData::class, 'Inbound', 'Inbound'],

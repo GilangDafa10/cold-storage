@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\OutboundCepat;
 use App\Filament\Resources\InboundOrderResource\Pages\CreateInboundOrder;
 use App\Filament\Resources\InboundOrderResource\Pages\EditInboundOrder;
 use App\Http\Middleware\EnsurePdaDevice;
@@ -74,7 +75,9 @@ class AdminPanelProvider extends PanelProvider
             ->globalSearchFieldSuffix(fn (): string => str_contains(request()->userAgent() ?? '', 'Macintosh') ? '⌘ K' : 'Ctrl K')
             ->renderHook(PanelsRenderHook::BODY_END, fn () => view('filament.partials.session-recovery'))
             ->renderHook(PanelsRenderHook::BODY_END, fn () => Blade::render('@auth @livewire(\'record-drawer\') @endauth'))
-            ->renderHook(PanelsRenderHook::BODY_END, fn () => ScanWeighing::canAccess() ? Blade::render("@livewire('scan-weighing')") : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => ! request()->routeIs(OutboundCepat::getRouteName()) && ScanWeighing::canAccess()
+                ? Blade::render("@livewire('scan-weighing')")
+                : '')
             ->path('cold-storage/admin')
             // UI redesign (2026-09-03): halaman login default Filament
             // (kartu putih terpusat) diganti custom split-screen sesuai

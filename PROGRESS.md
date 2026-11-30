@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 6 · Tab Outbound Cepat, 30 November 2026
+
+- **Outbound Cepat** berada di antara **Proses** dan **Daftar Transaksi**. Admin dapat berpindah antara **Meja timbang** dan **Per truk** sambil mengisi satu formulir pengiriman. Plat, tujuan, dan referensi customer langsung terlihat di ringkasan truk. Isian berlaku selama tab terbuka.
+- Chrome desktop dan emulasi HP memverifikasi kelima isian tetap utuh saat berganti tampilan. Pengujian akses dan navigasi memverifikasi Admin dan Supervisor dapat membuka tab, sementara menu Forklift Kamar tetap seperti sebelumnya.
+
 ## Poin 5 · Barang lain pada truk yang sama, 30 November 2026
 
 - **Barang lain** mempertahankan order dan data truk, mengosongkan detail barang, lalu membuka pencarian SKU. Di Chrome QA, Admin langsung mengetik **CUMI** dan memilih **CUMI-KG**. Fokus pindah ke barcode dan lokasi baru tampil sebagai 5-B01. Dua cage berbeda SKU tersimpan dalam satu order dengan dua mutasi masuk. [Daftar revisi dan tangkapan layar](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)

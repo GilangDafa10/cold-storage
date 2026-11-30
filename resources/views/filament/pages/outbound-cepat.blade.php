@@ -1,0 +1,84 @@
+<x-filament-panels::page>
+    <x-outbound-tabs active="quick" />
+
+    <div class="wms-outbound-quick grid min-w-0 gap-4"
+        x-data="{ view: 'scale', plate: '', destination: '', customerReference: '' }">
+        <div class="quick-switch" role="group" aria-label="Tampilan Outbound Cepat">
+            <button type="button" x-ref="scaleButton" aria-controls="quick-scale" aria-pressed="true"
+                x-bind:aria-pressed="view === 'scale'" x-on:click="view = 'scale'">
+                <x-heroicon-o-scale class="h-5 w-5" aria-hidden="true" /> Meja timbang
+            </button>
+            <button type="button" aria-controls="quick-truck" aria-pressed="false"
+                x-bind:aria-pressed="view === 'truck'" x-on:click="view = 'truck'">
+                <x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Per truk
+            </button>
+        </div>
+
+        <section id="quick-scale" class="quick-bench" x-show="view === 'scale'" aria-label="Meja timbang">
+            <div class="quick-card quick-identity">
+                <h2 class="quick-caption"><x-heroicon-o-cube class="h-5 w-5" aria-hidden="true" /> Cage di timbangan</h2>
+                <p class="quick-title">Belum ada cage</p>
+                <dl class="quick-meta">
+                    @foreach (['Customer', 'SKU', 'Lot', 'Lokasi asal'] as $label)
+                        <div><dt>{{ $label }}</dt><dd>—</dd></div>
+                    @endforeach
+                </dl>
+                <dl class="quick-balance"><dt>Saldo sebelum ambil</dt><dd>—</dd></dl>
+            </div>
+            <div class="quick-card">
+                <h2>Pengambilan</h2>
+                <div class="quick-pick" role="group" aria-label="Jenis pengambilan">
+                    <x-filament::button type="button" color="gray" disabled>Cage utuh</x-filament::button>
+                    <x-filament::button type="button" color="gray" disabled>Sebagian</x-filament::button>
+                </div>
+                <p class="quick-note">Pemindaian cage belum tersedia di tab ini.</p>
+            </div>
+        </section>
+
+        <section id="quick-truck" class="quick-bench" x-cloak x-show="view === 'truck'" aria-label="Per truk">
+            <div class="quick-card quick-identity">
+                <h2 class="quick-caption"><x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Truk aktif</h2>
+                <p class="quick-title" x-text="plate.trim() || 'Plat belum diisi'">Plat belum diisi</p>
+                <dl class="quick-meta">
+                    <div><dt>Tujuan</dt><dd x-text="destination.trim() || '—'">—</dd></div>
+                    <div><dt>PO / SJ customer</dt><dd x-text="customerReference.trim() || '—'">—</dd></div>
+                </dl>
+                <dl class="quick-balance"><dt>Sudah dimuat</dt><dd>0 cage</dd></dl>
+            </div>
+            <div class="quick-card">
+                <h2>Daftar cage</h2>
+                <p class="quick-note">Belum ada cage untuk pengiriman ini.</p>
+                <x-filament::button type="button" color="gray"
+                    x-on:click="view = 'scale'; $refs.scaleButton.focus()">
+                    Kembali ke meja timbang
+                </x-filament::button>
+            </div>
+        </section>
+
+        <section class="quick-card" aria-labelledby="quick-shipping">
+            <h2 id="quick-shipping" class="flex items-center gap-2">
+                <x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Data pengiriman
+            </h2>
+            <div class="quick-shipping">
+                @foreach (['plate' => 'Plat truk', 'destination' => 'Tujuan', 'customerReference' => 'PO / surat jalan customer'] as $field => $label)
+                    <div>
+                        <label for="quick-{{ $field }}">{{ $label }} @if ($field === 'customerReference')<span>(opsional)</span>@endif</label>
+                        <x-filament::input.wrapper>
+                            <x-filament::input id="quick-{{ $field }}" x-model="{{ $field }}" type="text" maxlength="255" autocomplete="off" />
+                        </x-filament::input.wrapper>
+                    </div>
+                @endforeach
+            </div>
+            <div class="quick-hours">
+                @foreach (['plugin_jam' => 'Plug-in', 'overtime_jam' => 'Lembur'] as $field => $label)
+                    <div>
+                        <label for="quick-{{ $field }}">{{ $label }}<span class="sr-only"> (jam)</span></label>
+                        <x-filament::input.wrapper suffix="jam">
+                            <x-filament::input id="quick-{{ $field }}" type="number" min="0" step="0.25" inputmode="decimal" value="0" />
+                        </x-filament::input.wrapper>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    </div>
+</x-filament-panels::page>

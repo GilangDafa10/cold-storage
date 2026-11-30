@@ -12,6 +12,7 @@ use App\Filament\Pages\LaporanOutbound;
 use App\Filament\Pages\LaporanPiutang;
 use App\Filament\Pages\LaporanStockByLocation;
 use App\Filament\Pages\LogAktivitas;
+use App\Filament\Pages\OutboundCepat;
 use App\Filament\Pages\Pengaturan;
 use App\Filament\Pages\PickList;
 use App\Filament\Resources\CageResource;
@@ -78,6 +79,7 @@ class ComprehensiveRoleAccessTest extends TestCase
             'InvoiceResource' => [InvoiceResource::class],
             'LocationResource' => [LocationResource::class],
             'OutboundOrderResource' => [OutboundOrderResource::class],
+            'OutboundCepat' => [OutboundCepat::class],
             'PalletTypeResource' => [PalletTypeResource::class],
             'ProductResource' => [ProductResource::class],
             'LaporanAgingStock' => [LaporanAgingStock::class],

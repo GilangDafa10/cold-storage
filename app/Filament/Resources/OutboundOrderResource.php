@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Pages\OutboundCepat;
 use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\PickList;
@@ -62,6 +63,7 @@ class OutboundOrderResource extends Resource
                     static::getRouteBaseName().'.*',
                     PickList::getRouteName(),
                     OutboundWork::getRouteName(),
+                    OutboundCepat::getRouteName(),
                     OutboundData::getRouteName(),
                 ))
                 ->badge(static::getNavigationBadge(), color: static::getNavigationBadgeColor())
