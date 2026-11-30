@@ -11,11 +11,11 @@ use Illuminate\Validation\ValidationException;
 /** Admin weighing is separate from loading. Each movement is recorded only once. */
 class AdminDockService
 {
-    public function weigh(Pick $context, int|float $cartons, float $grossRemaining, string $barcode, ?string $reason, User $user): Pick
+    public function weigh(Pick $context, int|float $cartons, float $grossRemaining, string $barcode, ?string $reason, User $user, ?float $kgFromCartons = null): Pick
     {
         abort_unless($user->is_active && $user->role->canAccessBackOffice(), 403);
 
-        return app(StockReservationService::class)->run($context->cage->customer_id, function () use ($context, $cartons, $grossRemaining, $barcode, $reason, $user) {
+        return app(StockReservationService::class)->run($context->cage->customer_id, function () use ($context, $cartons, $grossRemaining, $barcode, $reason, $user, $kgFromCartons) {
             $pick = Pick::with(['cage.cageAsset', 'outboundOrder'])->lockForUpdate()->findOrFail($context->id);
             $cage = Cage::lockForUpdate()->findOrFail($pick->cage_id);
             $this->assertUnclaimed($pick);
@@ -28,21 +28,30 @@ class AdminDockService
             }
             $weightOnly = $pick->isWeightOnly();
             $remaining = $weightOnly ? (float) $cage->net_kg : $cage->jumlah_dus_sisa;
-            if ($cartons <= 0 || $cartons > $pick->plannedQuantity() || $cartons >= $remaining || (! $weightOnly && floor($cartons) !== (float) $cartons)) {
+            // For a sale by kg from boxed stock, track the actual cartons separately (including loose goods).
+            if ($kgFromCartons !== null && ($weightOnly || ! in_array($cage->product?->outboundUnit(), ['kg', 'ton'], true)
+                || ! is_finite($kgFromCartons) || $kgFromCartons <= 0 || $kgFromCartons >= (float) $cage->net_kg
+                || abs($kgFromCartons - (float) $pick->net_kg_rencana) > .005)) {
+                $this->reject('Jumlah kg harus mengikuti rencana dan menyisakan barang pada cage.', 'amount');
+            }
+            $outsideBalance = $kgFromCartons !== null
+                ? $cartons < 0 || $cartons > $remaining
+                : $cartons <= 0 || $cartons >= $remaining;
+            if ($outsideBalance || $cartons > $pick->plannedQuantity() || (! $weightOnly && floor($cartons) !== (float) $cartons)) {
                 $this->reject('Jumlah diambil harus dalam rencana dan menyisakan dus pada cage.', 'cartons');
             }
             if (! is_finite($grossRemaining) || $grossRemaining <= (float) $cage->tare_kg || $grossRemaining >= (float) $cage->gross_kg) {
                 $this->reject('Berat kotor sisa harus lebih besar dari tare dan lebih kecil dari berat kotor cage sekarang.', 'gross_remaining');
             }
-            $expected = $weightOnly ? $cartons : (float) $cage->net_kg * $cartons / $cage->jumlah_dus_sisa;
+            $expected = $kgFromCartons ?? ($weightOnly ? $cartons : (float) $cage->net_kg * $cartons / $cage->jumlah_dus_sisa);
             $actual = (float) $cage->net_kg - ($grossRemaining - (float) $cage->tare_kg);
-            if ($weightOnly && abs($actual - $cartons) > .005) {
+            if (($weightOnly || $kgFromCartons !== null) && abs($actual - $expected) > .005) {
                 $this->reject('Jumlah kg diambil harus sama dengan selisih berat cage sebelum dan sesudah timbang.', 'cartons');
             }
             $expectedRemaining = (float) $cage->net_kg - $expected;
             $actualRemaining = $grossRemaining - (float) $cage->tare_kg;
             $tolerance = Setting::partialWeightTolerancePercent();
-            if (! $weightOnly && abs($actualRemaining - $expectedRemaining) > $expectedRemaining * $tolerance / 100 + .005
+            if (! $weightOnly && $kgFromCartons === null && abs($actualRemaining - $expectedRemaining) > $expectedRemaining * $tolerance / 100 + .005
                 && mb_strlen(trim($reason ?? '')) < 5) {
                 $this->reject('Berat sisa menyimpang lebih dari '.number_format($tolerance, 2, ',', '.').'% perkiraan proporsi dus sisa. Periksa timbangan, lalu isi alasan minimal 5 karakter jika hasil benar.', 'reason');
             }
@@ -63,7 +72,7 @@ class AdminDockService
             $transit = ['allow_transit' => (bool) ($pick->outboundOrder->zoned_workflow && $pick->room_prepared_at)];
             $result = $weightOnly
                 ? app(PartialPickService::class)->executeWeight($pick, $cartons, $user, $transit)
-                : app(PartialPickService::class)->execute($pick, (int) $cartons, $grossRemaining, $user, $transit);
+                : app(PartialPickService::class)->execute($pick, (int) $cartons, $grossRemaining, $user, $transit, kgFromCartons: $kgFromCartons);
             $result->update(['admin_weighed_at' => $result->picked_at, 'weight_variance_reason' => filled($reason) ? trim($reason) : null,
                 'source_location_code' => $sourceCode]);
             $cage->refresh()->update(['return_pending_at' => now(), 'in_transit_at' => null, 'planned_location_id' => $source,

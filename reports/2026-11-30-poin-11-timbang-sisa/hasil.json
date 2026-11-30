@@ -1,0 +1,51 @@
+{
+  "browser": "Chrome 153.0.8010.36",
+  "data": "SQLite QA terpisah",
+  "uji": [
+    {
+      "cage": "P00255",
+      "sku": "dus",
+      "ambil": "8",
+      "sisa_dus": 24,
+      "sisa_kg": 240,
+      "peletakan_sebelum_muat": true,
+      "mutasi_keluar_baru": 1,
+      "konfirmasi_muat": 1
+    },
+    {
+      "cage": "P00256",
+      "sku": "kg",
+      "ambil": "12,5",
+      "sisa_dus": null,
+      "sisa_kg": 75,
+      "peletakan_sebelum_muat": true,
+      "mutasi_keluar_baru": 1,
+      "konfirmasi_muat": 1
+    },
+    {
+      "cage": "P00257",
+      "sku": "ton",
+      "ambil": "250",
+      "sisa_dus": null,
+      "sisa_kg": 950,
+      "peletakan_sebelum_muat": true,
+      "mutasi_keluar_baru": 1,
+      "konfirmasi_muat": 1
+    }
+  ],
+  "validasi": [
+    "tare dan batas berat",
+    "selisih kg/ton",
+    "alasan selisih dus",
+    "scan lain saat menunggu muat",
+    "pulih melalui scan setelah reload",
+    "data pengiriman",
+    "saldo dan satu mutasi per pengambilan"
+  ],
+  "js_errors": [],
+  "http_errors": [],
+  "popup": [],
+  "fase": "candidate",
+  "sha": "candidate",
+  "sha256_manifest": "83a2b09e95a126ce1f37c5d521b9d30d739e7959334a78c6bcbfc952fa59ec50"
+}

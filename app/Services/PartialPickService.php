@@ -37,7 +37,7 @@ class PartialPickService
      *                           -- ditangkap & ditampilkan pemanggil
      *                           sebagai feedback merah, bukan exception mentah ke user.
      */
-    public function execute(Pick $pick, ?int $dusAktual, ?float $grossBaruSisa, User $user, ?array $pdaContext = null, ?float $netKgAktual = null): Pick
+    public function execute(Pick $pick, ?int $dusAktual, ?float $grossBaruSisa, User $user, ?array $pdaContext = null, ?float $netKgAktual = null, ?float $kgFromCartons = null): Pick
     {
         $context = Pick::query()->with('cage:id,customer_id')->find($pick->id);
         if (! $context) {
@@ -48,7 +48,7 @@ class PartialPickService
         }
         $customerId = $context->cage->customer_id;
 
-        return app(StockReservationService::class)->run($customerId, function () use ($pick, $dusAktual, $grossBaruSisa, $user, $customerId, $pdaContext, $netKgAktual) {
+        return app(StockReservationService::class)->run($customerId, function () use ($pick, $dusAktual, $grossBaruSisa, $user, $customerId, $pdaContext, $netKgAktual, $kgFromCartons) {
             $freshPick = Pick::where('id', $pick->id)->lockForUpdate()->first();
             if (! $freshPick) {
                 throw new \RuntimeException('stock-context-changed');
@@ -131,7 +131,7 @@ class PartialPickService
                 if ($cage->jumlah_dus_sisa === null || $dusAktual === null || $netKgAktual !== null) {
                     throw new \RuntimeException('invalid-quantity');
                 }
-                if ($dusAktual < 1 || $dusAktual > $cage->jumlah_dus_sisa) {
+                if ($dusAktual < ($kgFromCartons === null ? 1 : 0) || $dusAktual > $cage->jumlah_dus_sisa) {
                     throw new \RuntimeException('invalid-quantity');
                 }
 
@@ -141,7 +141,11 @@ class PartialPickService
                 }
 
                 $sisaSetelahPick = $cage->jumlah_dus_sisa - $dusAktual;
-                $habisTotal = $sisaSetelahPick === 0;
+                $habisTotal = $sisaSetelahPick === 0 && $kgFromCartons === null;
+                if ($sisaSetelahPick === 0 && ! $habisTotal) {
+                    // All boxes went out; the positive loose-weight balance is now tracked in kg only.
+                    $sisaSetelahPick = null;
+                }
 
                 if ($habisTotal) {
                     // Ambil semuanya -- tidak perlu timbang ulang, net keluar =
@@ -170,6 +174,10 @@ class PartialPickService
                     }
 
                     $netKgKeluar = round((float) $cage->net_kg - $netSisa, 2);
+                    if ($kgFromCartons !== null && (! in_array($cage->product?->outboundUnit(), ['kg', 'ton'], true)
+                        || abs($netKgKeluar - $kgFromCartons) > .005)) {
+                        throw new \RuntimeException('invalid-quantity');
+                    }
                     if ($netKgKeluar <= 0) {
                         throw new \RuntimeException('remaining-weight-not-reduced');
                     }

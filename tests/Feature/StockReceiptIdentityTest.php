@@ -240,6 +240,11 @@ class StockReceiptIdentityTest extends TestCase
                 'pick_unit' => 'dus',
                 'pick_balance' => 7,
                 'balance' => '7 dus',
+                'gross_kg' => 120,
+                'tare_kg' => 20,
+                'net_kg' => 100,
+                'tolerance_percent' => 10,
+                'cartons' => 7,
             ]);
 
         $cage->update(['jumlah_dus_sisa' => 0]);
@@ -428,6 +433,123 @@ class StockReceiptIdentityTest extends TestCase
         $this->assertSame(0, $cage->stockMovements()->where('tipe', 'OUT')->count());
     }
 
+    #[TestWith(['dus', 32, 340, 8, 260, 80, 24])]
+    #[TestWith(['kg', null, 107.5, 12.5, 95, 12.5, null])]
+    #[TestWith(['ton', null, 1220, 250.25, 969.75, 250.25, null])]
+    public function test_quick_partial_enqueues_the_remainder_at_weighing_and_confirms_loading_once(
+        string $unit, ?int $cartons, float $initialGross, float $take, float $grossRemaining, float $kgOut, ?int $remainingCartons,
+    ): void {
+        $this->product->update(['uom' => $unit]);
+        $cage = app(InboundIntakeService::class)->store(null, array_replace($this->data($this->asset()), [
+            'jumlah_dus' => $cartons, 'gross_kg' => $initialGross,
+        ]), $this->admin, (string) Str::uuid());
+        app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);
+        $initialDate = $cage->tgl_masuk->toDateString();
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $cage->receipt_number);
+        $scan = $page->get('wholeScan');
+        $page->call('weighPartial', $scan['token'], $this->quickShipment(), $take, $grossRemaining, '')
+            ->assertSet('saveError', '')->assertSet('partialPick.loaded', false)
+            ->assertSee($unit === 'dus' ? 'Dus sudah naik truk' : 'Barang sudah naik truk');
+
+        $order = OutboundOrder::sole();
+        $pick = $order->picks()->sole();
+        $this->assertSame('proses', $order->status);
+        $this->assertEquals($this->quickShipment(), $order->only(array_keys($this->quickShipment())));
+        $this->assertDatabaseHas('outbound_lines', ['outbound_id' => $order->id, 'uom' => $unit === 'dus' ? 'dus' : 'kg', 'qty_diminta' => $take]);
+        $this->assertNotNull($pick->admin_weighed_at);
+        $this->assertNull($pick->gateout_at);
+        $this->assertSame(CageStatus::PARTIAL, $cage->refresh()->status);
+        $this->assertSame($remainingCartons, $cage->jumlah_dus_sisa);
+        $this->assertEquals($grossRemaining, $cage->gross_kg);
+        $this->assertEquals($grossRemaining - 20, $cage->net_kg);
+        $this->assertSame($initialDate, $cage->tgl_masuk->toDateString());
+        $this->assertNull($cage->location_id);
+        $driver = $this->room();
+        $returns = app(PdaPutawayService::class)->tasks($driver, (string) Str::uuid());
+        $this->assertCount(1, $returns);
+        $this->assertTrue($returns[0]['returning']);
+        $this->assertSame($cage->receipt_number, $returns[0]['receipt_number']);
+        $this->assertDatabaseHas('stock_movements', [
+            'tipe' => 'OUT', 'cage_id' => $cage->id, 'ref_id' => $pick->id, 'dus' => $cartons === null ? null : $take, 'net_kg' => $kgOut,
+        ]);
+
+        // Replay the weighing request even if its first response never reached the client.
+        $replayed = app(QuickOutboundService::class)->savePartial($cage->id, $scan['revision'], $this->quickShipment(),
+            ['amount' => $take, 'gross_remaining' => $grossRemaining, 'reason' => ''], $this->admin, $scan['token']);
+        $this->assertSame($pick->id, $replayed->id);
+        $page->call('scan', 'KODE-LAIN')->assertSet('partialPick.token', $scan['token'])
+            ->assertSet('scannedCage.id', $cage->id);
+        app(FloorLocationService::class)->place($cage->id, $this->location->id, $driver);
+        $resumed = Livewire::test(OutboundCepat::class)->call('scan', $cage->barcode)
+            ->assertSet('partialPick.token', $scan['token'])->assertSet('partialPick.loaded', false);
+        $resumed->call('loadPartial', $scan['token'])->assertSet('saveError', '')->assertSet('partialPick.loaded', true);
+        $page->call('loadPartial', $scan['token'])->assertSet('saveError', '')->assertSet('partialPick.loaded', true);
+        $this->assertSame('selesai', $order->fresh()->status);
+        $this->assertNotNull($pick->fresh()->gateout_at);
+        $this->assertEquals($grossRemaining - 20, $cage->fresh()->net_kg);
+        $this->assertSame($this->location->id, $cage->fresh()->location_id);
+        $this->assertDatabaseCount('outbound_orders', 1);
+        $this->assertDatabaseCount('picks', 1);
+        $this->assertSame(1, $cage->stockMovements()->where('tipe', 'OUT')->count());
+        $this->assertSame(1, DB::table('activity_logs')->where('aksi', 'outbound.muat_admin')->where('record_id', $pick->id)->count());
+    }
+
+    public function test_quick_partial_rejects_invalid_cartons_or_gross_before_saving_a_variance(): void
+    {
+        $cage = $this->intake();
+        app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $cage->receipt_number);
+        $token = $page->get('wholeScan.token');
+        foreach ([[2.5, 95], [10, 50], [2, 20], [2, 120], [2, 65]] as [$take, $gross]) {
+            $page->call('weighPartial', $token, $this->quickShipment(), $take, $gross, '')
+                ->assertSet('partialPick', null)->assertSet('saveError', fn ($error) => filled($error));
+            $this->assertDatabaseCount('outbound_orders', 0);
+            $this->assertDatabaseCount('picks', 0);
+            $this->assertSame(0, $cage->stockMovements()->where('tipe', 'OUT')->count());
+            $this->assertNull($cage->fresh()->return_pending_at);
+        }
+        $page->call('weighPartial', $token, $this->quickShipment(), 2, 65, 'Dus yang keluar lebih berat')
+            ->assertSet('saveError', '')->assertSet('partialPick.loaded', false);
+        $this->assertDatabaseHas('picks', ['cage_id' => $cage->id, 'weight_variance_reason' => 'Dus yang keluar lebih berat']);
+        $this->assertSame('45.00', $cage->fresh()->net_kg);
+    }
+
+    public function test_quick_partial_weight_mismatch_and_unrelated_scan_tokens_preserve_stock(): void
+    {
+        $this->product->update(['uom' => 'kg']);
+        $cage = app(InboundIntakeService::class)->store(null, array_replace($this->data($this->asset()), ['jumlah_dus' => null]),
+            $this->admin, (string) Str::uuid());
+        app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $cage->barcode);
+        $scan = $page->get('wholeScan');
+        $page->call('weighPartial', $scan['token'], $this->quickShipment(), 15, 100, '')
+            ->assertSet('saveError', fn ($error) => filled($error))->assertSet('partialPick', null);
+        $page->call('weighPartial', (string) Str::uuid(), $this->quickShipment(), 20, 100, '')
+            ->assertSet('saveError', fn ($error) => filled($error))->assertSet('partialPick', null);
+        $this->assertDatabaseCount('outbound_orders', 0);
+        $this->assertSame('100.00', $cage->fresh()->net_kg);
+        $this->assertNull($cage->fresh()->return_pending_at);
+    }
+
+    #[TestWith(['kg', 0])]
+    #[TestWith(['ton', 2])]
+    #[TestWith(['kg', 10])]
+    public function test_quick_partial_weight_skus_preserve_cartons_using_the_physical_count(string $unit, int $takenCartons): void
+    {
+        $this->product->update(['uom' => $unit]);
+        $cage = $this->intake();
+        app(FloorLocationService::class)->place($cage->id, $this->location->id, $this->admin);
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $cage->receipt_number);
+        $token = $page->get('wholeScan.token');
+        $page->call('weighPartial', $token, $this->quickShipment(), 5.5, 114.5, '', $takenCartons)
+            ->assertSet('saveError', '')->assertSee('Barang sudah naik truk');
+        $this->assertSame($takenCartons === 10 ? null : 10 - $takenCartons, $cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame('94.50', $cage->fresh()->net_kg);
+        $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => $takenCartons, 'net_kg' => 5.5]);
+        $page->call('loadPartial', $token)->assertSet('partialPick.loaded', true);
+        $this->assertSame('selesai', OutboundOrder::sole()->status);
+    }
+
     public function test_prepared_putaway_accepts_receipt_and_retry_has_one_receipt(): void
     {
         $cage = $this->intake();
@@ -476,6 +598,7 @@ class StockReceiptIdentityTest extends TestCase
         $pick = $order->picks()->sole();
         app(AdminDockService::class)->weigh($pick, 2, 100, $cage->receipt_number, null, $this->admin);
         $this->assertSame($cage->receipt_number, $cage->fresh()->receipt_number);
+        Livewire::test(OutboundCepat::class)->call('scan', $cage->barcode)->assertSet('partialPick', null);
         $order->update(['zoned_workflow' => true]);
         $task = app(ZonedForkliftService::class)->task($pick->fresh(), $this->room(), (string) Str::uuid());
         $this->assertSame([$order->no], $task['scan_codes']);
