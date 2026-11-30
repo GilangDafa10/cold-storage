@@ -67,6 +67,17 @@ test('scanner burst in a weight field preserves its value and never delivers sca
  assert.equal(e.prevented,true);assert.equal(f.gross.value,'120');assert.deepEqual(f.scans,['C00002']);
  assert.ok(f.updates.every(row=>row.value==='120'));
 });
+test('a timing gap before a fast barcode suffix preserves the full scan and replaces a displayed cage', () => {
+ const f = fixture();
+ for (const [displayed, suffix] of [['', '0901'], ['P00901', '0902']]) {
+  f.cage.value = displayed;
+  f.key(f.cage, 'P');
+  f.key(f.cage, '0');
+  f.advance(80);
+  f.scan(f.cage, suffix);
+ }
+ assert.deepEqual(f.scans, ['P00901', 'P00902']);
+});
 test('leaving the empty barcode field sends only the next plate, including after Save', () => {
  const f = fixture();
  f.fire('blur', f.cage);
@@ -118,6 +129,13 @@ test('replaying a buffered number preserves the browser editing state while a de
  f.advance(60);
  assert.equal(writes, 0);
  assert.equal(f.updates.at(-1).value, '123');
+});
+test('a barcode with a hyphen between digits still scans in the weighing field', () => {
+ const f = fixture();
+ f.gross.value = '120';
+ assert.equal(f.scan(f.gross, '007-91').prevented, true);
+ assert.deepEqual(f.scans, ['007-91']);
+ assert.equal(f.gross.value, '120');
 });
 test('a render during the short manual input buffer does not discard the last typed value',()=>{
  const f=fixture();f.key(f.gross,'2');f.gross.value='';f.advance(100);

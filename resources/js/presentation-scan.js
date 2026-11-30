@@ -1,7 +1,7 @@
 // Shared keyboard-wedge capture used by the presentation mode of barcode-scan-input.
 // Hold input notifications briefly so scanner characters cannot reach weight bindings.
 export function createPresentationCapture(host, field, emit, {now = () => performance.now(), delay = 50, maxGap = 35, minLength = 4, backgroundTarget} = {}) {
-    let burst = null, timer = null, replaying = false, lastSubmitted = '';
+    let burst = null, timer = null, replaying = false, lastSubmitted = '', barcodeStart = null;
     const abort = new AbortController();
     const stop = () => { clearTimeout(timer); timer = null; };
     const replay = target => {
@@ -48,18 +48,29 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
         if (!ready(event.target) || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.repeat) { flush(); return; }
         const scanField = field(), target = event.target, stamp = now();
         // A quickly typed number in a weighing field is still a weight. Prefixed cage scans keep priority.
-        const weightDigits = target.hasAttribute?.('data-inbound-weight') && /^[\d.,+-]+$/.test(burst?.text ?? '');
+        const weightDigits = target.hasAttribute?.('data-inbound-weight') && /^[+-]?(?:\d+[.,]?\d*|[.,]\d+)$/.test(burst?.text ?? '');
         const fast = burst?.target === target && !weightDigits && (burst.scanner || (stamp - burst.at <= maxGap && burst.text.length >= minLength));
         if (event.key === 'Enter' && (target === scanField || fast)) {
             event.preventDefault(); event.stopImmediatePropagation(); stop();
-            const value = fast ? burst.text : scanField.value;
-            if (fast && (target === scanField || burst.buffered || burst.scanner)) {
+            let value = target === scanField ? scanField.value : burst.text;
+            if (target === scanField && fast) {
+                // A pause can split a barcode into several bursts. Read the whole field, excluding
+                // an already displayed cage only when the scanner appended to it.
+                if (barcodeStart && value.startsWith(barcodeStart) && value.length > barcodeStart.length) {
+                    value = value.slice(barcodeStart.length);
+                }
+                target.value = barcodeStart ?? '';
+            } else if (fast && (burst.buffered || burst.scanner)) {
                 target.value = burst.before;
-                if (target !== scanField && burst.buffered) replay(target);
+                if (burst.buffered) replay(target);
             }
+            barcodeStart = null;
             burst = null; submit(value); return;
         }
         if (event.key.length !== 1) { flush(); return; }
+        if (target === scanField && barcodeStart === null) {
+            barcodeStart = target.selectionStart === target.selectionEnd ? target.value : '';
+        }
         if (!burst || burst.target !== target || (!burst.scanner && stamp - burst.at > maxGap)) {
             flush();
             burst = {target, before: target.value ?? '', text: '', at: stamp, buffered: false};
@@ -73,11 +84,12 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
     host.addEventListener('blur', event => {
         flush();
         if (ready(event.target) && event.target === field()) {
+            barcodeStart = null;
             event.stopImmediatePropagation(); submit(event.target.value);
         }
     }, {capture: true, signal: abort.signal});
     return {
-        reset(value = '') { stop(); burst = null; lastSubmitted = value; },
+        reset(value = '') { stop(); burst = null; barcodeStart = null; lastSubmitted = value; },
         destroy() { stop(); burst = null; abort.abort(); },
     };
 }
