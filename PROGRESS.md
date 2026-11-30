@@ -1,5 +1,11 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 10 · Cage utuh di Outbound Cepat, 30 November 2026
+
+- **Simpan** mengonfirmasi cage sudah naik truk dan mencatat saldo aktual, petak asal, serta waktu keluar. Surat jalan ber-QR memakai nomor order yang sama saat dicetak ulang.
+- Pada rilis `8fbc7ad`, Chrome memverifikasi petak 5-A01 berubah dari satu cage menjadi kosong dan 5-B01 dari tiga menjadi dua. Klik ganda dan percobaan ulang menghasilkan satu mutasi per cage. QR dari PDF awal dan PDF cetak ulang berhasil dibaca. [To Do, peta, dan bukti cetak](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+- Uji regresi lulus untuk 74 tes PHP (512 asersi) dan 224 tes JavaScript. Pemeriksaan 152 templat Blade lulus. Uji Chrome menggunakan data QA terpisah dan simulasi printer.
+
 ## Poin 9 · Jumlah pengambilan di Outbound Cepat, 30 November 2026
 
 - Meja timbang menampilkan identitas cage dan pilihan pengambilan dalam dua kolom. Cage utuh memakai seluruh saldo. Sebagian menerima dus bulat atau kg desimal, termasuk untuk SKU ton. Chrome memverifikasi enam kombinasi, konversi 250 kg menjadi 0,25 ton, serta kelima isian pengiriman saat berganti cage dan tampilan. [To Do dan bukti uji](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
