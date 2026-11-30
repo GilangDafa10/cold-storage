@@ -513,6 +513,23 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 .wms-outbound-quick .quick-identity {
     background: var(--wms-selected);
 }
+.wms-outbound-quick .quick-scanned-cage {
+    margin-block: var(--wms-space-3);
+    padding: var(--wms-space-3) var(--wms-space-4);
+    background: var(--wms-selected);
+    border-radius: var(--wms-radius-sm);
+}
+.wms-outbound-quick .quick-scanned-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--wms-space-2);
+    margin-top: var(--wms-space-2);
+    font: 600 var(--wms-text-base)/1.5 var(--wms-font-mono);
+}
+.wms-outbound-quick .quick-scanned-cage .quick-meta {
+    margin-bottom: 0;
+}
 .wms-outbound-quick .quick-caption,
 .wms-outbound-quick .quick-pick {
     display: flex;

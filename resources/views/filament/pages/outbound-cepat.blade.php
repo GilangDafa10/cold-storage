@@ -3,7 +3,8 @@
     <x-outbound-tabs active="quick" />
 
     <quick-outbound-scan class="wms-outbound-quick grid min-w-0 gap-4" data-component-id="{{ $this->getId() }}"
-        x-data="{ view: 'scale', plate: '', destination: '', customerReference: '' }">
+        x-data="{ view: 'scale', plate: '', destination: '', customerReference: '', previewReady: true }"
+        x-on:quick-preview-state="previewReady = $event.detail.ready">
         <div class="quick-switch" role="group" aria-label="Tampilan Outbound Cepat">
             <button type="button" x-ref="scaleButton" aria-controls="quick-scale" aria-pressed="true"
                 x-bind:aria-pressed="view === 'scale'" x-on:click="view = 'scale'">
@@ -27,13 +28,14 @@
         <section id="quick-scale" class="quick-bench" x-show="view === 'scale'" aria-label="Meja timbang">
             <div class="quick-card quick-identity">
                 <h2 class="quick-caption"><x-heroicon-o-cube class="h-5 w-5" aria-hidden="true" /> Cage di timbangan</h2>
-                <p class="quick-title">{{ $scannedCageCode ?? 'Belum ada cage' }}</p>
-                <dl class="quick-meta">
-                    @foreach (['Customer', 'SKU', 'Lot', 'Lokasi asal'] as $label)
-                        <div><dt>{{ $label }}</dt><dd>—</dd></div>
-                    @endforeach
-                </dl>
-                <dl class="quick-balance"><dt>Saldo sebelum ambil</dt><dd>—</dd></dl>
+                <div x-show="previewReady" data-quick-scale-preview>
+                    <p class="quick-title">{{ $scannedCage['code'] ?? 'Belum ada cage' }}</p>
+                    @if (filled($scannedCage['product'] ?? null))
+                        <p>{{ $scannedCage['product'] }}</p>
+                    @endif
+                    @include('filament.partials.quick-cage-metadata')
+                    <dl class="quick-balance"><dt>Saldo sebelum ambil</dt><dd>{{ $scannedCage['balance'] ?? '—' }}</dd></dl>
+                </div>
             </div>
             <div class="quick-card">
                 <h2>Pengambilan</h2>
@@ -56,15 +58,31 @@
             </div>
             <div class="quick-card">
                 <h2>Daftar cage</h2>
-                <p class="quick-note">Belum ada cage untuk pengiriman ini.</p>
+                <div x-show="previewReady" data-quick-truck-preview>
+                    @if ($scannedCage)
+                        <div class="quick-scanned-cage">
+                            <h3 class="quick-caption">Baru dipindai</h3>
+                            <div class="quick-scanned-line">
+                                <strong>{{ $scannedCage['code'] }}</strong>
+                                <span><span class="sr-only">Saldo sebelum ambil </span>{{ $scannedCage['balance'] }}</span>
+                            </div>
+                            @if (filled($scannedCage['product'] ?? null))
+                                <p>{{ $scannedCage['product'] }}</p>
+                            @endif
+                            @include('filament.partials.quick-cage-metadata')
+                        </div>
+                    @else
+                        <p class="quick-note">Belum ada cage untuk pengiriman ini.</p>
+                    @endif
+                </div>
                 <x-filament::button type="button" color="gray"
                     x-on:click="view = 'scale'; $refs.scaleButton.focus()">
-                    Kembali ke meja timbang
+                    {{ $scannedCage ? 'Buka di meja timbang' : 'Kembali ke meja timbang' }}
                 </x-filament::button>
             </div>
         </section>
 
-        <section class="quick-card" aria-labelledby="quick-shipping">
+        <section class="quick-card" aria-labelledby="quick-shipping" wire:ignore>
             <h2 id="quick-shipping" class="flex items-center gap-2">
                 <x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Data pengiriman
             </h2>

@@ -7,19 +7,26 @@ class QuickOutboundScan extends HTMLElement {
         this.lifecycle = lifecycle;
         const input = () => this.querySelector('[data-quick-cage-input]');
         let pending = Promise.resolve();
+        let latestScan = 0;
+        const setPreviewReady = ready => this.dispatchEvent(new CustomEvent('quick-preview-state', {detail: {ready}}));
 
         this.capture = createPresentationCapture(document, input, code => {
             this.capture.reset();
             input().value = '';
             if (!code) return;
+            const sequence = ++latestScan;
+            const isLatest = () => !lifecycle.signal.aborted && sequence === latestScan;
+            setPreviewReady(false);
 
             // A second physical scan can arrive while the first lookup is still rendering.
             pending = pending.then(async () => {
                 if (lifecycle.signal.aborted) return;
                 try {
-                    await window.Livewire.find(this.dataset.componentId).scan(code);
+                    await this.lookup(code, lifecycle.signal);
+                    // Livewire applies the server HTML in microtasks after the commit response.
+                    requestAnimationFrame(() => { if (isLatest()) setPreviewReady(true); });
                 } catch {
-                    if (!lifecycle.signal.aborted) {
+                    if (isLatest()) {
                         this.querySelector('[data-quick-scan-status]').textContent =
                             'Pemeriksaan cage gagal. Periksa koneksi lalu scan ulang.';
                     }
@@ -36,6 +43,27 @@ class QuickOutboundScan extends HTMLElement {
         requestAnimationFrame(() => {
             if (!lifecycle.signal.aborted) input()?.focus();
         });
+    }
+
+    async lookup(code, signal) {
+        const livewire = window.Livewire;
+        let unsubscribe, cancel;
+        try {
+            await new Promise((resolve, reject) => {
+                // Livewire 3's action promise stays pending on HTTP or connection failure.
+                cancel = () => reject();
+                signal.addEventListener('abort', cancel, {once: true});
+                unsubscribe = livewire.hook('commit', ({component, commit, fail}) => {
+                    if (component.id === this.dataset.componentId && commit.calls.some(call => call.method === 'scan')) {
+                        fail(cancel);
+                    }
+                });
+                livewire.find(this.dataset.componentId).scan(code).then(resolve, reject);
+            });
+        } finally {
+            unsubscribe?.();
+            signal.removeEventListener('abort', cancel);
+        }
     }
 
     stop() {

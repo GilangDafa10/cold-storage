@@ -260,3 +260,86 @@ test('a validation error cancels queued Save instead of submitting an empty cage
  f.events.get('inbound-scan-result')({detail:{componentId:'page-1',status:'error',code:null,message:'Kode tidak ditemukan'}});
  f.done();await pending;assert.equal(submits,0);
 });
+
+const quickSource = readFileSync(new URL('../../resources/js/quick-outbound-scan.js', import.meta.url), 'utf8')
+    .replace(/^import .*;\n/gm, '');
+const nextTurn = () => new Promise(resolve => setImmediate(resolve));
+
+function quickOutboundFixture() {
+    const requests = [], hooks = new Set(), ready = [];
+    let Element, submit;
+    const input = {value: '', focus() {}}, status = {textContent: ''};
+    const livewire = {
+        hook(name, fn) {
+            assert.equal(name, 'commit');
+            hooks.add(fn);
+            return () => hooks.delete(fn);
+        },
+        find: () => ({
+            scan(code) {
+                return new Promise(resolve => {
+                    const request = {code, resolve};
+                    for (const fn of hooks) {
+                        fn({component: {id: 'quick'}, commit: {calls: [{method: 'scan'}]}, fail: callback => { request.fail = callback; }});
+                    }
+                    requests.push(request);
+                });
+            },
+        }),
+    };
+    vm.runInNewContext(quickSource, {
+        AbortController, CustomEvent, HTMLElement: EventTarget, document: new EventTarget(), window: {Livewire: livewire},
+        createPresentationCapture(host, field, onScan) {
+            submit = onScan;
+            return {reset() {}, destroy() {}};
+        },
+        customElements: {get() {}, define(name, cls) { Element = cls; }}, requestAnimationFrame: fn => fn(),
+    });
+    const host = new Element();
+    host.dataset = {componentId: 'quick'};
+    host.querySelector = selector => selector === '[data-quick-cage-input]' ? input : status;
+    host.addEventListener('quick-preview-state', event => ready.push(event.detail.ready));
+    host.connectedCallback();
+    return {submit, requests, ready, status, host, hooks};
+}
+
+test('quick outbound keeps earlier cage details hidden until the latest queued scan finishes', async () => {
+    const f = quickOutboundFixture();
+    f.submit('A1');
+    await nextTurn();
+    f.submit('B2');
+    assert.deepEqual(f.ready, [false, false]);
+    assert.deepEqual(f.requests.map(request => request.code), ['A1']);
+    f.requests[0].resolve();
+    await nextTurn();
+    assert.deepEqual(f.ready, [false, false]);
+    assert.deepEqual(f.requests.map(request => request.code), ['A1', 'B2']);
+    f.requests[1].resolve();
+    await nextTurn();
+    assert.deepEqual(f.ready, [false, false, true]);
+    assert.equal(f.hooks.size, 0);
+});
+
+test('quick outbound recovers from transport failure and drops its scoped hook on navigation', async () => {
+    const f = quickOutboundFixture();
+    f.submit('A1');
+    await nextTurn();
+    f.requests[0].fail(); // The action promise remains pending in Livewire 3.
+    await nextTurn();
+    assert.match(f.status.textContent, /Periksa koneksi lalu scan ulang/);
+    assert.deepEqual(f.ready, [false]);
+    assert.equal(f.hooks.size, 0);
+    f.submit('A1');
+    await nextTurn();
+    f.requests[1].resolve();
+    await nextTurn();
+    assert.deepEqual(f.ready, [false, false, true]);
+    f.submit('B2');
+    await nextTurn();
+    f.host.disconnectedCallback();
+    await nextTurn();
+    assert.equal(f.hooks.size, 0);
+    f.requests[2].resolve();
+    await nextTurn();
+    assert.deepEqual(f.ready, [false, false, true, false]);
+});

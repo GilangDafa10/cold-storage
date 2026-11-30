@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 8 · Data cage setelah scan di Outbound Cepat, 30 November 2026
+
+- **Meja timbang** dan **Per truk** berbagi satu hasil scan yang menampilkan customer, SKU, lot, lokasi asal dan saldo fisik dalam dus atau kg. Di **Per truk**, hasil itu muncul sebagai **Baru dipindai**. Scan ulang membaca saldo terkini. Barcode salah mengosongkan detail dan menampilkan pesan di kolom barcode.
+- Chrome desktop dan emulasi Android memverifikasi cage bersisa **32 dus** dan **87,5 kg** di kedua mode, pemindaian ulang, serta pemulihan setelah barcode salah. Isian pengiriman tetap utuh dan pembacaan tidak membuat order, pick, atau mutasi stok.
+
 ## Poin 7 · Scan di Outbound Cepat, 30 November 2026
 
 - Scan P00912 di **Outbound Cepat** menampilkan status menunggu timbang langsung di kolom scan. Di Chrome QA, plat tetap utuh di kedua tampilan dan pengingat SKU tetap tersimpan. Setelah pindah ke **Proses**, scan ulang membuka timbang 8 dus. [To Do dan bukti uji kedua tab](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)

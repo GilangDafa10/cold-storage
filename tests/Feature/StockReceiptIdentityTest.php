@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Filament\Pages\InboundWork;
 use App\Filament\Pages\MoveCage;
+use App\Filament\Pages\OutboundCepat;
 use App\Filament\Pages\ScanPick;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\CageAssetResource\Pages\CreateCageAsset;
@@ -211,6 +212,53 @@ class StockReceiptIdentityTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('status', 'error')->assertJsonPath('message', app(CageLookupService::class)->closedReceiptMessage($old->receipt_number));
         $this->assertDatabaseCount('stock_movements', 2);
         $this->assertNull($new->fresh()->putaway_claim_token);
+    }
+
+    public function test_quick_outbound_reads_the_current_cartons_and_refreshes_the_same_receipt(): void
+    {
+        $cage = $this->intake();
+        $cage->update(['status' => CageStatus::PARTIAL, 'location_id' => $this->location->id, 'jumlah_dus_sisa' => 7]);
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $cage->receipt_number)
+            ->assertSet('scannedCage', [
+                'code' => $cage->cage_id,
+                'customer' => $this->customer->nama,
+                'sku' => $this->product->kode,
+                'product' => $this->product->deskripsi,
+                'lot' => $cage->lot_no,
+                'origin' => $this->location->kode,
+                'balance' => '7 dus',
+            ]);
+
+        $cage->update(['jumlah_dus_sisa' => 0]);
+        $page->call('scan', $cage->receipt_number)->assertSet('scannedCage.balance', '0 dus')
+            ->call('scan', 'TIDAK-ADA')->assertSet('scannedCage', null)
+            ->assertSet('scannedCageCode', null)->assertSet('scanStatus', 'Cage tidak ditemukan.');
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertDatabaseCount('outbound_orders', 0);
+        $this->assertDatabaseCount('picks', 0);
+    }
+
+    public function test_quick_outbound_reports_net_kg_and_rejects_closed_receipts_on_reused_cages(): void
+    {
+        $asset = $this->asset();
+        $closed = $this->intake($asset);
+        $closed->update(['status' => CageStatus::OUT, 'tgl_keluar' => today()->subDay()]);
+        $kgProduct = Product::create(['customer_id' => $this->customer->id, 'kode' => 'REC-KG', 'deskripsi' => 'Produk kg', 'uom' => 'kg']);
+        $weight = app(InboundIntakeService::class)->store(null, array_replace($this->data($asset), [
+            'product_id' => $kgProduct->id, 'jumlah_dus' => null, 'gross_kg' => 107.5,
+        ]), $this->admin, (string) Str::uuid());
+        $weight->update(['status' => CageStatus::PARTIAL, 'in_transit_at' => now()]);
+
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $asset->barcode)
+            ->assertSet('scannedCage.balance', '87,5 kg')->assertSet('scannedCage.sku', 'REC-KG')
+            ->assertSet('scannedCage.origin', 'Area transit')
+            ->call('scan', $closed->receipt_number)->assertSet('scannedCage', null)->assertSet('scannedCageCode', null)
+            ->assertSet('scanStatus', app(CageLookupService::class)->closedReceiptMessage($closed->receipt_number));
+        $page->call('scan', $weight->receipt_number)->assertSet('scannedCage.balance', '87,5 kg');
+        $this->assertSame('87.50', $weight->fresh()->net_kg);
+        $this->assertNull($weight->fresh()->location_id);
+        $this->assertDatabaseCount('stock_movements', 2);
+        $this->assertDatabaseCount('outbound_orders', 0);
     }
 
     public function test_prepared_putaway_accepts_receipt_and_retry_has_one_receipt(): void
