@@ -1,0 +1,535 @@
+{
+  "browser": "Google Chrome",
+  "versi_chrome": "153.0.8010.36",
+  "data": "SQLite QA terisolasi",
+  "metode": "Keyboard mode scanner HID (kode diikuti Enter); panggilan lookup Livewire dihitung dari permintaan browser.",
+  "waktu": "2026-11-30T06:34:47.995Z",
+  "perangkat": [
+    {
+      "profil": "Desktop 1440 × 980",
+      "jumlah_scan": 14,
+      "cek": [
+        {
+          "mode": "Meja timbang",
+          "skenario": "saldo dus",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "scan ulang dus",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "saldo kg",
+          "kode": "P00256",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "scan ulang kg",
+          "kode": "P00256",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "barcode salah",
+          "kode": "SALAH0808",
+          "pesan": "Cage tidak ditemukan.",
+          "hasil": null,
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "scan gagal juga mengosongkan mode lain dan mempertahankan pengiriman"
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "pulih setelah barcode salah",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "berpindah mode mempertahankan cage aktif"
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "saldo dus",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "scan ulang dus",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "saldo kg",
+          "kode": "R00000002",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "scan ulang kg",
+          "kode": "R00000002",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "barcode salah",
+          "kode": "SALAH0808",
+          "pesan": "Cage tidak ditemukan.",
+          "hasil": null,
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "scan gagal juga mengosongkan mode lain dan mempertahankan pengiriman"
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "pulih setelah barcode salah",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "berpindah mode mempertahankan cage aktif"
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "Satu putus koneksi tersimulasi. Cage lama tersembunyi sejak lookup tertunda, tetap tersembunyi setelah koneksi gagal.",
+          "kode": "P00256",
+          "pesan": "Pemeriksaan cage gagal. Periksa koneksi lalu scan ulang."
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "scan ulang setelah koneksi dipulihkan",
+          "kode": "P00256",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        }
+      ],
+      "pengiriman_tetap": {
+        "plat": "B 3011 UJI",
+        "tujuan": "Bekasi",
+        "po": "PO-QA-3011",
+        "plugin_jam": 2,
+        "lembur_jam": 1
+      },
+      "screenshots": [
+        "desktop-meja-timbang-dus.png",
+        "desktop-meja-timbang-kg.png",
+        "desktop-meja-timbang-barcode-salah.png",
+        "desktop-per-truk-dus.png",
+        "desktop-per-truk-kg.png",
+        "desktop-per-truk-barcode-salah.png"
+      ],
+      "galat_javascript": [],
+      "galat_http_lokal": []
+    },
+    {
+      "profil": "Emulasi Android sentuh 390 × 844",
+      "jumlah_scan": 12,
+      "cek": [
+        {
+          "mode": "Meja timbang",
+          "skenario": "saldo dus",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "scan ulang dus",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "saldo kg",
+          "kode": "P00256",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "scan ulang kg",
+          "kode": "P00256",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "barcode salah",
+          "kode": "SALAH0808",
+          "pesan": "Cage tidak ditemukan.",
+          "hasil": null,
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "scan gagal juga mengosongkan mode lain dan mempertahankan pengiriman"
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "pulih setelah barcode salah",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Meja timbang",
+          "skenario": "berpindah mode mempertahankan cage aktif"
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "saldo dus",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "scan ulang dus",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "saldo kg",
+          "kode": "R00000002",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "scan ulang kg",
+          "kode": "R00000002",
+          "pesan": "Cage P00256 terdeteksi.",
+          "hasil": {
+            "cage": "P00256",
+            "customer": "PT Bahari QA",
+            "sku": "CMI-KG",
+            "barang": "Cumi utuh",
+            "lot": "LOT-3012",
+            "asal": "5-B01",
+            "saldo": "87,5 kg"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "barcode salah",
+          "kode": "SALAH0808",
+          "pesan": "Cage tidak ditemukan.",
+          "hasil": null,
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "scan gagal juga mengosongkan mode lain dan mempertahankan pengiriman"
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "pulih setelah barcode salah",
+          "kode": "P00255",
+          "pesan": "Cage P00255 terdeteksi.",
+          "hasil": {
+            "cage": "P00255",
+            "customer": "PT Laut Segar QA",
+            "sku": "UDG-031",
+            "barang": "Udang vaname 31/40",
+            "lot": "LOT-3011",
+            "asal": "5-A01",
+            "saldo": "32 dus"
+          },
+          "cage_termuat": 0
+        },
+        {
+          "mode": "Per truk",
+          "skenario": "berpindah mode mempertahankan cage aktif"
+        }
+      ],
+      "pengiriman_tetap": {
+        "plat": "B 3011 UJI",
+        "tujuan": "Bekasi",
+        "po": "PO-QA-3011",
+        "plugin_jam": 2,
+        "lembur_jam": 1
+      },
+      "screenshots": [
+        "hp-meja-timbang-dus.png",
+        "hp-per-truk-kg.png"
+      ],
+      "galat_javascript": [],
+      "galat_http_lokal": []
+    }
+  ],
+  "sebelum": {
+    "cage": [
+      {
+        "kode": "P00255",
+        "penerimaan": "R00000001",
+        "customer": "PT Laut Segar QA",
+        "sku": "UDG-031",
+        "barang": "Udang vaname 31/40",
+        "lot": "LOT-3011",
+        "lokasi": "5-A01",
+        "awal_dus": 40,
+        "sisa_dus": 32,
+        "berat_kotor_kg": 340,
+        "tare_kg": 20,
+        "sisa_kg": 320,
+        "status": "PARTIAL"
+      },
+      {
+        "kode": "P00256",
+        "penerimaan": "R00000002",
+        "customer": "PT Bahari QA",
+        "sku": "CMI-KG",
+        "barang": "Cumi utuh",
+        "lot": "LOT-3012",
+        "lokasi": "5-B01",
+        "awal_dus": null,
+        "sisa_dus": null,
+        "berat_kotor_kg": 107.5,
+        "tare_kg": 20,
+        "sisa_kg": 87.5,
+        "status": "STORED"
+      }
+    ],
+    "mutasi": 3,
+    "pick": 0,
+    "order_keluar": 0
+  },
+  "sesudah": {
+    "cage": [
+      {
+        "kode": "P00255",
+        "penerimaan": "R00000001",
+        "customer": "PT Laut Segar QA",
+        "sku": "UDG-031",
+        "barang": "Udang vaname 31/40",
+        "lot": "LOT-3011",
+        "lokasi": "5-A01",
+        "awal_dus": 40,
+        "sisa_dus": 32,
+        "berat_kotor_kg": 340,
+        "tare_kg": 20,
+        "sisa_kg": 320,
+        "status": "PARTIAL"
+      },
+      {
+        "kode": "P00256",
+        "penerimaan": "R00000002",
+        "customer": "PT Bahari QA",
+        "sku": "CMI-KG",
+        "barang": "Cumi utuh",
+        "lot": "LOT-3012",
+        "lokasi": "5-B01",
+        "awal_dus": null,
+        "sisa_dus": null,
+        "berat_kotor_kg": 107.5,
+        "tare_kg": 20,
+        "sisa_kg": 87.5,
+        "status": "STORED"
+      }
+    ],
+    "mutasi": 3,
+    "pick": 0,
+    "order_keluar": 0
+  },
+  "status": "LULUS",
+  "fase": "pascarilis",
+  "sha": "71a69b0b06fce2126a7517075c24bf98f52a346d",
+  "sha256_manifest": "329e6ba97f0b89756a7efc4d4632f9cdf307d239740f9517c024d68c94ac24b9"
+}

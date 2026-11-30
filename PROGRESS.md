@@ -3,7 +3,7 @@
 ## Poin 8 · Data cage setelah scan di Outbound Cepat, 30 November 2026
 
 - **Meja timbang** dan **Per truk** berbagi satu hasil scan yang menampilkan customer, SKU, lot, lokasi asal dan saldo fisik dalam dus atau kg. Di **Per truk**, hasil itu muncul sebagai **Baru dipindai**. Scan ulang membaca saldo terkini. Barcode salah mengosongkan detail dan menampilkan pesan di kolom barcode.
-- Chrome desktop dan emulasi Android memverifikasi cage bersisa **32 dus** dan **87,5 kg** di kedua mode, pemindaian ulang, serta pemulihan setelah barcode salah. Isian pengiriman tetap utuh dan pembacaan tidak membuat order, pick, atau mutasi stok.
+- Pada rilis `71a69b0`, Chrome desktop dan emulasi Android memverifikasi cage bersisa **32 dus** dan **87,5 kg** di kedua mode, pemindaian ulang, serta pemulihan setelah barcode salah. Isian pengiriman tetap utuh dan pembacaan tidak membuat order, pick, atau mutasi stok. [To Do beserta bukti pengujian](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
 
 ## Poin 7 · Scan di Outbound Cepat, 30 November 2026
 
