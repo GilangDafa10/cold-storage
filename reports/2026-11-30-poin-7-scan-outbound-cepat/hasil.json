@@ -1,0 +1,63 @@
+{
+  "phase": "candidate",
+  "awal": {
+    "status": "Menunggu timbang Admin",
+    "cage": "P00912",
+    "dus_diambil_rencana": 8,
+    "dus_diambil_aktual": null,
+    "dus_sisa": 40,
+    "kg_sisa": 400,
+    "ditimbang": false,
+    "dimuat": false,
+    "mutasi_keluar": 0,
+    "jumlah_cage_terisi": 2,
+    "order_keluar": 1,
+    "total_mutasi": 2,
+    "pengingat_sku": 1
+  },
+  "akhir": {
+    "status": "Menunggu timbang Admin",
+    "cage": "P00912",
+    "dus_diambil_rencana": 8,
+    "dus_diambil_aktual": null,
+    "dus_sisa": 40,
+    "kg_sisa": 400,
+    "ditimbang": false,
+    "dimuat": false,
+    "mutasi_keluar": 0,
+    "jumlah_cage_terisi": 2,
+    "order_keluar": 1,
+    "total_mutasi": 2,
+    "pengingat_sku": 1
+  },
+  "trace": [
+    {
+      "halaman": "Outbound Cepat",
+      "skenario": "scan cage menunggu timbang",
+      "pesan": "Cage P00912 menunggu timbang."
+    },
+    {
+      "skenario": "kode tidak dikenal",
+      "pesan": "Cage tidak ditemukan."
+    },
+    {
+      "skenario": "scan saat fokus plat pada Meja timbang & Per truk",
+      "plat": "B 913 QA"
+    },
+    {
+      "halaman": "Proses",
+      "skenario": "barcode sama membuka timbang lama",
+      "barcode": "P00912",
+      "dus": 8
+    },
+    {
+      "skenario": "browser Kembali",
+      "pesan": "Cage P00912 menunggu timbang."
+    }
+  ],
+  "jumlah_scan_cepat": 5,
+  "galat_js": [],
+  "fase": "candidate",
+  "sha": "candidate",
+  "sha256_manifest": "3a99c3b7f2c40e0e3ba4568e665eb1242e9bee918ed8d5481e3a78cb4df0275f"
+}

@@ -457,6 +457,9 @@ outbound-read-feedback[data-read-state="loading"] :is(.fi-ta-content,[data-outbo
 outbound-read-feedback[data-read-state="failed"] :is(.fi-ta-content,[data-outbound-task-list]) { opacity:.6; }
 
 /* Outbound Cepat shares one shipping form between the scale and truck views. */
+body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications-panel) {
+    display: none;
+}
 .wms-outbound-quick {
     color: var(--wms-ink);
 }

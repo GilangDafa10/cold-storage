@@ -1,6 +1,6 @@
 // Shared keyboard-wedge capture used by the presentation mode of barcode-scan-input.
 // Hold input notifications briefly so scanner characters cannot reach weight bindings.
-export function createPresentationCapture(host, field, emit, {now = () => performance.now(), delay = 50, maxGap = 35, minLength = 4, backgroundTarget} = {}) {
+export function createPresentationCapture(host, field, emit, {now = () => performance.now(), delay = 50, maxGap = 35, minLength = 4, backgroundTarget, submitOnBlur = true} = {}) {
     let burst = null, timer = null, replaying = false, lastSubmitted = '', barcodeStart = null;
     const abort = new AbortController();
     const stop = () => { clearTimeout(timer); timer = null; };
@@ -53,14 +53,14 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
         if (event.key === 'Enter' && (target === scanField || fast)) {
             event.preventDefault(); event.stopImmediatePropagation(); stop();
             let value = target === scanField ? scanField.value : burst.text;
-            if (target === scanField && fast) {
+            if (target === scanField && fast && submitOnBlur) {
                 // A pause can split a barcode into several bursts. Read the whole field, excluding
                 // an already displayed cage only when the scanner appended to it.
                 if (barcodeStart && value.startsWith(barcodeStart) && value.length > barcodeStart.length) {
                     value = value.slice(barcodeStart.length);
                 }
                 target.value = barcodeStart ?? '';
-            } else if (fast && (burst.buffered || burst.scanner)) {
+            } else if (target !== scanField && fast && (burst.buffered || burst.scanner)) {
                 target.value = burst.before;
                 if (burst.buffered) replay(target);
             }
@@ -85,7 +85,9 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
         flush();
         if (ready(event.target) && event.target === field()) {
             barcodeStart = null;
-            event.stopImmediatePropagation(); submit(event.target.value);
+            if (submitOnBlur) {
+                event.stopImmediatePropagation(); submit(event.target.value);
+            }
         }
     }, {capture: true, signal: abort.signal});
     return {

@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 7 · Scan di Outbound Cepat, 30 November 2026
+
+- Scan P00912 di **Outbound Cepat** menampilkan status menunggu timbang langsung di kolom scan. Di Chrome QA, plat tetap utuh di kedua tampilan dan pengingat SKU tetap tersimpan. Setelah pindah ke **Proses**, scan ulang membuka timbang 8 dus. [To Do dan bukti uji kedua tab](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+
 ## Poin 6 · Tab Outbound Cepat, 30 November 2026
 
 - **Outbound Cepat** berada di antara **Proses** dan **Daftar Transaksi**. Admin dapat berpindah antara **Meja timbang** dan **Per truk** sambil mengisi satu formulir pengiriman. Plat, tujuan, dan referensi customer langsung terlihat di ringkasan truk. Isian berlaku selama tab terbuka.

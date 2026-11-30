@@ -1,7 +1,8 @@
 <x-filament-panels::page>
+    @vite('resources/js/quick-outbound-scan.js')
     <x-outbound-tabs active="quick" />
 
-    <div class="wms-outbound-quick grid min-w-0 gap-4"
+    <quick-outbound-scan class="wms-outbound-quick grid min-w-0 gap-4" data-component-id="{{ $this->getId() }}"
         x-data="{ view: 'scale', plate: '', destination: '', customerReference: '' }">
         <div class="quick-switch" role="group" aria-label="Tampilan Outbound Cepat">
             <button type="button" x-ref="scaleButton" aria-controls="quick-scale" aria-pressed="true"
@@ -14,10 +15,19 @@
             </button>
         </div>
 
+        <div class="quick-card">
+            <label for="quick-cage-barcode">Barcode cage</label>
+            <x-filament::input.wrapper prefix-icon="heroicon-o-qr-code">
+                <x-filament::input id="quick-cage-barcode" type="text" autocomplete="off" maxlength="255"
+                    data-quick-cage-input aria-describedby="quick-scan-status" placeholder="Scan atau ketik barcode lalu Enter" />
+            </x-filament::input.wrapper>
+            <p id="quick-scan-status" data-quick-scan-status role="status" aria-atomic="true">{{ $scanStatus }}</p>
+        </div>
+
         <section id="quick-scale" class="quick-bench" x-show="view === 'scale'" aria-label="Meja timbang">
             <div class="quick-card quick-identity">
                 <h2 class="quick-caption"><x-heroicon-o-cube class="h-5 w-5" aria-hidden="true" /> Cage di timbangan</h2>
-                <p class="quick-title">Belum ada cage</p>
+                <p class="quick-title">{{ $scannedCageCode ?? 'Belum ada cage' }}</p>
                 <dl class="quick-meta">
                     @foreach (['Customer', 'SKU', 'Lot', 'Lokasi asal'] as $label)
                         <div><dt>{{ $label }}</dt><dd>—</dd></div>
@@ -31,7 +41,6 @@
                     <x-filament::button type="button" color="gray" disabled>Cage utuh</x-filament::button>
                     <x-filament::button type="button" color="gray" disabled>Sebagian</x-filament::button>
                 </div>
-                <p class="quick-note">Pemindaian cage belum tersedia di tab ini.</p>
             </div>
         </section>
 
@@ -80,5 +89,5 @@
                 @endforeach
             </div>
         </section>
-    </div>
+    </quick-outbound-scan>
 </x-filament-panels::page>

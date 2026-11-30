@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\CageStatus;
 use App\Filament\Pages\InboundWork;
+use App\Filament\Pages\OutboundCepat;
 use App\Filament\Pages\OutboundWork;
 use App\Livewire\ScanWeighing;
 use App\Models\ActivityLog;
@@ -238,6 +239,30 @@ class OutboundWeighQueueTest extends TestCase
         $this->assertNotNull($pick->fresh()->gateout_at);
         $this->assertNull($other->fresh()->gateout_at);
         $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_quick_scan_reports_the_cage_inline_and_leaves_weighing_and_stock_untouched(): void
+    {
+        $waiting = $this->preparedPick('P12111', 3, barcode: 'TAG-12111');
+        $available = $this->preparedPick('P12112');
+        $available->delete();
+        $available->cage->update(['in_transit_at' => null, 'location_id' => $this->location->id]);
+
+        $page = Livewire::test(OutboundCepat::class)
+            ->assertSeeHtml('data-quick-cage-input')->assertSeeHtml('data-quick-scan-status');
+        foreach (['TAG-12111', $waiting->cage->receipt_number] as $code) {
+            $page->call('scan', $code)->assertSet('scannedCageCode', 'P12111')
+                ->assertSee('Cage P12111 menunggu timbang.')
+                ->assertNotDispatched('open-scanned-weigh')->assertNotDispatched('scan-weighing-barcode');
+        }
+        $page->call('scan', '  P12112  ')->assertSee('Cage P12112 terdeteksi.')
+            ->call('scan', 'UNKNOWN')->assertSet('scannedCageCode', null)->assertSee('Cage tidak ditemukan.')
+            ->assertDontSee('Cage P12112 terdeteksi.');
+
+        $this->assertNull($waiting->fresh()->admin_weighed_at);
+        $this->assertSame('100.00', $waiting->cage->fresh()->net_kg);
+        $this->assertDatabaseCount('picks', 1);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_closed_receipt_does_not_open_the_new_cycle_and_roles_follow_weighing_permissions(): void

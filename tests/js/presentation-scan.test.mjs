@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const captureSource=readFileSync(new URL('../../resources/js/presentation-scan.js',import.meta.url),'utf8').replace('export function','function');
-function fixture({globalScanner=false}={}){
+function fixture({globalScanner=false, ...captureOptions}={}){
  let time=0, serial=0;const timers=new Map(),listeners=new Map(),scans=[],updates=[];
  class InputEvent{constructor(type){this.type=type;}stopImmediatePropagation(){this.stopped=true;}preventDefault(){this.prevented=true;}}
  const host={addEventListener(type,fn,options){const rows=listeners.get(type)||[];rows.push({fn,signal:options.signal});listeners.set(type,rows);}};
@@ -22,7 +22,7 @@ function fixture({globalScanner=false}={}){
   performance:{now:()=>time},setTimeout(fn,ms){timers.set(++serial,{fn,at:time+ms});return serial;},clearTimeout(id){timers.delete(id);}};
  elements.define=(name,component)=>elements.set(name,component);
  vm.runInNewContext(captureSource,context);
- const capture=globalScanner?new (elements.get('admin-weigh-scanner'))():context.createPresentationCapture(host,()=>cage,code=>scans.push(code));
+ const capture=globalScanner?new (elements.get('admin-weigh-scanner'))():context.createPresentationCapture(host,()=>cage,code=>scans.push(code),captureOptions);
  if(globalScanner)capture.connectedCallback();
  const advance=ms=>{time+=ms;for(const [id,timer]of [...timers])if(timer.at<=time){timers.delete(id);timer.fn();}};
  const key=(target,key,ms=10)=>{
@@ -145,6 +145,21 @@ test('manual cage typing and paste submit the complete value rather than the las
  const f=fixture();f.scan(f.cage,'C00001',100);assert.deepEqual(f.scans,['C00001']);
  f.cage.value='PLATE-2';f.fire('input',f.cage);f.fire('blur',f.cage);
  assert.deepEqual(f.scans,['C00001','PLATE-2']);assert.equal(f.updates.length,0);
+});
+test('quick outbound keeps an unfinished barcode on blur and submits the complete code on Enter', () => {
+ const f = fixture({submitOnBlur: false, minLength: 1});
+ f.key(f.cage, 'P'); f.key(f.cage, '0');
+ f.fire('blur', f.cage);
+ assert.deepEqual(f.scans, []);
+ f.scan(f.cage, '0912');
+ assert.deepEqual(f.scans, ['P00912']);
+});
+test('quick outbound routes a short hardware scan while preserving the truck plate being edited', () => {
+ const f = fixture({submitOnBlur: false, minLength: 1});
+ const plate = {value: 'B 1234', dispatchEvent(event) { f.fire(event.type, this); }};
+ assert.equal(f.scan(plate, 'A1').prevented, true);
+ assert.equal(plate.value, 'B 1234');
+ assert.deepEqual(f.scans, ['A1']);
 });
 test('reset after validation failure allows the same invalid barcode to be tried again',()=>{
  const f=fixture();f.scan(f.cage,'UNKNOWN');f.cage.value='';f.capture.reset();f.fire('blur',f.cage);f.scan(f.cage,'UNKNOWN');
