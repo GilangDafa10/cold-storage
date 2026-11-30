@@ -173,6 +173,9 @@ test('Enter keeps a typed partial amount while cage scans can still start from t
  f.scan(amount, 'P00257');
  assert.equal(amount.value, '12,5');
  assert.deepEqual(f.scans, ['P00257']);
+ f.scan(amount, 'P99999', 100);
+ assert.equal(amount.value, '12,5');
+ assert.deepEqual(f.scans, ['P00257', 'P99999']);
 });
 test('reset after validation failure allows the same invalid barcode to be tried again',()=>{
  const f=fixture();f.scan(f.cage,'UNKNOWN');f.cage.value='';f.capture.reset();f.fire('blur',f.cage);f.scan(f.cage,'UNKNOWN');
