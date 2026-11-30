@@ -1,0 +1,163 @@
+{
+  "desktop": {
+    "fields": [
+      {
+        "text": "Cari",
+        "y": 589,
+        "x": 163,
+        "width": 244,
+        "height": 42
+      },
+      {
+        "text": "Pelanggan",
+        "y": 589,
+        "x": 415,
+        "width": 162,
+        "height": 42
+      },
+      {
+        "text": "Produk",
+        "y": 589,
+        "x": 585,
+        "width": 138,
+        "height": 42
+      },
+      {
+        "text": "No. Kendaraan",
+        "y": 589,
+        "x": 731,
+        "width": 162,
+        "height": 42
+      },
+      {
+        "text": "Tanggal",
+        "y": 589,
+        "x": 901,
+        "width": 138,
+        "height": 40
+      },
+      {
+        "text": "Catatan FIFO",
+        "y": 589,
+        "x": 1047,
+        "width": 195,
+        "height": 42
+      },
+      {
+        "text": "Reset filter",
+        "y": 589,
+        "x": 1250,
+        "width": 40,
+        "height": 40
+      },
+      {
+        "text": "Kolom",
+        "y": 589,
+        "x": 1300,
+        "width": 95,
+        "height": 40
+      }
+    ],
+    "scrollWidth": 1440,
+    "viewport": 1440
+  },
+  "chevrons": [
+    {
+      "class": "choices__inner",
+      "background": "calc(100% - 14px) 50%",
+      "paddingRight": "44px",
+      "afterRight": "auto",
+      "iconRight": null
+    },
+    {
+      "class": "choices__inner",
+      "background": "calc(100% - 14px) 50%",
+      "paddingRight": "44px",
+      "afterRight": "auto",
+      "iconRight": null
+    },
+    {
+      "class": "choices__inner",
+      "background": "calc(100% - 14px) 50%",
+      "paddingRight": "44px",
+      "afterRight": "auto",
+      "iconRight": null
+    },
+    {
+      "class": "fi-select-input block w-full border-none bg-transparent py-1.5 pe-8 text-base text-gray-950 transition duration-75 focus:ring-0 disabled:text-gray-500 disabled:[-webkit-text-fill-color:theme(colors.gray.500)] dark:text-white dark:disabled:text-gray-400 dark:disabled:[-webkit-text-fill-color:theme(colors.gray.400)] sm:text-sm sm:leading-6 [&_optgroup]:bg-white [&_optgroup]:dark:bg-gray-900 [&_option]:bg-white [&_option]:dark:bg-gray-900 ps-3",
+      "background": "calc(100% - 14px) 50%",
+      "paddingRight": "44px",
+      "afterRight": "auto",
+      "iconRight": null
+    }
+  ],
+  "baris_dengan_catatan": 2,
+  "tanggal": "Dari 1 Desember menyaring tiga baris tanggal 30 November; Reset memulihkannya.",
+  "ponsel": {
+    "fields": [
+      {
+        "text": "Cari",
+        "y": 1137,
+        "x": 31,
+        "width": 180,
+        "height": 44
+      },
+      {
+        "text": "Pelanggan",
+        "y": 1137,
+        "x": 219,
+        "width": 148,
+        "height": 44
+      },
+      {
+        "text": "Produk",
+        "y": 1137,
+        "x": 375,
+        "width": 125,
+        "height": 44
+      },
+      {
+        "text": "No. Kendaraan",
+        "y": 1137,
+        "x": 508,
+        "width": 155,
+        "height": 44
+      },
+      {
+        "text": "Tanggal",
+        "y": 1137,
+        "x": 671,
+        "width": 125,
+        "height": 44
+      },
+      {
+        "text": "Catatan FIFO",
+        "y": 1137,
+        "x": 804,
+        "width": 210,
+        "height": 44
+      },
+      {
+        "text": "Reset filter",
+        "y": 1137,
+        "x": 1022,
+        "width": 44,
+        "height": 44
+      },
+      {
+        "text": "Kolom",
+        "y": 1137,
+        "x": 266,
+        "width": 95,
+        "height": 44
+      }
+    ],
+    "scrollWidth": 390,
+    "viewport": 390
+  },
+  "admin": "3 transaksi, tanpa filter dan kolom FIFO",
+  "errors": [],
+  "fase": "pascarilis",
+  "sha": "62daa1a15a9a690685cddb42ab84f3d5b6e95734",
+  "sha256_manifest": "338ac821b0dc98bf073fdd0ae0f93116a149e04cf42a73334074101446923724"
+}

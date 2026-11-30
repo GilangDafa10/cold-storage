@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 13 · Catatan FIFO Outbound Cepat, 30 November 2026
+
+- Saat stok keluar lewat **Cage utuh** atau **Sebagian**, sistem membandingkan tanggal masuk dengan cage tersedia milik pelanggan dan SKU yang sama. Catatan menyimpan kode dan tanggal kedua cage pada saat transaksi. Supervisor membacanya di **Laporan → Outbound**, dengan kolom **FIFO** dan pilihan **Perbandingan FIFO**.
+- Pada rilis `62daa1a`, Chrome dengan data QA menguji tiga cage dalam satu order, pemisahan akses Supervisor dan Admin, pencarian, filter, Reset, serta pemilih kolom pada 1440 px dan 390 px. Uji transaksi mencakup percobaan simpan ulang, cage terhalang, sudah direservasi, kedaluwarsa, berstatus Hold, menunggu Peletakan, atau bertanggal masuk sama. [To Do dan bukti uji](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+
 ## Poin 12 · Beberapa cage untuk satu truk, 30 November 2026
 
 - Setiap **Simpan** mengeluarkan stok cage. Admin dapat menambah cage milik customer yang sama ke order terbuka. **Selesai & cetak SJ** menutup muatan dan mencetak seluruh isinya pada satu surat jalan ber-QR.
