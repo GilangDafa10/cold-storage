@@ -221,5 +221,11 @@
   "httpErrors": [],
   "fase": "candidate",
   "sha": "candidate",
-  "sha256_manifest": "4e9c80fa29aea19db75df647783cf22834e1661df8969d907127583e6b6ca6a9"
+  "sha256_manifest": "943e98dd3ad661361042bb9d7d3a0808c7d04641adbd6c14b6a664b7c8755e5a",
+  "scan_dari_kolom_jumlah": {
+    "barcode": "P99999",
+    "jeda_setelah_prefiks_ms": 120,
+    "jeda_digit_ms": 75,
+    "hasil": "Satu scan, pesan cage tidak ditemukan, pilihan cage sebelumnya dikosongkan, data truk tetap utuh."
+  }
 }

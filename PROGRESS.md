@@ -2,7 +2,7 @@
 
 ## Poin 9 · Jumlah pengambilan di Outbound Cepat, 30 November 2026
 
-- Meja timbang menampilkan identitas cage dan pilihan pengambilan dalam dua kolom. Cage utuh memakai seluruh saldo. Sebagian menerima dus bulat atau kg desimal, termasuk untuk SKU ton. Chrome memverifikasi enam kombinasi, konversi 250 kg menjadi 0,25 ton, serta kelima isian pengiriman saat berganti cage dan tampilan. [To Do dan bukti uji](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+- Meja timbang menampilkan identitas cage dan pilihan pengambilan dalam dua kolom. Cage utuh memakai seluruh saldo. Sebagian menerima dus bulat atau kg desimal, termasuk untuk SKU ton. Chrome memverifikasi enam kombinasi, konversi 250 kg menjadi 0,25 ton, serta kelima isian pengiriman saat berganti cage dan tampilan. Barcode yang dipindai perlahan dari kolom jumlah tetap diterima sebagai satu scan. [To Do dan bukti uji](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
 
 ## Poin 8 · Data cage setelah scan di Outbound Cepat, 30 November 2026
 
