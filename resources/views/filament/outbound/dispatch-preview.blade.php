@@ -27,7 +27,7 @@
             <div class="wms-dispatch-save-errors" role="alert" data-testid="outbound-save-errors"><strong>Outbound belum tersimpan</strong>@foreach(array_unique($errors->all()) as $error)<p>{{ $error }}</p>@endforeach</div>
         @endif
     </div>
-    @if($this->currentOrder)
+    @if($this->currentOrder && ! $this->currentOrder->isQuickLoadOpen())
         <a class="wms-dispatch-preview-document" href="{{ route('outbound-orders.delivery-note', $this->currentOrder) }}" target="_blank" rel="noopener noreferrer"><x-filament::icon icon="heroicon-o-document-text" />{{ $this->currentOrder->picks->whereNotNull('gateout_at')->isEmpty() ? 'Pratinjau Surat Jalan' : 'Cetak Surat Jalan' }}</a>
     @endif
 </aside>

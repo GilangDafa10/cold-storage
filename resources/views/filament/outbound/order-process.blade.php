@@ -20,9 +20,11 @@
         @endif
         <p data-print-status role="status" wire:ignore hidden></p>
         @include('filament.outbound.dispatch-tasks', ['inDrawer' => true])
-        <x-filament::button tag="a" color="gray" :href="route('outbound-orders.delivery-note', $order)" target="_blank" rel="noopener noreferrer" icon="heroicon-o-document-text">
-            {{ $order->picks->whereNotNull('gateout_at')->isEmpty() ? 'Pratinjau Surat Jalan' : 'Cetak Surat Jalan' }}
-        </x-filament::button>
+        @if(! $order->isQuickLoadOpen())
+            <x-filament::button tag="a" color="gray" :href="route('outbound-orders.delivery-note', $order)" target="_blank" rel="noopener noreferrer" icon="heroicon-o-document-text">
+                {{ $order->picks->whereNotNull('gateout_at')->isEmpty() ? 'Pratinjau Surat Jalan' : 'Cetak Surat Jalan' }}
+            </x-filament::button>
+        @endif
     @else
         <p>Order sudah tidak tersedia. Tutup drawer dan perbarui daftar transaksi.</p>
     @endif

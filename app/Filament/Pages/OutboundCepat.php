@@ -4,6 +4,8 @@ namespace App\Filament\Pages;
 
 use App\CageStatus;
 use App\Exceptions\ExpiredStockException;
+use App\Models\Cage;
+use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Models\Setting;
 use App\Services\CageLookupService;
@@ -46,6 +48,9 @@ class OutboundCepat extends Page
     public ?array $partialPick = null;
 
     #[Locked]
+    public bool $addingCage = false;
+
+    #[Locked]
     public string $saveError = '';
 
     public static function canAccess(): bool
@@ -53,9 +58,48 @@ class OutboundCepat extends Page
         return OutboundWork::canAccess();
     }
 
+    public function mount(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $service = app(QuickOutboundService::class);
+        if ($order = $service->openOrder(auth()->user())) {
+            if ($pending = $service->pendingPartialForOrder($order->id, auth()->user())) {
+                $this->showPartial($pending);
+            } else {
+                $this->showOrder($order);
+            }
+        }
+    }
+
+    public function hydrate(): void
+    {
+        // A tab opened before multi-cage loading still carries the single-cage summary.
+        if ($this->loadedOrder && ! isset($this->loadedOrder['cages'])) {
+            $token = $this->loadedOrder['token'];
+            $order = OutboundOrder::where('dispatch_token', $token)->where('dispatch_user_id', auth()->id())->first();
+            $this->loadedOrder = null;
+            if ($order) {
+                $this->showOrder($order, $token);
+            }
+        }
+    }
+
     public function scan(string $value): void
     {
         abort_unless(static::canAccess(), 403);
+        if ($this->partialPick && ! $this->partialPick['loaded']) {
+            $this->scanStatus = "Konfirmasi muat cage {$this->partialPick['cage']} sebelum memindai cage berikutnya.";
+
+            return;
+        }
+        if ($this->loadedOrder && ! $this->addingCage) {
+            $this->scanStatus = $this->loadedOrder['closed']
+                ? 'Order selesai. Pilih Mulai truk baru untuk pengiriman berikutnya.'
+                : 'Pilih Tambah cage lain ke order ini untuk melanjutkan.';
+
+            return;
+        }
+        $this->partialPick = null;
         $this->wholeScan = null;
         $this->saveError = '';
         $value = trim($value);
@@ -63,12 +107,15 @@ class OutboundCepat extends Page
         $cage = $value !== '' && strlen($value) <= 255
             ? $lookup->resolveActiveCage($value)
             : null;
-        if ($this->partialPick && ! $this->partialPick['loaded'] && $this->scannedCage['id'] !== $cage?->id) {
-            $this->scanStatus = "Konfirmasi muat cage {$this->partialPick['cage']} sebelum memindai cage berikutnya.";
+        $loaded = collect($this->loadedOrder['cages'] ?? [])->first(fn (array $row) => $cage
+            ? $row['cageId'] === $cage->id
+            : in_array($value, $row['scanCodes'], true));
+        if ($loaded) {
+            $this->reset('scannedCage', 'scannedCageCode');
+            $this->scanStatus = "Cage {$loaded['code']} sudah dimuat di order {$this->loadedOrder['no']}.";
 
             return;
         }
-        $this->partialPick = null;
         $this->scannedCageCode = $cage?->cage_id;
         if (! $cage) {
             $this->scannedCage = null;
@@ -77,13 +124,40 @@ class OutboundCepat extends Page
             return;
         }
 
-        $cage->loadMissing('customer', 'product', 'location');
-        $this->loadedOrder = null;
+        if ($this->loadedOrder && $this->loadedOrder['customerId'] !== (int) $cage->customer_id) {
+            $this->scannedCage = null;
+            $this->scannedCageCode = null;
+            $this->scanStatus = 'Customer cage berbeda dari customer order ini. Scan cage lain.';
+
+            return;
+        }
+        $this->showCage($cage);
+        if ($pending = app(QuickOutboundService::class)->pendingPartial($cage->id, auth()->user())) {
+            if ($this->loadedOrder && $pending->outbound_id !== $this->loadedOrder['id']) {
+                $this->reset('scannedCage', 'scannedCageCode');
+                $this->scanStatus = 'Cage sedang menunggu konfirmasi muat untuk order lain.';
+
+                return;
+            }
+            $this->showPartial($pending);
+
+            return;
+        }
         $this->wholeScan = [
             'id' => $cage->id,
             'revision' => QuickOutboundService::revision($cage),
             'token' => (string) Str::uuid(),
         ];
+        $waiting = OperationalDataQuery::awaitingAdminWeigh()->where('cage_id', $cage->id)->exists();
+        $this->scanStatus = $waiting
+            ? "Cage {$this->scannedCageCode} menunggu timbang."
+            : "Cage {$this->scannedCageCode} terdeteksi.";
+    }
+
+    private function showCage(Cage $cage): void
+    {
+        $this->scannedCageCode = $cage->cage_id;
+        $cage->loadMissing('customer', 'product', 'location');
         $unit = $cage->product?->outboundUnit();
         $cartons = $cage->jumlah_dus_sisa === null ? null : (int) $cage->jumlah_dus_sisa;
         $showCartons = $unit === 'dus' || ($unit === null && $cartons !== null);
@@ -110,17 +184,6 @@ class OutboundCepat extends Page
             'tare_kg' => (float) $cage->tare_kg,
             'tolerance_percent' => Setting::partialWeightTolerancePercent(),
         ];
-
-        if ($pending = app(QuickOutboundService::class)->pendingPartial($cage->id)) {
-            $this->showPartial($pending);
-
-            return;
-        }
-
-        $waiting = OperationalDataQuery::awaitingAdminWeigh()->where('cage_id', $cage->id)->exists();
-        $this->scanStatus = $waiting
-            ? "Cage {$this->scannedCageCode} menunggu timbang."
-            : "Cage {$this->scannedCageCode} terdeteksi.";
     }
 
     public function weighPartial(string $token, array $shipment, mixed $amount, mixed $gross, ?string $reason = null, mixed $cartons = null): void
@@ -143,7 +206,7 @@ class OutboundCepat extends Page
                     'gross_remaining' => is_string($gross) ? str_replace(',', '.', $gross) : $gross,
                     'reason' => $reason,
                     'cartons' => $cartons,
-                ], auth()->user(), $token,
+                ], auth()->user(), $token, $this->loadedOrder['id'] ?? null,
             );
             $this->showPartial($pick);
         } catch (ValidationException $error) {
@@ -179,11 +242,20 @@ class OutboundCepat extends Page
     {
         $order = $pick->outboundOrder;
         $cage = $pick->cage;
+        if (($this->scannedCage['id'] ?? null) !== $cage->id) {
+            $this->showCage($cage);
+        }
+        $loaded = $pick->gateout_at !== null;
+        $token = $pick->quick_load_token ?? $order->dispatch_token;
+        if ($order->isQuickLoadOpen() || $loaded) {
+            $this->showOrder($order, $token);
+        }
+        $this->addingCage = false;
         $byCarton = $pick->outboundLine->uom === 'dus';
         $this->wholeScan = null;
         $this->partialPick = [
-            'id' => $pick->id, 'token' => $order->dispatch_token, 'order' => $order->no,
-            'cage' => $cage->cage_id, 'loaded' => $pick->gateout_at !== null,
+            'id' => $pick->id, 'token' => $token, 'order' => $order->no,
+            'cage' => $cage->cage_id, 'loaded' => $loaded,
             'unit' => $byCarton ? 'dus' : 'kg',
             'taken' => $byCarton ? $pick->dus_aktual : (float) $pick->net_kg_keluar,
             'taken_kg' => (float) $pick->net_kg_keluar, 'taken_cartons' => $pick->dus_aktual,
@@ -225,30 +297,92 @@ class OutboundCepat extends Page
         $this->saveError = '';
         try {
             $order = app(QuickOutboundService::class)->saveWhole(
-                $this->wholeScan['id'], $this->wholeScan['revision'], $shipment, auth()->user(), $token,
+                $this->wholeScan['id'], $this->wholeScan['revision'], $shipment, auth()->user(), $token, $this->loadedOrder['id'] ?? null,
             );
-        } catch (ValidationException $error) {
-            $this->saveError = collect($error->errors())->flatten()->first();
-
-            return;
-        } catch (\RuntimeException $error) {
-            if ($error->getMessage() !== 'stock-busy') {
-                throw $error;
-            }
-            $this->saveError = 'Stok sedang diproses. Coba simpan kembali.';
+        } catch (ValidationException|\RuntimeException $error) {
+            $this->showActionError($error);
 
             return;
         }
 
-        $url = route('outbound-orders.delivery-note', ['outboundOrder' => $order, 'preview' => 1]);
-        $this->loadedOrder = [
-            'no' => $order->no, 'url' => $url, 'token' => $token, 'cage' => $this->scannedCage,
-            'plate' => $order->no_kendaraan, 'destination' => $order->tujuan, 'reference' => $order->customer_reference,
-        ];
+        $this->showOrder($order, $token);
+        $this->addingCage = false;
         $this->wholeScan = null;
         $this->scanStatus = "Cage {$this->scannedCage['code']} sudah dimuat.";
-        if ($order->wasRecentlyCreated) {
-            $this->dispatch('quick-delivery-note-requested', url: $url, componentId: $this->getId());
+    }
+
+    public function addCage(): void
+    {
+        if (! $this->loadedOrder || $this->loadedOrder['closed'] || ($this->partialPick && ! $this->partialPick['loaded'])) {
+            return;
         }
+
+        $this->reset('scannedCageCode', 'scannedCage', 'wholeScan', 'partialPick', 'saveError');
+        $this->addingCage = true;
+        $this->scanStatus = 'Scan cage berikutnya untuk order '.$this->loadedOrder['no'].'.';
+    }
+
+    public function cancelAdd(): void
+    {
+        if ($this->addingCage) {
+            $this->reset('scannedCageCode', 'scannedCage', 'wholeScan', 'saveError', 'addingCage', 'scanStatus');
+        }
+    }
+
+    public function finishOrder(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if (! $this->loadedOrder || $this->loadedOrder['closed'] || $this->wholeScan || ($this->partialPick && ! $this->partialPick['loaded'])) {
+            return;
+        }
+
+        try {
+            $order = app(QuickOutboundService::class)->finish($this->loadedOrder['id'], auth()->user());
+        } catch (ValidationException|\RuntimeException $error) {
+            $this->showActionError($error);
+
+            return;
+        }
+        $this->showOrder($order);
+        $this->reset('addingCage', 'saveError', 'scanStatus');
+        if ($order->wasChanged('quick_load_state')) {
+            $this->dispatch('quick-delivery-note-requested', url: $this->loadedOrder['url'], componentId: $this->getId());
+        }
+    }
+
+    private function showActionError(ValidationException|\RuntimeException $error): void
+    {
+        if ($error instanceof ValidationException) {
+            $this->saveError = collect($error->errors())->flatten()->first();
+        } elseif ($error->getMessage() === 'stock-busy') {
+            $this->saveError = 'Stok sedang diproses. Coba lagi.';
+        } else {
+            throw $error;
+        }
+    }
+
+    private function showOrder(OutboundOrder $order, ?string $token = null): void
+    {
+        $closed = ! $order->isQuickLoadOpen();
+        $picks = $order->picks()->whereNotNull('gateout_at')->with(['cage.cageAsset', 'outboundLine.product'])->orderBy('id')->get();
+        $this->loadedOrder = [
+            'id' => $order->id, 'no' => $order->no, 'closed' => $closed, 'token' => $token,
+            'url' => $closed ? route('outbound-orders.delivery-note', ['outboundOrder' => $order, 'preview' => 1]) : null,
+            'customerId' => (int) $order->customer_id, 'customer' => $order->customer->nama,
+            'plate' => $order->no_kendaraan, 'destination' => $order->tujuan, 'reference' => $order->customer_reference,
+            'shipment' => $order->only(['no_kendaraan', 'tujuan', 'customer_reference', 'plugin_jam', 'overtime_jam']),
+            'cages' => $picks->map(function (Pick $pick): array {
+                $line = $pick->outboundLine;
+                $cartons = $line->uom === 'dus';
+                $quantity = $cartons ? $pick->dus_aktual : (float) $pick->net_kg_keluar;
+
+                return [
+                    'id' => $pick->id, 'cageId' => $pick->cage_id, 'scanCodes' => $pick->cage->scanCodes(),
+                    'code' => $pick->cage->cage_id, 'sku' => $line->product->kode,
+                    'lot' => $pick->cage->lot_no,
+                    'quantity' => Number::format($quantity, maxPrecision: 2, locale: 'id').($cartons ? ' dus' : ' kg'),
+                ];
+            })->all(),
+        ];
     }
 }

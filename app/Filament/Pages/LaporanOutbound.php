@@ -77,6 +77,10 @@ class LaporanOutbound extends Page implements HasTable
 
     public function table(Table $table): Table
     {
+        $canPrintDeliveryNote = static fn (Pick $pick): bool => $pick->outboundOrder
+            && ! $pick->outboundOrder->isQuickLoadOpen()
+            && (! $pick->outboundOrder->dock_finalization || $pick->gateout_at);
+
         return $this->reportTable($table)
             ->heading(null)
             ->emptyStateHeading('Tidak ada data sesuai pilihan')
@@ -226,8 +230,8 @@ class LaporanOutbound extends Page implements HasTable
             ->actions([
                 CompanyIdentityWarning::confirmBeforePrint(
                     $this->reportAction('suratJalan', 'Cetak surat jalan', 'heroicon-o-printer')
-                        ->disabled(fn (Pick $record) => ! $record->outboundOrder || ($record->outboundOrder->dock_finalization && ! $record->gateout_at))
-                        ->url(fn (Pick $record) => $record->outboundOrder && (! $record->outboundOrder->dock_finalization || $record->gateout_at)
+                        ->disabled(fn (Pick $record) => ! $canPrintDeliveryNote($record))
+                        ->url(fn (Pick $record) => $canPrintDeliveryNote($record)
                             ? route('outbound-orders.delivery-note', $record->outboundOrder) : null)
                         ->openUrlInNewTab()
                 ),

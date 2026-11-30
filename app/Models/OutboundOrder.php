@@ -18,6 +18,11 @@ class OutboundOrder extends Model
 
     public const STOCK_LOCK_MESSAGE = 'Customer dan baris SKU terkunci karena pengambilan sudah dikonfirmasi. Muat ulang halaman. Buat outbound baru untuk kebutuhan barang tambahan.';
 
+    public function isQuickLoadOpen(): bool
+    {
+        return $this->quick_load_state === 'open';
+    }
+
     public function hasConfirmedPicks(): bool
     {
         return $this->exists && $this->picks()->where(fn ($q) => $q->whereNotNull('picked_at')->orWhereNotNull('room_prepared_at'))->exists();
@@ -42,6 +47,9 @@ class OutboundOrder extends Model
             }
         });
         static::updating(function (OutboundOrder $order) {
+            if ($order->isQuickLoadOpen() && $order->isDirty('status') && $order->status !== 'proses') {
+                throw ValidationException::withMessages(['data.status' => 'Selesaikan muatan truk melalui Outbound Cepat.']);
+            }
             if ($order->isDirty('status') && $order->status === 'selesai'
                 && $order->picks()->where(fn ($q) => $q->whereNull('picked_at')->orWhereNull('gateout_at'))->exists()) {
                 throw ValidationException::withMessages(['data.status' => 'Order belum dapat diselesaikan karena masih ada tugas yang belum diambil atau dikonfirmasi keluar.']);
@@ -110,6 +118,7 @@ class OutboundOrder extends Model
         'dispatch_token',
         'dispatch_payload_hash',
         'dispatch_user_id',
+        'quick_load_state',
         'customer_id',
         'tanggal',
         'date_correction_reason',
@@ -184,7 +193,7 @@ class OutboundOrder extends Model
 
     public function syncStatusFromPicks(): void
     {
-        if ($this->picks()->doesntExist()) {
+        if ($this->isQuickLoadOpen() || $this->picks()->doesntExist()) {
             return;
         }
 

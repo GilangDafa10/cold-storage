@@ -34,6 +34,7 @@ class OutboundDeliveryNoteController extends Controller
         // cuma dilindungi middleware 'auth', jadi role ditambah di sini
         // sebagai lapis kedua (defense in depth), konsisten prd.md §4.
         abort_unless(auth()->user()?->role?->canAccessBackOffice() ?? false, 403);
+        abort_if($outboundOrder->isQuickLoadOpen(), 409, 'Selesaikan muatan truk sebelum mencetak surat jalan.');
 
         $data = [
             'order' => $outboundOrder->load([

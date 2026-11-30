@@ -22,12 +22,35 @@ class QuickOutboundService
         ]), $cage->product?->outboundUnit()], JSON_THROW_ON_ERROR));
     }
 
-    public function saveWhole(int $cageId, string $revision, array $shipment, User $user, string $token): OutboundOrder
+    public function openOrder(User $user): ?OutboundOrder
     {
-        return $this->save($cageId, $revision, $shipment, $user, $token);
+        $this->authorizeOperator($user);
+
+        return OutboundOrder::where('dispatch_user_id', $user->id)->where('quick_load_state', 'open')->first();
     }
 
-    public function savePartial(int $cageId, string $revision, array $shipment, array $weighing, User $user, string $token): Pick
+    public function finish(int $orderId, User $user): OutboundOrder
+    {
+        $this->authorizeOperator($user);
+        $orders = OutboundOrder::where('dispatch_user_id', $user->id)->whereNotNull('quick_load_state');
+        $context = (clone $orders)->findOrFail($orderId, ['id', 'customer_id']);
+
+        return app(StockReservationService::class)->run($context->customer_id, function () use ($orders, $orderId) {
+            $order = $orders->lockForUpdate()->findOrFail($orderId);
+            if ($order->isQuickLoadOpen()) {
+                $order->update(['quick_load_state' => 'closed', 'status' => 'selesai']);
+            }
+
+            return $order;
+        });
+    }
+
+    public function saveWhole(int $cageId, string $revision, array $shipment, User $user, string $token, ?int $orderId = null): OutboundOrder
+    {
+        return $this->save($cageId, $revision, $shipment, $user, $token, $orderId);
+    }
+
+    public function savePartial(int $cageId, string $revision, array $shipment, array $weighing, User $user, string $token, ?int $orderId = null): Pick
     {
         $data = validator($weighing, [
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01'],
@@ -36,35 +59,51 @@ class QuickOutboundService
             'cartons' => ['nullable', 'integer', 'min:0'],
         ], [], ['amount' => 'jumlah diambil', 'gross_remaining' => 'berat kotor sisa',
             'reason' => 'alasan selisih berat', 'cartons' => 'jumlah dus keluar'])->validate();
-        $order = $this->save($cageId, $revision, $shipment, $user, $token, [
+        $order = $this->save($cageId, $revision, $shipment, $user, $token, $orderId, [
             'amount' => (float) $data['amount'],
             'gross_remaining' => (float) $data['gross_remaining'],
             'reason' => trim($data['reason'] ?? ''),
             'cartons' => isset($data['cartons']) ? (int) $data['cartons'] : null,
         ]);
 
-        return $order->picks()->with(['cage', 'outboundOrder'])->where('cage_id', $cageId)->sole();
+        return $order->picks()->with(['cage', 'outboundOrder'])->where('cage_id', $cageId)
+            ->when($order->quick_load_state !== null, fn ($query) => $query->where('quick_load_token', $token))->sole();
     }
 
-    /** Orders from the regular dock also use dispatch tokens and must stay in their own flow. */
+    /** Legacy single-cage quick loads have an audit source but no per-pick token. */
     private function weighedQuickPicks(): Builder
     {
         return Pick::with(['cage', 'outboundOrder'])->whereNotNull('admin_weighed_at')
-            ->whereExists(ActivityLog::select('id')->whereColumn('activity_logs.record_id', 'picks.outbound_id')
-                ->where('tabel', 'outbound_orders')->where('aksi', 'outbound.buat_order')
-                ->where('metadata->source', 'outbound_cepat'));
+            ->where(fn ($query) => $query->whereNotNull('quick_load_token')
+                ->orWhereExists(ActivityLog::select('id')->whereColumn('activity_logs.record_id', 'picks.outbound_id')
+                    ->where('tabel', 'outbound_orders')->where('aksi', 'outbound.buat_order')
+                    ->where('metadata->source', 'outbound_cepat')));
     }
 
-    public function pendingPartial(int $cageId): ?Pick
+    private function pendingFor(User $user): Builder
     {
-        return $this->weighedQuickPicks()->where('cage_id', $cageId)->whereNull('gateout_at')->first();
+        $this->authorizeOperator($user);
+
+        return $this->weighedQuickPicks()->whereNull('gateout_at')
+            ->whereHas('outboundOrder', fn ($order) => $order->where('dispatch_user_id', $user->id));
+    }
+
+    public function pendingPartial(int $cageId, User $user): ?Pick
+    {
+        return $this->pendingFor($user)->where('cage_id', $cageId)->first();
+    }
+
+    public function pendingPartialForOrder(int $orderId, User $user): ?Pick
+    {
+        return $this->pendingFor($user)->where('outbound_id', $orderId)->first();
     }
 
     public function confirmPartial(int $pickId, string $token, User $user): Pick
     {
         $this->authorizeOperator($user);
         $context = $this->weighedQuickPicks()->find($pickId);
-        if (! $context || ! hash_equals((string) $context->outboundOrder->dispatch_token, $token)) {
+        if (! $context || $context->outboundOrder->dispatch_user_id !== $user->id
+            || ! hash_equals((string) ($context->quick_load_token ?? $context->outboundOrder->dispatch_token), $token)) {
             throw ValidationException::withMessages(['quickSave' => 'Tugas muat tidak sesuai dengan hasil timbang. Scan ulang cage.']);
         }
 
@@ -79,13 +118,7 @@ class QuickOutboundService
         });
     }
 
-    private function authorizeOperator(User $user): void
-    {
-        abort_unless($user->is_active && $user->role?->canAccessBackOffice(), 403);
-        Gate::forUser($user)->authorize('create', OutboundOrder::class);
-    }
-
-    private function save(int $cageId, string $revision, array $shipment, User $user, string $token, ?array $weighing = null): OutboundOrder
+    private function save(int $cageId, string $revision, array $shipment, User $user, string $token, ?int $orderId, ?array $weighing = null): OutboundOrder
     {
         $this->authorizeOperator($user);
         $data = validator(['token' => $token] + $shipment, [
@@ -99,29 +132,38 @@ class QuickOutboundService
             'no_kendaraan' => 'plat truk', 'customer_reference' => 'PO / surat jalan customer',
             'plugin_jam' => 'plug-in', 'overtime_jam' => 'lembur',
         ])->validate();
-        $reference = trim($data['customer_reference'] ?? '');
-        $header = [
-            'no_kendaraan' => trim($data['no_kendaraan']),
-            'tujuan' => trim($data['tujuan']),
-            'customer_reference' => $reference === '' ? null : $reference,
-            'plugin_jam' => (float) ($data['plugin_jam'] ?? 0),
-            'overtime_jam' => (float) ($data['overtime_jam'] ?? 0),
-        ];
+        $header = $this->shipmentHeader($data);
         $payload = $weighing === null ? ['whole', $cageId, $revision, $header] : ['partial', $cageId, $revision, $header, $weighing];
         $hash = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
+
         $context = Cage::find($cageId, ['id', 'customer_id']);
         if (! $context) {
             throw ValidationException::withMessages(['quickSave' => 'Cage tidak ditemukan. Scan ulang cage.']);
         }
 
-        return app(StockReservationService::class)->run($context->customer_id, function () use ($context, $token, $hash, $revision, $header, $user, $weighing) {
-            $existing = OutboundOrder::where('dispatch_token', $token)->first();
-            if ($existing) {
-                if ((int) $existing->dispatch_user_id !== $user->id || ! hash_equals((string) $existing->dispatch_payload_hash, $hash)) {
-                    throw ValidationException::withMessages(['quickSave' => 'Permintaan ini sudah dipakai untuk pengiriman lain. Periksa Daftar Transaksi.']);
+        return app(StockReservationService::class)->run($context->customer_id, function () use ($context, $token, $hash, $revision, $header, $user, $orderId, $weighing) {
+            // Two browser tabs can try to start trucks for different customers at the same time.
+            User::whereKey($user->id)->lockForUpdate()->firstOrFail(['id']);
+            if ($replay = $this->replayedOrder($token, $hash, $orderId, $user)) {
+                return $replay;
+            }
+            $open = OutboundOrder::where('dispatch_user_id', $user->id)->where('quick_load_state', 'open')->lockForUpdate()->first();
+            if ($orderId !== $open?->id) {
+                throw ValidationException::withMessages(['quickSave' => 'Order aktif berubah. Muat ulang Outbound Cepat sebelum menyimpan cage.']);
+            }
+            if ($open) {
+                if ($open->customer_id !== $context->customer_id) {
+                    throw ValidationException::withMessages(['quickSave' => 'Customer cage berbeda dengan customer order ini. Scan cage milik customer yang sama.']);
                 }
-
-                return $existing;
+                if ($open->picks()->whereNull('gateout_at')->exists()) {
+                    throw ValidationException::withMessages(['quickSave' => 'Konfirmasi muatan yang sudah ditimbang sebelum menambah cage lain.']);
+                }
+                if ($open->picks()->where('cage_id', $context->id)->exists()) {
+                    throw ValidationException::withMessages(['quickSave' => 'Cage sudah dimuat di order ini. Scan cage lain.']);
+                }
+                if ($this->shipmentHeader($open->getAttributes()) !== $header) {
+                    throw ValidationException::withMessages(['quickSave' => 'Data pengiriman berbeda dengan order aktif. Muat ulang sebelum melanjutkan.']);
+                }
             }
 
             // Keep the same customer → lane → cage lock order as other stock operations.
@@ -172,18 +214,22 @@ class QuickOutboundService
                     }
                 }
             }
-            $order = OutboundOrder::create($header + [
+            $order = $open ?? OutboundOrder::create($header + [
                 'customer_id' => $cage->customer_id, 'tanggal' => today(), 'status' => 'proses',
+                'quick_load_state' => 'open',
                 'dock_finalization' => true, 'dispatch_token' => $token,
                 'dispatch_user_id' => $user->id, 'dispatch_payload_hash' => $hash,
             ]);
-            $line = $order->lines()->create([
+            // The normal order editor forbids changing lines after a pick. Only this
+            // locked loading transaction may append a new line to match its actual cage.
+            $line = $order->lines()->createQuietly([
                 // Exact scale quantity: two decimal places in tonnes would round away stock.
                 'product_id' => $cage->product_id, 'qty_diminta' => $unit === 'dus' ? $cartons : $kg,
                 'uom' => $unit === 'dus' ? 'dus' : 'kg',
             ]);
             $pick = $line->picks()->create([
                 'outbound_id' => $order->id, 'cage_id' => $cage->id, 'dus_rencana' => $cartons,
+                'quick_load_token' => $token, 'quick_load_hash' => $hash,
                 'net_kg_rencana' => $kg, 'source_location_code' => $source->kode,
                 'source_level' => $cage->stack_position,
             ]);
@@ -199,9 +245,47 @@ class QuickOutboundService
                     kgFromCartons: $unit !== 'dus' && $cartons !== null ? $kg : null,
                 );
             }
-            ActivityLogger::record('outbound.buat_order', 'outbound_orders', $order->id, ['source' => 'outbound_cepat']);
+            if (! $open) {
+                ActivityLogger::record('outbound.buat_order', 'outbound_orders', $order->id, ['source' => 'outbound_cepat']);
+            }
 
             return $order->refresh();
         });
+    }
+
+    private function authorizeOperator(User $user): void
+    {
+        abort_unless($user->is_active && $user->role?->canAccessBackOffice(), 403);
+        Gate::forUser($user)->authorize('create', OutboundOrder::class);
+    }
+
+    private function shipmentHeader(array $data): array
+    {
+        $reference = trim($data['customer_reference'] ?? '');
+
+        return [
+            'no_kendaraan' => trim($data['no_kendaraan']),
+            'tujuan' => trim($data['tujuan']),
+            'customer_reference' => $reference === '' ? null : $reference,
+            'plugin_jam' => (float) ($data['plugin_jam'] ?? 0),
+            'overtime_jam' => (float) ($data['overtime_jam'] ?? 0),
+        ];
+    }
+
+    private function replayedOrder(string $token, string $hash, ?int $orderId, User $user): ?OutboundOrder
+    {
+        $pick = Pick::where('quick_load_token', $token)->first();
+        // Before multi-cage loads the first and only request was recorded on the order.
+        $order = $pick?->outboundOrder ?? OutboundOrder::where('dispatch_token', $token)->first();
+        if (! $order) {
+            return null;
+        }
+        $expectedTarget = $order->dispatch_token === $token ? null : $order->id;
+        if ($order->dispatch_user_id !== $user->id || $expectedTarget !== $orderId
+            || ! hash_equals((string) ($pick?->quick_load_hash ?? $order->dispatch_payload_hash), $hash)) {
+            throw ValidationException::withMessages(['quickSave' => 'Permintaan ini sudah dipakai untuk pengiriman lain. Periksa Daftar Transaksi.']);
+        }
+
+        return $order;
     }
 }

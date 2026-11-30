@@ -3,13 +3,14 @@
     <x-outbound-tabs active="quick" />
 
     <quick-outbound-scan class="wms-outbound-quick grid min-w-0 gap-4" data-component-id="{{ $this->getId() }}"
-        x-data="quickOutboundDesk" x-effect="restoreShipment($wire.partialPick?.shipment)"
+        x-data="quickOutboundDesk" x-effect="restoreShipment($wire.loadedOrder?.shipment ?? $wire.partialPick?.shipment)"
         x-on:quick-preview-state="previewReady = $event.detail.ready">
         @php
             $pickUnit = $scannedCage['pick_unit'] ?? null;
             $pickBalance = $scannedCage['pick_balance'] ?? null;
             $cartons = $scannedCage['cartons'] ?? ($pickUnit === 'dus' ? $pickBalance : null);
-            $canPick = ! $partialPick && ! $loadedOrder && $pickUnit !== null && $pickBalance > 0;
+            $waitingLoad = $partialPick && ! $partialPick['loaded'];
+            $canPick = $wholeScan && ! $partialPick && $pickUnit !== null && $pickBalance > 0;
             $canPickPart = $canPick && $pickBalance > ($pickUnit === 'dus' ? 1 : 0.01);
             if ($partialPick) {
                 $format = fn ($value) => \Illuminate\Support\Number::format($value, maxPrecision: 2, locale: 'id');
@@ -33,12 +34,51 @@
             <label for="quick-cage-barcode">Barcode cage</label>
             <x-filament::input.wrapper prefix-icon="heroicon-o-qr-code">
                 <x-filament::input id="quick-cage-barcode" type="text" autocomplete="off" maxlength="255"
-                    data-quick-cage-input aria-describedby="quick-scan-status" placeholder="Scan atau ketik barcode lalu Enter" />
+                    data-quick-cage-input x-ref="barcode" aria-describedby="quick-scan-status" placeholder="Scan atau ketik barcode lalu Enter" />
             </x-filament::input.wrapper>
             <p id="quick-scan-status" data-quick-scan-status role="status" aria-atomic="true">{{ $scanStatus }}</p>
         </div>
 
-        <section id="quick-scale" class="quick-bench" x-show="view === 'scale'" aria-label="Meja timbang">
+        <outbound-delivery-print class="block" data-component-id="{{ $this->getId() }}">
+            @if ($loadedOrder)
+                <section class="quick-card" data-quick-order-summary aria-labelledby="quick-order-title">
+                    <h2 id="quick-order-title">{{ count($loadedOrder['cages']) }} cage sudah dimuat · {{ $loadedOrder['plate'] }}</h2>
+                    <p class="quick-note">{{ $loadedOrder['closed'] ? 'Order selesai' : 'Order terbuka' }} · {{ $loadedOrder['no'] }} · {{ $loadedOrder['customer'] }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        @if ($loadedOrder['closed'])
+                            <x-filament::button type="button" color="gray" icon="heroicon-o-printer" data-reprint-url="{{ $loadedOrder['url'] }}">
+                                Cetak ulang surat jalan
+                            </x-filament::button>
+                            <x-filament::button tag="a" :href="$this->getUrl()" icon="heroicon-o-truck" data-quick-new>
+                                Mulai truk baru
+                            </x-filament::button>
+                        @else
+                            @if ($addingCage)
+                                <x-filament::button type="button" color="gray" wire:click="cancelAdd"
+                                    wire:loading.attr="disabled" data-quick-cancel>Batalkan penambahan</x-filament::button>
+                            @else
+                                <x-filament::button type="button" color="gray" icon="heroicon-o-plus" data-quick-add :disabled="$waitingLoad"
+                                    wire:loading.attr="disabled"
+                                    x-on:click="await $wire.addCage(); view = 'scale'; $nextTick(() => $refs.barcode.focus())">
+                                    Tambah cage lain ke order ini
+                                </x-filament::button>
+                            @endif
+                            <x-filament::button type="button" icon="heroicon-o-printer" data-quick-finish :disabled="$wholeScan || $waitingLoad"
+                                wire:click="finishOrder" wire:loading.attr="disabled">
+                                Selesai &amp; cetak SJ
+                            </x-filament::button>
+                        @endif
+                    </div>
+                    @if ($loadedOrder['closed'])
+                        <p class="quick-note">Surat jalan SJ-{{ $loadedOrder['no'] }}</p>
+                        <p data-print-status wire:ignore hidden role="status"></p>
+                    @endif
+                </section>
+            @endif
+            <div data-label-frame wire:ignore></div>
+        </outbound-delivery-print>
+
+        <section id="quick-scale" class="quick-bench" x-show="view === 'scale' && (!$wire.loadedOrder || $wire.addingCage || ($wire.partialPick &amp;&amp; !$wire.partialPick.loaded))" aria-label="Meja timbang">
             <div class="quick-card quick-identity">
                 <h2 class="quick-caption"><x-heroicon-o-cube class="h-5 w-5" aria-hidden="true" /> Cage di timbangan</h2>
                 <div x-show="previewReady" data-quick-scale-preview>
@@ -48,7 +88,7 @@
                     @endif
                     @include('filament.partials.quick-cage-metadata')
                     <dl class="quick-balance">
-                        <dt>{{ $partialPick ? 'Sisa cage setelah timbang' : ($loadedOrder && $scannedCage ? 'Jumlah keluar' : 'Saldo sebelum ambil') }}</dt>
+                        <dt>{{ $partialPick ? 'Sisa cage setelah timbang' : ($scannedCage && ! $wholeScan ? 'Jumlah keluar' : 'Saldo sebelum ambil') }}</dt>
                         <dd>{{ $remaining ?? $scannedCage['balance'] ?? '—' }}</dd>
                     </dl>
                     @if ($partialPick)
@@ -57,7 +97,7 @@
                 </div>
             </div>
             <div class="quick-card"
-                wire:key="quick-pick-{{ $scannedCage['id'] ?? 'empty' }}-{{ $pickUnit }}-{{ $pickBalance }}-{{ $partialPick['token'] ?? '' }}{{ $loadedOrder || ($partialPick['loaded'] ?? false) ? '-loaded' : '' }}"
+                wire:key="quick-pick-{{ $scannedCage['id'] ?? 'empty' }}-{{ $pickUnit }}-{{ $pickBalance }}-{{ $partialPick['token'] ?? '' }}{{ ! $wholeScan ? '-loaded' : '' }}"
                 x-data="quickOutboundPick" data-pick-unit="{{ $pickUnit }}" data-pick-balance="{{ $pickBalance }}"
                 data-cartons="{{ $cartons }}" data-gross="{{ $scannedCage['gross_kg'] ?? '' }}" data-tare="{{ $scannedCage['tare_kg'] ?? '' }}"
                 data-net="{{ $scannedCage['net_kg'] ?? '' }}" data-tolerance="{{ $scannedCage['tolerance_percent'] ?? '' }}"
@@ -82,7 +122,7 @@
                                 {{ $partialPick['unit'] === 'dus' ? 'Dus sudah naik truk' : 'Barang sudah naik truk' }}
                             </x-filament::button>
                         @endif
-                    @elseif ($loadedOrder && $scannedCage)
+                    @elseif ($scannedCage && ! $wholeScan)
                         <p class="quick-note">Seluruh isi cage sudah dimuat.</p>
                     @elseif (! $scannedCage)
                         <p class="quick-note">Scan cage untuk memilih jenis pengambilan.</p>
@@ -165,28 +205,40 @@
                     <div><dt>Tujuan</dt><dd x-text="$wire.loadedOrder?.destination || destination.trim() || '—'">—</dd></div>
                     <div><dt>PO / SJ customer</dt><dd x-text="($wire.loadedOrder ? $wire.loadedOrder.reference : customerReference.trim()) || '—'">—</dd></div>
                 </dl>
-                <dl class="quick-balance"><dt>Sudah dimuat</dt><dd>{{ $partialPick ? ($partialPick['loaded'] ? $taken : '—') : (($loadedOrder ? 1 : 0).' cage') }}</dd></dl>
+                <dl class="quick-balance"><dt>Sudah dimuat</dt><dd>{{ count($loadedOrder['cages'] ?? []) }} cage</dd></dl>
             </div>
             <div class="quick-card">
                 <h2>Daftar cage</h2>
                 <div x-show="previewReady" data-quick-truck-preview>
-                    @php($truckCage = $loadedOrder['cage'] ?? $scannedCage)
-                    @if ($truckCage)
+                    @if (($wholeScan || $waitingLoad) && $scannedCage)
                         <div class="quick-scanned-cage">
-                            <h3 class="quick-caption">{{ $partialPick ? ($partialPick['loaded'] ? 'Sudah dimuat' : 'Menunggu muat') : ($loadedOrder ? 'Sudah dimuat' : 'Baru dipindai') }}</h3>
+                            <h3 class="quick-caption">{{ $waitingLoad ? 'Menunggu muat' : 'Baru dipindai' }}</h3>
                             <div class="quick-scanned-line">
-                                <strong>{{ $truckCage['code'] }}</strong>
-                                <span><span class="sr-only">{{ $partialPick || $loadedOrder ? 'Jumlah keluar' : 'Saldo sebelum ambil' }} </span>{{ $taken ?? $truckCage['balance'] }}</span>
+                                <strong>{{ $scannedCage['code'] }}</strong>
+                                <span><span class="sr-only">{{ $waitingLoad ? 'Jumlah keluar' : 'Saldo sebelum ambil' }} </span>{{ $waitingLoad ? $taken : $scannedCage['balance'] }}</span>
                             </div>
-                            @if (filled($truckCage['product'] ?? null))
-                                <p>{{ $truckCage['product'] }}</p>
+                            @if (filled($scannedCage['product'] ?? null))
+                                <p>{{ $scannedCage['product'] }}</p>
                             @endif
-                            @include('filament.partials.quick-cage-metadata', ['scannedCage' => $truckCage])
+                            @include('filament.partials.quick-cage-metadata')
                         </div>
-                    @else
+                    @elseif (! $loadedOrder)
                         <p class="quick-note">Belum ada cage untuk pengiriman ini.</p>
                     @endif
                 </div>
+                @if ($loadedOrder)
+                    <ul data-quick-truck-list aria-label="Cage yang sudah dimuat">
+                        @foreach ($loadedOrder['cages'] as $item)
+                            <li class="quick-scanned-cage" data-loaded-cage wire:key="loaded-pick-{{ $item['id'] }}">
+                                <div class="quick-scanned-line">
+                                    <strong>{{ $item['code'] }}</strong>
+                                    <span>{{ $item['quantity'] }}</span>
+                                </div>
+                                <p>SKU {{ $item['sku'] }} · Lot {{ $item['lot'] ?? '—' }}</p>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
                 <x-filament::button type="button" color="gray"
                     x-on:click="view = 'scale'; $refs.scaleButton.focus()">
                     {{ $scannedCage ? 'Buka di meja timbang' : 'Kembali ke meja timbang' }}
@@ -197,19 +249,6 @@
         @if ($saveError)
             <p class="wms-outbound-refresh-notice" role="alert">{{ $saveError }}</p>
         @endif
-        <outbound-delivery-print class="block" data-component-id="{{ $this->getId() }}">
-            @if ($loadedOrder)
-                <div class="quick-card">
-                    <h2>Surat jalan SJ-{{ $loadedOrder['no'] }}</h2>
-                    <p class="quick-note">Pengeluaran {{ $loadedOrder['cage']['code'] }} tersimpan · {{ $loadedOrder['cage']['balance'] }}</p>
-                    <x-filament::button type="button" color="gray" icon="heroicon-o-printer" data-reprint-url="{{ $loadedOrder['url'] }}">
-                        Cetak ulang surat jalan
-                    </x-filament::button>
-                    <p data-print-status wire:ignore hidden role="status"></p>
-                </div>
-            @endif
-            <div data-label-frame wire:ignore></div>
-        </outbound-delivery-print>
         <section class="quick-card" aria-labelledby="quick-shipping" wire:ignore>
             <h2 id="quick-shipping" class="flex items-center gap-2">
                 <x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Data pengiriman

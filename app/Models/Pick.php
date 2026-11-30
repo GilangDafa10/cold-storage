@@ -44,6 +44,8 @@ class Pick extends Model
     protected $fillable = [
         'outbound_id',
         'outbound_line_id',
+        'quick_load_token',
+        'quick_load_hash',
         'cage_id',
         'dus_rencana',
         'net_kg_rencana',

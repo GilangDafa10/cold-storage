@@ -88,7 +88,7 @@ class OperationalDataQuery
             ->addSelect([
                 'outbound_orders.id as order_id', 'outbound_orders.no as order_no', 'outbound_orders.tanggal',
                 'outbound_orders.status as order_status', 'outbound_orders.customer_id', 'customers.nama as customer_name',
-                'outbound_orders.tujuan', 'outbound_orders.no_kendaraan', 'outbound_orders.dock_finalization',
+                'outbound_orders.tujuan', 'outbound_orders.no_kendaraan', 'outbound_orders.dock_finalization', 'outbound_orders.quick_load_state',
                 'outbound_lines.id as line_id', 'outbound_lines.product_id', 'products.kode as sku', 'products.deskripsi as description',
                 'outbound_lines.qty_diminta as requested_qty', 'outbound_lines.uom as requested_unit',
                 'picks.id as pick_id', 'picks.dus_rencana as planned_cartons', 'picks.net_kg_rencana as planned_kg',

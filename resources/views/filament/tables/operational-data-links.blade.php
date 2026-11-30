@@ -38,8 +38,12 @@
         @if($hasOrder)
             <x-filament::icon-button wire:click="mountAction('editDataOrder', { row: '{{ $record->id }}' })" wire:loading.attr="disabled" wire:loading.class="wms-table-action-loading"
                 icon="heroicon-o-pencil-square" :label="$continueLabel" :tooltip="$continueLabel" class="wms-table-action wms-table-action--edit" />
-            <x-filament::icon-button tag="a" :href="route('outbound-orders.delivery-note', $record->order_id)"
-                target="_blank" rel="noopener noreferrer" icon="heroicon-o-document-text" label="Surat Jalan" tooltip="Surat Jalan" class="wms-table-action wms-table-action--print" />
+            @if($record->quick_load_state === 'open')
+                <x-filament::icon-button disabled icon="heroicon-o-document-text" label="Surat Jalan" tooltip="Selesaikan muatan di Outbound Cepat untuk mencetak surat jalan" class="wms-table-action wms-table-action--print" />
+            @else
+                <x-filament::icon-button tag="a" :href="route('outbound-orders.delivery-note', $record->order_id)"
+                    target="_blank" rel="noopener noreferrer" icon="heroicon-o-document-text" label="Surat Jalan" tooltip="Surat Jalan" class="wms-table-action wms-table-action--print" />
+            @endif
         @else
             <x-filament::icon-button disabled icon="heroicon-o-pencil-square" :label="$continueLabel" tooltip="Order belum tersedia" class="wms-table-action wms-table-action--edit" />
             <x-filament::icon-button disabled icon="heroicon-o-document-text" label="Surat Jalan" tooltip="Surat jalan belum tersedia karena belum ada order" class="wms-table-action wms-table-action--print" />

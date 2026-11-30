@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\CageStatus;
+use App\Filament\Pages\LaporanOutbound;
+use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
 use App\Filament\Pages\PickList;
 use App\Filament\Pages\ScanGateOut;
@@ -89,6 +91,22 @@ class OutboundPresentationTest extends TestCase
         Livewire::test(ListOutboundOrders::class)
             ->mountTableAction(['recordDetails', 'cetakSuratJalan'], $pick->outboundOrder)
             ->assertSee('wms-inbound-document-frame', false)->assertSee('srcdoc=', false)->assertSee('Surat Jalan');
+    }
+
+    public function test_loading_truck_has_no_printable_note_in_other_outbound_screens(): void
+    {
+        $user = User::factory()->admin()->create();
+        $this->actingAs($user);
+        $pick = $this->fixture();
+        $order = $pick->outboundOrder;
+        $order->update(['quick_load_state' => 'open', 'dock_finalization' => true, 'dispatch_user_id' => $user->id]);
+        $pick->update(['picked_at' => now(), 'gateout_at' => now()]);
+
+        Livewire::test(ListOutboundOrders::class)->assertTableActionHidden('cetakSuratJalan', $order);
+        Livewire::test(LaporanOutbound::class)->assertTableActionDisabled('suratJalan', $pick->fresh());
+        Livewire::test(OutboundData::class)
+            ->assertSee($order->no)
+            ->assertDontSee(route('outbound-orders.delivery-note', $order), false);
     }
 
     public function test_allocation_summary_covers_all_rows_and_resets_when_switching_order(): void

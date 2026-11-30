@@ -382,7 +382,7 @@ class OutboundOrderResource extends Resource
     {
         return Tables\Actions\Action::make('cetakSuratJalan')->label('Cetak Surat Jalan')
             ->icon('heroicon-o-printer')->color('warning')->extraAttributes(['class' => 'kent-drawer-print'])
-            ->authorize(fn (OutboundOrder $record): bool => static::canView($record))
+            ->authorize(fn (OutboundOrder $record): bool => static::canView($record) && ! $record->isQuickLoadOpen())
             ->slideOver()->modalWidth('2xl')->stickyModalHeader()->stickyModalFooter()
             ->extraModalWindowAttributes(['class' => 'wms-inbound-detail-drawer wms-inbound-document-drawer kent-receipt-drawer'])
             ->modalHeading('Surat Jalan')->modalDescription(fn (OutboundOrder $record): string => $record->no)
