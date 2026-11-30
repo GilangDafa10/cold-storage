@@ -485,7 +485,8 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
     color: var(--wms-text-soft);
     font-weight: 600;
 }
-.wms-outbound-quick .quick-switch button[aria-pressed="true"] {
+.wms-outbound-quick .quick-switch button[aria-pressed="true"],
+.wms-outbound-quick .quick-pick button[aria-pressed="true"] {
     color: var(--wms-action-light-ink);
     background: var(--wms-brand);
 }
@@ -577,6 +578,26 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
     margin-block: var(--wms-space-3);
     font-size: var(--wms-text-sm);
 }
+.wms-outbound-quick .quick-pick button {
+    flex: 1;
+    min-height: var(--wms-control-height);
+}
+.wms-outbound-quick .quick-pick-detail {
+    margin-top: var(--wms-space-3);
+}
+.wms-outbound-quick .quick-pick-total dd {
+    font-size: var(--wms-heading-md);
+    font-variant-numeric: tabular-nums;
+    color: var(--wms-brand-ink);
+}
+.wms-outbound-quick .quick-pick-feedback,
+.wms-outbound-quick .quick-pick-conversion {
+    margin-top: var(--wms-space-1);
+    font-size: var(--wms-text-sm);
+    color: var(--wms-text-soft);
+}
+.wms-outbound-quick .quick-pick-error { color: var(--wms-danger); }
+.wms-outbound-quick .quick-pick-conversion { color: var(--wms-brand-ink); }
 .wms-outbound-quick .quick-hours {
     grid-template-columns: repeat(2, minmax(0, 8rem));
 }

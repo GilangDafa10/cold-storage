@@ -51,22 +51,26 @@ class OutboundCepat extends Page
         }
 
         $cage->loadMissing('customer', 'product', 'location');
-        $cartons = $cage->jumlah_dus_sisa;
+        $unit = $cage->product?->outboundUnit();
+        $cartons = $cage->jumlah_dus_sisa === null ? null : (int) $cage->jumlah_dus_sisa;
+        $showCartons = $unit === 'dus' || ($unit === null && $cartons !== null);
+        $balance = $showCartons ? $cartons : (float) $cage->net_kg;
         $location = $cage->location?->kode ?? match (true) {
             $cage->isInTransit() => 'Area transit',
             $cage->status === CageStatus::PENDING => 'Menunggu peletakan',
             default => 'Lokasi belum tersedia',
         };
         $this->scannedCage = [
+            'id' => $cage->id,
             'code' => $this->scannedCageCode,
             'customer' => $cage->customer?->nama,
             'sku' => $cage->product?->kode,
             'product' => $cage->product?->deskripsi,
             'lot' => $cage->lot_no,
             'origin' => $location,
-            'balance' => $cartons === null
-                ? Number::format((float) $cage->net_kg, maxPrecision: 2, locale: 'id').' kg'
-                : Number::format((int) $cartons, locale: 'id').' dus',
+            'pick_unit' => $unit,
+            'pick_balance' => $unit === null ? null : $balance,
+            'balance' => $balance === null ? '—' : Number::format($balance, maxPrecision: 2, locale: 'id').($showCartons ? ' dus' : ' kg'),
         ];
 
         $waiting = OperationalDataQuery::awaitingAdminWeigh()->where('cage_id', $cage->id)->exists();

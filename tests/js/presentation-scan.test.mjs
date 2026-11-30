@@ -161,6 +161,19 @@ test('quick outbound routes a short hardware scan while preserving the truck pla
  assert.equal(plate.value, 'B 1234');
  assert.deepEqual(f.scans, ['A1']);
 });
+test('Enter keeps a typed partial amount while cage scans can still start from that field', () => {
+ const f = fixture({submitOnBlur: false, minLength: 1});
+ const amount = {
+  value: '', type: 'text', hasAttribute: name => name === 'data-scan-quantity',
+  dispatchEvent(event) { f.fire(event.type, this); },
+ };
+ assert.equal(f.scan(amount, '12,5').prevented, undefined);
+ assert.equal(amount.value, '12,5');
+ assert.deepEqual(f.scans, []);
+ f.scan(amount, 'P00257');
+ assert.equal(amount.value, '12,5');
+ assert.deepEqual(f.scans, ['P00257']);
+});
 test('reset after validation failure allows the same invalid barcode to be tried again',()=>{
  const f=fixture();f.scan(f.cage,'UNKNOWN');f.cage.value='';f.capture.reset();f.fire('blur',f.cage);f.scan(f.cage,'UNKNOWN');
  assert.deepEqual(f.scans,['UNKNOWN','UNKNOWN']);

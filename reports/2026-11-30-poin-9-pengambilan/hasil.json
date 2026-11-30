@@ -1,0 +1,225 @@
+{
+  "phase": "candidate",
+  "transaksi_awal": {
+    "cage": [
+      {
+        "kode": "P00255",
+        "penerimaan": "R00000001",
+        "customer": "PT Laut Segar QA",
+        "sku": "UDG-031",
+        "barang": "Udang vaname 31/40",
+        "lot": "LOT-3011",
+        "lokasi": "5-A01",
+        "awal_dus": 40,
+        "sisa_dus": 32,
+        "berat_kotor_kg": 340,
+        "tare_kg": 20,
+        "sisa_kg": 320,
+        "status": "PARTIAL"
+      },
+      {
+        "kode": "P00256",
+        "penerimaan": "R00000002",
+        "customer": "PT Bahari QA",
+        "sku": "CMI-KG",
+        "barang": "Cumi utuh",
+        "lot": "LOT-3012",
+        "lokasi": "5-B01",
+        "awal_dus": null,
+        "sisa_dus": null,
+        "berat_kotor_kg": 107.5,
+        "tare_kg": 20,
+        "sisa_kg": 87.5,
+        "status": "STORED"
+      },
+      {
+        "kode": "P00257",
+        "penerimaan": "R00000003",
+        "customer": "PT Bahari QA",
+        "sku": "IKA-TON",
+        "barang": "Ikan beku curah",
+        "lot": "LOT-3013",
+        "lokasi": "5-C01",
+        "awal_dus": null,
+        "sisa_dus": null,
+        "berat_kotor_kg": 1220,
+        "tare_kg": 20,
+        "sisa_kg": 1200,
+        "status": "STORED"
+      }
+    ],
+    "mutasi": 4,
+    "pick": 0,
+    "order_keluar": 0
+  },
+  "perangkat": "Chrome 1440 x 980",
+  "uji": [
+    {
+      "sku": "UDG-031",
+      "mode": "Cage utuh",
+      "hasil": "Ambil seluruh saldo\n32 dus",
+      "konversi": ""
+    },
+    {
+      "sku": "UDG-031",
+      "mode": "Sebagian",
+      "jumlah": "8",
+      "konversi": "",
+      "pindah_tampilan": "draft tetap"
+    },
+    {
+      "sku": "CMI-KG",
+      "mode": "Cage utuh",
+      "hasil": "Ambil seluruh saldo\n87,5 kg",
+      "konversi": ""
+    },
+    {
+      "sku": "CMI-KG",
+      "mode": "Sebagian",
+      "jumlah": "12,5",
+      "konversi": "",
+      "pindah_tampilan": "draft tetap"
+    },
+    {
+      "sku": "IKA-TON",
+      "mode": "Cage utuh",
+      "hasil": "Ambil seluruh saldo\n1.200 kg",
+      "konversi": "Setara 1,2 ton saat dicatat."
+    },
+    {
+      "sku": "IKA-TON",
+      "mode": "Sebagian",
+      "jumlah": "250",
+      "konversi": "Setara 0,25 ton saat dicatat.",
+      "pindah_tampilan": "draft tetap"
+    }
+  ],
+  "validasi": [
+    {
+      "sku": "UDG-031",
+      "masukan": "1,5",
+      "pesan": "Masukkan jumlah dus dalam bilangan bulat."
+    },
+    {
+      "sku": "UDG-031",
+      "masukan": "0",
+      "pesan": "Jumlah pengambilan harus lebih dari nol."
+    },
+    {
+      "sku": "UDG-031",
+      "masukan": "32",
+      "pesan": "Untuk mengambil seluruh saldo, pilih Cage utuh."
+    },
+    {
+      "sku": "UDG-031",
+      "masukan": "33",
+      "pesan": "Jumlah melebihi saldo cage (32 dus)."
+    },
+    {
+      "sku": "CMI-KG",
+      "masukan": "0",
+      "pesan": "Jumlah pengambilan harus lebih dari nol."
+    },
+    {
+      "sku": "CMI-KG",
+      "masukan": "87,5",
+      "pesan": "Untuk mengambil seluruh saldo, pilih Cage utuh."
+    },
+    {
+      "sku": "CMI-KG",
+      "masukan": "88",
+      "pesan": "Jumlah melebihi saldo cage (87,5 kg)."
+    },
+    {
+      "sku": "IKA-TON",
+      "masukan": "0",
+      "pesan": "Jumlah pengambilan harus lebih dari nol."
+    },
+    {
+      "sku": "IKA-TON",
+      "masukan": "1200",
+      "pesan": "Untuk mengambil seluruh saldo, pilih Cage utuh."
+    },
+    {
+      "sku": "IKA-TON",
+      "masukan": "1201",
+      "pesan": "Jumlah melebihi saldo cage (1.200 kg)."
+    }
+  ],
+  "entry": [
+    "wire:navigate Proses ke Cepat",
+    "reload langsung Cepat"
+  ],
+  "transaksi_akhir": {
+    "cage": [
+      {
+        "kode": "P00255",
+        "penerimaan": "R00000001",
+        "customer": "PT Laut Segar QA",
+        "sku": "UDG-031",
+        "barang": "Udang vaname 31/40",
+        "lot": "LOT-3011",
+        "lokasi": "5-A01",
+        "awal_dus": 40,
+        "sisa_dus": 32,
+        "berat_kotor_kg": 340,
+        "tare_kg": 20,
+        "sisa_kg": 320,
+        "status": "PARTIAL"
+      },
+      {
+        "kode": "P00256",
+        "penerimaan": "R00000002",
+        "customer": "PT Bahari QA",
+        "sku": "CMI-KG",
+        "barang": "Cumi utuh",
+        "lot": "LOT-3012",
+        "lokasi": "5-B01",
+        "awal_dus": null,
+        "sisa_dus": null,
+        "berat_kotor_kg": 107.5,
+        "tare_kg": 20,
+        "sisa_kg": 87.5,
+        "status": "STORED"
+      },
+      {
+        "kode": "P00257",
+        "penerimaan": "R00000003",
+        "customer": "PT Bahari QA",
+        "sku": "IKA-TON",
+        "barang": "Ikan beku curah",
+        "lot": "LOT-3013",
+        "lokasi": "5-C01",
+        "awal_dus": null,
+        "sisa_dus": null,
+        "berat_kotor_kg": 1220,
+        "tare_kg": 20,
+        "sisa_kg": 1200,
+        "status": "STORED"
+      }
+    ],
+    "mutasi": 4,
+    "pick": 0,
+    "order_keluar": 0
+  },
+  "shipping": {
+    "plate": "B 3099 QA",
+    "destination": "Gudang Bekasi",
+    "customerReference": "PO-SJ/09/Q",
+    "plugin_jam": "2.5",
+    "overtime_jam": "1.25"
+  },
+  "scans": [
+    "P00255",
+    "P00256",
+    "P00257",
+    "P99999",
+    "P00255",
+    "P00255"
+  ],
+  "jsErrors": [],
+  "httpErrors": [],
+  "fase": "candidate",
+  "sha": "candidate",
+  "sha256_manifest": "4e9c80fa29aea19db75df647783cf22834e1661df8969d907127583e6b6ca6a9"
+}

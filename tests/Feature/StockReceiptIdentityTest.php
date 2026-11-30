@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class StockReceiptIdentityTest extends TestCase
@@ -220,22 +221,52 @@ class StockReceiptIdentityTest extends TestCase
         $cage->update(['status' => CageStatus::PARTIAL, 'location_id' => $this->location->id, 'jumlah_dus_sisa' => 7]);
         $page = Livewire::test(OutboundCepat::class)->call('scan', $cage->receipt_number)
             ->assertSet('scannedCage', [
+                'id' => $cage->id,
                 'code' => $cage->cage_id,
                 'customer' => $this->customer->nama,
                 'sku' => $this->product->kode,
                 'product' => $this->product->deskripsi,
                 'lot' => $cage->lot_no,
                 'origin' => $this->location->kode,
+                'pick_unit' => 'dus',
+                'pick_balance' => 7,
                 'balance' => '7 dus',
             ]);
 
         $cage->update(['jumlah_dus_sisa' => 0]);
-        $page->call('scan', $cage->receipt_number)->assertSet('scannedCage.balance', '0 dus')
+        $page->call('scan', $cage->receipt_number)->assertSet('scannedCage.balance', '0 dus')->assertSet('scannedCage.pick_balance', 0)
             ->call('scan', 'TIDAK-ADA')->assertSet('scannedCage', null)
             ->assertSet('scannedCageCode', null)->assertSet('scanStatus', 'Cage tidak ditemukan.');
         $this->assertDatabaseCount('stock_movements', 1);
         $this->assertDatabaseCount('outbound_orders', 0);
         $this->assertDatabaseCount('picks', 0);
+    }
+
+    public static function quickOutboundBalances(): array
+    {
+        return [
+            'kg with optional cartons' => ['kg', false, 8, 'kg', 87.5, '87,5 kg'],
+            'ton measured in kg' => ['ton', false, 8, 'ton', 87.5, '87,5 kg'],
+            'carton count missing' => ['dus', false, null, 'dus', null, '—'],
+            'legacy SKU with cartons' => ['pcs', false, 8, null, null, '8 dus'],
+            'temporary SKU without cartons' => ['kg', true, null, null, null, '87,5 kg'],
+        ];
+    }
+
+    #[DataProvider('quickOutboundBalances')]
+    public function test_quick_outbound_uses_the_sku_unit_for_pick_quantity(
+        string $uom, bool $temporary, ?int $cartons, ?string $unit, ?float $quantity, string $display,
+    ): void
+    {
+        $cage = $this->intake();
+        $this->product->update(['uom' => $uom, 'is_temporary' => $temporary]);
+        $cage->update(['jumlah_dus_sisa' => $cartons, 'net_kg' => 87.5]);
+
+        Livewire::test(OutboundCepat::class)->call('scan', $cage->receipt_number)
+            ->assertSet('scannedCage.id', $cage->id)->assertSet('scannedCage.pick_unit', $unit)
+            ->assertSet('scannedCage.pick_balance', $quantity)->assertSet('scannedCage.balance', $display);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertDatabaseCount('outbound_orders', 0);
     }
 
     public function test_quick_outbound_reports_net_kg_and_rejects_closed_receipts_on_reused_cages(): void

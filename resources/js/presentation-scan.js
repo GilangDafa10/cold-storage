@@ -47,9 +47,10 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
         if (event.key === 'Shift') return;
         if (!ready(event.target) || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.repeat) { flush(); return; }
         const scanField = field(), target = event.target, stamp = now();
-        // A quickly typed number in a weighing field is still a weight. Prefixed cage scans keep priority.
-        const weightDigits = target.hasAttribute?.('data-inbound-weight') && /^[+-]?(?:\d+[.,]?\d*|[.,]\d+)$/.test(burst?.text ?? '');
-        const fast = burst?.target === target && !weightDigits && (burst.scanner || (stamp - burst.at <= maxGap && burst.text.length >= minLength));
+        // Enter on a numeric entry keeps the typed quantity. Prefixed cage scans still reach the scanner.
+        const quantityField = target.hasAttribute?.('data-inbound-weight') || target.hasAttribute?.('data-scan-quantity');
+        const typedQuantity = quantityField && /^[+-]?(?:\d+[.,]?\d*|[.,]\d+)$/.test(burst?.text ?? '');
+        const fast = burst?.target === target && !typedQuantity && (burst.scanner || (stamp - burst.at <= maxGap && burst.text.length >= minLength));
         if (event.key === 'Enter' && (target === scanField || fast)) {
             event.preventDefault(); event.stopImmediatePropagation(); stop();
             let value = target === scanField ? scanField.value : burst.text;

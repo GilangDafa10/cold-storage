@@ -3,6 +3,7 @@ import './report-tooltips';
 import './report-headers';
 import './gate-monitor';
 import './document-preview';
+import './quick-outbound-pick';
 import './home-refresh';
 // Native Filament Chart.js plugin; no separate chart runtime.
 const plugin = {
