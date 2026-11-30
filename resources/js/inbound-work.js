@@ -44,12 +44,33 @@ class InboundWork extends HTMLElement {
             this.querySelector('presentation-scan')?.reset();this.focusCage();
         }, {signal:this.abort.signal});
         this.addEventListener('presentation-scan', event => {void this.submitScan(event.detail.value);}, {signal:this.abort.signal});
+        this.addEventListener('keydown', event => this.handleWeighingEnter(event), {signal: this.abort.signal});
         this.addEventListener('submit', event => {
             if(this.pendingScan===null)return;
             event.preventDefault();event.stopImmediatePropagation();this.pendingSubmit=event.target;this.scanNotice('Memeriksa cage…');
         }, {capture:true,signal:this.abort.signal});
     }
     scanField(){return this.querySelector('[data-scanner-cage]')||this.querySelector('input[id$=".cage_asset_kode"]');}
+    handleWeighingEnter(event) {
+        if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing
+            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const input = event.target;
+        if (event.repeat && input === this.scanField()) {
+            event.preventDefault();
+            return;
+        }
+        if (!input.hasAttribute('data-inbound-weight')) return;
+        event.preventDefault();
+        if (event.repeat || input.readOnly || input.disabled) return;
+
+        const form = input.form;
+        const missing = [...form.querySelectorAll('[data-inbound-weight]')].find(field => field.value === '');
+        if (missing) {
+            missing.focus();
+            return;
+        }
+        form.querySelector('.wms-intake-save-button')?.click();
+    }
     afterLabelPrint(summary, url) {
         if (!summary) {
             this.focusCage();

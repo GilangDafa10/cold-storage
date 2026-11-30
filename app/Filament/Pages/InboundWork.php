@@ -580,7 +580,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             $fields['cage_asset_kode']->visible()->helperText(fn () => 'Jenis palet: '.$this->correctionCage?->cageAsset?->palletType?->nama.' · Tare sesuai penerimaan.');
         }
         $fields['untagged_pallet']->afterStateUpdated(fn () => $this->resetCageScan());
-        $fields['gross_kg']->extraInputAttributes(['wire:loading.attr' => 'readonly', 'wire:target' => 'data.cage_asset_kode']);
+        $fields['gross_kg']->extraInputAttributes(['data-inbound-weight' => 'gross', 'wire:loading.attr' => 'readonly', 'wire:target' => 'data.cage_asset_kode']);
 
         $info = fn (string $name, string $label, string $message) => Forms\Components\Actions\Action::make($name)
             ->view('filament.inbound.field-info')->viewData(['infoId' => $name, 'infoLabel' => $label, 'message' => $message]);
@@ -619,16 +619,16 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                 Forms\Components\Grid::make(['default' => 1, 'sm' => 12])
                     ->extraAttributes(['class' => 'wms-intake-weight-equation'])
                     ->schema([
-                        $fields['gross_kg']->label('Berat kotor')->live(debounce: 500)
+                        $fields['gross_kg']->label('Berat kotor')->live()
                             ->afterStateUpdated(fn () => $this->refreshRackSuggestion())
                             ->columnSpan(['default' => 1, 'sm' => 5]),
-                        $fields['tare_kg']->label('Tare')->live(debounce: 500)
+                        $fields['tare_kg']->label('Tare')->live()
                             ->afterStateUpdated(fn () => $this->refreshRackSuggestion())
                             ->columnSpan(['default' => 1, 'sm' => 3])
                             ->helperText(null)
                             ->disabled(fn (Get $get) => blank($get('customer_id')) || blank($get('product_id'))
                                 || ($get('untagged_pallet') ? blank($get('untagged_pallet_type_id')) : blank($get('cage_asset_kode'))))
-                            ->extraInputAttributes(['wire:loading.attr' => 'readonly', 'wire:target' => 'data.cage_asset_kode']),
+                            ->extraInputAttributes(['data-inbound-weight' => 'tare', 'wire:loading.attr' => 'readonly', 'wire:target' => 'data.cage_asset_kode']),
                         $fields['net_kg_preview']->label('Berat bersih')
                             ->columnSpan(['default' => 1, 'sm' => 4])
                             ->extraAttributes(['class' => 'wms-intake-weight-value wms-intake-net-value'])

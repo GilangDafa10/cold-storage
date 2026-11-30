@@ -14,7 +14,7 @@ function fixture({globalScanner=false}={}){
   if(type==='input'&&!e.stopped)updates.push({target,value:target.value});return e;
  };
  const field=()=>({value:'',disabled:false,isConnected:true,getClientRects:()=>[{}],dispatchEvent(event){fire(event.type,this);}});
- const cage=field(),gross=field();gross.type='number';
+ const cage=field(),gross=field();gross.type='number';gross.hasAttribute=name=>name==='data-inbound-weight';
  const elements=new Map();
  host.querySelector=()=>null;
  const context={Event:InputEvent,AbortController,HTMLElement:class {},customElements:elements,
@@ -97,6 +97,28 @@ test('normal weight typing is delivered after the short input buffer and Enter k
  assert.equal(e.prevented,undefined);assert.equal(f.gross.value,'120');assert.deepEqual(f.scans,[]);
  assert.equal(f.updates.at(-1).value,'120');
 });
+test('fast integer and decimal weights are delivered before Enter while numeric cage codes still scan', () => {
+ for (const weight of ['1250', '123.75', '20.25']) {
+  const f = fixture();
+  assert.equal(f.scan(f.cage, '012345').prevented, true);
+  const enter = f.scan(f.gross, weight);
+  assert.deepEqual(f.scans, ['012345']);
+  assert.equal(enter.prevented, undefined);
+  assert.equal(f.gross.value, weight);
+  assert.equal(f.updates.at(-1).value, weight);
+ }
+});
+test('replaying a buffered number preserves the browser editing state while a decimal separator is pending', () => {
+ const f = fixture();
+ let writes = 0;
+ // Chrome can display "123." while the numeric input still exposes "123" as its value.
+ Object.defineProperty(f.gross, 'value', {get: () => '123', set: () => { writes++; }});
+ f.fire('keydown', f.gross, {key: '.'});
+ f.fire('input', f.gross);
+ f.advance(60);
+ assert.equal(writes, 0);
+ assert.equal(f.updates.at(-1).value, '123');
+});
 test('a render during the short manual input buffer does not discard the last typed value',()=>{
  const f=fixture();f.key(f.gross,'2');f.gross.value='';f.advance(100);
  assert.equal(f.gross.value,'2');assert.equal(f.updates.at(-1).value,'2');
@@ -142,6 +164,37 @@ function controller(){
  const host=new cls();host.dataset={componentId:'page-1'};host.querySelector=selector=>selector==='[data-scan-status]'?notice:selector==='presentation-scan'?scanner:selector.includes('gross_kg')?gross:field;host.connectedCallback();
  return{host,field,gross,notice,scanner,calls,events,handlers,done(){resolve();},fail(){reject(new Error('offline'));}};
 }
+test('weighing Enter focuses an empty tare then submits the completed weights only once', () => {
+ const f = controller();
+ const tare = {value: '', focus() { this.focused = true; }};
+ const gross = {value: '123.75'};
+ const fields = [gross, tare];
+ let saves = 0;
+ const button = {click() { saves++; for (const field of fields) field.readOnly = true; }};
+ const form = {
+  querySelectorAll: () => fields,
+  querySelector: selector => selector === '.wms-intake-save-button' ? button : null,
+ };
+ for (const input of fields) {
+  input.form = form;
+  input.hasAttribute = name => name === 'data-inbound-weight';
+ }
+ const enter = (target, repeat = false) => {
+  const event = {key: 'Enter', target, repeat, preventDefault() { this.defaultPrevented = true; }};
+  f.handlers.get('keydown')(event);
+  assert.equal(event.defaultPrevented, true);
+ };
+ enter(f.field, true);
+ enter(gross);
+ assert.equal(tare.focused, true);
+ assert.equal(saves, 0);
+ tare.value = '20.25';
+ enter(tare, true);
+ assert.equal(saves, 0);
+ enter(tare);
+ enter(tare);
+ assert.equal(saves, 1);
+});
 test('in-flight repeated scans coalesce and a new cage warns without making another request',async()=>{
  const f=controller();const pending=f.host.submitScan('C00001');await f.host.submitScan('C00001');await f.host.submitScan('C00002');
  assert.deepEqual(f.calls,['C00001']);assert.equal(f.field.value,'C00001');assert.match(f.notice.textContent,/Cage sebelumnya belum disimpan/);

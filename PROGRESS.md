@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 4 · Simpan dan cetak dengan Enter di Inbound, 30 November 2026
+
+- Enter setelah scan mengarahkan Admin ke berat kotor. Jika tare masih kosong, Enter memindahkan kursor ke tare. Setelah kedua berat terisi, Enter menjalankan **Simpan & Cetak**. Uji Chrome pada tare otomatis dan manual menghasilkan satu penerimaan, satu mutasi masuk, dan satu permintaan cetak per cage meskipun Enter ditekan berulang saat penyimpanan berlangsung.
+
 ## Poin 3 · Persiapan cage berikutnya di Inbound, 30 November 2026
 
 - Klik **Lanjut** menyiapkan barcode dan berat baru serta menghitung ulang lokasi. Di Chrome QA, tujuan berubah dari 5-A01 ke 5-B01, tare manual menunggu input, dan tare otomatis baru terisi 42 kg setelah cage baru dipindai. Tiga penyimpanan menghasilkan tiga mutasi masuk. [Daftar revisi dan screenshot](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)

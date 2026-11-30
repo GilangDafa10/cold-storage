@@ -13,7 +13,8 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
         if (burst?.scanner) {
             burst.target.value = burst.before;
         } else if (burst?.buffered && burst.target !== field() && burst.target.isConnected !== false) {
-            burst.target.value = burst.pendingValue;
+            // Reassigning even an equal value on type=number can erase the decimal separator mid-entry.
+            if (burst.target.value !== burst.pendingValue) burst.target.value = burst.pendingValue;
             replay(burst.target);
         }
         burst = null;
@@ -46,7 +47,9 @@ export function createPresentationCapture(host, field, emit, {now = () => perfor
         if (event.key === 'Shift') return;
         if (!ready(event.target) || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.repeat) { flush(); return; }
         const scanField = field(), target = event.target, stamp = now();
-        const fast = burst?.target === target && (burst.scanner || (stamp - burst.at <= maxGap && burst.text.length >= minLength));
+        // A quickly typed number in a weighing field is still a weight. Prefixed cage scans keep priority.
+        const weightDigits = target.hasAttribute?.('data-inbound-weight') && /^[\d.,+-]+$/.test(burst?.text ?? '');
+        const fast = burst?.target === target && !weightDigits && (burst.scanner || (stamp - burst.at <= maxGap && burst.text.length >= minLength));
         if (event.key === 'Enter' && (target === scanField || fast)) {
             event.preventDefault(); event.stopImmediatePropagation(); stop();
             const value = fast ? burst.text : scanField.value;
