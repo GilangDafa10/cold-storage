@@ -28,7 +28,7 @@
     @if(!$this->correctionCageId)
     <div class="wms-intake-submit">
         <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="save" icon="heroicon-o-printer" class="wms-intake-save-button">Simpan &amp; Cetak</x-filament::button>
-        <p>Customer &amp; SKU tetap. Langsung lanjut cage berikutnya.</p>
+        <p>Setelah cetak, pilih Lanjut atau Barang lain untuk truk ini.</p>
         @if($errors->any())
             <div class="wms-intake-error" role="alert" data-testid="inbound-save-errors"><strong>Belum tersimpan</strong>@foreach(array_unique($errors->all()) as $error)<p>{{ $error }}</p>@endforeach</div>
         @endif

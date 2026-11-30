@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InboundWorkTest extends TestCase
@@ -508,6 +509,92 @@ class InboundWorkTest extends TestCase
         $page->call('continueSameGoods', $page->get('lastCageId'))->assertSet('data.lot_no', 'LOT-WORK');
         $this->assertNull($page->get('data.jumlah_dus'));
         $this->assertNull($page->get('data.expiry_date'));
+    }
+
+    public function test_different_goods_clears_goods_and_weighing_but_keeps_the_truck_and_saved_stock(): void
+    {
+        $nextProduct = Product::create(['customer_id' => $this->customer->id, 'kode' => 'SKU-NEXT', 'deskripsi' => 'Barang lain', 'uom' => 'kg']);
+        $nextCage = $this->data('W-0002');
+        Location::create(['kode' => '1-02-01', 'chamber' => '1', 'baris' => '02', 'kolom' => 1, 'kapasitas' => 2]);
+        $order = InboundOrder::create([
+            'customer_id' => $this->customer->id, 'tanggal' => today(), 'status' => 'draft',
+            'supplier' => 'Pemasok QA', 'truck_plate' => 'B 9123 XY', 'container_no' => 'MNBU3649018',
+            'customer_delivery_note_no' => 'SJ-QA', 'asn_no' => 'ASN-QA', 'plugin_jam' => 2.5, 'overtime_jam' => 1,
+            'handling_billing_timing' => 'on_exit', 'storage_plans' => [
+                ['product_id' => $nextProduct->id, 'expected_cages' => 3, 'storage_type' => 'auto'],
+            ],
+        ]);
+        $page = Livewire::withQueryParams(['order' => $order->id])->test(InboundWork::class)
+            ->fillForm($this->data(extra: ['jumlah_dus' => 8, 'expiry_date' => today()->addDay()->toDateString(), 'stock_status' => 'Hold']))
+            ->call('save')->assertHasNoFormErrors();
+        $savedId = $page->get('lastCageId');
+        $transport = $order->fresh()->only(['customer_id', 'supplier', 'truck_plate', 'container_no', 'customer_delivery_note_no',
+            'asn_no', 'plugin_jam', 'overtime_jam', 'handling_billing_timing', 'storage_plans']);
+        $page->call('scanCage', $nextCage['cage_asset_kode'])->set('data.gross_kg', 241)
+            ->set('data', array_replace($page->get('data'), [
+                'tare_kg' => 23, 'tare_alasan' => 'Tare lama', 'weight_variance_reason' => 'Selisih barang lama',
+                'lot_no' => 'LOT-LAMA', 'expiry_date' => today()->toDateString(), 'jumlah_dus' => 8,
+                'stock_status' => 'Hold', 'untagged_pallet' => true, 'untagged_pallet_type_id' => $this->pallet->id,
+                'untagged_owner' => 'customer',
+            ]))
+            ->call('startDifferentGoods', $savedId + 1)->assertReturned(false)->assertSet('data.gross_kg', 241)
+            ->call('startDifferentGoods', $savedId)->assertReturned(true)->assertSet('orderId', $order->id)
+            ->assertSet('lastCageId', $savedId)->assertSet('acceptedCageCode', null)->assertSet('scanError', null)
+            ->assertSet('suggestedLocationId', null)->assertSet('destinationRoom', null)->assertSet('destinationRow', null)
+            ->assertSet('destinationGroup', null)->assertSet('data.stock_status', 'Normal')->assertSet('data.untagged_pallet', false)
+            ->assertSet('data.untagged_owner', 'kent')->assertDispatched('inbound-scan-reset')->assertNotDispatched('inbound-label-requested');
+        foreach (['product_id', 'cage_asset_kode', 'gross_kg', 'tare_kg', 'tare_alasan', 'weight_variance_reason', 'lot_no',
+            'expiry_date', 'jumlah_dus', 'planned_location_id', 'untagged_pallet_type_id'] as $field) {
+            $page->assertSet('data.'.$field, null);
+        }
+        $this->assertNull($page->instance()->labelPreview['product']);
+        $this->assertNull($page->instance()->labelPreview['location']);
+        $restored = Livewire::withQueryParams([])->test(InboundWork::class)->assertSet('orderId', $order->id)
+            ->assertSet('data.product_id', null)->assertSet('data.gross_kg', null)->assertSet('data.planned_location_id', null);
+        foreach ($transport as $field => $value) {
+            $this->assertEquals($value, $field === 'storage_plans' ? array_values($restored->get('data.'.$field)) : $restored->get('data.'.$field));
+        }
+        $this->assertDatabaseCount('inbound_orders', 1);
+        $this->assertDatabaseCount('cages', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertEquals($transport, $order->fresh()->only(array_keys($transport)));
+        $page->set('data.product_id', $nextProduct->id)->assertDispatched('inbound-focus-cage', componentId: $page->instance()->getId());
+        $this->assertNotNull($page->get('data.planned_location_id'));
+        $page->call('scanCage', $nextCage['cage_asset_kode'])->set('data.gross_kg', 130)->set('data.tare_kg', 20)
+            ->call('startDifferentGoods', $savedId)->assertReturned(true)
+            ->call('continueSameGoods', $savedId)->assertReturned(false)
+            ->assertSet('data.product_id', $nextProduct->id)->assertSet('data.gross_kg', 130)
+            ->assertSet('acceptedCageCode', $nextCage['cage_asset_kode'])->call('save')->assertHasNoFormErrors();
+        $this->assertDatabaseHas('cages', ['inbound_id' => $order->id, 'product_id' => $nextProduct->id, 'net_kg' => 110]);
+        $this->assertDatabaseCount('stock_movements', 2);
+        $secondId = $page->get('lastCageId');
+        $page->call('continueSameGoods', $secondId)->assertReturned(true)
+            ->call('startDifferentGoods', $secondId)->assertReturned(false)->assertSet('data.product_id', $nextProduct->id);
+    }
+
+    public static function differentGoodsRateOptions(): array
+    {
+        return ['explicit default' => [true, true], 'single storage rate' => [false, false], 'several without default' => [true, false]];
+    }
+
+    #[DataProvider('differentGoodsRateOptions')]
+    public function test_different_goods_resets_rate_to_customer_default_or_only_storage_rate(bool $multiple, bool $hasDefault): void
+    {
+        $rate = PricingType::create(['nama' => 'Bulanan', 'unit' => 'Month', 'billing_basis' => 'period_based', 'qty_basis' => 'flat']);
+        RateCard::create(['customer_id' => $this->customer->id, 'pricing_type_id' => $rate->id, 'tarif' => 1200]);
+        $used = $rate;
+        if ($multiple) {
+            $used = PricingType::create(['nama' => 'Harian', 'unit' => 'Day', 'billing_basis' => 'per_event_per_day', 'qty_basis' => 'net_kg']);
+            RateCard::create(['customer_id' => $this->customer->id, 'pricing_type_id' => $used->id, 'tarif' => 200]);
+        }
+        if ($hasDefault) {
+            $this->customer->update(['default_pricing_type_id' => $rate->id]);
+        }
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data(extra: ['pricing_type_id' => $used->id]))
+            ->call('save')->assertHasNoFormErrors()->assertSet('data.pricing_type_id', $used->id);
+        $page->call('startDifferentGoods', $page->get('lastCageId'))->assertReturned(true)
+            ->assertSet('data.pricing_type_id', $multiple && ! $hasDefault ? null : $rate->id);
+        $this->assertDatabaseHas('cages', ['id' => $page->get('lastCageId'), 'pricing_type_id' => $used->id]);
     }
 
     public function test_quick_add_customer_preserves_draft_and_selects_created_customer(): void

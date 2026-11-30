@@ -90,26 +90,29 @@ class InboundWork extends HTMLElement {
     async chooseNextCage(button) {
         const dialog = button.closest('[data-next-cage-dialog]');
         if (!dialog?.open || dialog.inert) return;
-        if (button.dataset.nextChoice === 'same') {
-            const wire = window.Livewire.find(this.dataset.componentId);
-            const prepared = await wire.continueSameGoods(this.promptCageId);
-            if (!this.active || !dialog.open) return;
+        const choice = button.dataset.nextChoice;
+        if (choice === 'close') {
             dialog.close();
-            if (prepared) {
-                const field = this.scanField() ?? this.querySelector('input[id$=".gross_kg"]');
-                field?.closest('.wms-intake-foldable')?.dispatchEvent(new CustomEvent('expand'));
-                requestAnimationFrame(() => field?.focus());
-            }
             return;
         }
+        const wire = window.Livewire.find(this.dataset.componentId);
+        const prepared = choice === 'other'
+            ? await wire.startDifferentGoods(this.promptCageId)
+            : await wire.continueSameGoods(this.promptCageId);
+        if (!this.active || !dialog.open) return;
         dialog.close();
-        if (button.dataset.nextChoice === 'other') {
+        if (!prepared) return;
+
+        if (choice === 'other') {
             const sku = this.querySelector('[id="data.product_id"]');
             sku?.closest('.wms-intake-foldable')?.dispatchEvent(new CustomEvent('expand'));
             requestAnimationFrame(() => {
-                const control = sku?.closest('[role="combobox"]') ?? sku;
-                control?.focus();
+                if (sku?.isConnected) window.Alpine.$data(sku).select.showDropdown();
             });
+        } else {
+            const field = this.scanField() ?? this.querySelector('input[id$=".gross_kg"]');
+            field?.closest('.wms-intake-foldable')?.dispatchEvent(new CustomEvent('expand'));
+            requestAnimationFrame(() => field?.focus());
         }
     }
     revealValidationErrors(){

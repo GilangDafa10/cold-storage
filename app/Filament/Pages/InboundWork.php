@@ -111,6 +111,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
     public ?int $preparedNextAfterId = null;
 
     #[Locked]
+    public bool $preparedSameGoods = true;
+
+    #[Locked]
     public string $intakeToken = '';
 
     #[Locked]
@@ -433,15 +436,14 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                             $this->resetErrorBag('data.planned_location_id');
                             $customer = $this->intakeCustomer($this->data['customer_id'] ?? null);
                             $set('handling_billing_timing', $customer?->handling_billing_timing ?? 'first_invoice');
-                            $types = $this->intakeStorageTypes($customer);
-                            $set('pricing_type_id', $customer?->default_pricing_type_id ?? ($types?->count() === 1 ? $types->first()->id : null));
+                            $set('pricing_type_id', $this->defaultStoragePricingType($customer));
                         })
                         ->createOptionForm(fn () => $this->customerCreateFields())
                         ->createOptionUsing(fn (array $data, Form $form) => $this->createOption($data, $form, 'customer'))
                         ->createOptionAction(fn ($action) => $action->label('Tambah Pelanggan')->modalHeading('Tambah Pelanggan')->color('primary')
                             ->extraAttributes(['class' => 'wms-intake-create-master'])
                             ->authorize(fn () => auth()->user()->canCreateOperationalMaster())),
-                    Forms\Components\Select::make('product_id')->afterStateUpdated(fn () => $this->dispatch('inbound-focus-cage', componentId: $this->getId()))->label('SKU / Produk')->placeholder('Pilih SKU / produk')->required()->searchable()->live()
+                    Forms\Components\Select::make('product_id')->label('SKU / Produk')->placeholder('Pilih SKU / produk')->required()->searchable()->live()
                         ->columnSpan(['default' => 1, 'sm' => 7])
                         ->extraFieldWrapperAttributes(['class' => 'wms-intake-master-field'])
                         ->prefixIcon('heroicon-o-cube', isInline: true)
@@ -461,9 +463,9 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
                             ->action(function (Forms\Set $set, Get $get) {
                                 $product = app(TemporarySkuService::class)->forCustomer((int) $get('customer_id'), auth()->user());
                                 $set('product_id', $product->id);
-                                $this->suggestDestination();
+                                $this->afterSkuSelection();
                             }))
-                        ->afterStateUpdated(fn () => $this->suggestDestination())
+                        ->afterStateUpdated(fn () => $this->afterSkuSelection())
                         ->createOptionForm(fn () => $this->productCreateFields())
                         ->createOptionUsing(fn (array $data, Form $form) => $this->createOption($data, $form, 'product'))
                         ->createOptionAction(fn ($action) => $action->label('Tambah SKU')->modalHeading('Tambah SKU / Produk')->color('primary')
@@ -780,15 +782,23 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         ]);
     }
 
+    private function afterSkuSelection(): void
+    {
+        $this->suggestDestination();
+        if (filled($this->data['product_id'] ?? null)) {
+            $this->dispatch('inbound-focus-cage', componentId: $this->getId());
+        }
+    }
+
     public function suggestDestination(): void
     {
         unset($this->storageDecision, $this->labelPreview, $this->locationData);
-        if (empty($this->data['customer_id']) || empty($this->data['product_id'])) {
-            return;
+        $suggestion = null;
+        if (filled($this->data['customer_id'] ?? null) && filled($this->data['product_id'] ?? null)) {
+            $cage = $this->destinationPreview();
+            $type = $this->storageDecision['effective_type'];
+            $suggestion = $type === 'rack' && $cage->gross_kg <= 0 ? null : app(LocationSuggestionService::class)->suggest($cage, $type, $this->storageDecision['expected_cages'], preferNewLocations: true);
         }
-        $cage = $this->destinationPreview();
-        $type = $this->storageDecision['effective_type'];
-        $suggestion = $type === 'rack' && $cage->gross_kg <= 0 ? null : app(LocationSuggestionService::class)->suggest($cage, $type, $this->storageDecision['expected_cages'], preferNewLocations: true);
         $this->suggestedLocationId = $suggestion?->kolom !== null ? $suggestion?->id : null;
         $this->data['planned_location_id'] = $this->suggestedLocationId;
         $this->resetErrorBag('data.planned_location_id');
@@ -918,6 +928,16 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
 
     public function continueSameGoods(int $savedCageId): bool
     {
+        return $this->prepareGoodsForNextCage($savedCageId, sameGoods: true);
+    }
+
+    public function startDifferentGoods(int $savedCageId): bool
+    {
+        return $this->prepareGoodsForNextCage($savedCageId, sameGoods: false);
+    }
+
+    private function prepareGoodsForNextCage(int $savedCageId, bool $sameGoods): bool
+    {
         if ($this->correctionCageId !== null || $savedCageId !== $this->lastCageId) {
             return false;
         }
@@ -926,25 +946,46 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         if (! $cage || $cage->inbound_id !== $this->orderId) {
             return false;
         }
-        // Repeating the same choice must not erase the next cage's scan or weight.
+        // Once either choice has been applied, a retry must preserve the new draft.
         if ($this->preparedNextAfterId === $savedCageId) {
-            return true;
+            return $this->preparedSameGoods === $sameGoods;
         }
 
-        $this->data = array_replace($this->data, [
-            'customer_id' => $cage->customer_id,
-            'product_id' => $cage->product_id,
-            'lot_no' => $cage->lot_no,
-            'expiry_date' => $cage->expiry_date?->toDateString(),
-            'jumlah_dus' => $cage->jumlah_dus_awal,
-            'stock_status' => $cage->stock_status,
-            'pricing_type_id' => $cage->pricing_type_id,
-        ]);
+        if ($sameGoods) {
+            $this->data = array_replace($this->data, [
+                'customer_id' => $cage->customer_id,
+                'product_id' => $cage->product_id,
+                'lot_no' => $cage->lot_no,
+                'expiry_date' => $cage->expiry_date?->toDateString(),
+                'jumlah_dus' => $cage->jumlah_dus_awal,
+                'stock_status' => $cage->stock_status,
+                'pricing_type_id' => $cage->pricing_type_id,
+            ]);
+        } else {
+            $this->data = array_replace($this->data, [
+                'customer_id' => $cage->customer_id,
+                'product_id' => null,
+                'lot_no' => null,
+                'expiry_date' => null,
+                'jumlah_dus' => null,
+                'stock_status' => 'Normal',
+                'pricing_type_id' => $this->defaultStoragePricingType($this->intakeCustomer($cage->customer_id)),
+                'weight_variance_reason' => null,
+                'untagged_pallet' => false,
+                'untagged_pallet_type_id' => null,
+                'untagged_owner' => 'kent',
+            ]);
+            $this->productSearch = '';
+            $this->resetValidation(['data.product_id', 'data.lot_no', 'data.expiry_date', 'data.jumlah_dus',
+                'data.stock_status', 'data.pricing_type_id', 'data.weight_variance_reason',
+                'data.untagged_pallet', 'data.untagged_pallet_type_id', 'data.untagged_owner']);
+        }
         $this->resetCageScan();
         $this->data['gross_kg'] = null;
         $this->resetValidation(['data.cage_asset_kode', 'data.gross_kg', 'data.tare_kg', 'data.tare_alasan']);
         $this->suggestDestination();
         $this->preparedNextAfterId = $savedCageId;
+        $this->preparedSameGoods = $sameGoods;
 
         return true;
     }
@@ -1242,6 +1283,17 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         }
 
         return $this->intakePricingTypes[$customer->id] ??= $customer->storagePricingTypes();
+    }
+
+    private function defaultStoragePricingType(?Customer $customer): ?int
+    {
+        if ($customer?->default_pricing_type_id !== null) {
+            return $customer->default_pricing_type_id;
+        }
+
+        $types = $this->intakeStorageTypes($customer);
+
+        return $types->count() === 1 ? $types->first()->id : null;
     }
 
     private function customerCreateFields(): array

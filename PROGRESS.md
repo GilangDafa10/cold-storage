@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 5 · Barang lain pada truk yang sama, 30 November 2026
+
+- **Barang lain** mempertahankan order dan data truk, mengosongkan detail barang, lalu membuka pencarian SKU. Di Chrome QA, Admin langsung mengetik **CUMI** dan memilih **CUMI-KG**. Fokus pindah ke barcode dan lokasi baru tampil sebagai 5-B01. Dua cage berbeda SKU tersimpan dalam satu order dengan dua mutasi masuk. [Daftar revisi dan tangkapan layar](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+
 ## Poin 4 · Simpan dan cetak dengan Enter di Inbound, 30 November 2026
 
 - Enter setelah scan mengarahkan Admin ke berat kotor. Jika tare masih kosong, Enter memindahkan kursor ke tare. Setelah kedua berat terisi, Enter menjalankan **Simpan & Cetak**. Uji Chrome pada tare otomatis dan manual menghasilkan satu penerimaan, satu mutasi masuk, dan satu permintaan cetak per cage meskipun Enter ditekan berulang saat penyimpanan berlangsung.

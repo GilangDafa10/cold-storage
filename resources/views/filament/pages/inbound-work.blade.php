@@ -45,7 +45,7 @@
             @include('filament.inbound.label-preview')
         </form>
         <div wire:ignore data-label-frame></div>
-        <dialog wire:ignore wire:loading.attr="inert" wire:target="continueSameGoods" data-next-cage-dialog class="wms-next-cage"
+        <dialog wire:ignore wire:loading.attr="inert" wire:target="continueSameGoods,startDifferentGoods" data-next-cage-dialog class="wms-next-cage"
             aria-labelledby="next-cage-heading-{{ $this->getId() }}">
             <div class="wms-next-cage-layout">
                 <div class="wms-next-cage-summary">
