@@ -6,13 +6,15 @@
         : collect();
     $combineDates = $dateFields->count() === 2;
     $visibleCount = count($fields) - ($combineDates ? 1 : 0);
+    $fifoField = $this instanceof \App\Filament\Pages\LaporanOutbound ? ($fields['fifo_note.value'] ?? null) : null;
 @endphp
 
-<div class="kent-inline-table-filters" role="group" aria-label="Pencarian dan filter tabel"
+<div @class(['kent-inline-table-filters', 'kent-outbound-report-filters' => $fifoField !== null]) role="group" aria-label="Pencarian dan filter tabel"
     style="--kent-filter-count: {{ $visibleCount }}">
     <x-filament-tables::search-field :placeholder="$this->getTable()->getSearchPlaceholder()" debounce="350ms" />
 
     @foreach ($fields as $field)
+        @continue($field === $fifoField)
         @continue($combineDates && $field instanceof \Filament\Forms\Components\DatePicker)
         <div class="kent-inline-table-filter" wire:key="{{ $this->getId() }}.inline.{{ $field->getStatePath() }}">
             {{ $field }}
@@ -20,14 +22,18 @@
     @endforeach
 
     @if($combineDates)
-        <x-filament::dropdown placement="bottom-end" width="xs" :shift="true" :class="'kent-report-calendar'.($isChargePeriod ? ' kent-charge-period-calendar' : '')" wire:key="{{ $this->getId() }}.date-range">
+        <x-filament::dropdown placement="bottom-end" width="xs" :shift="true" :teleport="$fifoField !== null" :class="'kent-report-calendar'.($isChargePeriod ? ' kent-charge-period-calendar' : '')" wire:key="{{ $this->getId() }}.date-range">
             <x-slot name="trigger">
                 <button type="button" class="kent-report-calendar-trigger" aria-label="{{ $isChargePeriod ? 'Periode' : 'Filter rentang tanggal' }}"
                     @if($isChargePeriod) title="Periode{{ $dateFields->contains(fn ($field) => filled($field->getState())) ? ': '.$dateFields->map(fn ($field) => $field->getState() ? date('d/m/Y', strtotime($field->getState())) : '…')->join(' – ') : '' }}" aria-pressed="{{ $dateFields->contains(fn ($field) => filled($field->getState())) ? 'true' : 'false' }}" @endif>
                     @if(!$isChargePeriod)
-                    <span>@php($selectedDate = $dateFields->first(fn ($field) => filled($field->getState()))?->getState()){{ $selectedDate && strtotime($selectedDate) !== false ? date('d/m/y', strtotime($selectedDate)) : 'dd/mm/yy' }}@if($dateFields->every(fn ($field) => filled($field->getState()))) · {{ date('d/m/y', strtotime($dateFields->last()->getState())) }}@endif</span>
+                    <span>@php($selectedDate = $dateFields->first(fn ($field) => filled($field->getState()))?->getState()){{ $selectedDate && strtotime($selectedDate) !== false ? date('d/m/y', strtotime($selectedDate)) : ($fifoField ? 'Tanggal' : 'dd/mm/yy') }}@if($dateFields->every(fn ($field) => filled($field->getState()))) · {{ date('d/m/y', strtotime($dateFields->last()->getState())) }}@endif</span>
                     @endif
-                    <x-heroicon-o-calendar-days />
+                    @if($fifoField)
+                        <x-heroicon-m-chevron-down />
+                    @else
+                        <x-heroicon-o-calendar-days />
+                    @endif
                 </button>
             </x-slot>
             <div class="kent-report-calendar-body" x-data="{ boundary: 'from' }">
@@ -48,6 +54,12 @@
         </x-filament::dropdown>
     @endif
 
+    @if($fifoField)
+        <div class="kent-inline-table-filter" wire:key="{{ $this->getId() }}.inline.{{ $fifoField->getStatePath() }}">
+            {{ $fifoField }}
+        </div>
+    @endif
     <x-filament::button color="gray" icon="heroicon-o-arrow-path" wire:click="removeTableFilters"
-        wire:loading.attr="disabled" class="kent-inline-filter-reset">Reset</x-filament::button>
+        :label-sr-only="$fifoField !== null" :tooltip="$fifoField ? 'Reset filter' : null"
+        wire:loading.attr="disabled" class="kent-inline-filter-reset">{{ $fifoField ? 'Reset filter' : 'Reset' }}</x-filament::button>
 </div>

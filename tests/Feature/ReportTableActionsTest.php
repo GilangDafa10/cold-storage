@@ -253,6 +253,8 @@ class ReportTableActionsTest extends TestCase
         Livewire::test(LaporanOutbound::class)->assertCanNotSeeTableRecords([$pick]);
         $pick->update(['gateout_at' => now()]);
         Livewire::test(LaporanOutbound::class)->assertTableActionEnabled('suratJalan', $pick)
+            ->assertSet('toggledTableColumns.outboundLine.product.deskripsi', false)
+            ->set('toggledTableColumns.outboundLine.product.deskripsi', true)
             ->assertSee('Produk laporan')
             ->assertTableColumnStateSet('outboundLine.product.deskripsi', 'Produk laporan', $pick)
             ->assertTableColumnStateSet('net_kg_keluar', 70, $pick)

@@ -43,7 +43,7 @@ class StockEligibilityService
     }
 
     /** Eligibility at confirmation; the reservation check remains in the locked operation. */
-    public function pickBlockReason(Cage $cage, bool $requireStackAccess = false): ?string
+    public function pickBlockReason(Cage $cage, bool $requireStackAccess = false, ?array $stacks = null): ?string
     {
         if ($cage->product?->is_temporary) {
             return 'SKU belum diketahui. Minta Admin melengkapi SKU sebelum pengambilan.';
@@ -64,7 +64,7 @@ class StockEligibilityService
         $cage->loadMissing('location');
         if ($cage->location?->kolom !== null || ($requireStackAccess && $cage->location_id)) {
             $access = app(StackAccessibilityService::class);
-            $stacks = $access->buildStacks(collect([$cage]));
+            $stacks ??= $access->buildStacks(collect([$cage]));
             if (! $access->isAccessible($cage, $stacks)) {
                 $blocker = $access->blocker($cage, $stacks);
                 if ($blocker && $blocker->location_id !== $cage->location_id) {

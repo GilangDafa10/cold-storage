@@ -232,3 +232,75 @@ body.wms-reports-screen .fi-layout .kent-inline-table-filter .choices__list--sin
  body.wms-reports-screen .fi-layout .kent-inline-table-filters:has(select[aria-label="Cage"]) > .fi-ta-search-field { grid-column:1 / -1; }
  body.wms-reports-screen .fi-layout .kent-inline-table-filters:has(select[aria-label="Cage"]) > .kent-inline-filter-reset { justify-self:start; }
 }
+
+/* Keep the column picker at the end of the supervisor’s single filter row. */
+body.wms-outbound-report .fi-layout .fi-ta-header-ctn:has(> .kent-outbound-report-filters) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: var(--wms-space-3);
+    gap: var(--wms-space-2);
+}
+body.wms-outbound-report .fi-layout .kent-outbound-report-filters {
+    position: relative;
+    grid-template-columns: minmax(140px, 1.5fr) minmax(116px, 1fr) minmax(96px, .85fr) minmax(122px, 1fr) minmax(98px, .85fr) minmax(140px, 1.2fr) auto;
+    align-items: center;
+    gap: var(--wms-space-2);
+    padding: 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+}
+body.wms-outbound-report .fi-layout .kent-outbound-report-filters > * { grid-column: auto; }
+body.wms-outbound-report .fi-layout .kent-outbound-report-filters + .fi-ta-header-toolbar { padding: 0; border: 0; }
+body.wms-outbound-report .fi-layout .kent-outbound-report-filters .kent-inline-filter-reset {
+    width: var(--wms-form-control-height);
+    height: var(--wms-form-control-height);
+    padding: 0;
+    border-radius: var(--wms-form-radius);
+}
+body.wms-outbound-report .kent-outbound-report-filters :is(.fi-select-input, .choices__inner) {
+    background-position: right 14px center;
+    padding-inline-end: 44px;
+    text-overflow: ellipsis;
+}
+body.wms-outbound-report .kent-outbound-report-filters .choices__inner:has(.choices__button) { padding-inline-end: 64px; }
+body.wms-outbound-report .kent-outbound-report-filters .choices__button { margin-inline-end: 40px; }
+body.wms-outbound-report .kent-outbound-report-filters .kent-report-calendar-trigger { padding-inline-end: 14px; }
+body.wms-outbound-report .kent-outbound-report-filters .kent-report-calendar-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.wms-outbound-report .kent-outbound-report-filters .kent-report-calendar-trigger svg { width: 16px; height: 16px; }
+
+/* Searchable Filament selects stay in their original DOM so keyboard and option events keep working.
+   Fixed positioning lets their option lists open outside the horizontal scroll area. */
+body.wms-outbound-report .kent-outbound-report-filters .choices.is-open { anchor-name: --outbound-report-select; }
+body.wms-outbound-report .kent-outbound-report-filters .choices__list--dropdown {
+    position: fixed;
+    inset: auto var(--wms-space-3) var(--wms-space-3);
+    width: auto;
+    z-index: 30;
+}
+@supports (top: anchor(bottom)) {
+    body.wms-outbound-report .kent-outbound-report-filters .choices__list--dropdown {
+        position-anchor: --outbound-report-select;
+        --menu-width: min(max(13rem, anchor-size(width)), calc(100vw - 24px));
+        inset: auto;
+        top: anchor(bottom);
+        left: clamp(12px, anchor(left), calc(100vw - var(--menu-width) - 12px));
+        width: var(--menu-width);
+        position-try-fallbacks: flip-block;
+    }
+}
+body.wms-outbound-report .fi-ta-ctn:has(.kent-outbound-report-filters) { overflow: visible; }
+body.wms-outbound-report .kent-outbound-report-filters + .fi-ta-header-toolbar .fi-dropdown-panel {
+    max-height: min(55vh, 26rem);
+    overflow-y: auto;
+}
+@media (max-width: 639px), (pointer: coarse) {
+    body.wms-outbound-report .fi-layout .kent-outbound-report-filters {
+        grid-template-columns: minmax(180px, 1.5fr) minmax(148px, 1fr) minmax(125px, .85fr) minmax(155px, 1fr) minmax(125px, .85fr) minmax(210px, 1.2fr) auto;
+    }
+    body.wms-outbound-report .fi-layout .kent-outbound-report-filters .kent-inline-filter-reset {
+        width: var(--wms-control-height);
+        height: var(--wms-control-height);
+    }
+}

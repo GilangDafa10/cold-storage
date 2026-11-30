@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ActivityLogger;
 use App\Support\OutboundTaskStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,6 +38,13 @@ class Pick extends Model
     public function latestIssue(): HasOne
     {
         return $this->hasOne(PickIssue::class)->latestOfMany();
+    }
+
+    public function quickFifoNote(): HasOne
+    {
+        return $this->hasOne(ActivityLog::class, 'record_id')
+            ->where('tabel', 'picks')
+            ->where('aksi', ActivityLogger::QUICK_FIFO_NOTE);
     }
 
     use HasFactory;

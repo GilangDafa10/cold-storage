@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Models\Product;
+use App\UserRole;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Exports\Enums\ExportFormat;
 use Filament\Forms\Components\DatePicker;
@@ -20,6 +21,8 @@ use Filament\Tables;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\HtmlString;
 
 /**
  * Laporan Outbound (bagian screen 17, prd.md §5.5: "Outbound | Per periode
@@ -33,8 +36,12 @@ use Illuminate\Database\Eloquent\Builder;
 class LaporanOutbound extends Page implements HasTable
 {
     use InteractsWithBoundedPdfExport;
-    use InteractsWithReportLayout;
-    use InteractsWithTable;
+    use InteractsWithReportLayout {
+        reportColumnWidth as private standardReportColumnWidth;
+    }
+    use InteractsWithTable {
+        getTableColumnToggleFormSchema as private standardColumnToggleSchema;
+    }
 
     public static function canAccess(): bool
     {
@@ -62,7 +69,7 @@ class LaporanOutbound extends Page implements HasTable
 
     protected static string $view = 'filament.pages.laporan-outbound';
 
-    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen'];
+    protected array $extraBodyAttributes = ['class' => 'wms-reports-screen wms-outbound-report'];
 
     public function getSubheading(): string
     {
@@ -72,11 +79,90 @@ class LaporanOutbound extends Page implements HasTable
     public static function reportQuery(): Builder
     {
         return Pick::exited()
+            ->when(static::showsFifoNotes(), fn (Builder $query) => $query->with('quickFifoNote'))
             ->with(['outboundOrder.customer', 'cage.cageAsset', 'cage.product', 'cage.customer', 'cage.location', 'cage.palletType', 'cage.pricingType', 'cage.inboundOrder', 'outboundLine.product', 'pickedBy', 'gateoutBy']);
+    }
+
+    protected static function showsFifoNotes(): bool
+    {
+        return auth()->user()?->role === UserRole::SUPERVISOR;
+    }
+
+    protected function reportColumnWidth(string $name): int
+    {
+        if (! static::showsFifoNotes()) {
+            return $this->standardReportColumnWidth($name);
+        }
+
+        return match ($name) {
+            'outboundOrder.no' => 144,
+            'outboundOrder.customer.nama' => 148,
+            'outboundLine.product.kode' => 104,
+            'cage.cage_id', 'fifo_comparison' => 116,
+            'fifo_note' => 66,
+            'fifo_arrival', 'fifo_expiry' => 208,
+            default => $this->standardReportColumnWidth($name),
+        };
+    }
+
+    protected function getTableColumnToggleFormSchema(): array
+    {
+        $schema = $this->standardColumnToggleSchema();
+        foreach ($schema as $checkbox) {
+            if ($checkbox->getName() === 'fifo_comparison') {
+                $checkbox->label('Perbandingan FIFO');
+
+                // Add the new default to existing preferences without resetting other columns.
+                $key = $this->getTableColumnToggleFormStateSessionKey().'.fifo_comparison';
+                if (! session()->has($key)) {
+                    session()->put($key, true);
+                }
+            }
+        }
+
+        return $schema;
+    }
+
+    protected function fifoColumns(): array
+    {
+        $columns = [
+            Tables\Columns\TextColumn::make('fifo_note')
+                ->label('FIFO')->badge()->color('gray')->placeholder('—')
+                ->state(fn (Pick $record) => $record->quickFifoNote ? 'FIFO' : null)
+                ->extraAttributes(fn (Pick $record) => $record->quickFifoNote ? ['aria-label' => 'Ada cage lebih lama'] : []),
+            Tables\Columns\TextColumn::make('fifo_comparison')
+                ->label('Cage lebih lama')->fontFamily('mono')->weight('bold')->color('primary')->placeholder('—')
+                ->extraAttributes(['class' => 'kent-report-cage-code'])
+                ->state(fn (Pick $record) => $record->quickFifoNote?->metadata['older_cage'] ?? null)
+                ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('quickFifoNote',
+                    fn (Builder $note) => $note->whereLike('metadata->older_cage', '%'.$search.'%')
+                        ->orWhereLike('metadata->selected_cage', '%'.$search.'%'))),
+        ];
+
+        foreach (['arrival' => 'Masuk', 'expiry' => 'Kedaluwarsa'] as $key => $label) {
+            $columns[] = Tables\Columns\TextColumn::make('fifo_'.$key)
+                ->label(new HtmlString($label.'<small class="block font-normal">Keluar / lebih lama</small>'))
+                ->hidden(fn (): bool => $this->isTableColumnToggledHidden('fifo_comparison'))
+                ->placeholder('—')
+                ->state(function (Pick $record) use ($key): ?string {
+                    $note = $record->quickFifoNote;
+                    if (! $note) {
+                        return null;
+                    }
+                    $format = static fn (?string $date): string => $date ? Carbon::parse($date)->translatedFormat('d M Y') : '—';
+
+                    return $format($note->metadata['selected_'.$key] ?? null).' / '.$format($note->metadata['older_'.$key] ?? null);
+                })
+                // The complete years remain available in the report's standard cell title.
+                ->formatStateUsing(fn (string $state, Pick $record): string => str_replace(' '.$record->gateout_at->year, '', $state));
+        }
+
+        return $columns;
     }
 
     public function table(Table $table): Table
     {
+        $showFifo = static::showsFifoNotes();
         $canPrintDeliveryNote = static fn (Pick $pick): bool => $pick->outboundOrder
             && ! $pick->outboundOrder->isQuickLoadOpen()
             && (! $pick->outboundOrder->dock_finalization || $pick->gateout_at);
@@ -105,11 +191,15 @@ class LaporanOutbound extends Page implements HasTable
                     ->label('No. Kendaraan'),
                 Tables\Columns\TextColumn::make('cage.cage_id')
                     ->label('Cage Number')
+                    ->state(fn (Pick $record) => $showFifo
+                        ? ($record->quickFifoNote?->metadata['selected_cage'] ?? $record->cage?->cage_id)
+                        : $record->cage?->cage_id)
                     ->weight('bold')
                     ->color('primary')
                     ->extraAttributes(['class' => 'kent-report-cage-code'])
                     ->fontFamily('mono')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('cage.cageAsset', fn (Builder $q) => $q->whereRaw('LOWER(kode) LIKE ?', ['%'.mb_strtolower($search).'%']))),
+                ...($showFifo ? $this->fifoColumns() : []),
                 Tables\Columns\TextColumn::make('outboundLine.product.kode')
                     ->label('Produk'),
                 Tables\Columns\TextColumn::make('outboundLine.product.deskripsi')->label('Deskripsi')->wrap(),
@@ -140,7 +230,7 @@ class LaporanOutbound extends Page implements HasTable
             ], 'cage'))
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_filter')
-                    ->placeholder('Semua pelanggan')
+                    ->placeholder($showFifo ? 'Pelanggan' : 'Semua pelanggan')
                     ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
@@ -161,7 +251,7 @@ class LaporanOutbound extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('product_filter')
-                    ->placeholder('Semua produk')
+                    ->placeholder($showFifo ? 'Produk' : 'Semua produk')
                     ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
@@ -176,7 +266,7 @@ class LaporanOutbound extends Page implements HasTable
                         )
                     )),
                 Tables\Filters\SelectFilter::make('no_kendaraan')
-                    ->placeholder('Semua kendaraan')
+                    ->placeholder($showFifo ? 'Kendaraan' : 'Semua kendaraan')
                     ->modifyFormFieldUsing(fn (Select $field) => $field
                         ->hiddenLabel()
                         ->extraInputAttributes(['aria-label' => $field->getLabel()]))
@@ -197,6 +287,17 @@ class LaporanOutbound extends Page implements HasTable
                             ->when($data['dari'] ?? null, fn (Builder $q, $date) => $q->whereDate('gateout_at', '>=', $date))
                             ->when($data['sampai'] ?? null, fn (Builder $q, $date) => $q->whereDate('gateout_at', '<=', $date));
                     }),
+                ...($showFifo ? [
+                    Tables\Filters\SelectFilter::make('fifo_note')
+                        ->label('Catatan FIFO')->placeholder('Catatan FIFO')
+                        ->options(['older' => 'Ada cage lebih lama'])
+                        ->modifyFormFieldUsing(fn (Select $field) => $field->hiddenLabel()
+                            ->extraInputAttributes(['aria-label' => 'Filter catatan FIFO']))
+                        ->query(fn (Builder $query, array $data) => $query->when(
+                            ($data['value'] ?? null) === 'older',
+                            fn (Builder $query) => $query->whereHas('quickFifoNote')
+                        )),
+                ] : []),
             ])
             ->headerActions([
                 Tables\Actions\ExportAction::make()

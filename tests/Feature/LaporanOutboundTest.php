@@ -13,6 +13,7 @@ use App\Models\PalletType;
 use App\Models\Pick;
 use App\Models\Product;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -107,6 +108,43 @@ class LaporanOutboundTest extends TestCase
             ->filterTable('customer_filter', $this->customer->id)
             ->assertCanSeeTableRecords([$mine])
             ->assertCanNotSeeTableRecords([$other]);
+    }
+
+    public function test_fifo_comparison_and_filter_are_available_only_to_the_supervisor(): void
+    {
+        $planned = ['picked_at' => null, 'gateout_at' => null];
+        $flagged = $this->makePick($planned);
+        $normal = $this->makePick($planned);
+        $pending = $this->makePick($planned);
+        foreach ([$flagged, $normal] as $pick) {
+            $pick->update(['picked_at' => now(), 'gateout_at' => now()]);
+        }
+        foreach ([$flagged, $pending] as $pick) {
+            ActivityLogger::record('outbound.cepat_cage_lebih_lama', 'picks', $pick->id, [
+                'selected_cage' => $pick->cage->cage_id, 'older_cage' => 'CAGE-LEBIH-LAMA',
+                'selected_arrival' => '2026-11-23', 'older_arrival' => '2026-11-15',
+                'selected_expiry' => null, 'older_expiry' => '2027-03-23',
+            ]);
+        }
+
+        Livewire::test(LaporanOutbound::class)
+            ->assertSee('CAGE-LEBIH-LAMA')
+            ->assertCanSeeTableRecords([$flagged, $normal])
+            ->filterTable('fifo_note', 'older')
+            ->assertCanSeeTableRecords([$flagged])
+            ->assertCanNotSeeTableRecords([$normal, $pending])
+            ->call('removeTableFilters')
+            ->searchTable('CAGE-LEBIH-LAMA')
+            ->assertCanSeeTableRecords([$flagged])
+            ->assertCanNotSeeTableRecords([$normal, $pending]);
+
+        $this->actingAs(User::factory()->admin()->create());
+        Livewire::test(LaporanOutbound::class)
+            ->assertDontSee('CAGE-LEBIH-LAMA')
+            ->assertDontSee('Catatan FIFO')
+            ->set('tableFilters.fifo_note.value', 'older')
+            ->assertCanSeeTableRecords([$flagged, $normal])
+            ->assertCanNotSeeTableRecords([$pending]);
     }
 
     public function test_export_pdf_action_returns_valid_pdf(): void

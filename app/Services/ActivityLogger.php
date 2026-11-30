@@ -32,6 +32,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ActivityLogger
 {
+    public const QUICK_FIFO_NOTE = 'outbound.cepat_cage_lebih_lama';
+
     private const PDA_SYNC_CONFLICT = 'pda.sync_conflict';
 
     public static function record(string $aksi, string $tabel, int $recordId, ?array $metadata = null, bool $system = false): ActivityLog
@@ -122,6 +124,7 @@ class ActivityLogger
             'outbound.alokasi_otomatis' => 'Alokasi Outbound Otomatis',
             'outbound.loading_dock' => 'Finalisasi Keluar Loading Dock',
             'outbound.buat_order' => 'Buat Outbound Order',
+            self::QUICK_FIFO_NOTE => 'Outbound Cepat · Ada Cage Lebih Lama',
             'outbound.koreksi_status' => 'Koreksi Status Outbound',
             'outbound.siap_dock' => 'Siapkan Cage dari Kamar ke Dock',
             'putaway.release' => 'Lepaskan Kunci Peletakan',

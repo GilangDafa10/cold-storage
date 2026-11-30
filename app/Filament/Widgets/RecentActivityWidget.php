@@ -57,7 +57,7 @@ class RecentActivityWidget extends TableWidget
     {
         return $table
             ->heading('Aktivitas Terbaru')
-            ->query(ActivityLog::query()->with('user'))
+            ->query(ActivityLog::visibleTo(auth()->user())->with('user'))
             ->columns([
                 Tables\Columns\TextColumn::make('waktu')
                     ->label('Waktu')

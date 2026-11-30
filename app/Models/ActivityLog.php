@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\ActivityLogger;
 use App\UserRole;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -41,6 +43,13 @@ class ActivityLog extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function scopeVisibleTo(Builder $query, ?User $viewer): void
+    {
+        if ($viewer?->role !== UserRole::SUPERVISOR) {
+            $query->where('aksi', '!=', ActivityLogger::QUICK_FIFO_NOTE);
+        }
     }
 
     public function actorLabel(): string

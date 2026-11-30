@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\CageStatus;
 use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\OutboundOrder;
 use App\Models\Pick;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -214,6 +216,8 @@ class QuickOutboundService
                     }
                 }
             }
+            // Removing the selected cage may uncover an older one. Compare the stack as it stands now.
+            $older = $this->olderAvailableCage($cage, $unit, $open?->id);
             $order = $open ?? OutboundOrder::create($header + [
                 'customer_id' => $cage->customer_id, 'tanggal' => today(), 'status' => 'proses',
                 'quick_load_state' => 'open',
@@ -248,9 +252,50 @@ class QuickOutboundService
             if (! $open) {
                 ActivityLogger::record('outbound.buat_order', 'outbound_orders', $order->id, ['source' => 'outbound_cepat']);
             }
+            if ($older) {
+                ActivityLogger::record(ActivityLogger::QUICK_FIFO_NOTE, 'picks', $pick->id, [
+                    'selected_cage' => $cage->cage_id,
+                    'older_cage' => $older->cage_id,
+                    'selected_arrival' => $cage->tgl_masuk->toDateString(),
+                    'older_arrival' => $older->tgl_masuk->toDateString(),
+                    'selected_expiry' => $cage->expiry_date?->toDateString(),
+                    'older_expiry' => $older->expiry_date?->toDateString(),
+                ]);
+            }
 
             return $order->refresh();
         });
+    }
+
+    private function olderAvailableCage(Cage $selected, string $unit, ?int $openOrderId): ?Cage
+    {
+        if (! $selected->tgl_masuk) {
+            return null;
+        }
+
+        $eligibility = app(StockEligibilityService::class);
+        $candidates = Cage::where('customer_id', $selected->customer_id)->where('product_id', $selected->product_id)
+            ->where('tgl_masuk', '<', $selected->tgl_masuk->toDateString())
+            ->whereIn('status', [CageStatus::STORED, CageStatus::PARTIAL])->whereNotNull('location_id')
+            ->where($unit === 'dus' ? 'jumlah_dus_sisa' : 'net_kg', '>', 0)
+            ->whereDoesntHave('picks', fn (Builder $picks) => $picks->whereNull('gateout_at')
+                ->when($openOrderId, fn (Builder $picks) => $picks->orWhere('outbound_id', $openOrderId)))
+            ->orderBy('tgl_masuk')->orderBy('id');
+
+        $match = null;
+        $eligibility->excludeExpired($candidates)->chunk(64, function (Collection $batch) use ($selected, $eligibility, &$match) {
+            $stacks = app(StackAccessibilityService::class)->buildStacks($batch);
+            foreach ($batch as $candidate) {
+                $candidate->setRelation('product', $selected->product);
+                if ($eligibility->pickBlockReason($candidate, requireStackAccess: true, stacks: $stacks) === null) {
+                    $match = $candidate;
+
+                    return false;
+                }
+            }
+        });
+
+        return $match;
     }
 
     private function authorizeOperator(User $user): void

@@ -51,9 +51,12 @@ trait InteractsWithReportLayout
 
     protected function reportColumns(array $columns): array
     {
+        $compactOutbound = $this instanceof LaporanOutbound && static::showsFifoNotes();
         foreach ($columns as $column) {
-            $column->toggleable(isToggledHiddenByDefault: false);
             $name = $column->getName();
+            $hiddenByDefault = $compactOutbound && in_array($name, ['outboundLine.product.deskripsi', 'outboundOrder.tujuan'], true);
+            // The quick-outbound comparison columns share one picker checkbox.
+            $column->toggleable(! in_array($name, ['fifo_note', 'fifo_arrival', 'fifo_expiry'], true), isToggledHiddenByDefault: $hiddenByDefault);
             $width = $this->reportColumnWidth($name);
             $column->width($width)->extraHeaderAttributes(['style' => 'min-width: '.$width.'px'], merge: true);
             if ($column instanceof TextColumn) {
@@ -119,7 +122,7 @@ trait InteractsWithReportLayout
                 }
             }
             if ($this->resetReportColumnPreferences) {
-                data_set($this->toggledTableColumns, $column->getName(), true);
+                data_set($this->toggledTableColumns, $column->getName(), ! $hiddenByDefault);
             }
         }
 
@@ -132,7 +135,7 @@ trait InteractsWithReportLayout
         $ordered = [];
         $leading = match (static::class) {
             LaporanStockByLocation::class, LaporanAgingStock::class => ['cage_id', 'customer.nama', 'product.kode', 'product.deskripsi'],
-            LaporanOutbound::class => ['outboundOrder.no', 'outboundOrder.customer.nama', 'outboundLine.product.kode', 'outboundLine.product.deskripsi', 'cage.cage_id'],
+            LaporanOutbound::class => ['outboundOrder.no', 'outboundOrder.customer.nama', 'outboundLine.product.kode', 'outboundLine.product.deskripsi', 'cage.cage_id', 'fifo_note', 'fifo_comparison', 'fifo_arrival', 'fifo_expiry'],
             default => [],
         };
         foreach ($leading as $name) {
@@ -163,7 +166,7 @@ trait InteractsWithReportLayout
             return 'center';
         }
         if ($column->isDate() || $column->isDateTime()
-            || in_array($leaf, ['cage_id', 'kode', 'id', 'uom', 'lot_no', 'asn_no', 'stack_position', 'tanggal', 'periode_awal', 'periode_akhir'], true)
+            || in_array($leaf, ['cage_id', 'kode', 'id', 'uom', 'lot_no', 'asn_no', 'stack_position', 'tanggal', 'periode_awal', 'periode_akhir', 'fifo_comparison', 'fifo_arrival', 'fifo_expiry'], true)
             || str_ends_with($name, 'inboundOrder.no')
             || preg_match('/\b(dus|kg)\b/i', (string) $column->getLabel())) {
             return 'center';

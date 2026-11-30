@@ -35,7 +35,8 @@ class ActivityTimelineWidget extends Widget
     {
         abort_unless(static::canView(), 403);
         $today = now('Asia/Jakarta')->startOfDay();
-        $logs = ActivityLog::query()->where('aksi', 'not like', 'demo.showcase.%')->with('user')->orderByDesc('waktu')->orderByDesc('id')->limit(5)->get();
+        $logs = ActivityLog::visibleTo(auth()->user())->where('aksi', 'not like', 'demo.showcase.%')
+            ->with('user')->orderByDesc('waktu')->orderByDesc('id')->limit(5)->get();
         $sources = [];
         // Resolve only known source types, in batches, without querying arbitrary table names.
         $models = [

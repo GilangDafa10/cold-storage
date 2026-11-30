@@ -9,6 +9,7 @@ use App\Filament\Pages\OutboundCepat;
 use App\Filament\Pages\ScanPick;
 use App\Filament\Pages\ScanPutaway;
 use App\Filament\Resources\CageAssetResource\Pages\CreateCageAsset;
+use App\Models\ActivityLog;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -422,6 +423,85 @@ class StockReceiptIdentityTest extends TestCase
         $this->assertDatabaseHas('outbound_lines', ['outbound_id' => $order->id, 'uom' => 'kg', 'qty_diminta' => 87.5]);
         $this->assertDatabaseHas('picks', ['outbound_id' => $order->id, 'dus_aktual' => 7, 'net_kg_keluar' => 87.5]);
         $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 7, 'net_kg' => 87.5]);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_quick_fifo_records_the_oldest_accessible_cage_once_at_stock_exit(bool $partial): void
+    {
+        $otherCell = Location::create(['kode' => '1-02-01', 'chamber' => '1', 'baris' => '02', 'kolom' => 1, 'kapasitas' => 20]);
+        $blocked = $this->intake();
+        $older = $this->intake();
+        $chosen = $this->intake();
+        $blocked->update(['status' => CageStatus::STORED, 'location_id' => $this->location->id,
+            'stack_position' => 1, 'tgl_masuk' => today()->subDays(9)]);
+        $older->update(['status' => CageStatus::STORED, 'location_id' => $otherCell->id,
+            'stack_position' => 1, 'tgl_masuk' => today()->subDays(4), 'expiry_date' => null]);
+        $chosen->update(['status' => CageStatus::STORED, 'location_id' => $this->location->id,
+            'stack_position' => 2, 'tgl_masuk' => today(), 'expiry_date' => today()->addDays(3)]);
+
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $chosen->receipt_number);
+        $scan = $page->get('wholeScan');
+        $notes = ActivityLog::where('aksi', 'outbound.cepat_cage_lebih_lama');
+        $this->assertFalse($notes->exists());
+        $save = fn () => $partial
+            ? $page->call('weighPartial', $scan['token'], $this->quickShipment(), 2, 100, '')
+            : $page->call('saveWhole', $scan['token'], $this->quickShipment());
+
+        $save()->assertSet('saveError', '')->assertDontSee('Ada cage lebih lama');
+        $pick = OutboundOrder::sole()->picks()->sole();
+        $event = $notes->sole();
+        $this->assertSame('picks', $event->tabel);
+        $this->assertEquals($pick->id, $event->record_id);
+        $this->assertFalse(ActivityLog::visibleTo($this->admin)->whereKey($event->id)->exists());
+        $this->assertTrue(ActivityLog::visibleTo(User::factory()->supervisor()->create())->whereKey($event->id)->exists());
+        $this->assertSame($chosen->cage_id, $event->metadata['selected_cage']);
+        $this->assertSame($older->cage_id, $event->metadata['older_cage']);
+        $this->assertSame(today()->toDateString(), $event->metadata['selected_arrival']);
+        $this->assertSame(today()->subDays(4)->toDateString(), $event->metadata['older_arrival']);
+        $this->assertSame(today()->addDays(3)->toDateString(), $event->metadata['selected_expiry']);
+        $this->assertNull($event->metadata['older_expiry']);
+        $older->update(['expiry_date' => today()->addYear()]);
+
+        $save();
+        if ($partial) {
+            $this->assertNull($pick->gateout_at);
+            $page->call('loadPartial', $scan['token'])->assertSet('saveError', '');
+        }
+        $page->call('finishOrder');
+        $this->assertNotNull($pick->fresh()->gateout_at);
+        $this->assertSame($event->metadata, $notes->sole()->metadata);
+        $this->assertSame(1, $chosen->stockMovements()->where('tipe', 'OUT')->count());
+    }
+
+    public function test_quick_fifo_skips_same_day_and_unavailable_older_stock(): void
+    {
+        $chosen = $this->intake();
+        $chosen->update(['status' => CageStatus::STORED, 'location_id' => $this->location->id, 'stack_position' => 1]);
+        $candidates = [
+            ['tgl_masuk' => $chosen->tgl_masuk],
+            ['stock_status' => 'Hold'],
+            ['expiry_date' => today()->subDay()],
+            ['return_pending_at' => now()],
+            ['jumlah_dus_sisa' => 0, 'net_kg' => 0],
+        ];
+        foreach ($candidates as $i => $overrides) {
+            $cell = Location::create(['kode' => 'L-'.($i + 3), 'chamber' => '1', 'baris' => (string) ($i + 3), 'kolom' => 1, 'kapasitas' => 20]);
+            $this->intake()->update($overrides + ['status' => CageStatus::STORED, 'location_id' => $cell->id,
+                'stack_position' => 1, 'tgl_masuk' => today()->subWeek()]);
+        }
+
+        $reserved = $this->intake();
+        $reservedCell = Location::create(['kode' => 'L-RES', 'chamber' => '1', 'baris' => '09', 'kolom' => 1]);
+        $reserved->update(['status' => CageStatus::STORED, 'location_id' => $reservedCell->id, 'stack_position' => 1,
+            'tgl_masuk' => today()->subDays(8)]);
+        $regularOrder = app(OutboundDispatchService::class)->save(null, ['customer_id' => $this->customer->id,
+            'lines' => [['product_id' => $this->product->id, 'qty_diminta' => 1, 'uom' => 'dus']]], $this->admin, (string) Str::uuid());
+        $this->assertEquals($reserved->id, $regularOrder->picks()->sole()->cage_id);
+
+        $service = app(QuickOutboundService::class);
+        $service->saveWhole($chosen->id, $service::revision($chosen->refresh()), $this->quickShipment(), $this->admin, (string) Str::uuid());
+        $this->assertDatabaseMissing('activity_logs', ['aksi' => 'outbound.cepat_cage_lebih_lama']);
     }
 
     public function test_quick_truck_saves_each_load_and_issues_one_completed_manifest(): void

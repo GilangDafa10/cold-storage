@@ -132,7 +132,7 @@ class LogAktivitas extends Page implements HasTable
             ->filtersFormColumns(['default' => 1, 'sm' => 2])
             ->filtersTriggerAction(fn ($action) => $action->label('Filter')->button()->color('gray'))
             ->toggleColumnsTriggerAction(fn ($action) => $action->label('Kolom')->button()->color('gray'))
-            ->query(fn () => ActivityLog::query()->with('user'))
+            ->query(fn () => ActivityLog::visibleTo(auth()->user())->with('user'))
             ->columns([
                 Tables\Columns\TextColumn::make('waktu')->label('Waktu')->date('d/m/Y')
                     ->timezone(config('app.timezone'))->width('150px')
@@ -184,7 +184,7 @@ class LogAktivitas extends Page implements HasTable
                     // mentah sebagai LABEL-nya (value tetap kode mentah,
                     // itu yang benar buat query -- cuma teks yang dilihat
                     // user yang diformat).
-                    ->options(fn () => ActivityLog::query()->distinct()->orderBy('aksi')->pluck('aksi')
+                    ->options(fn () => ActivityLog::visibleTo(auth()->user())->distinct()->orderBy('aksi')->pluck('aksi')
                         ->mapWithKeys(fn (string $aksi) => [$aksi => ActivityLogger::label($aksi)])),
                 Tables\Filters\Filter::make('waktu')
                     ->form([
