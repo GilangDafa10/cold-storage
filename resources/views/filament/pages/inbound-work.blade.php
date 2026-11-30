@@ -45,5 +45,32 @@
             @include('filament.inbound.label-preview')
         </form>
         <div wire:ignore data-label-frame></div>
+        <dialog wire:ignore data-next-cage-dialog class="wms-next-cage"
+            aria-labelledby="next-cage-heading-{{ $this->getId() }}">
+            <div class="wms-next-cage-layout">
+                <div class="wms-next-cage-summary">
+                    <p class="flex items-center gap-2">
+                        <x-filament::icon icon="heroicon-o-check-circle" class="h-4 w-4" />
+                        Cage tersimpan
+                    </p>
+                    <strong data-next-cage="code"></strong>
+                    <dl>
+                        <div><dt>SKU</dt><dd data-next-cage="sku"></dd></div>
+                        <div><dt>Lot</dt><dd data-next-cage="lot"></dd></div>
+                        <div><dt>Jumlah</dt><dd data-next-cage="quantity"></dd></div>
+                    </dl>
+                </div>
+                <div class="wms-next-cage-decision">
+                    <h2 id="next-cage-heading-{{ $this->getId() }}" tabindex="-1" autofocus>Cage berikutnya barang sama?</h2>
+                    <p>Lanjutkan dengan <span data-next-cage="product"></span>?</p>
+                    <div class="wms-next-cage-actions flex flex-wrap gap-2">
+                        <x-filament::button type="button" data-next-choice="same">Lanjut</x-filament::button>
+                        <x-filament::button type="button" color="gray" data-next-choice="other">Barang lain</x-filament::button>
+                    </div>
+                </div>
+            </div>
+            <x-filament::icon-button type="button" color="gray" icon="heroicon-o-x-mark" label="Tutup popup"
+                data-next-choice="close" class="wms-next-cage-close" />
+        </dialog>
     </inbound-work>
 </x-filament-panels::page>

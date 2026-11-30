@@ -975,7 +975,21 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         ]);
         $this->suggestDestination();
         $this->updatedData();
-        $this->dispatch('inbound-label-requested', url: route('inbound-cages.label', $cage));
+        $product = $cage->product;
+        $quantity = $cage->jumlah_dus_awal !== null && ! in_array($product->outboundUnit(), ['kg', 'ton'], true)
+            ? number_format($cage->jumlah_dus_awal).' dus'
+            : number_format($cage->inbound_net_kg, 2).' kg';
+        $this->dispatch('inbound-label-requested',
+            componentId: $this->getId(),
+            url: route('inbound-cages.label', $cage),
+            nextCage: [
+                'code' => $cage->cage_id,
+                'sku' => $product->kode,
+                'lot' => filled($cage->lot_no) ? $cage->lot_no : '—',
+                'quantity' => $quantity,
+                'product' => $product->deskripsi ?: $product->kode,
+            ],
+        );
         $this->dispatch('inbound-focus-cage');
         Notification::make()->success()->title('Cage '.$cage->cage_id.' tersimpan')->body('Penerimaan '.$cage->receipt_number.'. Menunggu peletakan. Siap mencatat cage berikutnya.')
             ->actions([\Filament\Notifications\Actions\Action::make('printInboundLabel')->label('Cetak ulang label')->button()->url(route('inbound-cages.label', $cage), shouldOpenInNewTab: true)])->send();

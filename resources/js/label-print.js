@@ -8,32 +8,33 @@ export function createLabelPrinter(host, {eventName, onFinish = () => {}}) {
     };
     window.addEventListener(eventName, event => {
         if (event.detail.componentId && event.detail.componentId !== host.dataset?.componentId) return;
-        printLabel(event.detail.url);
+        printLabel(event.detail.url, event.detail.nextCage);
     }, {signal: abort.signal});
     host.addEventListener('click', event => {
         const button = event.target.closest('[data-reprint-url]');
         if (button) { event.preventDefault(); printLabel(button.dataset.reprintUrl); }
     }, {signal: abort.signal});
 
-    function printLabel(url) {
+    function printLabel(url, nextCage = null) {
         let target;
         try { target = new URL(url, location.href); } catch { return; }
         if (!active || target.origin !== location.origin) return;
-        if (currentLabel === target.href || queue.includes(target.href)) return;
-        queue.push(target.href); nextLabel();
+        if (currentLabel === target.href || queue.some(job => job.url === target.href)) return;
+        queue.push({url: target.href, nextCage}); nextLabel();
     }
     function nextLabel() {
         if (printing || !queue.length || !active) return;
-        printing = true; currentLabel = queue.shift();
+        const job = queue.shift();
+        printing = true; currentLabel = job.url;
         const frame = document.createElement('iframe');
         status('Transaksi tersimpan. Menyiapkan cetak label…');
         frame.title = 'Label stok'; frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
         frame.setAttribute('style', 'position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0');
         let finished = false;
-        const finish = () => {
+        const finish = (sentToPrint = false) => {
             if (finished) return;
             finished = true; clearTimeout(timer); frame.remove(); printing = false; currentLabel = null; cancelPrint = null;
-            if (active) { onFinish(); nextLabel(); }
+            if (active) { onFinish(sentToPrint ? job.nextCage : null, job.url); nextLabel(); }
         };
         cancelPrint = finish;
         timer = setTimeout(() => {
@@ -51,13 +52,13 @@ export function createLabelPrinter(host, {eventName, onFinish = () => {}}) {
                 frame.contentWindow.addEventListener('afterprint', () => {
                     if (finished) return;
                     status('Proses cetak browser selesai. Periksa label pada printer; jika belum keluar, gunakan Cetak ulang label.');
-                    finish();
+                    finish(true);
                 }, {once: true});
                 status('Label dikirim ke proses cetak browser. Pada komputer cetak otomatis, label diteruskan ke printer yang telah dipilih.');
                 frame.contentWindow.focus(); frame.contentWindow.print();
                 if (!finished) timer = setTimeout(() => {
                     status('Hasil cetak belum terkonfirmasi. Periksa printer sebelum memilih Cetak ulang label.');
-                    finish();
+                    finish(true);
                 }, 60000);
             } catch {
                 if (finished) return;

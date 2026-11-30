@@ -30,6 +30,52 @@ test('different cages print serially and retain their own label URL',async()=>{
     assert.equal(f.frames.length,1);await f.frames[0].onload();f.frames[0].afterprint();
     assert.equal(f.frames[1].src,'https://wms.test/label/2');await f.frames[1].onload();assert.equal(f.prints(),2);
 });
+
+test('the saved cage prompts once after printing, independent of reprints and other receipts', async () => {
+    const f = fixture();
+    const queried = f.host.querySelector;
+    const field = {dataset: {nextCage: 'lot'}};
+    const lastLabel = {dataset: {reprintUrl: 'https://wms.test/label/1'}};
+    let prompts = 0;
+    const dialog = {
+        open: false,
+        querySelectorAll() { return [field]; },
+        showModal() { this.open = true; prompts++; },
+    };
+    f.host.querySelector = selector => {
+        if (selector === '[data-next-cage-dialog]') return dialog;
+        if (selector === '.wms-inbound-last [data-reprint-url]') return lastLabel;
+        return queried(selector);
+    };
+    const emit = url => f.events.get('inbound-label-requested')({detail: {url, nextCage: {lot: 'LOT-10'}}});
+    emit('/label/1');
+    await f.frames[0].onload();
+    assert.equal(prompts, 0);
+    f.frames[0].afterprint();
+    assert.equal(prompts, 1);
+    assert.equal(field.textContent, 'LOT-10');
+    dialog.open = false;
+    emit('/label/1');
+    await f.frames[1].onload();
+    f.frames[1].afterprint();
+    f.host.printLabel('/label/1');
+    await f.frames[2].onload();
+    f.frames[2].afterprint();
+    emit('/label/2');
+    await f.frames[3].onload();
+    f.frames[3].afterprint();
+    assert.equal(prompts, 1);
+});
+
+test('a failed automatic print leaves the saved cage available for manual print recovery', async () => {
+    const f = fixture({throws: true});
+    const finishes = [];
+    f.host.afterLabelPrint = summary => finishes.push(summary);
+    f.events.get('inbound-label-requested')({detail: {url: '/label/1', nextCage: {code: 'P00255'}}});
+    await f.frames[0].onload();
+    assert.deepEqual(finishes, [null]);
+    assert.match(f.status.textContent, /Cetak ulang label/);
+});
 for(const options of [{valid:false},{throws:true}])test('label load/print failure preserves recovery and allows retry '+JSON.stringify(options),async()=>{
     const f=fixture(options);f.host.printLabel('/label/1');await f.frames[0].onload();
     assert.equal(f.prints(),0);assert.match(f.status.textContent,/tetap tersimpan.*Cetak ulang label/);assert.equal(f.host.printing,false);

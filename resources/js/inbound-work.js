@@ -5,7 +5,14 @@ class InboundWork extends HTMLElement {
     connectedCallback() {
         if (this.active) return;
         this.active=true; this.abort=new AbortController(); this.pendingScan=null; this.pendingSubmit=null;
-        this.printer=createLabelPrinter(this, {eventName:'inbound-label-requested', onFinish:()=>this.focusCage()});
+        this.printer = createLabelPrinter(this, {
+            eventName: 'inbound-label-requested',
+            onFinish: (summary, url) => this.afterLabelPrint(summary, url),
+        });
+        this.addEventListener('click', event => {
+            const button = event.target.closest('[data-next-choice]');
+            if (button) this.chooseNextCage(button);
+        }, {signal: this.abort.signal});
         const owns = event => !event.detail?.componentId || event.detail.componentId === this.dataset.componentId;
         window.addEventListener('inbound-receipt-reset', event => {
             if(owns(event))this.querySelectorAll('.wms-intake-foldable').forEach(section=>section.dispatchEvent(new CustomEvent('expand')));
@@ -43,6 +50,36 @@ class InboundWork extends HTMLElement {
         }, {capture:true,signal:this.abort.signal});
     }
     scanField(){return this.querySelector('[data-scanner-cage]')||this.querySelector('input[id$=".cage_asset_kode"]');}
+    afterLabelPrint(summary, url) {
+        if (!summary) {
+            this.focusCage();
+            return;
+        }
+        const dialog = this.querySelector('[data-next-cage-dialog]');
+        const lastLabel = this.querySelector('.wms-inbound-last [data-reprint-url]');
+        if (!dialog || this.lastPromptUrl === url || lastLabel?.dataset.reprintUrl !== url) return;
+
+        for (const field of dialog.querySelectorAll('[data-next-cage]')) {
+            field.textContent = summary[field.dataset.nextCage];
+        }
+        this.lastPromptUrl = url;
+        if (!dialog.open) dialog.showModal();
+    }
+    chooseNextCage(button) {
+        const dialog = button.closest('[data-next-cage-dialog]');
+        if (!dialog?.open) return;
+        dialog.close();
+        if (button.dataset.nextChoice === 'same') {
+            this.focusCage();
+        } else if (button.dataset.nextChoice === 'other') {
+            const sku = this.querySelector('[id="data.product_id"]');
+            sku?.closest('.wms-intake-foldable')?.dispatchEvent(new CustomEvent('expand'));
+            requestAnimationFrame(() => {
+                const control = sku?.closest('[role="combobox"]') ?? sku;
+                control?.focus();
+            });
+        }
+    }
     revealValidationErrors(){
         const sections=new Set([...this.querySelectorAll('[data-validation-error], .wms-intake-error')].map(error=>error.closest('.wms-intake-foldable')).filter(Boolean));
         sections.forEach(section=>section.dispatchEvent(new CustomEvent('expand')));
@@ -70,7 +107,7 @@ class InboundWork extends HTMLElement {
     }
     focusCage(){
         const focus=()=>{
-            if(!this.active)return;
+            if(!this.active || this.querySelector('[data-next-cage-dialog]')?.open)return;
             const field=this.scanField();
             if(field&&!field.disabled&&(!field.getClientRects||field.getClientRects().length)&&!field.value)field.focus({preventScroll:true});
         };

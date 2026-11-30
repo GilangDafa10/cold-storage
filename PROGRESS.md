@@ -1,5 +1,9 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Poin 1 · Popup Ringkasan lot di Inbound, 30 November 2026
+
+- Setelah Simpan & Cetak, Admin melihat ringkasan cage dan bisa memilih Lanjut, Barang lain, atau tutup. Chrome pada 1440 dan 320 px memverifikasi tiga penerimaan, validasi gagal, dan cetak ulang dengan data QA dan simulasi dialog cetak. Seluruh 58 tes PHP terkait (666 asersi) lulus. [Daftar revisi dan screenshot](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
+
 ## Persiapan feedback Ryan — 30 November 2026
 
 - Mencatat dua permintaan Kent dalam [daftar revisi 30 November](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md) dengan format tabel 24 November. Seluruh 13 poin masih terbuka, terdiri dari 5 poin Inbound dan 8 poin Outbound Cepat.

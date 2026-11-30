@@ -449,10 +449,14 @@ class InboundWorkTest extends TestCase
 
     public function test_one_screen_repeats_cages_in_same_order_and_retains_customer_product(): void
     {
-        $page = Livewire::test(InboundWork::class)->fillForm($this->data())->call('save')
+        $page = Livewire::test(InboundWork::class)->fillForm($this->data(extra: ['gross_kg' => 320.75, 'jumlah_dus' => 5]))->call('save')
             ->assertHasNoFormErrors()->assertSet('data.customer_id', $this->customer->id)
-            ->assertSet('data.product_id', $this->product->id)->assertSet('data.cage_asset_kode', null)
-            ->assertDispatched('inbound-label-requested');
+            ->assertSet('data.product_id', $this->product->id)->assertSet('data.cage_asset_kode', null);
+        $page->assertDispatched('inbound-label-requested',
+            componentId: $page->instance()->getId(),
+            url: route('inbound-cages.label', $page->get('lastCageId')),
+            nextCage: ['code' => 'W-0001', 'sku' => 'SKU-WORK', 'lot' => 'LOT-WORK', 'quantity' => '300.75 kg', 'product' => 'Ikan Curah'],
+        );
         $orderId = $page->get('orderId');
         $page->fillForm($this->data('W-0002'))->call('save')->assertHasNoFormErrors()->assertSet('orderId', $orderId);
         $this->assertSame(1, InboundOrder::count());
@@ -561,7 +565,11 @@ class InboundWorkTest extends TestCase
         $this->assertDatabaseCount('inbound_orders', 0);
         $this->assertDatabaseCount('cages', 0);
         $this->assertDatabaseCount('stock_movements', 0);
-        $page->set('data.jumlah_dus', 12)->call('save')->assertHasNoFormErrors();
+        $page->assertNotDispatched('inbound-label-requested')
+            ->set('data.jumlah_dus', 12)->call('save')->assertHasNoFormErrors()
+            ->assertDispatched('inbound-label-requested', nextCage: [
+                'code' => 'W-0001', 'sku' => 'SKU-WORK', 'lot' => 'LOT-WORK', 'quantity' => '12 dus', 'product' => 'Ikan Curah',
+            ]);
         $cage = Cage::sole();
         $this->assertEquals(12, $cage->jumlah_dus_awal);
         $this->assertEquals(12, $cage->jumlah_dus_sisa);
