@@ -531,6 +531,9 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 .wms-outbound-quick .quick-scanned-cage .quick-meta {
     margin-bottom: 0;
 }
+.wms-outbound-quick outbound-delivery-print:not(:has(.quick-card, [data-print-status]:not([hidden]))) {
+    display: none;
+}
 .wms-outbound-quick .quick-caption,
 .wms-outbound-quick .quick-pick {
     display: flex;

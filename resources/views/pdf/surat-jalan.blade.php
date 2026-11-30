@@ -24,9 +24,12 @@
                 <strong>Kepada:</strong> {{ $order->customer->nama }}<br>
                 <strong>Tujuan:</strong> {{ $order->tujuan ?? '-' }}<br>
                 <strong>No. Kendaraan:</strong> {{ $order->no_kendaraan ?? '-' }}
+                @if (filled($order->customer_reference))
+                    <br><strong>PO / surat jalan customer:</strong> {{ $order->customer_reference }}
+                @endif
             </td>
             <td style="width: 34mm; vertical-align: top; text-align: center;">
-                <img src="{{ $orderQr }}" alt="QR nomor order" style="width: 22mm; height: 22mm; padding: 5mm; background: #fff;"><br>
+                <img src="{{ $orderQr }}" data-delivery-note-qr alt="QR nomor order" style="width: 22mm; height: 22mm; padding: 5mm; background: #fff;"><br>
                 <strong>Scan nomor order</strong>
             </td>
         </tr>

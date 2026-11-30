@@ -34,7 +34,10 @@ class OutboundDeliveryNoteControllerTest extends TestCase
         $url = route('outbound-orders.delivery-note', ['outboundOrder' => $order, 'preview' => 1]);
         $this->actingAs(User::factory()->supervisor()->create());
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8')
-            ->assertSee($order->no)->assertSee('SKU1')->assertSee('name="preview-width" content="794"', false);
+            ->assertSee($order->no)->assertSee('SKU1')->assertSee('name="preview-width" content="794"', false)
+            ->assertDontSee('PO / surat jalan customer');
+        $order->update(['customer_reference' => 'PO-KENT-3011']);
+        $this->get($url)->assertOk()->assertSeeInOrder(['PO / surat jalan customer', 'PO-KENT-3011']);
         $this->actingAs(User::factory()->forkliftDriver()->create(['forklift_zone' => 'dock']));
         $this->get($url)->assertForbidden();
         $this->get(route('outbound-orders.delivery-note', $order))->assertForbidden();

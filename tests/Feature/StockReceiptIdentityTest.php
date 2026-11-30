@@ -13,6 +13,7 @@ use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
 use App\Models\Location;
+use App\Models\OutboundOrder;
 use App\Models\PalletType;
 use App\Models\Product;
 use App\Models\User;
@@ -23,6 +24,7 @@ use App\Services\FloorLocationService;
 use App\Services\InboundIntakeService;
 use App\Services\OutboundDispatchService;
 use App\Services\PdaPutawayService;
+use App\Services\QuickOutboundService;
 use App\Services\ZonedForkliftService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +32,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class StockReceiptIdentityTest extends TestCase
@@ -81,6 +84,12 @@ class StockReceiptIdentityTest extends TestCase
     private function room(): User
     {
         return User::factory()->create(['role' => 'forklift_driver', 'forklift_zone' => 'room']);
+    }
+
+    private function quickShipment(): array
+    {
+        return ['no_kendaraan' => 'B 1001 QA', 'tujuan' => 'Bekasi', 'customer_reference' => 'PO-321',
+            'plugin_jam' => 1.25, 'overtime_jam' => 2];
     }
 
     public function test_receipt_is_unique_for_each_stock_cycle_even_when_asset_is_reused(): void
@@ -290,6 +299,133 @@ class StockReceiptIdentityTest extends TestCase
         $this->assertNull($weight->fresh()->location_id);
         $this->assertDatabaseCount('stock_movements', 2);
         $this->assertDatabaseCount('outbound_orders', 0);
+    }
+
+    public function test_quick_outbound_loads_only_the_top_cage_and_retries_the_same_delivery_note(): void
+    {
+        foreach ([1, 2, 3] as $level) {
+            $top = $this->intake();
+            $top->update(['status' => CageStatus::STORED, 'location_id' => $this->location->id, 'stack_position' => $level]);
+        }
+        $top->update(['status' => CageStatus::PARTIAL, 'jumlah_dus_sisa' => 7, 'net_kg' => 62.5]);
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $top->receipt_number);
+        $scan = $page->get('wholeScan');
+        $this->assertCount(3, $this->location->occupyingCages()->get());
+        $page->call('saveWhole', $scan['token'], $this->quickShipment())->assertDispatched('quick-delivery-note-requested');
+
+        $order = OutboundOrder::sole();
+        $this->assertSame($order->no, $page->get('loadedOrder.no'));
+        $this->assertSame('selesai', $order->status);
+        $this->assertSame('PO-321', $order->customer_reference);
+        $this->assertSame('1.25', $order->plugin_jam);
+        $this->assertSame(CageStatus::OUT, $top->fresh()->status);
+        $this->assertNull($top->fresh()->location_id);
+        $this->assertSame(0, $top->fresh()->jumlah_dus_sisa);
+        $this->assertSame('0.00', $top->fresh()->net_kg);
+        $this->assertEquals([1, 2], $this->location->occupyingCages()->orderBy('stack_position')->pluck('stack_position')->all());
+        $pick = $order->picks()->sole();
+        $this->assertSame($this->location->kode, $pick->source_location_code);
+        $this->assertEquals(3, $pick->source_level);
+        $this->assertNotNull($pick->gateout_at);
+        $this->assertDatabaseHas('stock_movements', ['tipe' => 'OUT', 'ref_id' => $pick->id, 'cage_id' => $top->id, 'dus' => 7, 'net_kg' => 62.5]);
+
+        $page->call('saveWhole', $scan['token'], $this->quickShipment())->assertNotDispatched('quick-delivery-note-requested');
+        $replay = app(QuickOutboundService::class)->saveWhole($top->id, $scan['revision'], $this->quickShipment(), $this->admin, $scan['token']);
+        $this->assertSame($order->id, $replay->id);
+        $this->assertFalse($replay->wasRecentlyCreated);
+        $this->assertDatabaseCount('outbound_orders', 1);
+        $this->assertDatabaseCount('picks', 1);
+        $this->assertSame(1, $top->stockMovements()->where('tipe', 'OUT')->count());
+    }
+
+    public function test_quick_outbound_clears_the_last_weight_only_cage_and_rejects_conflicting_replays(): void
+    {
+        $kgProduct = Product::create(['customer_id' => $this->customer->id, 'kode' => 'REC-KG', 'deskripsi' => 'Cumi', 'uom' => 'kg']);
+        $cage = app(InboundIntakeService::class)->store(null, array_replace($this->data($this->asset()), [
+            'product_id' => $kgProduct->id, 'jumlah_dus' => null, 'gross_kg' => 107.5,
+        ]), $this->admin, (string) Str::uuid());
+        $cage->update(['status' => CageStatus::STORED, 'location_id' => $this->location->id, 'stack_position' => 1]);
+        $service = app(QuickOutboundService::class);
+        $revision = $service::revision($cage->refresh());
+        $token = (string) Str::uuid();
+        $header = $this->quickShipment();
+        $order = $service->saveWhole($cage->id, $revision, $header, $this->admin, $token);
+        $this->assertSame(0, $this->location->occupyingCages()->count());
+        $this->assertSame(CageStatus::OUT, $cage->fresh()->status);
+        $this->assertSame('kg', $order->lines()->sole()->uom);
+        $this->assertSame('87.50', $order->lines()->sole()->qty_diminta);
+        $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => null, 'net_kg' => 87.5]);
+
+        foreach ([[$header, User::factory()->admin()->create()], [array_replace($header, ['tujuan' => 'Bogor']), $this->admin]] as [$shipment, $actor]) {
+            try {
+                $service->saveWhole($cage->id, $revision, $shipment, $actor, $token);
+                $this->fail('Permintaan berbeda memakai kembali surat jalan yang sudah selesai.');
+            } catch (ValidationException $error) {
+                $this->assertArrayHasKey('quickSave', $error->errors());
+            }
+        }
+        $this->assertDatabaseCount('outbound_orders', 1);
+        $this->assertDatabaseCount('picks', 1);
+        $this->assertSame(1, $cage->stockMovements()->where('tipe', 'OUT')->count());
+    }
+
+    #[TestWith(['kg'])]
+    #[TestWith(['ton'])]
+    public function test_quick_outbound_weight_skus_keep_actual_cartons_and_exact_measured_weight(string $unit): void
+    {
+        $cage = $this->intake();
+        $cage->update(['location_id' => $this->location->id, 'status' => CageStatus::PARTIAL, 'jumlah_dus_sisa' => 7, 'net_kg' => 87.5]);
+        $this->product->update(['uom' => $unit]);
+        $service = app(QuickOutboundService::class);
+        $order = $service->saveWhole($cage->id, $service::revision($cage->refresh()), $this->quickShipment(), $this->admin, (string) Str::uuid());
+        $this->assertSame('selesai', $order->status);
+        $this->assertDatabaseHas('outbound_lines', ['outbound_id' => $order->id, 'uom' => 'kg', 'qty_diminta' => 87.5]);
+        $this->assertDatabaseHas('picks', ['outbound_id' => $order->id, 'dus_aktual' => 7, 'net_kg_keluar' => 87.5]);
+        $this->assertDatabaseHas('stock_movements', ['cage_id' => $cage->id, 'tipe' => 'OUT', 'dus' => 7, 'net_kg' => 87.5]);
+    }
+
+    public function test_quick_outbound_requires_the_scanned_unit_to_still_be_valid(): void
+    {
+        $cage = $this->intake();
+        $cage->update(['location_id' => $this->location->id, 'status' => CageStatus::STORED]);
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $cage->receipt_number);
+        $this->product->update(['uom' => 'unit-lama']);
+        $page->call('saveWhole', $page->get('wholeScan.token'), $this->quickShipment())
+            ->assertSet('saveError', 'Data cage berubah sejak dipindai. Scan ulang sebelum menyimpan.')
+            ->assertNotDispatched('quick-delivery-note-requested');
+        $page->call('scan', $cage->receipt_number)->call('saveWhole', $page->get('wholeScan.token'), $this->quickShipment())
+            ->assertSet('saveError', 'Periksa satuan SKU dan saldo cage sebelum menyimpan.')
+            ->assertNotDispatched('quick-delivery-note-requested');
+        $this->assertDatabaseCount('outbound_orders', 0);
+    }
+
+    public function test_quick_outbound_rejects_a_stale_scan_changed_stock_and_an_existing_reservation_without_printing(): void
+    {
+        $cage = $this->intake();
+        $cage->update(['status' => CageStatus::STORED, 'location_id' => $this->location->id, 'stack_position' => 1]);
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $cage->barcode);
+        $oldToken = $page->get('wholeScan.token');
+        $page->call('scan', $cage->receipt_number)
+            ->call('saveWhole', $oldToken, $this->quickShipment())
+            ->assertSet('saveError', 'Hasil scan sudah berubah. Periksa cage sebelum menyimpan.')
+            ->assertNotDispatched('quick-delivery-note-requested');
+
+        $cage->update(['jumlah_dus_sisa' => 8]);
+        $page->call('saveWhole', $page->get('wholeScan.token'), $this->quickShipment())
+            ->assertSet('saveError', 'Data cage berubah sejak dipindai. Scan ulang sebelum menyimpan.')
+            ->assertNotDispatched('quick-delivery-note-requested');
+        $this->assertDatabaseCount('outbound_orders', 0);
+
+        $page->call('scan', $cage->barcode);
+        $regularOrder = app(OutboundDispatchService::class)->save(null, ['customer_id' => $this->customer->id,
+            'lines' => [['product_id' => $this->product->id, 'qty_diminta' => 3, 'uom' => 'dus']]], $this->admin, (string) Str::uuid());
+        $page->call('saveWhole', $page->get('wholeScan.token'), $this->quickShipment())
+            ->assertSet('saveError', 'Cage sedang dipakai order lain. Periksa Daftar Transaksi sebelum melanjutkan.')
+            ->assertNotDispatched('quick-delivery-note-requested');
+        $this->assertSame($regularOrder->id, OutboundOrder::sole()->id);
+        $this->assertNull($regularOrder->picks()->sole()->picked_at);
+        $this->assertSame(8, $cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame(0, $cage->stockMovements()->where('tipe', 'OUT')->count());
     }
 
     public function test_prepared_putaway_accepts_receipt_and_retry_has_one_receipt(): void

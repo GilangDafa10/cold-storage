@@ -115,6 +115,7 @@ class OutboundOrder extends Model
         'date_correction_reason',
         'tujuan',
         'no_kendaraan',
+        'customer_reference',
         'status',
         'plugin_jam',
         'overtime_jam',
