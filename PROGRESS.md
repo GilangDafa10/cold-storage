@@ -7,6 +7,7 @@
 ## Poin 4 · Simpan dan cetak dengan Enter di Inbound, 30 November 2026
 
 - Enter setelah scan mengarahkan Admin ke berat kotor. Jika tare masih kosong, Enter memindahkan kursor ke tare. Setelah kedua berat terisi, Enter menjalankan **Simpan & Cetak**. Uji Chrome pada tare otomatis dan manual menghasilkan satu penerimaan, satu mutasi masuk, dan satu permintaan cetak per cage meskipun Enter ditekan berulang saat penyimpanan berlangsung.
+- Rilis `1daf110` mempertahankan barcode lengkap ketika ada jeda di tengah scan. Pengujian memakai data QA dan menghitung panggilan cetak dari browser. [Hasil uji dan screenshot poin 4](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md)
 
 ## Poin 3 · Persiapan cage berikutnya di Inbound, 30 November 2026
 

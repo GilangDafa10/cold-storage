@@ -1,0 +1,59 @@
+{
+  "phase": "pascarilis",
+  "browser": "Google Chrome",
+  "data": "SQLite QA terisolasi",
+  "scanner": "Input keyboard barcode dengan akhiran Enter",
+  "printer": "Pemanggilan window.print dihitung dan afterprint disimulasikan dalam iframe label",
+  "checks": [
+    {
+      "mode": "auto",
+      "cage": "P00901",
+      "berat_kotor_kg": 123.75,
+      "tare_kg": 18,
+      "berat_bersih_kg": 105.75,
+      "enter_scanner": "scan saja",
+      "enter_berat_kotor": "simpan dan cetak",
+      "enter_saat_save_tertunda": true,
+      "hasil_per_cage": {
+        "panggilan_save": 1,
+        "cage": 1,
+        "mutasi_IN": 1,
+        "panggilan_cetak_browser": 1
+      }
+    },
+    {
+      "mode": "manual",
+      "cage": "P00902",
+      "berat_kotor_kg": 159.5,
+      "tare_kg": 31,
+      "berat_bersih_kg": 128.5,
+      "enter_scanner": "scan saja",
+      "enter_berat_kotor": "fokus ke tare; belum ada save atau cetak",
+      "enter_saat_save_tertunda": true,
+      "hasil_per_cage": {
+        "panggilan_save": 1,
+        "cage": 1,
+        "mutasi_IN": 1,
+        "panggilan_cetak_browser": 1
+      }
+    }
+  ],
+  "chrome_version": "153.0.8010.36",
+  "scanTambahan": {
+    "barcode": "P00901",
+    "jeda_antarbagian_ms": 70,
+    "alias_di_kolom_berat": "007-91",
+    "hasil": "Kode terbaca utuh; alias dikenali sebagai scan ulang; belum ada penyimpanan atau cetak."
+  },
+  "total": {
+    "save": 2,
+    "cage": 2,
+    "mutasi_IN": 2,
+    "panggilan_cetak": 2
+  },
+  "jsErrors": [],
+  "httpErrors": [],
+  "fase": "pascarilis",
+  "sha": "1daf11013fcc3c5bcf78671663b72e888034026b",
+  "sha256_manifest": "60bf16e29d6abb545db650e34827528be8f54ae936fa8a5160871c3a07779762"
+}
