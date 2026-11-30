@@ -2,7 +2,7 @@
 
 ## Poin 2 · Data barang saat memilih Lanjut di Inbound, 30 November 2026
 
-- **Lanjut** membawa tujuh nilai dari cage terakhir ke draf berikutnya, termasuk lot dan kondisi stok yang ditetapkan saat simpan. Di Chrome QA, dua cage tersimpan dengan 12 dan 8 dus dalam satu order. Draf berikutnya berisi 8 dus. Seluruh 38 tes InboundWork lulus (461 asersi).
+- **Lanjut** membawa tujuh nilai dari cage terakhir ke draf berikutnya, termasuk lot dan kondisi stok yang ditetapkan saat simpan. Di Chrome QA, dua cage tersimpan dengan 12 dan 8 dus dalam satu order. Draf berikutnya berisi 8 dus. Seluruh 38 tes InboundWork lulus (461 asersi). Bukti pascarilis untuk versi `2bfb62b` tersedia di [baris poin 2](docs/revisions/To%20Do%20Revisi%20Klien%2030%20Nov%202026.md) beserta dua tangkapan layar dan hasil uji Chrome.
 
 ## Poin 1 · Popup Ringkasan lot di Inbound, 30 November 2026
 

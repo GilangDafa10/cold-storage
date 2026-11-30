@@ -1,0 +1,14 @@
+{
+  "phase": "pascarilis",
+  "browser": "Chrome, SQLite QA, afterprint disimulasikan",
+  "checks": [
+    "Lanjut setelah cage 1: tujuh nilai di field form sesuai cage tersimpan, termasuk 12 dus, Hold, dan tarif pelanggan pilihan; jumlah dus tetap editable; jumlah cage, IN, dan cetak tetap.",
+    "Lanjut setelah cage 2: tujuh nilai di field form sesuai cage tersimpan, termasuk 8 dus, Hold, dan tarif pelanggan pilihan; jumlah dus tetap editable; jumlah cage, IN, dan cetak tetap.",
+    "Dua kali Simpan & Cetak: P00901 tetap 12 dus/100 kg, P00902 8 dus/80 kg; dua cetak dan dua mutasi IN."
+  ],
+  "jsErrors": [],
+  "httpErrors": [],
+  "fase": "pascarilis",
+  "sha": "2bfb62b91e2c32f742495e79c100eda4439320ea",
+  "sha256_manifest": "5393592560f78bb796ffe94db1c9601840f72fcbad42adf8d52b728446fd2393"
+}
