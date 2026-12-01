@@ -3,19 +3,28 @@
     <x-outbound-tabs active="work" />
     <outbound-label-print class="wms-outbound-work block" data-component-id="{{ $this->getId() }}" @if(!$orderId) wire:poll.15s @endif>
         @if($this->waitingWeighRows->isNotEmpty())
-            <x-filament::section heading="Menunggu timbang" aria-label="Menunggu timbang" class="mb-4" compact>
-                <ul class="divide-y divide-gray-200">
-                    @foreach($this->waitingWeighRows as $row)
-                        <li wire:key="waiting-weigh-{{ $row->pick_id }}" class="flex items-center justify-between gap-3 py-2">
-                            <div class="min-w-0">
-                                <strong>{{ $row->cage_code }}</strong>
-                                <p class="text-sm text-gray-500">{{ $row->order_no }} · {{ $row->sku }} · {{ \Illuminate\Support\Number::format($row->planned_cartons ?? $row->planned_kg, maxPrecision: 2, locale: 'id') }} {{ $row->planned_cartons === null ? 'kg' : 'dus' }}</p>
-                            </div>
-                            <x-filament::button type="button" size="sm" wire:click="mountAction('weighWaiting', {pick: {{ $row->pick_id }}})">Timbang</x-filament::button>
-                        </li>
-                    @endforeach
-                </ul>
-            </x-filament::section>
+            <section class="kent-gateout-reminder wms-weigh-queue mb-4" aria-label="Menunggu timbang" wire:key="waiting-weigh-queue">
+                <details open wire:ignore.self>
+                    <summary class="kent-gateout-trigger cursor-pointer">
+                        <x-filament::icon icon="heroicon-o-scale" class="kent-gateout-icon" aria-hidden="true" />
+                        <span class="kent-gateout-title">Menunggu timbang ({{ $this->waitingWeighRows->count() }})</span>
+                        <x-filament::icon icon="heroicon-m-chevron-down" class="kent-gateout-chevron" aria-hidden="true" />
+                    </summary>
+                    <ul class="kent-gateout-details">
+                        @foreach($this->waitingWeighRows as $row)
+                            <li wire:key="waiting-weigh-{{ $row->pick_id }}" class="wms-weigh-row grid items-center gap-x-3">
+                                <strong class="wms-weigh-cage"><span class="sr-only">Cage </span>{{ $row->cage_code }}</strong>
+                                <span class="wms-weigh-order"><span class="sr-only">No. order </span>{{ $row->order_no }}</span>
+                                <span class="wms-weigh-sku"><span class="sr-only">SKU </span>{{ $row->sku }}</span>
+                                <span class="wms-weigh-quantity text-end"><span class="sr-only">Rencana ambil </span>{{ \Illuminate\Support\Number::format($row->planned_cartons ?? $row->planned_kg, maxPrecision: 2, locale: 'id') }} {{ $row->planned_cartons === null ? 'kg' : 'dus' }}</span>
+                                <x-filament::link tag="button" size="sm" weight="medium" icon="heroicon-m-arrow-right" icon-position="after"
+                                    class="wms-weigh-action justify-self-end" aria-label="Timbang cage {{ $row->cage_code }}" aria-haspopup="dialog"
+                                    wire:click="mountAction('weighWaiting', {pick: {{ $row->pick_id }}})">Timbang</x-filament::link>
+                            </li>
+                        @endforeach
+                    </ul>
+                </details>
+            </section>
         @endif
         @if($this->currentOrder && !$this->currentOrder->dock_finalization && $this->currentOrder->hasConfirmedPicks())
             <p class="wms-outbound-notice">Transaksi ini menggunakan alur lama. Pengambilan yang sudah tercatat tetap dipertahankan. <a href="{{ \App\Filament\Pages\ScanGateOut::getUrl() }}" wire:navigate>Rekonsiliasi keluar melalui Admin →</a></p>

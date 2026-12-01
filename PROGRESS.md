@@ -26,6 +26,12 @@
 - Di HP Forklift, Beranda, Operator aktif, dan Peletakan cage menampilkan petunjuk singkat. Tujuh tes PDA lulus.
 - Pemeriksaan Chrome mencakup 45 halaman panel di lingkungan uji. Keterangan Outbound Cepat terbaca utuh pada lebar 1440, 390, dan 320 px. Tes tampilan memeriksa posisi keterangan pada tujuh halaman operasional dan laporan.
 
+## Panel krem Menunggu timbang, 1 Desember 2026
+
+- Pilihan **Panel krem** aktif di Outbound → Proses. Judul menampilkan jumlah cage. Setiap baris memuat cage, order, SKU, rencana ambil, dan aksi **Timbang**. Panel dapat dilipat.
+- Dua tes Livewire lulus (47 asersi). Chrome memverifikasi tata letak dan buka-tutup pada 1440, 390, dan 320 px. Deploy terbatas pada templat dan CSS panel. Health, login, dan aset CSS produksi merespons HTTP 200.
+- Sebelum push ke `main`, templat Blade panel lulus pemeriksaan sintaks dan seluruh 10 tes antrean timbang lulus (170 asersi).
+
 ## Poin 13 · Catatan FIFO Outbound Cepat, 30 November 2026
 
 - Saat stok keluar lewat **Cage utuh** atau **Sebagian**, sistem membandingkan tanggal masuk dengan cage tersedia milik pelanggan dan SKU yang sama. Catatan menyimpan kode dan tanggal kedua cage pada saat transaksi. Supervisor membacanya di **Laporan → Outbound**, dengan kolom **FIFO** dan pilihan **Perbandingan FIFO**.
