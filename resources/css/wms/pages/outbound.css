@@ -515,7 +515,6 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 }
 .wms-outbound-quick .quick-bench,
 .wms-outbound-quick .quick-shipping,
-.wms-outbound-quick .quick-hours,
 .wms-outbound-quick .quick-meta {
     display: grid;
     gap: var(--wms-space-3);
@@ -592,8 +591,7 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
     font-size: var(--wms-heading-md);
 }
 .wms-outbound-quick .quick-pick,
-.wms-outbound-quick .quick-shipping,
-.wms-outbound-quick .quick-hours {
+.wms-outbound-quick .quick-shipping {
     margin-top: var(--wms-space-3);
 }
 .wms-outbound-quick .quick-note {
@@ -620,8 +618,31 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 }
 .wms-outbound-quick .quick-pick-error { color: var(--wms-danger); }
 .wms-outbound-quick .quick-pick-conversion { color: var(--wms-brand-ink); }
-.wms-outbound-quick .quick-hours {
-    grid-template-columns: repeat(2, minmax(0, 8rem));
+.wms-outbound-quick .quick-shipping-card {
+    container: quick-shipping / inline-size;
+}
+.wms-outbound-quick .quick-shipping {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+}
+.wms-outbound-quick .quick-shipping > div {
+    min-width: 0;
+}
+.wms-outbound-quick .quick-shipping-text {
+    grid-column: 1 / -1;
+}
+@container quick-shipping (min-width: 26.25rem) {
+    .wms-outbound-quick .quick-shipping-text:nth-child(-n + 2) {
+        grid-column: auto;
+    }
+}
+@container quick-shipping (min-width: 46.25rem) {
+    .wms-outbound-quick .quick-shipping {
+        grid-template-columns: minmax(6rem, .95fr) minmax(7rem, 1.5fr) minmax(15.25rem, 1.9fr) repeat(2, 7.5rem);
+    }
+    .wms-outbound-quick .quick-shipping-text {
+        grid-column: auto;
+    }
 }
 .wms-outbound-quick label {
     display: block;
@@ -631,9 +652,5 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 @media (min-width: 640px) {
     .wms-outbound-quick .quick-bench {
         grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
-    }
-    .wms-outbound-quick .quick-shipping {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr);
-        align-items: end;
     }
 }

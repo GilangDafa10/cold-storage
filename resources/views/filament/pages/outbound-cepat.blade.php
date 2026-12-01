@@ -238,21 +238,19 @@
         @if ($saveError)
             <p class="wms-outbound-refresh-notice" role="alert">{{ $saveError }}</p>
         @endif
-        <section class="quick-card" aria-labelledby="quick-shipping" wire:ignore>
+        <section class="quick-card quick-shipping-card" aria-labelledby="quick-shipping" wire:ignore>
             <h2 id="quick-shipping" class="flex items-center gap-2">
                 <x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Data pengiriman
             </h2>
             <div class="quick-shipping">
                 @foreach (['plate' => 'Plat truk', 'destination' => 'Tujuan', 'customerReference' => 'PO / surat jalan customer'] as $field => $label)
-                    <div>
+                    <div class="quick-shipping-text">
                         <label for="quick-{{ $field }}">{{ $label }} @if ($field === 'customerReference')<span>(opsional)</span>@endif</label>
                         <x-filament::input.wrapper>
                             <x-filament::input id="quick-{{ $field }}" x-model="{{ $field }}" :required="$field !== 'customerReference'" x-bind:readonly="Boolean($wire.loadedOrder || $wire.partialPick)" type="text" maxlength="255" autocomplete="off" />
                         </x-filament::input.wrapper>
                     </div>
                 @endforeach
-            </div>
-            <div class="quick-hours">
                 @foreach (['plugin_jam' => 'Plug-in', 'overtime_jam' => 'Lembur'] as $field => $label)
                     <div>
                         <label for="quick-{{ $field }}">{{ $label }}<span class="sr-only"> (jam)</span></label>

@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Data pengiriman Outbound Cepat · 1 Desember 2026
+
+- Di desktop, Plat truk, Tujuan, PO / surat jalan customer, Plug-in, dan Lembur sejajar dalam satu baris. Di HP, tiga isian teks bertumpuk dan dua isian jam berdampingan.
+- Chrome memverifikasi susunan pada 1440, 1024, 390, dan 320 px. Nilai jam pecahan terbaca utuh dan kelima isian tetap terisi saat berpindah antara Meja timbang dan Per truk.
+
 ## Switch tampilan Outbound Cepat · 1 Desember 2026
 
 - Pilihan **Meja timbang / Per truk** kini berada di kanan judul **Outbound**. Tombol mengikuti lebar label dan keterangan halaman tetap tampil di bawah judul.
