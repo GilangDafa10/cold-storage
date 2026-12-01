@@ -35,6 +35,7 @@
     'captureFirst' => false,
     'mobileCaptureFirst' => false,
     'cameraTile' => false,
+    'cameraOnly' => false,
     'presentation' => false,
     'scanStep' => null,
 ])
@@ -43,6 +44,7 @@
     @vite('resources/js/presentation-scan.js')
     <presentation-scan hidden aria-hidden="true"></presentation-scan>
 @else
+@unless($cameraOnly)
 @once
     @push('scripts')
         {{-- Kamera harus bisa baca Code128 (label cage & lokasi) DAN QR.
@@ -55,13 +57,16 @@
         <script data-navigate-once src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
     @endpush
 @endonce
+@endunless
 
 <div
+    @if($cameraOnly) {{ $attributes }} data-camera-only="true" x-on:livewire:navigating.document="if(cameraOpen) closeCamera()" @endif
     data-camera-tile="{{ $cameraTile ? 'true' : 'false' }}"
     @if ($scanStep) data-scan-step="{{ $scanStep }}" @endif
     x-data="{
         destroyed: false,
         cameraTile: false,
+        cameraOnly: false,
         manualOpen: false,
         torchAvailable: false,
         torchOn: false,
@@ -197,9 +202,10 @@
         },
         init() {
             this.cameraTile = this.$el?.dataset.cameraTile === 'true';
+            this.cameraOnly = this.$el?.dataset.cameraOnly === 'true';
             this.scanStep = this.$el?.dataset.scanStep || null;
             this.offline = !navigator.onLine;
-            this.startEarlyKeyCapture();
+            if (!this.cameraOnly) this.startEarlyKeyCapture();
         },
         // Revisi B4 (spek 11.4): pesan jelas saat koneksi putus, tanpa
         // menyimpan dobel. Scan yang belum dikonfirmasi server disimpan di
@@ -361,12 +367,29 @@
                 permissionStream?.getTracks().forEach(t => t.stop());
             }
         },
-        async openCamera() {
+        async openCamera(loadDecoder) {
             if (this.destroyed || this.cameraOpen) return;
             const generation = ++this.cameraGeneration;
             this.scanError = null;
             this.cameraOpen = true;
-            await this.listCameras(generation);
+            if (this.cameraOnly) {
+                this.lastScanned = null;
+                this.$refs.cameraDialog.showModal();
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    this.scanError = 'Kamera tidak tersedia di browser ini. Ketik barcode atau gunakan scanner fisik.';
+                    return;
+                }
+                try {
+                    await loadDecoder();
+                } catch {
+                    if (this.cameraOpen && generation === this.cameraGeneration) {
+                        this.scanError = 'Pembaca barcode gagal dimuat. Tutup kamera dan coba lagi.';
+                    }
+                    return;
+                }
+            } else {
+                await this.listCameras(generation);
+            }
             if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) return;
             await this.startStream();
         },
@@ -403,7 +426,9 @@
                 this.tickCamera();
             } catch (err) {
                 if (this.destroyed || !this.cameraOpen || generation !== this.cameraGeneration) return;
-                this.scanError = 'Tidak bisa mengakses kamera: ' + (err.message || err.name);
+                this.scanError = this.cameraOnly && err.name === 'NotAllowedError'
+                    ? 'Izin kamera ditolak. Izinkan kamera di browser atau ketik barcode cage.'
+                    : 'Tidak bisa mengakses kamera: ' + (err.message || err.name);
                 // Kalau gagal pakai kamera pilihan, coba fallback ke default.
                 if (this.selectedCameraId) {
                     this.selectedCameraId = null;
@@ -427,6 +452,7 @@
                 this.videoStream = null;
             }
             if (this.$refs.videoEl) this.$refs.videoEl.srcObject = null;
+            if (this.$refs.cameraDialog?.open) this.$refs.cameraDialog.close();
             // Optional chaining (2026-09-08, temuan live-test production):
             // komponen shared ini bisa saja sudah tidak ada lagi di DOM
             // begitu $nextTick jalan -- Livewire component pemanggil
@@ -605,6 +631,11 @@
                 const now = Date.now();
 
                 if (!this.waitingForScan && v && (v !== this.lastScanned || (now - this.lastScannedAt) >= 1500)) {
+                    if (this.cameraOnly) {
+                        this.closeCamera();
+                        this.$dispatch('camera-scan', { value: v });
+                        return;
+                    }
                     this.lastScanned = v;
                     this.lastScannedAt = now;
                     this.detectedValue = v;
@@ -638,8 +669,8 @@
         later(() => focusInput(), $event.detail.status === 'error' ? 1200 : 300);
     "
     @gate-tab-changed.window="closeCamera()"
-    @pagehide.window="if(cameraTile) closeCamera()"
-    @visibilitychange.document="if(cameraTile && document.hidden) closeCamera()"
+    @pagehide.window="if(cameraTile || cameraOnly) closeCamera()"
+    @visibilitychange.document="if((cameraTile || cameraOnly) && document.hidden) closeCamera()"
     @offline.window="offline = true"
     @online.window="offline = false"
 >
@@ -658,7 +689,19 @@
         di status idle TETAP class biasa karena itu TERBUKTI ada di
         compiled CSS (dicek juga).
     --}}
-    @if($cameraTile)
+    @if($cameraOnly)
+        <dialog x-ref="cameraDialog" aria-label="{{ $label }}" @cancel.prevent="closeCamera()"
+            class="mx-auto w-full max-w-sm rounded-xl bg-white p-4 shadow-xl">
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="font-semibold">{{ $label }}</h2>
+                <x-filament::icon-button icon="heroicon-o-x-mark" label="Tutup kamera" x-on:click="closeCamera()" />
+            </div>
+            <p class="text-sm">Arahkan kamera ke barcode atau QR pada label cage.</p>
+            <video x-ref="videoEl" width="640" height="480" playsinline muted class="mt-3 w-full rounded-lg" style="aspect-ratio: 4 / 3; background: var(--wms-ink); object-fit: contain"></video>
+            <canvas x-ref="canvasEl" hidden></canvas>
+            <p x-show="scanError" x-text="scanError" role="alert" class="mt-3 text-sm text-danger-600"></p>
+        </dialog>
+    @elseif($cameraTile)
         @include('components.pda-camera-scan-tile')
     @else
     <div

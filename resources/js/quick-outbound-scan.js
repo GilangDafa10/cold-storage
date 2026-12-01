@@ -11,7 +11,7 @@ class QuickOutboundScan extends HTMLElement {
         let latestScan = 0;
         const setPreviewReady = ready => this.dispatchEvent(new CustomEvent('quick-preview-state', {detail: {ready}}));
 
-        this.capture = createPresentationCapture(document, input, code => {
+        const submit = code => {
             this.capture.reset();
             input().value = '';
             if (!code) return;
@@ -33,7 +33,9 @@ class QuickOutboundScan extends HTMLElement {
                     }
                 }
             });
-        }, {
+        };
+        this.addEventListener('camera-scan', event => submit(event.detail.value), {signal: lifecycle.signal});
+        this.capture = createPresentationCapture(document, input, submit, {
             minLength: 1,
             submitOnBlur: false,
             backgroundTarget: target => input() && !target.isContentEditable &&
@@ -44,6 +46,13 @@ class QuickOutboundScan extends HTMLElement {
         requestAnimationFrame(() => {
             if (!lifecycle.signal.aborted) input()?.focus();
         });
+    }
+
+    async loadCameraDecoder() {
+        if (!window.ZXing) {
+            const {default: decoder} = await import('@zxing/library/umd/index.min.js');
+            window.ZXing = decoder;
+        }
     }
 
     async lookup(code, signal) {

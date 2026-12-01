@@ -14,7 +14,7 @@ function deferred() {
     return { promise, resolve };
 }
 
-function fixture(onScan) {
+function fixture(onScan, dataset = {}) {
     const timers = new Map();
     const frames = new Map();
     const listeners = new Set();
@@ -39,6 +39,7 @@ function fixture(onScan) {
         URL: { revokeObjectURL() {} },
     };
     const component = vm.runInNewContext(`(${expression})`, context);
+    component.$el = { dataset };
     component.$nextTick = callback => Promise.resolve().then(callback);
     component.$refs = {
         scanInput: { value: '', focus: () => focused++ },
@@ -147,6 +148,41 @@ test('late decoder result after teardown never sends a scan or queues frames', a
     await Promise.resolve();
     assert.deepEqual(f.scans, []);
     assert.equal(f.frames.size, 0);
+});
+
+test('camera-only scans emit one event, release the stream and ignore frames resolved after closing', async () => {
+    const f = fixture(undefined, { cameraOnly: 'true' });
+    const dialog = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
+    const camera = stream();
+    const events = [];
+    f.component.$refs.cameraDialog = dialog;
+    f.component.$dispatch = (name, { value }) => events.push({ name, value, dialogOpen: dialog.open });
+    f.media.getUserMedia = async () => camera;
+    assert.equal(f.listeners.size, 0, 'the existing hardware scanner retains keyboard capture');
+
+    const decoded = deferred();
+    f.component.decodeCanvas = () => decoded.promise;
+    await f.component.openCamera(async () => {});
+    assert.equal(dialog.open, true);
+    decoded.resolve('  P00298  ');
+    await Promise.resolve();
+    f.component.tickCamera();
+    assert.deepEqual(events, [{ name: 'camera-scan', value: 'P00298', dialogOpen: false }]);
+    assert.equal(camera.stopped(), 1);
+    assert.equal(f.component.$refs.videoEl.srcObject, null);
+    assert.deepEqual(f.scans, []);
+
+    const secondCamera = stream(), late = deferred();
+    f.media.getUserMedia = async () => secondCamera;
+    f.component.decodeCanvas = () => late.promise;
+    await f.component.openCamera(async () => {});
+    f.component.closeCamera();
+    late.resolve('P00261');
+    await Promise.resolve();
+    assert.equal(secondCamera.stopped(), 1);
+    assert.equal(f.frames.size, 0);
+    assert.equal(events.length, 1);
+    assert.deepEqual(f.scans, []);
 });
 
 test('normal submit preserves duplicate guard and offline recovery', () => {

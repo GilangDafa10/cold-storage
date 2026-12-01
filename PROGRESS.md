@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Scan kamera di Outbound Cepat · 1 Desember 2026
+
+- Ikon QR di kiri **Barcode cage** membuka kamera untuk membaca Code128 dan QR. Setelah satu kode terbaca, kamera menutup dan halaman mencari cage lewat alur yang sama dengan ketikan dan scanner fisik.
+- Chrome dengan kamera virtual membaca Code128 di **Meja timbang** dan **Per truk**, serta QR di **Meja timbang**. Setiap scan memicu satu pencarian. Penutupan kamera, penolakan izin, input manual, simulasi scanner fisik, dan kelima isian pengiriman juga terverifikasi. Uji memakai data QA.
+
 ## Data pengiriman Outbound Cepat · 1 Desember 2026
 
 - Di desktop, Plat truk, Tujuan, PO / surat jalan customer, Plug-in, dan Lembur sejajar dalam satu baris. Di HP, tiga isian teks bertumpuk dan dua isian jam berdampingan.

@@ -336,6 +336,29 @@ test('quick outbound keeps earlier cage details hidden until the latest queued s
     assert.equal(f.hooks.size, 0);
 });
 
+test('quick outbound serializes camera and keyboard lookups and drops camera events after navigation', async () => {
+    const f = quickOutboundFixture();
+    const scanCamera = value => f.host.dispatchEvent(new CustomEvent('camera-scan', {detail: {value}}));
+
+    scanCamera('P00298');
+    await nextTurn();
+    f.submit('P00261');
+    assert.deepEqual(f.requests.map(request => request.code), ['P00298']);
+    assert.deepEqual(f.ready, [false, false]);
+    f.requests[0].resolve();
+    await nextTurn();
+    assert.deepEqual(f.requests.map(request => request.code), ['P00298', 'P00261']);
+    assert.deepEqual(f.ready, [false, false]);
+    f.requests[1].resolve();
+    await nextTurn();
+    assert.deepEqual(f.ready, [false, false, true]);
+
+    f.host.disconnectedCallback();
+    scanCamera('stale');
+    await nextTurn();
+    assert.equal(f.requests.length, 2);
+});
+
 test('quick outbound recovers from transport failure and drops its scoped hook on navigation', async () => {
     const f = quickOutboundFixture();
     f.submit('A1');

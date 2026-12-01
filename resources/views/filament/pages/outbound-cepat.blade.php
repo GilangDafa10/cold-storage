@@ -21,10 +21,19 @@
         @endphp
         <div class="quick-card">
             <label for="quick-cage-barcode">Barcode cage</label>
-            <x-filament::input.wrapper prefix-icon="heroicon-o-qr-code">
+            <x-filament::input.wrapper inline-prefix>
+                <x-slot name="prefix">
+                    <button type="button" class="flex h-11 w-11 items-center justify-center rounded-lg text-primary-600"
+                        aria-label="Buka kamera untuk scan barcode cage" aria-haspopup="dialog"
+                        x-on:click="$dispatch('quick-open-camera')">
+                        <x-heroicon-o-qr-code class="h-5 w-5" aria-hidden="true" />
+                    </button>
+                </x-slot>
                 <x-filament::input id="quick-cage-barcode" type="text" autocomplete="off" maxlength="255"
                     data-quick-cage-input x-ref="barcode" aria-describedby="quick-scan-status" placeholder="Scan atau ketik barcode lalu Enter" />
             </x-filament::input.wrapper>
+            <x-barcode-scan-input :camera-only="true" label="Pindai barcode cage" wire:ignore
+                x-on:quick-open-camera.window="openCamera(() => $el.closest('quick-outbound-scan').loadCameraDecoder())" />
             <p id="quick-scan-status" data-quick-scan-status role="status" aria-atomic="true">{{ $scanStatus }}</p>
         </div>
 
