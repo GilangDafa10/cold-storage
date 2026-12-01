@@ -12,6 +12,7 @@ use App\Services\CageLookupService;
 use App\Services\OperationalDataQuery;
 use App\Services\QuickOutboundService;
 use Filament\Pages\Page;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -58,6 +59,11 @@ class OutboundCepat extends Page
     public static function canAccess(): bool
     {
         return OutboundWork::canAccess();
+    }
+
+    public function getHeader(): ?View
+    {
+        return view('filament.outbound.quick-header');
     }
 
     public function mount(): void

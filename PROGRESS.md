@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Switch tampilan Outbound Cepat · 1 Desember 2026
+
+- Pilihan **Meja timbang / Per truk** kini berada di kanan judul **Outbound**. Tombol mengikuti lebar label dan keterangan halaman tetap tampil di bawah judul.
+- Chrome memeriksa tata letak pada 1440, 390, dan 320 px. Kelima isian draf pengiriman tetap utuh saat berpindah tampilan.
+
 ## Keterangan di bawah judul halaman · 1 Desember 2026
 
 - Setiap tab Outbound menjelaskan tugas admin tepat di bawah judul. Halaman Data Inbound, Stok Aktif, Laporan, dan Login juga menampilkan keterangan di bawah judulnya.

@@ -1,9 +1,9 @@
-<x-filament-panels::page>
+<x-filament-panels::page x-data="quickOutboundDesk">
     @vite('resources/js/quick-outbound-scan.js')
     <x-outbound-tabs active="quick" />
 
     <quick-outbound-scan class="wms-outbound-quick grid min-w-0 gap-4" data-component-id="{{ $this->getId() }}"
-        x-data="quickOutboundDesk" x-effect="restoreShipment($wire.loadedOrder?.shipment ?? $wire.partialPick?.shipment)"
+        x-effect="restoreShipment($wire.loadedOrder?.shipment ?? $wire.partialPick?.shipment)"
         x-on:quick-preview-state="previewReady = $event.detail.ready">
         @php
             $pickUnit = $scannedCage['pick_unit'] ?? null;
@@ -19,17 +19,6 @@
                 $remaining = $summary($partialPick['remaining_cartons'], $partialPick['remaining_kg']);
             }
         @endphp
-        <div class="quick-switch" role="group" aria-label="Tampilan Outbound Cepat">
-            <button type="button" x-ref="scaleButton" aria-controls="quick-scale" aria-pressed="true"
-                x-bind:aria-pressed="view === 'scale'" x-on:click="view = 'scale'">
-                <x-heroicon-o-scale class="h-5 w-5" aria-hidden="true" /> Meja timbang
-            </button>
-            <button type="button" aria-controls="quick-truck" aria-pressed="false"
-                x-bind:aria-pressed="view === 'truck'" x-on:click="view = 'truck'">
-                <x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Per truk
-            </button>
-        </div>
-
         <div class="quick-card">
             <label for="quick-cage-barcode">Barcode cage</label>
             <x-filament::input.wrapper prefix-icon="heroicon-o-qr-code">
