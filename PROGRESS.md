@@ -1,5 +1,11 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Keterangan di bawah judul halaman · 1 Desember 2026
+
+- Setiap tab Outbound menjelaskan tugas admin tepat di bawah judul. Halaman Data Inbound, Stok Aktif, Laporan, dan Login juga menampilkan keterangan di bawah judulnya.
+- Di HP Forklift, Beranda, Operator aktif, dan Peletakan cage menampilkan petunjuk singkat. Tujuh tes PDA lulus.
+- Pemeriksaan Chrome mencakup 45 halaman panel di lingkungan uji. Keterangan Outbound Cepat terbaca utuh pada lebar 1440, 390, dan 320 px. Tes tampilan memeriksa posisi keterangan pada tujuh halaman operasional dan laporan.
+
 ## Poin 13 · Catatan FIFO Outbound Cepat, 30 November 2026
 
 - Saat stok keluar lewat **Cage utuh** atau **Sebagian**, sistem membandingkan tanggal masuk dengan cage tersedia milik pelanggan dan SKU yang sama. Catatan menyimpan kode dan tanggal kedua cage pada saat transaksi. Supervisor membacanya di **Laporan → Outbound**, dengan kolom **FIFO** dan pilihan **Perbandingan FIFO**.

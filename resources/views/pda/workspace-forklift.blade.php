@@ -22,7 +22,13 @@
     <div class="pd-status" data-status="checking" role="status" aria-live="polite"><span id="connection">Memeriksa koneksi…</span><button type="button" data-pane="queue" aria-label="Lihat antrean"><b id="queue-count">0</b> antrean</button></div>
     <p id="notice" class="pd-notice" role="status" aria-live="polite"></p><a id="login" class="pd-login" href="{{ route('cold-storage.login') }}" hidden>Kembali ke login</a>
     <section data-pda-pane="home" class="pd-page" @if(isset($onlineMenu)) hidden @endif>
-        <div class="pd-title"><h1>Siap ambil tugas?</h1><span id="task-count">Memuat tugas…</span></div>
+        <div class="pd-title">
+            <div>
+                <h1>Siap ambil tugas?</h1>
+                <p class="pd-muted">Pilih tugas pengambilan yang tersedia.</p>
+            </div>
+            <span id="task-count">Memuat tugas…</span>
+        </div>
         <div id="home-task-hero" class="pd-stack"><div class="pd-stack-left"></div><div class="pd-stack-right"></div><article class="pd-hero"><span class="pd-hero-location"><x-heroicon-o-map-pin /><span id="hero-room">Peta tersimpan di PDA</span></span><span class="pd-hero-scan"><x-heroicon-o-qr-code /></span><div class="pd-hero-content"><small id="hero-status">PENGAMBILAN BARANG</small><h2 id="hero-code">Menyiapkan tugas</h2><p id="hero-description">Hubungkan untuk memuat pick list.</p><button type="button" id="hero-start" disabled><span>Mulai scan cage</span><b><x-heroicon-o-arrow-right /></b></button></div></article></div>
         <p id="hero-action-reason" class="pd-task-reason" hidden></p>
         <button type="button" id="home-queue" class="pd-queue-banner" data-pane="queue" hidden><x-heroicon-o-queue-list /><span><strong id="home-queue-count"></strong><small>Hasil tersimpan sampai dikonfirmasi server</small></span><x-heroicon-o-chevron-right /></button>
@@ -67,8 +73,12 @@
             <ul><li id="pd-map-depth-note">D1 = posisi paling depan.</li><li>Angka cage = jumlah isi / kapasitas.</li><li>Skema mengikuti koordinat lokasi, bukan denah berskala.</li></ul>
         </section>
     </section>
-    <section class="pd-page" data-pda-pane="operator" hidden><div class="pd-page-heading"><button type="button" data-pane="home" aria-label="Kembali"><x-heroicon-o-arrow-left /></button><h1>Operator aktif</h1></div><div class="pd-operator"><small class="pd-muted">Login sebagai</small><p id="operator"></p><p id="operator-username" class="pd-muted"></p><p id="device" class="pd-muted"></p><time id="clock" class="pd-muted"></time></div><button id="refresh" type="button" class="pd-primary"><x-heroicon-o-arrow-path />Perbarui tugas &amp; peta</button><section class="pd-handover"><h2>Perangkat dan akun</h2><p class="pd-muted">Satu akun Forklift memakai satu PDA aktif. Logout setelah tugas dan antrean selesai akan melepas PDA otomatis.</p><button id="change-pda" type="button" class="pd-secondary">Ganti PDA</button><p id="operator-switch-hint" class="pd-muted">Keluar dari akun dan kembali ke login.</p><button type="button" id="operator-open-queue" class="pd-secondary" data-pane="queue" hidden>Buka antrean</button><button type="button" id="operator-open-tasks" class="pd-secondary" data-pane="tasks" hidden>Lihat tugas saya</button><button id="switch-operator" type="button" class="pd-primary" disabled hidden>Keluar akun</button></section></section>
-    <section class="pd-page" data-pda-pane="putaway" hidden data-putaway-room><div class="pd-page-heading"><h1>Peletakan cage</h1></div><div id="putaway-tasks" class="pd-tasks"></div><div id="putaway-form" class="pd-putaway-approved"></div><a href="{{ route('pda.menu', 'putaway') }}" data-online-link class="pd-secondary">Pilih lokasi lain (online)</a></section>
+    <section class="pd-page" data-pda-pane="operator" hidden><div class="pd-page-heading"><button type="button" data-pane="home" aria-label="Kembali"><x-heroicon-o-arrow-left /></button><h1>Operator aktif</h1></div>
+        <p class="pd-muted">Periksa akun dan perangkat yang sedang digunakan.</p>
+        <div class="pd-operator"><small class="pd-muted">Login sebagai</small><p id="operator"></p><p id="operator-username" class="pd-muted"></p><p id="device" class="pd-muted"></p><time id="clock" class="pd-muted"></time></div><button id="refresh" type="button" class="pd-primary"><x-heroicon-o-arrow-path />Perbarui tugas &amp; peta</button><section class="pd-handover"><h2>Perangkat dan akun</h2><p class="pd-muted">Satu akun Forklift memakai satu PDA aktif. Logout setelah tugas dan antrean selesai akan melepas PDA otomatis.</p><button id="change-pda" type="button" class="pd-secondary">Ganti PDA</button><p id="operator-switch-hint" class="pd-muted">Keluar dari akun dan kembali ke login.</p><button type="button" id="operator-open-queue" class="pd-secondary" data-pane="queue" hidden>Buka antrean</button><button type="button" id="operator-open-tasks" class="pd-secondary" data-pane="tasks" hidden>Lihat tugas saya</button><button id="switch-operator" type="button" class="pd-primary" disabled hidden>Keluar akun</button></section></section>
+    <section class="pd-page" data-pda-pane="putaway" hidden data-putaway-room><div class="pd-page-heading"><h1>Peletakan cage</h1></div>
+        <p class="pd-muted">Letakkan cage di petak tujuan, lalu konfirmasi peletakan.</p>
+        <div id="putaway-tasks" class="pd-tasks"></div><div id="putaway-form" class="pd-putaway-approved"></div><a href="{{ route('pda.menu', 'putaway') }}" data-online-link class="pd-secondary">Pilih lokasi lain (online)</a></section>
     @if(isset($onlineMenu))<section class="pd-page" data-pda-pane="{{ $onlineMenu === 'putaway' ? 'putaway-online' : $onlineMenu }}">@livewire($onlineMenu === 'putaway' ? \App\Livewire\Pda\Putaway::class : \App\Livewire\Pda\Move::class)</section>@endif
     </div>
     <dialog id="pda-error-toast" class="pd-popup" aria-labelledby="pda-feedback-title" aria-describedby="pda-error-text" hidden>

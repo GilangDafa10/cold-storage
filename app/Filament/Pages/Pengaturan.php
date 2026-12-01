@@ -81,7 +81,7 @@ class Pengaturan extends Page implements HasForms
 
     public function getSubheading(): string
     {
-        return 'Kelola identitas perusahaan, dokumen cetak, penomoran, dan tarif PPN dari satu tempat.';
+        return 'Atur data perusahaan, dokumen, aturan operasional, dan PPN.';
     }
 
     public ?array $data = [];

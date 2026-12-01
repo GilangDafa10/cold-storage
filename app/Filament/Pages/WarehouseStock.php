@@ -19,6 +19,8 @@ class WarehouseStock extends Page implements HasTable
 
     protected static ?string $title = 'Stok Aktif';
 
+    protected ?string $subheading = 'Periksa saldo dan reservasi stok per cage.';
+
     protected static string $dataKind = 'stock';
 
     protected static string $view = 'filament.pages.warehouse-stock';

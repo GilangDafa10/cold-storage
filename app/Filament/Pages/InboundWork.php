@@ -187,11 +187,15 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
         return $this->correctionCage ? 'Inbound · '.$this->correctionCage->cage_id : 'Inbound';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string
     {
-        return $this->correctionCageId
-            ? $this->currentOrder?->no
-            : 'Isi data penerimaan, cek label, lalu simpan dan cetak.';
+        if ($this->correctionCageId) {
+            $orderNumber = $this->currentOrder?->no;
+
+            return $orderNumber ? "Koreksi data cage untuk order {$orderNumber}." : 'Koreksi data penerimaan cage.';
+        }
+
+        return 'Isi data penerimaan, cek label, lalu simpan dan cetak.';
     }
 
     public function beginSundry(): void

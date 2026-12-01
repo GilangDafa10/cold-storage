@@ -175,7 +175,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
 
     public function getSubheading(): ?string
     {
-        return 'Isi data pengeluaran, cek preview, lalu simpan outbound.';
+        return 'Buat order pengeluaran dan atur pengambilan cage.';
     }
 
     protected function getHeaderActions(): array

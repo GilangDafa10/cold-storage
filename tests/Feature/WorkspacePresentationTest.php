@@ -13,6 +13,28 @@ class WorkspacePresentationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_operational_tabs_and_report_render_a_description_below_the_page_title(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+
+        foreach ([
+            Pages\OutboundWork::class,
+            Pages\OutboundCepat::class,
+            Pages\OutboundData::class,
+            Pages\InboundWork::class,
+            Pages\InboundData::class,
+            Pages\WarehouseStock::class,
+            Pages\LaporanOutbound::class,
+        ] as $page) {
+            $html = $this->get($page::getUrl())->assertOk()->getContent();
+            $document = new \DOMDocument;
+            $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+            $description = (new \DOMXPath($document))->query('//header//h1/following-sibling::*[1][self::p and normalize-space()]');
+
+            $this->assertCount(1, $description, $page);
+        }
+    }
+
     public function test_resource_lists_and_grouped_create_forms_render_in_the_workspace(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());

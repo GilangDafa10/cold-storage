@@ -27,6 +27,8 @@ class OutboundCepat extends Page
 
     protected ?string $heading = 'Outbound';
 
+    protected ?string $subheading = 'Pindai cage di bawah dan catat muatan truk.';
+
     protected static string $view = 'filament.pages.outbound-cepat';
 
     #[Locked]

@@ -33,7 +33,7 @@ class LaporanJatuhTempoPeriode extends Page
 
     public function getSubheading(): string
     {
-        return 'Periksa perkiraan baris tagihan baru, status penagihan, dan kendala tiap pelanggan sebelum generate.';
+        return 'Periksa perkiraan tagihan dan kendala sebelum membuat invoice.';
     }
 
     public static function canAccess(): bool

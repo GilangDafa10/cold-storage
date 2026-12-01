@@ -37,6 +37,8 @@ class OutboundData extends Page implements HasTable
 
     protected static ?string $title = 'Data Outbound';
 
+    protected ?string $subheading = 'Telusuri order pengeluaran dan status pengambilan cage.';
+
     protected static string $dataKind = 'outbound';
 
     protected static string $view = 'filament.pages.outbound-data';

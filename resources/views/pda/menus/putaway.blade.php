@@ -1,6 +1,6 @@
 <div class="pd-online-menu pd-putaway-approved" data-pda-form-open="{{ $step !== 'cage' ? 'true' : 'false' }}" x-data="{ list: 'waiting' }">
     <div class="pd-putaway-title"><h1>Peletakan</h1><span>{{ $this->pendingCages->count() }} menunggu</span></div>
-    <p class="pd-muted">Taruh cage sesuai tujuan. Tekan SELESAI setelah cage berada di petak. Scan cage tersedia jika urutan berubah.</p>
+    <p class="pd-muted">Letakkan cage di petak tujuan, lalu tekan SELESAI. Scan cage jika urutan berubah.</p>
     @if($status === 'success' && $message)<p role="status" class="pd-info">{{ $message }}</p>@endif
     @if($step === 'cage' && $this->pendingCages->isNotEmpty())<button type="button" class="pd-primary" wire:click="claimNext" wire:loading.attr="disabled">Ambil antrean berikutnya</button>@endif
     @if($step !== 'cage')<button type="button" class="pd-secondary" x-on:click="$dispatch('pda-confirm-putaway', { confirm: () => $wire.restartPutaway() })" wire:loading.attr="disabled">Batalkan peletakan</button>@endif

@@ -31,6 +31,8 @@ class InboundData extends Page implements HasTable
 
     protected static ?string $title = 'Data Inbound';
 
+    protected ?string $subheading = 'Telusuri penerimaan barang dan status setiap order.';
+
     protected static string $dataKind = 'inbound';
 
     protected static string $view = 'filament.pages.inbound-data';

@@ -1,5 +1,5 @@
 <div class="wms-report-header">
-    <x-filament-panels::header :heading="$this->getHeading()" />
+    <x-filament-panels::header :heading="$this->getHeading()" :subheading="$this->getSubheading()" />
     <div class="wms-report-controls">
         @if (isset($periodOptions) || $this->hasReportPeriod())
             @php($currentPeriod = $selectedPeriod ?? $this->reportPeriod)
