@@ -234,6 +234,29 @@ class MonthlyInvoiceTest extends TestCase
         $this->assertSame('draft', Invoice::sole()->status);
     }
 
+    public function test_review_shows_a_short_placeholder_for_missing_values_and_rupiah_for_zero(): void
+    {
+        $row = ['customer' => 'QA', 'status' => 'blocked', 'messages' => [], 'processed_at' => null];
+        $html = view('filament.invoices.monthly-review', ['review' => [
+            'label' => 'Oktober 2026',
+            'rows' => [
+                $row + ['invoice_id' => null, 'no' => null, 'total' => null],
+                $row + ['invoice_id' => 42, 'no' => 'INV-42', 'total' => 0],
+            ],
+        ]])->render();
+        $document = new \DOMDocument;
+        $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+
+        foreach ([2, 4] as $column) {
+            $cell = "//tbody/tr[1]/td[{$column}]";
+            $this->assertSame('-', $xpath->evaluate("normalize-space({$cell})"));
+            $this->assertCount(1, $xpath->query("{$cell}/*[@class='wms-empty-value']"));
+        }
+        $this->assertSame('INV-42', $xpath->evaluate('normalize-space(//tbody/tr[2]/td[2]/a)'));
+        $this->assertSame('Rp 0', $xpath->evaluate('normalize-space(//tbody/tr[2]/td[4])'));
+    }
+
     public function test_ui_monthly_generation_and_supervisor_review_issue_flow(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());

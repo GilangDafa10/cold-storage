@@ -68,6 +68,10 @@
             margin: 10px 0 16px;
         }
 
+        td.pdf-value { border: 1px solid #ccc; padding: 4px; }
+        td.pdf-number { text-align: right; }
+        td.pdf-value.pdf-empty { text-align: center; vertical-align: middle; font-size: 90%; font-weight: normal; }
+
         .doc-footer {
             margin-top: 24px;
             font-size: 9px;

@@ -128,7 +128,7 @@ class LaporanOkupansi extends Page implements HasTable
                     ->numeric()->alignEnd(),
                 Tables\Columns\TextColumn::make('okupansi_persen')
                     ->label('Okupansi')
-                    ->state(fn (Location $record) => ($p = $record->persenOkupansi($record->occupying_cages_count)) !== null ? $p.'%' : '-')
+                    ->state(fn (Location $record) => ($p = $record->persenOkupansi($record->occupying_cages_count)) !== null ? $p.'%' : null)
                     ->badge()
                     ->color(fn (Location $record) => match (true) {
                         $record->isUnlimited() => 'gray',

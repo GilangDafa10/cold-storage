@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Strip untuk nilai kosong · 1 Desember 2026
+
+- Tabel dan detail data WMS memakai strip pendek untuk nilai kosong. Tabel memusatkan strip secara horizontal dan vertikal. Nominal nol tetap tampil sebagai Rp 0. Aturan yang sama berlaku pada sel laporan PDF, surat jalan, dan tanda terima.
+- Chrome memeriksa tinjauan invoice bulanan dan tabel invoice pada 1440, 390, dan 320 px. Baris bertingkat, invoice bernilai nol, tautan invoice, dan nomor dokumen berstrip ikut diuji. Posisi strip pada PDF juga diperiksa dari hasil cetak Dompdf.
+
 ## Scan kamera di Outbound Cepat · 1 Desember 2026
 
 - Ikon QR di kiri **Barcode cage** membuka kamera untuk membaca Code128 dan QR. Setelah satu kode terbaca, kamera menutup dan halaman mencari cage lewat alur yang sama dengan ketikan dan scanner fisik.

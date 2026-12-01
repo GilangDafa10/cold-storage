@@ -150,12 +150,13 @@ class LaporanPiutangTest extends TestCase
     public function test_monthly_invoice_shows_reference_and_terbit_date_and_legacy_invoice_falls_back(): void
     {
         $bulanan = $this->makeInvoice(['billing_month' => '2026-09-01', 'billing_reference' => 'BNS-202609', 'tanggal' => '2026-09-30']);
-        $lama = $this->makeInvoice();
+        $lama = $this->makeInvoice(['total' => 0]);
 
         Livewire::test(LaporanPiutang::class)
             ->assertTableColumnStateSet('billing_reference', 'BNS-202609', $bulanan)
-            ->assertTableColumnFormattedStateSet('tanggal', $bulanan->tanggalTerbit()->format('d M Y'), $bulanan)
-            ->assertTableColumnFormattedStateSet('tanggal', $lama->created_at->format('d M Y'), $lama)
+            ->assertTableColumnFormattedStateSet('tanggal', $bulanan->tanggalTerbit()->translatedFormat('d M Y'), $bulanan)
+            ->assertTableColumnFormattedStateSet('tanggal', $lama->created_at->translatedFormat('d M Y'), $lama)
+            ->assertTableColumnFormattedStateSet('total', 'Rp 0', $lama)
             ->assertSee('Referensi Tagihan')
             ->assertSee('Tanggal Terbit');
     }

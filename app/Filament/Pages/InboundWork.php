@@ -765,7 +765,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             'untagged' => $untagged,
             'copies' => $untagged ? 2 : ($asset?->inboundLabelCopies() ?? Setting::inboundLabelCopies()),
             'tare' => $tare,
-            'expiry' => $expiryDate && $expiryDate->format('Y-m-d') === $expiry ? $expiryDate->format('d/m/Y') : '—',
+            'expiry' => $expiryDate && $expiryDate->format('Y-m-d') === $expiry ? $expiryDate->format('d/m/Y') : null,
             'location' => $location?->kode ?? $this->correctionCage?->planned_location_code,
             'room' => $location?->chamber,
             'row' => $location?->baris,
@@ -1066,7 +1066,7 @@ class InboundWork extends Page implements Forms\Contracts\HasForms
             nextCage: [
                 'code' => $cage->cage_id,
                 'sku' => $product->kode,
-                'lot' => filled($cage->lot_no) ? $cage->lot_no : '—',
+                'lot' => $cage->lot_no,
                 'quantity' => $quantity,
                 'product' => $product->deskripsi ?: $product->kode,
             ],

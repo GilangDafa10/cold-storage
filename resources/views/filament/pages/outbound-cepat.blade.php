@@ -87,7 +87,7 @@
                     @include('filament.partials.quick-cage-metadata')
                     <dl class="quick-balance">
                         <dt>{{ $partialPick ? 'Sisa cage setelah timbang' : ($scannedCage && ! $wholeScan ? 'Jumlah keluar' : 'Saldo sebelum ambil') }}</dt>
-                        <dd>{{ $remaining ?? $scannedCage['balance'] ?? '—' }}</dd>
+                        <dd><x-table-value :value="$remaining ?? $scannedCage['balance'] ?? null" /></dd>
                     </dl>
                     @if ($partialPick)
                         <p class="quick-note">Sisa cage sudah diteruskan ke Peletakan.</p>
@@ -200,8 +200,8 @@
                 <h2 class="quick-caption"><x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Truk aktif</h2>
                 <p class="quick-title" x-text="$wire.loadedOrder?.plate || plate.trim() || 'Plat belum diisi'">Plat belum diisi</p>
                 <dl class="quick-meta">
-                    <div><dt>Tujuan</dt><dd x-text="$wire.loadedOrder?.destination || destination.trim() || '—'">—</dd></div>
-                    <div><dt>PO / SJ customer</dt><dd x-text="($wire.loadedOrder ? $wire.loadedOrder.reference : customerReference.trim()) || '—'">—</dd></div>
+                    <div><dt>Tujuan</dt><dd><x-live-table-value expression="$wire.loadedOrder?.destination || destination.trim()" /></dd></div>
+                    <div><dt>PO / SJ customer</dt><dd><x-live-table-value expression="$wire.loadedOrder ? $wire.loadedOrder.reference : customerReference.trim()" /></dd></div>
                 </dl>
                 <dl class="quick-balance"><dt>Sudah dimuat</dt><dd>{{ count($loadedOrder['cages'] ?? []) }} cage</dd></dl>
             </div>
@@ -213,7 +213,7 @@
                             <h3 class="quick-caption">{{ $waitingLoad ? 'Menunggu muat' : 'Baru dipindai' }}</h3>
                             <div class="quick-scanned-line">
                                 <strong>{{ $scannedCage['code'] }}</strong>
-                                <span><span class="sr-only">{{ $waitingLoad ? 'Jumlah keluar' : 'Saldo sebelum ambil' }} </span>{{ $waitingLoad ? $taken : $scannedCage['balance'] }}</span>
+                                <span><span class="sr-only">{{ $waitingLoad ? 'Jumlah keluar' : 'Saldo sebelum ambil' }} </span><x-table-value :value="$waitingLoad ? $taken : $scannedCage['balance']" /></span>
                             </div>
                             @if (filled($scannedCage['product'] ?? null))
                                 <p>{{ $scannedCage['product'] }}</p>
@@ -232,7 +232,7 @@
                                     <strong>{{ $item['code'] }}</strong>
                                     <span>{{ $item['quantity'] }}</span>
                                 </div>
-                                <p>SKU {{ $item['sku'] }} · Lot {{ $item['lot'] ?? '—' }}</p>
+                                <p>SKU {{ $item['sku'] }} · Lot {{ $item['lot'] ?? '-' }}</p>
                             </li>
                         @endforeach
                     </ul>

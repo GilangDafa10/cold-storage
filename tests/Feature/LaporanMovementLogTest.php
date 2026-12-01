@@ -246,7 +246,7 @@ class LaporanMovementLogTest extends TestCase
 
         Livewire::test(LaporanMovementLog::class)
             ->assertTableColumnStateSet('referensi', 'Pick #999999', $missingRef)
-            ->assertTableColumnStateSet('referensi', '-', $blankRef);
+            ->assertTableColumnStateSet('referensi', null, $blankRef);
     }
 
     /**

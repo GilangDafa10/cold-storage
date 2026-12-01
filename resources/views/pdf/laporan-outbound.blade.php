@@ -23,14 +23,14 @@
                 <tr>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->outboundOrder->no }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->outboundOrder->customer->nama }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->outboundOrder->tujuan }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->outboundOrder->no_kendaraan }}</td>
+                    <x-pdf.value-cell :value="$pick->outboundOrder->tujuan" />
+                    <x-pdf.value-cell :value="$pick->outboundOrder->no_kendaraan" />
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->cage->cage_id }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->outboundLine->product->kode }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $pick->dus_aktual }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $pick->net_kg_keluar }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->picked_at?->format('d/m/Y H:i') }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $pick->gateout_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                    <x-pdf.value-cell :value="$pick->dus_aktual" numeric />
+                    <x-pdf.value-cell :value="$pick->net_kg_keluar" numeric />
+                    <x-pdf.value-cell :value="$pick->picked_at?->format('d/m/Y H:i')" />
+                    <x-pdf.value-cell :value="$pick->gateout_at?->format('d/m/Y H:i')" />
                 </tr>
             @endforeach
         </tbody>

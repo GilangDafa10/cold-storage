@@ -26,6 +26,7 @@ use Filament\Support\Colors\Color;
 use Filament\Support\Enums\MaxWidth;
 use Filament\Tables\Actions\ExportAction;
 use Filament\Tables\Actions\ImportAction;
+use Filament\Tables\Columns\TextColumn;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -55,6 +56,8 @@ class AdminPanelProvider extends PanelProvider
      */
     public function boot(): void
     {
+        TextColumn::configureUsing(fn (TextColumn $column) => $column->placeholder('-'));
+
         // One dismiss control: keep X, or retain Cancel if an action hides X.
         MountableAction::configureUsing(function ($modal): void {
             $modal->modalCancelAction(fn ($action) => $modal->hasModalCloseButton() ? false : $action);

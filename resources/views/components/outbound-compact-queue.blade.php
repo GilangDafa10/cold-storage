@@ -68,7 +68,7 @@
             @endphp
             <li wire:key="compact-{{ $mode }}-{{ $item->id }}">
                 <button type="button" class="wms-compact-queue-row" @click="selected = selected === {{ $item->id }} ? null : {{ $item->id }}" :aria-expanded="selected === {{ $item->id }}" aria-controls="queue-detail-{{ $mode }}-{{ $item->id }}">
-                    <span><strong>{{ $item->cage->cage_id }}</strong><span class="wms-compact-queue-meta">{{ $item->cage->product->kode }} · @if($mode === 'pick'){{ \App\Support\LocationCode::html($item->cage->location?->kode ?? '—') }}@else Siap verifikasi @endif</span></span>
+                    <span><strong>{{ $item->cage->cage_id }}</strong><span class="wms-compact-queue-meta">{{ $item->cage->product->kode }} · @if($mode === 'pick'){{ \App\Support\LocationCode::html($item->cage->location?->kode, '-') }}@else Siap verifikasi @endif</span></span>
                     <span class="wms-compact-queue-value">{{ $mode === 'pick' ? $item->plannedQuantity().' '.$item->quantityUnit() : $item->picked_at?->format('H:i:s') }}<span class="wms-compact-queue-meta" x-text="selected === {{ $item->id }} ? 'Tutup detail' : 'Lihat detail'">Lihat detail</span></span>
                 </button>
                 @if($showWaitTime)

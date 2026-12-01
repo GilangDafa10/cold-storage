@@ -19,9 +19,9 @@
                         <tbody>
                             @foreach ($pending as $pick)
                                 <tr wire:key="gateout-reminder-{{ $pick->id }}">
-                                    <th scope="row" data-label="Cage">{{ $pick->cage?->cage_id ?? '—' }}</th>
-                                    <td data-label="Pelanggan">{{ $pick->outboundOrder?->customer?->nama ?? '—' }}</td>
-                                    <td data-label="Order">{{ $pick->outboundOrder?->no ?? '—' }}</td>
+                                    <th scope="row" data-label="Cage"><x-table-value :value="$pick->cage?->cage_id" /></th>
+                                    <td data-label="Pelanggan"><x-table-value :value="$pick->outboundOrder?->customer?->nama" /></td>
+                                    <td data-label="Order"><x-table-value :value="$pick->outboundOrder?->no" /></td>
                                     <td data-label="Diambil"><time datetime="{{ $pick->picked_at->toIso8601String() }}">{{ $pick->picked_at->format('d/m/Y H:i') }}</time><a class="kent-gateout-row-link" href="{{ \App\Filament\Pages\ScanGateOut::getUrl() }}" wire:navigate aria-label="Konfirmasi keluar cage {{ $pick->cage?->cage_id ?? 'ini' }}"><span aria-hidden="true">→</span></a></td>
                                 </tr>
                             @endforeach

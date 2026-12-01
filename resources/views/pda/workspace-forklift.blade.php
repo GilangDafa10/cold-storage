@@ -7,9 +7,9 @@
             <button type="button" data-header-close aria-label="Tutup profil"><x-heroicon-o-x-mark /></button>
             <div class="pd-popup-person">
                 <span id="pd-profile-initials" class="pd-popup-avatar" aria-hidden="true">OP</span>
-                <div class="pd-profile-identity"><strong id="pd-profile-name">Operator</strong><small id="pd-profile-username">—</small></div>
+                <div class="pd-profile-identity"><strong id="pd-profile-name">Operator</strong><small id="pd-profile-username"><x-table-empty /></small></div>
             </div>
-            <div class="pd-profile-meta"><span id="pd-profile-role">{{ auth()->user()->forklift_zone === 'room' ? 'Forklift Kamar' : (auth()->user()->forklift_zone === 'dock' ? 'Forklift Dock' : 'Forklift') }}</span><span aria-hidden="true">·</span><span id="pd-profile-device">—</span></div>
+            <div class="pd-profile-meta"><span id="pd-profile-role">{{ auth()->user()->forklift_zone === 'room' ? 'Forklift Kamar' : (auth()->user()->forklift_zone === 'dock' ? 'Forklift Dock' : 'Forklift') }}</span><span aria-hidden="true">·</span><span id="pd-profile-device"><x-table-empty /></span></div>
             <nav class="pd-profile-menu" aria-label="Menu operator">
                 <button type="button" class="pd-profile-menu-item" data-pane="operator"><x-heroicon-o-cog-6-tooth /><span>Pengaturan operator</span><x-heroicon-o-chevron-right class="pd-profile-chevron" /></button>
                 <button type="button" id="pd-profile-logout" class="pd-profile-menu-item" data-logout><x-heroicon-o-arrow-right-on-rectangle /><span>Logout</span></button>

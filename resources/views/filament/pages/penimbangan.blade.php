@@ -40,9 +40,9 @@
                             <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
                                 <td class="px-4 py-2 font-mono">{{ $cage->cage_id }}</td>
                                 <td class="px-4 py-2">{{ $cage->product->kode }}</td>
-                                <td class="px-4 py-2">{{ $cage->jumlah_dus_awal }}</td>
+                                <td class="px-4 py-2"><x-table-value :value="$cage->jumlah_dus_awal" /></td>
                                 <td class="px-4 py-2">{{ $cage->net_kg }} kg</td>
-                                <td class="px-4 py-2">{{ $cage->lot_no }}</td>
+                                <td class="px-4 py-2"><x-table-value :value="$cage->lot_no" /></td>
                             </tr>
                         @endforeach
                     </tbody>

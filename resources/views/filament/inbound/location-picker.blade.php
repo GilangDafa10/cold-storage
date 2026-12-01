@@ -128,7 +128,7 @@
                                             <button type="button" class="wms-intake-cell" wire:click="chooseLocation({{ $cell['id'] }})" wire:loading.attr="disabled" @disabled($unavailable) aria-pressed="{{ ($selected['id'] ?? null) === $cell['id'] ? 'true' : 'false' }}" aria-label="{{ $cell['code'] }}, {{ $status }}" title="{{ $cell['code'] }} · {{ $status }}" data-location-id="{{ $cell['id'] }}" data-location-code="{{ $cell['code'] }}" data-state="{{ $state }}">{{ $kind === 'legacy' ? str_pad((string) $cell['row'], 2, '0', STR_PAD_LEFT).'-'.str_pad((string) $cell['column'], 2, '0', STR_PAD_LEFT) : $cell['code'] }}</button>
                                         </td>
                                     @else
-                                        <td class="wms-intake-unmapped" aria-label="Tidak ada petak">—</td>
+                                        <td class="wms-intake-unmapped" aria-label="Tidak ada petak"><x-table-empty /></td>
                                     @endif
                                 @endforeach
                             </tr>

@@ -1,3 +1,4 @@
+import { setOptionalText } from './optional-text.js';
 import '../css/pda-workspace.css';
 import '../css/pda-notifications.css';
 import { initRoomMap } from './pda-room-map.js';
@@ -591,9 +592,9 @@ export function init(root) {
         partialRequested() { return partialCapture; },
         scanned() { errorFeedback.show('Scan berhasil.', {error:false});$('capture-partial-toggle').hidden=true;$('capture-dock-hint').hidden=true;showStep(1); },
         review() {
-            const rows = [['Cage', captureTask.code], ['No. Order', captureTask.order_no || 'Belum tersedia'], ['Tujuan pengiriman', captureTask.destination || 'Belum tersedia'], ['Lokasi asal', captureTask.location || '—'], [captureTask.unit==='kg'?'Kg aktual':'Dus aktual', $('quantity').value+' '+(captureTask.unit||'dus')]];
+            const rows = [['Cage', captureTask.code], ['No. Order', captureTask.order_no || 'Belum tersedia'], ['Tujuan pengiriman', captureTask.destination || 'Belum tersedia'], ['Lokasi asal', captureTask.location], [captureTask.unit==='kg'?'Kg aktual':'Dus aktual', $('quantity').value+' '+(captureTask.unit||'dus')]];
             if (captureTask.unit !== 'kg' && Number($('quantity').value) < captureTask.remaining) rows.push(['Gross sisa', $('gross').value+' kg']);
-            $('capture-review-values').replaceChildren(...rows.map(([label,value]) => { const row=el('div'); row.append(el('dt',label), el('dd',value)); return row; }));
+            $('capture-review-values').replaceChildren(...rows.map(([label,value]) => { const row=el('div'); row.append(el('dt',label), setOptionalText(el('dd'),value)); return row; }));
             showStep(2);
         },
         finish(pane = 'home') { editing = false; captureTask = null; showPane(pane, true); },
@@ -648,12 +649,13 @@ export function init(root) {
             root.querySelector('.pd-profile').setAttribute('aria-label', 'Profil '+name);
             $('pd-profile-name').textContent = name;
             $('pd-header-operator').textContent=name;$('pd-header-operator').title=name;
-            $('operator-username').textContent='@'+(snapshot?.user_username||'—');
-            $('pd-profile-username').textContent = '@'+(snapshot?.user_username || '—');
+            const username = snapshot?.user_username ? '@'+snapshot.user_username : null;
+            setOptionalText($('operator-username'), username);
+            setOptionalText($('pd-profile-username'), username);
             const initials = $('pd-profile-initials'), role = $('pd-profile-role');
             if (initials) initials.textContent = name.trim().split(/\s+/).slice(0,2).map(part => Array.from(part)[0] || '').join('').toLocaleUpperCase('id-ID');
             if (role) role.textContent = snapshot?.forklift_zone === 'room' ? 'Forklift Kamar' : snapshot?.forklift_zone === 'dock' ? 'Forklift Dock' : 'Forklift';
-            $('pd-profile-device').textContent = $('device').textContent;
+            setOptionalText($('pd-profile-device'), $('device').textContent);
 
             $('next-tasks').replaceChildren();
             for (const task of tasks.filter(task => task.id !== featured?.id).slice(0, 5)) {

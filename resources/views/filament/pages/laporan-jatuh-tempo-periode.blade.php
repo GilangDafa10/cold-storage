@@ -48,9 +48,9 @@
                         @foreach(['subtotal', 'dpp', 'ppn', 'total'] as $amount)
                             <td x-show="columns['{{ $amount }}']" class="kent-billing-review-amount">Rp {{ number_format($row['preview'][$amount], 0, ',', '.') }}</td>
                         @endforeach
-                        <td x-show="columns.invoice">{{ $row['invoice']?->no ?? '—' }}</td>
-                        <td x-show="columns.invoiceStatus">{{ $row['invoice'] ? ucfirst($row['invoice']->status) : '—' }}</td>
-                        <td x-show="columns.invoiceTotal" class="kent-billing-review-amount">{{ $row['invoice'] ? 'Rp '.number_format($row['invoice']->total, 0, ',', '.') : '—' }}</td>
+                        <td x-show="columns.invoice"><x-table-value :value="$row['invoice']?->no" /></td>
+                        <td x-show="columns.invoiceStatus"><x-table-value :value="$row['invoice'] ? ucfirst($row['invoice']->status) : null" /></td>
+                        <td x-show="columns.invoiceTotal" class="kent-billing-review-amount"><x-table-value :value="isset($row['invoice']->total) ? 'Rp '.number_format($row['invoice']->total, 0, ',', '.') : null" /></td>
                         <td x-show="columns.notes"><div class="kent-invoice-preview-prose" tabindex="0" title="{{ implode(' · ', $notices) }}">{{ $notices ? implode(' · ', $notices) : (count($row['preview']['lines']) ? 'Tidak ada kendala' : 'Tidak ada baris tagihan baru') }}</div></td>
                         <td><div class="kent-invoicing-row-actions">
                             <x-filament::icon-button class="kent-invoice-table-action" icon="heroicon-o-list-bullet" label="Rincian pratinjau" wire:click="openCustomerPreview({{ $row['customer']->id }})" wire:loading.class="wms-table-action-loading" :aria-pressed="$previewCustomerId === $row['customer']->id ? 'true' : 'false'" />
@@ -81,10 +81,10 @@
                     <tbody>@forelse($p['lines'] as $line)
                         @php($cage = $this->previewCages->get($line['cage_id'] ?? null))
                         <tr>
-                            <td x-show="columns.cage">{{ $cage?->cage_id ?? '—' }}</td>
+                            <td x-show="columns.cage"><x-table-value :value="$cage?->cage_id" /></td>
                             <td x-show="columns.description"><div class="kent-invoice-preview-prose" tabindex="0" title="{{ $line['deskripsi'] }}">{{ $line['deskripsi'] }}</div></td>
-                            @foreach(['periode_awal' => 'from', 'periode_akhir' => 'until'] as $date => $key)<td x-show="columns['{{ $key }}']">{{ filled($line[$date] ?? null) ? \Illuminate\Support\Carbon::parse($line[$date])->format('d/m/Y') : '—' }}</td>@endforeach
-                            <td x-show="columns.days">{{ $line['hari'] ?? '—' }}</td><td x-show="columns.kg">{{ isset($line['kg']) ? number_format($line['kg'], 2, ',', '.') : '—' }}</td>
+                            @foreach(['periode_awal' => 'from', 'periode_akhir' => 'until'] as $date => $key)<td x-show="columns['{{ $key }}']"><x-table-value :value="filled($line[$date] ?? null) ? \Illuminate\Support\Carbon::parse($line[$date])->format('d/m/Y') : null" /></td>@endforeach
+                            <td x-show="columns.days"><x-table-value :value="$line['hari'] ?? null" /></td><td x-show="columns.kg"><x-table-value :value="isset($line['kg']) ? number_format($line['kg'], 2, ',', '.') : null" /></td>
                             <td x-show="columns.qty">{{ number_format($line['qty'], 2, ',', '.') }}</td><td x-show="columns.unit">{{ $line['satuan'] }}</td>
                             <td x-show="columns.rate" class="kent-billing-review-amount">Rp {{ number_format($line['tarif'], 0, ',', '.') }}</td><td x-show="columns.amount" class="kent-billing-review-amount">Rp {{ number_format($line['jumlah'], 0, ',', '.') }}</td>
                             <td><x-filament::icon-button class="kent-invoice-table-action" tag="a" icon="heroicon-o-cube" label="Detail cage" :disabled="$cage === null" :href="$cage ? \App\Filament\Resources\CageResource::getUrl('view', ['record' => $cage, 'fullPage' => 1]) : null" /></td>

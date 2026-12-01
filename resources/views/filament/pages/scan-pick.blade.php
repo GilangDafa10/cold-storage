@@ -109,14 +109,14 @@
                 <div class="wms-outbound-heading"><h2 class="wms-outbound-title">Berhasil Diambil Sesi Ini</h2><span class="wms-outbound-success"><x-heroicon-o-check-circle />{{ $recentPicks->count() }} pengambilan</span></div>
                 <div class="wms-outbound-mobile">
                     @foreach ($recentPicks as $row)
-                        <article class="wms-outbound-queue-card"><strong class="wms-outbound-cage">{{ $row['cage']->cage_id }}</strong><dl><div><dt>Jumlah aktual</dt><dd>{{ $row['pick']->actualQuantity() }} {{ $row['pick']->quantityUnit() }}</dd></div><div><dt>Berat keluar</dt><dd>{{ $row['pick']->net_kg_keluar }} kg</dd></div><div><dt>Jam</dt><dd>{{ $row['at']->format('H:i:s') }}</dd></div></dl></article>
+                        <article class="wms-outbound-queue-card"><strong class="wms-outbound-cage">{{ $row['cage']->cage_id }}</strong><dl><div><dt>Jumlah aktual</dt><dd><x-table-value :value="$row['pick']->actualQuantity() !== null ? $row['pick']->actualQuantity().' '.$row['pick']->quantityUnit() : null" /></dd></div><div><dt>Berat keluar</dt><dd><x-table-value :value="$row['pick']->net_kg_keluar !== null ? $row['pick']->net_kg_keluar.' kg' : null" /></dd></div><div><dt>Jam</dt><dd>{{ $row['at']->format('H:i:s') }}</dd></div></dl></article>
                     @endforeach
                 </div>
                 <div class="wms-outbound-desktop wms-workspace-scroll">
                     <x-table-row-details>
 <table class="wms-workspace-table"><caption class="sr-only">Riwayat pengambilan sesi ini</caption><thead><tr><th scope="col">Cage ID</th><th scope="col">Jumlah Aktual</th><th scope="col">Berat Keluar (kg)</th><th scope="col">Jam</th></tr></thead><tbody>
                         @foreach ($recentPicks as $row)
-                            <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris"><td>{{ $row['cage']->cage_id }}</td><td class="wms-number">{{ $row['pick']->actualQuantity() }} {{ $row['pick']->quantityUnit() }}</td><td class="wms-number">{{ $row['pick']->net_kg_keluar }}</td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
+                            <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris"><td>{{ $row['cage']->cage_id }}</td><td class="wms-number"><x-table-value :value="$row['pick']->actualQuantity() !== null ? $row['pick']->actualQuantity().' '.$row['pick']->quantityUnit() : null" /></td><td class="wms-number"><x-table-value :value="$row['pick']->net_kg_keluar" /></td><td>{{ $row['at']->format('H:i:s') }}</td></tr>
                         @endforeach
                     </tbody></table>
 </x-table-row-details>

@@ -36,3 +36,4 @@
 
 @import "./pages/inbound-style.css";
 @import './pages/warehouse-style.css';
+@import './patterns/empty-values.css';

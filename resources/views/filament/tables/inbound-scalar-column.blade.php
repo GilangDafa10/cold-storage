@@ -10,6 +10,6 @@
             <span @class(['fi-ta-text-item-label text-sm leading-6 text-gray-950 dark:text-white', 'font-bold font-mono' => $isIdentifier])>{{ $formattedState }}</span>
         </div></div></div>
     @else
-        <div class="fi-ta-placeholder text-sm leading-6 text-gray-400 dark:text-gray-500">{{ $getPlaceholder() }}</div>
+        <x-filament-tables::columns.placeholder>{{ $getPlaceholder() }}</x-filament-tables::columns.placeholder>
     @endif
 </div>

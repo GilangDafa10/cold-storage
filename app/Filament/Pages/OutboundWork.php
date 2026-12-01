@@ -227,10 +227,10 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
         return $component->getContainer()->getStatePath() === 'data.lines.'.array_key_first($this->data['lines'] ?? []);
     }
 
-    private static function requestedQuantity($quantity, ?string $unit): string
+    private static function requestedQuantity($quantity, ?string $unit): ?string
     {
         if (! is_numeric($quantity) || (float) $quantity <= 0) {
-            return '—';
+            return null;
         }
 
         return rtrim(rtrim(number_format((float) $quantity, 2, ',', '.'), '0'), ',').' '.match ($unit) {
@@ -250,13 +250,13 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
         ])->filter(fn (array $line) => filled($line['code']))->values();
         $totals = $lines->filter(fn (array $line) => in_array($line['uom'] ?? null, ['dus', 'kg', 'ton'], true))
             ->groupBy('uom')->map(fn ($group, $unit) => self::requestedQuantity($group->sum(fn ($line) => is_numeric($line['qty_diminta'] ?? null) ? (float) $line['qty_diminta'] : 0), $unit))
-            ->reject(fn ($quantity) => $quantity === '—');
+            ->filter();
 
         return [
             'customer' => Customer::find($this->data['customer_id'] ?? null)?->nama,
             'items' => $items,
             'sku_count' => $products->count(),
-            'total' => $totals->isEmpty() ? '—' : $totals->implode(' · '),
+            'total' => $totals->isEmpty() ? null : $totals->implode(' · '),
         ];
     }
 
@@ -331,7 +331,7 @@ class OutboundWork extends Page implements Forms\Contracts\HasForms
                                 ->columnSpan(['default' => 1, 'sm' => 3]),
                             Forms\Components\Placeholder::make('quantity_preview')->label('Total permintaan')
                                 ->columnSpan(['default' => 1, 'sm' => 4])->extraAttributes(['class' => 'wms-dispatch-quantity-preview'])
-                                ->content(fn (Get $get) => self::requestedQuantity($get('qty_diminta'), $get('uom'))),
+                                ->content(fn (Get $get) => self::requestedQuantity($get('qty_diminta'), $get('uom')) ?? '-'),
                         ]),
                 ]),
             Forms\Components\Section::make('3. Detail pengiriman')->extraAttributes(['class' => 'wms-dispatch-section'])->schema([

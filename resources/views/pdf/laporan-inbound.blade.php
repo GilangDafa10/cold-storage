@@ -31,13 +31,13 @@
                 <tr>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $order->no }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $order->customer->nama }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $order->supplier ?? '-' }}</td>
+                    <x-pdf.value-cell :value="$order->supplier" />
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $order->tanggal->format('d/m/Y') }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $order->container_no ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $order->asn_no ?? '-' }}</td>
+                    <x-pdf.value-cell :value="$order->container_no" />
+                    <x-pdf.value-cell :value="$order->asn_no" />
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ ucfirst($order->status) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $order->cages_count }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $order->total_dus ?? '—' }}</td>
+                    <x-pdf.value-cell :value="$order->total_dus" numeric />
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($order->total_berat ?? 0, 2) }}</td>
                 </tr>
             @endforeach

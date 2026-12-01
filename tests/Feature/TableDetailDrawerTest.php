@@ -100,7 +100,10 @@ class TableDetailDrawerTest extends TestCase
     public function test_manual_table_drawer_renders_text_safely_with_native_modal(): void
     {
         $html = Blade::render('<x-table-row-details><table><thead><tr><th>Kode</th><th>Nama</th></tr></thead><tbody><tr><td>A</td><td>Uji</td></tr></tbody></table></x-table-row-details>');
-        $this->assertStringContainsString('x-text="entry.value"', $html);
+        $this->assertStringContainsString('return (entry.value)', $html);
+        $this->assertStringContainsString('x-text="missing ? \'\' : displayValue"', $html);
+        $this->assertStringContainsString('wms-empty-value', $html);
+        $this->assertStringNotContainsString('x-html=', $html);
         $this->assertStringContainsString('fi-modal-slide-over-window', $html);
         $this->assertStringContainsString('wms-record-detail-drawer', $html);
     }

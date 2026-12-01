@@ -28,7 +28,7 @@
                             @foreach ($this->pendingCages as $row)
                                 <li class="wms-putaway-queue-row" wire:key="pending-cage-{{ $row['cage']->id }}">
                                     <button type="button" class="wms-putaway-queue-select" wire:click="selectCage(@js($row['cage']->cage_id))" wire:loading.attr="disabled" aria-pressed="{{ $scannedCageId === $row['cage']->id ? 'true' : 'false' }}" aria-label="Pilih cage {{ $row['cage']->cage_id }}">
-                                        <span class="wms-putaway-queue-top"><strong>{{ $row['cage']->cage_id }}</strong><span class="wms-putaway-queue-location">{{ \App\Support\LocationCode::html($row['suggested']?->kode ?? '—') }}</span></span>
+                                        <span class="wms-putaway-queue-top"><strong>{{ $row['cage']->cage_id }}</strong><span class="wms-putaway-queue-location"><x-table-value :value="filled($row['suggested']?->kode) ? \App\Support\LocationCode::html($row['suggested']->kode) : null" /></span></span>
                                         <span class="wms-putaway-queue-meta">{{ $row['cage']->product->kode }} · {{ $row['suggested'] ? 'Lokasi saran' : 'Tidak ada lokasi kosong' }}</span>
                                     </button>
                                 </li>
@@ -173,8 +173,8 @@
                             @forelse ($this->recentPutaways as $row)
                                 <tr tabindex="0" data-detail-row="true" aria-label="Lihat detail baris">
                                     <td>@if ($row['cage'])<button type="button" x-on:click="$dispatch('open-record-drawer', { kind: 'cage', id: {{ $row['cage']->id }} })">{{ $row['cage_code'] }}</button>@else{{ $row['cage_code'] }}@endif</td>
-                                    <td>{{ \App\Support\LocationCode::html($row['location_code'] ?? '—') }}</td>
-                                    <td>{{ $row['reason'] ? (\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']) : '—' }}</td>
+                                    <td><x-table-value :value="filled($row['location_code'] ?? null) ? \App\Support\LocationCode::html($row['location_code']) : null" /></td>
+                                    <td><x-table-value :value="\App\Filament\Pages\ScanPutaway::REASON_LABELS[$row['reason']] ?? $row['reason']" /></td>
                                     <td>{{ $row['at']->format('d/m/Y H:i:s') }}</td>
                                 </tr>
                             @empty

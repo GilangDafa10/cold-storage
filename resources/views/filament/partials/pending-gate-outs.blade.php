@@ -5,7 +5,7 @@
     <aside class="wms-gateout-alert" role="status">
         <strong>Pengambilan belum dikonfirmasi keluar gudang</strong>
         <p>Melewati {{ app(\App\Services\PendingGateOutService::class)->warningMinutes() }} menit. Invoice pelanggan terkait diblokir sampai waktu keluar dipastikan.</p>
-        <ul>@foreach($pending as $pendingPick)<li>{{ $pendingPick->cage?->cage_id ?? '—' }} · {{ $pendingPick->outboundOrder?->no }} · Diambil {{ $pendingPick->picked_at->format('d/m/Y H:i') }}</li>@endforeach</ul>
+        <ul>@foreach($pending as $pendingPick)<li>{{ $pendingPick->cage?->cage_id ?? '-' }} · {{ $pendingPick->outboundOrder?->no }} · Diambil {{ $pendingPick->picked_at->format('d/m/Y H:i') }}</li>@endforeach</ul>
         <a href="{{ \App\Filament\Pages\ScanGateOut::getUrl() }}">Buka konfirmasi keluar gudang →</a>
     </aside>
 @endif

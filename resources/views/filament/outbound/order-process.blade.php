@@ -2,9 +2,9 @@
     @if($order = $this->currentOrder)
         <x-filament::section heading="Ringkasan order">
             <dl class="wms-manual-detail-fields grid grid-cols-2 gap-4">
-                <div><dt>Pelanggan</dt><dd>{{ $order->customer?->nama ?? '—' }}</dd></div>
+                <div><dt>Pelanggan</dt><dd><x-table-value :value="$order->customer?->nama" /></dd></div>
                 <div><dt>Status</dt><dd><x-filament::badge :color="$order->status === 'selesai' ? 'success' : ($order->status === 'proses' ? 'warning' : 'gray')">{{ ucfirst($order->status) }}</x-filament::badge></dd></div>
-                <div><dt>Tujuan</dt><dd>{{ $order->tujuan ?: '—' }}</dd></div>
+                <div><dt>Tujuan</dt><dd><x-table-value :value="$order->tujuan" /></dd></div>
                 <div><dt>Kendaraan</dt><dd>{{ $order->no_kendaraan ?: 'Belum diisi' }}</dd></div>
             </dl>
             <p class="mt-3 text-sm text-gray-500">Perubahan pada Edit order berlaku setelah disimpan.</p>

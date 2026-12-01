@@ -17,5 +17,6 @@ test('unknown rooms and legacy codes retain readable text', () => {
     for (const code of ['DMO1-01-01', '<img src=x onerror=alert(1)>', '2026-10-22-extra']) {
         assert.deepEqual(locationCodeParts(code), [{text: code, color: '#203735'}]);
     }
-    assert.equal(locationCodeParts(null)[0].text, '—');
+    assert.equal(locationCodeParts(null)[0].text, '-');
+    assert.equal(locationCodeParts('  ')[0].text, '-');
 });

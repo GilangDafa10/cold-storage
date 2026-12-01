@@ -6,10 +6,12 @@ use Illuminate\Support\HtmlString;
 
 class LocationCode
 {
-    public static function html(?string $code, string $fallback = '—'): HtmlString
+    public static function html(?string $code, ?string $fallback = null): HtmlString
     {
         if ($code === null || trim($code) === '') {
-            return new HtmlString(e($fallback));
+            return new HtmlString($fallback === null
+                ? '<span class="wms-empty-value wms-location-empty" role="img" aria-label="Tidak ada data">-</span>'
+                : e($fallback));
         }
 
         $content = e($code);

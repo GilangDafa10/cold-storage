@@ -23,7 +23,7 @@
                 <tr>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $invoice->no }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $invoice->customer->nama }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $invoice->billing_reference ?? '—' }}</td>
+                    <x-pdf.value-cell :value="$invoice->billing_reference" />
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $invoice->tanggalTerbit()->format('d/m/Y') }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $invoice->periode_awal->format('d/m/Y') }} – {{ $invoice->periode_akhir->format('d/m/Y') }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ number_format($invoice->total, 0, ',', '.') }}</td>

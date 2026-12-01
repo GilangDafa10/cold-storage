@@ -237,7 +237,7 @@ class LaporanMovementLog extends Page implements HasTable
                     // entah kenapa tidak ada di cache (jaga-jaga, seharusnya
                     // tidak pernah kejadian karena cache diisi dari baris yang
                     // sama persis yang lagi dirender).
-                    ->state(fn (StockMovement $record) => $this->referenceLabelCache()[$record->id] ?? $record->referenceLabel() ?? '-'),
+                    ->state(fn (StockMovement $record) => $this->referenceLabelCache()[$record->id] ?? $record->referenceLabel()),
             ]))
             ->filters([
                 Tables\Filters\SelectFilter::make('customer')

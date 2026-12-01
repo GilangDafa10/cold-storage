@@ -22,10 +22,10 @@
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->cage_id }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->product->kode }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->customer->nama }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ \App\Support\LocationCode::html($cage->location->kode ?? '-') }}</td>
+                    <x-pdf.value-cell :value="\App\Support\LocationCode::html($cage->location?->kode, '')" />
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $cage->tgl_masuk->format('d/m/Y') }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $cage->tgl_masuk->startOfDay()->diffInDays(now()->startOfDay()) }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $cage->jumlah_dus_sisa }}</td>
+                    <x-pdf.value-cell :value="$cage->jumlah_dus_sisa" numeric />
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $cage->net_kg }}</td>
                 </tr>
             @endforeach

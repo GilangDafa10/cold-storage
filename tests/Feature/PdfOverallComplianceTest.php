@@ -25,7 +25,7 @@ class PdfOverallComplianceTest extends TestCase
 
     public static function cartonCounts(): array
     {
-        return ['weight only' => [[null, null], '—'], 'mixed' => [[null, 7], '7'], 'counted' => [[3, 7], '10'], 'explicit zero' => [[0], '0'], 'empty order' => [[], '—']];
+        return ['weight only' => [[null, null], '-'], 'mixed' => [[null, 7], '7'], 'counted' => [[3, 7], '10'], 'explicit zero' => [[0], '0'], 'empty order' => [[], '-']];
     }
 
     #[DataProvider('cartonCounts')]
@@ -46,12 +46,12 @@ class PdfOverallComplianceTest extends TestCase
         $xpath = $this->html($html);
         $this->assertSame($total, trim($xpath->query('//tfoot/tr/td[2]')->item(0)->textContent));
         foreach ($counts as $index => $count) {
-            $this->assertSame((string) ($count ?? '—'), trim($xpath->query('//tbody/tr/td[6]')->item($index)->textContent));
+            $this->assertSame((string) ($count ?? '-'), trim($xpath->query('//tbody/tr/td[6]')->item($index)->textContent));
         }
         $row = LaporanInbound::reportQuery()->findOrFail($order->id);
         $report = view('pdf.laporan-inbound', ['rows' => collect([$row])])->render();
         $this->assertSame($total, trim($this->html($report)->query('//tbody/tr/td[9]')->item(0)->textContent));
-        $this->assertSame($total === '—' ? null : (int) $total, $row->total_dus === null ? null : (int) $row->total_dus);
+        $this->assertSame($total === '-' ? null : (int) $total, $row->total_dus === null ? null : (int) $row->total_dus);
         $this->assertSame($counts, $order->cages()->orderBy('id')->pluck('jumlah_dus_awal')->all());
         $this->get(route('inbound-orders.receipt', $order))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }

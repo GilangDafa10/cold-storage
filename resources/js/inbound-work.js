@@ -1,3 +1,4 @@
+import { setOptionalText } from './optional-text.js';
 import '../css/wms/pages/inbound-work.css';
 import { createLabelPrinter } from './label-print.js';
 
@@ -81,7 +82,7 @@ class InboundWork extends HTMLElement {
         if (!dialog || this.lastPromptUrl === url || lastLabel?.dataset.reprintUrl !== url) return;
 
         for (const field of dialog.querySelectorAll('[data-next-cage]')) {
-            field.textContent = summary[field.dataset.nextCage];
+            setOptionalText(field, summary[field.dataset.nextCage]);
         }
         this.promptCageId = Number(lastLabel.dataset.cageId);
         this.lastPromptUrl = url;

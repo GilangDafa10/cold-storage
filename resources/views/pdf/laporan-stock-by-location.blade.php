@@ -28,10 +28,10 @@
             <tbody>
                 <tr>
                     <td>{{ $cage->product->kode }}</td><td>{{ $cage->cage_id }}</td>
-                    <td>{{ \App\Support\LocationCode::html($cage->location->kode ?? '-') }}</td><td class="number">{{ $cage->net_kg }}</td>
-                    <td class="number">{{ $qty['physical_dus'] }}</td><td class="number">{{ $qty['reserved_dus'] }}</td>
-                    <td class="number">{{ $qty['unreserved_dus'] }}</td><td class="number">{{ $qty['auto_pickable_dus'] }}</td>
-                    <td>{{ $cage->stock_status }}</td><td>{{ $cage->expiry_date?->format('d/m/Y') ?? '-' }}</td>
+                    <x-pdf.value-cell :value="\App\Support\LocationCode::html($cage->location?->kode, '')" /><td class="number">{{ $cage->net_kg }}</td>
+                    <x-pdf.value-cell :value="$qty['physical_dus']" numeric /><x-pdf.value-cell :value="$qty['reserved_dus']" numeric />
+                    <x-pdf.value-cell :value="$qty['unreserved_dus']" numeric /><x-pdf.value-cell :value="$qty['auto_pickable_dus']" numeric />
+                    <td>{{ $cage->stock_status }}</td><x-pdf.value-cell :value="$cage->expiry_date?->format('d/m/Y')" />
                     <td @class(['expired' => $eligibility->isExpired($cage)])>{{ $eligibility->expiryLabel($cage) }}</td>
                     <td>{{ $cage->customer->nama }}</td>
                 </tr>

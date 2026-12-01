@@ -267,7 +267,8 @@ class OperationalDataStructureTest extends TestCase
         $this->assertStringNotContainsString('<script>', $render('description'));
         $this->assertStringContainsString('>0</span>', $render('cartons'));
         $this->assertStringContainsString('>0.00</span>', $render('tare_kg'));
-        $this->assertStringContainsString('—', $render('supplier'));
+        $this->assertSame('-', trim(strip_tags($render('supplier'))));
+        $this->assertStringContainsString('wms-empty-value', $render('supplier'));
         $this->assertStringContainsString($cage->created_at->format('d/m/Y'), $render('tanggal'));
         $this->assertStringContainsString('font-bold font-mono', $render('order_no'));
         $this->assertStringContainsString('fi-badge', $render('cage_status'));

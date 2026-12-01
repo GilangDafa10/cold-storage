@@ -2,12 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { setOptionalText } from '../../resources/js/optional-text.js';
 
 const shared = readFileSync(new URL('../../resources/js/label-print.js', import.meta.url), 'utf8').replace('export function', 'function');
 function fixture({valid=true, qrCopies=[], fonts=Promise.resolve(), throws=false, entry='inbound-work'}={}) {
     const source = shared + '\n' + readFileSync(new URL('../../resources/js/'+entry+'.js', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
     const status={textContent:''}, frames=[], timers=new Map(), events=new Map(), hostEvents=new Map();let cls, next=0, prints=0;
-    const context={HTMLElement:class{addEventListener(name,callback){hostEvents.set(name,callback);}},AbortController,URL,
+    const context={setOptionalText,HTMLElement:class{addEventListener(name,callback){hostEvents.set(name,callback);}},AbortController,URL,
         location:{href:'https://wms.test/admin/inbound-work',origin:'https://wms.test'},
         window:{addEventListener(name,callback){events.set(name,callback);}},
         customElements:{get(){},define(name,c){cls=c;}},

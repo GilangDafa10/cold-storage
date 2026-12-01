@@ -7,14 +7,14 @@
         <p class="wms-dispatch-preview-customer">{{ $preview['customer'] ?? 'Pilih customer' }}</p>
         <div class="wms-dispatch-preview-products">
             @forelse($preview['items'] as $item)
-                <div><span>{{ $item['code'] }} — {{ $item['name'] }}</span><strong>{{ $item['quantity'] }}</strong></div>
+                <div><span>{{ $item['code'] }} — {{ $item['name'] }}</span><strong><x-table-value :value="$item['quantity']" /></strong></div>
             @empty
                 <p>Pilih SKU / produk</p>
             @endforelse
         </div>
         <p class="wms-dispatch-preview-allocation">Alokasi cage mengikuti FIFO/FEFO</p>
         <dl>
-            <div><dt>Jumlah permintaan</dt><dd data-testid="outbound-preview-total">{{ $preview['total'] }}</dd></div>
+            <div><dt>Jumlah permintaan</dt><dd data-testid="outbound-preview-total"><x-table-value :value="$preview['total']" /></dd></div>
             <div><dt>Jumlah SKU</dt><dd>{{ $preview['sku_count'] }} SKU</dd></div>
             <div><dt>Kendaraan</dt><dd>{{ filled($this->data['no_kendaraan'] ?? null) ? $this->data['no_kendaraan'] : 'Belum diisi' }}</dd></div>
         </dl>

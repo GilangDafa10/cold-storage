@@ -8,7 +8,7 @@
             const headers = [...table.querySelectorAll('thead th')];
             this.entries = [...row.querySelectorAll(':scope > td')].map((cell, index) => ({
                 label: headers[index]?.innerText.trim() || 'Informasi',
-                value: cell.innerText.trim() || '—',
+                value: cell.querySelector(':scope > .wms-empty-value') ? null : cell.innerText.trim(),
             }));
             this.$dispatch('open-modal', { id: this.modalId });
         }
@@ -27,7 +27,7 @@
     <x-filament::modal :id="$detailId" heading="Detail data" slide-over width="2xl" sticky-header sticky-footer class="wms-manual-detail" :extra-modal-window-attribute-bag="new \Illuminate\View\ComponentAttributeBag(['class' => 'wms-record-detail-drawer'])">
         <dl class="wms-manual-detail-fields">
             <template x-for="(entry, index) in entries" :key="index">
-                <div><dt x-text="entry.label"></dt><dd x-text="entry.value"></dd></div>
+                <div><dt x-text="entry.label"></dt><dd><x-live-table-value expression="entry.value" /></dd></div>
             </template>
         </dl>
     </x-filament::modal>

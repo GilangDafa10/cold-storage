@@ -135,10 +135,14 @@ class KentTable extends Table
                     ->label(match ($column->getName()) {
                         'created_at' => 'Dibuat', 'updated_at' => 'Diperbarui', default => $column->getLabel()
                     })
-                    ->placeholder('—')
+                    ->placeholder(fn (Model $record) => (clone $column)->record($record)->getPlaceholder() ?? '-')
                     ->state(function (Model $record) use ($column) {
                         $column = (clone $column)->record($record);
                         $state = $column->getState();
+
+                        if (blank($state)) {
+                            return null;
+                        }
 
                         if ($column instanceof TextColumn) {
                             return $column->limit(null)->words(null)->formatState($state);

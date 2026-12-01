@@ -32,13 +32,13 @@
                 <tr>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ \App\Support\LocationCode::html($location->kode) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->chamber }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->baris ?? '-' }}</td>
+                    <x-pdf.value-cell :value="$location->baris" />
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $location->kolom ?? 'Belum dipetakan' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ ucfirst($location->status) }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->kapasitas ?? 'Tidak dibatasi' }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->occupying_cages_count }}</td>
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $location->sisaKapasitas($location->occupying_cages_count) ?? 'Tidak dibatasi' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ ($p = $location->persenOkupansi($location->occupying_cages_count)) !== null ? $p.'%' : '-' }}</td>
+                    <x-pdf.value-cell :value="($p = $location->persenOkupansi($location->occupying_cages_count)) !== null ? $p.'%' : null" numeric />
                 </tr>
             @endforeach
         </tbody>

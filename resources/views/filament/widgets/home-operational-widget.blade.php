@@ -28,7 +28,7 @@
                     @elseif ($hasOccupancy)
                         {{ $occupancyText }}
                     @else
-                        —
+                        <x-table-empty />
                     @endif
                 </span>
             </div>

@@ -28,7 +28,7 @@
                     <div class="wms-move-suggestions" wire:key="move-suggestions-{{ md5(trim($barcode)) }}" x-data="{ fetching: false }" x-show="code.trim() === @js(trim($barcode))" x-on:scroll.throttle.150ms="if (!fetching && $el.scrollTop + $el.clientHeight >= $el.scrollHeight - 80 && $el.querySelector('[data-suggestions-more]')) { fetching = true; $wire.loadMoreCageSuggestions(@js(trim($barcode))).finally(() => fetching = false) }" data-testid="move-cage-suggestions" role="region" aria-label="Hasil pencarian cage" tabindex="0" aria-live="polite">
                         @forelse(array_slice($this->cageSuggestions, 0, $suggestionLimit) as $suggestion)
                             <button type="button" wire:key="move-suggestion-{{ $suggestion['id'] }}" wire:click="selectSuggestedCage({{ $suggestion['id'] }})" class="wms-move-suggestion" data-suggestion-code="{{ $suggestion['code'] }}" @disabled(! $suggestion['selectable']) wire:loading.attr="disabled" wire:target="barcode,findCage,move,selectSuggestedCage">
-                                <span class="wms-move-suggestion-heading"><strong>{{ $suggestion['code'] }}</strong><small>Level {{ $suggestion['level'] ?? '—' }}</small></span>
+                                <span class="wms-move-suggestion-heading"><strong>{{ $suggestion['code'] }}</strong><small>Level {{ $suggestion['level'] ?? '-' }}</small></span>
                                 <span class="wms-move-suggestion-description" title="{{ $suggestion['customer'] }} · {{ $suggestion['product'] }}">{{ $suggestion['customer'] }} · {{ $suggestion['product'] }}</span>
                                 <span class="wms-move-suggestion-location">{{ \App\Support\LocationCode::html($suggestion['location']) }}@if($suggestion['unavailable_reason'])<small> · {{ $suggestion['unavailable_reason'] }}</small>@endif</span>
                             </button>
@@ -42,7 +42,7 @@
                     <div class="wms-move-cage-result" x-show="code.trim() === $wire.resolvedBarcode" data-testid="move-cage-result" aria-live="polite">
                         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                             <strong>{{ $cage->cage_id }}</strong>
-                            <span class="wms-move-origin">{{ \App\Support\LocationCode::html($cage->location?->kode) }} · <abbr title="Level {{ $cage->stack_position ?? '—' }}">L{{ $cage->stack_position ?? '—' }}</abbr></span>
+                            <span class="wms-move-origin">{{ \App\Support\LocationCode::html($cage->location?->kode) }} · <abbr title="Level {{ $cage->stack_position ?? '-' }}">L{{ $cage->stack_position ?? '-' }}</abbr></span>
                         </div>
                         <p>{{ collect([$cage->customer?->nama, $cage->product?->deskripsi ?? $cage->product?->kode])->filter()->join(' · ') }}</p>
                     </div>
@@ -113,12 +113,12 @@
                 <div class="wms-move-summary" aria-live="polite" data-testid="move-summary">
                     <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                         <strong><span class="sr-only">Cage </span><span x-text="$wire.cageId && code.trim() === $wire.resolvedBarcode ? @js($cage?->cage_id) : 'Belum dipilih'">{{ $cage?->cage_id ?? 'Belum dipilih' }}</span></strong>
-                        <small x-show="$wire.cageId && code.trim() === $wire.resolvedBarcode">Level {{ $cage?->stack_position ?? '—' }}</small>
+                        <small x-show="$wire.cageId && code.trim() === $wire.resolvedBarcode">Level {{ $cage?->stack_position ?? '-' }}</small>
                     </div>
                     <div class="wms-move-route">
-                        <div><small>Dari</small><strong x-show="$wire.cageId && code.trim() === $wire.resolvedBarcode">{{ \App\Support\LocationCode::html($cage?->location?->kode) }}</strong><strong x-show="!$wire.cageId || code.trim() !== $wire.resolvedBarcode">—</strong></div>
+                        <div><small>Dari</small><strong x-show="$wire.cageId && code.trim() === $wire.resolvedBarcode">{{ \App\Support\LocationCode::html($cage?->location?->kode) }}</strong><strong x-show="!$wire.cageId || code.trim() !== $wire.resolvedBarcode"><x-table-empty /></strong></div>
                         <span aria-hidden="true">→</span>
-                        <div><small>Ke</small><strong>{{ $selected ? \App\Support\LocationCode::html($selected->kode) : '—' }}</strong>@if($selected)<small>Level {{ $nextPosition }} · otomatis</small>@endif</div>
+                        <div><small>Ke</small><strong><x-table-value :value="$selected ? \App\Support\LocationCode::html($selected->kode) : null" /></strong>@if($selected)<small>Level {{ $nextPosition }} · otomatis</small>@endif</div>
                     </div>
                 </div>
                 <div class="wms-move-confirm"><button type="submit" data-testid="move-confirm" @disabled(! $cage || ! $selectedAvailable || mb_strlen(trim($reason)) < 5) x-bind:disabled="!$wire.cageId || code.trim() !== $wire.resolvedBarcode || !@js((bool) $selectedAvailable) || ($wire.reason || '').trim().length < 5" wire:loading.attr="disabled" wire:target="findCage,move,chooseDestination,chooseDestinationRoom">Konfirmasi Pindah</button></div>
@@ -142,11 +142,11 @@
                     @forelse($movements as $movement)
                         <tr wire:key="move-history-{{ $movement->id }}">
                             <td>{{ $movement->created_at->format('d/m/Y') }}</td>
-                            <td><strong>{{ $movement->cage?->cage_id ?? '—' }}</strong></td>
-                            <td>Level {{ $movement->from_position ?? '—' }} → Level {{ $movement->to_position ?? '—' }}</td>
+                            <td>@if(filled($movement->cage?->cage_id))<strong>{{ $movement->cage->cage_id }}</strong>@else <x-table-empty /> @endif</td>
+                            <td>Level {{ $movement->from_position ?? '-' }} → Level {{ $movement->to_position ?? '-' }}</td>
                             <td>{{ \App\Support\LocationCode::html($movement->fromLocation?->kode) }} → {{ \App\Support\LocationCode::html($movement->toLocation?->kode) }}</td>
                             <td class="wms-movement-reason">{{ $movement->reason }}</td>
-                            <td>{{ $movement->user?->name ?? '—' }}</td>
+                            <td><x-table-value :value="$movement->user?->name" /></td>
                             <td><time datetime="{{ $movement->created_at->toIso8601String() }}">{{ $movement->created_at->format('H:i:s') }}</time></td>
                         </tr>
                     @empty

@@ -22,7 +22,7 @@ function stylesheetGraph(path = resolve(root, entry), seen = new Set()) {
 
 test('panel has one explicit stylesheet graph, without a second Tailwind runtime', () => {
     const graph = stylesheetGraph();
-    assert.equal(graph.length, 33);
+    assert.equal(graph.length, 34);
     for (const { file, css } of graph) {
         assert.doesNotMatch(css, /@(?:tailwind|source|theme)\b/, file);
         assert.doesNotMatch(css, /@import\s+['"](?:tailwindcss|https?:)/, file);
@@ -34,7 +34,7 @@ test('panel has one explicit stylesheet graph, without a second Tailwind runtime
         'pages/inbound-cage-drawer.css', 'pages/putaway.css', 'pages/outbound.css', 'pages/invoice.css', 'pages/reports.css', 'pages/settings.css', 'pages/master-data.css', 'pages/cage-activity.css', 'silverline.css',
         'patterns/scan-workbench.css', 'patterns/forms.css', 'patterns/inline-table-filters.css', 'patterns/drawers.css', 'patterns/actions.css', 'pages/putaway-hybrid.css',
         'patterns/pda-progress.css', 'pages/gate-mobile.css', '../pda-scanner.css', 'pages/gate-monitor.css',
-        'pages/inbound-style.css', 'pages/warehouse-style.css',
+        'pages/inbound-style.css', 'pages/warehouse-style.css', 'patterns/empty-values.css',
     ]);
 });
 

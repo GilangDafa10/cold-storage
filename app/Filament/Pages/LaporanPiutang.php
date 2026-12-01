@@ -128,7 +128,7 @@ class LaporanPiutang extends Page implements HasTable
                     ->label('Total')
                     ->alignEnd()
                     ->weight('semibold')
-                    ->formatStateUsing(fn ($state) => 'Rp '.number_format($state, 0, ',', '.'))
+                    ->numeric(0, ',', '.')->prefix('Rp ')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('umur_hari')
                     ->label('Umur Piutang (Hari)')
@@ -153,9 +153,9 @@ class LaporanPiutang extends Page implements HasTable
                 Tables\Columns\TextColumn::make('status')->label('Status Invoice')->badge()->formatStateUsing(fn ($state) => ucfirst($state))->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('metode')->label('Metode')->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('jatuh_tempo')->label('Jatuh Tempo')->date('d/m/Y')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('subtotal')->label('Subtotal')->money('IDR')->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('diskon')->label('Diskon')->money('IDR')->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make('ppn')->label('PPN')->money('IDR')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('subtotal')->label('Subtotal')->numeric(0, ',', '.')->prefix('Rp ')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('diskon')->label('Diskon')->numeric(0, ',', '.')->prefix('Rp ')->toggleable(isToggledHiddenByDefault: true),
+                Tables\Columns\TextColumn::make('ppn')->label('PPN')->numeric(0, ',', '.')->prefix('Rp ')->toggleable(isToggledHiddenByDefault: true),
             ]))
             ->filters([
                 Tables\Filters\SelectFilter::make('customer_id')

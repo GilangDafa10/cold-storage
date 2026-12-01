@@ -1,3 +1,4 @@
+import { setOptionalText } from './optional-text.js';
 const order = new Intl.Collator('id', { numeric: true });
 export const locationLayout = location => location.block ? 'block' : location.rack_code ? 'rack' : 'legacy';
 const groupKey = location => String(location.block || location.rack_code || location.row || '');
@@ -81,8 +82,8 @@ export function initRoomMap(root) {
             const top = index === 0 && Number(cage.level) > 0;
             const article = node('article', undefined, 'pd-map-cage'+(top ? ' pd-map-cage--top' : ''));
             const identity = node('span', undefined, 'pd-map-cage-identity');
-            identity.append(node('strong', cage.code), node('small', cage.sku || '—'));
-            const level = node('span', cage.level ?? '—', 'pd-map-level');
+            identity.append(node('strong', cage.code), setOptionalText(node('small'), cage.sku));
+            const level = setOptionalText(node('span', undefined, 'pd-map-level'), cage.level);
             level.setAttribute('aria-label', 'Tingkat '+(cage.level ?? 'belum tercatat'));
             article.append(level, identity);
             if (top) article.append(node('span', 'Paling atas', 'pd-map-top-label'));

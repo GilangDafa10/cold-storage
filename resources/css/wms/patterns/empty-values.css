@@ -1,0 +1,31 @@
+.wms-empty-value {
+    display: block;
+    width: 100%;
+    color: var(--wms-text-soft);
+    font: 400 var(--wms-text-xs)/1 var(--wms-font-body);
+    text-align: center;
+}
+
+.wms-empty-value.wms-location-empty {
+    display: inline;
+    width: auto;
+}
+
+dd:has(> .wms-location-empty:only-child) {
+    text-align: center;
+}
+
+body table :is(td, th):has(> .wms-empty-value:only-child),
+body td.fi-ta-cell:has(.fi-ta-placeholder > .wms-empty-value) {
+    text-align: center;
+    vertical-align: middle;
+}
+
+.fi-ta-col-wrp > :is(div, button, a):has(.fi-ta-placeholder > .wms-empty-value) {
+    justify-content: center;
+}
+
+:is(.fi-ta-placeholder, .fi-in-placeholder):has(> .wms-empty-value) {
+    width: 100%;
+    text-align: center;
+}

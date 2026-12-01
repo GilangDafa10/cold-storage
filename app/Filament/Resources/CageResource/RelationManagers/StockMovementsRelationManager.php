@@ -48,7 +48,7 @@ class StockMovementsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('referensi')
                     ->label('Referensi')
                     ->wrap()
-                    ->state(fn (StockMovement $record) => $record->referenceLabel() ?? '-'),
+                    ->state(fn (StockMovement $record) => $record->referenceLabel()),
                 Tables\Columns\TextColumn::make('user.name')
                     ->label('Pengguna')
                     ->wrap()

@@ -30,14 +30,14 @@
             @foreach ($rows as $movement)
                 <tr>
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $movement->tanggal->format('d/m/Y') }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $movement->cage->cage_id ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $movement->cage->customer->nama ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $movement->cage->product->kode ?? '-' }}</td>
+                    <x-pdf.value-cell :value="$movement->cage?->cage_id" />
+                    <x-pdf.value-cell :value="$movement->cage?->customer?->nama" />
+                    <x-pdf.value-cell :value="$movement->cage?->product?->kode" />
                     <td style="border: 1px solid #ccc; padding: 4px;">{{ $movement->tipe === 'IN' ? 'Masuk' : ($movement->tipe === 'OUT' ? 'Keluar' : $movement->tipe) }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $movement->dus }}</td>
+                    <x-pdf.value-cell :value="$movement->dus" numeric />
                     <td style="border: 1px solid #ccc; padding: 4px; text-align: right;">{{ $movement->net_kg }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $movement->user->name ?? '-' }}</td>
-                    <td style="border: 1px solid #ccc; padding: 4px;">{{ $referenceLabels[$movement->id] ?? '-' }}</td>
+                    <x-pdf.value-cell :value="$movement->user?->name" />
+                    <x-pdf.value-cell :value="$referenceLabels[$movement->id] ?? null" />
                 </tr>
             @endforeach
         </tbody>

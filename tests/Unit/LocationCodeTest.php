@@ -23,7 +23,9 @@ class LocationCodeTest extends TestCase
 
     public function test_null_and_legacy_codes_remain_readable_and_html_is_escaped(): void
     {
-        $this->assertSame('—', LocationCode::html(null)->toHtml());
+        $empty = LocationCode::html(null)->toHtml();
+        $this->assertSame('-', strip_tags($empty));
+        $this->assertStringContainsString('wms-empty-value', $empty);
         $this->assertSame('Belum tersedia', LocationCode::html('', 'Belum tersedia')->toHtml());
         $this->assertStringContainsString('>DMO1-01-01</span>', LocationCode::html('DMO1-01-01')->toHtml());
         $html = LocationCode::html('"><img src=x onerror=alert(1)>')->toHtml();

@@ -25,11 +25,17 @@
                                 @if ($row['invoice_id'])
                                     <a href="{{ \App\Filament\Resources\InvoiceResource::getUrl('edit', ['record' => $row['invoice_id']]) }}" target="_blank" rel="noopener" class="kent-monthly-review-link">{{ $row['no'] }}</a>
                                 @else
-                                    —
+                                    <x-table-empty />
                                 @endif
                             </td>
                             <td class="kent-monthly-review-nowrap"><x-filament::badge :color="$colors[$row['status']]">{{ $labels[$row['status']] }}</x-filament::badge></td>
-                            <td class="kent-monthly-review-amount">{{ $row['invoice_id'] ? 'Rp '.number_format($row['total'], 0, ',', '.') : '—' }}</td>
+                            <td class="kent-monthly-review-amount">
+                                @if ($row['invoice_id'] && isset($row['total']))
+                                    Rp {{ number_format($row['total'], 0, ',', '.') }}
+                                @else
+                                    <x-table-empty />
+                                @endif
+                            </td>
                             <td class="kent-monthly-review-notes">
                                 @foreach ($row['messages'] as $message)
                                     <p>{{ $message }}</p>

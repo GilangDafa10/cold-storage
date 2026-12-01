@@ -3,7 +3,7 @@
     <div class="wms-intake-preview-heading"><h2>Preview label</h2><span>Pratinjau</span></div>
     <div class="wms-intake-label" x-data="{
         number(value) { return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value)); },
-        net() { const gross = $wire.data.gross_kg; const tare = $wire.data.tare_kg ?? @js($preview['tare']); return gross !== null && gross !== '' && tare !== null && Number(gross) > Number(tare) ? this.number(Number(gross) - Number(tare)) + ' kg' : '—'; }
+        net() { const gross = $wire.data.gross_kg; const tare = $wire.data.tare_kg ?? @js($preview['tare']); return gross !== null && gross !== '' && tare !== null && Number(gross) > Number(tare) ? this.number(Number(gross) - Number(tare)) + ' kg' : null; }
     }">
         <div class="wms-intake-label-destination"><small>Lokasi tujuan</small><strong>{{ $preview['location'] ?? 'Belum dipilih' }}</strong></div>
         <p class="wms-intake-label-customer">{{ $preview['customer'] ?? 'Pilih customer' }}</p>
@@ -16,11 +16,11 @@
         <dl>
             <div><dt>Nomor lot</dt><dd x-text="$wire.data.lot_no || 'Otomatis dari kontainer/order + tanggal'">{{ $this->data['lot_no'] ?? 'Belum diisi' }}</dd></div>
             <div><dt>Tanggal masuk</dt><dd>{{ $this->correctionCage?->tgl_masuk?->format('d/m/Y') ?? $this->currentOrder?->tanggal?->format('d/m/Y') ?? today()->format('d/m/Y') }}</dd></div>
-            <div><dt>Kedaluwarsa</dt><dd>{{ $preview['expiry'] }}</dd></div>
+            <div><dt>Kedaluwarsa</dt><dd><x-table-value :value="$preview['expiry']" /></dd></div>
         </dl>
         <div class="wms-intake-label-balances">
-            <div class="wms-intake-label-qty"><small x-text="$wire.data.jumlah_dus !== null && $wire.data.jumlah_dus !== '' && $wire.data.jumlah_dus !== undefined ? 'QTY (DUS)' : 'BERAT BERSIH (kg)'"></small><strong x-text="$wire.data.jumlah_dus !== null && $wire.data.jumlah_dus !== '' && $wire.data.jumlah_dus !== undefined ? number($wire.data.jumlah_dus) : net()">—</strong></div>
-            <div><small>Berat bersih</small><strong x-text="net()">—</strong><small x-text="($wire.data.tare_kg ?? @js($preview['tare'])) === null ? 'Tare: —' : 'Tare: ' + number($wire.data.tare_kg ?? @js($preview['tare'])) + ' kg'">Tare: {{ $preview['tare'] === null ? '—' : number_format($preview['tare'], 2).' kg' }}</small><div class="wms-intake-label-initials">Paraf petugas</div></div>
+            <div class="wms-intake-label-qty"><small x-text="$wire.data.jumlah_dus !== null && $wire.data.jumlah_dus !== '' && $wire.data.jumlah_dus !== undefined ? 'QTY (DUS)' : 'BERAT BERSIH (kg)'"></small><strong><x-live-table-value expression="$wire.data.jumlah_dus != null && $wire.data.jumlah_dus !== '' ? number($wire.data.jumlah_dus) : net()" /></strong></div>
+            <div><small>Berat bersih</small><strong><x-live-table-value expression="net()" /></strong><small x-text="($wire.data.tare_kg ?? @js($preview['tare'])) === null ? 'Tare: -' : 'Tare: ' + number($wire.data.tare_kg ?? @js($preview['tare'])) + ' kg'">Tare: {{ $preview['tare'] === null ? '-' : number_format($preview['tare'], 2).' kg' }}</small><div class="wms-intake-label-initials">Paraf petugas</div></div>
         </div>
         <p class="wms-intake-label-brand">{{ config('print.company.name') }}</p>
         <p class="wms-intake-label-paper">100 × 150 mm · {{ $preview['copies'] }} label per {{ $preview['untagged'] ? 'palet' : 'cage' }}</p>
