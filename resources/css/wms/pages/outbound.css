@@ -501,29 +501,24 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 .quick-page-heading .kent-page-heading-copy { display: contents; }
 .quick-page-heading .kent-page-actions { grid-column: 2; grid-row: 1; justify-self: end; }
 .quick-page-heading .fi-header-subheading { grid-column: 1 / -1; grid-row: 2; }
-.quick-page-heading .quick-switch,
 .wms-outbound-quick .quick-card {
     background: var(--wms-panel);
     border: 1px solid var(--wms-line);
     border-radius: var(--wms-radius-control);
 }
-.quick-page-heading .quick-switch {
-    gap: 2px;
-    padding: 2px;
-}
 .quick-page-heading .quick-switch button {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 32px;
-    gap: var(--wms-space-1);
-    padding-inline: var(--wms-space-3);
-    border-radius: var(--wms-radius-sm);
+    gap: var(--wms-space-2);
     color: var(--wms-text-soft);
     font: 500 var(--wms-table-text-size)/20px var(--wms-font-body);
     white-space: nowrap;
 }
-.quick-page-heading .quick-switch button[aria-pressed="true"],
+.quick-page-heading .quick-switch button[aria-pressed="false"]:hover {
+    color: var(--wms-brand);
+    background: var(--wms-row-hover);
+}
 .wms-outbound-quick .quick-pick button[aria-pressed="true"] {
     color: var(--wms-action-light-ink);
     background: var(--wms-brand);
@@ -532,14 +527,7 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
     outline: 2px solid var(--wms-brand);
     outline-offset: 2px;
 }
-@media (max-width: 480px) {
-    .quick-page-heading .quick-switch button { padding-inline: var(--wms-space-2); font-size: var(--wms-text-xs); }
-    .quick-page-heading .quick-switch button svg { display: none; }
-}
-@media (max-width: 360px) {
-    .quick-page-heading .quick-switch button { padding-inline: var(--wms-space-1); }
-}
-@media (pointer: coarse) {
+@media (max-width: 639px), (pointer: coarse) {
     .quick-page-heading .quick-switch button { min-height: var(--wms-control-height); }
 }
 .wms-outbound-quick .quick-bench,

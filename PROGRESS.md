@@ -1,5 +1,10 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Switch tampilan Outbound Cepat · 2 Desember 2026
+
+- **Meja timbang / Per truk** memakai gaya pemilih periode Home. Tinggi tombol 36 px di desktop dan 44 px di HP. Ikon dan label kedua pilihan tetap terlihat hingga lebar layar 320 px.
+- Chrome memverifikasi kedua mode, fokus keyboard dan isian plat yang tetap tersimpan di draf pada lebar 1440, 390 dan 320 px. CSS admin yang disajikan server cocok dengan build yang diuji.
+
 ## Revisi lanjutan Code Detail Cage, tare dan sidebar — 2 Desember 2026
 
 - Code di panel rincian dan kolom daftar Detail Cage mengikuti saldo aktif,

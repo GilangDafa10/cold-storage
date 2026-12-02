@@ -412,10 +412,26 @@ body .wms-login .wms-login-form__heading { color: var(--wms-ink); }
     .kent-page-actions .fi-ac { flex-wrap: wrap; }
 }
 
-/* Highlight the selected dashboard period with the Kent brand color. */
-.fi-layout .wms-dashboard .wms-dashboard-period .fi-btn-group { background: var(--wms-surface-muted); padding: 4px; gap: 3px; }
-.fi-layout .wms-dashboard .wms-dashboard-period .fi-btn-group .fi-btn { min-height: 36px; padding: 8px 13px; }
-.fi-layout .wms-dashboard .wms-dashboard-period .fi-btn-group input:checked + .fi-btn { background: var(--wms-brand); color: white; box-shadow: 0 2px 8px rgba(26,51,49,.07); }
+/* The Home period and quick outbound view selectors share one control style. */
+.fi-layout .wms-dashboard .wms-dashboard-period .fi-btn-group,
+.quick-page-heading .quick-switch {
+    background: var(--wms-surface-muted);
+    border-radius: 999px;
+    padding: var(--wms-space-1);
+    gap: 3px;
+}
+.fi-layout .wms-dashboard .wms-dashboard-period .fi-btn-group .fi-btn,
+:where(.quick-page-heading) .quick-switch button {
+    min-height: 36px;
+    padding: var(--wms-space-2) 13px;
+    border-radius: 999px;
+}
+.fi-layout .wms-dashboard .wms-dashboard-period .fi-btn-group input:checked + .fi-btn,
+.quick-page-heading .quick-switch button[aria-pressed="true"] {
+    background: var(--wms-brand);
+    color: var(--wms-action-light-ink);
+    box-shadow: 0 2px 8px rgba(26,51,49,.07);
+}
 
 /* The dashboard supplies its own heading and breadcrumb/actions row. */
 .fi-layout .wms-dashboard .fi-header { display: none; }
