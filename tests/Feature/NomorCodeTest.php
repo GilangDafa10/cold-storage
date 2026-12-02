@@ -139,6 +139,25 @@ class NomorCodeTest extends TestCase
         $this->assertSame($history, $cage->fresh()->nomor_code);
     }
 
+    public function test_cage_detail_matches_remaining_label_without_rewriting_the_historical_code(): void
+    {
+        $cage = $this->cage(dus: 40);
+        $this->putaway($cage, $this->loc());
+        $historical = $cage->nomor_code;
+        $cage->update(['status' => CageStatus::PARTIAL, 'jumlah_dus_sisa' => 30]);
+        $labelCode = app(CageCodeGenerator::class)->forLabel($cage);
+
+        Livewire::test(\App\Filament\Resources\CageResource\Pages\ViewCage::class, ['record' => $cage->getRouteKey()])
+            ->assertSee($labelCode)->assertDontSee($historical);
+        $this->assertSame($historical, $cage->fresh()->nomor_code);
+        Livewire::test(\App\Filament\Resources\CageResource\Pages\ListCages::class)
+            ->assertTableColumnFormattedStateSet('nomor_code', $labelCode, $cage);
+
+        $cage->update(['status' => CageStatus::OUT, 'jumlah_dus_sisa' => 0, 'net_kg' => 0]);
+        Livewire::test(\App\Filament\Resources\CageResource\Pages\ViewCage::class, ['record' => $cage->getRouteKey()])
+            ->assertSee($historical)->assertDontSee(app(CageCodeGenerator::class)->forLabel($cage->fresh()));
+    }
+
     public function test_format_and_date_format_follow_setting(): void
     {
         Setting::current()->update(['code_format' => '{sku}/{cage}/{tgl}', 'code_date_format' => 'd/m/Y']);

@@ -47,6 +47,11 @@ body { font-family: var(--wms-font-body); color: var(--wms-ink); }
     flex: 1; min-width: 0; font-size: 14px; font-weight: 400; line-height: 20px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit;
 }
+/* Keep the quick outbound name readable in both the expanded sidebar and rail. */
+.fi-layout .fi-sidebar [data-group-label="Outbound Cepat"].kent-sidebar-module > .kent-module-link { height: auto; }
+.fi-layout .fi-sidebar [data-group-label="Outbound Cepat"] > .kent-module-link > .fi-sidebar-item-label {
+    white-space: normal; overflow: visible; text-overflow: clip;
+}
 .fi-layout .fi-sidebar .fi-active > :is(.fi-sidebar-item-button, .kent-module-link) > .fi-sidebar-item-label { font-weight: 600; color: var(--wms-text-soft); }
 .fi-layout .fi-sidebar .fi-active > :is(.fi-sidebar-item-button, .kent-module-link) > .fi-sidebar-item-icon { color: var(--wms-brand); }
 .kent-module-badge { margin-inline-start: auto; padding: 1px 6px; border-radius: 6px; background: var(--wms-brand); color: white; font-size: 11px; line-height: 18px; }

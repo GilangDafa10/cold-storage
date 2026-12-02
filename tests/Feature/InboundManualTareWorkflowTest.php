@@ -103,6 +103,23 @@ class InboundManualTareWorkflowTest extends TestCase
         $this->assertSame('247.00', Cage::sole()->net_kg);
     }
 
+    public function test_auto_tare_from_scan_remains_editable_and_duplicate_scan_preserves_the_override(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $this->asset->update(['individual_tare_kg' => 161]);
+        Setting::current()->update(['auto_fill_tare' => true]);
+        $this->actingAs($this->admin);
+        $page = Livewire::test(InboundWork::class)
+            ->fillForm(collect($this->data)->except(['cage_asset_kode', 'gross_kg'])->all())
+            ->call('scanCage', $this->asset->kode)->assertFormSet(['tare_kg' => 161])
+            ->set('data.tare_kg', 162)->set('data.gross_kg', 361)
+            ->call('scanCage', $this->asset->barcode)->assertFormSet(['tare_kg' => 162, 'gross_kg' => 361]);
+        $page->call('save')->assertHasNoFormErrors();
+        $this->assertSame('162.00', Cage::sole()->tare_kg);
+        $this->assertSame('199.00', Cage::sole()->net_kg);
+        $this->assertSame('161.00', $this->asset->fresh()->individual_tare_kg);
+    }
+
     public function test_failed_intake_rolls_back_initial_master_and_audit(): void
     {
         $l = Location::find($this->data['planned_location_id']);

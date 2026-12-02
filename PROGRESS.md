@@ -1,5 +1,34 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Revisi lanjutan Code Detail Cage, tare dan sidebar — 2 Desember 2026
+
+- Code di panel rincian dan kolom daftar Detail Cage mengikuti saldo aktif,
+  memakai generator yang sama dengan label sisa. Code tersimpan tetap historis;
+  siklus OUT tetap menampilkan Code historis. Tidak menulis ulang stok/Code.
+- Mengaktifkan pengaturan server auto_fill_tare yang sebelumnya false. Scan
+  Inbound mengisi tare individual atau cadangan jenis palet; operator tetap
+  dapat mengedit dan scan ulang cage sama mempertahankan edit tersebut.
+  C00005 server ini belum mempunyai tare individual, cadangan jenisnya15kg,
+  berbeda dari contoh client161kg. Master aset/jenis dan penerimaan tidak diubah.
+- Label sidebar Outbound Cepat boleh membungkus; sidebar sempit memakai dua
+  baris dan tinggi tombol mengikuti isi, tanpa pemotongan atau tumpang tindih.
+- Build lulus;21tesPHP Code/tare lulus, tesCode12 diulang setelah menyamakan
+  kolom daftar (38asersi), serta6tesfondasi aset lulus. Chromium QA memeriksa
+  daftar+drawer, sidebar terbuka/ciut1440/1024 serta390/320px, autofill161kg
+  dan edit162kg yang bertahan setelah scan ulang; tanpa galatJS. Transaksi
+  tes hanya SQLite QA. PHP resource lint lulus; tidak ada perubahan Blade.
+- Sumber dan manifest dipasang atomik, chunk lama dipertahankan. CSS publik
+  cocok hash; health/loginHTTP200. auto_fill_tare aktif diverifikasi lewat
+  service produksi. Backup sumber/manifest/nilai setting dan bukti privat:
+  /tmp/cold-storage-client-followup-20261202.yn7dvdnz.
+- Pemilik menegaskan server ini untuk demo/review; client mempunyai server
+  dan database sendiri. Saat pemasangan di server client, aktifkan Pengaturan
+  → Isi tare otomatis dari master. Flag database tidak ikut push/pull kode;
+  nilai tare mengikuti master masing-masing, tanpa menyalin data demo.
+- Setelah revisi diterima, pemilik meminta commit dan push ke origin/main.
+  Fetch sebelum commit menunjukkan main sama dengan origin/main c0c0226;
+  pemeriksaan diff --check lulus. Dokumen lokal belum terlacak dipertahankan.
+
 ## Uji pascadeploy tiga revisi klien · 2 Desember 2026
 
 - Pada rilis `853dd71`, Chrome mencetak label sisa P00272 otomatis satu kali saat Admin menyimpan hasil timbang 40 → 35 dus. PDF awal dan cetak ulang berisi 35 dus, 350 kg dan kode berakhiran `.P00272.1.35`. Cetak ulang mempertahankan satu penimbangan dan satu mutasi keluar.

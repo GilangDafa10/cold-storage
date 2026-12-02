@@ -13,6 +13,7 @@ use App\Models\Customer;
 use App\Models\InboundOrder;
 use App\Models\Location;
 use App\Services\BarcodeService;
+use App\Services\CageCodeGenerator;
 use App\Services\CageManagementService;
 use App\Support\LocationCode;
 use Filament\Actions\Action;
@@ -120,7 +121,11 @@ class CageResource extends Resource
                         TextEntry::make('product.kode')->label('SKU'),
                         TextEntry::make('product.deskripsi')->label('Produk'),
                         TextEntry::make('lot_no')->label('Nomor Lot'),
-                        TextEntry::make('nomor_code')->label('Code')->placeholder(fn (Cage $record) => $record->status === CageStatus::PENDING ? '— (menunggu peletakan)' : 'Code belum tersedia'),
+                        TextEntry::make('nomor_code')->label('Code')
+                            ->state(fn (Cage $record) => $record->status === CageStatus::OUT
+                                ? $record->nomor_code
+                                : app(CageCodeGenerator::class)->forLabel($record))
+                            ->placeholder(fn (Cage $record) => $record->status === CageStatus::PENDING ? '— (menunggu peletakan)' : 'Code belum tersedia'),
                         TextEntry::make('pricing_type_id')->label('Jenis Tarif')
                             ->state(fn (Cage $record) => $record->pricingType?->nama)
                             ->placeholder('Belum dipilih — mengikuti aturan pelanggan bila tersedia'),
@@ -255,6 +260,9 @@ class CageResource extends Resource
                     ->alignEnd(),
                 Tables\Columns\TextColumn::make('nomor_code')
                     ->label('Code')
+                    ->formatStateUsing(fn (Cage $record) => $record->status === CageStatus::OUT
+                        ? $record->nomor_code
+                        : app(CageCodeGenerator::class)->forLabel($record))
                     ->width('240px')
                     ->extraCellAttributes(['style' => 'min-width: 240px'])
                     ->wrap()
