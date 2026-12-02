@@ -1,5 +1,6 @@
 import { createPresentationCapture } from './presentation-scan.js';
 import './outbound-delivery-print.js';
+import './outbound-label-print.js';
 
 class QuickOutboundScan extends HTMLElement {
     connectedCallback() {

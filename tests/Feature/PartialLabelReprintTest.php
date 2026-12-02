@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\CageStatus;
 use App\Filament\Pages\OutboundData;
 use App\Filament\Pages\OutboundWork;
+use App\Filament\Pages\OutboundCepat;
 use App\Models\Cage;
 use App\Models\CageAsset;
 use App\Models\Customer;
@@ -17,6 +18,7 @@ use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\AdminDockService;
+use App\Services\CageCodeGenerator;
 use App\Services\FloorLocationService;
 use App\Services\OperationalDataQuery;
 use App\Services\OutboundDispatchService;
@@ -66,6 +68,49 @@ class PartialLabelReprintTest extends TestCase
     private function weigh(Pick $pick, float $quantity = 8, float $gross = 340): Pick
     {
         return app(AdminDockService::class)->weigh($pick, $quantity, $gross, $this->cage->receipt_number, null, $this->admin);
+    }
+
+    public function test_quick_partial_prints_the_current_balance_and_reprints_without_another_stock_movement(): void
+    {
+        app(CageCodeGenerator::class)->assign($this->cage);
+        $originalCode = $this->cage->nomor_code;
+        $receipt = $this->cage->receipt_number;
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $receipt);
+        $token = $page->get('wholeScan')['token'];
+        $shipment = ['no_kendaraan' => 'B LABEL QA', 'tujuan' => 'Karawang'];
+        $url = route('inbound-cages.label', ['cage' => $this->cage, 'revision' => 2]);
+        $page->call('weighPartial', $token, $shipment, 5, 370)
+            ->assertSet('saveError', '')->assertDispatched('outbound-label-requested', url: $url)
+            ->assertSee('Cetak ulang label sisa');
+        $this->cage->refresh();
+        $this->assertSame(35, $this->cage->jumlah_dus_sisa);
+        $this->assertSame($receipt, $this->cage->labelBarcode());
+        $this->assertSame($originalCode, $this->cage->nomor_code);
+        $labelCode = app(CageCodeGenerator::class)->forLabel($this->cage);
+        $this->assertStringEndsWith('.C00013.1.35', $labelCode);
+        $this->get($url)->assertOk()->assertSee($labelCode)->assertSee('350.00 kg');
+        $before = $this->cage->getRawOriginal();
+        $this->get(route('inbound-cages.label', $this->cage))->assertOk()->assertSee($labelCode);
+        $pdf = $this->get(route('inbound-cages.label', ['cage' => $this->cage, 'download' => 1]))->assertOk()->getContent();
+        $this->assertSame(2, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
+        $page->call('weighPartial', $token, $shipment, 5, 370)->assertNotDispatched('outbound-label-requested');
+        $this->assertSame($before, $this->cage->fresh()->getRawOriginal());
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+        $page->call('loadPartial', $token)->assertNotDispatched('outbound-label-requested');
+        Livewire::test(OutboundCepat::class)->assertSee('Cetak ulang label sisa');
+        $this->assertSame(1, StockMovement::where('tipe', 'OUT')->count());
+    }
+
+    public function test_quick_invalid_weighing_never_requests_a_label_or_changes_stock(): void
+    {
+        $page = Livewire::test(OutboundCepat::class)->call('scan', $this->cage->receipt_number);
+        $page->call('weighPartial', $page->get('wholeScan')['token'],
+            ['no_kendaraan' => 'B LABEL QA', 'tujuan' => 'Karawang'], 5, 450)
+            ->assertSet('partialPick', null)->assertNotDispatched('outbound-label-requested')
+            ->assertDontSee('Cetak ulang label sisa');
+        $this->assertSame(40, $this->cage->fresh()->jumlah_dus_sisa);
+        $this->assertSame(1, $this->cage->fresh()->label_revision);
+        $this->assertSame(0, StockMovement::where('tipe', 'OUT')->count());
     }
 
     public function test_admin_confirmation_dispatches_print_for_updated_balance_with_same_receipt(): void
@@ -190,6 +235,7 @@ class PartialLabelReprintTest extends TestCase
 
     public function test_long_revised_labels_retain_all_fields_and_one_page_per_copy(): void
     {
+        app(CageCodeGenerator::class)->assign($this->cage);
         $this->weigh($this->task());
         $name = str_repeat('Customer panjang ', 14);
         $description = str_repeat('Deskripsi produk ', 14);
@@ -198,7 +244,7 @@ class PartialLabelReprintTest extends TestCase
         $this->cage->product->update(['deskripsi' => $description]);
         $this->cage->update(['lot_no' => $lot]);
         $this->get(route('inbound-cages.label', $this->cage))->assertOk()->assertSee($name)->assertSee($description)->assertSee($lot)
-            ->assertSee('Cetak ulang 2')->assertSee('QTY (DUS)')->assertSee('TARE 20.00 kg')->assertSee('height:30mm', false);
+            ->assertSee('Cetak ulang 2')->assertSee('QTY (DUS)')->assertSee('TARE 20.00 kg')->assertSee('height:26mm', false);
         $pdf = $this->get(route('inbound-cages.label', ['cage' => $this->cage, 'download' => 1]))->assertOk()->getContent();
         file_put_contents('/tmp/kent-partial-long-label.pdf', $pdf);
         $this->assertSame(2, preg_match_all('#/Type\s*/Page[^s]#', $pdf));

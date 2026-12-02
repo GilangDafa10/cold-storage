@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Cage;
 use App\Services\BarcodeService;
+use App\Services\CageCodeGenerator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 
@@ -19,6 +20,7 @@ class InboundCageLabelController extends Controller
         }
         $data = ['cage' => $cage, 'barcodeDataUri' => $barcode->toSvgDataUri($cage->labelBarcode()),
             'copies' => $cage->cageAsset->inboundLabelCopies(), 'paper' => config('print.inbound_label'),
+            'labelCode' => app(CageCodeGenerator::class)->forLabel($cage),
             'destination' => $cage->location?->kode ?? $cage->planned_location_code ?? $cage->plannedLocation?->kode ?? 'Belum ditentukan'];
         if (request()->boolean('download')) {
             return Pdf::loadView('inbound.cage-label', $data)

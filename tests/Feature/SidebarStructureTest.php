@@ -77,7 +77,7 @@ class SidebarStructureTest extends TestCase
      * permanen (didaftarkan sekali, dipakai ulang lintas banyak siklus
      * inbound, bukan digenerate ulang tiap inbound lagi).
      */
-    public function test_sidebar_has_exactly_16_menu_items_total(): void
+    public function test_sidebar_has_exactly_17_menu_items_total(): void
     {
         $this->actingAs(User::factory()->supervisor()->create());
 
@@ -85,7 +85,29 @@ class SidebarStructureTest extends TestCase
 
         $total = $groups->sum(fn ($g) => count($g->getItems()));
 
-        $this->assertSame(16, $total, 'Fungsi Cage berada di Inbound, Warehouse, dan Master Data.');
+        $this->assertSame(17, $total, 'Outbound Cepat memiliki menu sidebar tersendiri.');
+    }
+
+    public function test_quick_menu_is_available_only_to_active_back_office_users(): void
+    {
+        foreach (\App\UserRole::cases() as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]));
+            $this->assertSame($role->canAccessBackOffice(), OutboundCepat::canAccess());
+            $this->app->forgetInstance(\Filament\Navigation\NavigationManager::class);
+            $quick = collect(filament()->getNavigation())
+                ->first(fn ($group) => $group->getLabel() === 'Outbound Cepat');
+            $this->assertSame($role->canAccessBackOffice(), $quick !== null);
+        }
+        $this->actingAs(User::factory()->supervisor()->create(['is_active' => false]));
+        $this->assertFalse(OutboundCepat::canAccess());
+    }
+
+    public function test_outbound_tabs_no_longer_include_quick_outbound(): void
+    {
+        $this->actingAs(User::factory()->supervisor()->create());
+        $tabs = view('components.outbound-tabs', ['active' => 'work'])->render();
+        $this->assertStringNotContainsString(OutboundCepat::getUrl(), $tabs);
+        $this->assertStringContainsString('Daftar Transaksi', $tabs);
     }
 
     /** @return array<string, array{0: ?string, 1: array<int, string>}> */
@@ -96,6 +118,7 @@ class SidebarStructureTest extends TestCase
             'Inbound' => ['Inbound', ['Inbound']],
             'Warehouse' => ['Warehouse', ['Warehouse']],
             'Outbound' => ['Outbound', ['Outbound']],
+            'Outbound Cepat' => ['Outbound Cepat', ['Outbound Cepat']],
             'Laporan' => ['Laporan', ['Laporan']],
             'Invoicing' => ['Invoicing', ['Invoice']],
             'Master Data' => ['Master Data', ['Pelanggan', 'Lokasi', 'Jenis Palet', 'Produk', 'Tarif', 'Jenis Tarif', 'Cage Asset']],
@@ -144,7 +167,7 @@ class SidebarStructureTest extends TestCase
         $groups = collect(filament()->getNavigation())->map(fn ($g) => $g->getLabel())->values();
 
         $this->assertSame(
-            [null, 'Inbound', 'Warehouse', 'Outbound', 'Laporan', 'Invoicing', 'Master Data', 'Log Aktivitas', 'Pengaturan'],
+            [null, 'Inbound', 'Warehouse', 'Outbound', 'Outbound Cepat', 'Laporan', 'Invoicing', 'Master Data', 'Log Aktivitas', 'Pengaturan'],
             $groups->all(),
             'Urutan grup sidebar harus: Home, Inbound, Warehouse, Outbound, Laporan, Invoicing, Master Data, Pengaturan.'
         );
@@ -256,7 +279,7 @@ class SidebarStructureTest extends TestCase
             'Laporan Piutang' => [LaporanPiutang::class, 'Laporan', 'Laporan'],
             'Jatuh Tempo Periode' => [LaporanJatuhTempoPeriode::class, 'Invoicing', 'Invoice'],
             'Outbound Kerja' => [OutboundWork::class, 'Outbound', 'Outbound'],
-            'Outbound Cepat' => [OutboundCepat::class, 'Outbound', 'Outbound'],
+            'Outbound Cepat' => [OutboundCepat::class, 'Outbound Cepat', 'Outbound Cepat'],
             'Inbound Order & Penimbangan' => [ListInboundOrders::class, 'Inbound', 'Inbound'],
             'Konfirmasi Peletakan' => [ScanPutaway::class, 'Inbound', 'Inbound'],
             'Data Inbound' => [InboundData::class, 'Inbound', 'Inbound'],

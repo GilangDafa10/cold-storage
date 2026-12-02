@@ -1,6 +1,5 @@
 <x-filament-panels::page x-data="quickOutboundDesk">
     @vite('resources/js/quick-outbound-scan.js')
-    <x-outbound-tabs active="quick" />
 
     <quick-outbound-scan class="wms-outbound-quick grid min-w-0 gap-4" data-component-id="{{ $this->getId() }}"
         x-effect="restoreShipment($wire.loadedOrder?.shipment ?? $wire.partialPick?.shipment)"
@@ -19,9 +18,38 @@
                 $remaining = $summary($partialPick['remaining_cartons'], $partialPick['remaining_kg']);
             }
         @endphp
-        <div class="quick-card">
+        <section class="quick-card quick-shipping-card" aria-labelledby="quick-shipping" wire:ignore>
+            <div class="quick-card-head">
+                <div>
+                    <h2 id="quick-shipping">Data pengiriman</h2>
+                    <p class="quick-note">Isi identitas truk sekali untuk pengiriman ini.</p>
+                </div>
+                <x-heroicon-o-truck class="h-5 w-5 text-gray-400" aria-hidden="true" />
+            </div>
+            <div class="quick-shipping">
+                @foreach (['plate' => 'Plat truk', 'destination' => 'Tujuan', 'customerReference' => 'PO / surat jalan customer'] as $field => $label)
+                    <div class="quick-shipping-text">
+                        <label for="quick-{{ $field }}">{{ $label }} @if ($field === 'customerReference')<span>(opsional)</span>@endif</label>
+                        <x-filament::input.wrapper>
+                            <x-filament::input id="quick-{{ $field }}" x-model="{{ $field }}" :required="$field !== 'customerReference'" x-bind:readonly="Boolean($wire.loadedOrder || $wire.partialPick)" type="text" maxlength="255" autocomplete="off" />
+                        </x-filament::input.wrapper>
+                    </div>
+                @endforeach
+                @foreach (['plugin_jam' => 'Plug-in', 'overtime_jam' => 'Lembur'] as $field => $label)
+                    <div>
+                        <label for="quick-{{ $field }}">{{ $label }}<span class="sr-only"> (jam)</span></label>
+                        <x-filament::input.wrapper suffix="jam">
+                            <x-filament::input id="quick-{{ $field }}" x-model="{{ $field === 'plugin_jam' ? 'pluginHours' : 'overtimeHours' }}"
+                                x-bind:readonly="Boolean($wire.loadedOrder || $wire.partialPick)" data-scan-quantity type="number" min="0" step="0.25" inputmode="decimal" value="0" />
+                        </x-filament::input.wrapper>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
+        <div class="quick-card quick-scan-card">
             <label for="quick-cage-barcode">Barcode cage</label>
-            <x-filament::input.wrapper inline-prefix>
+            <x-filament::input.wrapper inline-prefix class="items-center">
                 <x-slot name="prefix">
                     <button type="button" class="flex h-11 w-11 items-center justify-center rounded-lg text-primary-600"
                         aria-label="Buka kamera untuk scan barcode cage" aria-haspopup="dialog"
@@ -40,8 +68,11 @@
         <outbound-delivery-print class="block" data-component-id="{{ $this->getId() }}">
             @if ($loadedOrder)
                 <section class="quick-card" data-quick-order-summary aria-labelledby="quick-order-title">
-                    <h2 id="quick-order-title">{{ count($loadedOrder['cages']) }} cage sudah dimuat · {{ $loadedOrder['plate'] }}</h2>
-                    <p class="quick-note">{{ $loadedOrder['closed'] ? 'Order selesai' : 'Order terbuka' }} · {{ $loadedOrder['no'] }} · {{ $loadedOrder['customer'] }}</p>
+                    <div class="quick-card-head">
+                        <h2 id="quick-order-title">{{ $loadedOrder['plate'] }} <span class="quick-note">· {{ count($loadedOrder['cages']) }} cage dimuat</span></h2>
+                        <x-filament::badge :color="$loadedOrder['closed'] ? 'success' : 'gray'">{{ $loadedOrder['closed'] ? 'Order selesai' : 'Order terbuka' }}</x-filament::badge>
+                    </div>
+                    <p class="quick-note">{{ $loadedOrder['no'] }} · {{ $loadedOrder['customer'] }}</p>
                     <div class="flex flex-wrap gap-2">
                         @if ($loadedOrder['closed'])
                             <x-filament::button type="button" color="gray" icon="heroicon-o-printer" data-reprint-url="{{ $loadedOrder['url'] }}">
@@ -69,17 +100,20 @@
                     </div>
                     @if ($loadedOrder['closed'])
                         <p class="quick-note">Surat jalan SJ-{{ $loadedOrder['no'] }}</p>
-                        <p data-print-status wire:ignore hidden role="status"></p>
+                        <p class="quick-print-status" data-print-status wire:ignore hidden role="status"></p>
                     @endif
                 </section>
             @endif
             <div data-label-frame wire:ignore></div>
         </outbound-delivery-print>
 
+
+
         <section id="quick-scale" class="quick-bench" x-show="view === 'scale' && (!$wire.loadedOrder || $wire.addingCage || ($wire.partialPick &amp;&amp; !$wire.partialPick.loaded))" aria-label="Meja timbang">
-            <div class="quick-card quick-identity">
+            <div @class(['quick-card', 'quick-identity', 'quick-identity-empty' => ! $scannedCage])>
                 <h2 class="quick-caption"><x-heroicon-o-cube class="h-5 w-5" aria-hidden="true" /> Cage di timbangan</h2>
                 <div x-show="previewReady" data-quick-scale-preview>
+                    @if ($scannedCage)
                     <p class="quick-title">{{ $scannedCage['code'] ?? 'Belum ada cage' }}</p>
                     @if (filled($scannedCage['product'] ?? null))
                         <p>{{ $scannedCage['product'] }}</p>
@@ -91,6 +125,13 @@
                     </dl>
                     @if ($partialPick)
                         <p class="quick-note">Sisa cage sudah diteruskan ke Peletakan.</p>
+                    @endif
+                    @else
+                        <div class="quick-empty">
+                            <x-heroicon-o-cube class="h-8 w-8" aria-hidden="true" />
+                            <p>Belum ada cage</p>
+                            <p class="quick-note">Scan barcode untuk melihat informasi dan saldo cage.</p>
+                        </div>
                     @endif
                 </div>
             </div>
@@ -164,7 +205,7 @@
                             @if ($wholeScan)
                                 <div class="mt-3">
                                     <h3 class="quick-caption"><x-heroicon-o-scale class="h-5 w-5" aria-hidden="true" /> Timbang sisa cage</h3>
-                                    <label for="quick-gross-remaining" class="mt-2">Berat kotor sisa (kg)</label>
+                                    <label for="quick-gross-remaining" class="mt-2">Berat kotor sisa</label>
                                     <x-filament::input.wrapper suffix="kg" alpine-valid="!grossError">
                                         <x-filament::input id="quick-gross-remaining" type="text" inputmode="decimal" data-scan-quantity
                                             x-model="rawGross" autocomplete="off" maxlength="20" aria-describedby="quick-gross-feedback"
@@ -194,6 +235,23 @@
                 </div>
             </div>
         </section>
+
+        <outbound-label-print class="block" data-component-id="{{ $this->getId() }}">
+            @if ($partialPick)
+                <section class="quick-card quick-label-card" aria-label="Label sisa cage">
+                    <div>
+                        <h3 class="quick-caption"><x-heroicon-o-check-circle class="h-5 w-5" aria-hidden="true" /> Label sisa {{ $partialPick['cage'] }}</h3>
+                        <p class="quick-note">Saldo terbaru: {{ $remaining }}.</p>
+                    </div>
+                    <x-filament::button type="button" color="gray" icon="heroicon-o-printer"
+                        data-reprint-url="{{ $partialPick['label_url'] }}">
+                        Cetak ulang label sisa
+                    </x-filament::button>
+                </section>
+            @endif
+            <p class="quick-print-status" data-print-status wire:ignore hidden role="status"></p>
+            <div data-label-frame wire:ignore></div>
+        </outbound-label-print>
 
         <section id="quick-truck" class="quick-bench" x-cloak x-show="view === 'truck'" aria-label="Per truk">
             <div class="quick-card quick-identity">
@@ -233,6 +291,13 @@
                                     <span>{{ $item['quantity'] }}</span>
                                 </div>
                                 <p>SKU {{ $item['sku'] }} · Lot {{ $item['lot'] ?? '-' }}</p>
+                                @if ($item['remainingLabel'] ?? null)
+                                    <x-filament::button type="button" color="gray" size="sm" icon="heroicon-o-printer"
+                                        data-label-url="{{ $item['remainingLabel'] }}"
+                                        x-on:click="$el.closest('quick-outbound-scan').querySelector('outbound-label-print').printLabel($el.dataset.labelUrl)">
+                                        Cetak ulang label sisa
+                                    </x-filament::button>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
@@ -247,29 +312,6 @@
         @if ($saveError)
             <p class="wms-outbound-refresh-notice" role="alert">{{ $saveError }}</p>
         @endif
-        <section class="quick-card quick-shipping-card" aria-labelledby="quick-shipping" wire:ignore>
-            <h2 id="quick-shipping" class="flex items-center gap-2">
-                <x-heroicon-o-truck class="h-5 w-5" aria-hidden="true" /> Data pengiriman
-            </h2>
-            <div class="quick-shipping">
-                @foreach (['plate' => 'Plat truk', 'destination' => 'Tujuan', 'customerReference' => 'PO / surat jalan customer'] as $field => $label)
-                    <div class="quick-shipping-text">
-                        <label for="quick-{{ $field }}">{{ $label }} @if ($field === 'customerReference')<span>(opsional)</span>@endif</label>
-                        <x-filament::input.wrapper>
-                            <x-filament::input id="quick-{{ $field }}" x-model="{{ $field }}" :required="$field !== 'customerReference'" x-bind:readonly="Boolean($wire.loadedOrder || $wire.partialPick)" type="text" maxlength="255" autocomplete="off" />
-                        </x-filament::input.wrapper>
-                    </div>
-                @endforeach
-                @foreach (['plugin_jam' => 'Plug-in', 'overtime_jam' => 'Lembur'] as $field => $label)
-                    <div>
-                        <label for="quick-{{ $field }}">{{ $label }}<span class="sr-only"> (jam)</span></label>
-                        <x-filament::input.wrapper suffix="jam">
-                            <x-filament::input id="quick-{{ $field }}" x-model="{{ $field === 'plugin_jam' ? 'pluginHours' : 'overtimeHours' }}"
-                                x-bind:readonly="Boolean($wire.loadedOrder || $wire.partialPick)" data-scan-quantity type="number" min="0" step="0.25" inputmode="decimal" value="0" />
-                        </x-filament::input.wrapper>
-                    </div>
-                @endforeach
-            </div>
-        </section>
+
     </quick-outbound-scan>
 </x-filament-panels::page>

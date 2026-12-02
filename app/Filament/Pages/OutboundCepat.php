@@ -20,13 +20,13 @@ use Livewire\Attributes\Locked;
 
 class OutboundCepat extends Page
 {
-    protected static bool $shouldRegisterNavigation = false;
+    protected static bool $shouldRegisterNavigation = true;
 
-    protected static ?string $navigationGroup = 'Outbound';
+    protected static ?string $navigationGroup = 'Outbound Cepat';
 
     protected static ?string $title = 'Outbound Cepat';
 
-    protected ?string $heading = 'Outbound';
+    protected ?string $heading = 'Outbound Cepat';
 
     protected ?string $subheading = 'Pindai cage di bawah dan catat muatan truk.';
 
@@ -217,6 +217,10 @@ class OutboundCepat extends Page
                 ], auth()->user(), $token, $this->loadedOrder['id'] ?? null,
             );
             $this->showPartial($pick);
+            $this->dispatch('outbound-label-requested',
+                url: route('inbound-cages.label', ['cage' => $pick->cage_id, 'revision' => $pick->cage->label_revision]),
+                componentId: $this->getId(),
+            );
         } catch (ValidationException $error) {
             $this->saveError = collect($error->errors())->flatten()->first();
         } catch (\RuntimeException $error) {
@@ -269,6 +273,7 @@ class OutboundCepat extends Page
             'taken_kg' => (float) $pick->net_kg_keluar, 'taken_cartons' => $pick->dus_aktual,
             'remaining' => $byCarton ? $cage->jumlah_dus_sisa : (float) $pick->net_kg_sisa,
             'remaining_kg' => (float) $pick->net_kg_sisa, 'remaining_cartons' => $cage->jumlah_dus_sisa,
+            'label_url' => route('inbound-cages.label', $cage),
             'shipment' => $order->only(['no_kendaraan', 'tujuan', 'customer_reference', 'plugin_jam', 'overtime_jam']),
         ];
         $before = $this->partialPick['taken'] + $this->partialPick['remaining'];
@@ -389,6 +394,9 @@ class OutboundCepat extends Page
                     'code' => $pick->cage->cage_id, 'sku' => $line->product->kode,
                     'lot' => $pick->cage->lot_no,
                     'quantity' => Number::format($quantity, maxPrecision: 2, locale: 'id').($cartons ? ' dus' : ' kg'),
+                    'remainingLabel' => $pick->admin_weighed_at && $pick->cage->status !== CageStatus::OUT
+                        && ($pick->cage->jumlah_dus_sisa ?? (float) $pick->cage->net_kg) > 0
+                        ? route('inbound-cages.label', $pick->cage) : null,
                 ];
             })->all(),
         ];

@@ -4,7 +4,7 @@ import { createLabelPrinter } from './label-print.js';
 class OutboundLabelPrint extends HTMLElement {
     connectedCallback() {
         if (this.printer) return;
-        this.printer = createLabelPrinter(this, {eventName: 'outbound-label-requested'});
+        this.printer = createLabelPrinter(this, {eventName: 'outbound-label-requested', oncePerDocument: true});
     }
     printLabel(url) { this.printer.printLabel(url); }
     get printing() { return this.printer.printing; }

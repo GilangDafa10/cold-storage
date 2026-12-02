@@ -505,7 +505,7 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 .wms-outbound-quick .quick-card {
     background: var(--wms-panel);
     border: 1px solid var(--wms-line);
-    border-radius: var(--wms-radius-md);
+    border-radius: var(--wms-radius-control);
 }
 .quick-page-heading .quick-switch {
     gap: 2px;
@@ -551,12 +551,11 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 }
 .wms-outbound-quick .quick-card {
     min-width: 0;
-    padding: var(--wms-space-5);
+    padding: var(--wms-space-4);
     overflow-wrap: anywhere;
 }
 .wms-outbound-quick h2 {
-    font-size: var(--wms-heading-sm);
-    font-weight: 600;
+    font: 500 var(--wms-heading-md)/30px var(--wms-font-heading);
 }
 .wms-outbound-quick .quick-identity {
     background: var(--wms-selected);
@@ -578,7 +577,7 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 .wms-outbound-quick .quick-scanned-cage .quick-meta {
     margin-bottom: 0;
 }
-.wms-outbound-quick outbound-delivery-print:not(:has(.quick-card, [data-print-status]:not([hidden]))) {
+.wms-outbound-quick :is(outbound-delivery-print, outbound-label-print):not(:has(.quick-card, [data-print-status]:not([hidden]))) {
     display: none;
 }
 .wms-outbound-quick .quick-caption,
@@ -624,8 +623,8 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
     margin-top: var(--wms-space-3);
 }
 .wms-outbound-quick .quick-note {
-    margin-block: var(--wms-space-3);
-    font-size: var(--wms-text-sm);
+    margin-block: var(--wms-space-2);
+    font-size: var(--wms-table-text-size);
 }
 .wms-outbound-quick .quick-pick button {
     flex: 1;
@@ -676,10 +675,94 @@ body:has(.wms-outbound-quick) :is(.fi-no, .wms-notifications, .wms-notifications
 .wms-outbound-quick label {
     display: block;
     margin-bottom: var(--wms-space-1);
-    font-weight: 500;
+    font: 500 var(--wms-form-label-size)/var(--wms-form-label-line-height) var(--wms-font-body);
 }
 @media (min-width: 640px) {
     .wms-outbound-quick .quick-bench {
         grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
     }
+}
+
+/* Outbound Cepat: shared compact form tokens and reusable card headers. */
+.wms-outbound-quick .quick-card-head,
+.wms-outbound-quick .quick-label-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--wms-space-3);
+}
+.wms-outbound-quick .quick-card-head .quick-note,
+.wms-outbound-quick .quick-label-card .quick-note {
+    margin-bottom: 0;
+}
+.wms-outbound-quick .quick-card-head h2 .quick-note {
+    font-family: var(--wms-font-body);
+    font-weight: 400;
+}
+.wms-outbound-quick .quick-print-status {
+    margin-top: var(--wms-space-2);
+    padding: var(--wms-space-2) var(--wms-space-3);
+    border-radius: var(--wms-radius-sm);
+    color: var(--wms-text-soft);
+    background: var(--wms-surface-muted);
+    font-size: var(--wms-table-text-size);
+    line-height: 20px;
+}
+.wms-outbound-quick .quick-identity-empty {
+    background: var(--wms-panel);
+}
+.wms-outbound-quick .quick-empty {
+    display: grid;
+    justify-items: center;
+    padding: var(--wms-space-6) var(--wms-space-3);
+    color: var(--wms-muted);
+    text-align: center;
+}
+.wms-outbound-quick .quick-empty > p:first-of-type {
+    margin-top: var(--wms-space-3);
+    color: var(--wms-ink);
+    font-weight: 500;
+}
+.wms-outbound-quick .quick-scan-card #quick-scan-status {
+    margin-top: var(--wms-space-2);
+    color: var(--wms-text-soft);
+    font-size: var(--wms-table-text-size);
+}
+.wms-outbound-quick #quick-scan-status:empty { display: none; }
+.wms-outbound-quick .fi-input-wrp {
+    min-height: var(--wms-form-control-height);
+    border-radius: var(--wms-form-radius);
+}
+.wms-outbound-quick input.fi-input {
+    min-height: var(--wms-form-input-height);
+    padding-block: var(--wms-space-2);
+    font-size: var(--wms-form-input-size);
+    line-height: var(--wms-form-input-line-height);
+}
+.wms-outbound-quick .fi-input-wrp:has(input[readonly]) {
+    background: var(--wms-surface-muted);
+}
+.wms-outbound-quick input[readonly] {
+    color: var(--wms-text-soft);
+}
+.wms-outbound-quick .quick-pick-detail .quick-meta {
+    padding: var(--wms-space-3);
+    border-radius: var(--wms-radius-md);
+    background: var(--wms-selected);
+}
+@media (max-width: 639px) {
+    .wms-outbound-quick .quick-label-card .fi-btn { width: 100%; }
+}
+@media (max-width: 639px) {
+    .fi-layout .kent-page-heading.quick-page-heading {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--wms-space-2);
+    }
+    .quick-page-heading .kent-page-actions {
+        grid-column: 1;
+        grid-row: 3;
+        justify-self: start;
+    }
+    .quick-page-heading .fi-header-subheading { grid-column: 1; }
 }

@@ -10,7 +10,7 @@ function fixture({valid=true, qrCopies=[], fonts=Promise.resolve(), throws=false
     const status={textContent:''}, frames=[], timers=new Map(), events=new Map(), hostEvents=new Map();let cls, next=0, prints=0;
     const context={setOptionalText,HTMLElement:class{addEventListener(name,callback){hostEvents.set(name,callback);}},AbortController,URL,
         location:{href:'https://wms.test/admin/inbound-work',origin:'https://wms.test'},
-        window:{addEventListener(name,callback){events.set(name,callback);}},
+        window:{addEventListener(name,callback){events.set(name,callback);}},requestAnimationFrame(fn){fn();},
         customElements:{get(){},define(name,c){cls=c;}},
         setTimeout(fn){timers.set(++next,fn);return next;},clearTimeout(id){timers.delete(id);},
         document:{createElement(){const f={setAttribute(){},remove(){this.removed=true;},contentDocument:{getElementById(){return valid?{}:null;},querySelectorAll(){return qrCopies;},fonts:{ready:fonts}},contentWindow:{focus(){},addEventListener(n,cb){f[n]=cb;},print(){if(throws)throw Error('unavailable');prints++;}}};frames.push(f);return f;}},
@@ -32,7 +32,7 @@ test('different cages print serially and retain their own label URL',async()=>{
     assert.equal(f.frames[1].src,'https://wms.test/label/2');await f.frames[1].onload();assert.equal(f.prints(),2);
 });
 
-test('the saved cage prompts once after printing, independent of reprints and other receipts', async () => {
+test('the saved cage choice is prepared before print closes and is not repeated by print callbacks', async () => {
     const f = fixture();
     const queried = f.host.querySelector;
     const field = {dataset: {nextCage: 'lot'}};
@@ -51,7 +51,7 @@ test('the saved cage prompts once after printing, independent of reprints and ot
     const emit = url => f.events.get('inbound-label-requested')({detail: {url, nextCage: {lot: 'LOT-10'}}});
     emit('/label/1');
     await f.frames[0].onload();
-    assert.equal(prompts, 0);
+    assert.equal(prompts, 1);
     f.frames[0].afterprint();
     assert.equal(prompts, 1);
     assert.equal(field.textContent, 'LOT-10');
@@ -74,7 +74,9 @@ test('a failed automatic print leaves the saved cage available for manual print 
     f.host.afterLabelPrint = summary => finishes.push(summary);
     f.events.get('inbound-label-requested')({detail: {url: '/label/1', nextCage: {code: 'P00255'}}});
     await f.frames[0].onload();
-    assert.deepEqual(finishes, [null]);
+    assert.equal(finishes.length, 2);
+    assert.equal(finishes[0].code, 'P00255');
+    assert.equal(finishes[1], null);
     assert.match(f.status.textContent, /Cetak ulang label/);
 });
 for(const options of [{valid:false},{throws:true}])test('label load/print failure preserves recovery and allows retry '+JSON.stringify(options),async()=>{
@@ -110,6 +112,7 @@ test('outbound confirmation prints its revision once and ignores events from ano
     await f.frames[0].onload();assert.equal(f.prints(),1);f.frames[0].afterprint();
     assert.equal(f.frames[1].src,'https://wms.test/label/1?revision=3');
     await f.frames[1].onload();assert.equal(f.prints(),2);
+    f.frames[1].afterprint();emit(3);assert.equal(f.frames.length,2);
 });
 test('outbound print failure keeps manual retry available without reweighing',async()=>{
     const f=fixture({entry:'outbound-label-print',valid:false});

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const source = (path) => readFileSync(resolve(root, path), 'utf8');
@@ -87,4 +87,30 @@ test('CI builds and verifies frontend assets before the PHP suite', () => {
     const workflow = source('.github/workflows/deploy.yml');
     assert.ok(workflow.includes('npm ci'));
     assert.ok(workflow.indexOf('npm run verify:frontend') < workflow.indexOf('run: php artisan test'));
+});
+
+// Exercise the emitted preload helper: this failed with a root /build/ URL
+// even when the manifest and Laravel's initial script tags were correct.
+test('built lazy CSS resolves beside its importing bundle under a URL subpath', async () => {
+    const manifest = JSON.parse(source('public/build/manifest.json'));
+    const key = manifest['resources/js/pda-offline.js'].imports.find(key => key.includes('preload-helper'));
+    assert.ok(key, 'The PDA entry must include its emitted preload helper.');
+    const { _ : preload } = await import(pathToFileURL(resolve(root, 'public/build/', manifest[key].file)));
+    const previous = { document: globalThis.document, window: globalThis.window };
+    const requested = [];
+    globalThis.document = {
+        getElementsByTagName: () => [], querySelector: () => null,
+        createElement: () => ({ addEventListener(name, callback) { if (name === 'load') queueMicrotask(callback); } }),
+        head: { appendChild(node) { requested.push(node.href); } },
+    };
+    globalThis.window = { dispatchEvent() {} };
+    try {
+        const css = manifest['resources/js/pda-workspace-ui.js'].css[0].split('/').pop();
+        await preload(() => Promise.resolve(), [css], 'https://warehouse.test/cold-storage/build/assets/pda.js');
+        assert.deepEqual(requested, ['https://warehouse.test/cold-storage/build/assets/' + css]);
+    } finally {
+        for (const [key, value] of Object.entries(previous)) {
+            if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+        }
+    }
 });

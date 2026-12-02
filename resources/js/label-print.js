@@ -7,7 +7,7 @@ const stockLabel = {
 };
 
 // The same print queue handles stock labels and saved outbound delivery notes.
-export function createLabelPrinter(host, {eventName, documentType = stockLabel, oncePerDocument = false, onFinish = () => {}}) {
+export function createLabelPrinter(host, {eventName, documentType = stockLabel, oncePerDocument = false, onQueued = () => {}, onFinish = () => {}}) {
     let active = true, printing = false, currentLabel = null, timer = null, cancelPrint = null;
     const queue = [], abort = new AbortController();
     const automaticallyRequested = new Set();
@@ -33,7 +33,9 @@ export function createLabelPrinter(host, {eventName, documentType = stockLabel, 
             automaticallyRequested.add(target.href);
         }
         if (currentLabel === target.href || queue.some(job => job.url === target.href)) return;
-        queue.push({url: target.href, nextCage}); nextLabel();
+        queue.push({url: target.href, nextCage});
+        if (nextCage) onQueued(nextCage, target.href);
+        nextLabel();
     }
     function nextLabel() {
         if (printing || !queue.length || !active) return;

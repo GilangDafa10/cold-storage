@@ -189,6 +189,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Inbound')->icon('heroicon-o-inbox-arrow-down'),
                 NavigationGroup::make('Warehouse')->icon('heroicon-o-building-storefront'),
                 NavigationGroup::make('Outbound')->icon('heroicon-o-truck'),
+                NavigationGroup::make('Outbound Cepat')->icon('heroicon-o-scale'),
                 NavigationGroup::make('Laporan')->icon('heroicon-o-chart-bar-square'),
                 NavigationGroup::make('Invoicing')->icon('heroicon-o-document-currency-dollar'),
                 NavigationGroup::make('Master Data')->icon('heroicon-o-squares-2x2'),

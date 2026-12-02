@@ -8,6 +8,11 @@ class InboundWork extends HTMLElement {
         this.active=true; this.abort=new AbortController(); this.pendingScan=null; this.pendingSubmit=null;
         this.printer = createLabelPrinter(this, {
             eventName: 'inbound-label-requested',
+            // Prepare the saved-receipt choice behind the native print dialog.
+            // Closing, cancelling or failing print must not suppress this choice.
+            onQueued: (summary, url) => requestAnimationFrame(() => {
+                if (this.active) this.afterLabelPrint(summary, url);
+            }),
             onFinish: (summary, url) => this.afterLabelPrint(summary, url),
         });
         this.addEventListener('click', event => {

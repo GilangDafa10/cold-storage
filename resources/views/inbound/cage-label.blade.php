@@ -1,4 +1,5 @@
 @php
+    $hasLabelCode = filled($labelCode ?? null);
     $dense = mb_strlen($cage->customer->nama.$cage->product->deskripsi.$cage->lot_no) > 300;
     $paper ??= config('print.inbound_label');
     $copies ??= $cage->cageAsset->inboundLabelCopies();
@@ -32,13 +33,14 @@
         .balances { width:100%; border-collapse:collapse; margin-top:{{ $dense ? 1 : 3 }}mm; table-layout:fixed; }
         .balances td { vertical-align:top; padding:0; }
         .balances .qty-cell { width:57%; padding-right:3mm; }
-        .qty-box { border:1.5px solid #000; width:auto; height:{{ $dense ? 30 : 36 }}mm; padding:1.5mm 2mm; }
+        .qty-box { border:1.5px solid #000; width:auto; height:{{ ($dense ? 30 : 36) - ($hasLabelCode ? 4 : 0) }}mm; padding:1.5mm 2mm; }
         .qty-value { font-size:23px; font-weight:bold; line-height:1.2; }
-        .write-space { height:{{ $dense ? 15 : 21 }}mm; }
+        .write-space { height:{{ ($dense ? 15 : 21) - ($hasLabelCode ? 4 : 0) }}mm; }
         .net { padding:1mm 0 2mm; }
         .net strong { font-size:14px; }
-        .initials { border:1px solid #000; height:{{ $dense ? 14 : 20 }}mm; padding:1.5mm; }
+        .initials { border:1px solid #000; height:{{ ($dense ? 14 : 20) - ($hasLabelCode ? 4 : 0) }}mm; padding:1.5mm; }
         .brand { border-top:1px solid #000; margin-top:{{ $dense ? 1 : 3 }}mm; padding-top:{{ $dense ? .5 : 1.5 }}mm; text-align:center; font-size:7px; }
+        .label-code { overflow-wrap:anywhere; margin-top:1mm; font-size:8px; }
         .screen-controls { display:none; }
         @media screen {
             html { background:#e8edee; }
@@ -65,6 +67,7 @@
                 <div class="lot"><span class="caption">LOT</span><br><strong>{{ $cage->lot_no ?: '—' }}</strong></div>
                 <table class="dates"><tr><td><span class="caption">TANGGAL MASUK</span><br><strong>{{ $cage->tgl_masuk?->format('d/m/Y') ?? '—' }}</strong></td><td><span class="caption">KEDALUWARSA</span><br><strong>{{ $cage->expiry_date?->format('d/m/Y') ?? '—' }}</strong></td></tr></table>
                 <table class="balances"><tr><td class="qty-cell"><div class="qty-box"><div class="caption">{{ $cage->jumlah_dus_sisa === null ? 'BERAT BERSIH (kg) · Tanpa dus' : 'QTY (DUS)' }}</div><div class="qty-value">{{ $cage->jumlah_dus_sisa === null ? number_format($cage->net_kg, 2) : $cage->jumlah_dus_sisa }}</div><div class="write-space"></div></div></td><td><div class="net"><span class="caption">BERAT BERSIH</span><br><strong>{{ number_format($cage->net_kg, 2) }} kg</strong><div class="caption">TARE {{ number_format($cage->tare_kg, 2) }} kg</div></div><div class="initials"><span class="caption">PARAF PETUGAS</span></div></td></tr></table>
+                @if($labelCode ?? null)<div class="label-code">CODE {{ $labelCode }}</div>@endif
                 <footer class="brand">{{ config('print.company.name') }}</footer>
             </article>
         @endfor

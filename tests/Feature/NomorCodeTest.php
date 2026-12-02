@@ -124,6 +124,21 @@ class NomorCodeTest extends TestCase
         $this->assertStringEndsWith('.35', $cage->fresh()->nomor_code);
     }
 
+    public function test_label_code_uses_current_balance_and_configured_tokens_without_mutating_history(): void
+    {
+        $cage = $this->cage(dus: 40);
+        $this->putaway($cage, $this->loc());
+        $history = $cage->nomor_code;
+        $cage->update(['jumlah_dus_sisa' => 35]);
+        $service = app(CageCodeGenerator::class);
+        $this->assertSame('18/8/2026.HQ 45.T-1.4K.35', $service->forLabel($cage));
+        Setting::current()->update(['code_format' => '{qty}/{no}/{lokasi}']);
+        $this->assertSame('35/T-1/4K', $service->forLabel($cage));
+        $cage->update(['jumlah_dus_sisa' => null, 'net_kg' => 12.5]);
+        $this->assertSame('12.5/T-1/4K', $service->forLabel($cage));
+        $this->assertSame($history, $cage->fresh()->nomor_code);
+    }
+
     public function test_format_and_date_format_follow_setting(): void
     {
         Setting::current()->update(['code_format' => '{sku}/{cage}/{tgl}', 'code_date_format' => 'd/m/Y']);

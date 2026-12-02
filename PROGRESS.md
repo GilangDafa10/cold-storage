@@ -1,5 +1,234 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Penyimpanan revisi ke repository — 2 Desember 2026
+
+- Pengguna menyatakan uji ulang selesai dan meminta push ke repository.
+  Paket mencakup label sisa otomatis/jumlah terbaru, sidebar Outbound Cepat,
+  popup Inbound, jalur CSS Forklift, UI Outbound Cepat dan modal Inbound.
+- Fetch origin/main menunjukkan tidak ada selisih dengan main sebelum commit.
+  Semua20sumber/tes sama dengan kandidat yang sudah diverifikasi; diff --check
+  lulus. Catatan hasil pengujian dan deploy tersedia pada bagian terkait.
+- Dokumentasi lokal lama dan artefak screenshot yang belum terlacak tetap
+  dipertahankan di server, di luar paket commit revisi aplikasi.
+
+## Data UAT Meja timbang dan Per truk — 2 Desember 2026
+
+- Pemeriksaan READ ONLY pukul10.10WIB: C00005/R00000060 di1-B02 dan
+  C00011/R00000066 di1-B03 milik PT GILANG PERKASA, SKU SRN, masing-masing
+  10dus/200kg net/tare15; lolos akses stok dan bebas pick pending.
+  Tidak ada order cepat terbuka saat diperiksa; transaksi baca di-rollback.
+- Menyiapkan panduan pengguna: C00005 ambil2dus/gross sisa175, konfirmasi
+  muat, lalu C00011 utuh pada order sama. Ekspektasi12dus/240kg keluar,
+  sisa C00005 8dus/160kg; kedua tampilan mengacu order yang sama.
+  Ini skenario yang disampaikan, bukan transaksi UAT yang telah dijalankan.
+
+## Perapian modal cage berikutnya Inbound — 2 Desember 2026
+
+- Modal menjadi satu kolom maksimal420px: ringkasan cage di atas, pertanyaan
+  dan dua tombol sama lebar di bawah. Padding memakai token bersama dan
+  lot panjang tetap membungkus tanpa menggeser label atau melebar keluar.
+- Build dan21tesJS cetak/aset lulus. Chromium QA1440/768/390/320px:
+  susunan vertikal, teks panjang, Tutup dan Escape lulus tanpa galatJS.
+  Pratinjau memakai data tampilan sintetis, tanpa menyimpan transaksi.
+- CSS dan manifest diaktifkan atomik, chunk lama dipertahankan; aset Inbound
+  HTTP200 cocok hash dan health200. Backup/bukti privat di
+  /tmp/cold-storage-inbound-modal-20261202.02rs9qcn. Tanpa commit/push.
+
+## Posisi teks barcode Outbound Cepat — 2 Desember 2026
+
+- Memusatkan input Barcode cage secara vertikal dengan utility Filament
+  items-center yang sudah tersedia, tanpa perubahan aset atau alur transaksi.
+- Chromium 390/1440px: placeholder dan teks terisi memiliki jarak atas/bawah
+  sama (2/2px pada ponsel, 4/4px desktop); pusat input kini tepat di tengah.
+  Kompilasi/lint160Blade dan tes render terkait (1tes/6asersi) lulus di QA.
+- Sumber Blade dipasang atomik; tanpa commit/push. Bukti dan backup privat:
+  /tmp/cold-storage-barcode-align-20261202.ylv5w698.
+
+## Perapian UI Outbound Cepat — 2 Desember 2026
+
+- Menyusun urutan data pengiriman → barcode → pengambilan, memadatkan cetak
+  ulang label menjadi baris aksi setelah hasil timbang, dan merapikan ringkasan
+  order/status. Memakai radius18px serta token form bersama, empty state tanpa
+  tabel strip kosong, field readonly yang jelas, dan header satu kolom di ponsel.
+- Mempertahankan metode Livewire, identitas kontrol, validasi, serta perhitungan.
+  Uji tombol per-truk menemukan @js literal dalam atribut komponen; URL kini
+  diberikan lewat data-label-url agar klik cetak ulang benar-benar berjalan.
+- Build, kompilasi/lint160Blade, 31tesPHP(453asersi) dan21tesJS/aset lulus.
+  Chromium QA: kosong/scan/sebagian/utuh/per-truk,320/390/768/1440px tanpa
+  overflow; timbang tersimpan, konfirmasi muat, cetak ulang per-truk serta
+  selesai/cetakSJ lulus tanpa galatJS setelah perbaikan tombol. Semua transaksi
+  browser menggunakan salinan SQLite QA, tanpa menulis data operasional.
+- Deploy atomik2sumber dan manifest, chunk lama dipertahankan. Aset admin,
+  Outbound Cepat dan graf PDA publik cocok hash build; health/loginHTTP200.
+  Screenshot reports/2026-12-02-outbound-cepat-ui/; backup dan bukti privat
+  /tmp/cold-storage-quick-ui-20261202.3j_2zpha. Tanpa commit/push.
+
+## Panduan UAT menggunakan data tersedia — 2 Desember 2026
+
+- Memeriksa database aktif dalam transaksi READ ONLY dan rollback, tanpa
+  mengubah atau mencadangkan cage. Pukul 09.32 WIB: C00006/R00000061 milik
+  PT GILANG PERKASA, SKU SRN, 10 dus/200 kg net/tare15, lokasi1-B01, lolos
+  akses stok dan tanpa pick menunggu gate-out; tidak ada order cepat terbuka.
+  Skenario aritmetis ambil2 dus, gross sisa175 → sisa8 dus/160 kg.
+- A-0003 dan P00005 kosong, kondisi baik, milik gudang dan boleh diisi customer
+  tersebut. SKU SRN memiliki acuan20 kg/dus dan tarif Storage - Pallet tersedia;
+  saran untuk inbound virtual10dus/200kg ke1-C02 saat diperiksa. Menyampaikan
+  tutorial di chat, membedakan master/saldo existing dari input contoh uji,
+  serta dampak Simpan pada transaksi dan stok server aktif.
+
+## Perbaikan jalur CSS Forklift — 2 Desember 2026
+
+- Vite memakai base relatif ./ agar preload CSS/chunk mengikuti URL bundle
+  pada /cold-storage/build/, termasuk build staging tanpa .env produksi.
+  Menambah regresi pada asset-foundation.test.mjs yang mengeksekusi helper
+  preload hasil build; build lama gagal dan build baru lulus.
+- Build dan 227 tes frontend lulus. Chromium mereproduksi popup lama, lalu
+  memverifikasi Peletakan dengan build kandidat dan aset server terpasang:
+  CSS/chunk memakai subpath benar, tanpa galat JS atau permintaan /build/.
+  Antrean sintetis IndexedDB tetap ada sesudah reload; semua POST API uji
+  dicegat sehingga tidak menulis transaksi server. Memakai shell PDA asli
+  dengan operator/snapshot sintetis, bukan akun/perangkat operasional.
+- Aktivasi atomik konfigurasi, tes dan manifest; chunk lama dipertahankan.
+  Worker merujuk entry/helper terbaru, aset graf PDA HTTP200 cocok hash build,
+  health/login HTTP200. Tidak mengubah kode antrean, data operasional atau
+  konfigurasi .env. Bukti privat /tmp/cold-storage-pda-assets-20261202.015gqqxg.
+  Tanpa commit/push; halaman PDA lama perlu reload saat online.
+
+## Diagnosis CSS Forklift gagal dimuat — 2 Desember 2026
+
+- Menelusuri screenshot Unable to preload CSS. File pda-workspace-ui-DR3iHFCq.css
+  tersedia, tetapi helper preload pada build terpasang meminta /build/assets/…
+  yang dijawab HTTP404. URL /cold-storage/build/assets/… dijawab HTTP200 CSS.
+  Penyebab terkonfirmasi: prefix subpath tidak terbawa ke URL preload build;
+  bukan bukti transaksi/stok gagal. Pemeriksaan sumber dan HTTP saja; belum
+  mengubah kode aplikasi, build, cache PDA atau data operasional.
+
+## Uji browser langsung revisi klien — 1 Desember 2026
+
+- Atas permintaan pemilik, menjalankan Chromium pada aplikasi asli dengan
+  database SQLite QA terpisah dan 16 sumber revisi identik server. Outbound
+  P00272: 40 dus → ambil 5 → sisa 35 dus/350 kg; cetak otomatis dan tombol
+  cetak ulang memuat Code .P00272.1.35, tepat satu mutasi OUT setelah cetak ulang.
+- Inbound P00273 tersimpan 40 dus/400 kg; popup tetap terbuka setelah simulasi
+  pembatalan cetak (afterprint). Lanjut mempertahankan SKU/lot dan menerima
+  scan P00274 tanpa menyimpannya. Tidak ada galat JavaScript pada alur selesai.
+- Screenshot dan dua rekaman browser tersedia di
+  reports/2026-12-01-revisi-client-browser/index.html. Printer fisik/dialog
+  native Cancel tidak diuji. Tidak mengubah data operasional atau kode aplikasi;
+  tanpa commit/push.
+
+## Revisi klien label sisa, menu Outbound Cepat, dan popup Inbound — 1 Desember 2026
+
+- Outbound Cepat memicu cetak label sisa setelah timbang sebagian berhasil,
+  dengan tombol Cetak ulang label sisa pada hasil timbang dan cage yang dimuat.
+  Code label memakai saldo terkini; identitas cage/penerimaan dan Code historis
+  tetap. Cetak ulang tidak menulis mutasi stok. Label PDF tetap satu halaman
+  per salinan, termasuk nama/produk/lot panjang.
+- Outbound Cepat menjadi menu sidebar tersendiri untuk Admin/SPV dan dihapus
+  dari tab Outbound. Popup Cage berikutnya barang sama? disiapkan setelah
+  simpan, sehingga tidak bergantung pada callback penutupan dialog cetak.
+- Verifikasi: 60 tes PHP terkait (285 asersi), 226 tes frontend, 160 Blade,
+  build Vite, serta simulasi Chromium cetak batal/tanpa afterprint/gagal,
+  lanjut barang sama, cetak ulang dan deduplikasi revisi lulus. Printer fisik
+  belum diuji. Kandidat disiapkan terpisah lalu dipasang atomik dengan backup
+  di /tmp/cold-storage-client-revisions-20261201.R02afV. Health/login HTTP200;
+  jumlah data, saldo stok dan jumlah migrasi tetap. Tanpa commit/push.
+
+## Panduan pengenalan UI sebelum revisi — 1 Desember 2026
+
+- Menyiapkan urutan uji manual tiga poin klien dan membuka tautan aplikasi.
+  Contoh visual memakai screenshot QA 30 November yang sudah tersedia,
+  bukan hasil uji browser baru. Simpan hasil timbang mengubah stok; uji
+  penyimpanan perlu data uji. Tidak menjalankan transaksi atau revisi aplikasi.
+
+## Pemahaman revisi klien label sisa dan navigasi — 1 Desember 2026
+
+- Menelaah tiga permintaan tanpa mengubah kode aplikasi. Outbound Cepat belum
+  mengirim event cetak label setelah timbang sebagian; UI baru menyediakan
+  cetak ulang SJ. Target: otomatis mencetak label sisa dan tombol cetak ulang
+  label sisa tanpa mengulang transaksi timbang.
+- Code komposit masih dibekukan oleh CageCodeGenerator memakai jumlah awal;
+  permintaan baru menghendaki bagian jumlah pada label mengikuti saldo sisa.
+  Identitas cage dan nomor penerimaan tetap terpisah dari informasi saldo.
+- Outbound Cepat saat ini disembunyikan dari sidebar dan berada pada tab
+  Outbound; klien meminta menu sidebar tersendiri untuk Admin/SPV. Popup cage
+  berikutnya Inbound masih mengikuti penyelesaian callback cetak; targetnya
+  tetap muncul setelah simpan berhasil ketika dialog print ditutup/dibatalkan.
+  Pemeriksaan sumber saja; belum implementasi, pengujian browser atau deploy.
+
+## Pembaruan server dari origin/main — 1 Desember 2026
+
+- Atas permintaan pengguna, memperbarui main secara fast-forward dari 81d422e
+  ke 598ac5d (99 commit). Dependensi dipasang sesuai lockfile, aset dibangun
+  di staging, lalu diaktifkan dalam maintenance singkat; lima migrasi baru
+  berhasil dan tidak ada migrasi tertunda. Tidak menjalankan seeder.
+- Build Vite, lint 160 Blade dan 226 tes frontend lulus. Regresi PHP pada
+  SQLite 3.39 khusus proses tes: 167/169 lulus (1.696 asersi); dua fixture
+  FifoArrivalWindow masih meminta kg/ton untuk master SKU dus dan ditolak
+  aturan satuan baru. Tes OutboundSkuUnit lulus; tidak mengubah kode/tes main.
+- Login publik dan health internal HTTP 200; 30 aset publik cocok hash build,
+  service worker merujuk PDA terbaru dan worker queue telah berganti proses.
+  Jumlah data bisnis, saldo stok, 73 dokumen lokal dan seluruh stash tetap.
+  Catatan lokal PROGRESS.md dipertahankan.
+- Backup database tervalidasi dengan pg_restore 16, sumber lama, artefak runtime
+  dan bukti pemeriksaan tersimpan privat di /tmp/cold-storage-update-20261201.PrpODx/.
+  Tidak membuat commit atau push.
+
+## Pemeriksaan ulang origin/main — 1 Desember 2026
+
+- Pembacaan langsung melalui git ls-remote menunjukkan origin/main telah
+  berubah menjadi 598ac5d110bcb0c2b947f6fdb6b58c28a6ccb970; checkout main
+  masih 81d422e70f9efa7e81e7ebd411a18d4732d24b36, sehingga belum sinkron.
+- Fetch tidak dapat menulis .git/FETCH_HEAD karena filesystem read-only;
+  origin/main yang tersimpan lokal masih menunjuk 81d422e. Jumlah selisih
+  commit belum dihitung karena objek commit remote baru belum tersedia lokal.
+  Tidak melakukan pull, merge, deploy, commit atau push.
+
+## Pemeriksaan sinkronisasi repository — 1 Desember 2026
+
+- Akses eksekusi server pulih setelah app-server dijalankan ulang. Pemeriksaan
+  Git memakai pengecualian safe.directory hanya per perintah, tanpa mengubah
+  konfigurasi global. Fetch origin berhasil; main dan origin/main identik pada
+  81d422e, dengan selisih commit 0/0.
+- Branch origin/codex/live-approved-ui-20261029 berada pada 84dcb05, unggul
+  98 commit dari HEAD; selisih kedua commit mencakup 449 file. Pembaruan branch
+  tersebut belum diterapkan pada checkout ini.
+- Sebelum pencatatan ini, perubahan lokal hanya PROGRESS.md (31 baris tambahan)
+  serta 73 file belum terlacak dalam 10 direktori dokumentasi. Tidak ada
+  perubahan kode aplikasi lokal atau staged. Tidak melakukan pull, pergantian
+  branch, deploy, perubahan database, commit atau push.
+
+## Sinkronisasi main dan penerapan revisi — 24 November 2026
+
+- Pull fast-forward f19da2b → 81d422e (18 commit). Stash ef09002 dan
+  stash lainnya tetap utuh tanpa diterapkan. Catatan lokal 21 November
+  dipertahankan; tidak menjalankan seeder, impor master, normalisasi tarif
+  maupun penyiapan batch cage. Tidak merotasi kredensial pengguna.
+- Empat migrasi berhasil diterapkan, build lulus, 149 Blade lolos lint,
+  dan 109 tes JavaScript PDA/pemulihan sesi lulus. Enam suite PHP terkait
+  memeriksa 108 tes: 107 lulus pada putaran awal; satu heartbeat mendapat
+  404 karena cache rute versi lama. Setelah cache rute diperbarui, tes
+  tersebut diulang dan lulus (9 assertions), tanpa perubahan kode.
+- Cache konfigurasi, rute, komponen Filament dan tampilan diperbarui;
+  sinyal restart queue dikirim. Login publik HTTP 200 (~0,42s), CSS admin
+  serta entry JS PDA HTTP 200. HEAD sesuai origin/main; stash diverifikasi
+  identik. Catatan ini belum di-commit; tidak melakukan push baru.
+- Petunjuk UI: Forklift Kamar → Pengambilan/Peletakan/Peta/Antrean;
+  Admin → Inbound → Proses (tare) dan Outbound (transit/timbang sisa);
+  Supervisor → Pengaturan → Operasional/PPN; Master Pelanggan/Produk/
+  Jenis Palet; Invoicing; Log Aktivitas → Rekonsiliasi PDA.
+
+## Sinkronisasi main dari remote — 21 November 2026
+
+- Pull fast-forward 6b5e755 → f19da2b (8 commit) atas permintaan pengguna.
+  Stash ef0900233cf08e5e28ec46bfc69f45b2dfed22b9 serta stash lainnya tetap
+  tersimpan tanpa diterapkan; dokumen lokal yang belum terlacak dipertahankan.
+- Empat migrasi baru berhasil dijalankan, tanpa menjalankan seeder. Build,
+  lint 159 template Blade, 12 tes penomoran Inbound/Outbound (32 assertions),
+  cache komponen/tampilan lulus; login publik HTTP 200 (~0,47s).
+  HEAD sama dengan origin/main. Hanya catatan lokal ini ditambahkan setelah
+  pull; tidak membuat commit atau push baru.
+
 ## Strip untuk nilai kosong · 1 Desember 2026
 
 - Tabel dan detail data WMS memakai strip pendek untuk nilai kosong. Tabel memusatkan strip secara horizontal dan vertikal. Nominal nol tetap tampil sebagai Rp 0. Aturan yang sama berlaku pada sel laporan PDF, surat jalan, dan tanda terima.

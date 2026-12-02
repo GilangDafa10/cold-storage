@@ -49,6 +49,29 @@ class CageCodeGenerator
         return $cage;
     }
 
+    /** Print the current balance without rewriting the historical invoice Code. */
+    public function forLabel(Cage $cage): ?string
+    {
+        if (! $cage->nomor_code) {
+            return null;
+        }
+
+        $setting = Setting::current();
+        $cage->loadMissing(['product', 'location', 'plannedLocation', 'cageAsset']);
+        $quantity = $cage->jumlah_dus_sisa === null
+            ? rtrim(rtrim(number_format((float) $cage->net_kg, 2, '.', ''), '0'), '.')
+            : (string) $cage->jumlah_dus_sisa;
+
+        return $this->render($setting, [
+            '{tgl}' => Carbon::parse($cage->tgl_masuk)->format($setting->code_date_format ?: 'j/n/Y'),
+            '{sku}' => $cage->product->kode,
+            '{cage}' => $cage->cageAsset->kode,
+            '{no}' => $cage->cageAsset->kode,
+            '{lokasi}' => $cage->location?->chamber ?? $cage->plannedLocation?->chamber ?? '—',
+            '{qty}' => $quantity,
+        ]);
+    }
+
     /**
      * @param  array<string, string>  $values
      */
