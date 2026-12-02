@@ -1,5 +1,21 @@
 # PROGRESS.md — Status Pengerjaan WMS Cold Storage
 
+## Uji pascadeploy tiga revisi klien · 2 Desember 2026
+
+- Pada rilis `853dd71`, Chrome mencetak label sisa P00272 otomatis satu kali saat Admin menyimpan hasil timbang 40 → 35 dus. PDF awal dan cetak ulang berisi 35 dus, 350 kg dan kode berakhiran `.P00272.1.35`. Cetak ulang mempertahankan satu penimbangan dan satu mutasi keluar.
+- Menu Admin **Outbound Cepat** langsung membuka Meja timbang di desktop dan lebar ponsel. Popup Inbound **Cage berikutnya barang sama?** tetap terbuka sesudah Simpan sebagai PDF maupun setelah Escape membatalkan pratinjau cetak asli Chrome. Transaksi menggunakan SQLite QA dan printer virtual. Sepuluh aset dari server produksi cocok dengan build aktif. [Bukti uji dan tangkapan layar](reports/2026-12-02-uji-revisi-klien/bukti-uji.pdf) · [PDF label, gambar asli, dan log](reports/2026-12-02-uji-revisi-klien/bukti-lengkap.zip)
+
+## Deploy `main` ke server Cold Storage · 2 Desember 2026
+
+- Pukul 10.24 WIB, server mengaktifkan `853dd71` dari `main` untuk perbaikan label sisa stok serta tampilan Inbound dan Outbound Cepat. Worker antrean kembali online dan tidak ada migrasi tertunda.
+- Sebanyak 101 tes PHP terkait (825 asersi), 227 tes frontend, dan pemeriksaan 160 templat Blade lulus. Health dan login merespons HTTP 200, dan isi 15 aset yang disajikan cocok dengan build rilis.
+
+## Pemakaian server Cold Storage · 2 Desember 2026
+
+- Sekitar 10.04 WIB, disk server terpakai 93% dengan 17,0 GiB tersedia. Jejak proyek yang teridentifikasi sekitar 5,89 GiB, termasuk checkout produksi 584,4 MiB, database produksi 14,55 MiB, backup 3,07 MiB, database staging 10,22 MiB, delapan worktree 1,39 GiB dan berkas sementara terkait proyek 3,90 GiB.
+- Dalam sampel lima detik, worker antrean memakai RAM 56,2 MiB (PSS) dan CPU 0,2% dari satu vCPU. Pool web tidak memiliki worker saat diperiksa. Log Nginx mencatat 157 request ke `/cold-storage` dan turunannya selama 24 jam hingga 10.04 WIB, dengan 0 respons 5xx.
+- Pukul 10.12 WIB, pembersihan 25 subfolder dependensi dan profil Chrome di enam direktori QA/rilis sementara dan tiga worktree membebaskan 2,69 GiB. Ruang tersedia naik dari 17,03 ke 19,73 GiB (disk terpakai 92%). Health dan login produksi merespons HTTP 200 sebelum dan sesudah pembersihan, worker antrean tetap berjalan dengan PID yang sama, dan ketiga worktree tetap bersih.
+
 ## Penyimpanan revisi ke repository — 2 Desember 2026
 
 - Pengguna menyatakan uji ulang selesai dan meminta push ke repository.
